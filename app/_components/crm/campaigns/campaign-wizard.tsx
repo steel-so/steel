@@ -24,6 +24,7 @@ import {
 } from '@/src/hooks/use-crm-campaigns'
 import type {
   CrmCampaignDetailDTO,
+  CrmCampaignIssueDTO,
   CrmCampaignOptionsDTO,
 } from '@/types/crm-campaign'
 import { CampaignAudienceStep } from './campaign-audience-step'
@@ -79,21 +80,40 @@ export function CrmCampaignWizard({
     setDirty(true)
   }
 
-  async function save(): Promise<boolean> {
-    if (!dirty) return true
+  /** Saves pending edits; returns the campaign's issues, or null on error. */
+  async function save(): Promise<CrmCampaignIssueDTO[] | null> {
+    if (!dirty) return campaign.issues
     try {
       const saved = await update.mutateAsync(draftToPatch(draft))
       setDraft(draftFromCampaign(saved))
       setDirty(false)
-      return true
+      return saved.issues
     } catch (error) {
       notify.error(error, 'Erro ao salvar a campanha')
-      return false
+      return null
     }
   }
 
+  /** Going forward needs every step before the target to be complete. */
   async function goTo(next: number) {
-    if (await save()) setStep(next)
+    const issues = await save()
+    if (!issues) return
+    if (next > step) {
+      const blocking = WIZARD_STEPS.slice(0, next).find((item) =>
+        issues.some((issue) => issue.step === item.key),
+      )
+      if (blocking) {
+        const issue = issues.find((item) => item.step === blocking.key)
+        notify.error(
+          issue?.message ?? 'Preencha os itens obrigatórios para continuar',
+        )
+        if (WIZARD_STEPS.indexOf(blocking) !== step) {
+          setStep(WIZARD_STEPS.indexOf(blocking))
+        }
+        return
+      }
+    }
+    setStep(next)
   }
 
   /** Back from the e-mail editor with a template: select and save it. */

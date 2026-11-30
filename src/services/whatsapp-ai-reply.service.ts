@@ -23,6 +23,7 @@ import {
   selectAiCampaignActionRequests,
 } from '@/src/lib/whatsapp/ai-campaign-actions'
 import { replyAnnouncesHandoff } from '@/src/lib/whatsapp/ai-handoff'
+import { AI_LOOP_NOTE, detectAiLoop } from '@/src/lib/whatsapp/ai-loop-guard'
 import {
   AI_MEDIA_TOOL_NAME,
   type AiMediaItem,
@@ -127,6 +128,7 @@ export type WhatsAppAiReplyOutcome =
         | 'contact_not_found'
         | 'outside_business_hours'
         | 'campaign_unavailable'
+        | 'ai_loop_detected'
     }
   | {
       /** Outside the WhatsApp business hours: answer at `retryAt`. */
@@ -392,6 +394,80 @@ async function handOffUnavailableAi(input: {
 }
 
 /**
+ * The contact looks like another bot (our AI would answer it forever): turn
+ * the AI off for the conversation, put it in the queue for a person and
+ * leave a timeline note. Nothing is sent to the contact. Best effort.
+ */
+async function handOffAiLoop(input: {
+  workspaceId: string
+  conversationId: string
+  assigned: boolean
+  reason: string
+}): Promise<void> {
+  const { workspaceId, conversationId } = input
+  const base = { component: 'WhatsappAiReply', workspaceId, conversationId }
+  try {
+    const updated = await WhatsAppConversationRepository.update(
+      conversationId,
+      {
+        aiActive: false,
+        aiHandoff: true,
+        status: 'IN_PROGRESS',
+        ...(input.assigned ? {} : queueEntry()),
+      },
+    )
+    if (!updated.ok) {
+      logger.error('queue.whatsapp_ai_reply.loop_handoff_failed', {
+        ...base,
+        message: updated.error.message,
+      })
+      return
+    }
+    const event = await WhatsAppConversationEventRepository.create({
+      workspaceId,
+      conversationId,
+      kind: 'AI_GUARDRAIL_HANDOFF',
+      source: 'AI_GUARDRAIL',
+      actorUserId: null,
+      reason: AI_LOOP_NOTE,
+    })
+    if (!event.ok) {
+      logger.error('queue.whatsapp_ai_reply.loop_event_failed', {
+        ...base,
+        message: event.error.message,
+      })
+    }
+    auditMutation({
+      entity: 'whatsapp_conversation',
+      action: 'update',
+      actorId: null,
+      targetId: conversationId,
+      meta: {
+        aiHandoff: true,
+        trigger: 'ai_loop',
+        loop: input.reason,
+        actor: 'system',
+      },
+    })
+    const fresh = await WhatsAppConversationRepository.findById(
+      conversationId,
+      workspaceId,
+    )
+    if (fresh.ok && fresh.value) {
+      await publishWhatsAppEvent(workspaceId, {
+        type: 'conversation.updated',
+        conversation: toWhatsAppConversationDTO(fresh.value),
+      })
+    }
+  } catch (error) {
+    logger.error('queue.whatsapp_ai_reply.loop_handoff_error', {
+      ...base,
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/**
  * Sends the library files the AI picked, right after its text, and records
  * each one as an outgoing message of the conversation. A failed file is
  * logged and skipped: the text reply already went out.
@@ -556,6 +632,28 @@ export const WhatsAppAiReplyService = {
     if (!history.ok) return history
 
     const orderedHistory = history.value.slice().reverse()
+
+    // Another bot on the other side (assistente virtual, auto-responder):
+    // never answer it — a person takes over. A button click that asked for
+    // an answer (`instruction`) is not a loop.
+    if (!instruction) {
+      const loop = detectAiLoop(orderedHistory)
+      if (loop) {
+        logger.warn('queue.whatsapp_ai_reply.loop_detected', {
+          component: 'WhatsappAiReply',
+          workspaceId,
+          conversationId,
+          loop,
+        })
+        await handOffAiLoop({
+          workspaceId,
+          conversationId,
+          assigned: Boolean(conversation.assignedUserId),
+          reason: loop,
+        })
+        return ok({ status: 'skipped', reason: 'ai_loop_detected' })
+      }
+    }
     const messages: AiMessage[] = await Promise.all(
       orderedHistory.map(async (message): Promise<AiMessage> => {
         const content = await describeMessageContent(
