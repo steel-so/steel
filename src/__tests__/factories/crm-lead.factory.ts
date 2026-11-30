@@ -36,6 +36,7 @@ export function createFakeCrmLead(overrides?: Partial<CrmLead>): CrmLead {
     score: 0,
     ownerId: null,
     convertedPersonId: null,
+    companyId: null,
     closeResult: null,
     closedAt: null,
     contractSignedAt: null,

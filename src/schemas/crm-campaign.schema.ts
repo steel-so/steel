@@ -149,9 +149,10 @@ export const CrmCampaignAudiencePreviewSchema = z.object({
   whatsappEnabled: z.boolean().default(false),
 })
 
-export type CrmCampaignAudiencePreviewInput = z.input<
-  typeof CrmCampaignAudiencePreviewSchema
->
+export type CrmCampaignAudiencePreviewInput = Omit<
+  z.infer<typeof CrmCampaignAudiencePreviewSchema>,
+  'emailEnabled'
+> & { emailEnabled?: boolean }
 
 export const CrmCampaignTestSendSchema = z
   .object({

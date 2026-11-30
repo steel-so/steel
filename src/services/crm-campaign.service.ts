@@ -789,7 +789,7 @@ export const CrmCampaignService = {
     if (!saved.ok) return saved
     auditMutation({
       entity: 'crm_campaign',
-      action: archived ? 'archive' : 'unarchive',
+      action: archived ? 'archive' : 'restore',
       actorId,
       targetId: campaignId,
       meta: { workspaceId },

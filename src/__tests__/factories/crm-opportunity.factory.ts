@@ -23,6 +23,7 @@ export function createFakeCrmOpportunity(
     pipelineId: createId(),
     stageId: createId(),
     companyId: null,
+    leadId: null,
     pointOfContactId: null,
     ownerId: null,
     source: null,

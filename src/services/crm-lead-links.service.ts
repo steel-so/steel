@@ -84,7 +84,7 @@ export const CrmLeadLinksService = {
 
     auditMutation({
       entity: 'crm_lead',
-      action: 'update_links',
+      action: 'update',
       actorId,
       targetId: leadId,
       outcome: 'success',
