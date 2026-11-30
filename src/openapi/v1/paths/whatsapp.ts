@@ -5,7 +5,7 @@ import {
   SendV1WhatsAppTemplateSchema,
   SendV1WhatsAppTextSchema,
 } from '@/src/schemas/api-v1.schema'
-import type { OpenApiRegistry } from '../../registry'
+import type { ErrorEntry, OpenApiRegistry } from '../../registry'
 import {
   WhatsAppBroadcastDetailDTO,
   WhatsAppConversationDTO,
@@ -29,7 +29,7 @@ const ACCESS = moduleErrors('Comunicação')
 const FREE_FORM_DESTINATION =
   'Destino: numa conversa (`conversationId`), para um contato por uma conexão (`contactId` + `connectionId`) ou para um número (`to`, E.164: acha ou cria o contato; sem `connectionId`, usa a única conexão do workspace). Contato e número usam a conversa aberta do contato ou abrem uma.'
 
-const FREE_FORM_ERRORS = [
+const FREE_FORM_ERRORS: ErrorEntry[] = [
   ...WRITE_ERRORS,
   ...ACCESS,
   {
