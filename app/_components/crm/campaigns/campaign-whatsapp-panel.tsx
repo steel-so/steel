@@ -501,11 +501,11 @@ export function CampaignWhatsAppPanel({
                 ? 'Também enviar pelo WhatsApp'
                 : 'Enviar pelo WhatsApp'}
             </span>
-            <span className='text-muted-foreground text-xs'>
-              {whatsapp.available
-                ? 'Mesmo público, só quem tem WhatsApp e não pediu para sair.'
-                : whatsapp.reason}
-            </span>
+            {whatsapp.available ? null : (
+              <span className='text-muted-foreground text-xs'>
+                {whatsapp.reason}
+              </span>
+            )}
           </span>
         </span>
         <Switch

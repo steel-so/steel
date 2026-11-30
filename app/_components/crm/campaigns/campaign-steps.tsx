@@ -194,11 +194,6 @@ export function ContentStep({
             <SteelIcon icon={Mail01Icon} size={18} className='mt-0.5' />
             <span className='min-w-0'>
               <span className='block font-medium'>Enviar por e-mail</span>
-              <span className='text-muted-foreground text-xs'>
-                {draft.emailEnabled && !draft.whatsappEnabled
-                  ? 'Ative o WhatsApp para poder desligar o e-mail.'
-                  : 'Desligue para enviar só pelo WhatsApp.'}
-              </span>
             </span>
           </span>
           <Switch
