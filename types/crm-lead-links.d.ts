@@ -1,0 +1,49 @@
+export interface CrmLeadLinkRefDTO {
+  id: string
+  name: string
+}
+
+export interface CrmLeadLinkOpportunityDTO extends CrmLeadLinkRefDTO {
+  amount: number | null
+  stageName: string
+  pipelineName: string
+}
+
+export interface CrmLeadLinkProposalDTO extends CrmLeadLinkRefDTO {
+  status: 'DRAFT' | 'SENT' | 'VIEWED' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
+}
+
+export interface CrmLeadLinkCampaignDTO extends CrmLeadLinkRefDTO {
+  emailStatus: string
+  whatsappStatus: string
+  converted: boolean
+}
+
+export interface CrmLeadLinkNoteDTO {
+  id: string
+  title: string | null
+  createdAt: string
+}
+
+/** Everything a lead owns or is connected to, for the lead side panel. */
+export interface CrmLeadLinksDTO {
+  company: CrmLeadLinkRefDTO | null
+  person: CrmLeadLinkRefDTO | null
+  opportunities: CrmLeadLinkOpportunityDTO[]
+  proposals: CrmLeadLinkProposalDTO[]
+  campaigns: CrmLeadLinkCampaignDTO[]
+  interestProducts: CrmLeadLinkRefDTO[]
+  notes: { total: number; latest: CrmLeadLinkNoteDTO[] }
+  score: { total: number; events: number }
+  origin: {
+    formName: string | null
+    adHeadline: string | null
+    adSourceType: string | null
+  }
+}
+
+export interface CrmLeadLinkOptionDTO {
+  id: string
+  label: string
+  hint: string | null
+}

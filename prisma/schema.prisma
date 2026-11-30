@@ -2643,6 +2643,7 @@ model CrmCompany {
   updatedBy    User?     @relation("CrmCompanyUpdatedBy", fields: [updatedById], references: [id])
 
   people        CrmPerson[]
+  leads         CrmLead[]   @relation("CrmLeadCompany")
   opportunities CrmOpportunity[]
   tasks         CrmTask[]
   notes         CrmNote[]
@@ -2812,6 +2813,8 @@ model CrmOpportunity {
   pipelineId       String    @map("pipeline_id")
   stageId          String    @map("stage_id")
   companyId        String?   @map("company_id")
+  /// Lead ligado à oportunidade (vários por lead).
+  leadId           String?   @map("lead_id")
   pointOfContactId String?   @map("point_of_contact_id")
   ownerId          String?   @map("owner_id")
   source           String?
@@ -2834,6 +2837,7 @@ model CrmOpportunity {
   pipeline       CrmPipeline      @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
   stage          CrmPipelineStage @relation(fields: [stageId], references: [id], onDelete: Restrict)
   company        CrmCompany?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  lead           CrmLead?         @relation("CrmOpportunityLead", fields: [leadId], references: [id], onDelete: SetNull)
   pointOfContact CrmPerson?       @relation("CrmOpportunityPointOfContact", fields: [pointOfContactId], references: [id], onDelete: SetNull)
   owner          User?            @relation("CrmOpportunityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy      User             @relation("CrmOpportunityCreatedBy", fields: [createdById], references: [id])
@@ -2863,6 +2867,7 @@ model CrmOpportunity {
   @@index([workspaceId, position])
   @@index([workspaceId, wonAt])
   @@index([pointOfContactId])
+  @@index([leadId])
   @@map("crm_opportunities")
   documents Document[]
 }
@@ -2981,6 +2986,8 @@ model CrmLead {
   score             Int          @default(0)
   ownerId           String?      @map("owner_id")
   convertedPersonId String?      @map("converted_person_id")
+  /// Empresa do CRM ligada ao lead (o `company` texto continua como veio da origem).
+  companyId         String?      @map("company_id")
 
   // Preenchidos apenas quando stage = CLOSED.
   closeResult      CrmLeadCloseResult? @map("close_result")
@@ -3010,6 +3017,8 @@ model CrmLead {
   createdBy       User       @relation("CrmLeadCreatedBy", fields: [createdById], references: [id])
   updatedBy       User?      @relation("CrmLeadUpdatedBy", fields: [updatedById], references: [id])
   convertedPerson CrmPerson? @relation(fields: [convertedPersonId], references: [id], onDelete: SetNull)
+  linkedCompany   CrmCompany? @relation("CrmLeadCompany", fields: [companyId], references: [id], onDelete: SetNull)
+  opportunities   CrmOpportunity[] @relation("CrmOpportunityLead")
 
   contactAttempts       CrmLeadContactAttempt[]
   interestProducts      CrmLeadInterestProduct[]
@@ -3028,6 +3037,7 @@ model CrmLead {
   @@index([stage])
   @@index([deletedAt])
   @@index([workspaceId, position])
+  @@index([companyId])
   @@map("crm_leads")
   documents Document[]
   sdTickets SdTicket[]

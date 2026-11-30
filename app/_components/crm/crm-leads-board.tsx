@@ -28,6 +28,7 @@ import {
   type CrmNlAnyResult,
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
+import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { CrmOnboardingChecklist } from '@/app/_components/onboarding-checklist/crm-onboarding-checklist'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
@@ -873,6 +874,13 @@ function LeadStagePanel({
 
       <div className='flex flex-col gap-6 px-4'>
         <LeadContacts workspaceId={workspaceId} slug={slug} lead={lead} />
+
+        <LeadLinksSection
+          workspaceId={workspaceId}
+          slug={slug}
+          leadId={lead.id}
+          companyText={lead.company}
+        />
 
         <SdLinkedTicketsSection
           workspaceId={workspaceId}
