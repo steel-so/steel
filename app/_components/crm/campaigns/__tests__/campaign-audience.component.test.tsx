@@ -106,6 +106,7 @@ describe('CampaignAudienceStep', () => {
     expect(fetchBody(spy, '/audience-preview')).toEqual({
       audience: { mailingListIds: [], allPeople: false, leadStages: [] },
       whatsappEnabled: true,
+      emailEnabled: true,
     })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Clientes VIP' }))

@@ -29593,7 +29593,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_53"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_54"
           },
           "409": {
             "$ref": "#/components/responses/409_CRM_APOLLO_NOT_CONNECTED"
@@ -34764,6 +34764,10 @@
                       }
                     }
                   },
+                  "emailEnabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
                   "whatsappEnabled": {
                     "default": false,
                     "type": "boolean"
@@ -35022,6 +35026,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "emailEnabled": {
+                    "type": "boolean"
                   },
                   "emailFrom": {
                     "anyOf": [
@@ -37248,7 +37255,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_60"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_61"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -45380,7 +45387,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_59"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_60"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -45596,7 +45603,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_58"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_59"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_2"
@@ -53977,7 +53984,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_WORKSPACE_SUSPENDED_WORKSPACE_IP_NOT_ALLOWED"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_52"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_53"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -54599,6 +54606,248 @@
           },
           "500": {
             "$ref": "#/components/responses/500_DATABASE_ERROR"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/leads/{leadId}/links": {
+      "get": {
+        "tags": ["CRM · Leads"],
+        "summary": "Vínculos do lead",
+        "operationId": "getWorkspacesByIdCrmLeadsByLeadIdLinks",
+        "description": "Tudo a que o lead está ligado: empresa, pessoa, oportunidades, propostas, campanhas, produtos de interesse, notas, pontuação e origem.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "description": "ID do lead.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmLeadLinks"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_2"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": ["CRM · Leads"],
+        "summary": "Alterar um vínculo do lead",
+        "operationId": "patchWorkspacesByIdCrmLeadsByLeadIdLinks",
+        "description": "Uma alteração por chamada: `companyId` (ou `null` para desvincular), `addOpportunityId` ou `removeOpportunityId`. Um lead pode ter várias oportunidades.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "description": "ID do lead.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "companyId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addOpportunityId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "removeOpportunityId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vínculos atualizados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmLeadLinks"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_52"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/leads/{leadId}/links/options": {
+      "get": {
+        "tags": ["CRM · Leads"],
+        "summary": "Buscar empresas ou oportunidades para vincular",
+        "operationId": "getWorkspacesByIdCrmLeadsByLeadIdLinksOptions",
+        "description": "Até 20 resultados, por nome.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "description": "ID do lead.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["company", "opportunity"]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Opções.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CrmLeadLinkOption"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_2"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
           }
         },
         "security": [
@@ -65537,7 +65786,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_55"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_56"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -65615,7 +65864,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_56"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_57"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -65681,7 +65930,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_39"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_54"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_55"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -67286,7 +67535,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
           },
           "404": {
-            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_57"
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_58"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -190082,6 +190331,51 @@
             },
             "examples": {
               "RESOURCE_NOT_FOUND": {
+                "summary": "RESOURCE_NOT_FOUND — Lead inexistente no workspace",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "CrmLead not found",
+                  "error": {
+                    "code": "RESOURCE_NOT_FOUND"
+                  }
+                }
+              },
+              "RESOURCE_NOT_FOUND_2": {
+                "summary": "RESOURCE_NOT_FOUND — Empresa inexistente no workspace",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "CrmCompany not found",
+                  "error": {
+                    "code": "RESOURCE_NOT_FOUND"
+                  }
+                }
+              },
+              "RESOURCE_NOT_FOUND_3": {
+                "summary": "RESOURCE_NOT_FOUND — Oportunidade inexistente no workspace",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "CrmOpportunity not found",
+                  "error": {
+                    "code": "RESOURCE_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "404_RESOURCE_NOT_FOUND_53": {
+        "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "RESOURCE_NOT_FOUND": {
                 "summary": "RESOURCE_NOT_FOUND — Lead inexistente",
                 "value": {
                   "success": false,
@@ -190096,7 +190390,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_53": {
+      "404_RESOURCE_NOT_FOUND_54": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190119,7 +190413,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_54": {
+      "404_RESOURCE_NOT_FOUND_55": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190142,7 +190436,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_55": {
+      "404_RESOURCE_NOT_FOUND_56": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190187,7 +190481,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_56": {
+      "404_RESOURCE_NOT_FOUND_57": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190221,7 +190515,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_57": {
+      "404_RESOURCE_NOT_FOUND_58": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190244,7 +190538,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_58": {
+      "404_RESOURCE_NOT_FOUND_59": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190267,7 +190561,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_59": {
+      "404_RESOURCE_NOT_FOUND_60": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -190290,7 +190584,7 @@
           }
         }
       },
-      "404_RESOURCE_NOT_FOUND_60": {
+      "404_RESOURCE_NOT_FOUND_61": {
         "description": "Não encontrado: `RESOURCE_NOT_FOUND`",
         "content": {
           "application/json": {
@@ -224267,6 +224561,9 @@
             "type": "string",
             "example": "campanha"
           },
+          "emailEnabled": {
+            "type": "boolean"
+          },
           "emailFrom": {
             "anyOf": [
               {
@@ -224712,6 +225009,7 @@
           "sitePageId",
           "externalUrl",
           "utmMedium",
+          "emailEnabled",
           "emailFrom",
           "emailSubject",
           "emailPreheader",
@@ -224838,6 +225136,9 @@
           "utmMedium": {
             "type": "string",
             "example": "campanha"
+          },
+          "emailEnabled": {
+            "type": "boolean"
           },
           "emailFrom": {
             "anyOf": [
@@ -225300,6 +225601,7 @@
           "sitePageId",
           "externalUrl",
           "utmMedium",
+          "emailEnabled",
           "emailFrom",
           "emailSubject",
           "emailPreheader",
@@ -233440,6 +233742,259 @@
           "note",
           "createdById",
           "createdAt"
+        ]
+      },
+      "CrmLeadLinkOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "label", "hint"]
+      },
+      "CrmLeadLinks": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opportunities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stageName": {
+                  "type": "string"
+                },
+                "pipelineName": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name", "amount", "stageName", "pipelineName"]
+            }
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["DRAFT", "SENT", "VIEWED", "ACCEPTED", "REJECTED", "EXPIRED"]
+                }
+              },
+              "required": ["id", "name", "status"]
+            }
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "emailStatus": {
+                  "type": "string"
+                },
+                "whatsappStatus": {
+                  "type": "string"
+                },
+                "converted": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "name", "emailStatus", "whatsappStatus", "converted"]
+            }
+          },
+          "interestProducts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "name"]
+            }
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "latest": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "title", "createdAt"]
+                }
+              }
+            },
+            "required": ["total", "latest"]
+          },
+          "score": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "events": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["total", "events"]
+          },
+          "origin": {
+            "type": "object",
+            "properties": {
+              "formName": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "adHeadline": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "adSourceType": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["formName", "adHeadline", "adSourceType"]
+          }
+        },
+        "required": [
+          "company",
+          "person",
+          "opportunities",
+          "proposals",
+          "campaigns",
+          "interestProducts",
+          "notes",
+          "score",
+          "origin"
         ]
       },
       "CrmLeadMeeting": {

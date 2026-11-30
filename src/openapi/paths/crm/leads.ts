@@ -19,8 +19,16 @@ import {
   UpdateCrmLeadScoringRuleSchema,
   UpsertCrmLeadQualificationSchema,
 } from '@/src/schemas/crm-lead.schema'
+import {
+  CrmLeadLinkOptionsSchema,
+  UpdateCrmLeadLinksSchema,
+} from '@/src/schemas/crm-lead-links.schema'
 import { dto } from '../../common'
 import type { ErrorSpec, RouteConfig } from '../../registry'
+import {
+  CrmLeadLinkOptionDTO,
+  CrmLeadLinksDTO,
+} from '../../schemas/crm/lead-links'
 import {
   CrmDocumentSummaryDTO,
   CrmLeadContactAttemptDTO,
@@ -562,6 +570,60 @@ export const crmLeadsRoutes: RouteConfig[] = [
       },
     },
     errors: [...CRM_ERRORS, LEAD_NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/leads/{leadId}/links',
+    tags: [TAG],
+    summary: 'Vínculos do lead',
+    description: describe(
+      'Tudo a que o lead está ligado: empresa, pessoa, oportunidades, propostas, campanhas, produtos de interesse, notas, pontuação e origem.',
+      crmAccess('leads', 'VIEW'),
+    ),
+    params: LEAD_ID,
+    responses: { 200: { description: 'Vínculos.', schema: CrmLeadLinksDTO } },
+    errors: [...CRM_ERRORS, LEAD_NOT_FOUND],
+  },
+  {
+    method: 'patch',
+    path: '/workspaces/{id}/crm/leads/{leadId}/links',
+    tags: [TAG],
+    summary: 'Alterar um vínculo do lead',
+    description: describe(
+      'Uma alteração por chamada: `companyId` (ou `null` para desvincular), `addOpportunityId` ou `removeOpportunityId`. Um lead pode ter várias oportunidades.',
+      crmAccess('leads', 'EDIT'),
+    ),
+    consent: true,
+    params: LEAD_ID,
+    body: UpdateCrmLeadLinksSchema,
+    responses: {
+      200: { description: 'Vínculos atualizados.', schema: CrmLeadLinksDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      LEAD_NOT_FOUND,
+      notFoundError('CrmCompany', 'Empresa inexistente no workspace'),
+      notFoundError('CrmOpportunity', 'Oportunidade inexistente no workspace'),
+    ],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/leads/{leadId}/links/options',
+    tags: [TAG],
+    summary: 'Buscar empresas ou oportunidades para vincular',
+    description: describe(
+      'Até 20 resultados, por nome.',
+      crmAccess('leads', 'VIEW'),
+    ),
+    params: LEAD_ID,
+    query: CrmLeadLinkOptionsSchema,
+    responses: {
+      200: {
+        description: 'Opções.',
+        schema: z.array(CrmLeadLinkOptionDTO),
+      },
+    },
+    errors: [...CRM_ERRORS],
   },
   {
     method: 'post',
