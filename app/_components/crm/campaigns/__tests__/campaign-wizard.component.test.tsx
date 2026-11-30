@@ -264,24 +264,17 @@ describe('CrmCampaignWizard', () => {
     )
   })
 
-  it('should list the issues on the review step and block the launch', async () => {
+  it('should not leave a step that still has issues', async () => {
     setup(
       campaign({
         issues: [{ step: 'content', message: 'Informe o assunto do e-mail' }],
       }),
     )
     fireEvent.click(screen.getByRole('button', { name: /Revisar e enviar/ }))
-    expect(await screen.findByText('Informe o assunto do e-mail')).toBeTruthy()
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: /Confirmo a base legal/ }),
-    )
-    expect(
-      (
-        screen.getByRole('button', {
-          name: /Enviar campanha/,
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /Continuar/ }))
+    await waitFor(() => expect(screen.getByLabelText('Assunto')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /Enviar campanha/ })).toBeNull()
+    expect(screen.queryByText('Envio de teste')).toBeNull()
   })
 
   it('should schedule with a send window', async () => {
