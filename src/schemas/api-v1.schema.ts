@@ -207,52 +207,96 @@ export type ListV1WhatsAppWaitingConversationsDTO = z.infer<
 /** E.164: optional `+`, country code and number, 8–15 digits. */
 const E164 = /^\+?[1-9]\d{7,14}$/
 
+const v1WhatsAppDestination = {
+  conversationId: id.optional().meta({
+    description:
+      'Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`.',
+  }),
+  contactId: id.optional().meta({
+    description:
+      'Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma.',
+  }),
+  to: z
+    .string()
+    .regex(E164, 'Informe o número no formato E.164, com DDI (+5511999990000)')
+    .optional()
+    .meta({
+      description:
+        'Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.',
+      example: '+5511999990000',
+    }),
+  connectionId: id.optional().meta({ description: 'Conexão que envia.' }),
+}
+
+/** Exactly one way to say where a WhatsApp message goes. */
+const hasV1WhatsAppDestination = (data: {
+  conversationId?: string
+  contactId?: string
+  to?: string
+  connectionId?: string
+}) => {
+  if (data.conversationId) {
+    return !data.contactId && !data.to && !data.connectionId
+  }
+  if (data.to) return !data.contactId
+  return !!data.contactId && !!data.connectionId
+}
+
+const v1WhatsAppDestinationIssue = {
+  message:
+    'Informe um destino: conversationId, contactId e connectionId, ou to',
+  path: ['conversationId'],
+}
+
 export const SendV1WhatsAppTemplateSchema = z
   .object({
-    conversationId: id.optional().meta({
-      description:
-        'Conversa existente. Ou informe `contactId` + `connectionId`, ou `to`.',
-    }),
-    contactId: id.optional().meta({
-      description:
-        'Contato. Com `connectionId`, usa a conversa aberta do contato ou abre uma.',
-    }),
-    to: z
-      .string()
-      .regex(
-        E164,
-        'Informe o número no formato E.164, com DDI (+5511999990000)',
-      )
-      .optional()
-      .meta({
-        description:
-          'Número em E.164 (`+5511999990000`). Acha ou cria o contato e a conversa. `connectionId` é opcional: sem ele, usa a única conexão do workspace.',
-        example: '+5511999990000',
-      }),
-    connectionId: id.optional().meta({ description: 'Conexão que envia.' }),
+    ...v1WhatsAppDestination,
     templateName: z.string().min(1),
     language: z.string().min(1).max(20).meta({ example: 'pt_BR' }),
     components: z.array(z.unknown()).optional().meta({
       description: 'Componentes da Cloud API (variáveis do corpo, cabeçalho).',
     }),
   })
-  .refine(
-    (data) => {
-      if (data.conversationId) {
-        return !data.contactId && !data.to && !data.connectionId
-      }
-      if (data.to) return !data.contactId
-      return !!data.contactId && !!data.connectionId
-    },
-    {
-      message:
-        'Informe um destino: conversationId, contactId e connectionId, ou to',
-      path: ['conversationId'],
-    },
-  )
+  .refine(hasV1WhatsAppDestination, v1WhatsAppDestinationIssue)
 export type SendV1WhatsAppTemplateDTO = z.infer<
   typeof SendV1WhatsAppTemplateSchema
 >
+
+export const SendV1WhatsAppTextSchema = z
+  .object({
+    ...v1WhatsAppDestination,
+    text: z.string().min(1, 'Mensagem não pode ser vazia').max(4096).meta({
+      description: 'Texto da mensagem (até 4096 caracteres).',
+    }),
+    replyToMessageId: id.optional().meta({
+      description: 'Mensagem da conversa que esta responde (citação).',
+    }),
+  })
+  .refine(hasV1WhatsAppDestination, v1WhatsAppDestinationIssue)
+export type SendV1WhatsAppTextDTO = z.infer<typeof SendV1WhatsAppTextSchema>
+
+export const SendV1WhatsAppMediaSchema = z
+  .object({
+    ...v1WhatsAppDestination,
+    type: z.enum(['IMAGE', 'AUDIO', 'VIDEO', 'DOCUMENT']).meta({
+      description: 'Tipo do arquivo.',
+    }),
+    mediaUrl: z.url().meta({
+      description:
+        'URL https pública do arquivo. O WhatsApp baixa dela na hora do envio.',
+    }),
+    caption: z.string().max(1024).optional().meta({
+      description: 'Legenda (imagem, vídeo e documento).',
+    }),
+    fileName: z.string().max(255).optional().meta({
+      description: 'Nome exibido do documento.',
+    }),
+    replyToMessageId: id.optional().meta({
+      description: 'Mensagem da conversa que esta responde (citação).',
+    }),
+  })
+  .refine(hasV1WhatsAppDestination, v1WhatsAppDestinationIssue)
+export type SendV1WhatsAppMediaDTO = z.infer<typeof SendV1WhatsAppMediaSchema>
 
 /* ------------------------------------------------------------------ */
 /* Registers, knowledge base and documents                              */

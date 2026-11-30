@@ -246,6 +246,7 @@ describe('tool registry validation: MCP hints', () => {
       'sd_move_ticket_phase',
       'sd_reply_to_requester',
       'sd_request_approval',
+      'zap_media_send',
       'zap_message_send_text',
       'zap_template_send',
     ])

@@ -2,7 +2,9 @@ import { z } from 'zod'
 import {
   whatsappConnectionNotFound,
   whatsappContactNotFound,
+  whatsappContactOptedOut,
   whatsappConversationAiHandling,
+  whatsappSessionWindowClosed,
 } from '@/src/errors'
 import { appError, validationError } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -15,6 +17,7 @@ import {
 } from '@/src/lib/whatsapp/template-variables'
 import { SdWhatsappRepository } from '@/src/repositories/sd-whatsapp.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
+import { ApiV1Service } from '@/src/services/api-v1.service'
 import { WhatsAppConnectionService } from '@/src/services/whatsapp-connection.service'
 import { WhatsAppConversationService } from '@/src/services/whatsapp-conversation.service'
 import { WhatsAppMessageService } from '@/src/services/whatsapp-message.service'
@@ -40,17 +43,7 @@ import {
  * as they are.
  */
 
-export const whatsappContactOptedOut = () =>
-  appError(
-    'WHATSAPP_CONTACT_OPTED_OUT',
-    'Este contato pediu para não receber mensagens (LGPD): mensagens automáticas não são enviadas a ele. Se for o caso, responda manualmente pela conversa no Steel.',
-  )
-
-export const whatsappSessionWindowClosed = () =>
-  appError(
-    'WHATSAPP_SESSION_WINDOW_CLOSED',
-    'Fora da janela de 24 h do WhatsApp (API oficial da Meta): texto livre não é permitido. Envie um modelo aprovado pela tela de conversas do Steel.',
-  )
+export { whatsappContactOptedOut, whatsappSessionWindowClosed }
 
 const closedConversation = () =>
   appError(
@@ -394,6 +387,185 @@ export const zapTemplateSendTool: SteelAiTool<SendTemplateArgs> = {
         label: recipient,
         href: conversationHref(base, conversation.id),
       },
+    })
+  },
+}
+
+/* ------------------------------ media send ------------------------------ */
+
+const SendMediaArgs = z.object({
+  conversationId: idSchema,
+  type: z.enum(['IMAGE', 'AUDIO', 'VIDEO', 'DOCUMENT']),
+  mediaUrl: z.url(),
+  caption: z.string().trim().max(1024).optional(),
+  fileName: z.string().trim().max(255).optional(),
+})
+type SendMediaArgs = z.infer<typeof SendMediaArgs>
+
+const MEDIA_LABEL = {
+  IMAGE: 'Imagem',
+  AUDIO: 'Áudio',
+  VIDEO: 'Vídeo',
+  DOCUMENT: 'Documento',
+} as const
+
+export const zapMediaSendTool: SteelAiTool<SendMediaArgs> = {
+  name: 'zap_media_send',
+  label: 'Enviando arquivo no WhatsApp',
+  module: 'COMMUNICATION',
+  kind: 'ACTION',
+  annotations: { destructiveHint: false, openWorldHint: true },
+  customerFacing: true,
+  description:
+    'Envia uma IMAGEM, ÁUDIO, VÍDEO ou DOCUMENTO ao cliente numa conversa aberta do WhatsApp, a partir de uma URL https pública (`mediaUrl`), com `caption` opcional (até 1024 caracteres) e `fileName` para documentos. A mensagem vai ao cliente de verdade e não pode ser desfeita. Mesmas recusas do envio de texto: conversa encerrada, sob resposta automática da IA, contato descadastrado (LGPD) e, na API oficial da Meta, fora da janela de 24 h.',
+  parameters: {
+    type: 'object',
+    properties: {
+      conversationId: {
+        type: 'string',
+        description: 'Id da conversa (de zap_conversations_list).',
+      },
+      type: {
+        type: 'string',
+        enum: ['IMAGE', 'AUDIO', 'VIDEO', 'DOCUMENT'],
+        description: 'Tipo do arquivo.',
+      },
+      mediaUrl: {
+        type: 'string',
+        description: 'URL https pública do arquivo.',
+      },
+      caption: { type: 'string', description: 'Legenda (opcional).' },
+      fileName: {
+        type: 'string',
+        description: 'Nome exibido do documento (opcional).',
+      },
+    },
+    required: ['conversationId', 'type', 'mediaUrl'],
+    additionalProperties: false,
+  },
+  permission: { resource: 'conversations', action: 'CREATE' },
+  parse: zodParser(SendMediaArgs),
+  async preview(ctx, args) {
+    const loaded = await loadSendable(ctx, args.conversationId)
+    if (!loaded.ok) return loaded
+    const { conversation, connection, base } = loaded.value
+    const recipient = contactLabel(conversation)
+    return ok({
+      title: `Enviar ${MEDIA_LABEL[args.type].toLowerCase()} no WhatsApp para ${recipient}`,
+      summary:
+        'Atenção: o arquivo será entregue ao cliente pelo WhatsApp e não pode ser desfeito.',
+      fields: [
+        { label: 'Destinatário', after: recipient },
+        {
+          label: 'Conexão',
+          after: `${connection.label} (${connection.phoneNumber})`,
+        },
+        { label: MEDIA_LABEL[args.type], after: args.mediaUrl },
+        ...(args.caption ? [{ label: 'Legenda', after: args.caption }] : []),
+      ],
+      target: {
+        type: 'whatsapp_conversation',
+        id: conversation.id,
+        label: recipient,
+        href: conversationHref(base, conversation.id),
+      },
+    })
+  },
+  async execute(ctx, args) {
+    const loaded = await loadSendable(ctx, args.conversationId)
+    if (!loaded.ok) return loaded
+    const sent = await WhatsAppMessageService.sendMedia(
+      ctx.actorId,
+      ctx.workspaceId,
+      args.conversationId,
+      {
+        type: args.type,
+        mediaUrl: args.mediaUrl,
+        caption: args.caption,
+        fileName: args.fileName,
+      },
+    )
+    if (!sent.ok) return sent
+    const { conversation, base } = loaded.value
+    const recipient = contactLabel(conversation)
+    return ok({
+      data: {
+        messageId: sent.value.id,
+        conversationId: conversation.id,
+        status: sent.value.status,
+      },
+      summary: `${MEDIA_LABEL[args.type]} enviado para ${recipient}`,
+      target: {
+        type: 'whatsapp_conversation',
+        id: conversation.id,
+        label: recipient,
+        href: conversationHref(base, conversation.id),
+      },
+    })
+  },
+}
+
+/* --------------------------- start a conversation --------------------------- */
+
+const StartConversationArgs = z
+  .object({
+    to: z
+      .string()
+      .trim()
+      .regex(/^\+?[1-9]\d{7,14}$/)
+      .optional(),
+    contactId: idSchema.optional(),
+    connectionId: idSchema.optional(),
+  })
+  .refine((a) => Boolean(a.to) !== Boolean(a.contactId), {
+    message: 'Informe `to` ou `contactId`',
+  })
+type StartConversationArgs = z.infer<typeof StartConversationArgs>
+
+export const zapConversationStartTool: SteelAiTool<StartConversationArgs> = {
+  name: 'zap_conversation_start',
+  label: 'Abrindo conversa no WhatsApp',
+  module: 'COMMUNICATION',
+  kind: 'CREATE',
+  annotations: { destructiveHint: false },
+  description:
+    'Abre (ou reaproveita, se já houver uma aberta) a conversa com um número (`to`, com DDI: +5511999990000; cria o contato se não existir) ou com um contato (`contactId`). `connectionId` escolhe a conexão; sem ele usa a única do workspace. NÃO envia mensagem: devolve `conversationId` para usar em zap_message_send_text, zap_media_send ou zap_template_send. Com um número que nunca escreveu, só um modelo aprovado (zap_template_send) pode ser a primeira mensagem.',
+  parameters: {
+    type: 'object',
+    properties: {
+      to: {
+        type: 'string',
+        description: 'Número em E.164, ex.: +5511999990000.',
+      },
+      contactId: { type: 'string', description: 'Id do contato.' },
+      connectionId: { type: 'string', description: 'Id da conexão.' },
+    },
+    additionalProperties: false,
+  },
+  permission: { resource: 'conversations', action: 'CREATE' },
+  parse: zodParser(StartConversationArgs),
+  async preview(_ctx, args) {
+    return ok({
+      title: 'Abrir conversa no WhatsApp',
+      summary: 'Nenhuma mensagem é enviada ao cliente.',
+      fields: [
+        {
+          label: args.to ? 'Número' : 'Contato',
+          after: args.to ?? (args.contactId as string),
+        },
+      ],
+    })
+  },
+  async execute(ctx, args) {
+    const conversationId = await ApiV1Service.startWhatsAppConversation(
+      ctx.actorId,
+      ctx.workspaceId,
+      args,
+    )
+    if (!conversationId.ok) return conversationId
+    return ok({
+      data: { conversationId: conversationId.value },
+      summary: 'Conversa aberta; nenhuma mensagem foi enviada',
     })
   },
 }

@@ -16,6 +16,21 @@ order: 1
 - **Produto:** as novidades de tela ficam no [changelog do produto](/changelog),
   que também tem [RSS](/changelog/rss.xml).
 
+## 30/11/2026: envio de texto e arquivo no WhatsApp, e a referência por grupo
+
+- Novas rotas da [API v1](/dev/api-v1/comunicacao): `POST
+  /api/v1/whatsapp/messages/text` (texto livre) e `POST
+  /api/v1/whatsapp/messages/media` (imagem, áudio, vídeo ou documento por URL),
+  com os mesmos destinos do template (`to`, `contactId` + `connectionId` ou
+  `conversationId`). Na API oficial da Meta valem só até 24 horas depois da
+  última mensagem do cliente. O CLI ganha `steel zap send --text` e `--media`;
+  o SDK, `whatsapp.sendText()` e `whatsapp.sendMedia()`; o MCP, `zap_media_send`
+  e `zap_conversation_start`.
+- A [referência da API](/dev/api) passa a carregar um grupo por vez (Conta,
+  CRM, ServiceDesk, Comunicação…), escolhido no menu, e abre bem mais rápido. O
+  documento completo segue em `/dev/api/openapi.json`; cada grupo, em
+  `/dev/api/openapi.json?group=<grupo>`.
+
 ## 18/10/2026: API v1, tokens pessoais, webhooks enviados e Steel CLI
 
 - Nova [API pública v1](/dev/api-v1) em `/api/v1/...`, com a política de

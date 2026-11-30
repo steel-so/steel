@@ -1,6 +1,6 @@
 ---
 title: Comunicação na API v1
-description: Listar templates do WhatsApp, enviar um template aprovado, ver a fila de conversas aguardando atendimento e acompanhar uma transmissão, com curl, steel CLI e SDK.
+description: Listar templates do WhatsApp, enviar um template aprovado, texto livre ou um arquivo, ver a fila de conversas aguardando atendimento e acompanhar uma transmissão, com curl, steel CLI e SDK.
 section: api-v1
 order: 6
 ---
@@ -12,14 +12,18 @@ rodam com as suas permissões na Comunicação. Os exemplos usam `$STEEL_URL` e
 | Operação | Rota | Escopo | CLI | SDK |
 | --- | --- | --- | --- | --- |
 | Listar templates | `GET /api/v1/whatsapp/templates` | `api:read` | `steel zap templates` | `whatsapp.templates()` |
-| Enviar template | `POST /api/v1/whatsapp/messages/template` | `api:write` | `steel zap send` | `whatsapp.sendTemplate()` |
+| Enviar template | `POST /api/v1/whatsapp/messages/template` | `api:write` | `steel zap send --template` | `whatsapp.sendTemplate()` |
+| Enviar texto | `POST /api/v1/whatsapp/messages/text` | `api:write` | `steel zap send --text` | `whatsapp.sendText()` |
+| Enviar arquivo | `POST /api/v1/whatsapp/messages/media` | `api:write` | `steel zap send --media` | `whatsapp.sendMedia()` |
 | Conversas aguardando | `GET /api/v1/whatsapp/conversations/waiting` | `api:read` | — | — |
 | Situação da transmissão | `GET /api/v1/whatsapp/broadcasts/{broadcastId}` | `api:read` | `steel zap broadcast status` | `whatsapp.broadcast()` |
 
-A v1 envia só **templates** (os modelos aprovados pela Meta), que valem a
-qualquer hora. Texto livre numa conversa fica no aplicativo; na API oficial da
-Meta ele só é aceito dentro da janela de 24 horas depois da última mensagem do
-cliente. A fila de conversas sem atendente está em
+A v1 envia **templates** (os modelos aprovados pela Meta, que valem a qualquer
+hora), **texto livre** e **arquivos**. Na API oficial da Meta, texto e arquivo
+só são aceitos dentro da janela de 24 horas depois da última mensagem do
+cliente; fora dela, ou para quem nunca escreveu, comece por um template. Os três
+envios têm os mesmos [destinos](#enviar-um-template) e os mesmos
+[limites](#limites-do-envio). A fila de conversas sem atendente está em
 [Conversas aguardando atendimento](#conversas-aguardando-atendimento).
 
 ## Listar templates
@@ -173,6 +177,85 @@ if (!sent.ok && sent.error.code === 'RATE_LIMITED') {
 }
 ```
 
+## Enviar texto
+
+Texto livre (até 4096 caracteres), com o mesmo destino do template: `to`,
+`contactId` + `connectionId` ou `conversationId`. Opcionalmente `replyToMessageId`
+cita uma mensagem da conversa.
+
+```bash
+curl -X POST "$STEEL_URL/api/v1/whatsapp/messages/text" \
+  -H "Authorization: Bearer $STEEL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "conversationId": "cm2cnv0007", "text": "Olá, Ana! Seu pedido saiu para entrega." }'
+```
+
+A resposta é a mesma mensagem do envio de template (`201`, `type: "TEXT"`).
+
+```bash
+steel zap send --text "Olá, Ana!" --conversation cm2cnv0007 --yes
+steel zap send --text "Olá, Ana!" --to 5511999990000 --yes
+```
+
+```ts
+const sent = await steel.whatsapp.sendText({
+  conversationId: 'cm2cnv0007',
+  text: 'Olá, Ana! Seu pedido saiu para entrega.',
+})
+if (!sent.ok && sent.error.code === 'WHATSAPP_SESSION_WINDOW_CLOSED') {
+  // fora das 24 h: envie um template com steel.whatsapp.sendTemplate()
+}
+```
+
+Antes de chamar a Meta, o Steel recusa o envio quando a conexão é da Meta e o
+cliente não escreveu nas últimas 24 horas (`422 WHATSAPP_SESSION_WINDOW_CLOSED`)
+ou quando o contato pediu para não receber mensagens
+(`422 WHATSAPP_CONTACT_OPTED_OUT`, LGPD). Conexões Z-API não têm a janela.
+
+## Enviar um arquivo
+
+Uma imagem, áudio, vídeo ou documento a partir de uma **URL https pública**
+(o WhatsApp baixa dela na hora do envio). Mesmo destino, mesma janela de 24
+horas e mesmas recusas do texto.
+
+| Campo | Valores |
+| --- | --- |
+| `type` | `IMAGE`, `AUDIO`, `VIDEO` ou `DOCUMENT` |
+| `mediaUrl` | URL https do arquivo |
+| `caption` | Legenda, até 1024 caracteres (opcional) |
+| `fileName` | Nome exibido do documento (opcional) |
+| `replyToMessageId` | Mensagem citada (opcional) |
+
+```bash
+curl -X POST "$STEEL_URL/api/v1/whatsapp/messages/media" \
+  -H "Authorization: Bearer $STEEL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "to": "+5511999990000",
+    "type": "DOCUMENT",
+    "mediaUrl": "https://exemplo.com/proposta.pdf",
+    "fileName": "proposta.pdf",
+    "caption": "Segue a proposta."
+  }'
+```
+
+```bash
+steel zap send --media https://exemplo.com/proposta.pdf --file-name proposta.pdf --to 5511999990000 --yes
+steel zap send --media https://exemplo.com/foto.png --caption "Veja" --conversation cm2cnv0007 --yes
+```
+
+O CLI deduz o tipo pela extensão da URL (`png`, `jpg`, `mp3`, `mp4`…; o resto é
+documento); force com `--type imagem|audio|video|documento`.
+
+```ts
+await steel.whatsapp.sendMedia({
+  conversationId: 'cm2cnv0007',
+  type: 'IMAGE',
+  mediaUrl: 'https://exemplo.com/foto.png',
+  caption: 'Veja',
+})
+```
+
 ### Limites do envio
 
 - **20 mensagens por minuto por conexão**, somando todos os envios do
@@ -181,7 +264,8 @@ if (!sent.ok && sent.error.code === 'RATE_LIMITED') {
   `402 WHATSAPP_MESSAGE_LIMIT_REACHED` ou `402 WHATSAPP_CONVERSATION_LIMIT_REACHED`
   até o mês virar ou o plano mudar.
 - Só conexões da **Meta (Cloud API)** enviam template. Uma conexão Z-API
-  responde `502 WHATSAPP_PROVIDER_ERROR`.
+  responde `502 WHATSAPP_PROVIDER_ERROR`. Texto e arquivo funcionam nos dois
+  provedores.
 
 ### Erros
 
@@ -191,6 +275,8 @@ if (!sent.ok && sent.error.code === 'RATE_LIMITED') {
 | `422 VALIDATION_ERROR` | Faltou `templateName` ou `language`, número fora do E.164 ou nenhum destino |
 | `404 WHATSAPP_CONNECTION_NOT_FOUND`, `WHATSAPP_CONTACT_NOT_FOUND`, `WHATSAPP_CONVERSATION_NOT_FOUND` | O id não existe neste workspace |
 | `409 WHATSAPP_CONVERSATION_AI_HANDLING` | A IA está atendendo a conversa. Tire a conversa do atendimento da IA no aplicativo e envie de novo |
+| `422 WHATSAPP_SESSION_WINDOW_CLOSED` | Texto ou arquivo numa conexão Meta sem mensagem do cliente nas últimas 24 horas. Envie um template |
+| `422 WHATSAPP_CONTACT_OPTED_OUT` | O contato pediu para não receber mensagens (LGPD). Texto e arquivo não são enviados a ele |
 | `502 WHATSAPP_PROVIDER_ERROR` | A Meta recusou: template não aprovado nesse idioma, variáveis a mais ou a menos, número sem WhatsApp, ou conexão Z-API. A mensagem traz o motivo quando a Meta informa |
 | `429 RATE_LIMITED` | 20 por minuto por conexão, ou o limite do token. Espere o `Retry-After` |
 

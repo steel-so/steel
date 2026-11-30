@@ -25,6 +25,8 @@ vi.mock('@/src/services/api-v1.service', () => ({
     listPipelines: vi.fn(),
     importLeads: vi.fn(),
     sendWhatsAppTemplate: vi.fn(),
+    sendWhatsAppText: vi.fn(),
+    sendWhatsAppMedia: vi.fn(),
     listSdPhases: vi.fn(),
   },
 }))
@@ -72,7 +74,9 @@ import * as ticket from '@/app/api/v1/servicedesk/tickets/[ticketId]/route'
 import * as tickets from '@/app/api/v1/servicedesk/tickets/route'
 import * as broadcast from '@/app/api/v1/whatsapp/broadcasts/[broadcastId]/route'
 import * as waiting from '@/app/api/v1/whatsapp/conversations/waiting/route'
+import * as sendMedia from '@/app/api/v1/whatsapp/messages/media/route'
 import * as sendTemplate from '@/app/api/v1/whatsapp/messages/template/route'
+import * as sendText from '@/app/api/v1/whatsapp/messages/text/route'
 import * as templates from '@/app/api/v1/whatsapp/templates/route'
 import { forbidden } from '@/src/errors'
 import { type ApiSession, resolveApiSession } from '@/src/lib/api/session'
@@ -512,6 +516,54 @@ describe('Comunicação', () => {
     })
     expect(res.status).toBe(201)
     expect(ApiV1Service.sendWhatsAppTemplate).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      body,
+    )
+  })
+
+  it('sends free text to a number', async () => {
+    vi.mocked(ApiV1Service.sendWhatsAppText).mockResolvedValue(
+      ok({ id: 'm2' } as never),
+    )
+    const body = { to: '+5511999990000', text: 'Olá!' }
+    const res = await call(sendText.POST, '/whatsapp/messages/text', {
+      method: 'POST',
+      body,
+    })
+    expect(res.status).toBe(201)
+    expect(ApiV1Service.sendWhatsAppText).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      body,
+    )
+  })
+
+  it('rejects free text without a destination', async () => {
+    const res = await call(sendText.POST, '/whatsapp/messages/text', {
+      method: 'POST',
+      body: { text: 'Olá!' },
+    })
+    expect(res.status).toBe(422)
+    expect(ApiV1Service.sendWhatsAppText).not.toHaveBeenCalled()
+  })
+
+  it('sends a media message to a conversation', async () => {
+    vi.mocked(ApiV1Service.sendWhatsAppMedia).mockResolvedValue(
+      ok({ id: 'm3' } as never),
+    )
+    const body = {
+      conversationId: 'cv1',
+      type: 'DOCUMENT',
+      mediaUrl: 'https://example.com/proposta.pdf',
+      fileName: 'proposta.pdf',
+    }
+    const res = await call(sendMedia.POST, '/whatsapp/messages/media', {
+      method: 'POST',
+      body,
+    })
+    expect(res.status).toBe(201)
+    expect(ApiV1Service.sendWhatsAppMedia).toHaveBeenCalledWith(
       'u1',
       'ws1',
       body,

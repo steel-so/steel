@@ -28,6 +28,8 @@ import {
 } from './whatsapp/conversations'
 import { zapDashboardTool } from './whatsapp/dashboard'
 import {
+  zapConversationStartTool,
+  zapMediaSendTool,
   zapMessageSendTextTool,
   zapTemplateSendTool,
 } from './whatsapp/messages'
@@ -71,6 +73,8 @@ export const WHATSAPP_AI_TOOLS: AnySteelAiTool[] = [
   zapQuickReplyUpdateTool,
   zapQuickReplyDeleteTool,
   zapBroadcastCreateDraftTool,
+  zapConversationStartTool,
   zapMessageSendTextTool,
+  zapMediaSendTool,
   zapTemplateSendTool,
 ]

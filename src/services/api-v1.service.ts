@@ -1,11 +1,23 @@
 import type { SdTicketType } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
-import { unauthorized, validationError } from '@/src/errors/app-error'
+import {
+  unauthorized,
+  validationError,
+  whatsappConnectionNotFound,
+  whatsappContactNotFound,
+  whatsappContactOptedOut,
+  whatsappSessionWindowClosed,
+} from '@/src/errors/app-error'
 import type { ApiSession } from '@/src/lib/api/session'
 import { err, ok, type Result } from '@/src/lib/result'
 import { csvToRecords, pickCsvValue } from '@/src/lib/servicedesk/csv'
+import { sdWhatsappWindow } from '@/src/lib/servicedesk/whatsapp'
+import { SdWhatsappRepository } from '@/src/repositories/sd-whatsapp.repository'
+import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import {
+  type SendV1WhatsAppMediaDTO,
   type SendV1WhatsAppTemplateDTO,
+  type SendV1WhatsAppTextDTO,
   V1_LEAD_IMPORT_MAX_ROWS,
 } from '@/src/schemas/api-v1.schema'
 import type { CrmLeadIntakeInput } from '@/src/schemas/crm-lead.schema'
@@ -113,6 +125,90 @@ async function defaultConnectionId(
         : 'O workspace tem mais de uma conexão do WhatsApp: informe connectionId.',
     ),
   )
+}
+
+interface WhatsAppDestinationInput {
+  conversationId?: string
+  contactId?: string
+  to?: string
+  connectionId?: string
+}
+
+/**
+ * The conversation a v1 WhatsApp send goes to: the given one, or the open
+ * conversation of the contact (found or created from `to`) on the connection.
+ */
+async function resolveWhatsAppConversation(
+  actorId: string,
+  workspaceId: string,
+  input: WhatsAppDestinationInput,
+): Promise<Result<string>> {
+  if (input.conversationId) return ok(input.conversationId)
+
+  let contactId = input.contactId
+  let connectionId = input.connectionId
+  if (input.to) {
+    if (!connectionId) {
+      const fallback = await defaultConnectionId(actorId, workspaceId)
+      if (!fallback.ok) return fallback
+      connectionId = fallback.value
+    }
+    const contact = await WhatsAppContactService.findOrCreate(
+      actorId,
+      workspaceId,
+      { waId: input.to.replace(/^\+/, '') },
+    )
+    if (!contact.ok) return contact
+    contactId = contact.value.id
+  }
+  const started = await WhatsAppConversationService.start(
+    actorId,
+    workspaceId,
+    {
+      contactId: contactId as string,
+      connectionId: connectionId as string,
+    },
+  )
+  if (!started.ok) return started
+  return ok(started.value.id)
+}
+
+/** Free text and media: contact not opted out, Meta 24 h window open. */
+async function assertFreeFormAllowed(
+  actorId: string,
+  workspaceId: string,
+  conversationId: string,
+): Promise<Result<void>> {
+  const conversation = await WhatsAppConversationService.get(
+    actorId,
+    workspaceId,
+    conversationId,
+  )
+  if (!conversation.ok) return conversation
+
+  const contact = await WhatsAppContactRepository.findById(
+    conversation.value.contactId,
+    workspaceId,
+  )
+  if (!contact.ok) return contact
+  if (!contact.value) return err(whatsappContactNotFound())
+  if (contact.value.broadcastOptedOutAt) return err(whatsappContactOptedOut())
+
+  const connections = await WhatsAppConnectionService.list(actorId, workspaceId)
+  if (!connections.ok) return connections
+  const connection = connections.value.find(
+    (item) => item.id === conversation.value.connectionId,
+  )
+  if (!connection) return err(whatsappConnectionNotFound())
+
+  if (connection.provider === 'META') {
+    const lastInbound = await SdWhatsappRepository.lastInboundAt(conversationId)
+    if (!lastInbound.ok) return lastInbound
+    if (!sdWhatsappWindow('META', lastInbound.value).open) {
+      return err(whatsappSessionWindowClosed())
+    }
+  }
+  return ok(undefined)
 }
 
 export const ApiV1Service = {
@@ -303,44 +399,100 @@ export const ApiV1Service = {
     workspaceId: string,
     input: SendV1WhatsAppTemplateDTO,
   ): Promise<Result<WhatsAppMessageDTO>> {
-    let conversationId = input.conversationId
-    if (!conversationId) {
-      let contactId = input.contactId
-      let connectionId = input.connectionId
-      if (input.to) {
-        if (!connectionId) {
-          const fallback = await defaultConnectionId(actorId, workspaceId)
-          if (!fallback.ok) return fallback
-          connectionId = fallback.value
-        }
-        const contact = await WhatsAppContactService.findOrCreate(
-          actorId,
-          workspaceId,
-          { waId: input.to.replace(/^\+/, '') },
-        )
-        if (!contact.ok) return contact
-        contactId = contact.value.id
-      }
-      const started = await WhatsAppConversationService.start(
-        actorId,
-        workspaceId,
-        {
-          contactId: contactId as string,
-          connectionId: connectionId as string,
-        },
-      )
-      if (!started.ok) return started
-      conversationId = started.value.id
-    }
+    const conversationId = await resolveWhatsAppConversation(
+      actorId,
+      workspaceId,
+      input,
+    )
+    if (!conversationId.ok) return conversationId
 
     return WhatsAppMessageService.sendTemplate(
       actorId,
       workspaceId,
-      conversationId,
+      conversationId.value,
       {
         templateName: input.templateName,
         language: input.language,
         components: input.components,
+      },
+    )
+  },
+
+  /**
+   * Opens (or reuses) the conversation with a number or a contact without
+   * sending anything: the first step before an MCP/AI send to a new number.
+   */
+  async startWhatsAppConversation(
+    actorId: string,
+    workspaceId: string,
+    input: { contactId?: string; to?: string; connectionId?: string },
+  ): Promise<Result<string>> {
+    return resolveWhatsAppConversation(actorId, workspaceId, input)
+  },
+
+  /**
+   * Free text, with the same destinations as the template send. Free text is
+   * only allowed inside the customer-service window (24 h after the last
+   * message from the customer on the Meta Cloud API) and never to a contact
+   * who opted out (LGPD); both are refused before anything reaches Meta.
+   */
+  async sendWhatsAppText(
+    actorId: string,
+    workspaceId: string,
+    input: SendV1WhatsAppTextDTO,
+  ): Promise<Result<WhatsAppMessageDTO>> {
+    const conversationId = await resolveWhatsAppConversation(
+      actorId,
+      workspaceId,
+      input,
+    )
+    if (!conversationId.ok) return conversationId
+
+    const allowed = await assertFreeFormAllowed(
+      actorId,
+      workspaceId,
+      conversationId.value,
+    )
+    if (!allowed.ok) return allowed
+
+    return WhatsAppMessageService.sendText(
+      actorId,
+      workspaceId,
+      conversationId.value,
+      { text: input.text, replyToMessageId: input.replyToMessageId },
+    )
+  },
+
+  /** An image, audio, video or document by public URL; same rules as text. */
+  async sendWhatsAppMedia(
+    actorId: string,
+    workspaceId: string,
+    input: SendV1WhatsAppMediaDTO,
+  ): Promise<Result<WhatsAppMessageDTO>> {
+    const conversationId = await resolveWhatsAppConversation(
+      actorId,
+      workspaceId,
+      input,
+    )
+    if (!conversationId.ok) return conversationId
+
+    const allowed = await assertFreeFormAllowed(
+      actorId,
+      workspaceId,
+      conversationId.value,
+    )
+    if (!allowed.ok) return allowed
+
+    return WhatsAppMessageService.sendMedia(
+      actorId,
+      workspaceId,
+      conversationId.value,
+      {
+        type: input.type,
+        mediaUrl: input.mediaUrl,
+        caption: input.caption,
+        fileName: input.fileName,
+        replyToMessageId: input.replyToMessageId,
       },
     )
   },

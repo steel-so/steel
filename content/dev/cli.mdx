@@ -277,6 +277,8 @@ steel zap templates                                        # só os aprovados
 steel zap templates --status todos
 steel zap send --template boas_vindas --to 5511999990000 --var 1=Ana --yes
 steel zap send --template lembrete --conversation <id> --var header.1=Outubro --var 1=Ana
+steel zap send --text "Olá, Ana!" --conversation <id> --yes
+steel zap send --media https://exemplo.com/proposta.pdf --file-name proposta.pdf --to 5511999990000 --yes
 steel zap broadcast status <id>
 ```
 
@@ -286,6 +288,10 @@ steel zap broadcast status <id>
   cabeçalho, como `--var header.1=valor`.
 - Com mais de uma conexão, informe `--connection <id>`. Só conexões da Meta
   enviam template, e o envio consome o limite mensal de mensagens do módulo.
+- `--text <mensagem>` envia texto livre e `--media <url>` um arquivo (URL https
+  pública; `--type imagem|audio|video|documento`, `--caption`, `--file-name`).
+  Use um dos três: `--template`, `--text` ou `--media`. Na Meta, texto e arquivo
+  só valem até 24 horas depois da última mensagem do cliente.
 
 ### O que vale para todos
 

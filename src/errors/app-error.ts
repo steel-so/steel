@@ -228,6 +228,18 @@ export const whatsappConversationAiHandling = (
   message = 'A IA está atendendo esta conversa. Remova-a do atendimento da IA para enviar mensagens.',
 ): AppError => appError('WHATSAPP_CONVERSATION_AI_HANDLING', message)
 
+export const whatsappContactOptedOut = (): AppError =>
+  appError(
+    'WHATSAPP_CONTACT_OPTED_OUT',
+    'Este contato pediu para não receber mensagens (LGPD): mensagens automáticas não são enviadas a ele. Se for o caso, responda manualmente pela conversa no Steel.',
+  )
+
+export const whatsappSessionWindowClosed = (): AppError =>
+  appError(
+    'WHATSAPP_SESSION_WINDOW_CLOSED',
+    'Fora da janela de 24 h do WhatsApp (API oficial da Meta): texto livre não é permitido. Envie um modelo aprovado.',
+  )
+
 export const whatsappTeamNotFound = (): AppError =>
   appError('WHATSAPP_TEAM_NOT_FOUND', 'Equipe não encontrada')
 

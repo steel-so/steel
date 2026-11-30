@@ -191,6 +191,23 @@ Sem `connectionId`, o envio usa a única conexão do workspace. Só conexões da
 Meta enviam template, e cada envio consome o limite mensal de mensagens do
 módulo e o de 20 por minuto da conexão.
 
+Texto livre e arquivos têm o mesmo destino. Na Meta, só dentro das 24 horas
+depois da última mensagem do cliente (`WHATSAPP_SESSION_WINDOW_CLOSED` fora
+disso):
+
+```ts
+await steel.whatsapp.sendText({ to: '+5511999990000', text: 'Olá, Ana!' })
+
+await steel.whatsapp.sendMedia({
+  conversationId: '<id-da-conversa>',
+  type: 'DOCUMENT', // IMAGE, AUDIO, VIDEO ou DOCUMENT
+  mediaUrl: 'https://exemplo.com/proposta.pdf', // https público
+  fileName: 'proposta.pdf',
+})
+```
+
+Veja [Comunicação na API v1](/dev/api-v1/comunicacao#enviar-texto).
+
 ## Percorra todas as páginas
 
 Toda lista da v1 pagina por cursor: `limit` (padrão 25, máximo 100) e `cursor`,
@@ -406,7 +423,7 @@ dada como morta (`idle`); ajuste com `idleTimeoutMs`.
 
 - **Tipos dos modelos:** `Me`, `SdTicket`, `SdTicketCreate`, `CrmLead`,
   `CrmLeadCreate`, `CrmOpportunity`, `CrmPipeline`, `WhatsAppTemplate`,
-  `WhatsAppTemplateSend`, `WebhookEndpoint`, `WebhookDelivery`,
+  `WhatsAppTemplateSend`, `WhatsAppTextSend`, `WhatsAppMediaSend`, `WebhookEndpoint`, `WebhookDelivery`,
   `WebhookEvent`, `Page<T>`, `ErrorCode` e os outros, e `paths` e
   `components`, os tipos crus do documento OpenAPI.
 - **Utilitários:** `errorFromResponse` e `toNetworkError` (o que o SDK usa

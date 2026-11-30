@@ -29,17 +29,29 @@ vi.mock('@/src/services/whatsapp-connection.service', () => ({
 vi.mock('@/src/services/whatsapp-contact.service', () => ({
   WhatsAppContactService: { findOrCreate: vi.fn() },
 }))
-vi.mock('@/src/services/whatsapp-conversation.service', () => ({
-  WhatsAppConversationService: { start: vi.fn() },
-}))
 vi.mock('@/src/services/whatsapp-message.service', () => ({
-  WhatsAppMessageService: { sendTemplate: vi.fn() },
+  WhatsAppMessageService: {
+    sendTemplate: vi.fn(),
+    sendText: vi.fn(),
+    sendMedia: vi.fn(),
+  },
+}))
+vi.mock('@/src/repositories/sd-whatsapp.repository', () => ({
+  SdWhatsappRepository: { lastInboundAt: vi.fn() },
+}))
+vi.mock('@/src/repositories/whatsapp-contact.repository', () => ({
+  WhatsAppContactRepository: { findById: vi.fn() },
+}))
+vi.mock('@/src/services/whatsapp-conversation.service', () => ({
+  WhatsAppConversationService: { start: vi.fn(), get: vi.fn() },
 }))
 vi.mock('@/src/services/sd-phase.service', () => ({
   SdPhaseService: { list: vi.fn(), listTransitions: vi.fn() },
 }))
 
 import { logger } from '@/lib/axiom/logger'
+import { SdWhatsappRepository } from '@/src/repositories/sd-whatsapp.repository'
+import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { ApiV1Service } from '@/src/services/api-v1.service'
 import { assertModuleMember } from '@/src/services/authz'
 import { CrmLeadService } from '@/src/services/crm-lead.service'
@@ -646,6 +658,111 @@ describe('ApiV1Service.listSdPhases', () => {
     expectErr(
       await ApiV1Service.listSdPhases('user_1', 'ws_1'),
       'DATABASE_ERROR',
+    )
+  })
+})
+
+describe('ApiV1Service free-form WhatsApp sends', () => {
+  const sent = { id: 'msg_2' } as never
+  const conversation = { contactId: 'ct_1', connectionId: 'cn_1' } as never
+  const opted = (broadcastOptedOutAt: Date | null) =>
+    ok({ id: 'ct_1', broadcastOptedOutAt } as never)
+
+  beforeEach(() => {
+    vi.mocked(WhatsAppConversationService.get).mockResolvedValue(
+      ok(conversation),
+    )
+    vi.mocked(WhatsAppContactRepository.findById).mockResolvedValue(opted(null))
+    vi.mocked(WhatsAppConnectionService.list).mockResolvedValue(
+      ok([{ id: 'cn_1', provider: 'META', status: 'CONNECTED' }] as never),
+    )
+    vi.mocked(SdWhatsappRepository.lastInboundAt).mockResolvedValue(
+      ok(new Date()),
+    )
+    vi.mocked(WhatsAppMessageService.sendText).mockResolvedValue(ok(sent))
+    vi.mocked(WhatsAppMessageService.sendMedia).mockResolvedValue(ok(sent))
+  })
+
+  it('sends text inside the 24 h window', async () => {
+    expectOk(
+      await ApiV1Service.sendWhatsAppText('u1', 'ws1', {
+        conversationId: 'conv_1',
+        text: 'Olá',
+      }),
+    )
+    expect(WhatsAppMessageService.sendText).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      'conv_1',
+      { text: 'Olá', replyToMessageId: undefined },
+    )
+  })
+
+  it('refuses text outside the window on Meta', async () => {
+    vi.mocked(SdWhatsappRepository.lastInboundAt).mockResolvedValue(
+      ok(new Date(Date.now() - 25 * 60 * 60 * 1000)),
+    )
+    const error = expectErr(
+      await ApiV1Service.sendWhatsAppText('u1', 'ws1', {
+        conversationId: 'conv_1',
+        text: 'Olá',
+      }),
+    )
+    expect(error.code).toBe('WHATSAPP_SESSION_WINDOW_CLOSED')
+    expect(WhatsAppMessageService.sendText).not.toHaveBeenCalled()
+  })
+
+  it('has no window on Z-API', async () => {
+    vi.mocked(WhatsAppConnectionService.list).mockResolvedValue(
+      ok([{ id: 'cn_1', provider: 'ZAPI', status: 'CONNECTED' }] as never),
+    )
+    vi.mocked(SdWhatsappRepository.lastInboundAt).mockResolvedValue(ok(null))
+    expectOk(
+      await ApiV1Service.sendWhatsAppText('u1', 'ws1', {
+        conversationId: 'conv_1',
+        text: 'Olá',
+      }),
+    )
+  })
+
+  it('refuses a contact who opted out', async () => {
+    vi.mocked(WhatsAppContactRepository.findById).mockResolvedValue(
+      opted(new Date()),
+    )
+    const error = expectErr(
+      await ApiV1Service.sendWhatsAppMedia('u1', 'ws1', {
+        conversationId: 'conv_1',
+        type: 'IMAGE',
+        mediaUrl: 'https://example.com/a.png',
+      }),
+    )
+    expect(error.code).toBe('WHATSAPP_CONTACT_OPTED_OUT')
+    expect(WhatsAppMessageService.sendMedia).not.toHaveBeenCalled()
+  })
+
+  it('sends media to a number, starting the conversation', async () => {
+    vi.mocked(WhatsAppConnectionService.list).mockResolvedValue(
+      ok([{ id: 'cn_1', provider: 'META', status: 'CONNECTED' }] as never),
+    )
+    vi.mocked(WhatsAppContactService.findOrCreate).mockResolvedValue(
+      ok({ id: 'ct_1' } as never),
+    )
+    vi.mocked(WhatsAppConversationService.start).mockResolvedValue(
+      ok({ id: 'conv_9' } as never),
+    )
+    expectOk(
+      await ApiV1Service.sendWhatsAppMedia('u1', 'ws1', {
+        to: '+5511999990000',
+        type: 'DOCUMENT',
+        mediaUrl: 'https://example.com/a.pdf',
+        fileName: 'a.pdf',
+      }),
+    )
+    expect(WhatsAppMessageService.sendMedia).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      'conv_9',
+      expect.objectContaining({ type: 'DOCUMENT', fileName: 'a.pdf' }),
     )
   })
 })

@@ -16,6 +16,11 @@ export const API_REFERENCE_DESCRIPTION =
 interface ApiReferenceHtmlOptions {
   nonce: string
   specUrl: string
+  /**
+   * One document per entry (a tag group), switched from Scalar's own menu;
+   * only the open one is fetched and mounted. `specUrl` is ignored.
+   */
+  sources?: { title: string; slug: string; url: string }[]
   canonicalUrl: string
   /** Defaults to the app's reference (`/dev/api`). */
   title?: string
@@ -32,6 +37,7 @@ const escapeAttr = (value: string) =>
 export function buildApiReferenceHtml({
   nonce,
   specUrl,
+  sources,
   canonicalUrl,
   title = API_REFERENCE_TITLE,
   description = API_REFERENCE_DESCRIPTION,
@@ -39,7 +45,14 @@ export function buildApiReferenceHtml({
   const attrNonce = escapeAttr(nonce)
   // JSON.stringify + `<` escaping keeps the config inert inside <script>.
   const config = JSON.stringify({
-    url: specUrl,
+    ...(sources && sources.length > 0
+      ? {
+          sources: sources.map((source, index) => ({
+            ...source,
+            ...(index === 0 ? { default: true } : {}),
+          })),
+        }
+      : { url: specUrl }),
     theme: 'saturn',
     withDefaultFonts: false,
     hideClientButton: true,

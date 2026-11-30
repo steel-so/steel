@@ -82,6 +82,8 @@ cookie não vale). Envelope igual ao resto da API
 | `GET /api/v1/crm/pipelines` | funis e etapas |
 | `GET /api/v1/whatsapp/templates` | templates aprovados |
 | `POST /api/v1/whatsapp/messages/template` | `steel zap send --template` |
+| `POST /api/v1/whatsapp/messages/text` | `steel zap send --text` |
+| `POST /api/v1/whatsapp/messages/media` | `steel zap send --media` |
 | `GET /api/v1/whatsapp/broadcasts/{id}` | `steel zap broadcast status` |
 | `GET /api/v1/whatsapp/conversations/waiting` | fila de conversas sem atendente |
 
@@ -126,6 +128,13 @@ Detalhes de cada rota (fatia `api-v1`):
 - `GET /api/v1/crm/pipelines`: cada funil com `stages` em ordem.
 - `GET /api/v1/whatsapp/templates?status=&connectionId=`: `status` padrão
   `APPROVED`; `ALL` lista todos.
+- `POST /api/v1/whatsapp/messages/text` `{ text, replyToMessageId? }` e
+  `POST /api/v1/whatsapp/messages/media` `{ type, mediaUrl, caption?,
+  fileName?, replyToMessageId? }` (`type`: `IMAGE|AUDIO|VIDEO|DOCUMENT`, URL
+  https): mesmos destinos do template. Na Meta, `422
+  WHATSAPP_SESSION_WINDOW_CLOSED` fora das 24 h da última mensagem do cliente;
+  `422 WHATSAPP_CONTACT_OPTED_OUT` para contato descadastrado (LGPD). Z-API
+  não tem janela.
 - `POST /api/v1/whatsapp/messages/template`: um destino — `{ conversationId }`,
   `{ contactId, connectionId }` ou `{ to, connectionId? }` (`to` em E.164,
   `+5511999990000`; acha ou cria o contato) — mais `{ templateName, language,

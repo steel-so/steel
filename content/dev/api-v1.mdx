@@ -16,7 +16,7 @@ mudar a cada versão; a v1 não.
 | ServiceDesk | Listar, ver, abrir, comentar e mover chamados; consultar o catálogo | [ServiceDesk](/dev/api-v1/servicedesk) |
 | CRM | Listar e criar leads, importar CSV, listar e mover oportunidades, listar funis | [CRM](/dev/api-v1/crm) |
 | Cadastros | Pessoas, empresas e documentos do CRM, clientes e contatos do ServiceDesk e artigos da base de conhecimento: listar, ver, criar, alterar e excluir | [Cadastros](/dev/api-v1/cadastros) |
-| Comunicação | Listar templates aprovados, enviar template, acompanhar transmissão | [Comunicação](/dev/api-v1/comunicacao) |
+| Comunicação | Listar templates aprovados, enviar template, texto ou arquivo, acompanhar transmissão | [Comunicação](/dev/api-v1/comunicacao) |
 | Webhooks | Endpoints, log de entregas, reenvio, eventos de teste e escuta em tempo real | [Webhooks pela API](/dev/api-v1/webhooks) |
 
 A referência completa, com cada rota, parâmetro e código de erro, está em
@@ -230,7 +230,7 @@ Outros limites que você encontra na v1:
 | O quê | Limite |
 | --- | --- |
 | Importação de leads | 5.000 linhas e 5 MB por chamada |
-| Envio de template do WhatsApp | 20 mensagens por minuto por conexão, além da cota mensal do plano |
+| Envio de template, texto ou arquivo do WhatsApp | 20 mensagens por minuto por conexão, além da cota mensal do plano |
 | Endpoints de webhook | 20 por workspace |
 | Log de entregas de webhook | 30 dias |
 | Login do CLI (`/api/v1/auth/device`) | 10 inícios a cada 10 minutos por IP; o código vale 10 minutos |

@@ -7,7 +7,12 @@ import {
   SCALAR_INTEGRITY,
   SCALAR_SRC,
 } from '@/src/lib/docs/api-reference'
-import { toPublicOpenApi } from '@/src/lib/docs/public-openapi'
+import {
+  filterOpenApiGroup,
+  listOpenApiGroups,
+  slugifyGroup,
+  toPublicOpenApi,
+} from '@/src/lib/docs/public-openapi'
 
 describe('buildApiReferenceHtml', () => {
   const html = buildApiReferenceHtml({
@@ -30,6 +35,26 @@ describe('buildApiReferenceHtml', () => {
       '<link rel="canonical" href="https://steel.test/dev/api" />',
     )
     expect(html).toContain('"url":"/dev/api/openapi.json"')
+  })
+
+  it('lists one source per group, the first as the default', () => {
+    const grouped = buildApiReferenceHtml({
+      nonce: 'n',
+      specUrl: '/dev/api/openapi.json',
+      canonicalUrl: 'https://steel.test/dev/api',
+      sources: [
+        {
+          title: 'Conta',
+          slug: 'conta',
+          url: '/dev/api/openapi.json?group=conta',
+        },
+        { title: 'CRM', slug: 'crm', url: '/dev/api/openapi.json?group=crm' },
+      ],
+    })
+    expect(grouped).toContain(
+      '"sources":[{"title":"Conta","slug":"conta","url":"/dev/api/openapi.json?group=conta","default":true},{"title":"CRM","slug":"crm","url":"/dev/api/openapi.json?group=crm"}]',
+    )
+    expect(grouped).not.toContain('"url":"/dev/api/openapi.json"')
   })
 
   it('takes the title and description of another reference (API v1)', () => {
@@ -105,5 +130,65 @@ describe('toPublicOpenApi', () => {
     )
     expect(out).not.toHaveProperty('x-tagGroups')
     expect(Object.keys(out.paths ?? {})).toEqual(['/crm/people'])
+  })
+})
+
+describe('filterOpenApiGroup', () => {
+  const spec = {
+    tags: [{ name: 'CRM · Leads' }, { name: 'Conta' }],
+    'x-tagGroups': [
+      { name: 'CRM', tags: ['CRM · Leads'] },
+      { name: 'Páginas públicas do CRM', tags: ['Conta'] },
+    ],
+    paths: {
+      '/crm/leads': {
+        get: {
+          tags: ['CRM · Leads'],
+          responses: { 200: { $ref: '#/components/responses/Ok' } },
+        },
+        post: { tags: ['Conta'] },
+      },
+      '/me': { get: { tags: ['Conta'] } },
+    },
+    components: {
+      responses: {
+        Ok: { content: { s: { $ref: '#/components/schemas/Lead' } } },
+      },
+      schemas: {
+        Lead: { properties: { owner: { $ref: '#/components/schemas/Owner' } } },
+        Owner: {},
+        Unused: {},
+      },
+      securitySchemes: { bearer: {} },
+    },
+  }
+
+  it('slugifies group names', () => {
+    expect(slugifyGroup('Páginas públicas do CRM')).toBe(
+      'paginas-publicas-do-crm',
+    )
+    expect(slugifyGroup('Legado (Nexo)')).toBe('legado-nexo')
+    expect(listOpenApiGroups(spec).map((g) => g.slug)).toEqual([
+      'crm',
+      'paginas-publicas-do-crm',
+    ])
+  })
+
+  it('keeps the group paths and operations and prunes components', () => {
+    const doc = filterOpenApiGroup(spec, 'crm')
+    expect(Object.keys(doc?.paths ?? {})).toEqual(['/crm/leads'])
+    expect(Object.keys(doc?.paths?.['/crm/leads'] ?? {})).toEqual(['get'])
+    const components = doc?.components as Record<
+      string,
+      Record<string, unknown>
+    >
+    expect(Object.keys(components.responses)).toEqual(['Ok'])
+    expect(Object.keys(components.schemas).sort()).toEqual(['Lead', 'Owner'])
+    expect(components.securitySchemes).toEqual({ bearer: {} })
+    expect(doc?.tags).toEqual([{ name: 'CRM · Leads' }])
+  })
+
+  it('returns null for an unknown group', () => {
+    expect(filterOpenApiGroup(spec, 'nope')).toBeNull()
   })
 })

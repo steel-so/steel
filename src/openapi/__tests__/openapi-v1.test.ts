@@ -56,6 +56,8 @@ describe('public/openapi.v1.json', () => {
         'POST /servicedesk/tickets/{ticketId}/comments',
         'POST /servicedesk/tickets/{ticketId}/phase',
         'POST /whatsapp/messages/template',
+        'POST /whatsapp/messages/text',
+        'POST /whatsapp/messages/media',
         'GET /crm/people',
         'POST /crm/people',
         'GET /crm/people/{personId}',
