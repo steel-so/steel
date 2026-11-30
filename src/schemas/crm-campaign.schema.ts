@@ -93,6 +93,7 @@ export const UpdateCrmCampaignSchema = z
       .url({ protocol: /^https?$/, error: 'Informe um link http(s) válido' })
       .max(2000)
       .nullable(),
+    emailEnabled: z.boolean(),
     emailFrom: z.email('Remetente inválido').nullable(),
     emailSubject: z.string().trim().max(200).nullable(),
     emailPreheader: z.string().trim().max(200).nullable(),
@@ -144,6 +145,7 @@ export type ControlCrmCampaignDTO = z.infer<typeof ControlCrmCampaignSchema>
 
 export const CrmCampaignAudiencePreviewSchema = z.object({
   audience: CrmCampaignAudienceSchema,
+  emailEnabled: z.boolean().default(true),
   whatsappEnabled: z.boolean().default(false),
 })
 

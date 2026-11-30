@@ -45,8 +45,12 @@ export const crmCampaignKeys = {
   stats: (ws: string, id: string) => ['crm-campaign-stats', ws, id] as const,
   recipients: (ws: string, id: string, page: number, search: string) =>
     ['crm-campaign-recipients', ws, id, page, search] as const,
-  audience: (ws: string, audience: CrmCampaignAudienceDTO, wa: boolean) =>
-    ['crm-campaign-audience', ws, audience, wa] as const,
+  audience: (
+    ws: string,
+    audience: CrmCampaignAudienceDTO,
+    wa: boolean,
+    email: boolean,
+  ) => ['crm-campaign-audience', ws, audience, wa, email] as const,
   preview: (ws: string, id: string, updatedAt: string) =>
     ['crm-campaign-preview', ws, id, updatedAt] as const,
 }
@@ -98,14 +102,20 @@ export function useCrmCampaignAudiencePreview(
   workspaceId: string,
   audience: CrmCampaignAudienceDTO,
   whatsappEnabled: boolean,
+  emailEnabled = true,
 ) {
   return useQuery({
-    queryKey: crmCampaignKeys.audience(workspaceId, audience, whatsappEnabled),
+    queryKey: crmCampaignKeys.audience(
+      workspaceId,
+      audience,
+      whatsappEnabled,
+      emailEnabled,
+    ),
     queryFn: () =>
       apiFetchJson<CrmCampaignAudiencePreviewDTO>(
         `${base(workspaceId)}/audience-preview`,
         'POST',
-        { audience, whatsappEnabled },
+        { audience, whatsappEnabled, emailEnabled },
         'Erro ao contar o público',
       ),
   })

@@ -74,9 +74,11 @@ function CampaignCard({
         </Badge>
       </div>
       <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-        <span className='inline-flex items-center gap-1'>
-          <SteelIcon icon={Mail01Icon} size={14} /> E-mail
-        </span>
+        {campaign.emailEnabled ? (
+          <span className='inline-flex items-center gap-1'>
+            <SteelIcon icon={Mail01Icon} size={14} /> E-mail
+          </span>
+        ) : null}
         {campaign.whatsappEnabled ? (
           <span className='inline-flex items-center gap-1'>
             <SteelIcon icon={WhatsappIcon} size={14} /> WhatsApp

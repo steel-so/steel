@@ -168,10 +168,12 @@ export function ConversionsByDestination({
 export function CampaignResults({
   stats,
   whatsappEnabled,
+  emailEnabled = true,
   workspaceSlug,
 }: {
   stats: CrmCampaignStatsDTO
   whatsappEnabled: boolean
+  emailEnabled?: boolean
   workspaceSlug: string
 }) {
   const { email, whatsapp, conversions } = stats
@@ -182,11 +184,19 @@ export function CampaignResults({
         data-tour='campaign-results'
       >
         <Tile label='Contatos' value={String(stats.recipients)} />
-        <Tile
-          label='E-mails abertos'
-          value={percent(email.opened, email.sent)}
-          hint={`${email.opened} de ${email.sent}`}
-        />
+        {emailEnabled ? (
+          <Tile
+            label='E-mails abertos'
+            value={percent(email.opened, email.sent)}
+            hint={`${email.opened} de ${email.sent}`}
+          />
+        ) : (
+          <Tile
+            label='WhatsApp lidos'
+            value={percent(whatsapp.read, whatsapp.sent)}
+            hint={`${whatsapp.read} de ${whatsapp.sent}`}
+          />
+        )}
         <Tile
           label='Cliques'
           value={String(email.clicked + whatsapp.clicked)}
@@ -198,17 +208,19 @@ export function CampaignResults({
         />
       </div>
       <div className='grid gap-4 lg:grid-cols-2'>
-        <Funnel
-          title='E-mail'
-          icon={Mail01Icon}
-          steps={[
-            { label: 'Enviados', value: email.sent },
-            { label: 'Entregues', value: email.delivered },
-            { label: 'Abertos', value: email.opened },
-            { label: 'Clicaram', value: email.clicked },
-          ]}
-          footer={`${email.pending} na fila · ${email.failed} com falha · ${email.skipped} não enviados · ${email.unsubscribed} descadastros`}
-        />
+        {emailEnabled ? (
+          <Funnel
+            title='E-mail'
+            icon={Mail01Icon}
+            steps={[
+              { label: 'Enviados', value: email.sent },
+              { label: 'Entregues', value: email.delivered },
+              { label: 'Abertos', value: email.opened },
+              { label: 'Clicaram', value: email.clicked },
+            ]}
+            footer={`${email.pending} na fila · ${email.failed} com falha · ${email.skipped} não enviados · ${email.unsubscribed} descadastros`}
+          />
+        ) : null}
         {whatsappEnabled ? (
           <Funnel
             title='WhatsApp'
@@ -565,7 +577,9 @@ export function CrmCampaignDashboard({
       ) : null}
       {campaign.links.email ? (
         <div className='grid gap-3 rounded-xl border bg-muted/30 p-4 lg:grid-cols-2'>
-          <CopyLinkRow label='Link do e-mail' url={campaign.links.email} />
+          {campaign.emailEnabled ? (
+            <CopyLinkRow label='Link do e-mail' url={campaign.links.email} />
+          ) : null}
           {campaign.whatsappEnabled && campaign.links.whatsapp ? (
             <CopyLinkRow
               label='Link do WhatsApp'
@@ -579,6 +593,7 @@ export function CrmCampaignDashboard({
         <CampaignResults
           stats={stats.data}
           whatsappEnabled={campaign.whatsappEnabled}
+          emailEnabled={campaign.emailEnabled}
           workspaceSlug={workspaceSlug}
         />
       ) : (

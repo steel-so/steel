@@ -88,6 +88,7 @@ export function toCrmCampaignDTO(
     sitePageId: campaign.sitePageId,
     externalUrl: campaign.externalUrl,
     utmMedium: campaign.utmMedium,
+    emailEnabled: campaign.emailEnabled,
     emailFrom: campaign.emailFrom,
     emailSubject: campaign.emailSubject,
     emailPreheader: campaign.emailPreheader,

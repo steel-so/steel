@@ -32,16 +32,27 @@ const LEGAL_BASIS_ITEMS = (
 export function CampaignAudienceCounts({
   counts,
   whatsappEnabled,
+  emailEnabled = true,
   loading,
 }: {
   counts: CrmCampaignAudiencePreviewDTO | undefined
   whatsappEnabled: boolean
+  emailEnabled?: boolean
   loading: boolean
 }) {
   if (loading) return <Skeleton className='h-28 rounded-xl' />
   const total = counts?.total ?? 0
   const rows = [
-    { key: 'email', label: 'E-mail', icon: Mail01Icon, reach: counts?.email },
+    ...(emailEnabled
+      ? [
+          {
+            key: 'email',
+            label: 'E-mail',
+            icon: Mail01Icon,
+            reach: counts?.email,
+          },
+        ]
+      : []),
     ...(whatsappEnabled
       ? [
           {
@@ -105,6 +116,7 @@ export function CampaignAudienceStep({
     workspaceId,
     draft.audience,
     draft.whatsappEnabled,
+    draft.emailEnabled,
   )
   const { audience } = draft
 
@@ -251,6 +263,7 @@ export function CampaignAudienceStep({
       <CampaignAudienceCounts
         counts={preview.data}
         whatsappEnabled={draft.whatsappEnabled}
+        emailEnabled={draft.emailEnabled}
         loading={preview.isLoading}
       />
     </div>

@@ -1,11 +1,12 @@
 'use client'
 
-import { Copy01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { Copy01Icon, Mail01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import type { ReactNode } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { notify } from '@/lib/notify'
 import {
   buildDestinationUrl,
@@ -187,66 +188,94 @@ export function ContentStep({
 }) {
   return (
     <div className='flex flex-col gap-6'>
-      <div className='grid gap-6 lg:grid-cols-2'>
-        <div className='flex min-w-0 flex-col gap-4'>
-          <EmailSenderPicker
-            workspaceId={workspaceId}
-            workspaceSlug={workspaceSlug}
-            value={draft.emailFrom ?? ''}
-            onChange={(email) => onChange({ emailFrom: email })}
+      <section className='flex flex-col gap-4 rounded-xl border p-4'>
+        <Label className='flex items-center justify-between gap-4 font-normal'>
+          <span className='flex min-w-0 items-start gap-2'>
+            <SteelIcon icon={Mail01Icon} size={18} className='mt-0.5' />
+            <span className='min-w-0'>
+              <span className='block font-medium'>Enviar por e-mail</span>
+              <span className='text-muted-foreground text-xs'>
+                {draft.emailEnabled && !draft.whatsappEnabled
+                  ? 'Ative o WhatsApp para poder desligar o e-mail.'
+                  : 'Desligue para enviar só pelo WhatsApp.'}
+              </span>
+            </span>
+          </span>
+          <Switch
+            aria-label='Enviar por e-mail'
+            checked={draft.emailEnabled}
+            disabled={draft.emailEnabled && !draft.whatsappEnabled}
+            onCheckedChange={(checked) => onChange({ emailEnabled: checked })}
           />
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor='email-subject'>Assunto</Label>
-            <Input
-              id='email-subject'
-              value={draft.emailSubject ?? ''}
-              maxLength={200}
-              onChange={(e) => onChange({ emailSubject: e.target.value })}
-            />
-          </div>
-          <div className='flex flex-col gap-2' data-tour='campaign-template'>
-            <span className='font-medium text-sm'>Visual do e-mail</span>
-            <EmailTemplatePicker
-              workspaceId={workspaceId}
-              templates={options.emailTemplates}
-              value={draft.emailTemplateId}
-              onChange={(id) => onChange({ emailTemplateId: id })}
-              onCreate={onCreateTemplate}
-              onOpen={onOpenTemplate}
-            />
-            <p className='text-muted-foreground text-xs'>
-              No editor, use <strong>Link da campanha</strong> (
-              <code>{CAMPAIGN_LINK_MERGE_TAG}</code>) no botão para levar ao
-              destino, e <code>{CAMPAIGN_FIRST_NAME_MERGE_TAG}</code> para
-              personalizar. Blocos com &ldquo;Mostrar se&rdquo; são avaliados
-              para cada contato no envio.
-            </p>
-          </div>
-          <AdvancedOptions>
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='email-preheader'>Pré-cabeçalho</Label>
-              <Input
-                id='email-preheader'
-                value={draft.emailPreheader ?? ''}
-                maxLength={200}
-                onChange={(e) => onChange({ emailPreheader: e.target.value })}
-                placeholder='Aparece ao lado do assunto na caixa de entrada'
+        </Label>
+        {draft.emailEnabled ? (
+          <div className='grid gap-6 lg:grid-cols-2'>
+            <div className='flex min-w-0 flex-col gap-4'>
+              <EmailSenderPicker
+                workspaceId={workspaceId}
+                workspaceSlug={workspaceSlug}
+                value={draft.emailFrom ?? ''}
+                onChange={(email) => onChange({ emailFrom: email })}
               />
+              <div className='flex flex-col gap-2'>
+                <Label htmlFor='email-subject'>Assunto</Label>
+                <Input
+                  id='email-subject'
+                  value={draft.emailSubject ?? ''}
+                  maxLength={200}
+                  onChange={(e) => onChange({ emailSubject: e.target.value })}
+                />
+              </div>
+              <div
+                className='flex flex-col gap-2'
+                data-tour='campaign-template'
+              >
+                <span className='font-medium text-sm'>Visual do e-mail</span>
+                <EmailTemplatePicker
+                  workspaceId={workspaceId}
+                  templates={options.emailTemplates}
+                  value={draft.emailTemplateId}
+                  onChange={(id) => onChange({ emailTemplateId: id })}
+                  onCreate={onCreateTemplate}
+                  onOpen={onOpenTemplate}
+                />
+                <p className='text-muted-foreground text-xs'>
+                  No editor, use <strong>Link da campanha</strong> (
+                  <code>{CAMPAIGN_LINK_MERGE_TAG}</code>) no botão para levar ao
+                  destino, e <code>{CAMPAIGN_FIRST_NAME_MERGE_TAG}</code> para
+                  personalizar. Blocos com &ldquo;Mostrar se&rdquo; são
+                  avaliados para cada contato no envio.
+                </p>
+              </div>
+              <AdvancedOptions>
+                <div className='flex flex-col gap-2'>
+                  <Label htmlFor='email-preheader'>Pré-cabeçalho</Label>
+                  <Input
+                    id='email-preheader'
+                    value={draft.emailPreheader ?? ''}
+                    maxLength={200}
+                    onChange={(e) =>
+                      onChange({ emailPreheader: e.target.value })
+                    }
+                    placeholder='Aparece ao lado do assunto na caixa de entrada'
+                  />
+                </div>
+              </AdvancedOptions>
             </div>
-          </AdvancedOptions>
-        </div>
-        <div className='flex min-w-0 flex-col gap-3'>
-          <span className='font-medium text-sm'>Prévia</span>
-          {draft.emailTemplateId ? (
-            <EmailPreview preview={preview} loading={previewLoading} />
-          ) : (
-            <p className='rounded-xl border border-dashed p-6 text-center text-muted-foreground text-sm'>
-              Escolha o visual para ver a prévia.
-            </p>
-          )}
-          <EmailChecklistList items={checklist} />
-        </div>
-      </div>
+            <div className='flex min-w-0 flex-col gap-3'>
+              <span className='font-medium text-sm'>Prévia</span>
+              {draft.emailTemplateId ? (
+                <EmailPreview preview={preview} loading={previewLoading} />
+              ) : (
+                <p className='rounded-xl border border-dashed p-6 text-center text-muted-foreground text-sm'>
+                  Escolha o visual para ver a prévia.
+                </p>
+              )}
+              <EmailChecklistList items={checklist} />
+            </div>
+          </div>
+        ) : null}
+      </section>
 
       <CampaignWhatsAppPanel
         draft={draft}

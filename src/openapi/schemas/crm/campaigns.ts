@@ -53,6 +53,7 @@ const campaignShape = {
   sitePageId: z.string().nullable(),
   externalUrl: z.string().nullable(),
   utmMedium: z.string().meta({ example: 'campanha' }),
+  emailEnabled: z.boolean(),
   emailFrom: z.string().nullable(),
   emailSubject: z.string().nullable(),
   emailPreheader: z.string().nullable(),

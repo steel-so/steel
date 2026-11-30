@@ -23,6 +23,7 @@ export function createFakeCrmCampaign(
     externalUrl: null,
     sitePageId: null,
     utmMedium: 'campanha',
+    emailEnabled: true,
     emailFrom: null,
     emailSubject: null,
     emailPreheader: null,

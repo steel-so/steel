@@ -85,6 +85,7 @@ function AudienceCounts({
     workspaceId,
     draft.audience,
     draft.whatsappEnabled,
+    draft.emailEnabled,
   )
   const data = preview.data
   return (
@@ -92,10 +93,12 @@ function AudienceCounts({
       <span className='font-medium text-sm'>Público</span>
       <div className='grid grid-cols-2 gap-2 sm:grid-cols-3'>
         <Count label='Contatos' value={data ? data.total : '…'} />
-        <Count
-          label='Recebem e-mail'
-          value={data ? data.email.reachable : '…'}
-        />
+        {draft.emailEnabled ? (
+          <Count
+            label='Recebem e-mail'
+            value={data ? data.email.reachable : '…'}
+          />
+        ) : null}
         {draft.whatsappEnabled ? (
           <Count
             label='Recebem WhatsApp'
@@ -178,18 +181,23 @@ export function ReviewStep({
     { label: 'Link', value: destinationLabel(draft, options, campaign) },
     {
       label: 'E-mail',
-      value: draft.emailSubject
-        ? `“${draft.emailSubject}” · ${template?.name ?? 'sem visual'}`
-        : '—',
-      badge: template ? EDITOR_LABEL[template.editor] : null,
+      value: !draft.emailEnabled
+        ? 'Desligado'
+        : draft.emailSubject
+          ? `“${draft.emailSubject}” · ${template?.name ?? 'sem visual'}`
+          : '—',
+      badge:
+        draft.emailEnabled && template ? EDITOR_LABEL[template.editor] : null,
     },
     {
       label: 'WhatsApp',
       value: draft.whatsappEnabled
         ? `${connection?.label ?? 'sem conexão'} · ${
-            draft.whatsappDelayHours > 0
-              ? `${draft.whatsappDelayHours} h depois do e-mail`
-              : 'junto com o e-mail'
+            !draft.emailEnabled
+              ? 'só WhatsApp'
+              : draft.whatsappDelayHours > 0
+                ? `${draft.whatsappDelayHours} h depois do e-mail`
+                : 'junto com o e-mail'
           }`
         : 'Desligado',
     },
@@ -198,12 +206,13 @@ export function ReviewStep({
       value:
         // One line when both channels share it (the usual case).
         (draft.emailLegalBasis &&
-        (!draft.whatsappEnabled ||
+        (!draft.emailEnabled ||
+          !draft.whatsappEnabled ||
           !draft.whatsappLegalBasis ||
           draft.whatsappLegalBasis === draft.emailLegalBasis)
           ? LEGAL_BASIS_LABEL[draft.emailLegalBasis]
           : [
-              draft.emailLegalBasis
+              draft.emailEnabled && draft.emailLegalBasis
                 ? `E-mail: ${LEGAL_BASIS_LABEL[draft.emailLegalBasis]}`
                 : null,
               draft.whatsappEnabled && draft.whatsappLegalBasis
@@ -288,14 +297,18 @@ export function ReviewStep({
         </div>
 
         <div className='flex min-w-0 flex-col gap-4'>
-          <span className='font-medium text-sm'>Prévia do e-mail</span>
-          {draft.emailTemplateId ? (
-            <EmailPreview preview={preview} loading={previewLoading} />
-          ) : (
-            <p className='rounded-xl border border-dashed p-6 text-center text-muted-foreground text-sm'>
-              Escolha o visual do e-mail no passo Conteúdo.
-            </p>
-          )}
+          {draft.emailEnabled ? (
+            <>
+              <span className='font-medium text-sm'>Prévia do e-mail</span>
+              {draft.emailTemplateId ? (
+                <EmailPreview preview={preview} loading={previewLoading} />
+              ) : (
+                <p className='rounded-xl border border-dashed p-6 text-center text-muted-foreground text-sm'>
+                  Escolha o visual do e-mail no passo Conteúdo.
+                </p>
+              )}
+            </>
+          ) : null}
           {draft.whatsappEnabled ? (
             <div className='flex flex-col gap-2'>
               <span className='font-medium text-sm'>Prévia do WhatsApp</span>
@@ -313,13 +326,15 @@ export function ReviewStep({
         <div className='flex flex-col gap-3 rounded-xl border p-4'>
           <p className='font-medium text-sm'>Envio de teste</p>
           <div className='grid gap-2 sm:grid-cols-2'>
-            <Input
-              aria-label='E-mail de teste'
-              type='email'
-              placeholder='voce@empresa.com.br'
-              value={testEmail}
-              onChange={(e) => setTestEmail(e.target.value)}
-            />
+            {draft.emailEnabled ? (
+              <Input
+                aria-label='E-mail de teste'
+                type='email'
+                placeholder='voce@empresa.com.br'
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+              />
+            ) : null}
             {draft.whatsappEnabled ? (
               <PhoneInput
                 aria-label='WhatsApp de teste'

@@ -22,6 +22,7 @@ export function campaign(
     externalUrl: null,
     sitePageId: null,
     utmMedium: 'campanha',
+    emailEnabled: true,
     emailFrom: 'mkt@acme.com',
     emailSubject: 'Oferta',
     emailPreheader: null,

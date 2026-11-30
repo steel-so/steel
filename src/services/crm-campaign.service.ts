@@ -135,7 +135,7 @@ async function toDetail(
 export async function emailChecklistOf(
   campaign: CrmCampaign,
 ): Promise<Result<CrmCampaignChecklistItemDTO[]>> {
-  if (!campaign.emailTemplateId) return ok([])
+  if (!campaign.emailEnabled || !campaign.emailTemplateId) return ok([])
   const template = await CrmCampaignLookupRepository.findEmailTemplateContent(
     campaign.workspaceId,
     campaign.emailTemplateId,
@@ -204,55 +204,62 @@ export async function computeCampaignIssues(
     }
   }
 
-  // Conteúdo — e-mail
-  if (!campaign.emailFrom) {
-    issues.push({ step: 'content', message: 'Informe o remetente do e-mail' })
-  } else {
-    // ADR 0055: verified domain of the workspace or the platform address.
-    const sender = await checkCampaignSender(
-      campaign.workspaceId,
-      campaign.emailFrom,
-    )
-    if (!sender.ok) {
-      if (sender.error.code !== 'SENDING_DOMAIN_NOT_VERIFIED') return sender
-      issues.push({
-        step: 'content',
-        message: sender.error.message,
-        fix: 'SENDING_DOMAINS',
-      })
-    }
-  }
-  if (!campaign.emailSubject) {
-    issues.push({ step: 'content', message: 'Informe o assunto do e-mail' })
-  }
-  if (!campaign.emailTemplateId) {
-    issues.push({ step: 'content', message: 'Escolha o visual do e-mail' })
-  } else {
-    const template = await CrmCampaignLookupRepository.findEmailTemplate(
-      campaign.workspaceId,
-      campaign.emailTemplateId,
-    )
-    if (!template.ok) return template
-    if (!template.value) {
-      issues.push({
-        step: 'content',
-        message: 'O visual escolhido não existe mais',
-      })
+  // Conteúdo — e-mail (opcional: a campanha pode ser só de WhatsApp)
+  if (campaign.emailEnabled) {
+    if (!campaign.emailFrom) {
+      issues.push({ step: 'content', message: 'Informe o remetente do e-mail' })
     } else {
-      if (!hasDestination) {
-        const linked = await emailUsesCampaignLink(campaign)
-        if (!linked.ok) return linked
-        usesLink = linked.value
+      // ADR 0055: verified domain of the workspace or the platform address.
+      const sender = await checkCampaignSender(
+        campaign.workspaceId,
+        campaign.emailFrom,
+      )
+      if (!sender.ok) {
+        if (sender.error.code !== 'SENDING_DOMAIN_NOT_VERIFIED') return sender
+        issues.push({
+          step: 'content',
+          message: sender.error.message,
+          fix: 'SENDING_DOMAINS',
+        })
       }
-      // Hard errors of the e-mail checklist block the launch.
-      const checklist = await emailChecklistOf(campaign)
-      if (!checklist.ok) return checklist
-      for (const item of checklist.value) {
-        if (item.level === 'error') {
-          issues.push({ step: 'content', message: `E-mail: ${item.message}` })
+    }
+    if (!campaign.emailSubject) {
+      issues.push({ step: 'content', message: 'Informe o assunto do e-mail' })
+    }
+    if (!campaign.emailTemplateId) {
+      issues.push({ step: 'content', message: 'Escolha o visual do e-mail' })
+    } else {
+      const template = await CrmCampaignLookupRepository.findEmailTemplate(
+        campaign.workspaceId,
+        campaign.emailTemplateId,
+      )
+      if (!template.ok) return template
+      if (!template.value) {
+        issues.push({
+          step: 'content',
+          message: 'O visual escolhido não existe mais',
+        })
+      } else {
+        if (!hasDestination) {
+          const linked = await emailUsesCampaignLink(campaign)
+          if (!linked.ok) return linked
+          usesLink = linked.value
+        }
+        // Hard errors of the e-mail checklist block the launch.
+        const checklist = await emailChecklistOf(campaign)
+        if (!checklist.ok) return checklist
+        for (const item of checklist.value) {
+          if (item.level === 'error') {
+            issues.push({ step: 'content', message: `E-mail: ${item.message}` })
+          }
         }
       }
     }
+  } else if (!campaign.whatsappEnabled) {
+    issues.push({
+      step: 'content',
+      message: 'Ative o e-mail ou o WhatsApp para enviar a campanha',
+    })
   }
 
   // Conteúdo — WhatsApp (opcional)
@@ -286,7 +293,7 @@ export async function computeCampaignIssues(
   ) {
     issues.push({ step: 'audience', message: 'Escolha quem recebe a campanha' })
   }
-  if (!campaign.emailLegalBasis) {
+  if (campaign.emailEnabled && !campaign.emailLegalBasis) {
     issues.push({
       step: 'audience',
       message: 'Informe a base legal (LGPD) do envio por e-mail',
@@ -398,6 +405,7 @@ async function resolveAudience(
   workspaceId: string,
   audience: CrmCampaignAudience,
   whatsappEnabled: boolean,
+  emailEnabled = true,
 ) {
   const candidates = await CrmCampaignAudienceRepository.collectCandidates(
     workspaceId,
@@ -426,7 +434,7 @@ async function resolveAudience(
     buildCampaignAudience(
       candidates.value,
       { ...emailOptOuts.value, waIds: waOptOuts.value },
-      { whatsappEnabled },
+      { whatsappEnabled, emailEnabled },
     ),
   )
 }
@@ -931,6 +939,7 @@ export const CrmCampaignService = {
       workspaceId,
       input.audience,
       input.whatsappEnabled,
+      input.emailEnabled,
     )
     if (!audience.ok) return audience
     return ok(audience.value.counts)
@@ -993,7 +1002,10 @@ export const CrmCampaignService = {
     const contactName = 'Contato de teste'
 
     if (dto.email) {
-      if (!campaign.value.emailTemplateId || !campaign.value.emailFrom) {
+      if (!campaign.value.emailEnabled) {
+        result.email = 'failed'
+        result.errors.push('Ative o e-mail na campanha para testar')
+      } else if (!campaign.value.emailTemplateId || !campaign.value.emailFrom) {
         result.email = 'failed'
         result.errors.push('Complete remetente e visual do e-mail')
       } else {
@@ -1098,6 +1110,7 @@ export const CrmCampaignService = {
       workspaceId,
       toCrmCampaignAudienceDTO(campaign.value.audience) as CrmCampaignAudience,
       campaign.value.whatsappEnabled,
+      campaign.value.emailEnabled,
     )
     if (!audience.ok) return audience
     const { rows, counts } = audience.value

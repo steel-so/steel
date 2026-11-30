@@ -497,7 +497,9 @@ export function CampaignWhatsAppPanel({
           <SteelIcon icon={WhatsappIcon} size={18} className='mt-0.5' />
           <span className='min-w-0'>
             <span className='block font-medium'>
-              Também enviar pelo WhatsApp
+              {draft.emailEnabled
+                ? 'Também enviar pelo WhatsApp'
+                : 'Enviar pelo WhatsApp'}
             </span>
             <span className='text-muted-foreground text-xs'>
               {whatsapp.available
@@ -509,7 +511,11 @@ export function CampaignWhatsAppPanel({
         <Switch
           aria-label='Também enviar pelo WhatsApp'
           checked={draft.whatsappEnabled}
-          disabled={!whatsapp.available && !draft.whatsappEnabled}
+          // One channel at least: with e-mail off, WhatsApp stays on.
+          disabled={
+            (!whatsapp.available && !draft.whatsappEnabled) ||
+            (!draft.emailEnabled && draft.whatsappEnabled)
+          }
           onCheckedChange={(checked) => onChange({ whatsappEnabled: checked })}
         />
       </Label>
@@ -565,31 +571,37 @@ export function CampaignWhatsAppPanel({
             />
           ) : null}
 
-          <div className='flex flex-col gap-2'>
-            <Label htmlFor='wa-delay'>
-              Enviar quantas horas depois do e-mail?
-            </Label>
-            <Input
-              id='wa-delay'
-              type='number'
-              min={0}
-              max={720}
-              className='w-32'
-              value={draft.whatsappDelayHours}
-              onChange={(e) =>
-                onChange({
-                  whatsappDelayHours: Math.max(
-                    0,
-                    Math.min(720, Number(e.target.value) || 0),
-                  ),
-                })
-              }
-            />
+          {draft.emailEnabled ? (
+            <div className='flex flex-col gap-2'>
+              <Label htmlFor='wa-delay'>
+                Enviar quantas horas depois do e-mail?
+              </Label>
+              <Input
+                id='wa-delay'
+                type='number'
+                min={0}
+                max={720}
+                className='w-32'
+                value={draft.whatsappDelayHours}
+                onChange={(e) =>
+                  onChange({
+                    whatsappDelayHours: Math.max(
+                      0,
+                      Math.min(720, Number(e.target.value) || 0),
+                    ),
+                  })
+                }
+              />
+              <p className='text-muted-foreground text-xs'>
+                0 = junto com o e-mail. Respostas viram conversas na
+                Comunicação, ligadas ao contato.
+              </p>
+            </div>
+          ) : (
             <p className='text-muted-foreground text-xs'>
-              0 = junto com o e-mail. Respostas viram conversas na Comunicação,
-              ligadas ao contato.
+              Respostas viram conversas na Comunicação, ligadas ao contato.
             </p>
-          </div>
+          )}
         </div>
       ) : null}
     </section>

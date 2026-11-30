@@ -4897,6 +4897,8 @@ model CrmCampaign {
   /// Address of an EXTERNAL_URL destination.
   externalUrl          String?                     @map("external_url")
   utmMedium            String                      @default("campanha") @map("utm_medium")
+  /// false = WhatsApp-only campaign (no e-mail is built, validated or sent).
+  emailEnabled         Boolean                     @default(true) @map("email_enabled")
   emailFrom            String?                     @map("email_from")
   emailSubject         String?                     @map("email_subject")
   emailPreheader       String?                     @map("email_preheader")

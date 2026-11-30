@@ -106,6 +106,7 @@ export interface CrmCampaignDTO {
   sitePageId: string | null
   externalUrl: string | null
   utmMedium: string
+  emailEnabled: boolean
   emailFrom: string | null
   emailSubject: string | null
   emailPreheader: string | null

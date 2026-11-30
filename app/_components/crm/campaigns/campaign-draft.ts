@@ -10,6 +10,7 @@ export type CampaignDraft = Pick<
   | 'siteId'
   | 'sitePageId'
   | 'externalUrl'
+  | 'emailEnabled'
   | 'emailFrom'
   | 'emailSubject'
   | 'emailPreheader'
@@ -42,6 +43,7 @@ export function draftFromCampaign(c: CrmCampaignDetailDTO): CampaignDraft {
     siteId: c.siteId,
     sitePageId: c.sitePageId,
     externalUrl: c.externalUrl,
+    emailEnabled: c.emailEnabled,
     emailFrom: c.emailFrom,
     emailSubject: c.emailSubject,
     emailPreheader: c.emailPreheader,

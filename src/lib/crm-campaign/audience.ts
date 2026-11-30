@@ -63,7 +63,7 @@ function dedupeKey(candidate: CampaignCandidate, email: string | null) {
 export function buildCampaignAudience(
   candidates: CampaignCandidate[],
   optOuts: CampaignOptOutIndex,
-  options: { whatsappEnabled: boolean },
+  options: { whatsappEnabled: boolean; emailEnabled?: boolean },
 ): { rows: CampaignAudienceRow[]; counts: CampaignAudienceCounts } {
   const seen = new Set<string>()
   const seenEmails = new Set<string>()
@@ -89,11 +89,14 @@ export function buildCampaignAudience(
       name: candidate.name.trim() || email || 'Contato',
       email,
       waId,
-      emailState: !email
-        ? { status: 'NONE', skipReason: 'missing' }
-        : emailOptedOut
-          ? { status: 'SKIPPED', skipReason: 'opted_out' }
-          : { status: 'PENDING', skipReason: null },
+      emailState:
+        options.emailEnabled === false
+          ? { status: 'NONE', skipReason: null }
+          : !email
+            ? { status: 'NONE', skipReason: 'missing' }
+            : emailOptedOut
+              ? { status: 'SKIPPED', skipReason: 'opted_out' }
+              : { status: 'PENDING', skipReason: null },
       whatsappState: !options.whatsappEnabled
         ? { status: 'NONE', skipReason: null }
         : !waId

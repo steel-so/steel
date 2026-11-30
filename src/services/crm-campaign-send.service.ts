@@ -126,13 +126,17 @@ export function channelStartAt(
   channel: CrmCampaignChannel,
 ): Date {
   const start = campaign.startAt ?? campaign.launchedAt ?? new Date(0)
-  return channel === 'EMAIL'
+  // The WhatsApp delay is relative to the e-mail: without one, it starts now.
+  return channel === 'EMAIL' || !campaign.emailEnabled
     ? start
     : new Date(start.getTime() + campaign.whatsappDelayHours * HOUR_MS)
 }
 
 function channelsOf(campaign: CrmCampaign): CrmCampaignChannel[] {
-  return campaign.whatsappEnabled ? ['EMAIL', 'WHATSAPP'] : ['EMAIL']
+  return [
+    ...(campaign.emailEnabled ? (['EMAIL'] as const) : []),
+    ...(campaign.whatsappEnabled ? (['WHATSAPP'] as const) : []),
+  ]
 }
 
 async function enqueueDispatchAt(
