@@ -202,3 +202,7 @@ export const ResendWebhookEventSchema = z.object({
 })
 
 export type ResendWebhookEvent = z.infer<typeof ResendWebhookEventSchema>
+
+export const ArchiveCrmCampaignSchema = z.object({ archived: z.boolean() })
+
+export type ArchiveCrmCampaignDTO = z.infer<typeof ArchiveCrmCampaignSchema>

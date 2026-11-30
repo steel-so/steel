@@ -48,6 +48,7 @@ export function createFakeCrmCampaign(
     launchedAt: null,
     startAt: null,
     completedAt: null,
+    archivedAt: null,
     pausedReason: null,
     createdById: createId(),
     updatedById: null,

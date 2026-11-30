@@ -261,6 +261,23 @@ export function useTestSendCrmCampaign(
   })
 }
 
+export function useArchiveCrmCampaign(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { campaignId: string; archived: boolean }) =>
+      apiFetchJson<{ archivedAt: string | null }>(
+        `${base(workspaceId)}/${input.campaignId}/archive`,
+        'POST',
+        { archived: input.archived },
+        'Erro ao arquivar a campanha',
+      ),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.list(workspaceId),
+      }),
+  })
+}
+
 export function useDeleteCrmCampaign(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({

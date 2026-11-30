@@ -130,6 +130,7 @@ export interface CrmCampaignDTO {
   launchedAt: string | null
   startAt: string | null
   completedAt: string | null
+  archivedAt: string | null
   /** Quality-gate pause reason (fixed prefix), null otherwise. */
   pausedReason: string | null
   createdById: string

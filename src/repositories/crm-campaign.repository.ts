@@ -213,6 +213,22 @@ export const CrmCampaignRepository = {
     }
   },
 
+  async setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<Date | null>> {
+    try {
+      const archivedAt = archived ? new Date() : null
+      await prisma.crmCampaign.update({
+        where: { id },
+        data: { archivedAt },
+      })
+      return ok(archivedAt)
+    } catch (error) {
+      return err(dbError('Failed to archive CRM campaign', error))
+    }
+  },
+
   async softDelete(id: string): Promise<Result<void>> {
     try {
       await prisma.crmCampaign.update({

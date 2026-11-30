@@ -767,6 +767,36 @@ export const CrmCampaignService = {
     return toDetail(updated.value)
   },
 
+  async archive(
+    actorId: string,
+    workspaceId: string,
+    campaignId: string,
+    archived: boolean,
+  ): Promise<Result<{ archivedAt: string | null }>> {
+    const membership = await authorize(actorId, workspaceId, 'EDIT')
+    if (!membership.ok) return membership
+
+    const existing = await CrmCampaignRepository.findById(
+      campaignId,
+      workspaceId,
+    )
+    if (!existing.ok) return existing
+    if (['SCHEDULED', 'SENDING', 'PAUSED'].includes(existing.value.status)) {
+      return err(crmCampaignLocked('Cancele a campanha antes de arquivá-la'))
+    }
+
+    const saved = await CrmCampaignRepository.setArchived(campaignId, archived)
+    if (!saved.ok) return saved
+    auditMutation({
+      entity: 'crm_campaign',
+      action: archived ? 'archive' : 'unarchive',
+      actorId,
+      targetId: campaignId,
+      meta: { workspaceId },
+    })
+    return ok({ archivedAt: saved.value?.toISOString() ?? null })
+  },
+
   async remove(
     actorId: string,
     workspaceId: string,

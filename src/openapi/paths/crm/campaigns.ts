@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ArchiveCrmCampaignSchema,
   ControlCrmCampaignSchema,
   CreateCrmCampaignSchema,
   CrmCampaignAudiencePreviewSchema,
@@ -223,6 +224,25 @@ export const crmCampaignRoutes: RouteConfig[] = [
         when: 'Retomar é recusado enquanto a Meta classifica o número (ou o template) do WhatsApp da campanha como qualidade Baixa (vermelha); a mensagem diz qual dos dois e que é preciso aguardar a recuperação. Campanhas sem WhatsApp, com Z-API ou sem template nunca são bloqueadas, e uma consulta à Meta que falha não bloqueia',
       },
     ],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{campaignId}/archive`,
+    tags: TAGS,
+    summary: 'Arquivar ou restaurar',
+    description: describe(
+      'Arquivar tira a campanha da lista padrão sem apagar nada; `archived: false` restaura. Campanhas agendadas, em envio ou pausadas precisam ser canceladas antes (`409`).',
+      crmAccess('email', 'EDIT'),
+    ),
+    params: { campaignId: CAMPAIGN_ID },
+    body: { schema: ArchiveCrmCampaignSchema, example: { archived: true } },
+    responses: {
+      200: {
+        description: 'Data de arquivamento (`null` = restaurada).',
+        schema: z.object({ archivedAt: z.string().nullable() }),
+      },
+    },
+    errors: [...CRM_ERRORS, NOT_FOUND, LOCKED],
   },
   {
     method: 'post',

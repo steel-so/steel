@@ -2,14 +2,27 @@
 
 import {
   Add01Icon,
+  Delete02Icon,
   Mail01Icon,
   MegaphoneIcon,
+  ViewIcon,
+  ViewOffIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,8 +38,10 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
 import {
+  useArchiveCrmCampaign,
   useCreateCrmCampaign,
   useCrmCampaigns,
+  useDeleteCrmCampaign,
 } from '@/src/hooks/use-crm-campaigns'
 import type { CrmCampaignListItemDTO } from '@/types/crm-campaign'
 import {
@@ -45,13 +60,40 @@ function Kpi({ label, value }: { label: string; value: string }) {
   )
 }
 
+type Filter = 'all' | 'sent' | 'archived'
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'sent', label: 'Enviadas' },
+  { value: 'archived', label: 'Arquivadas' },
+]
+
+const EMPTY_FILTER_MESSAGE: Record<Filter, string> = {
+  all: 'Nenhuma campanha ativa.',
+  sent: 'Nenhuma campanha enviada ainda.',
+  archived: 'Nenhuma campanha arquivada.',
+}
+
+function matchesFilter(campaign: CrmCampaignListItemDTO, filter: Filter) {
+  if (filter === 'archived') return campaign.archivedAt !== null
+  if (campaign.archivedAt !== null) return false
+  return filter === 'all' || campaign.status !== 'DRAFT'
+}
+
 function CampaignCard({
   campaign,
   slug,
+  busy,
+  onToggleArchive,
+  onDelete,
 }: {
   campaign: CrmCampaignListItemDTO
   slug: string
+  busy: boolean
+  onToggleArchive: () => void
+  onDelete: () => void
 }) {
+  const archived = campaign.archivedAt !== null
   const { kpis } = campaign
   const when =
     campaign.status === 'DRAFT'
@@ -60,47 +102,79 @@ function CampaignCard({
         ? `Agendada para ${formatCampaignDate(campaign.startAt)}`
         : `Enviada em ${formatCampaignDate(campaign.startAt)}`
   return (
-    <Link
-      href={`/${slug}/crm/campaigns/${campaign.id}`}
-      className='flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40'
+    <div
+      className={`flex min-w-0 flex-col rounded-xl border bg-card transition-colors hover:bg-muted/40 ${archived ? 'opacity-70' : ''}`}
     >
-      <div className='flex items-start justify-between gap-2'>
-        <div className='min-w-0'>
-          <p className='truncate font-medium'>{campaign.name}</p>
-          <p className='truncate text-muted-foreground text-xs'>{when}</p>
+      <Link
+        href={`/${slug}/crm/campaigns/${campaign.id}`}
+        className='flex min-w-0 flex-col gap-3 p-4'
+      >
+        <div className='flex items-start justify-between gap-2'>
+          <div className='min-w-0'>
+            <p className='truncate font-medium'>{campaign.name}</p>
+            <p className='truncate text-muted-foreground text-xs'>{when}</p>
+          </div>
+          <Badge variant={CAMPAIGN_STATUS_VARIANT[campaign.status]}>
+            {CAMPAIGN_STATUS_LABEL[campaign.status]}
+          </Badge>
         </div>
-        <Badge variant={CAMPAIGN_STATUS_VARIANT[campaign.status]}>
-          {CAMPAIGN_STATUS_LABEL[campaign.status]}
-        </Badge>
+        <div className='flex items-center gap-2 text-muted-foreground text-xs'>
+          {campaign.emailEnabled ? (
+            <span className='inline-flex items-center gap-1'>
+              <SteelIcon icon={Mail01Icon} size={14} /> E-mail
+            </span>
+          ) : null}
+          {campaign.whatsappEnabled ? (
+            <span className='inline-flex items-center gap-1'>
+              <SteelIcon icon={WhatsappIcon} size={14} /> WhatsApp
+            </span>
+          ) : null}
+        </div>
+        <div className='grid grid-cols-2 gap-3'>
+          <Kpi
+            label='Enviados'
+            value={String(kpis.emailSent + kpis.whatsappSent)}
+          />
+          <Kpi
+            label='Abertura'
+            value={percent(kpis.emailOpened, kpis.emailSent)}
+          />
+          <Kpi
+            label='Cliques'
+            value={percent(kpis.emailClicked, kpis.emailSent)}
+          />
+          <Kpi label='Conversões' value={String(kpis.conversions)} />
+        </div>
+      </Link>
+      <div className='flex items-center justify-end gap-1 border-t px-2 py-1'>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          disabled={busy}
+          title={archived ? 'Desarquivar' : 'Arquivar'}
+          aria-label={
+            archived
+              ? `Desarquivar ${campaign.name}`
+              : `Arquivar ${campaign.name}`
+          }
+          onClick={onToggleArchive}
+        >
+          <SteelIcon icon={archived ? ViewOffIcon : ViewIcon} size={16} />
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon-sm'
+          disabled={busy}
+          title='Excluir'
+          aria-label={`Excluir ${campaign.name}`}
+          onClick={onDelete}
+        >
+          <SteelIcon icon={Delete02Icon} size={16} />
+        </Button>
       </div>
-      <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-        {campaign.emailEnabled ? (
-          <span className='inline-flex items-center gap-1'>
-            <SteelIcon icon={Mail01Icon} size={14} /> E-mail
-          </span>
-        ) : null}
-        {campaign.whatsappEnabled ? (
-          <span className='inline-flex items-center gap-1'>
-            <SteelIcon icon={WhatsappIcon} size={14} /> WhatsApp
-          </span>
-        ) : null}
-      </div>
-      <div className='grid grid-cols-2 gap-3'>
-        <Kpi
-          label='Enviados'
-          value={String(kpis.emailSent + kpis.whatsappSent)}
-        />
-        <Kpi
-          label='Abertura'
-          value={percent(kpis.emailOpened, kpis.emailSent)}
-        />
-        <Kpi
-          label='Cliques'
-          value={percent(kpis.emailClicked, kpis.emailSent)}
-        />
-        <Kpi label='Conversões' value={String(kpis.conversions)} />
-      </div>
-    </Link>
+    </div>
   )
 }
 
@@ -114,6 +188,10 @@ export function CrmCampaignsList({
   const router = useRouter()
   const campaigns = useCrmCampaigns(workspaceId)
   const create = useCreateCrmCampaign(workspaceId)
+  const archive = useArchiveCrmCampaign(workspaceId)
+  const remove = useDeleteCrmCampaign(workspaceId)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [toDelete, setToDelete] = useState<CrmCampaignListItemDTO | null>(null)
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
 
@@ -130,7 +208,31 @@ export function CrmCampaignsList({
     })
   }
 
-  const list = campaigns.data ?? []
+  const all = campaigns.data ?? []
+  const list = all.filter((campaign) => matchesFilter(campaign, filter))
+
+  function toggleArchive(campaign: CrmCampaignListItemDTO) {
+    const archived = campaign.archivedAt === null
+    archive.mutate(
+      { campaignId: campaign.id, archived },
+      {
+        onSuccess: () =>
+          notify.success(
+            archived ? 'Campanha arquivada' : 'Campanha desarquivada',
+          ),
+        onError: (error) => notify.error(error, 'Erro ao arquivar a campanha'),
+      },
+    )
+  }
+
+  function confirmDelete() {
+    if (!toDelete) return
+    remove.mutate(toDelete.id, {
+      onSuccess: () => notify.success('Campanha excluída'),
+      onError: (error) => notify.error(error, 'Erro ao excluir a campanha'),
+    })
+    setToDelete(null)
+  }
 
   return (
     <div className='flex min-w-0 flex-col gap-4 p-4 sm:p-6'>
@@ -147,12 +249,39 @@ export function CrmCampaignsList({
         </Button>
       </div>
 
+      <div
+        role='tablist'
+        aria-label='Filtrar campanhas'
+        className='flex max-w-full gap-1 self-start rounded-lg border p-1'
+      >
+        {FILTERS.map((item) => (
+          <button
+            key={item.value}
+            type='button'
+            role='tab'
+            aria-selected={filter === item.value}
+            onClick={() => setFilter(item.value)}
+            className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
+              filter === item.value
+                ? 'bg-muted font-medium text-foreground'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {campaigns.isLoading ? (
         <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className='h-40 rounded-xl' />
           ))}
         </div>
+      ) : all.length > 0 && list.length === 0 ? (
+        <p className='rounded-xl border border-dashed p-10 text-center text-muted-foreground text-sm'>
+          {EMPTY_FILTER_MESSAGE[filter]}
+        </p>
       ) : list.length === 0 ? (
         <div className='flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center'>
           <SteelIcon icon={MegaphoneIcon} size={28} className='text-primary' />
@@ -171,10 +300,41 @@ export function CrmCampaignsList({
           data-tour='campaigns-grid'
         >
           {list.map((campaign) => (
-            <CampaignCard key={campaign.id} campaign={campaign} slug={slug} />
+            <CampaignCard
+              key={campaign.id}
+              campaign={campaign}
+              slug={slug}
+              busy={archive.isPending || remove.isPending}
+              onToggleArchive={() => toggleArchive(campaign)}
+              onDelete={() => setToDelete(campaign)}
+            />
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={toDelete !== null}
+        onOpenChange={(next) => {
+          if (!next) setToDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir a campanha?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toDelete ? `“${toDelete.name}” ` : ''}
+              sai da lista e não pode ser recuperada. Para só esconder, use
+              Arquivar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

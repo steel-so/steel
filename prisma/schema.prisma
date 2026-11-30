@@ -4938,6 +4938,8 @@ model CrmCampaign {
   /// When sending starts (scheduledAt or the launch moment).
   startAt              DateTime?                   @map("start_at")
   completedAt          DateTime?                   @map("completed_at")
+  /// Hidden from the default list; the data stays (unlike deletion).
+  archivedAt           DateTime?                   @map("archived_at")
   /// Why the campaign is PAUSED by the WhatsApp quality gate (fixed prefix); null otherwise.
   pausedReason         String?                     @map("paused_reason")
   createdById          String                      @map("created_by_id")

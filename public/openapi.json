@@ -35434,6 +35434,107 @@
         ]
       }
     },
+    "/workspaces/{id}/crm/campaigns/{campaignId}/archive": {
+      "post": {
+        "tags": ["CRM · Campanhas"],
+        "summary": "Arquivar ou restaurar",
+        "operationId": "postWorkspacesByIdCrmCampaignsByCampaignIdArchive",
+        "description": "Arquivar tira a campanha da lista padrão sem apagar nada; `archived: false` restaura. Campanhas agendadas, em envio ou pausadas precisam ser canceladas antes (`409`).\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "description": "ID da campanha.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["archived"]
+              },
+              "example": {
+                "archived": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Data de arquivamento (`null` = restaurada).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "archivedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["archivedAt"]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_CRM_CAMPAIGN_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_CRM_CAMPAIGN_LOCKED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/workspaces/{id}/crm/campaigns/{campaignId}/control": {
       "post": {
         "tags": ["CRM · Campanhas"],
@@ -224855,6 +224956,17 @@
               }
             ]
           },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pausedReason": {
             "anyOf": [
               {
@@ -225033,6 +225145,7 @@
           "launchedAt",
           "startAt",
           "completedAt",
+          "archivedAt",
           "pausedReason",
           "createdById",
           "createdAt",
@@ -225431,6 +225544,17 @@
               }
             ]
           },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pausedReason": {
             "anyOf": [
               {
@@ -225625,6 +225749,7 @@
           "launchedAt",
           "startAt",
           "completedAt",
+          "archivedAt",
           "pausedReason",
           "createdById",
           "createdAt",

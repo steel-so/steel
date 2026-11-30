@@ -167,11 +167,7 @@ export default async function CrmLayout({
                   Gerenciar links
                 </NavItem>
               </NavGroupAccordion>
-              <NavGroupAccordion
-                nested
-                label='E-mail marketing'
-                icon={Mail01Icon}
-              >
+              <NavGroupAccordion nested label='Campanhas' icon={Mail01Icon}>
                 <NavItem href={`${base}/campaigns`} icon={Megaphone01Icon}>
                   Campanhas
                 </NavItem>
