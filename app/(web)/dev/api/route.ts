@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { buildApiReferenceHtml } from '@/src/lib/docs/api-reference'
-import { listOpenApiGroups } from '@/src/lib/docs/public-openapi'
+import {
+  listOpenApiGroups,
+  toPublicOpenApi,
+} from '@/src/lib/docs/public-openapi'
 import { SITE_URL } from '@/src/lib/seo/site'
 
 let groups: ReturnType<typeof listOpenApiGroups> | null = null
@@ -12,7 +15,10 @@ async function loadGroups() {
       path.join(process.cwd(), 'public', 'openapi.json'),
       'utf-8',
     )
-    groups = listOpenApiGroups(JSON.parse(raw))
+    // Same public copy the openapi.json route serves: groups made only of
+    // internal routes (admin-global) must not become a source, or the
+    // default one 404s and the page never leaves the loading state.
+    groups = listOpenApiGroups(toPublicOpenApi(JSON.parse(raw), SITE_URL))
   }
   return groups
 }
