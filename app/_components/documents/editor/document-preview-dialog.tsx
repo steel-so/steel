@@ -23,6 +23,9 @@ import {
   type DocumentVariableValues,
   DocumentView,
 } from '@/src/lib/canvas-document'
+import { documentPaginationConfig } from '@/src/lib/canvas-document/paginate'
+import { DocumentPaginator } from '@/src/lib/canvas-document/paginator'
+import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
 import { DocumentRuntimeProvider } from '@/src/lib/canvas-document/runtime-context'
 import type {
   DocumentFieldValuesDTO,
@@ -81,6 +84,11 @@ function PreviewBody({
   validUntil: string | null
 }) {
   const runtime = usePreviewRuntime()
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
+  const pagination = useMemo(
+    () => documentPaginationConfig(parseDocumentTheme(theme), settings),
+    [theme, settings],
+  )
   const context = useMemo(
     () => ({
       mode: 'public' as const,
@@ -92,7 +100,10 @@ function PreviewBody({
   )
   return (
     <DocumentRuntimeProvider runtime={runtime}>
-      <DocumentView content={content} theme={theme} context={context} />
+      <div ref={setRoot}>
+        <DocumentView content={content} theme={theme} context={context} />
+      </div>
+      <DocumentPaginator root={root} config={pagination} />
     </DocumentRuntimeProvider>
   )
 }

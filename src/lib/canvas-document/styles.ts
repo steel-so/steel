@@ -386,7 +386,10 @@ const EDITOR_CSS = `
 function pagedCss(page: { width: number; height: number }): string {
   return `
 .d-layout-paged{padding:32px 16px;background:var(--canvas-background)}
-.d-layout-paged .d-doc{width:${page.width}mm;max-width:100%;min-height:${page.height}mm;margin:0 auto;box-shadow:0 1px 3px rgba(15,23,42,.08),0 24px 48px -24px rgba(15,23,42,.28);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(${page.height}mm - 1px),rgba(15,23,42,.16) calc(${page.height}mm - 1px),rgba(15,23,42,.16) ${page.height}mm)}
+.d-layout-paged .d-doc{width:${page.width}mm;max-width:100%;min-height:${page.height}mm;margin:0 auto;box-shadow:0 1px 3px rgba(15,23,42,.08),0 24px 48px -24px rgba(15,23,42,.28)}
+.d-layout-paged.d-mode-editor .d-doc{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(${page.height}mm - 1px),rgba(15,23,42,.16) calc(${page.height}mm - 1px),rgba(15,23,42,.16) ${page.height}mm)}
+.d-layout-paged .d-doc[data-paginated]::before{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent var(--d-page-h),rgba(15,23,42,.2) var(--d-page-h),var(--canvas-background) calc(var(--d-page-h) + 6px),var(--canvas-background) calc(var(--d-page-h) + var(--d-page-gap) - 6px),rgba(15,23,42,.14) calc(var(--d-page-h) + var(--d-page-gap)))}
+.d-layout-paged.d-mode-public .d-doc[data-paginated] .d-pagebreak{margin:0;border:0}
 .d-layout-paged .d-section{padding-left:var(--d-margin);padding-right:var(--d-margin)}
 .d-layout-paged .d-section-inner{max-width:none}
 .d-layout-paged .d-section--cover{min-height:auto;aspect-ratio:${page.width} / ${page.height}}
@@ -431,7 +434,13 @@ html,body{margin:0;padding:0;background:#fff}
 ${firstCover}
 .d-mode-print [data-page-break-before]{break-before:page}
 .d-mode-print .d-pagebreak{display:block;height:0;margin:0;border:0;break-after:page}
-.d-mode-print .d-h{break-after:avoid}
+.d-mode-print .d-h,.d-mode-print .d-heading{break-after:avoid}
+.d-mode-print .d-heading{break-inside:avoid}
+.d-mode-print .d-text{orphans:3;widows:3}
+.d-mode-print li,.d-mode-print blockquote{break-inside:avoid}
+.d-mode-print thead{display:table-header-group}
+.d-mode-print tfoot{display:table-footer-group}
+.d-mode-print .d-table tr,.d-mode-print .d-pricing-table tr{break-inside:avoid}
 .d-mode-print .d-table-wrap{overflow:visible}
 .d-mode-print .d-pricing-table{overflow:visible}
 `

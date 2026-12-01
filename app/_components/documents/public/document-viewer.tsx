@@ -18,6 +18,9 @@ import {
   validateDocumentContent,
 } from '@/src/lib/canvas-document'
 import { DocumentRuntimeProvider } from '@/src/lib/canvas-document/runtime-context'
+import { documentPaginationConfig } from '@/src/lib/canvas-document/paginate'
+import { DocumentPaginator } from '@/src/lib/canvas-document/paginator'
+import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
 import { startDocumentTracker } from '@/src/lib/canvas-document/tracker'
 import type { DocumentPublicDTO } from '@/types/document'
 import { formatDocumentDate } from '../documents-tone'
@@ -195,6 +198,15 @@ function ViewerBody({
     [document, data.variables, brand, data.paymentEnabled],
   )
 
+  const pagination = useMemo(
+    () =>
+      documentPaginationConfig(
+        parseDocumentTheme(document.theme),
+        document.settings,
+      ),
+    [document.theme, document.settings],
+  )
+
   // Reading analytics: one tracker per opened version.
   useEffect(() => {
     if (!root) return
@@ -239,6 +251,7 @@ function ViewerBody({
             context={context}
           />
         </main>
+        <DocumentPaginator root={root} config={pagination} />
       </DocumentRuntimeProvider>
       {document.settings.showToc ? (
         <DocumentToc root={root} sections={sections} />

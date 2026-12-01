@@ -162,6 +162,23 @@ LGPD: IP só com hash; visitante identificado por um id anônimo do navegador.
 - Guarda: 7 dias. Todo dia às 03:45 o worker apaga arquivo e registro das
   exportações vencidas e das que ficaram presas ou falharam.
 
+## Paginação automática
+
+- **PDF:** o Chromium pagina com `@page` (tamanho e margem das configurações) e
+  as regras de quebra de `printCss` (`styles.ts`): cartões, linhas de tabela,
+  figuras, itens de lista e citações não se partem (`break-inside:avoid`),
+  títulos ficam com o conteúdo seguinte (`break-after:avoid`), parágrafos usam
+  `orphans/widows` e o cabeçalho das tabelas se repete. O bloco "Quebra de
+  página" e `pageBreakBefore` das seções continuam valendo.
+- **Pré-visualização e link público (layout `paged`):** o documento vira folhas
+  separadas por uma faixa de 24 px (overlay `::before` de `.d-doc`) e um
+  indicador "Página X de N". `src/lib/canvas-document/paginate.ts` empurra com
+  margem os blocos que cairiam na faixa; `paginator.tsx` roda a passada
+  (ResizeObserver, fontes) e mostra o indicador. Só a partir de 600 px de
+  largura do contêiner; abaixo disso (celular) o documento segue contínuo.
+  O layout `web` continua contínuo na tela (o PDF é paginado nos dois).
+  Limite: um parágrafo mais alto que a área útil da folha pode ser cortado.
+
 ## Cabeçalho, rodapé, numeração e marca d'água
 
 Quatro chaves opcionais em `documents.settings` (JSON, sem migração; `null` limpa):
