@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import { LeadCadencePanel } from '@/app/_components/crm/cadences/lead-cadence-panel'
 import {
+  canDragLeadTo,
   LEAD_STAGES,
   STAGE_LABELS,
   STAGE_STYLES,
@@ -42,6 +43,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import {
+  Kanban,
+  KanbanBoard,
+  KanbanColumn,
+  KanbanColumnContent,
+  KanbanItem,
+  KanbanItemHandle,
+  KanbanOverlay,
+} from '@/components/ui/kanban'
 import { Label } from '@/components/ui/label'
 import { PhoneInput } from '@/components/ui/phone-input'
 import {
@@ -98,6 +108,24 @@ import type {
   CrmLeadStageDTO,
 } from '@/types/crm-lead'
 import type { CrmProductDTO } from '@/types/crm-product'
+
+function LeadCardBody({ lead }: { lead: CrmLeadDTO }) {
+  return (
+    <>
+      <span className='truncate font-medium text-sm'>{lead.name}</span>
+      {lead.company ? (
+        <span className='truncate text-muted-foreground text-xs'>
+          {lead.company}
+        </span>
+      ) : null}
+      {lead.emails[0] ? (
+        <span className='truncate text-muted-foreground text-xs'>
+          {lead.emails[0]}
+        </span>
+      ) : null}
+    </>
+  )
+}
 
 const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
   RECEIVED: 'Para avançar: registre a primeira tentativa de contato.',
@@ -337,12 +365,20 @@ export function CrmLeadsBoard({
       return [...cur.filter((s) => s.key !== key), { key, desc }]
     })
 
-  const byStage = useMemo(() => {
-    const map = new Map<CrmLeadStageDTO, CrmLeadDTO[]>()
-    for (const stage of LEAD_STAGES) map.set(stage, [])
-    for (const lead of visibleLeads) map.get(lead.stage)?.push(lead)
-    return map
+  const grouped = useMemo(() => {
+    const record: Record<string, CrmLeadDTO[]> = {}
+    for (const stage of LEAD_STAGES) record[stage] = []
+    for (const lead of visibleLeads) record[lead.stage]?.push(lead)
+    return record
   }, [visibleLeads])
+
+  const [board, setBoard] = useState(grouped)
+  useEffect(() => setBoard(grouped), [grouped])
+
+  const leadsById = useMemo(
+    () => new Map(visibleLeads.map((lead) => [lead.id, lead])),
+    [visibleLeads],
+  )
 
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? null
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -622,65 +658,102 @@ export function CrmLeadsBoard({
         </div>
       ) : null}
 
-      <div
-        ref={boardRef}
-        data-tour='leads-board'
-        className='flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2'
+      <Kanban
+        value={board}
+        onValueChange={setBoard}
+        getItemValue={(lead) => lead.id}
+        restoreOnCancel
+        onValueCommit={(_next, meta) => {
+          if (meta.kind !== 'item') return
+          if (meta.activeContainer === meta.overContainer) return
+
+          const from = meta.activeContainer as CrmLeadStageDTO
+          const to = meta.overContainer as CrmLeadStageDTO
+          setBoard(meta.previousValue)
+
+          if (!canDragLeadTo(from, to)) {
+            notify.error(
+              `Não dá para ir de "${STAGE_LABELS[from]}" para "${STAGE_LABELS[to]}" arrastando. Avance uma etapa por vez.`,
+            )
+            return
+          }
+
+          setSelectedLeadId(String(meta.event.active.id))
+          notify.info(
+            `Preencha os dados do lead para avançar para "${STAGE_LABELS[to]}".`,
+          )
+        }}
+        className='flex min-h-0 flex-1 flex-col'
       >
-        {LEAD_STAGES.map((stage) => (
-          <div
-            key={stage}
-            data-shortcut-column-id={stage}
-            className='flex w-72 shrink-0 flex-col rounded-lg border bg-muted/30'
-          >
-            <div className='flex items-center justify-between border-b p-3'>
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 font-medium text-xs',
-                  STAGE_STYLES[stage],
-                )}
+        <KanbanBoard
+          ref={boardRef}
+          data-tour='leads-board'
+          className='flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-2'
+        >
+          {LEAD_STAGES.map((stage) => {
+            const stageLeads = board[stage] ?? []
+            return (
+              <KanbanColumn
+                key={stage}
+                value={stage}
+                data-shortcut-column-id={stage}
+                className='flex h-full min-h-0 w-72 shrink-0 flex-col rounded-lg border bg-muted/30'
               >
-                {STAGE_LABELS[stage]}
-              </span>
-              <span className='text-muted-foreground text-xs'>
-                {byStage.get(stage)?.length ?? 0}
-              </span>
-            </div>
-            <div className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2'>
-              {isLoading ? (
-                <p className='p-2 text-muted-foreground text-xs'>Carregando…</p>
-              ) : null}
-              {byStage.get(stage)?.map((lead) => (
-                <button
-                  key={lead.id}
-                  type='button'
-                  data-shortcut-row={lead.id}
-                  data-shortcut-column={stage}
-                  onClick={() => setSelectedLeadId(lead.id)}
-                  className='flex flex-col gap-1 rounded-md border bg-background p-3 text-left shadow-sm outline-none transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring/50'
-                >
-                  <span className='truncate font-medium text-sm'>
-                    {lead.name}
+                <div className='flex items-center justify-between border-b p-3'>
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 font-medium text-xs',
+                      STAGE_STYLES[stage],
+                    )}
+                  >
+                    {STAGE_LABELS[stage]}
                   </span>
-                  {lead.company ? (
-                    <span className='truncate text-muted-foreground text-xs'>
-                      {lead.company}
-                    </span>
+                  <span className='text-muted-foreground text-xs'>
+                    {stageLeads.length}
+                  </span>
+                </div>
+                <KanbanColumnContent
+                  value={stage}
+                  className='min-h-0 flex-1 gap-2 overflow-y-auto p-2'
+                >
+                  {isLoading ? (
+                    <p className='p-2 text-muted-foreground text-xs'>
+                      Carregando…
+                    </p>
                   ) : null}
-                  {lead.emails[0] ? (
-                    <span className='truncate text-muted-foreground text-xs'>
-                      {lead.emails[0]}
-                    </span>
+                  {stageLeads.map((lead) => (
+                    <KanbanItem key={lead.id} value={lead.id}>
+                      <KanbanItemHandle
+                        data-shortcut-row={lead.id}
+                        data-shortcut-column={stage}
+                        onClick={() => setSelectedLeadId(lead.id)}
+                        className='flex flex-col gap-1 rounded-md border bg-background p-3 text-left shadow-sm outline-none transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring/50'
+                      >
+                        <LeadCardBody lead={lead} />
+                      </KanbanItemHandle>
+                    </KanbanItem>
+                  ))}
+                  {!isLoading && stageLeads.length === 0 ? (
+                    <p className='p-2 text-muted-foreground text-xs'>Vazio</p>
                   ) : null}
-                </button>
-              ))}
-              {!isLoading && byStage.get(stage)?.length === 0 ? (
-                <p className='p-2 text-muted-foreground text-xs'>Vazio</p>
-              ) : null}
-            </div>
-          </div>
-        ))}
-      </div>
+                </KanbanColumnContent>
+              </KanbanColumn>
+            )
+          })}
+        </KanbanBoard>
+        <KanbanOverlay>
+          {({ value: activeId, variant }) => {
+            if (variant !== 'item') return null
+            const lead = leadsById.get(String(activeId))
+            if (!lead) return null
+            return (
+              <div className='flex w-72 flex-col gap-1 rounded-md border bg-background p-3 shadow-md'>
+                <LeadCardBody lead={lead} />
+              </div>
+            )
+          }}
+        </KanbanOverlay>
+      </Kanban>
 
       <CreateLeadDialog
         workspaceId={workspaceId}

@@ -28,3 +28,9 @@ export const STAGE_LABELS: Record<CrmLeadStageDTO, string> = {
   PROPOSAL: 'Proposta',
   CLOSED: 'Fechado/Encerrado',
 }
+
+/** O arraste só avança uma etapa por vez; cada avanço tem um gate que
+ * pede dados, então soltar o card abre o painel em vez de gravar a etapa. */
+export function canDragLeadTo(from: CrmLeadStageDTO, to: CrmLeadStageDTO) {
+  return LEAD_STAGES.indexOf(to) === LEAD_STAGES.indexOf(from) + 1
+}
