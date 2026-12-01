@@ -322,7 +322,7 @@ function Field({
 }) {
   return (
     <div className='grid gap-1.5'>
-      <Label className='text-muted-foreground text-xs'>
+      <Label className='text-foreground text-sm'>
         {label}
         {required ? (
           <span className='text-destructive' aria-hidden='true'>

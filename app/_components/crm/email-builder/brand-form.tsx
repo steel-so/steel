@@ -76,7 +76,7 @@ export function BrandForm({
         />
       </div>
       <div className='grid gap-1.5'>
-        <Label htmlFor='brand-color' className='text-muted-foreground text-xs'>
+        <Label htmlFor='brand-color' className='text-foreground text-sm'>
           Cor principal
         </Label>
         <div className='flex items-center gap-2'>

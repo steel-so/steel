@@ -72,7 +72,7 @@ export function KeywordFields({
   return (
     <div className='grid gap-2'>
       <div className='grid gap-1'>
-        <Label htmlFor={keywordId} className='text-xs'>
+        <Label htmlFor={keywordId} className='text-foreground text-sm'>
           Palavra-chave principal
         </Label>
         <Input
@@ -327,7 +327,7 @@ function SwitchLine({
   const id = useId()
   return (
     <div className='flex items-center justify-between gap-2'>
-      <Label htmlFor={id} className='font-normal text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {label}
       </Label>
       <Switch

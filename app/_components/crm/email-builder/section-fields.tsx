@@ -115,7 +115,7 @@ function FieldControl({
   }
   return (
     <div className='grid min-w-0 gap-1.5'>
-      <Label htmlFor={id} className='text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {field.label}
       </Label>
       <ScalarInput

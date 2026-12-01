@@ -98,7 +98,7 @@ function NumberField({
   const id = useId()
   return (
     <div className='grid gap-1'>
-      <Label htmlFor={id} className='font-normal text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {label}
       </Label>
       <div className='relative'>
@@ -181,7 +181,7 @@ function FontSelect({
   const id = useId()
   return (
     <div className='grid gap-1'>
-      <Label htmlFor={id} className='font-normal text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {label}
       </Label>
       <Select

@@ -18,7 +18,7 @@ export function Field({
   const id = useId()
   return (
     <div className={cn('grid gap-1', className)}>
-      <Label htmlFor={id} className='text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {label}
       </Label>
       {children(id)}

@@ -234,7 +234,7 @@ function ResumeForm({
       </p>
       {fields.map((name) => (
         <div key={name} className='space-y-1'>
-          <Label className='text-muted-foreground text-xs'>{name}</Label>
+          <Label className='text-foreground text-sm'>{name}</Label>
           <Input
             value={values[name] ?? ''}
             onChange={(e) =>

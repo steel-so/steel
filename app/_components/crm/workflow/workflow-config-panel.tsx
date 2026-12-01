@@ -628,7 +628,7 @@ function Field({
 }) {
   return (
     <div className='space-y-1.5'>
-      <Label className='text-muted-foreground text-xs'>{label}</Label>
+      <Label className='text-foreground text-sm'>{label}</Label>
       {children}
       {hint && <p className='text-muted-foreground/70 text-xs'>{hint}</p>}
     </div>
@@ -740,7 +740,7 @@ function FieldMapEditor({
 
   return (
     <div className='space-y-2'>
-      <Label className='text-muted-foreground text-xs'>{label}</Label>
+      <Label className='text-foreground text-sm'>{label}</Label>
       <div className='space-y-1.5'>
         {draft.map((entry, i) => (
           <div
@@ -819,7 +819,7 @@ function ConditionsEditor({
   }
   return (
     <div className='space-y-2'>
-      <Label className='text-muted-foreground text-xs'>{label}</Label>
+      <Label className='text-foreground text-sm'>{label}</Label>
       <div className='space-y-1.5'>
         {value.map((row, i) => (
           <div key={`cond-${i}`} className='grid grid-cols-12 gap-1.5'>
@@ -900,7 +900,7 @@ function FormFieldsEditor({
         />
       </Field>
       <div className='space-y-2'>
-        <Label className='text-muted-foreground text-xs'>Campos</Label>
+        <Label className='text-foreground text-sm'>Campos</Label>
         {data.fields.map((f, i) => (
           <div
             key={`f-${i}`}

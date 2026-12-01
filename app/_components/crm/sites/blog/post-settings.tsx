@@ -74,7 +74,7 @@ function Field({
 }) {
   return (
     <div className='grid gap-1.5'>
-      <Label htmlFor={htmlFor} className='text-xs'>
+      <Label htmlFor={htmlFor} className='text-foreground text-sm'>
         {label}
       </Label>
       {children}

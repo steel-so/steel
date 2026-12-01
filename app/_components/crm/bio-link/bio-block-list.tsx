@@ -120,7 +120,7 @@ function ScheduleFields({
       </legend>
       <div className='grid gap-2 sm:grid-cols-2'>
         <div className='grid gap-1'>
-          <Label className='text-xs'>Aparece a partir de</Label>
+          <Label className='text-foreground text-sm'>Aparece a partir de</Label>
           <Input
             type='datetime-local'
             value={toLocalInput(block.startsAt)}
@@ -133,7 +133,7 @@ function ScheduleFields({
           />
         </div>
         <div className='grid gap-1'>
-          <Label className='text-xs'>Some em</Label>
+          <Label className='text-foreground text-sm'>Some em</Label>
           <Input
             type='datetime-local'
             value={toLocalInput(block.endsAt)}
@@ -165,7 +165,7 @@ function BlockFields({
     <div className='grid gap-3'>
       {block.type !== 'video' ? (
         <div className='grid gap-1'>
-          <Label className='text-xs'>Título do botão</Label>
+          <Label className='text-foreground text-sm'>Título do botão</Label>
           <Input
             value={block.title}
             maxLength={80}
@@ -176,7 +176,7 @@ function BlockFields({
         </div>
       ) : (
         <div className='grid gap-1'>
-          <Label className='text-xs'>Título (opcional)</Label>
+          <Label className='text-foreground text-sm'>Título (opcional)</Label>
           <Input
             value={block.title ?? ''}
             maxLength={80}
@@ -193,7 +193,9 @@ function BlockFields({
           {block.network === 'whatsapp' &&
           (options?.whatsapp.length ?? 0) > 0 ? (
             <div className='grid gap-1'>
-              <Label className='text-xs'>Usar um número conectado</Label>
+              <Label className='text-foreground text-sm'>
+                Usar um número conectado
+              </Label>
               <Select
                 value=''
                 onValueChange={(value) => {
@@ -217,7 +219,9 @@ function BlockFields({
           ) : null}
           {block.network === 'site' && (options?.sites.length ?? 0) > 0 ? (
             <div className='grid gap-1'>
-              <Label className='text-xs'>Usar um dos seus sites</Label>
+              <Label className='text-foreground text-sm'>
+                Usar um dos seus sites
+              </Label>
               <Select
                 value=''
                 onValueChange={(value) => {
@@ -240,7 +244,7 @@ function BlockFields({
             </div>
           ) : null}
           <div className='grid gap-1'>
-            <Label className='text-xs'>
+            <Label className='text-foreground text-sm'>
               {VALUE_HINTS[block.network].label}
             </Label>
             <Input
@@ -262,7 +266,9 @@ function BlockFields({
           </div>
           {block.network === 'whatsapp' ? (
             <div className='grid gap-1'>
-              <Label className='text-xs'>Mensagem pronta (opcional)</Label>
+              <Label className='text-foreground text-sm'>
+                Mensagem pronta (opcional)
+              </Label>
               <Textarea
                 value={block.message ?? ''}
                 maxLength={500}
@@ -280,7 +286,7 @@ function BlockFields({
       {block.type === 'form' ? (
         <>
           <div className='grid gap-1'>
-            <Label className='text-xs'>Formulário do CRM</Label>
+            <Label className='text-foreground text-sm'>Formulário do CRM</Label>
             <Select
               value={block.formToken}
               onValueChange={(value) => {
@@ -341,7 +347,9 @@ function BlockFields({
 
       {block.type === 'video' ? (
         <div className='grid gap-1'>
-          <Label className='text-xs'>Link do vídeo no YouTube</Label>
+          <Label className='text-foreground text-sm'>
+            Link do vídeo no YouTube
+          </Label>
           <Input
             value={block.url}
             maxLength={300}

@@ -9,6 +9,7 @@ import {
   UserAdd01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useMemo, useState } from 'react'
+import { CrmField, CrmFormStep } from '@/app/_components/crm/crm-field'
 import {
   STAGE_LABELS,
   STAGE_STYLES,
@@ -223,25 +224,33 @@ function CreateListPanel({
       <PanelHeader onClose={onClose} title='Nova lista de mailing' />
       <div className='min-h-0 flex-1 overflow-y-auto p-4'>
         <div className='flex flex-col gap-4'>
-          <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>Nome</Label>
+          <p className='text-muted-foreground text-sm'>
+            Uma lista agrupa e-mails para você enviar campanhas. Crie a lista
+            agora e adicione os contatos depois.
+          </p>
+          <CrmField
+            label='Nome da lista'
+            required
+            hint='Um nome que você reconheça depois, na hora de escolher para quem enviar.'
+          >
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder='Ex: Clientes VIP'
+              autoFocus
             />
-          </div>
-          <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>
-              Descrição (opcional)
-            </Label>
+          </CrmField>
+          <CrmField
+            label='Descrição'
+            hint='Explique para que serve a lista, para que outras pessoas da equipe entendam.'
+          >
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder='Descrição da lista…'
-              rows={2}
+              placeholder='Ex: Clientes que compraram mais de 3 vezes no último ano'
+              rows={3}
             />
-          </div>
+          </CrmField>
         </div>
       </div>
       <div className='flex shrink-0 items-center justify-end gap-2 border-t p-3'>
@@ -446,14 +455,17 @@ function PasteEmailsBox({
   }
 
   return (
-    <div className='grid gap-1.5 rounded-lg border border-border p-3'>
-      <Label className='text-muted-foreground text-xs'>
-        Colar e-mails ou importar CSV
-      </Label>
+    <CrmFormStep
+      step={2}
+      title='Ou cole uma lista de e-mails'
+      description='Um e-mail por linha, ou separados por vírgula. Também pode importar um arquivo CSV.'
+    >
       <Textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'maria@empresa.com\njoao@empresa.com, ana@empresa.com'}
+        placeholder={
+          'Exemplo:\nmaria@empresa.com\njoao@empresa.com, ana@empresa.com'
+        }
         rows={3}
       />
       <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -493,7 +505,7 @@ function PasteEmailsBox({
             : ''}
         </p>
       ) : null}
-    </div>
+    </CrmFormStep>
   )
 }
 
@@ -596,16 +608,20 @@ function ListDetailPanel({
             <p className='text-muted-foreground text-sm'>{list.description}</p>
           ) : null}
 
-          <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>
-              Adicionar membros
-            </Label>
-            <LeadPickerDropdown
-              workspaceId={workspaceId}
-              existingEmails={existingEmails}
-              isAdding={addMember.isPending}
-              onAdd={addMembers}
-            />
+          <div className='grid gap-3'>
+            <h3 className='font-semibold text-sm'>Adicionar membros</h3>
+            <CrmFormStep
+              step={1}
+              title='Escolha leads que já estão no CRM'
+              description='Abra a lista, marque quem você quer e clique em Adicionar.'
+            >
+              <LeadPickerDropdown
+                workspaceId={workspaceId}
+                existingEmails={existingEmails}
+                isAdding={addMember.isPending}
+                onAdd={addMembers}
+              />
+            </CrmFormStep>
             <PasteEmailsBox
               existingEmails={existingEmails}
               isAdding={addMember.isPending}
@@ -614,7 +630,7 @@ function ListDetailPanel({
           </div>
 
           <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>
+            <Label className='text-foreground text-sm'>
               Membros ({members.length})
               {optedOutCount > 0
                 ? ` · ${optedOutCount} descadastrado(s), não recebem campanhas`
@@ -622,8 +638,8 @@ function ListDetailPanel({
             </Label>
             {isLoading ? null : members.length === 0 ? (
               <div className='rounded-lg border border-dashed border-border p-6 text-center text-muted-foreground text-xs'>
-                Esta lista ainda não tem membros. Escolha leads existentes, cole
-                e-mails ou importe um arquivo CSV acima.
+                Esta lista ainda não tem membros. Use os passos 1 ou 2 acima
+                para adicionar contatos.
               </div>
             ) : (
               <ul className='max-h-96 divide-y divide-border overflow-auto rounded-lg border border-border'>

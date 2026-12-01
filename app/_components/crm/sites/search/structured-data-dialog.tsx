@@ -216,7 +216,7 @@ function FieldInput({
   }
   return (
     <div className='grid gap-1'>
-      <Label htmlFor={id} className='font-normal text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         {spec.label}
       </Label>
       {control}
@@ -290,7 +290,7 @@ function ProductPicker({
   const id = useId()
   return (
     <div className='grid gap-1'>
-      <Label htmlFor={id} className='font-normal text-muted-foreground text-xs'>
+      <Label htmlFor={id} className='text-foreground text-sm'>
         Preencher com um produto do CRM
       </Label>
       <Select

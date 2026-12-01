@@ -231,7 +231,10 @@ function SectionBlock({
       description='Descreva a seção e a IA escolhe o modelo pronto e escreve os textos no estilo do site.'
     >
       <form onSubmit={submit} className='grid gap-2'>
-        <Label htmlFor='site-ai-section-prompt' className='text-xs'>
+        <Label
+          htmlFor='site-ai-section-prompt'
+          className='text-foreground text-sm'
+        >
           O que a seção deve ter?
         </Label>
         <Textarea
@@ -365,7 +368,7 @@ function RewriteBlock({
           onChange={(event) => setInstructions(event.target.value)}
           className='text-xs'
         />
-        <Label className='font-normal text-xs'>
+        <Label className='text-foreground text-sm'>
           <Checkbox
             checked={onlySelection}
             onCheckedChange={(checked) => setOnlySelection(checked === true)}

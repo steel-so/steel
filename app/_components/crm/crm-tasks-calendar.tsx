@@ -191,7 +191,7 @@ function QuickAddDialog({
         ) : null}
         <form onSubmit={handleSubmit} className='flex flex-col gap-3'>
           <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>Título</Label>
+            <Label className='text-foreground text-sm'>Título</Label>
             <Input
               ref={inputRef}
               value={title}
