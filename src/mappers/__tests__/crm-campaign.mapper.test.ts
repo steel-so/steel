@@ -99,11 +99,15 @@ describe('crm-campaign mapper', () => {
     expect(toCrmCampaignKpisDTO(undefined)).toEqual({
       recipients: 0,
       emailSent: 0,
+      emailDelivered: 0,
       emailOpened: 0,
       emailClicked: 0,
+      emailFailed: 0,
       whatsappSent: 0,
+      whatsappDelivered: 0,
       whatsappRead: 0,
       whatsappReplied: 0,
+      whatsappFailed: 0,
       conversions: 0,
     })
   })

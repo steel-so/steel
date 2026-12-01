@@ -130,11 +130,15 @@ export function toCrmCampaignKpisDTO(
   return {
     recipients: funnel?.recipients ?? 0,
     emailSent: funnel?.email.SENT ?? 0,
+    emailDelivered: funnel?.email.delivered ?? 0,
     emailOpened: funnel?.email.opened ?? 0,
     emailClicked: funnel?.email.clicked ?? 0,
+    emailFailed: funnel?.email.FAILED ?? 0,
     whatsappSent: funnel?.whatsapp.SENT ?? 0,
+    whatsappDelivered: funnel?.whatsapp.delivered ?? 0,
     whatsappRead: funnel?.whatsapp.read ?? 0,
     whatsappReplied: funnel?.whatsapp.replied ?? 0,
+    whatsappFailed: funnel?.whatsapp.FAILED ?? 0,
     conversions: funnel?.conversions ?? 0,
   }
 }

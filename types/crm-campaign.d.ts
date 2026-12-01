@@ -150,11 +150,15 @@ export interface CrmCampaignDetailDTO extends CrmCampaignDTO {
 export interface CrmCampaignKpisDTO {
   recipients: number
   emailSent: number
+  emailDelivered: number
   emailOpened: number
   emailClicked: number
+  emailFailed: number
   whatsappSent: number
+  whatsappDelivered: number
   whatsappRead: number
   whatsappReplied: number
+  whatsappFailed: number
   conversions: number
 }
 

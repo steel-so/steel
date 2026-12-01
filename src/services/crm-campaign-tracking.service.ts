@@ -306,8 +306,11 @@ export const CrmCampaignTrackingService = {
       case 'email.delivered':
         return R.markFirst(where, 'emailDeliveredAt', now)
       case 'email.opened':
+        // Webhooks can arrive out of order: an open proves the delivery.
+        await R.markFirst(where, 'emailDeliveredAt', now)
         return R.markFirst(where, 'emailOpenedAt', now)
       case 'email.clicked':
+        await R.markFirst(where, 'emailDeliveredAt', now)
         await R.markFirst(where, 'emailOpenedAt', now)
         return R.markFirst(where, 'emailClickedAt', now)
       case 'email.bounced':

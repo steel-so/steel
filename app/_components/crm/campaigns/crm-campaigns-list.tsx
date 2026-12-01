@@ -48,8 +48,36 @@ import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_VARIANT,
   formatCampaignDate,
-  percent,
 } from './campaign-labels'
+
+function ChannelMetrics({
+  label,
+  icon,
+  stats,
+}: {
+  label: string
+  icon: typeof Mail01Icon
+  stats: { label: string; value: number; danger?: boolean }[]
+}) {
+  return (
+    <div className='flex min-w-0 flex-col gap-1'>
+      <span className='inline-flex items-center gap-1 text-muted-foreground text-xs'>
+        <SteelIcon icon={icon} size={14} /> {label}
+      </span>
+      <div className='flex flex-wrap gap-x-3 gap-y-0.5 text-xs'>
+        {stats.map((stat) => (
+          <span
+            key={stat.label}
+            className={stat.danger && stat.value > 0 ? 'text-destructive' : ''}
+          >
+            <span className='text-muted-foreground'>{stat.label}</span>{' '}
+            <span className='font-semibold tabular-nums'>{stat.value}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
@@ -118,33 +146,33 @@ function CampaignCard({
             {CAMPAIGN_STATUS_LABEL[campaign.status]}
           </Badge>
         </div>
-        <div className='flex items-center gap-2 text-muted-foreground text-xs'>
-          {campaign.emailEnabled ? (
-            <span className='inline-flex items-center gap-1'>
-              <SteelIcon icon={Mail01Icon} size={14} /> E-mail
-            </span>
-          ) : null}
-          {campaign.whatsappEnabled ? (
-            <span className='inline-flex items-center gap-1'>
-              <SteelIcon icon={WhatsappIcon} size={14} /> WhatsApp
-            </span>
-          ) : null}
-        </div>
-        <div className='grid grid-cols-2 gap-3'>
-          <Kpi
-            label='Enviados'
-            value={String(kpis.emailSent + kpis.whatsappSent)}
+        {campaign.emailEnabled ? (
+          <ChannelMetrics
+            label='E-mail'
+            icon={Mail01Icon}
+            stats={[
+              { label: 'Enviados', value: kpis.emailSent },
+              { label: 'Entregues', value: kpis.emailDelivered },
+              { label: 'Abertos', value: kpis.emailOpened },
+              { label: 'Cliques', value: kpis.emailClicked },
+              { label: 'Falhas', value: kpis.emailFailed, danger: true },
+            ]}
           />
-          <Kpi
-            label='Abertura'
-            value={percent(kpis.emailOpened, kpis.emailSent)}
+        ) : null}
+        {campaign.whatsappEnabled ? (
+          <ChannelMetrics
+            label='WhatsApp'
+            icon={WhatsappIcon}
+            stats={[
+              { label: 'Enviados', value: kpis.whatsappSent },
+              { label: 'Entregues', value: kpis.whatsappDelivered },
+              { label: 'Lidos', value: kpis.whatsappRead },
+              { label: 'Respostas', value: kpis.whatsappReplied },
+              { label: 'Falhas', value: kpis.whatsappFailed, danger: true },
+            ]}
           />
-          <Kpi
-            label='Cliques'
-            value={percent(kpis.emailClicked, kpis.emailSent)}
-          />
-          <Kpi label='Conversões' value={String(kpis.conversions)} />
-        </div>
+        ) : null}
+        <Kpi label='Conversões' value={String(kpis.conversions)} />
       </Link>
       <div className='flex items-center justify-end gap-1 border-t px-2 py-1'>
         <Button

@@ -167,7 +167,7 @@ describe('CrmCampaignDashboard', () => {
   it('should list contacts with a per-contact timeline and paginate', async () => {
     const spy = setup()
     const row = await screen.findByRole('button', { name: /Ana Souza/ })
-    expect(row.textContent).toContain('E-mail: Enviado')
+    expect(row.textContent).toContain('E-mail: Clicou')
     expect(row.textContent).toContain('WhatsApp: Descadastrado (LGPD)')
     expect(row.textContent).toContain('Converteu')
     fireEvent.click(row)

@@ -33,6 +33,12 @@ import {
   useCrmCampaignRecipients,
   useCrmCampaignStats,
 } from '@/src/hooks/use-crm-campaigns'
+import {
+  emailRecipientStatus,
+  type RecipientChannelStatus,
+  type RecipientChannelTone,
+  whatsappRecipientStatus,
+} from '@/src/lib/crm-campaign/recipient-status'
 import type {
   CrmCampaignDetailDTO,
   CrmCampaignRecipientDTO,
@@ -42,11 +48,9 @@ import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_VARIANT,
   CONVERSION_KIND_LABEL,
-  DELIVERY_LABEL,
   DESTINATION_TYPE_LABEL,
   formatCampaignDate,
   percent,
-  SKIP_REASON_LABEL,
 } from './campaign-labels'
 import { CopyLinkRow } from './campaign-steps'
 
@@ -310,14 +314,33 @@ function timeline(row: CrmCampaignRecipientDTO) {
   return events.sort((a, b) => a.at.localeCompare(b.at))
 }
 
-function channelState(
-  status: CrmCampaignRecipientDTO['emailStatus'],
-  reason: string | null,
-  error: string | null,
-) {
-  if (status === 'SKIPPED' && reason) return SKIP_REASON_LABEL[reason] ?? reason
-  if (status === 'FAILED' && error) return `Falhou: ${error}`
-  return DELIVERY_LABEL[status]
+const TONE_CLASS: Record<RecipientChannelTone, string> = {
+  neutral: 'text-muted-foreground',
+  info: 'text-foreground',
+  success:
+    'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+  warning:
+    'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+  danger: 'border-destructive/40 bg-destructive/10 text-destructive',
+}
+
+function StatusBadge({
+  channel,
+  status,
+}: {
+  channel: string
+  status: RecipientChannelStatus | null
+}) {
+  if (!status) return null
+  return (
+    <Badge
+      variant='outline'
+      className={TONE_CLASS[status.tone]}
+      data-status={status.key}
+    >
+      {channel}: {status.label}
+    </Badge>
+  )
 }
 
 function RecipientsTable({
@@ -382,19 +405,15 @@ function RecipientsTable({
                   </span>
                 </span>
                 <span className='flex flex-wrap gap-2 text-xs'>
-                  <Badge variant='outline'>
-                    E-mail:{' '}
-                    {channelState(row.emailStatus, row.emailSkipReason, null)}
-                  </Badge>
+                  <StatusBadge
+                    channel='E-mail'
+                    status={emailRecipientStatus(row)}
+                  />
                   {whatsappEnabled ? (
-                    <Badge variant='outline'>
-                      WhatsApp:{' '}
-                      {channelState(
-                        row.whatsappStatus,
-                        row.whatsappSkipReason,
-                        null,
-                      )}
-                    </Badge>
+                    <StatusBadge
+                      channel='WhatsApp'
+                      status={whatsappRecipientStatus(row)}
+                    />
                   ) : null}
                   {row.convertedAt ? <Badge>Converteu</Badge> : null}
                 </span>
@@ -403,11 +422,13 @@ function RecipientsTable({
                 <ol className='mt-2 flex flex-col gap-1 border-l pl-3 text-xs'>
                   {timeline(row).length === 0 ? (
                     <li className='text-muted-foreground'>
-                      {channelState(
-                        row.emailStatus,
-                        row.emailSkipReason,
-                        row.emailError,
-                      )}
+                      {[
+                        emailRecipientStatus(row),
+                        whatsappEnabled ? whatsappRecipientStatus(row) : null,
+                      ]
+                        .map((status) => status?.label)
+                        .filter(Boolean)
+                        .join(' · ') || 'Sem eventos ainda'}
                     </li>
                   ) : (
                     timeline(row).map((event) => (

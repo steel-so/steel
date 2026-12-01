@@ -17,11 +17,15 @@ vi.mock('@/lib/notify', () => ({
 const kpis = {
   recipients: 10,
   emailSent: 10,
+  emailDelivered: 9,
   emailOpened: 4,
   emailClicked: 1,
+  emailFailed: 1,
   whatsappSent: 2,
+  whatsappDelivered: 2,
   whatsappRead: 1,
   whatsappReplied: 1,
+  whatsappFailed: 0,
   conversions: 3,
 }
 
@@ -57,8 +61,13 @@ describe('CrmCampaignsList', () => {
     expect(card.getAttribute('href')).toBe(`/${SLUG}/crm/campaigns/c1`)
     expect(card.textContent).toContain('Concluída')
     expect(card.textContent).toContain('WhatsApp')
-    expect(card.textContent).toContain('Enviados12')
-    expect(card.textContent).toContain('Abertura40%')
+    expect(card.textContent).toContain('Enviados10')
+    expect(card.textContent).toContain('Entregues9')
+    expect(card.textContent).toContain('Abertos4')
+    expect(card.textContent).toContain('Cliques1')
+    expect(card.textContent).toContain('Falhas1')
+    expect(card.textContent).toContain('Lidos1')
+    expect(card.textContent).toContain('Respostas1')
     expect(card.textContent).toContain('Conversões3')
     expect(screen.getByText('Rascunho')).toBeTruthy()
     expect(screen.getByText(/Agendada para 10\/10\/2026/)).toBeTruthy()
