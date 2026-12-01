@@ -639,6 +639,14 @@ function ListDetailPanel({
                         {m.email}
                       </div>
                     </div>
+                    <span
+                      className='shrink-0 text-[11px] text-muted-foreground tabular-nums'
+                      title='Campanhas enviadas e lidas (abertas) por este contato'
+                    >
+                      {m.campaignsSent === 0
+                        ? 'Sem envios'
+                        : `${m.campaignsSent} enviada${m.campaignsSent === 1 ? '' : 's'} · ${m.campaignsRead} lida${m.campaignsRead === 1 ? '' : 's'}`}
+                    </span>
                     {isOptedOut(m.email, m.personId) ? (
                       <span
                         className='shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-600'
@@ -658,9 +666,9 @@ function ListDetailPanel({
                           <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
                         </Button>
                       }
-                      title='Remover da lista?'
-                      description={`${m.email} deixa de receber as campanhas enviadas para esta lista. O contato continua no CRM.`}
-                      confirmLabel='Remover'
+                      title='Remover da lista e marcar como desqualificado?'
+                      description={`${m.email} sai desta lista e é marcado como desqualificado: leads abertos com este e-mail são fechados como perdidos (motivo "Desqualificado") e o contato deixa de receber campanhas de e-mail. O cadastro continua no CRM.`}
+                      confirmLabel='Remover e desqualificar'
                       onConfirm={() => handleRemoveMember(m.id)}
                     />
                   </li>

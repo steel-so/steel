@@ -89,6 +89,136 @@ export const CrmMailingListMemberRepository = {
     }
   },
 
+  async findById(
+    id: string,
+    mailingListId: string,
+  ): Promise<Result<CrmMailingListMember>> {
+    try {
+      const member = await prisma.crmMailingListMember.findFirst({
+        where: { id, mailingListId },
+      })
+      if (!member) return err(notFound('Membro da lista'))
+      return ok(member)
+    } catch (error) {
+      return err(dbError('Failed to find CRM mailing list member', error))
+    }
+  },
+
+  /**
+   * Campaign counters per lower-cased address (and person) for the whole
+   * list of members: two grouped reads, never one per member.
+   * `sent` = sent rows; `read` = opened (multichannel campaigns only; the
+   * legacy e-mail campaigns have no open tracking).
+   */
+  async campaignStats(
+    workspaceId: string,
+    members: Array<{ email: string; personId: string | null }>,
+  ): Promise<
+    Result<{
+      byEmail: Map<string, { sent: number; read: number }>
+      byPerson: Map<string, { sent: number; read: number }>
+    }>
+  > {
+    const byEmail = new Map<string, { sent: number; read: number }>()
+    const byPerson = new Map<string, { sent: number; read: number }>()
+    if (members.length === 0) return ok({ byEmail, byPerson })
+
+    const emails = [
+      ...new Set(
+        members.flatMap((m) => [m.email, m.email.trim().toLowerCase()]),
+      ),
+    ]
+    const personIds = [
+      ...new Set(members.flatMap((m) => (m.personId ? [m.personId] : []))),
+    ]
+    const or = [
+      { email: { in: emails } },
+      ...(personIds.length > 0 ? [{ personId: { in: personIds } }] : []),
+    ]
+
+    try {
+      const [multi, legacy] = await Promise.all([
+        prisma.crmCampaignRecipient.findMany({
+          where: { workspaceId, emailSentAt: { not: null }, OR: or },
+          select: {
+            campaignId: true,
+            email: true,
+            personId: true,
+            emailOpenedAt: true,
+          },
+        }),
+        prisma.crmEmailCampaignRecipient.findMany({
+          where: { status: 'SENT', campaign: { workspaceId }, OR: or },
+          select: { campaignId: true, email: true, personId: true },
+        }),
+      ])
+
+      const bump = (
+        map: Map<string, { sent: number; read: number }>,
+        key: string,
+        read: boolean,
+      ) => {
+        const entry = map.get(key) ?? { sent: 0, read: 0 }
+        entry.sent += 1
+        if (read) entry.read += 1
+        map.set(key, entry)
+      }
+
+      for (const row of [
+        ...multi.map((r) => ({ ...r, read: r.emailOpenedAt !== null })),
+        ...legacy.map((r) => ({ ...r, read: false })),
+      ]) {
+        if (row.email) bump(byEmail, row.email.trim().toLowerCase(), row.read)
+        if (row.personId) bump(byPerson, row.personId, row.read)
+      }
+      return ok({ byEmail, byPerson })
+    } catch (error) {
+      return err(dbError('Failed to load mailing list campaign stats', error))
+    }
+  },
+
+  /** CRM people and still-open leads in a workspace that own an address. */
+  async findContactsByEmail(
+    workspaceId: string,
+    email: string,
+    personId: string | null,
+  ): Promise<Result<{ personIds: string[]; leadIds: string[] }>> {
+    const variants = [...new Set([email, email.trim().toLowerCase()])]
+    try {
+      const [people, leads] = await Promise.all([
+        prisma.crmPerson.findMany({
+          where: {
+            workspaceId,
+            deletedAt: null,
+            OR: [
+              { emails: { hasSome: variants } },
+              ...(personId ? [{ id: personId }] : []),
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.crmLead.findMany({
+          where: {
+            workspaceId,
+            deletedAt: null,
+            stage: { not: 'CLOSED' },
+            OR: [
+              { emails: { hasSome: variants } },
+              ...(personId ? [{ convertedPersonId: personId }] : []),
+            ],
+          },
+          select: { id: true },
+        }),
+      ])
+      return ok({
+        personIds: people.map((p) => p.id),
+        leadIds: leads.map((l) => l.id),
+      })
+    } catch (error) {
+      return err(dbError('Failed to find CRM contacts by e-mail', error))
+    }
+  },
+
   async add(data: {
     mailingListId: string
     email: string

@@ -1,0 +1,1 @@
+ALTER TYPE "CrmEmailOptOutSource" ADD VALUE 'DISQUALIFIED';

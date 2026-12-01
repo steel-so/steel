@@ -106,6 +106,10 @@ export function toCrmMailingListDTO(
 
 export function toCrmMailingListMemberDTO(
   member: CrmMailingListMember,
+  stats: { campaignsSent: number; campaignsRead: number } = {
+    campaignsSent: 0,
+    campaignsRead: 0,
+  },
 ): CrmMailingListMemberDTO {
   return {
     id: member.id,
@@ -114,6 +118,8 @@ export function toCrmMailingListMemberDTO(
     name: member.name,
     personId: member.personId,
     createdAt: member.createdAt.toISOString(),
+    campaignsSent: stats.campaignsSent,
+    campaignsRead: stats.campaignsRead,
   }
 }
 

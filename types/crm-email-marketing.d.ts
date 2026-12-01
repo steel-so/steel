@@ -92,6 +92,10 @@ export interface CrmMailingListMemberDTO {
   name: string | null
   personId: string | null
   createdAt: string
+  /** Campaigns (any kind) sent to this address. */
+  campaignsSent: number
+  /** Of those, how many were opened (read) by the contact. */
+  campaignsRead: number
 }
 
 /** Descadastro LGPD de campanhas (endereço + pessoa vinculada, quando houver). */
@@ -100,7 +104,7 @@ export interface CrmEmailOptOutDTO {
   email: string
   personId: string | null
   campaignId: string | null
-  source: 'LINK' | 'ONE_CLICK' | 'PREFERENCES'
+  source: 'LINK' | 'ONE_CLICK' | 'PREFERENCES' | 'DISQUALIFIED'
   createdAt: string
 }
 

@@ -601,9 +601,9 @@ export const crmEmailRoutes: RouteConfig[] = [
     method: 'delete',
     path: '/workspaces/{id}/crm/mailing-lists/{listId}/members/{memberId}',
     tags: TAGS,
-    summary: 'Remover membro da lista',
+    summary: 'Remover membro da lista e desqualificar',
     description: describe(
-      'Um `memberId` inexistente responde `500 DATABASE_ERROR` (a remoção não verifica a existência antes).',
+      'Remove o membro da lista e o marca como desqualificado: leads abertos com o mesmo e-mail são fechados como perdidos (motivo "Desqualificado") e o endereço entra nos descadastros (origem `DISQUALIFIED`), saindo de novas campanhas. Um `memberId` inexistente responde `500 DATABASE_ERROR` (a remoção não verifica a existência antes).',
       crmAccess('email', 'EDIT'),
     ),
     params: { listId: LIST_ID, memberId: 'ID do membro da lista.' },

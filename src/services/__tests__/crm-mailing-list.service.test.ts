@@ -6,20 +6,26 @@ import {
 } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { databaseError, notFound } from '@/src/errors'
+import { databaseError, forbidden, notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-mailing-list.repository')
+vi.mock('@/src/repositories/crm-email-opt-out.repository')
+vi.mock('../crm-lead.service', () => ({
+  CrmLeadService: { closeLost: vi.fn() },
+}))
 
 import { auditMutation } from '@/lib/axiom/audit'
+import { CrmEmailOptOutRepository } from '@/src/repositories/crm-email-opt-out.repository'
 import {
   CrmMailingListMemberRepository,
   CrmMailingListRepository,
 } from '@/src/repositories/crm-mailing-list.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
+import { CrmLeadService } from '../crm-lead.service'
 import { CrmMailingListService } from '../crm-mailing-list.service'
 
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
@@ -27,6 +33,8 @@ const mockedListRepo = vi.mocked(CrmMailingListRepository)
 const mockedMemberRepo = vi.mocked(CrmMailingListMemberRepository)
 const mockedModuleAccess = vi.mocked(WorkspaceModuleAccessRepository)
 const mockedAudit = vi.mocked(auditMutation)
+const mockedOptOut = vi.mocked(CrmEmailOptOutRepository)
+const mockedLeadService = vi.mocked(CrmLeadService)
 
 function asRole(role: Role) {
   mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
@@ -256,11 +264,19 @@ describe('CrmMailingListService', () => {
       asRole('VIEWER')
       mockedListRepo.findById.mockResolvedValue(ok(list))
       mockedMemberRepo.listByList.mockResolvedValue(ok([member]))
+      mockedMemberRepo.campaignStats.mockResolvedValue(
+        ok({
+          byEmail: new Map([['jane@acme.com', { sent: 3, read: 2 }]]),
+          byPerson: new Map(),
+        }),
+      )
 
       const dtos = expectOk(
         await CrmMailingListService.listMembers('u1', 'ws1', 'l1'),
       )
       expect(dtos.map((d) => d.email)).toEqual(['jane@acme.com'])
+      expect(dtos[0]).toMatchObject({ campaignsSent: 3, campaignsRead: 2 })
+      expect(mockedMemberRepo.campaignStats).toHaveBeenCalledTimes(1)
     })
 
     it('should not leak members of a list from another workspace', async () => {
@@ -336,17 +352,52 @@ describe('CrmMailingListService', () => {
   })
 
   describe('removeMember()', () => {
-    it('should remove a member (MEMBER can edit lists)', async () => {
+    function setupRemove(leadIds: string[] = []) {
       asRole('MEMBER')
       mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findById.mockResolvedValue(ok(member))
+      mockedMemberRepo.findContactsByEmail.mockResolvedValue(
+        ok({ personIds: ['p1'], leadIds }),
+      )
+      mockedOptOut.upsert.mockResolvedValue(
+        ok({ optOut: {} as never, created: true }),
+      )
       mockedMemberRepo.remove.mockResolvedValue(ok(undefined as never))
+    }
+
+    it('should flag the address, close open leads and remove the member', async () => {
+      setupRemove(['lead1', 'lead2'])
+      mockedLeadService.closeLost
+        .mockResolvedValueOnce(ok({} as never))
+        .mockResolvedValueOnce(err(forbidden()))
 
       expectOk(
         await CrmMailingListService.removeMember('u1', 'ws1', 'l1', 'm1'),
       )
+      expect(mockedOptOut.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws1',
+          email: 'jane@acme.com',
+          personId: 'p1',
+          source: 'DISQUALIFIED',
+        }),
+      )
+      expect(mockedLeadService.closeLost).toHaveBeenCalledWith(
+        'u1',
+        'ws1',
+        'lead1',
+        expect.objectContaining({ lostReason: 'Desqualificado' }),
+      )
       expect(mockedMemberRepo.remove).toHaveBeenCalledWith('m1')
       expect(mockedAudit).toHaveBeenCalledWith(
-        expect.objectContaining({ meta: { memberRemoved: 'm1' } }),
+        expect.objectContaining({
+          meta: expect.objectContaining({
+            memberRemoved: 'm1',
+            disqualified: true,
+            leadsFound: 2,
+            leadsClosed: 1,
+          }),
+        }),
       )
     })
 
@@ -360,9 +411,18 @@ describe('CrmMailingListService', () => {
       expect(mockedMemberRepo.remove).not.toHaveBeenCalled()
     })
 
+    it('should not remove the member when flagging the address fails', async () => {
+      setupRemove()
+      mockedOptOut.upsert.mockResolvedValue(err(databaseError()))
+      expectErr(
+        await CrmMailingListService.removeMember('u1', 'ws1', 'l1', 'm1'),
+        'DATABASE_ERROR',
+      )
+      expect(mockedMemberRepo.remove).not.toHaveBeenCalled()
+    })
+
     it('should propagate remove errors', async () => {
-      asRole('MEMBER')
-      mockedListRepo.findById.mockResolvedValue(ok(list))
+      setupRemove()
       mockedMemberRepo.remove.mockResolvedValue(err(databaseError()))
       expectErr(
         await CrmMailingListService.removeMember('u1', 'ws1', 'l1', 'm1'),

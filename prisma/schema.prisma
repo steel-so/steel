@@ -4099,6 +4099,8 @@ enum CrmEmailOptOutSource {
   ONE_CLICK
   // "Sair de tudo" na central de preferências da newsletter (ADR 0054)
   PREFERENCES
+  // Contato removido de uma lista de e-mail e marcado como desqualificado
+  DISQUALIFIED
 }
 
 /// Descadastro LGPD de campanhas de e-mail do CRM — por endereço e workspace.

@@ -175,6 +175,14 @@ export const CrmMailingListMemberDTO = dto(
     name: z.string().nullable(),
     personId: z.string().nullable(),
     createdAt: dateTime(),
+    campaignsSent: z
+      .number()
+      .int()
+      .meta({ description: 'Campanhas enviadas a este endereço.' }),
+    campaignsRead: z
+      .number()
+      .int()
+      .meta({ description: 'Dessas, quantas foram abertas (lidas).' }),
   }),
 )
 
@@ -189,10 +197,12 @@ export const CrmEmailOptOutDTO = dto(
         .string()
         .nullable()
         .meta({ description: 'Campanha cujo link originou o descadastro.' }),
-      source: z.enum(['LINK', 'ONE_CLICK', 'PREFERENCES']).meta({
-        description:
-          '`LINK` = página de descadastro; `ONE_CLICK` = RFC 8058 (botão do cliente de e-mail); `PREFERENCES` = "sair de tudo" na central de preferências da newsletter.',
-      }),
+      source: z
+        .enum(['LINK', 'ONE_CLICK', 'PREFERENCES', 'DISQUALIFIED'])
+        .meta({
+          description:
+            '`LINK` = página de descadastro; `ONE_CLICK` = RFC 8058 (botão do cliente de e-mail); `PREFERENCES` = "sair de tudo" na central de preferências da newsletter; `DISQUALIFIED` = contato removido de uma lista e marcado como desqualificado.',
+        }),
       createdAt: dateTime(),
     })
     .meta({ description: 'Descadastro LGPD de campanhas.' }),
