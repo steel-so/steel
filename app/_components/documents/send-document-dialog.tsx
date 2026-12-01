@@ -133,10 +133,10 @@ function matchesContact(contact: Contact, query: string): boolean {
   )
 }
 
-/** E-mail when there is one, else WhatsApp (never both). */
+/** Both the e-mail and the phone the contact has (empty stays empty). */
 function rowFromContact(contact: Contact, key: number): RecipientRow {
   const email = contact.emails[0] ?? ''
-  const phone = email ? '' : (contact.phones[0] ?? '')
+  const phone = contact.phones[0] ?? ''
   return {
     key,
     name: contact.name,
@@ -287,8 +287,6 @@ function RecipientEditor({
           type='email'
           value={row.email}
           maxLength={320}
-          disabled={Boolean(row.phone)}
-          placeholder={row.phone ? 'Já vai por WhatsApp' : undefined}
           onChange={(event) => onChange({ email: event.target.value })}
         />
       </div>
@@ -298,8 +296,7 @@ function RecipientEditor({
           id={`${id}-phone`}
           value={row.phone}
           maxLength={20}
-          disabled={Boolean(row.email)}
-          placeholder={row.email ? 'Já vai por e-mail' : '(11) 98888-7777'}
+          placeholder='(11) 98888-7777'
           onValueChange={(phone) => onChange({ phone })}
         />
       </div>
@@ -313,11 +310,13 @@ function RecipientEditor({
         />
       </div>
       <p className='text-muted-foreground text-xs sm:col-span-2'>
-        {row.phone
-          ? 'Será enviado por WhatsApp.'
-          : row.email
-            ? 'Será enviado por e-mail.'
-            : 'Preencha o e-mail ou o WhatsApp (só um). Sem nenhum, fica só o link pessoal.'}
+        {row.email && row.phone
+          ? 'Será enviado por e-mail e por WhatsApp. No WhatsApp oficial (Meta), só vai se o contato tiver escrito nas últimas 24 horas.'
+          : row.phone
+            ? 'Será enviado por WhatsApp. No WhatsApp oficial (Meta), só vai se o contato tiver escrito nas últimas 24 horas.'
+            : row.email
+              ? 'Será enviado por e-mail.'
+              : 'Preencha o e-mail e/ou o WhatsApp. Sem nenhum, fica só o link pessoal.'}
       </p>
     </li>
   )
@@ -349,9 +348,11 @@ function SentLinks({
           {document.recipients.map((recipient) => {
             // Why the document went as a link when e-mail/WhatsApp was asked
             // (e.g. the contact opted out of WhatsApp messages).
-            const note = deliveries.find(
-              (delivery) => delivery.recipientId === recipient.id,
-            )?.message
+            const delivery = deliveries.find(
+              (item) => item.recipientId === recipient.id,
+            )
+            const note = delivery?.message
+            const attempts = delivery?.attempts ?? []
             return (
               <li
                 key={recipient.id}
@@ -365,6 +366,17 @@ function SentLinks({
                     {RECIPIENT_ROLE_LABELS[recipient.role]} ·{' '}
                     {RECIPIENT_CHANNEL_LABELS[recipient.channel]}
                   </span>
+                  {attempts.length > 1
+                    ? attempts.map((attempt) => (
+                        <span
+                          key={attempt.channel}
+                          className='block text-muted-foreground text-xs'
+                        >
+                          {RECIPIENT_CHANNEL_LABELS[attempt.channel]}:{' '}
+                          {attempt.delivered ? 'enviado' : 'não enviado'}
+                        </span>
+                      ))
+                    : null}
                   {note ? (
                     <span className='mt-0.5 block text-foreground text-xs'>
                       {note}

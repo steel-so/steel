@@ -27,10 +27,20 @@ describe('document recipient', () => {
     expect(result.success).toBe(true)
     if (result.success) expect(result.data.recipients[0]?.channel).toBe('LINK')
   })
-  it('both → rejected', () => {
-    expect(
-      parse({ name: 'Ana', email: 'ana@x.com', phone: '11988887777' }).success,
-    ).toBe(false)
+  it('both → accepted, e-mail is the primary channel', () => {
+    const result = parse({
+      name: 'Ana',
+      email: 'ana@x.com',
+      phone: '11988887777',
+    })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.recipients[0]).toMatchObject({
+        email: 'ana@x.com',
+        phone: '5511988887777',
+        channel: 'EMAIL',
+      })
+    }
   })
   it('invalid phone → rejected', () => {
     expect(parse({ name: 'Ana', phone: '12' }).success).toBe(false)

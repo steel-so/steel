@@ -216,18 +216,15 @@ export const DocumentRecipientInputSchema = z
     personId: z.string().min(1).optional(),
     role: z.enum(['VIEWER', 'APPROVER']).default('APPROVER'),
   })
-  .refine((r) => !(r.email && r.phone), {
-    message: 'Preencha só o e-mail ou só o WhatsApp',
-    path: ['phone'],
-  })
-  // The channel follows what was filled: phone → WhatsApp, e-mail → e-mail,
-  // neither → personal link only.
+  // The stored channel is the primary one: e-mail when there is an address,
+  // else WhatsApp, else the personal link only. Delivery goes through every
+  // channel the recipient has data for (e-mail and WhatsApp when both).
   .transform((r) => ({
     ...r,
-    channel: r.phone
-      ? ('WHATSAPP' as const)
-      : r.email
-        ? ('EMAIL' as const)
+    channel: r.email
+      ? ('EMAIL' as const)
+      : r.phone
+        ? ('WHATSAPP' as const)
         : ('LINK' as const),
   }))
 export type DocumentRecipientInputBody = z.input<

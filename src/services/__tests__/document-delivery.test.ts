@@ -18,10 +18,12 @@ vi.mock('../whatsapp-opt-out', async (importOriginal) => ({
 }))
 vi.mock('@/src/repositories/document-lookup.repository')
 vi.mock('@/src/repositories/document-recipient.repository')
+vi.mock('@/src/repositories/cross-engine-whatsapp.repository')
 
 import { logger } from '@/lib/axiom/logger'
 import { sendDocumentSharedEmail } from '@/src/lib/mail/documents/send-document-emails'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { CrossEngineWhatsappRepository } from '@/src/repositories/cross-engine-whatsapp.repository'
 import { DocumentLookupRepository } from '@/src/repositories/document-lookup.repository'
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { deliverDocument } from '../document-delivery'
@@ -31,6 +33,7 @@ const sendEmail = vi.mocked(sendDocumentSharedEmail)
 const whatsapp = vi.mocked(WhatsAppSend)
 const optOut = vi.mocked(checkWhatsAppOptOut)
 const lookup = vi.mocked(DocumentLookupRepository)
+const crossEngine = vi.mocked(CrossEngineWhatsappRepository)
 const recipientRepo = vi.mocked(DocumentRecipientRepository)
 
 const AT = new Date('2026-11-11T12:00:00.000Z')
@@ -47,7 +50,7 @@ const CTX = {
 const CONNECTION = { id: 'conn1', provider: 'ZAPI' } as never
 
 const zapRecipient = (phone: string | null = '11988887777') =>
-  createFakeDocumentRecipient({ channel: 'WHATSAPP', phone })
+  createFakeDocumentRecipient({ channel: 'WHATSAPP', phone, email: null })
 const mailRecipient = (email: string | null) =>
   createFakeDocumentRecipient({ channel: 'EMAIL', email })
 
@@ -74,6 +77,7 @@ describe('deliverDocument()', () => {
       id: 'r3',
       channel: 'WHATSAPP',
       phone: '(11) 98888-7777',
+      email: null,
       token: 'tok-zap',
     })
 
@@ -86,6 +90,7 @@ describe('deliverDocument()', () => {
         channel: 'LINK',
         delivered: true,
         message: null,
+        attempts: [{ channel: 'LINK', delivered: true, message: null }],
       },
       {
         recipientId: 'r2',
@@ -93,6 +98,7 @@ describe('deliverDocument()', () => {
         channel: 'EMAIL',
         delivered: true,
         message: null,
+        attempts: [{ channel: 'EMAIL', delivered: true, message: null }],
       },
       {
         recipientId: 'r3',
@@ -100,6 +106,7 @@ describe('deliverDocument()', () => {
         channel: 'WHATSAPP',
         delivered: true,
         message: null,
+        attempts: [{ channel: 'WHATSAPP', delivered: true, message: null }],
       },
     ])
     expect(sendEmail).toHaveBeenCalledWith(
@@ -107,17 +114,15 @@ describe('deliverDocument()', () => {
         to: 'maria@example.com',
         replyTo: 'joao@example.com',
         documentUrl: expect.stringMatching(/\/d\/tok-mail$/),
-        validUntil: '30/11/2026',
         message: 'Qualquer dúvida, me chame.',
       }),
     )
     const [connection, payload, options] = whatsapp.text.mock.calls[0]
     expect(connection).toBe(CONNECTION)
     expect(payload.to).toBe('5511988887777')
-    expect(payload.text).toContain('Proposta 2027')
-    expect(payload.text).toContain('Qualquer dúvida, me chame.')
-    expect(payload.text).toContain('30/11/2026')
-    expect(payload.text).toMatch(/\/d\/tok-zap$/)
+    expect(payload.text).toMatch(
+      /^Qualquer dúvida, me chame\.\n\n\S+\/d\/tok-zap$/,
+    )
     expect(options).toEqual({ cost: { source: 'OTHER' } })
     expect(recipientRepo.markSent).toHaveBeenCalledWith('r3', {
       at: AT,
@@ -217,8 +222,80 @@ describe('deliverDocument()', () => {
     })
     expect(odd.delivery.delivered).toBe(false)
     expect(sendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ message: null, validUntil: null }),
+      expect.objectContaining({ message: null }),
     )
+  })
+
+  it('sends only the link when there is no message', async () => {
+    await deliverDocument({ ...CTX, message: null }, [zapRecipient()], AT)
+    expect(whatsapp.text.mock.calls[0][1].text).toMatch(/^\S+\/d\/[^\s]+$/)
+  })
+
+  it('delivers through e-mail and WhatsApp when the recipient has both', async () => {
+    const both = createFakeDocumentRecipient({
+      id: 'r9',
+      channel: 'EMAIL',
+      email: 'ana@example.com',
+      phone: '11988887777',
+    })
+    const [outcome] = await deliverDocument(CTX, [both], AT)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+    expect(whatsapp.text).toHaveBeenCalledTimes(1)
+    expect(outcome.delivery.attempts?.map((a) => a.channel)).toEqual([
+      'EMAIL',
+      'WHATSAPP',
+    ])
+    expect(outcome.delivery.delivered).toBe(true)
+  })
+
+  describe('Meta 24h service window', () => {
+    const META = { id: 'conn-meta', provider: 'META' } as never
+    const both = () =>
+      createFakeDocumentRecipient({
+        channel: 'EMAIL',
+        email: 'ana@example.com',
+        phone: '11988887777',
+      })
+
+    beforeEach(() => {
+      lookup.findConnectedWhatsApp.mockResolvedValue(ok(META))
+    })
+
+    it('does not send WhatsApp outside the window but still sends e-mail', async () => {
+      crossEngine.lastInboundAt.mockResolvedValue(
+        ok(new Date(Date.now() - 25 * 60 * 60 * 1000)),
+      )
+      const [outcome] = await deliverDocument(CTX, [both()], AT)
+      expect(whatsapp.text).not.toHaveBeenCalled()
+      expect(sendEmail).toHaveBeenCalledTimes(1)
+      expect(outcome.delivery.delivered).toBe(true)
+      expect(outcome.delivery.channel).toBe('EMAIL')
+      expect(outcome.delivery.message).toContain('janela de 24h')
+    })
+
+    it('reports delivered:false when only WhatsApp is possible', async () => {
+      crossEngine.lastInboundAt.mockResolvedValue(ok(null))
+      const [outcome] = await deliverDocument(CTX, [zapRecipient()], AT)
+      expect(whatsapp.text).not.toHaveBeenCalled()
+      expect(outcome.delivery).toMatchObject({
+        channel: 'LINK',
+        delivered: false,
+      })
+      expect(outcome.delivery.message).toContain('Fora da janela de 24h')
+    })
+
+    it('sends inside the window', async () => {
+      crossEngine.lastInboundAt.mockResolvedValue(ok(new Date()))
+      const [outcome] = await deliverDocument(CTX, [zapRecipient()], AT)
+      expect(whatsapp.text).toHaveBeenCalledTimes(1)
+      expect(outcome.delivery.channel).toBe('WHATSAPP')
+    })
+
+    it('treats a failed lookup as a closed window', async () => {
+      crossEngine.lastInboundAt.mockResolvedValue(err(databaseError()))
+      await deliverDocument(CTX, [zapRecipient()], AT)
+      expect(whatsapp.text).not.toHaveBeenCalled()
+    })
   })
 
   it('keeps the original recipient when marking it sent fails', async () => {

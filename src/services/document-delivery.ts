@@ -5,10 +5,11 @@ import type {
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { leadPhoneToWaId } from '@/src/lib/crm-cadence/merge'
-import { formatDocumentDate } from '@/src/lib/documents/format'
 import { sendDocumentSharedEmail } from '@/src/lib/mail/documents/send-document-emails'
+import { crossEngineWindowOpen } from '@/src/lib/whatsapp/cross-engine-send'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { documentLinkUrl } from '@/src/mappers/document.mapper'
+import { CrossEngineWhatsappRepository } from '@/src/repositories/cross-engine-whatsapp.repository'
 import { DocumentLookupRepository } from '@/src/repositories/document-lookup.repository'
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
@@ -52,22 +53,34 @@ const BAD_PHONE =
   'O telefone não serve para WhatsApp: copie o link e envie você mesmo.'
 const WHATSAPP_FAILED =
   'O WhatsApp não entregou a mensagem: copie o link e envie você mesmo.'
+const WINDOW_CLOSED =
+  'Fora da janela de 24h do WhatsApp: o contato não escreveu nas últimas 24 horas e a Meta só aceita template. Copie o link ou envie por e-mail.'
 const EMAIL_FAILED =
   'Não foi possível enviar o e-mail agora: copie o link e envie por outro canal.'
 
+/** Only the sender's optional message and the personal link, nothing else. */
 function whatsappText(
   ctx: DocumentDeliveryContext,
   recipient: DocumentRecipient,
 ): string {
-  const lines = [
-    `Olá, ${recipient.name}! ${ctx.senderName}, de ${ctx.workspaceName}, enviou o documento "${ctx.documentTitle}" para você.`,
-  ]
+  const lines: string[] = []
   if (ctx.message) lines.push(ctx.message)
-  if (ctx.validUntil) {
-    lines.push(`Ele vale até ${formatDocumentDate(ctx.validUntil)}.`)
-  }
   lines.push(documentLinkUrl(recipient.token))
   return lines.join('\n\n')
+}
+
+/**
+ * E-mail goes to whoever has an address and WhatsApp to whoever has a phone,
+ * both when both exist. `LINK` recipients (and legacy rows) get the link only.
+ */
+function wantsEmail(recipient: DocumentRecipient): boolean {
+  if (recipient.channel === 'LINK') return false
+  return recipient.channel === 'EMAIL' || Boolean(recipient.email)
+}
+
+function wantsWhatsApp(recipient: DocumentRecipient): boolean {
+  if (recipient.channel === 'LINK') return false
+  return recipient.channel === 'WHATSAPP' || Boolean(recipient.phone)
 }
 
 type Attempt = {
@@ -93,7 +106,6 @@ async function sendEmail(
       documentTitle: ctx.documentTitle,
       documentUrl: documentLinkUrl(recipient.token),
       message: ctx.message ?? null,
-      validUntil: ctx.validUntil ? formatDocumentDate(ctx.validUntil) : null,
     })
     return { channel: 'EMAIL', delivered: true, message: null }
   } catch (error) {
@@ -116,6 +128,22 @@ async function sendWhatsApp(
   }
   const waId = recipient.phone ? leadPhoneToWaId(recipient.phone) : null
   if (!waId) return { channel: 'LINK', delivered: false, message: BAD_PHONE }
+  if (connection.provider === 'META') {
+    const last = await CrossEngineWhatsappRepository.lastInboundAt(
+      ctx.workspaceId,
+      connection.id,
+      waId,
+    )
+    // A failed lookup counts as closed: never attempt a send Meta may refuse.
+    if (!last.ok || !crossEngineWindowOpen(last.value, new Date())) {
+      logger.info('documents.delivery.whatsapp_skipped', {
+        documentId: ctx.documentId,
+        recipientId: recipient.id,
+        reason: 'window_closed',
+      })
+      return { channel: 'LINK', delivered: false, message: WINDOW_CLOSED }
+    }
+  }
   const optOut = await checkWhatsAppOptOut(ctx.workspaceId, waId)
   if (optOut !== 'allowed') {
     logger.info('documents.delivery.whatsapp_skipped', {
@@ -195,13 +223,41 @@ async function fileInConversation(
   }
 }
 
+/**
+ * One recipient, one summary: the first channel that worked (else the first
+ * attempt), `delivered` when any worked, and the notes of the ones that did
+ * not. `attempts` keeps each channel's own result.
+ */
+function summarize(
+  recipient: DocumentRecipient,
+  attempts: Array<Attempt & { via: 'EMAIL' | 'WHATSAPP' | 'LINK' }>,
+): DocumentDeliveryDTO {
+  const worked = attempts.find((attempt) => attempt.delivered)
+  const main = worked ?? attempts[0]
+  const notes = attempts
+    .map((attempt) => attempt.message)
+    .filter((note): note is string => Boolean(note))
+  return {
+    recipientId: recipient.id,
+    requested: recipient.channel,
+    channel: main.channel,
+    delivered: Boolean(worked),
+    message: notes.length > 0 ? notes.join(' ') : null,
+    attempts: attempts.map((attempt) => ({
+      channel: attempt.via,
+      delivered: attempt.delivered,
+      message: attempt.message,
+    })),
+  }
+}
+
 export async function deliverDocument(
   ctx: DocumentDeliveryContext,
   recipients: DocumentRecipient[],
   at: Date,
 ): Promise<DocumentDeliveryOutcome[]> {
   let connection: WhatsAppConnection | null = null
-  if (recipients.some((recipient) => recipient.channel === 'WHATSAPP')) {
+  if (recipients.some(wantsWhatsApp)) {
     const found = await DocumentLookupRepository.findConnectedWhatsApp(
       ctx.workspaceId,
     )
@@ -210,29 +266,31 @@ export async function deliverDocument(
 
   const outcomes: DocumentDeliveryOutcome[] = []
   for (const recipient of recipients) {
-    let attempt: Attempt
-    if (recipient.channel === 'EMAIL') {
-      attempt = await sendEmail(ctx, recipient)
-    } else if (recipient.channel === 'WHATSAPP') {
-      attempt = await sendWhatsApp(ctx, recipient, connection)
-    } else {
-      attempt = { channel: 'LINK', delivered: true, message: null }
+    const attempts: Array<Attempt & { via: 'EMAIL' | 'WHATSAPP' | 'LINK' }> = []
+    if (wantsEmail(recipient)) {
+      attempts.push({ via: 'EMAIL', ...(await sendEmail(ctx, recipient)) })
     }
+    if (wantsWhatsApp(recipient)) {
+      attempts.push({
+        via: 'WHATSAPP',
+        ...(await sendWhatsApp(ctx, recipient, connection)),
+      })
+    }
+    if (attempts.length === 0) {
+      attempts.push({
+        via: 'LINK',
+        channel: 'LINK',
+        delivered: true,
+        message: null,
+      })
+    }
+    const delivery = summarize(recipient, attempts)
 
     const marked = await DocumentRecipientRepository.markSent(recipient.id, {
       at,
-      channel: attempt.channel,
+      channel: delivery.channel,
     })
-    outcomes.push({
-      recipient: marked.ok ? marked.value : recipient,
-      delivery: {
-        recipientId: recipient.id,
-        requested: recipient.channel,
-        channel: attempt.channel,
-        delivered: attempt.delivered,
-        message: attempt.message,
-      },
-    })
+    outcomes.push({ recipient: marked.ok ? marked.value : recipient, delivery })
   }
   return outcomes
 }

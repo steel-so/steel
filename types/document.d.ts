@@ -236,6 +236,12 @@ export interface DocumentDeliveryDTO {
   delivered: boolean
   /** pt-BR note for the sender when something did not go as asked. */
   message: string | null
+  /** Result of each channel tried (a recipient can have e-mail and WhatsApp). */
+  attempts?: Array<{
+    channel: 'LINK' | 'EMAIL' | 'WHATSAPP'
+    delivered: boolean
+    message: string | null
+  }>
 }
 
 /** `POST .../send`: the document plus how each new recipient was reached. */

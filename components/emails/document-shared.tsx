@@ -24,18 +24,13 @@ export interface DocumentSharedEmailProps {
   documentUrl: string
   /** Optional note typed by the sender. */
   message?: string | null
-  /** Validity already formatted (dd/mm/aaaa), when there is one. */
-  validUntil?: string | null
 }
 
 export const DocumentShared = ({
-  recipientName,
   senderName,
-  workspaceName,
   documentTitle,
   documentUrl,
   message,
-  validUntil,
 }: DocumentSharedEmailProps) => (
   <Html>
     <Head />
@@ -56,19 +51,9 @@ export const DocumentShared = ({
             <Text className='text-2xl leading-6.5'>
               <strong>{documentTitle}</strong>
             </Text>
-            <Text className='text-[14px] leading-6.5 font-light'>
-              Olá, {recipientName}. {senderName}, de{' '}
-              <strong className='font-semibold'>{workspaceName}</strong>,
-              enviou um documento para você.
-            </Text>
             {message ? (
               <Text className='text-[14px] leading-6.5 font-light italic border-l-2 border-solid border-[#2893cc] pl-3'>
                 {message}
-              </Text>
-            ) : null}
-            {validUntil ? (
-              <Text className='text-[14px] leading-6.5 font-light'>
-                O documento vale até {validUntil}.
               </Text>
             ) : null}
           </Section>
@@ -85,10 +70,6 @@ export const DocumentShared = ({
             <Text className='text-[14px] leading-6.5 font-light'>
               Ou copie e cole este endereço no seu navegador:{' '}
               <Link href={documentUrl}>{documentUrl}</Link>
-            </Text>
-            <Text className='text-[12px] leading-5 text-slate-500'>
-              O link é pessoal: as leituras e respostas feitas por ele ficam
-              registradas em seu nome.
             </Text>
           </Section>
           <EmailFooter />

@@ -49,7 +49,7 @@ describe('document schemas', () => {
     expect(query).toMatchObject({ isTemplate: true, page: 1, pageSize: 25 })
   })
 
-  it('derives the channel from the filled contact (only one allowed)', () => {
+  it('derives the channel from the filled contact (e-mail first, both allowed)', () => {
     const base = { name: 'Maria' }
     const parse = (input: object) =>
       DocumentRecipientInputSchema.safeParse(input)
@@ -59,8 +59,8 @@ describe('document schemas', () => {
       'WHATSAPP',
     )
     expect(
-      parse({ ...base, email: 'm@x.com', phone: '11988887777' }).success,
-    ).toBe(false)
+      parse({ ...base, email: 'm@x.com', phone: '11988887777' }).data?.channel,
+    ).toBe('EMAIL')
     const sent = SendDocumentSchema.parse({
       recipients: [{ ...base, email: 'm@x.com' }],
     })
