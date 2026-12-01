@@ -36,6 +36,9 @@ vi.mock('@/src/services/sd-integration-credentials')
 vi.mock('@/src/services/crm-lead.service', () => ({
   CrmLeadService: { intake: vi.fn() },
 }))
+vi.mock('@/src/services/crm-apollo-company', () => ({
+  linkApolloLeadCompany: vi.fn(),
+}))
 vi.mock('@/src/services/crm-apollo-phone-webhook.service', () => ({
   CrmApolloPhoneWebhookService: { apply: vi.fn() },
 }))

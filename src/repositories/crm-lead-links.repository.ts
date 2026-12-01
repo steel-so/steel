@@ -1,10 +1,10 @@
+import { describeDelivery } from '@/src/lib/crm-campaign-delivery'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import type {
   CrmLeadLinkOptionDTO,
   CrmLeadLinksDTO,
 } from '@/types/crm-lead-links'
-import { describeDelivery } from '@/src/lib/crm-campaign-delivery'
 import { dbError } from './db-error'
 
 const NOTES_PREVIEW = 3

@@ -653,6 +653,26 @@ export const conversationRoutes: RouteConfig[] = [
       'WHATSAPP_CONVERSATION_NOT_FOUND',
     ],
   },
+  {
+    method: 'get',
+    path: `${BASE}/crm-company`,
+    tags: [TAG],
+    summary: 'Empresa do contato no CRM',
+    description: `Devolve a empresa do CRM do contato da conversa: a da pessoa vinculada ao contato ou, na falta, a da pessoa ou do lead com o mesmo número. \`id\` é \`null\` quando só o texto de empresa do lead é conhecido; o corpo é \`null\` quando o CRM não conhece empresa para o contato. ${VISIBILITY} ${perm('conversations', 'VIEW')}`,
+    params: PARAMS,
+    responses: {
+      200: {
+        description: 'Empresa do contato (ou `null`).',
+        schema: z
+          .object({ id: z.string().nullable(), name: z.string() })
+          .nullable(),
+      },
+    },
+    errors: [
+      ...permErrors('conversations', 'VIEW'),
+      'WHATSAPP_CONVERSATION_NOT_FOUND',
+    ],
+  },
   /* ------------------------------ copiloto (Z7) ------------------------------ */
   {
     method: 'post',
