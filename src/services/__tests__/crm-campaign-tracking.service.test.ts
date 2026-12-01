@@ -328,6 +328,31 @@ describe('onWhatsAppStatus()', () => {
     ])
   })
 
+  it('should record a failure that arrives after the send', async () => {
+    recipients.findByProviderMessageId.mockResolvedValue(
+      ok(createFakeCrmCampaignRecipient({ id: 'r1' })),
+    )
+    recipients.markFailed.mockResolvedValue(ok(undefined))
+    expect(
+      expectOk(await T.onWhatsAppStatus('wa1', 'FAILED', NOW, 'Meta 131026')),
+    ).toBe(true)
+    expect(recipients.markFailed).toHaveBeenCalledWith(
+      'r1',
+      'WHATSAPP',
+      'Meta 131026',
+    )
+  })
+
+  it('should not fail a message that was already delivered', async () => {
+    recipients.findByProviderMessageId.mockResolvedValue(
+      ok(
+        createFakeCrmCampaignRecipient({ id: 'r1', whatsappDeliveredAt: NOW }),
+      ),
+    )
+    expect(expectOk(await T.onWhatsAppStatus('wa1', 'FAILED', NOW))).toBe(false)
+    expect(recipients.markFailed).not.toHaveBeenCalled()
+  })
+
   it('should ignore other statuses and unknown messages', async () => {
     expect(expectOk(await T.onWhatsAppStatus('wa1', 'SENT', NOW))).toBe(false)
     recipients.findByProviderMessageId.mockResolvedValue(ok(null))

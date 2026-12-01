@@ -1019,6 +1019,7 @@ export const WhatsAppWebhookService = {
       input.providerMessageId,
       input.status,
       new Date(),
+      input.error,
     )
     // Meta does not bill a failed message: zero its ledger entry (ADR 0064).
     // Never fails the webhook.

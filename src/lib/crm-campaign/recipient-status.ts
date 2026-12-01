@@ -61,7 +61,7 @@ function derive(
   if (at.unsubscribed) {
     return { key: 'unsubscribed', label: 'Descadastrou', tone: 'warning' }
   }
-  if (status === 'FAILED' && !at.sent) {
+  if (status === 'FAILED' && !at.delivered && !at.seen) {
     return {
       key: 'failed',
       label: error ? `Falhou: ${error}` : 'Falhou',

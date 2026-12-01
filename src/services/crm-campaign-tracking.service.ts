@@ -322,13 +322,20 @@ export const CrmCampaignTrackingService = {
     }
   },
 
-  /** WhatsApp delivered/read from the provider webhooks. */
+  /**
+   * WhatsApp delivered/read/failed from the provider webhooks. A FAILED after
+   * the send (e.g. Meta rejects the message asynchronously) is recorded on the
+   * recipient unless the message was already delivered.
+   */
   async onWhatsAppStatus(
     providerMessageId: string,
     status: string,
     now: Date,
+    error?: string | null,
   ): Promise<Result<boolean>> {
-    if (status !== 'DELIVERED' && status !== 'READ') return ok(false)
+    if (status !== 'DELIVERED' && status !== 'READ' && status !== 'FAILED') {
+      return ok(false)
+    }
     const recipient =
       await CrmCampaignRecipientRepository.findByProviderMessageId(
         'WHATSAPP',
@@ -336,6 +343,16 @@ export const CrmCampaignTrackingService = {
       )
     if (!recipient.ok) return recipient
     if (!recipient.value) return ok(false)
+    if (status === 'FAILED') {
+      if (recipient.value.whatsappDeliveredAt) return ok(false)
+      const failed = await CrmCampaignRecipientRepository.markFailed(
+        recipient.value.id,
+        'WHATSAPP',
+        error || 'O WhatsApp não entregou a mensagem.',
+      )
+      if (!failed.ok) return failed
+      return ok(true)
+    }
     const where = { id: recipient.value.id }
     const delivered = await CrmCampaignRecipientRepository.markFirst(
       where,
