@@ -5,17 +5,10 @@ import type {
   Prisma,
 } from '@prisma/client'
 import { notFound } from '@/src/errors'
+import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
-
-function computeLineItemTotal(
-  quantity: number,
-  unitPrice: number,
-  discountPct: number,
-): number {
-  return quantity * unitPrice * (1 - discountPct / 100)
-}
 
 export const CrmOpportunityRepository = {
   async listByWorkspace(

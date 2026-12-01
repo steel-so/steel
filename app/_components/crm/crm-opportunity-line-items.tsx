@@ -22,6 +22,8 @@ import {
 } from '@/src/hooks/use-crm-opportunity-line-item'
 import type { Option } from '@/src/hooks/use-crm-workspace-lookups'
 import type { CrmOpportunityLineItemDTO } from '@/types/crm-opportunity'
+import type { CrmProductDTO } from '@/types/crm-product'
+import { ProductServicePicker } from './product-service-picker'
 
 const moneyFmt = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -39,6 +41,7 @@ export function CrmOpportunityLineItems({
   workspaceId,
   opportunityId,
   productOptions,
+  catalog,
   slug,
   onChanged,
 }: {
@@ -47,6 +50,8 @@ export function CrmOpportunityLineItems({
   slug?: string
   opportunityId: string
   productOptions: Option[]
+  /** Active products and services; enables the multi-select picker. */
+  catalog?: CrmProductDTO[]
   onChanged?: () => void
 }) {
   const { items, isLoading, refetch } = useCrmOpportunityLineItems(
@@ -54,6 +59,9 @@ export function CrmOpportunityLineItems({
     opportunityId,
   )
   const [busy, setBusy] = React.useState(false)
+  const [pickerOpen, setPickerOpen] = React.useState(false)
+  const [pending, setPending] = React.useState<string[]>([])
+  const hasCatalog = (catalog?.length ?? 0) > 0
 
   const total = items.reduce((sum, item) => sum + item.total, 0)
 
@@ -75,6 +83,39 @@ export function CrmOpportunityLineItems({
         quantity: 1,
       }),
     )
+  }
+
+  function togglePending(id: string) {
+    setPending((cur) =>
+      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
+    )
+  }
+
+  /** Links every selected catalog item as its own line item (snapshot). */
+  async function handleLinkSelected() {
+    const chosen = (catalog ?? []).filter((p) => pending.includes(p.id))
+    if (chosen.length === 0) return
+    setBusy(true)
+    for (const product of chosen) {
+      const res = await createCrmOpportunityLineItem(
+        workspaceId,
+        opportunityId,
+        {
+          productId: product.id,
+          name: product.name,
+          quantity: 1,
+          unitPrice: product.unitPrice,
+          billingType: product.billingType,
+        },
+      )
+      if (!res.ok) {
+        await afterMutation(res)
+        return
+      }
+    }
+    setPending([])
+    setPickerOpen(false)
+    await afterMutation({ ok: true })
   }
 
   async function handleProduct(
@@ -123,16 +164,52 @@ export function CrmOpportunityLineItems({
     <div className='flex flex-col gap-3'>
       <div className='flex items-center justify-between'>
         <div className='flex flex-col'>
-          <span className='font-medium text-sm'>Itens</span>
+          <span className='font-medium text-sm'>Produtos e serviços</span>
           <span className='text-muted-foreground text-xs'>
             O total dos itens é uma referência: o valor da oportunidade continua
             sendo o campo Valor.
           </span>
         </div>
-        <Button size='sm' variant='outline' onClick={handleAdd} disabled={busy}>
-          <SteelIcon icon={Add01Icon} strokeWidth={2} className='size-4' />
-          Adicionar
-        </Button>
+        <div className='flex items-center gap-1'>
+          {hasCatalog ? (
+            <ProductServicePicker
+              items={catalog ?? []}
+              selectedIds={pending}
+              onToggle={togglePending}
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              trigger={
+                <Button size='sm' variant='outline' disabled={busy}>
+                  <SteelIcon
+                    icon={Add01Icon}
+                    strokeWidth={2}
+                    className='size-4'
+                  />
+                  Vincular
+                </Button>
+              }
+              footer={
+                <Button
+                  size='sm'
+                  disabled={busy || pending.length === 0}
+                  onClick={() => void handleLinkSelected()}
+                >
+                  {pending.length > 0
+                    ? `Adicionar ${pending.length} selecionado${pending.length > 1 ? 's' : ''}`
+                    : 'Selecione itens'}
+                </Button>
+              }
+            />
+          ) : null}
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={handleAdd}
+            disabled={busy}
+          >
+            {hasCatalog ? 'Item avulso' : 'Adicionar'}
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -142,14 +219,14 @@ export function CrmOpportunityLineItems({
           <p>Sem itens. O valor da oportunidade é editável manualmente.</p>
           {productOptions.length === 0 && slug ? (
             <p>
-              Ainda não há produtos cadastrados.{' '}
+              Ainda não há produtos ou serviços cadastrados.{' '}
               <Link
                 href={`/${slug}/crm/products`}
                 className='text-foreground underline underline-offset-2'
               >
-                Cadastre produtos
+                Cadastre produtos e serviços
               </Link>{' '}
-              para escolher itens do catálogo.
+              para vinculá-los aqui.
             </p>
           ) : null}
         </div>

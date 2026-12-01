@@ -67,6 +67,17 @@ function parseNumberInput(text: string): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** Extra, non-column field of the create dialog (custom widget). */
+export type CreateExtraField = {
+  /** Payload key the widget value is sent under. */
+  key: string
+  label: string
+  render: (props: {
+    value: unknown
+    onChange: (next: unknown) => void
+  }) => React.ReactNode
+}
+
 /**
  * Creates a record only after the user filled the required fields, so the
  * list never gets placeholder ("Sem título") records.
@@ -80,6 +91,7 @@ export function CreateRecordDialog({
   workspaceId,
   slug,
   onCreate,
+  extra,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -91,6 +103,7 @@ export function CreateRecordDialog({
   slug: string
   /** Resolves true when the record was created (the dialog then closes). */
   onCreate: (payload: Record<string, unknown>) => Promise<boolean>
+  extra?: CreateExtraField
 }) {
   const fields = React.useMemo(() => createFormColumns(columns), [columns])
   const [values, setValues] = React.useState<Record<string, unknown>>(() =>
@@ -114,7 +127,11 @@ export function CreateRecordDialog({
   async function submit() {
     if (missing.length > 0 || saving) return
     setSaving(true)
-    const created = await onCreate(draftPayload(columns, values))
+    const payload = draftPayload(columns, values)
+    if (extra && !isBlank(values[extra.key])) {
+      payload[extra.key] = values[extra.key]
+    }
+    const created = await onCreate(payload)
     setSaving(false)
     if (created) onOpenChange(false)
   }
@@ -198,6 +215,17 @@ export function CreateRecordDialog({
               </div>
             </div>
           ))}
+          {extra ? (
+            <div className='grid gap-1.5'>
+              <span className='text-muted-foreground text-xs'>
+                {extra.label}
+              </span>
+              {extra.render({
+                value: values[extra.key],
+                onChange: (next) => setValue(extra.key, next),
+              })}
+            </div>
+          ) : null}
         </div>
         <DialogFooter className='items-center sm:justify-between'>
           <p className='text-muted-foreground text-xs'>

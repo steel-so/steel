@@ -275,7 +275,7 @@ export default async function CrmLayout({
                   Previsão de vendas
                 </NavItem>
                 <NavItem href={`${base}/products`} icon={PackageIcon}>
-                  Produtos
+                  Produtos e Serviços
                 </NavItem>
               </NavGroupAccordion>
               <NavGroupAccordion

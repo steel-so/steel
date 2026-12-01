@@ -33,7 +33,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   companies: 'Empresas',
   people: 'Pessoas',
   opportunities: 'Oportunidades',
-  products: 'Produtos',
+  products: 'Produtos e Serviços',
   pipelines: 'Funis',
   quotas: 'Metas',
   'custom-fields': 'Campos customizados',

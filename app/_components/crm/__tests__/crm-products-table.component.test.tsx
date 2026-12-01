@@ -96,6 +96,7 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
       expect(fetchBody(fetchSpy, /\/crm\/products$/)).toEqual({
         name: 'Plano Basic',
         billingType: 'ONE_TIME',
+        kind: 'PRODUCT',
         active: false,
       }),
     )

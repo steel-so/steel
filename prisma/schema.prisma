@@ -2769,6 +2769,11 @@ model CrmPipelineStage {
   @@map("crm_pipeline_stages")
 }
 
+enum CrmCatalogItemKind {
+  PRODUCT
+  SERVICE
+}
+
 /// Produto/serviço do catálogo da workspace.
 model CrmProduct {
   id          String         @id @default(cuid())
@@ -2779,6 +2784,8 @@ model CrmProduct {
   unitPrice   Decimal        @default(0) @map("unit_price") @db.Decimal(14, 2)
   currency    String         @default("BRL")
   billingType CrmBillingType @default(ONE_TIME) @map("billing_type")
+  /// Catalog entry type: a physical/digital product or a service.
+  kind        CrmCatalogItemKind @default(PRODUCT)
   active      Boolean        @default(true)
   position    Int            @default(0)
   createdById String         @map("created_by_id")

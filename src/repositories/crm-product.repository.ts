@@ -1,4 +1,8 @@
-import type { CrmBillingType, CrmProduct } from '@prisma/client'
+import type {
+  CrmBillingType,
+  CrmCatalogItemKind,
+  CrmProduct,
+} from '@prisma/client'
 import { crmProductConflict, notFound } from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -7,7 +11,7 @@ import { dbError } from './db-error'
 export const CrmProductRepository = {
   async listByWorkspace(
     workspaceId: string,
-    filters?: { active?: boolean },
+    filters?: { active?: boolean; kind?: CrmCatalogItemKind },
   ): Promise<Result<CrmProduct[]>> {
     try {
       const products = await prisma.crmProduct.findMany({
@@ -15,6 +19,7 @@ export const CrmProductRepository = {
           workspaceId,
           deletedAt: null,
           ...(filters?.active !== undefined ? { active: filters.active } : {}),
+          ...(filters?.kind ? { kind: filters.kind } : {}),
         },
         orderBy: { position: 'asc' },
       })
@@ -45,6 +50,7 @@ export const CrmProductRepository = {
     unitPrice?: number
     currency?: string
     billingType?: CrmBillingType
+    kind?: CrmCatalogItemKind
     active?: boolean
   }): Promise<Result<CrmProduct>> {
     try {
@@ -72,6 +78,7 @@ export const CrmProductRepository = {
       unitPrice?: number
       currency?: string
       billingType?: CrmBillingType
+      kind?: CrmCatalogItemKind
       active?: boolean
       updatedById?: string
     },

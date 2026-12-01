@@ -42,6 +42,34 @@ describe('CreateCrmOpportunitySchema', () => {
   })
 })
 
+describe('CreateCrmOpportunitySchema — lineItems', () => {
+  it('should accept several linked items and apply defaults', () => {
+    const result = CreateCrmOpportunitySchema.safeParse({
+      name: 'Negócio',
+      lineItems: [{ productId: 'p1' }, { productId: 'p2', quantity: 3 }],
+    })
+    expect(result.success).toBe(true)
+    expect(result.data?.lineItems?.[0]).toEqual({
+      productId: 'p1',
+      quantity: 1,
+      discountPct: 0,
+    })
+  })
+
+  it('should reject an item without productId or with zero quantity', () => {
+    expect(
+      CreateCrmOpportunitySchema.safeParse({ name: 'N', lineItems: [{}] })
+        .success,
+    ).toBe(false)
+    expect(
+      CreateCrmOpportunitySchema.safeParse({
+        name: 'N',
+        lineItems: [{ productId: 'p1', quantity: 0 }],
+      }).success,
+    ).toBe(false)
+  })
+})
+
 describe('UpdateCrmOpportunitySchema', () => {
   it('should not require pipelineId', () => {
     const result = UpdateCrmOpportunitySchema.safeParse({ stageId: 'stg2' })

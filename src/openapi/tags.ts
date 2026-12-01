@@ -133,7 +133,10 @@ export const TAG_GROUPS = [
         description:
           'Propostas comerciais, templates e métricas de visualização.',
       },
-      { name: 'CRM · Produtos', description: 'Catálogo de produtos.' },
+      {
+        name: 'CRM · Produtos',
+        description: 'Catálogo de produtos e serviços.',
+      },
       {
         name: 'CRM · Atividades e tarefas',
         description: 'Atividades, tarefas, notas e eventos de calendário.',

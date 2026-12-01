@@ -120,6 +120,80 @@ describe('CrmOpportunityService', () => {
       )
     })
 
+    it('should create one line item per linked product and default the amount to their sum', async () => {
+      mockedPipelineRepo.findDefault.mockResolvedValue(
+        ok(createFakeCrmPipeline({ id: 'pl-default' })),
+      )
+      mockedStageRepo.listByPipeline.mockResolvedValue(
+        ok([createFakeCrmPipelineStage({ id: 's1', category: 'OPEN' })]),
+      )
+      mockedProductRepo.findById
+        .mockResolvedValueOnce(
+          ok(
+            createFakeCrmProduct({
+              id: 'p1',
+              name: 'Plano',
+              unitPrice: 100 as never,
+            }),
+          ),
+        )
+        .mockResolvedValueOnce(
+          ok(
+            createFakeCrmProduct({
+              id: 'p2',
+              name: 'Instalação',
+              kind: 'SERVICE',
+              unitPrice: 50 as never,
+            }),
+          ),
+        )
+      mockedOpportunityRepo.create.mockResolvedValue(
+        ok(
+          createFakeCrmOpportunity({ pipelineId: 'pl-default', stageId: 's1' }),
+        ),
+      )
+      mockedLineItemRepo.create.mockResolvedValue(
+        ok(createFakeCrmOpportunityLineItem()),
+      )
+
+      expectOk(
+        await CrmOpportunityService.create('u1', 'ws1', {
+          name: 'Negócio',
+          lineItems: [
+            { productId: 'p1', quantity: 2, discountPct: 0 },
+            { productId: 'p2', quantity: 1, discountPct: 10 },
+          ],
+        }),
+      )
+      expect(mockedOpportunityRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 245 }),
+      )
+      expect(mockedLineItemRepo.create).toHaveBeenCalledTimes(2)
+      expect(mockedLineItemRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ productId: 'p2', name: 'Instalação' }),
+      )
+    })
+
+    it('should not create the opportunity when a linked product is missing', async () => {
+      mockedPipelineRepo.findDefault.mockResolvedValue(
+        ok(createFakeCrmPipeline({ id: 'pl-default' })),
+      )
+      mockedStageRepo.listByPipeline.mockResolvedValue(
+        ok([createFakeCrmPipelineStage({ id: 's1', category: 'OPEN' })]),
+      )
+      mockedProductRepo.findById.mockResolvedValue(err(notFound('CrmProduct')))
+      mockedOpportunityRepo.create.mockClear()
+
+      expectErr(
+        await CrmOpportunityService.create('u1', 'ws1', {
+          name: 'Negócio',
+          lineItems: [{ productId: 'nope', quantity: 1, discountPct: 0 }],
+        }),
+        'NOT_FOUND',
+      )
+      expect(mockedOpportunityRepo.create).not.toHaveBeenCalled()
+    })
+
     it('should resolve the first stage when only pipelineId is given', async () => {
       mockedPipelineRepo.findById.mockResolvedValue(
         ok(createFakeCrmPipeline({ id: 'pl1' })),

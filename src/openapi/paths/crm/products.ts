@@ -42,6 +42,12 @@ export const crmProductsRoutes: RouteConfig[] = [
           description:
             '`true` lista só os ativos, `false` só os inativos; omitido lista todos.',
         },
+        kind: {
+          type: 'string',
+          enum: ['PRODUCT', 'SERVICE'],
+          description:
+            'Filtra por tipo: `PRODUCT` (produtos) ou `SERVICE` (serviços); omitido lista ambos.',
+        },
       },
     },
     responses: {
@@ -55,7 +61,7 @@ export const crmProductsRoutes: RouteConfig[] = [
     tags: [...TAG],
     summary: 'Criar produto',
     description: describe(
-      'O produto entra no fim da lista. Padrões: `unitPrice` 0, `currency` `BRL`, `billingType` `ONE_TIME`, `active` true.',
+      'O produto entra no fim da lista. Padrões: `unitPrice` 0, `currency` `BRL`, `billingType` `ONE_TIME`, `kind` `PRODUCT` (ou `SERVICE`), `active` true.',
       crmAccess('products', 'CREATE'),
     ),
     consent: true,

@@ -92,3 +92,21 @@ describe('ListCrmProductsSchema — no filter', () => {
     expect(ListCrmProductsSchema.parse({ active: 'yes' }).active).toBe(false)
   })
 })
+
+describe('CrmProduct kind', () => {
+  it('defaults to PRODUCT and accepts SERVICE', () => {
+    expect(CreateCrmProductSchema.parse({ name: 'A' }).kind).toBe('PRODUCT')
+    expect(
+      CreateCrmProductSchema.parse({ name: 'A', kind: 'SERVICE' }).kind,
+    ).toBe('SERVICE')
+  })
+
+  it('rejects an unknown kind and filters the list by kind', () => {
+    expect(
+      CreateCrmProductSchema.safeParse({ name: 'A', kind: 'X' }).success,
+    ).toBe(false)
+    expect(ListCrmProductsSchema.parse({ kind: 'SERVICE' }).kind).toBe(
+      'SERVICE',
+    )
+  })
+})

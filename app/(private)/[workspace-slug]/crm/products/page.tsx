@@ -12,8 +12,8 @@ import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
 export const metadata: Metadata = {
-  title: 'Produtos | CRM | Steel',
-  description: 'Produtos do workspace',
+  title: 'Produtos e Serviços | CRM | Steel',
+  description: 'Produtos e serviços do workspace',
 }
 
 export default async function CrmProductsPage({
@@ -36,7 +36,7 @@ export default async function CrmProductsPage({
     <div className='flex h-full w-full min-h-0 flex-col'>
       <HeaderInternalNavigation>
         <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Produtos'>
+          <HeaderBreadcrumbCrumb title='Produtos e Serviços'>
             <SteelIcon
               icon={PackageIcon}
               strokeWidth={2}

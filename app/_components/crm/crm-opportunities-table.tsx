@@ -15,6 +15,10 @@ import {
   HealthBadge,
   HealthNextAction,
 } from '@/app/_components/crm/health/health-parts'
+import {
+  LinkedItemsField,
+  useCatalogItems,
+} from '@/app/_components/crm/product-service-picker'
 import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { CustomerContactButtons } from '@/app/_components/customer-360/customer-contact-buttons'
@@ -137,6 +141,7 @@ export function CrmOpportunitiesTable({
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const { data: customFields } = useCrmCustomFields(workspaceId, 'OPPORTUNITY')
 
+  const { items: catalog } = useCatalogItems(workspaceId)
   const columns = useMemo(
     () => [...COLUMNS, ...customFieldColumns(customFields ?? [])],
     [customFields],
@@ -180,6 +185,17 @@ export function CrmOpportunitiesTable({
           slug={slug}
           resource='opportunities'
           createTitle='oportunidade'
+          createExtra={{
+            key: 'lineItems',
+            label: 'Produtos e serviços',
+            render: ({ value, onChange }) => (
+              <LinkedItemsField
+                workspaceId={workspaceId}
+                value={value}
+                onChange={onChange}
+              />
+            ),
+          }}
           lookups={lookups}
           isLoading={isLoading}
           error={error}
@@ -279,6 +295,7 @@ export function CrmOpportunitiesTable({
                 workspaceId={workspaceId}
                 opportunityId={record.id}
                 productOptions={lookups.options.products}
+                catalog={catalog}
                 slug={slug}
                 onChanged={refetch}
               />

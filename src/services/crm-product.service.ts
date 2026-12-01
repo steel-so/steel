@@ -24,6 +24,7 @@ export const CrmProductService = {
 
     const result = await CrmProductRepository.listByWorkspace(workspaceId, {
       active: filters.active,
+      kind: filters.kind,
     })
     if (!result.ok) return result
 
@@ -67,6 +68,7 @@ export const CrmProductService = {
       unitPrice: dto.unitPrice,
       currency: dto.currency,
       billingType: dto.billingType,
+      kind: dto.kind,
       active: dto.active,
     })
 
@@ -113,6 +115,7 @@ export const CrmProductService = {
       unitPrice: dto.unitPrice,
       currency: dto.currency,
       billingType: dto.billingType,
+      kind: dto.kind,
       active: dto.active,
       updatedById: actorId,
     })

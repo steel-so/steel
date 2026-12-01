@@ -7,6 +7,10 @@ export const CrmBillingTypeEnum = z
   .enum(['ONE_TIME', 'MONTHLY', 'YEARLY'])
   .meta({ description: 'Cobrança: avulsa, mensal ou anual.' })
 
+export const CrmCatalogItemKindEnum = z
+  .enum(['PRODUCT', 'SERVICE'])
+  .meta({ description: 'Tipo do item do catálogo: produto ou serviço.' })
+
 export const CrmProductDTO = dto(
   'CrmProduct',
   z.object({
@@ -21,6 +25,7 @@ export const CrmProductDTO = dto(
     unitPrice: z.number().meta({ example: 199.9 }),
     currency: z.string().meta({ example: 'BRL' }),
     billingType: CrmBillingTypeEnum,
+    kind: CrmCatalogItemKindEnum,
     active: z.boolean(),
     position: z.number(),
     createdById: z.string(),

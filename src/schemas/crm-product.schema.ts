@@ -1,6 +1,8 @@
 import z from 'zod'
 import { clearableText } from '@/src/schemas/clearable.schema'
 
+const CatalogItemKindSchema = z.enum(['PRODUCT', 'SERVICE'])
+
 export const CreateCrmProductSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(200),
   sku: z.string().max(100).optional(),
@@ -8,6 +10,7 @@ export const CreateCrmProductSchema = z.object({
   unitPrice: z.number().min(0).default(0),
   currency: z.string().max(10).default('BRL'),
   billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).default('ONE_TIME'),
+  kind: CatalogItemKindSchema.default('PRODUCT'),
   active: z.boolean().default(true),
 })
 
@@ -21,6 +24,7 @@ export const UpdateCrmProductSchema = z.object({
   unitPrice: z.number().min(0).optional(),
   currency: z.string().max(10).optional(),
   billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).optional(),
+  kind: CatalogItemKindSchema.optional(),
   active: z.boolean().optional(),
 })
 
@@ -31,6 +35,7 @@ export const ListCrmProductsSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+  kind: CatalogItemKindSchema.optional(),
 })
 
 export type ListCrmProductsDTO = z.infer<typeof ListCrmProductsSchema>

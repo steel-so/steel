@@ -2,6 +2,21 @@ import z from 'zod'
 import { clearableText } from '@/src/schemas/clearable.schema'
 import { CustomFieldsInputSchema } from '@/src/schemas/crm-custom-field.schema'
 
+/**
+ * Catalog item (product or service) linked to an opportunity at creation time.
+ * Name, price and billing are snapshotted from the catalog item unless sent.
+ */
+export const CreateCrmOpportunityLinkedItemSchema = z.object({
+  productId: z.string().min(1),
+  quantity: z.number().int().min(1).default(1),
+  discountPct: z.number().min(0).max(100).default(0),
+  unitPrice: z.number().min(0).optional(),
+})
+
+export type CreateCrmOpportunityLinkedItemDTO = z.infer<
+  typeof CreateCrmOpportunityLinkedItemSchema
+>
+
 export const CreateCrmOpportunitySchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório').max(200),
   amount: z.number().min(0).optional(),
@@ -18,6 +33,9 @@ export const CreateCrmOpportunitySchema = z.object({
   ownerId: z.string().optional(),
   source: z.string().max(100).optional(),
   customFields: CustomFieldsInputSchema.optional(),
+  // Products/services linked at creation; each becomes a line item. When
+  // `amount` is omitted it defaults to the sum of the line item totals.
+  lineItems: z.array(CreateCrmOpportunityLinkedItemSchema).max(100).optional(),
 })
 
 export type CreateCrmOpportunityDTO = z.infer<typeof CreateCrmOpportunitySchema>

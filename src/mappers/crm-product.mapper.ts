@@ -11,6 +11,7 @@ export function toCrmProductDTO(product: CrmProduct): CrmProductDTO {
     unitPrice: Number(product.unitPrice),
     currency: product.currency,
     billingType: product.billingType,
+    kind: product.kind,
     active: product.active,
     position: product.position,
     createdById: product.createdById,

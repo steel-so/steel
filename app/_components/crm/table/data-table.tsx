@@ -49,7 +49,10 @@ import {
   useTable,
 } from '@tanstack/react-table'
 import * as React from 'react'
-import { CreateRecordDialog } from '@/app/_components/crm/table/create-record-dialog'
+import {
+  type CreateExtraField,
+  CreateRecordDialog,
+} from '@/app/_components/crm/table/create-record-dialog'
 import {
   buildGridColumns,
   type GridColumn,
@@ -683,6 +686,7 @@ export function DataTable<TData extends WithId>({
   headerExtra,
   onOpenRecord,
   renderRecordExtra,
+  createExtra,
   kanban,
 }: {
   columns: GridColumn[]
@@ -722,6 +726,11 @@ export function DataTable<TData extends WithId>({
    * items de uma oportunidade). Recebe o registro aberto.
    */
   renderRecordExtra?: (record: TData) => React.ReactNode
+  /**
+   * Extra field in the create dialog, stored under `key` in the POST payload
+   * (ex.: products/services linked to a new opportunity).
+   */
+  createExtra?: CreateExtraField
   /**
    * Habilita a opção de visualização em Kanban (além da tabela) — colunas
    * fixas de um campo categórico (ex.: status). Arrastar um card entre
@@ -1741,6 +1750,7 @@ export function DataTable<TData extends WithId>({
         workspaceId={workspaceId}
         slug={slug}
         onCreate={createRecord}
+        extra={createExtra}
       />
 
       {/* Painel lateral de detalhes/edição do registro */}

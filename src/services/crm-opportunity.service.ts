@@ -1,5 +1,7 @@
+import type { CrmBillingType } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { badRequest, crmPipelineNotFound } from '@/src/errors'
+import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import {
@@ -216,11 +218,49 @@ export const CrmOpportunityService = {
     })
     if (!stageRefs.ok) return stageRefs
 
+    // Resolve the catalog items first so an unknown product aborts before the
+    // opportunity exists (no half-created records).
+    const linkedItems: Array<{
+      productId: string
+      name: string
+      quantity: number
+      unitPrice: number
+      discountPct: number
+      billingType: CrmBillingType
+    }> = []
+    for (const input of dto.lineItems ?? []) {
+      const product = await CrmProductRepository.findById(
+        input.productId,
+        workspaceId,
+      )
+      if (!product.ok) return product
+      linkedItems.push({
+        productId: product.value.id,
+        name: product.value.name,
+        quantity: input.quantity,
+        unitPrice: input.unitPrice ?? Number(product.value.unitPrice),
+        discountPct: input.discountPct,
+        billingType: product.value.billingType,
+      })
+    }
+    const itemsTotal = linkedItems.reduce(
+      (sum, item) =>
+        sum +
+        Number(
+          computeLineItemTotal(item.quantity, item.unitPrice, item.discountPct),
+        ),
+      0,
+    )
+
     const result = await CrmOpportunityRepository.create({
       workspaceId,
       createdById: actorId,
       name: dto.name,
-      amount: dto.amount,
+      amount:
+        dto.amount ??
+        (linkedItems.length > 0
+          ? Math.round(itemsTotal * 100) / 100
+          : undefined),
       probability: dto.probability,
       closeDate: dto.closeDate,
       pipelineId: stageRefs.value.pipelineId,
@@ -249,6 +289,15 @@ export const CrmOpportunityService = {
       actorId,
       targetId: result.value.id,
     })
+
+    // Same repository used by the post-creation add, so totals stay consistent.
+    for (const item of linkedItems) {
+      const created = await CrmOpportunityLineItemRepository.create({
+        opportunityId: result.value.id,
+        ...item,
+      })
+      if (!created.ok) return created
+    }
 
     if (dto.customFields) {
       const applied = await applyCustomFieldValues(

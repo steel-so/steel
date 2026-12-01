@@ -28,6 +28,7 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const { searchParams } = new URL(request.url)
   const parsed = ListCrmProductsSchema.safeParse({
     active: searchParams.get('active') ?? undefined,
+    kind: searchParams.get('kind') ?? undefined,
   })
 
   if (!parsed.success) {
