@@ -17,9 +17,9 @@ import {
   documentSections,
   validateDocumentContent,
 } from '@/src/lib/canvas-document'
-import { DocumentRuntimeProvider } from '@/src/lib/canvas-document/runtime-context'
 import { documentPaginationConfig } from '@/src/lib/canvas-document/paginate'
 import { DocumentPaginator } from '@/src/lib/canvas-document/paginator'
+import { DocumentRuntimeProvider } from '@/src/lib/canvas-document/runtime-context'
 import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
 import { startDocumentTracker } from '@/src/lib/canvas-document/tracker'
 import type { DocumentPublicDTO } from '@/types/document'

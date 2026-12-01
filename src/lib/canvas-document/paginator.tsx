@@ -81,7 +81,10 @@ export function DocumentPaginator({
     }
     update()
     // Capture: the scroller is the page or a dialog body.
-    document.addEventListener('scroll', update, { capture: true, passive: true })
+    document.addEventListener('scroll', update, {
+      capture: true,
+      passive: true,
+    })
     window.addEventListener('resize', update)
     return () => {
       document.removeEventListener('scroll', update, { capture: true })

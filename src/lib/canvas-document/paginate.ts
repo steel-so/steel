@@ -1,5 +1,5 @@
-import { documentPageBox, type DocumentTheme } from './theme'
 import type { DocumentLayoutSettings } from './styles'
+import { type DocumentTheme, documentPageBox } from './theme'
 
 /**
  * Screen pagination of the `paged` layout (preview and public link).
@@ -78,7 +78,8 @@ interface Shift {
 
 /** Remove everything a previous pass wrote. */
 function reset(doc: HTMLElement, shifts: Shift[]) {
-  for (const shift of shifts.reverse()) shift.el.style[shift.prop] = shift.previous
+  for (const shift of shifts.reverse())
+    shift.el.style[shift.prop] = shift.previous
   shifts.length = 0
   doc.style.minHeight = ''
 }
@@ -135,7 +136,8 @@ export function paginateDocument(
     const page = Math.floor(top / stride)
     const rel = top - page * stride
     const nextStart = (page + 1) * stride
-    const isSection = el.tagName === 'SECTION' || el.classList.contains('d-section')
+    const isSection =
+      el.tagName === 'SECTION' || el.classList.contains('d-section')
 
     if (isBreak) {
       // Explicit break: fill the rest of the sheet, the next block starts on
@@ -185,7 +187,10 @@ export function paginateDocument(
     }
   }
 
-  const total = Math.max(1, Math.ceil((doc.scrollHeight + PAGE_GAP_PX) / stride))
+  const total = Math.max(
+    1,
+    Math.ceil((doc.scrollHeight + PAGE_GAP_PX) / stride),
+  )
   doc.style.minHeight = `${total * stride - PAGE_GAP_PX}px`
   doc.style.setProperty('--d-page-h', `${pageH}px`)
   doc.style.setProperty('--d-page-gap', `${PAGE_GAP_PX}px`)

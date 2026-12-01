@@ -25,8 +25,8 @@ import {
 } from '@/src/lib/canvas-document'
 import { documentPaginationConfig } from '@/src/lib/canvas-document/paginate'
 import { DocumentPaginator } from '@/src/lib/canvas-document/paginator'
-import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
 import { DocumentRuntimeProvider } from '@/src/lib/canvas-document/runtime-context'
+import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
 import type {
   DocumentFieldValuesDTO,
   DocumentPricingSelectionDTO,
