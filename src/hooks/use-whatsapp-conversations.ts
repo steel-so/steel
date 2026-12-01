@@ -4,6 +4,7 @@ import type {
   WhatsAppConversationDTO,
   WhatsAppConversationEventDTO,
   WhatsAppConversationStatusDTO,
+  WhatsAppCrmCompanyDTO,
 } from '@/types/whatsapp-conversation'
 import type { WhatsAppPhoneCallDTO } from '@/types/whatsapp-phone-call'
 import { apiFetch } from './_fetch'
@@ -371,5 +372,22 @@ export function useStartWhatsAppPhoneCall(workspaceId: string) {
         call,
       )
     },
+  })
+}
+
+/** CRM company of the conversation's contact (`null` when the CRM has none). */
+export function useWhatsAppConversationCrmCompany(
+  workspaceId: string,
+  conversationId: string,
+) {
+  return useQuery({
+    queryKey: ['whatsapp-crm-company', workspaceId, conversationId] as const,
+    queryFn: () =>
+      apiFetch<WhatsAppCrmCompanyDTO | null>(
+        `/api/workspaces/${workspaceId}/whatsapp/conversations/${conversationId}/crm-company`,
+        undefined,
+        'Erro ao buscar a empresa do contato',
+      ),
+    staleTime: 5 * 60 * 1000,
   })
 }

@@ -83,6 +83,7 @@ import {
   useStartWhatsAppConversation,
   useStartWhatsAppPhoneCall,
   useWhatsAppAssignableMembers,
+  useWhatsAppConversationCrmCompany,
   useWhatsAppConversationEvents,
   useWhatsAppPhoneCall,
 } from '@/src/hooks/use-whatsapp-conversations'
@@ -669,6 +670,10 @@ export function WhatsappConversationView({
               </div>
             </div>
             <div className='mt-3 space-y-1.5 border-t pt-3 text-xs'>
+              <ContactCrmCompanyRow
+                workspaceId={conversation.workspaceId}
+                conversationId={conversation.id}
+              />
               <div className='flex justify-between'>
                 <span className='text-muted-foreground'>Cliente desde</span>
                 <span>
@@ -1313,4 +1318,27 @@ export function WhatsappConversationView({
       </div>
     )
   }
+}
+
+/** "Empresa" line of the contact popover, read from the CRM when it opens. */
+function ContactCrmCompanyRow({
+  workspaceId,
+  conversationId,
+}: {
+  workspaceId: string
+  conversationId: string
+}) {
+  const { data } = useWhatsAppConversationCrmCompany(
+    workspaceId,
+    conversationId,
+  )
+  if (!data) return null
+  return (
+    <div className='flex justify-between gap-3'>
+      <span className='text-muted-foreground'>Empresa</span>
+      <span className='min-w-0 truncate text-right' title={data.name}>
+        {data.name}
+      </span>
+    </div>
+  )
 }

@@ -334,11 +334,31 @@ export function LeadLinksSection({
           <ul className='flex flex-col gap-1.5'>
             {data.campaigns.map((campaign) => (
               <Row key={campaign.id} href={`${crm}/campaigns/${campaign.id}`}>
-                <span className='flex min-w-0 items-center justify-between gap-2'>
-                  <span className='truncate'>{campaign.name}</span>
-                  {campaign.converted ? (
-                    <Badge variant='outline'>Converteu</Badge>
-                  ) : null}
+                <span className='flex min-w-0 flex-col gap-0.5'>
+                  <span className='flex min-w-0 items-center justify-between gap-2'>
+                    <span className='truncate'>Campanha: {campaign.name}</span>
+                    {campaign.converted ? (
+                      <Badge variant='outline'>Converteu</Badge>
+                    ) : null}
+                  </span>
+                  {campaign.deliveries.length === 0 ? (
+                    <span className='text-muted-foreground text-xs'>
+                      Ainda não enviada a este lead
+                    </span>
+                  ) : (
+                    campaign.deliveries.map((d) => (
+                      <span
+                        key={d.channel}
+                        className='text-muted-foreground text-xs'
+                      >
+                        Meio: {d.channel === 'WHATSAPP' ? 'WhatsApp' : 'E-mail'}{' '}
+                        · Status: {d.status}
+                        {d.at
+                          ? ` · ${new Date(d.at).toLocaleString('pt-BR')}`
+                          : ''}
+                      </span>
+                    ))
+                  )}
                 </span>
               </Row>
             ))}

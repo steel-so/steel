@@ -18,6 +18,7 @@ import { err, ok, type Result } from '@/src/lib/result'
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import type { ApolloPhoneWebhookDTO } from '@/src/schemas/crm-apollo.schema'
+import { linkApolloLeadCompany } from './crm-apollo-company'
 import { CrmLeadService } from './crm-lead.service'
 import { syncLeadContacts } from './crm-lead-contact-sync'
 
@@ -148,6 +149,12 @@ async function applyPhones(
       { quiet: true, external: { source: APOLLO_SOURCE, id: person.id } },
     )
     if (intake.ok && intake.value.created) {
+      await linkApolloLeadCompany({
+        workspaceId: row.workspaceId,
+        createdById: row.createdById,
+        leadId: intake.value.lead.id,
+        companyName: candidate.company,
+      })
       received += 1
       created += 1
     } else if (!intake.ok) {

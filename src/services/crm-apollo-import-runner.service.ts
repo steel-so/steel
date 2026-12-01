@@ -27,6 +27,7 @@ import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListMemberRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import { ApolloImportContactSchema } from '@/src/schemas/crm-apollo.schema'
+import { linkApolloLeadCompany } from './crm-apollo-company'
 import { CrmApolloPhoneWebhookService } from './crm-apollo-phone-webhook.service'
 import { CrmLeadService } from './crm-lead.service'
 import { notifyCrmApolloImportDone } from './crm-notifications'
@@ -568,5 +569,11 @@ async function importOne(
     bump(reasons, 'duplicate_lead')
     return 'skipped'
   }
+  await linkApolloLeadCompany({
+    workspaceId: row.workspaceId,
+    createdById: row.createdById,
+    leadId: intake.value.lead.id,
+    companyName: candidate.company,
+  })
   return 'created'
 }

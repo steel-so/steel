@@ -90,3 +90,9 @@ export interface WhatsAppConversationEventDTO {
   closeStatusLabels: string[]
   createdAt: string
 }
+
+/** CRM company of a conversation's contact; `id` is null when only the lead's free-text company is known. */
+export interface WhatsAppCrmCompanyDTO {
+  id: string | null
+  name: string
+}

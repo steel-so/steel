@@ -4,6 +4,7 @@ import type {
   CrmLeadLinkOptionDTO,
   CrmLeadLinksDTO,
 } from '@/types/crm-lead-links'
+import { describeDelivery } from '@/src/lib/crm-campaign-delivery'
 import { dbError } from './db-error'
 
 const NOTES_PREVIEW = 3
@@ -55,8 +56,19 @@ export const CrmLeadLinksRepository = {
           orderBy: { createdAt: 'desc' },
           take: 10,
           select: {
+            createdAt: true,
             emailStatus: true,
+            emailSentAt: true,
+            emailDeliveredAt: true,
+            emailOpenedAt: true,
+            emailClickedAt: true,
+            emailBouncedAt: true,
             whatsappStatus: true,
+            whatsappSentAt: true,
+            whatsappDeliveredAt: true,
+            whatsappReadAt: true,
+            whatsappClickedAt: true,
+            whatsappRepliedAt: true,
             convertedAt: true,
             campaign: { select: { id: true, name: true } },
           },
@@ -89,6 +101,29 @@ export const CrmLeadLinksRepository = {
           name: r.campaign.name,
           emailStatus: r.emailStatus,
           whatsappStatus: r.whatsappStatus,
+          deliveries: [
+            describeDelivery('WHATSAPP', {
+              status: r.whatsappStatus,
+              sentAt: r.whatsappSentAt,
+              deliveredAt: r.whatsappDeliveredAt,
+              readAt: r.whatsappReadAt,
+              clickedAt: r.whatsappClickedAt,
+              repliedAt: r.whatsappRepliedAt,
+            }),
+            describeDelivery('EMAIL', {
+              status: r.emailStatus,
+              sentAt: r.emailSentAt,
+              deliveredAt: r.emailDeliveredAt,
+              openedAt: r.emailOpenedAt,
+              clickedAt: r.emailClickedAt,
+              bouncedAt: r.emailBouncedAt,
+            }),
+          ].filter((d) => d !== null),
+          sentAt: (
+            r.whatsappSentAt ??
+            r.emailSentAt ??
+            r.createdAt
+          ).toISOString(),
           converted: r.convertedAt !== null,
         })),
         interestProducts: lead.interestProducts.map((i) => i.product),

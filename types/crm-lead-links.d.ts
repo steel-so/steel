@@ -13,9 +13,19 @@ export interface CrmLeadLinkProposalDTO extends CrmLeadLinkRefDTO {
   status: 'DRAFT' | 'SENT' | 'VIEWED' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
 }
 
+/** One channel of a campaign sent to the lead and how far it got. */
+export interface CrmLeadCampaignDeliveryDTO {
+  channel: 'EMAIL' | 'WHATSAPP'
+  /** Most advanced step, in pt-BR: Enviado, Entregue, Lido, Respondeu... */
+  status: string
+  at: string | null
+}
+
 export interface CrmLeadLinkCampaignDTO extends CrmLeadLinkRefDTO {
   emailStatus: string
   whatsappStatus: string
+  deliveries: CrmLeadCampaignDeliveryDTO[]
+  sentAt: string
   converted: boolean
 }
 
