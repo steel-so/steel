@@ -89,7 +89,7 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
     renderTable()
     await screen.findByText('Nada por aqui ainda')
 
-    fireEvent.click(screen.getAllByText(/^Nov[oa] produto$/)[0])
+    fireEvent.click(screen.getAllByText(/^Novo produto ou serviço$/)[0])
     await createFromDialog('Nome', 'Plano Basic')
 
     await waitFor(() =>

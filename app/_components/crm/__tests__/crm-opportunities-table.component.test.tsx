@@ -125,7 +125,7 @@ describe('<CrmOpportunitiesTable />', { timeout: 15_000 }, () => {
 
     fireEvent.click(within(row).getByLabelText('Abrir detalhes'))
 
-    expect(await screen.findByText('Itens')).toBeTruthy()
+    expect(await screen.findByText('Produtos e serviços')).toBeTruthy()
     expect(
       await screen.findByText(
         'Sem itens. O valor da oportunidade é editável manualmente.',

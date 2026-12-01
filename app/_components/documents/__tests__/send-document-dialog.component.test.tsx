@@ -168,7 +168,7 @@ describe('<SendDocumentDialog />', () => {
     expect(fetchBody(spy, `${BASE}/doc_1/send`)).toBeUndefined()
   })
 
-  it('locks the e-mail once a WhatsApp number is typed', async () => {
+  it('keeps the e-mail editable and sends by both channels when both are filled', async () => {
     setup(fakeDocument({ currentVersion: null, person: null, recipients: [] }))
     fireEvent.click(
       await screen.findByRole('button', { name: 'Adicionar manualmente' }),
@@ -177,9 +177,14 @@ describe('<SendDocumentDialog />', () => {
       target: { value: '11988887777' },
     })
     expect((screen.getByLabelText('E-mail') as HTMLInputElement).disabled).toBe(
-      true,
+      false,
     )
-    expect(screen.getByText('Será enviado por WhatsApp.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('E-mail'), {
+      target: { value: 'ana@acme.com' },
+    })
+    expect(
+      screen.getByText(/Será enviado por e-mail e por WhatsApp/),
+    ).toBeTruthy()
   })
 
   it('updates the version of a sent document', async () => {

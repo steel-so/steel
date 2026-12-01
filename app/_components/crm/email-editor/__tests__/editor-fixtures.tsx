@@ -33,6 +33,7 @@ export function product(overrides: Partial<CrmProductDTO> = {}): CrmProductDTO {
     unitPrice: 129.9,
     currency: 'BRL',
     billingType: 'MONTHLY',
+    kind: 'PRODUCT',
     active: true,
     position: 0,
     createdById: 'u1',

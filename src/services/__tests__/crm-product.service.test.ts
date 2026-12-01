@@ -31,6 +31,7 @@ const createDto = {
   unitPrice: 0,
   currency: 'BRL',
   billingType: 'ONE_TIME' as const,
+  kind: 'PRODUCT' as const,
   active: true,
 }
 

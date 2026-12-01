@@ -283,8 +283,8 @@ describe('onEmailEvent()', () => {
 
   it.each([
     ['email.delivered', ['emailDeliveredAt']],
-    ['email.opened', ['emailOpenedAt']],
-    ['email.clicked', ['emailOpenedAt', 'emailClickedAt']],
+    ['email.opened', ['emailDeliveredAt', 'emailOpenedAt']],
+    ['email.clicked', ['emailDeliveredAt', 'emailOpenedAt', 'emailClickedAt']],
     ['email.bounced', ['emailBouncedAt']],
     ['email.complained', ['unsubscribedAt']],
   ])('%s should stamp %j', async (type, fields) => {

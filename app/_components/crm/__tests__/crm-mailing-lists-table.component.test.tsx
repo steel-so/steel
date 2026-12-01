@@ -124,7 +124,9 @@ describe('<CrmMailingListsTable /> detail', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Remover ana@acme.com da lista' }),
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Remover' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Remover e desqualificar' }),
+    )
     await waitFor(() =>
       expect(
         spy.mock.calls.some(

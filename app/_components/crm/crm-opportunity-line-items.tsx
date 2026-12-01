@@ -105,7 +105,6 @@ export function CrmOpportunityLineItems({
           name: product.name,
           quantity: 1,
           unitPrice: product.unitPrice,
-          billingType: product.billingType,
         },
       )
       if (!res.ok) {

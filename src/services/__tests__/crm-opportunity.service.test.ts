@@ -189,7 +189,7 @@ describe('CrmOpportunityService', () => {
           name: 'Negócio',
           lineItems: [{ productId: 'nope', quantity: 1, discountPct: 0 }],
         }),
-        'NOT_FOUND',
+        'RESOURCE_NOT_FOUND',
       )
       expect(mockedOpportunityRepo.create).not.toHaveBeenCalled()
     })
