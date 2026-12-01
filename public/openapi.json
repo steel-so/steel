@@ -106,7 +106,7 @@
     },
     {
       "name": "CRM · Produtos",
-      "description": "Catálogo de produtos."
+      "description": "Catálogo de produtos e serviços."
     },
     {
       "name": "CRM · Atividades e tarefas",
@@ -56369,9 +56369,9 @@
     "/workspaces/{id}/crm/mailing-lists/{listId}/members/{memberId}": {
       "delete": {
         "tags": ["CRM · E-mail marketing"],
-        "summary": "Remover membro da lista",
+        "summary": "Remover membro da lista e desqualificar",
         "operationId": "deleteWorkspacesByIdCrmMailingListsByListIdMembersByMemberId",
-        "description": "Um `memberId` inexistente responde `500 DATABASE_ERROR` (a remoção não verifica a existência antes).\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Remove o membro da lista e o marca como desqualificado: leads abertos com o mesmo e-mail são fechados como perdidos (motivo \"Desqualificado\") e o endereço entra nos descadastros (origem `DISQUALIFIED`), saindo de novas campanhas. Um `memberId` inexistente responde `500 DATABASE_ERROR` (a remoção não verifica a existência antes).\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -64688,6 +64688,36 @@
                   "customFields": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "lineItems": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "quantity": {
+                          "default": 1,
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "discountPct": {
+                          "default": 0,
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "unitPrice": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": ["productId"]
+                    }
                   }
                 },
                 "required": ["name"]
@@ -68635,6 +68665,16 @@
               "type": "string",
               "enum": ["true", "false"]
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Filtra por tipo: `PRODUCT` (produtos) ou `SERVICE` (serviços); omitido lista ambos.",
+            "schema": {
+              "type": "string",
+              "enum": ["PRODUCT", "SERVICE"]
+            }
           }
         ],
         "responses": {
@@ -68683,7 +68723,7 @@
         "tags": ["CRM · Produtos"],
         "summary": "Criar produto",
         "operationId": "postWorkspacesByIdCrmProducts",
-        "description": "O produto entra no fim da lista. Padrões: `unitPrice` 0, `currency` `BRL`, `billingType` `ONE_TIME`, `active` true.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `products` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "O produto entra no fim da lista. Padrões: `unitPrice` 0, `currency` `BRL`, `billingType` `ONE_TIME`, `kind` `PRODUCT` (ou `SERVICE`), `active` true.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `products` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -68723,6 +68763,11 @@
                     "default": "ONE_TIME",
                     "type": "string",
                     "enum": ["ONE_TIME", "MONTHLY", "YEARLY"]
+                  },
+                  "kind": {
+                    "default": "PRODUCT",
+                    "type": "string",
+                    "enum": ["PRODUCT", "SERVICE"]
                   },
                   "active": {
                     "default": true,
@@ -68985,6 +69030,10 @@
                   "billingType": {
                     "type": "string",
                     "enum": ["ONE_TIME", "MONTHLY", "YEARLY"]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": ["PRODUCT", "SERVICE"]
                   },
                   "active": {
                     "type": "boolean"
@@ -225756,6 +225805,11 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "emailDelivered": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
               "emailOpened": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -225766,7 +225820,17 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "emailFailed": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
               "whatsappSent": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "whatsappDelivered": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -225781,6 +225845,11 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "whatsappFailed": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
               "conversions": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -225790,11 +225859,15 @@
             "required": [
               "recipients",
               "emailSent",
+              "emailDelivered",
               "emailOpened",
               "emailClicked",
+              "emailFailed",
               "whatsappSent",
+              "whatsappDelivered",
               "whatsappRead",
               "whatsappReplied",
+              "whatsappFailed",
               "conversions"
             ]
           }
@@ -230456,8 +230529,8 @@
           },
           "source": {
             "type": "string",
-            "enum": ["LINK", "ONE_CLICK", "PREFERENCES"],
-            "description": "`LINK` = página de descadastro; `ONE_CLICK` = RFC 8058 (botão do cliente de e-mail); `PREFERENCES` = \"sair de tudo\" na central de preferências da newsletter."
+            "enum": ["LINK", "ONE_CLICK", "PREFERENCES", "DISQUALIFIED"],
+            "description": "`LINK` = página de descadastro; `ONE_CLICK` = RFC 8058 (botão do cliente de e-mail); `PREFERENCES` = \"sair de tudo\" na central de preferências da newsletter; `DISQUALIFIED` = contato removido de uma lista e marcado como desqualificado."
           },
           "createdAt": {
             "type": "string",
@@ -234720,9 +234793,30 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "campaignsSent": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Campanhas enviadas a este endereço."
+          },
+          "campaignsRead": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Dessas, quantas foram abertas (lidas)."
           }
         },
-        "required": ["id", "mailingListId", "email", "name", "personId", "createdAt"]
+        "required": [
+          "id",
+          "mailingListId",
+          "email",
+          "name",
+          "personId",
+          "createdAt",
+          "campaignsSent",
+          "campaignsRead"
+        ]
       },
       "CrmMember": {
         "type": "object",
@@ -239255,6 +239349,11 @@
             "enum": ["ONE_TIME", "MONTHLY", "YEARLY"],
             "description": "Cobrança: avulsa, mensal ou anual."
           },
+          "kind": {
+            "type": "string",
+            "enum": ["PRODUCT", "SERVICE"],
+            "description": "Tipo do item do catálogo: produto ou serviço."
+          },
           "active": {
             "type": "boolean"
           },
@@ -239292,6 +239391,7 @@
           "unitPrice",
           "currency",
           "billingType",
+          "kind",
           "active",
           "position",
           "createdById",
