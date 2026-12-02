@@ -148,6 +148,7 @@ export const CreateApolloImportSchema = z.discriminatedUnion('source', [
   }),
 ])
 export type CreateApolloImportDTO = z.infer<typeof CreateApolloImportSchema>
+export type CreateApolloImportInput = z.input<typeof CreateApolloImportSchema>
 
 export const ListApolloImportsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),

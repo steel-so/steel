@@ -34,7 +34,7 @@ import {
   type ApolloListContactsDTO,
   type ApolloSearchDTO,
   type ConnectApolloDTO,
-  type CreateApolloImportDTO,
+  type CreateApolloImportInput,
   hasApolloFilters,
   type ListApolloImportsDTO,
   type UpdateApolloSettingsDTO,
@@ -344,7 +344,7 @@ export const CrmApolloService = {
   async createImport(
     actorId: string,
     workspaceId: string,
-    dto: CreateApolloImportDTO,
+    dto: CreateApolloImportInput,
   ): Promise<Result<CrmApolloImportDTO>> {
     const membership = await requireLeadCreator(actorId, workspaceId)
     if (!membership.ok) return membership

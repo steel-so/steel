@@ -37,6 +37,7 @@ export function createFakeCrmApolloImport(
     cursor: 0,
     creditsConsumed: 0,
     revealPhones: false,
+    contactMode: 'ALL',
     webhookTokenHash: null,
     phonesRequested: 0,
     phonesReceived: 0,
