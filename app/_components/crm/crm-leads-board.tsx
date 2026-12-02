@@ -327,8 +327,9 @@ export function CrmLeadsBoard({
     {},
   )
   const [sorting, setSorting] = useState<LeadSort[]>([])
-  const activeFilters = FILTERABLE_FIELDS.filter(
-    (f) => (filters[f.key] ?? '').trim() !== '',
+  const activeFilters = useMemo(
+    () => FILTERABLE_FIELDS.filter((f) => (filters[f.key] ?? '').trim() !== ''),
+    [filters],
   )
 
   const [nlResult, setNlResult] = useState<CrmNlAnyResult | null>(null)
