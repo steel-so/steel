@@ -2096,6 +2096,120 @@ const LEAD_SOURCE_SUGGESTIONS = [
   'E-mail',
 ]
 
+function LeadCompanyField({
+  workspaceId,
+  mode,
+  onModeChange,
+  companyId,
+  onCompanyIdChange,
+  cnpj,
+  onCnpjChange,
+  newCompanyName,
+  onNewCompanyNameChange,
+}: {
+  workspaceId: string
+  mode: 'existing' | 'new'
+  onModeChange: (next: 'existing' | 'new') => void
+  companyId: string
+  onCompanyIdChange: (next: string) => void
+  cnpj: string
+  onCnpjChange: (next: string) => void
+  newCompanyName: string | null
+  onNewCompanyNameChange: (next: string | null) => void
+}) {
+  const companies = useResourceList<{
+    id: string
+    name: string
+    cnpj?: string | null
+  }>(workspaceId, 'crm/companies')
+  const [lookingUp, setLookingUp] = useState(false)
+  const items = useMemo(
+    () =>
+      companies.items.map((company) => ({
+        value: company.id,
+        label: company.name,
+      })),
+    [companies.items],
+  )
+
+  async function handleCnpjChange(raw: string) {
+    const masked = formatCnpj(raw)
+    onCnpjChange(masked)
+    onNewCompanyNameChange(null)
+    if (!isCompleteCnpj(masked)) return
+    if (!isValidCnpj(masked)) {
+      notify.error('CNPJ inválido')
+      return
+    }
+    const known = companies.items.find(
+      (company) =>
+        company.cnpj && normalizeCnpj(company.cnpj) === normalizeCnpj(masked),
+    )
+    if (known) {
+      onModeChange('existing')
+      onCompanyIdChange(known.id)
+      notify.success(`Empresa já cadastrada: ${known.name}`)
+      return
+    }
+    setLookingUp(true)
+    try {
+      const found = await lookupCnpj(workspaceId, masked)
+      onNewCompanyNameChange(found.name ?? masked)
+    } catch (error) {
+      notify.error(
+        error instanceof CnpjNotFoundError
+          ? 'CNPJ não encontrado na Receita'
+          : 'Não foi possível consultar o CNPJ',
+      )
+    } finally {
+      setLookingUp(false)
+    }
+  }
+
+  return (
+    <div className='grid gap-1.5'>
+      <div className='flex items-center justify-between'>
+        <Label className='text-muted-foreground text-xs'>Empresa</Label>
+        <button
+          type='button'
+          className='text-primary text-xs hover:underline'
+          onClick={() => onModeChange(mode === 'existing' ? 'new' : 'existing')}
+        >
+          {mode === 'existing' ? 'Criar nova por CNPJ' : 'Escolher existente'}
+        </button>
+      </div>
+      {mode === 'existing' ? (
+        <SimpleSelect
+          ariaLabel='Empresa'
+          value={companyId}
+          onChange={onCompanyIdChange}
+          placeholder='Sem empresa'
+          items={items}
+        />
+      ) : (
+        <>
+          <Input
+            value={cnpj}
+            inputMode='numeric'
+            placeholder='00.000.000/0000-00'
+            onChange={(e) => void handleCnpjChange(e.target.value)}
+          />
+          {lookingUp ? (
+            <p className='text-muted-foreground text-xs'>
+              Consultando a Receita…
+            </p>
+          ) : null}
+          {newCompanyName ? (
+            <p className='text-muted-foreground text-xs'>
+              Será criada e vinculada: <strong>{newCompanyName}</strong>
+            </p>
+          ) : null}
+        </>
+      )}
+    </div>
+  )
+}
+
 function CreateLeadDialog({
   workspaceId,
   open,
@@ -2115,13 +2229,7 @@ function CreateLeadDialog({
   const [companyId, setCompanyId] = useState('')
   const [cnpj, setCnpj] = useState('')
   const [newCompanyName, setNewCompanyName] = useState<string | null>(null)
-  const [lookingUp, setLookingUp] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const companies = useResourceList<{
-    id: string
-    name: string
-    cnpj?: string | null
-  }>(workspaceId, 'crm/companies')
   // Each message sits next to its field; the toast repeats the first one.
   const [errors, setErrors] = useState<{
     name?: string
@@ -2139,41 +2247,6 @@ function CreateLeadDialog({
     setCnpj('')
     setNewCompanyName(null)
     setErrors({})
-  }
-
-  async function handleCnpjChange(raw: string) {
-    const masked = formatCnpj(raw)
-    setCnpj(masked)
-    setNewCompanyName(null)
-    if (!isCompleteCnpj(masked)) return
-    if (!isValidCnpj(masked)) {
-      notify.error('CNPJ inválido')
-      return
-    }
-    const known = companies.items.find(
-      (company) =>
-        company.cnpj && normalizeCnpj(company.cnpj) === normalizeCnpj(masked),
-    )
-    if (known) {
-      setCompanyMode('existing')
-      setCompanyId(known.id)
-      setCnpj('')
-      notify.success(`Empresa já cadastrada: ${known.name}`)
-      return
-    }
-    setLookingUp(true)
-    try {
-      const found = await lookupCnpj(workspaceId, masked)
-      setNewCompanyName(found.name ?? masked)
-    } catch (error) {
-      notify.error(
-        error instanceof CnpjNotFoundError
-          ? 'CNPJ não encontrado na Receita'
-          : 'Não foi possível consultar o CNPJ',
-      )
-    } finally {
-      setLookingUp(false)
-    }
   }
 
   async function handleSubmit() {
@@ -2284,58 +2357,22 @@ function CreateLeadDialog({
               {errors.contact}
             </p>
           ) : null}
-          <div className='grid gap-1.5'>
-            <div className='flex items-center justify-between'>
-              <Label className='text-muted-foreground text-xs'>Empresa</Label>
-              <button
-                type='button'
-                className='text-primary text-xs hover:underline'
-                onClick={() => {
-                  setCompanyMode(
-                    companyMode === 'existing' ? 'new' : 'existing',
-                  )
-                  setCompanyId('')
-                  setCnpj('')
-                  setNewCompanyName(null)
-                }}
-              >
-                {companyMode === 'existing'
-                  ? 'Criar nova por CNPJ'
-                  : 'Escolher existente'}
-              </button>
-            </div>
-            {companyMode === 'existing' ? (
-              <SimpleSelect
-                ariaLabel='Empresa'
-                value={companyId}
-                onChange={setCompanyId}
-                placeholder='Sem empresa'
-                items={companies.items.map((company) => ({
-                  value: company.id,
-                  label: company.name,
-                }))}
-              />
-            ) : (
-              <>
-                <Input
-                  value={cnpj}
-                  inputMode='numeric'
-                  placeholder='00.000.000/0000-00'
-                  onChange={(e) => void handleCnpjChange(e.target.value)}
-                />
-                {lookingUp ? (
-                  <p className='text-muted-foreground text-xs'>
-                    Consultando a Receita…
-                  </p>
-                ) : null}
-                {newCompanyName ? (
-                  <p className='text-muted-foreground text-xs'>
-                    Será criada e vinculada: <strong>{newCompanyName}</strong>
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
+          <LeadCompanyField
+            workspaceId={workspaceId}
+            mode={companyMode}
+            onModeChange={(next) => {
+              setCompanyMode(next)
+              setCompanyId('')
+              setCnpj('')
+              setNewCompanyName(null)
+            }}
+            companyId={companyId}
+            onCompanyIdChange={setCompanyId}
+            cnpj={cnpj}
+            onCnpjChange={setCnpj}
+            newCompanyName={newCompanyName}
+            onNewCompanyNameChange={setNewCompanyName}
+          />
           <div className='grid gap-1.5'>
             <Label className='text-muted-foreground text-xs'>Origem *</Label>
             <Input

@@ -53553,6 +53553,26 @@
                   "channel": {
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "companyId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "newCompany": {
+                    "type": "object",
+                    "properties": {
+                      "cnpj": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": ["cnpj"]
                   }
                 },
                 "required": ["name", "source"]
