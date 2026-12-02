@@ -29420,6 +29420,11 @@
                       "revealPhones": {
                         "default": false,
                         "type": "boolean"
+                      },
+                      "contactMode": {
+                        "default": "ALL",
+                        "type": "string",
+                        "enum": ["ALL", "EMAIL", "PHONE"]
                       }
                     },
                     "required": ["source", "filters", "apolloIds"]
@@ -29554,6 +29559,11 @@
                       "revealPhones": {
                         "default": false,
                         "type": "boolean"
+                      },
+                      "contactMode": {
+                        "default": "ALL",
+                        "type": "string",
+                        "enum": ["ALL", "EMAIL", "PHONE"]
                       }
                     },
                     "required": ["source", "labelId", "contacts"]
