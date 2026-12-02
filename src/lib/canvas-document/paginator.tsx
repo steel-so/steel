@@ -39,7 +39,7 @@ export function DocumentPaginator({
     const run = () => {
       frame = 0
       const total = paginateDocument(doc, settings, shifts)
-      lastWidth = doc.getBoundingClientRect().width
+      lastWidth = doc.offsetWidth
       lastHeight = doc.scrollHeight
       setPages(total)
     }
@@ -47,10 +47,9 @@ export function DocumentPaginator({
       if (!frame) frame = requestAnimationFrame(run)
     }
     const observer = new ResizeObserver(() => {
-      const rect = doc.getBoundingClientRect()
       // Our own margins change the height once; only a real change repeats.
       if (
-        Math.abs(rect.width - lastWidth) > 0.5 ||
+        Math.abs(doc.offsetWidth - lastWidth) > 0.5 ||
         Math.abs(doc.scrollHeight - lastHeight) > 1
       ) {
         schedule()
@@ -75,7 +74,8 @@ export function DocumentPaginator({
       const pageH = Number.parseFloat(doc.style.getPropertyValue('--d-page-h'))
       if (!pageH) return
       const rect = doc.getBoundingClientRect()
-      const probe = window.innerHeight / 2 - rect.top
+      const k = rect.width > 0 ? doc.offsetWidth / rect.width : 1
+      const probe = (window.innerHeight / 2 - rect.top) * k
       const page = Math.floor(probe / (pageH + PAGE_GAP_PX)) + 1
       setCurrent(Math.min(pages, Math.max(1, page)))
     }

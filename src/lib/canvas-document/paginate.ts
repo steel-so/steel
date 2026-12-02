@@ -116,7 +116,11 @@ export function paginateDocument(
   doc.removeAttribute('data-paginated')
   doc.style.removeProperty('--d-page-h')
   doc.style.removeProperty('--d-page-gap')
-  const width = doc.getBoundingClientRect().width
+  const docRect = doc.getBoundingClientRect()
+  // A transform on an ancestor (the dialog's open animation) shrinks every
+  // rect; the layout width does not, so the ratio brings rects back to px.
+  const k = docRect.width > 0 ? doc.offsetWidth / docRect.width : 1
+  const width = doc.offsetWidth
   if (!config.enabled || width < MIN_PAGINATED_WIDTH) return 0
 
   const pageH = (width * config.pageHeightMm) / config.pageWidthMm
@@ -125,14 +129,15 @@ export function paginateDocument(
   const stride = pageH + PAGE_GAP_PX
   const usableBottom = pageH - margin
   const usable = usableBottom - margin
-  const origin = doc.getBoundingClientRect().top
+  const origin = docRect.top
 
   const atoms = Array.from(doc.querySelectorAll<HTMLElement>(PAGINATION_ATOMS))
   for (const el of atoms.slice(0, 2500)) {
     const rect = el.getBoundingClientRect()
+    const rectHeight = rect.height * k
     const isBreak = el.classList.contains('d-pagebreak')
     if (rect.width === 0 && rect.height === 0 && !isBreak) continue
-    const top = rect.top - origin
+    const top = (rect.top - origin) * k
     const page = Math.floor(top / stride)
     const rel = top - page * stride
     const nextStart = (page + 1) * stride
@@ -165,7 +170,7 @@ export function paginateDocument(
       if (rel > 2) push(el, nextStart - top, shifts)
       continue
     }
-    let bottom = top + rect.height
+    let bottom = top + rectHeight
     // Headings stay with what follows (a couple of lines at least).
     if (el.classList.contains('d-heading')) {
       const next = el.nextElementSibling as HTMLElement | null
@@ -173,7 +178,7 @@ export function paginateDocument(
         const nextRect = next.getBoundingClientRect()
         bottom = Math.max(
           bottom,
-          nextRect.top - origin + Math.min(nextRect.height, 72),
+          (nextRect.top - origin) * k + Math.min(nextRect.height * k, 72),
         )
       }
     }
