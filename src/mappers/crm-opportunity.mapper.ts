@@ -5,7 +5,9 @@ import type {
 } from '@/types/crm-opportunity'
 
 export function toCrmOpportunityDTO(
-  opportunity: CrmOpportunity,
+  opportunity: CrmOpportunity & {
+    lineItems?: Pick<CrmOpportunityLineItem, 'id' | 'productId' | 'name'>[]
+  },
 ): CrmOpportunityDTO {
   return {
     id: opportunity.id,
@@ -31,6 +33,15 @@ export function toCrmOpportunityDTO(
     stageChangedAt: opportunity.stageChangedAt
       ? opportunity.stageChangedAt.toISOString()
       : null,
+    ...(opportunity.lineItems
+      ? {
+          lineItems: opportunity.lineItems.map(({ id, productId, name }) => ({
+            id,
+            productId,
+            name,
+          })),
+        }
+      : {}),
   }
 }
 

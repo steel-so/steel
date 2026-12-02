@@ -15,6 +15,7 @@ import {
   HealthBadge,
   HealthNextAction,
 } from '@/app/_components/crm/health/health-parts'
+import { OpportunityProductsCell } from '@/app/_components/crm/opportunity-products-cell'
 import {
   LinkedItemsField,
   useCatalogItems,
@@ -142,12 +143,31 @@ export function CrmOpportunitiesTable({
   const { data: customFields } = useCrmCustomFields(workspaceId, 'OPPORTUNITY')
 
   const { items: catalog } = useCatalogItems(workspaceId)
-  const columns = useMemo(
-    () => [...COLUMNS, ...customFieldColumns(customFields ?? [])],
-    [customFields],
-  )
   const [nlResult, setNlResult] = useState<CrmNlAnyResult | null>(null)
   const canEdit = useCan('opportunities', 'EDIT')
+  const columns = useMemo<GridColumn[]>(
+    () => [
+      ...COLUMNS,
+      {
+        key: 'lineItems',
+        header: 'Produtos e serviços',
+        kind: 'custom',
+        readonly: true,
+        renderCell: (row) => (
+          <OpportunityProductsCell
+            workspaceId={workspaceId}
+            opportunityId={row.id as string}
+            lineItems={(row.lineItems as CrmOpportunityDTO['lineItems']) ?? []}
+            catalog={catalog}
+            canEdit={canEdit}
+            onChanged={refetch}
+          />
+        ),
+      },
+      ...customFieldColumns(customFields ?? []),
+    ],
+    [customFields, workspaceId, catalog, canEdit, refetch],
+  )
   const health = useCrmOpportunityHealthMap(workspaceId)
   const pipelines = useCrmPipelineStages(workspaceId)
   const [pipelineChoice, setPipelineChoice] = useState<string | null>(null)

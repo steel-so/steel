@@ -81,6 +81,7 @@ export type GridColumn = {
     | 'address'
     | 'readonly-date'
     | 'company-name-picker'
+    | 'custom'
   /** Campo obrigatório (não pode ser limpo; usado para criar a linha vazia). */
   required?: boolean
   /** Coluna nome/título: dispara a criação do rascunho ao confirmar. */
@@ -107,6 +108,8 @@ export type GridColumn = {
    * em vez de uma coluna nativa. A leitura usa `key` (`cf_<id>`).
    */
   customFieldId?: string
+  /** kind 'custom': renders the whole cell for the row; pair with `readonly`. */
+  renderCell?: (row: Record<string, unknown>) => React.ReactNode
 }
 
 /** Largura uniforme das colunas de dados (px). */
@@ -1272,7 +1275,9 @@ function EditableCell<T extends WithId>({
     if (Object.keys(next).length > 0) grid.patch(row.original.id, next)
   }
 
-  const editor = (
+  const editor = col.renderCell ? (
+    col.renderCell(row.original as Record<string, unknown>)
+  ) : (
     <CellEditor
       col={col}
       value={value}

@@ -10,13 +10,25 @@ import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
 
+type OpportunityWithLineItems = Prisma.CrmOpportunityGetPayload<{
+  include: {
+    lineItems: { select: { id: true; productId: true; name: true } }
+  }
+}>
+
 export const CrmOpportunityRepository = {
   async listByWorkspace(
     workspaceId: string,
     filters?: { pipelineId?: string; stageId?: string },
-  ): Promise<Result<CrmOpportunity[]>> {
+  ): Promise<Result<OpportunityWithLineItems[]>> {
     try {
       const opportunities = await prisma.crmOpportunity.findMany({
+        include: {
+          lineItems: {
+            select: { id: true, productId: true, name: true },
+            orderBy: { position: 'asc' },
+          },
+        },
         where: {
           workspaceId,
           deletedAt: null,

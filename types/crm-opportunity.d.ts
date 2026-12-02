@@ -24,6 +24,14 @@ export interface CrmOpportunityDTO {
   stageChangedAt: string | null
   /** Valores de campos customizados achatados, chave `cf_<definitionId>`. */
   customFields?: Record<string, unknown>
+  /** Linked catalog items, as listed by the opportunities table. */
+  lineItems?: CrmOpportunityLineItemSummaryDTO[]
+}
+
+export interface CrmOpportunityLineItemSummaryDTO {
+  id: string
+  productId: string | null
+  name: string
 }
 
 export interface CrmOpportunityLineItemDTO {
