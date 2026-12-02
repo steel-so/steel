@@ -21,10 +21,21 @@ export const CreateCrmLeadSchema = z
     linkedin: z.string().max(300).optional(),
     source: z.string().min(1, 'Origem é obrigatória').max(100),
     channel: z.string().max(100).optional(),
+    companyId: z.string().min(1).optional(),
+    newCompany: z
+      .object({
+        cnpj: z.string().min(1).max(20),
+        name: z.string().min(1).max(200).optional(),
+      })
+      .optional(),
   })
   .refine((data) => data.emails.length > 0 || data.phones.length > 0, {
     message: 'Informe ao menos um email ou telefone',
     path: ['emails'],
+  })
+  .refine((data) => !(data.companyId && data.newCompany), {
+    message: 'Escolha uma empresa existente ou crie uma nova, não as duas',
+    path: ['companyId'],
   })
 // stage nunca é definível pelo cliente na criação — todo lead nasce em RECEIVED.
 

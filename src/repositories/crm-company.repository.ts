@@ -65,6 +65,21 @@ export const CrmCompanyRepository = {
     }
   },
 
+  async findByCnpj(
+    workspaceId: string,
+    cnpj: string,
+  ): Promise<Result<CrmCompany | null>> {
+    try {
+      return ok(
+        await prisma.crmCompany.findFirst({
+          where: { workspaceId, cnpj, deletedAt: null },
+        }),
+      )
+    } catch (error) {
+      return err(dbError('Failed to find CRM company by CNPJ', error))
+    }
+  },
+
   async findById(id: string, workspaceId: string): Promise<Result<CrmCompany>> {
     try {
       const company = await prisma.crmCompany.findFirst({

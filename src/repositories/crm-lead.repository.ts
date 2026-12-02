@@ -182,6 +182,7 @@ export const CrmLeadRepository = {
     linkedin?: string
     source?: string
     channel?: string
+    companyId?: string
     score: number
     ownerId?: string | null
     externalSource?: string

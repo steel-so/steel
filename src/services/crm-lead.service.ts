@@ -9,6 +9,7 @@ import {
   crmLeadStageTransitionInvalid,
   validationError,
 } from '@/src/errors'
+import { normalizeCnpj } from '@/src/lib/crm-cnpj'
 import {
   computeLeadScore,
   findLeadRoutingOwner,
@@ -29,6 +30,7 @@ import {
 } from '@/src/mappers/crm-lead.mapper'
 import { toCrmPersonDTO } from '@/src/mappers/crm-person.mapper'
 import { toCrmDocumentSummaryDTO } from '@/src/mappers/document-crm.mapper'
+import { CrmCompanyRepository } from '@/src/repositories/crm-company.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadRoutingRuleRepository } from '@/src/repositories/crm-lead-routing-rule.repository'
 import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scoring-rule.repository'
@@ -50,6 +52,7 @@ import {
   type UpsertCrmLeadQualificationDTO,
 } from '@/src/schemas/crm-lead.schema'
 import type { CrmWorkflowLeadEvent } from '@/src/schemas/crm-workflow.schema'
+import { CrmCompanyService } from '@/src/services/crm-company.service'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
 import type {
   CrmLeadContactAttemptDTO,
@@ -132,6 +135,51 @@ function phoneVariants(raw: string): string[] {
 }
 
 /** Chaves de comparação: e-mail sem caixa/espaços, telefone só com dígitos. */
+/**
+ * Troca `newCompany` por um `companyId`: reaproveita a empresa viva com o
+ * mesmo CNPJ ou cria uma nova. O lead duplicado é checado antes, para não
+ * deixar uma empresa órfã quando a criação do lead seria recusada.
+ */
+async function resolveNewCompany(
+  actorId: string,
+  workspaceId: string,
+  input: CrmLeadIntakeInput,
+): Promise<Result<CrmLeadIntakeInput>> {
+  const { newCompany, ...rest } = input
+  if (!newCompany) return ok(rest)
+
+  const parsed = CreateCrmLeadSchema.safeParse(input)
+  if (!parsed.success) {
+    return err(validationError('Dados inválidos', parsed.error.issues))
+  }
+
+  const duplicate = await CrmLeadRepository.findOpenByContacts(
+    workspaceId,
+    contactKeys(parsed.data.emails, parsed.data.phones),
+  )
+  if (!duplicate.ok) return duplicate
+  if (duplicate.value) return err(crmLeadDuplicate())
+
+  const cnpj = normalizeCnpj(newCompany.cnpj)
+  const existing = await CrmCompanyRepository.findByCnpj(workspaceId, cnpj)
+  if (!existing.ok) return existing
+
+  const company = existing.value
+    ? ok(existing.value)
+    : await CrmCompanyService.create(actorId, workspaceId, {
+        name: newCompany.name ?? cnpj,
+        cnpj,
+        icp: false,
+      })
+  if (!company.ok) return company
+
+  return ok({
+    ...rest,
+    companyId: company.value.id,
+    company: rest.company ?? company.value.name,
+  })
+}
+
 function contactKeys(emails: string[], phones: string[]) {
   return {
     emails: [
@@ -337,6 +385,14 @@ export const CrmLeadService = {
         ? { actor: 'system', via: actor.via, refId: actor.refId }
         : {}
 
+    if (dto.companyId) {
+      const company = await CrmCompanyRepository.findById(
+        dto.companyId,
+        workspaceId,
+      )
+      if (!company.ok) return company
+    }
+
     const duplicate = await CrmLeadRepository.findOpenByContacts(
       workspaceId,
       contactKeys(dto.emails, dto.phones),
@@ -385,6 +441,7 @@ export const CrmLeadService = {
       linkedin: dto.linkedin,
       source: dto.source,
       channel: dto.channel,
+      companyId: dto.companyId,
       score,
       ownerId,
       externalSource: options.external?.source,
@@ -455,10 +512,13 @@ export const CrmLeadService = {
     })
     if (!membership.ok) return membership
 
+    const resolved = await resolveNewCompany(actorId, workspaceId, dto)
+    if (!resolved.ok) return resolved
+
     const result = await CrmLeadService.intake(
       workspaceId,
       { kind: 'user', userId: actorId },
-      dto,
+      resolved.value,
     )
     if (!result.ok) return result
     // Na criação manual o usuário precisa saber que o lead já existe.

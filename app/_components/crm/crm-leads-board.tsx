@@ -30,6 +30,7 @@ import {
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
+import { SimpleSelect } from '@/app/_components/crm/simple-select'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { CrmOnboardingChecklist } from '@/app/_components/onboarding-checklist/crm-onboarding-checklist'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
@@ -92,11 +93,20 @@ import {
 import {
   createCrmResource,
   useCrmResourceList,
+  useResourceList,
 } from '@/src/hooks/use-crm-resource-list'
 import { useCrmSettings } from '@/src/hooks/use-crm-settings'
 import { useOpenLeadWhatsapp } from '@/src/hooks/use-lead-whatsapp'
 import { useRecordParam } from '@/src/hooks/use-record-param'
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
+import {
+  CnpjNotFoundError,
+  formatCnpj,
+  isCompleteCnpj,
+  isValidCnpj,
+  normalizeCnpj,
+} from '@/src/lib/crm-cnpj'
+import { lookupCnpj } from '@/src/lib/crm-cnpj-lookup'
 import { toDisplayPhone } from '@/src/lib/phone-br'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
 import type {
@@ -2101,7 +2111,17 @@ function CreateLeadDialog({
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [source, setSource] = useState('')
+  const [companyMode, setCompanyMode] = useState<'existing' | 'new'>('existing')
+  const [companyId, setCompanyId] = useState('')
+  const [cnpj, setCnpj] = useState('')
+  const [newCompanyName, setNewCompanyName] = useState<string | null>(null)
+  const [lookingUp, setLookingUp] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const companies = useResourceList<{
+    id: string
+    name: string
+    cnpj?: string | null
+  }>(workspaceId, 'crm/companies')
   // Each message sits next to its field; the toast repeats the first one.
   const [errors, setErrors] = useState<{
     name?: string
@@ -2114,7 +2134,46 @@ function CreateLeadDialog({
     setEmail('')
     setPhone('')
     setSource('')
+    setCompanyMode('existing')
+    setCompanyId('')
+    setCnpj('')
+    setNewCompanyName(null)
     setErrors({})
+  }
+
+  async function handleCnpjChange(raw: string) {
+    const masked = formatCnpj(raw)
+    setCnpj(masked)
+    setNewCompanyName(null)
+    if (!isCompleteCnpj(masked)) return
+    if (!isValidCnpj(masked)) {
+      notify.error('CNPJ inválido')
+      return
+    }
+    const known = companies.items.find(
+      (company) =>
+        company.cnpj && normalizeCnpj(company.cnpj) === normalizeCnpj(masked),
+    )
+    if (known) {
+      setCompanyMode('existing')
+      setCompanyId(known.id)
+      setCnpj('')
+      notify.success(`Empresa já cadastrada: ${known.name}`)
+      return
+    }
+    setLookingUp(true)
+    try {
+      const found = await lookupCnpj(workspaceId, masked)
+      setNewCompanyName(found.name ?? masked)
+    } catch (error) {
+      notify.error(
+        error instanceof CnpjNotFoundError
+          ? 'CNPJ não encontrado na Receita'
+          : 'Não foi possível consultar o CNPJ',
+      )
+    } finally {
+      setLookingUp(false)
+    }
   }
 
   async function handleSubmit() {
@@ -2130,6 +2189,10 @@ function CreateLeadDialog({
     }
     setErrors(found)
     const first = found.name ?? found.contact ?? found.source
+    if (companyMode === 'new' && cnpj && !newCompanyName) {
+      notify.error('Aguarde a consulta do CNPJ ou limpe o campo.')
+      return
+    }
     if (first) {
       notify.error(first)
       return
@@ -2142,6 +2205,10 @@ function CreateLeadDialog({
         emails: email.trim() ? [email.trim()] : [],
         phones: phone.trim() ? [phone.trim()] : [],
         source: source.trim(),
+        ...(companyMode === 'existing' && companyId ? { companyId } : {}),
+        ...(companyMode === 'new' && newCompanyName
+          ? { newCompany: { cnpj: normalizeCnpj(cnpj), name: newCompanyName } }
+          : {}),
       })
       if (!result.ok) {
         notify.error(result.message ?? 'Não foi possível criar o lead.')
@@ -2217,6 +2284,58 @@ function CreateLeadDialog({
               {errors.contact}
             </p>
           ) : null}
+          <div className='grid gap-1.5'>
+            <div className='flex items-center justify-between'>
+              <Label className='text-muted-foreground text-xs'>Empresa</Label>
+              <button
+                type='button'
+                className='text-primary text-xs hover:underline'
+                onClick={() => {
+                  setCompanyMode(
+                    companyMode === 'existing' ? 'new' : 'existing',
+                  )
+                  setCompanyId('')
+                  setCnpj('')
+                  setNewCompanyName(null)
+                }}
+              >
+                {companyMode === 'existing'
+                  ? 'Criar nova por CNPJ'
+                  : 'Escolher existente'}
+              </button>
+            </div>
+            {companyMode === 'existing' ? (
+              <SimpleSelect
+                ariaLabel='Empresa'
+                value={companyId}
+                onChange={setCompanyId}
+                placeholder='Sem empresa'
+                items={companies.items.map((company) => ({
+                  value: company.id,
+                  label: company.name,
+                }))}
+              />
+            ) : (
+              <>
+                <Input
+                  value={cnpj}
+                  inputMode='numeric'
+                  placeholder='00.000.000/0000-00'
+                  onChange={(e) => void handleCnpjChange(e.target.value)}
+                />
+                {lookingUp ? (
+                  <p className='text-muted-foreground text-xs'>
+                    Consultando a Receita…
+                  </p>
+                ) : null}
+                {newCompanyName ? (
+                  <p className='text-muted-foreground text-xs'>
+                    Será criada e vinculada: <strong>{newCompanyName}</strong>
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
           <div className='grid gap-1.5'>
             <Label className='text-muted-foreground text-xs'>Origem *</Label>
             <Input
