@@ -14,6 +14,7 @@ import {
 } from '@/src/lib/canvas-document/page-furniture'
 import { renderDocumentHtml } from '@/src/lib/canvas-document/render'
 import { parseDocumentTheme } from '@/src/lib/canvas-document/theme'
+import { inlineStoredImages } from '@/src/lib/document-export/inline-images'
 import {
   hostOf,
   isAllowedPrintRequest,
@@ -100,6 +101,13 @@ async function launchChromium(): Promise<Browser> {
 export function trustedPrintHosts(): string[] {
   return [hostOf(MINIO_PUBLIC_URL), hostOf(BETTER_AUTH_URL)].filter(
     (host): host is string => host !== null,
+  )
+}
+
+/** Public bases of the stored media: the proxy and MinIO's public URL. */
+export function mediaBases(): string[] {
+  return [MINIO_PUBLIC_URL, `${BETTER_AUTH_URL}/media`].filter(
+    (base): base is string => Boolean(base),
   )
 }
 
@@ -266,7 +274,7 @@ export async function renderDocumentExport(
       },
     })
     const pdf = await printHtmlToPdf(
-      html,
+      await inlineStoredImages(html, mediaBases()),
       { ...printPageOptions(settings), templates },
       trusted,
       deps.launchBrowser,
