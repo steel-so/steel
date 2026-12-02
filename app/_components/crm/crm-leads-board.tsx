@@ -30,7 +30,6 @@ import {
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
-import { SimpleSelect } from '@/app/_components/crm/simple-select'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { CrmOnboardingChecklist } from '@/app/_components/onboarding-checklist/crm-onboarding-checklist'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
@@ -2123,15 +2122,6 @@ function LeadCompanyField({
     cnpj?: string | null
   }>(workspaceId, 'crm/companies')
   const [lookingUp, setLookingUp] = useState(false)
-  const items = useMemo(
-    () =>
-      companies.items.map((company) => ({
-        value: company.id,
-        label: company.name,
-      })),
-    [companies.items],
-  )
-
   async function handleCnpjChange(raw: string) {
     const masked = formatCnpj(raw)
     onCnpjChange(masked)
@@ -2179,13 +2169,19 @@ function LeadCompanyField({
         </button>
       </div>
       {mode === 'existing' ? (
-        <SimpleSelect
-          ariaLabel='Empresa'
+        <select
+          aria-label='Empresa'
           value={companyId}
-          onChange={onCompanyIdChange}
-          placeholder='Sem empresa'
-          items={items}
-        />
+          onChange={(e) => onCompanyIdChange(e.target.value)}
+          className='h-9 w-full rounded-md border bg-background px-2 text-sm'
+        >
+          <option value=''>Sem empresa</option>
+          {companies.items.map((company) => (
+            <option key={company.id} value={company.id}>
+              {company.name}
+            </option>
+          ))}
+        </select>
       ) : (
         <>
           <Input

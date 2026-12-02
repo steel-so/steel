@@ -61,6 +61,8 @@ function leadsRoute(leads: CrmLeadDTO[]): FetchRoute {
   return { match: /\/crm\/leads$/, data: leads }
 }
 
+const companiesRoute: FetchRoute = { match: /\/crm\/companies$/, data: [] }
+
 function renderBoard() {
   return renderWithQuery(<CrmLeadsBoard workspaceId='ws1' slug='acme' />)
 }
@@ -133,7 +135,7 @@ describe('<CrmLeadsBoard /> pipeline', () => {
   })
 
   it('uses the singular label for a single lead', async () => {
-    mockFetch([leadsRoute([lead({})])])
+    mockFetch([companiesRoute, leadsRoute([lead({})])])
     renderBoard()
     expect(await screen.findByText('1 lead no funil')).toBeTruthy()
   })
@@ -141,7 +143,7 @@ describe('<CrmLeadsBoard /> pipeline', () => {
 
 describe('<CrmLeadsBoard /> create dialog', () => {
   it('validates name, contact and source in order (pt-BR)', async () => {
-    const fetchSpy = mockFetch([leadsRoute([])])
+    const fetchSpy = mockFetch([companiesRoute, leadsRoute([])])
     renderBoard()
     await screen.findByText('0 leads no funil')
 
@@ -179,6 +181,7 @@ describe('<CrmLeadsBoard /> create dialog', () => {
   it('creates the lead with trimmed values and refreshes the board', async () => {
     let created = false
     const fetchSpy = mockFetch([
+      companiesRoute,
       {
         match: /\/crm\/leads$/,
         handler: () =>
@@ -218,6 +221,7 @@ describe('<CrmLeadsBoard /> create dialog', () => {
 
   it('keeps the dialog open and shows the API error when creation fails', async () => {
     mockFetch([
+      companiesRoute,
       leadsRoute([]),
       {
         method: 'POST',
