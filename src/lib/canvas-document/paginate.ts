@@ -17,6 +17,8 @@ const MM_TO_PX = 96 / 25.4
 /** Space between two sheets on screen, in px. */
 export const PAGE_GAP_PX = 24
 
+const SUBPIXEL_PX = 1.5
+
 /** Narrowest container that still shows sheets (below it: continuous). */
 export const MIN_PAGINATED_WIDTH = 600
 
@@ -138,8 +140,10 @@ export function paginateDocument(
     const isBreak = el.classList.contains('d-pagebreak')
     if (rect.width === 0 && rect.height === 0 && !isBreak) continue
     const top = (rect.top - origin) * k
-    const page = Math.floor(top / stride)
-    const rel = top - page * stride
+    // Sub-pixel tolerance: a block pushed to a sheet start can land a hair
+    // above it and must not be read as sitting in the strip of the last one.
+    const page = Math.floor((top + SUBPIXEL_PX) / stride)
+    const rel = Math.max(0, top - page * stride)
     const nextStart = (page + 1) * stride
     const isSection =
       el.tagName === 'SECTION' || el.classList.contains('d-section')
@@ -183,9 +187,17 @@ export function paginateDocument(
       }
     }
     const height = bottom - top
-    if (
-      page * stride + usableBottom < bottom &&
+    if (page * stride + pageH < bottom - SUBPIXEL_PX && height <= pageH) {
+      // Crosses the sheet: a block that fits a whole sheet (a flush page
+      // image) restarts at the top of the next one, any other one below its
+      // margin.
+      if (height > usable && rel > 2) push(el, nextStart - top, shifts)
+      else if (height <= usable && rel > margin + 2) {
+        push(el, target - top, shifts)
+      }
+    } else if (
       height <= usable &&
+      page * stride + usableBottom < bottom &&
       rel > margin + 2
     ) {
       push(el, target - top, shifts)
