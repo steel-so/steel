@@ -2,15 +2,17 @@
 
 import type { ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
   EMPLOYEE_RANGE_OPTIONS,
+  KEYWORD_OPTIONS,
+  LOCATION_OPTIONS,
   SENIORITY_OPTIONS,
 } from './apollo-labels'
+import { ApolloMultiSelect } from './apollo-multi-select'
 import { ApolloTagInput } from './apollo-tag-input'
 
 function Field({
@@ -130,16 +132,18 @@ export function ApolloFiltersForm({
           label='Localização da pessoa'
           hint='Em inglês, como a Apollo grava: "Brazil", "São Paulo, Brazil"'
         >
-          <ApolloTagInput
+          <ApolloMultiSelect
             id='apollo-person-locations'
+            options={LOCATION_OPTIONS}
             value={value.personLocations}
             onChange={(next) => set('personLocations', next)}
             placeholder='Adicionar localização'
           />
         </Field>
         <Field id='apollo-org-locations' label='Localização da empresa'>
-          <ApolloTagInput
+          <ApolloMultiSelect
             id='apollo-org-locations'
+            options={LOCATION_OPTIONS}
             value={value.organizationLocations}
             onChange={(next) => set('organizationLocations', next)}
             placeholder='Adicionar localização'
@@ -158,12 +162,16 @@ export function ApolloFiltersForm({
           />
         </Field>
         <Field id='apollo-keywords' label='Palavras-chave'>
-          <Input
+          <ApolloMultiSelect
             id='apollo-keywords'
-            value={value.keywords}
-            maxLength={200}
+            options={KEYWORD_OPTIONS}
+            value={
+              value.keywords
+                ? value.keywords.split(',').map((item) => item.trim())
+                : []
+            }
+            onChange={(next) => set('keywords', next.join(', ').slice(0, 200))}
             placeholder='Ex.: telecom, ISP, SaaS'
-            onChange={(event) => set('keywords', event.target.value)}
           />
         </Field>
       </div>

@@ -26,7 +26,12 @@ import {
 import type { CrmApolloSearchResultDTO } from '@/types/crm-apollo'
 import { ApolloFiltersForm } from './apollo-filters-form'
 import { ApolloImportFooter } from './apollo-import-footer'
-import { EMPTY_FILTERS, MAX_IMPORT, pluralize } from './apollo-labels'
+import {
+  type ApolloContactMode,
+  EMPTY_FILTERS,
+  MAX_IMPORT,
+  pluralize,
+} from './apollo-labels'
 import { ApolloPager } from './apollo-pager'
 
 const PER_PAGE = 25
@@ -65,9 +70,17 @@ export function ApolloSearchTab({
   // People seen in results without an e-mail: they cost a credit and only
   // become leads when a phone is revealed, so they start unselected.
   const [noEmailIds, setNoEmailIds] = useState<Set<string>>(new Set())
+  const [seen, setSeen] = useState<
+    Map<string, CrmApolloSearchResultDTO['people'][number]>
+  >(new Map())
   const createImport = useCreateCrmApolloImport(workspaceId)
 
   function rememberNoEmail(list: CrmApolloSearchResultDTO['people']) {
+    setSeen((current) => {
+      const next = new Map(current)
+      for (const person of list) next.set(person.id, person)
+      return next
+    })
     setNoEmailIds((current) => {
       const next = new Set(current)
       for (const person of list) if (!person.hasEmail) next.add(person.id)
@@ -161,15 +174,29 @@ export function ApolloSearchTab({
     })
   }
 
-  function startImport() {
+  function startImport(mode: ApolloContactMode) {
     if (!applied) return
+    const ids = [...selected].filter((id) => {
+      const person = seen.get(id)
+      if (!person) return true
+      if (mode === 'EMAIL') return person.hasEmail
+      if (mode === 'PHONE') return person.directPhone !== 'NO'
+      return true
+    })
+    if (ids.length === 0) {
+      notify.error('Ninguém na seleção atende a esse critério.')
+      return
+    }
     createImport.mutate(
       {
         source: 'SEARCH',
         filters: applied,
-        apolloIds: [...selected],
+        apolloIds: ids,
         mailingListId,
-        revealPhones: phoneRevealAvailable && revealPhones,
+        contactMode: mode,
+        revealPhones:
+          phoneRevealAvailable &&
+          (mode === 'PHONE' || (mode === 'ALL' && revealPhones)),
       },
       {
         onSuccess: () => {

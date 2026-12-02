@@ -139,6 +139,7 @@ async function applyPhones(
       },
       {
         name: clip(candidate.name, 200) ?? phones[0],
+        ...(candidate.email ? { emails: [candidate.email] } : {}),
         phones,
         company: clip(candidate.company, 200),
         jobTitle: clip(candidate.title, 150),

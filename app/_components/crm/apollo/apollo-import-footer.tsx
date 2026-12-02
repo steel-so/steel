@@ -14,7 +14,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useCrmApolloMailingLists } from '@/src/hooks/use-crm-apollo'
-import { MAX_IMPORT, pluralize, WHATSAPP_NOTE } from './apollo-labels'
+import {
+  type ApolloContactMode,
+  MAX_IMPORT,
+  pluralize,
+  WHATSAPP_NOTE,
+} from './apollo-labels'
 
 const NO_LIST = '__none__'
 /** Apollo charges up to 8 extra credits per mobile number returned. */
@@ -45,7 +50,7 @@ export function ApolloImportFooter({
   mailingListId: string | null
   onMailingListChange: (id: string | null) => void
   pending: boolean
-  onImport: () => void
+  onImport: (mode: ApolloContactMode) => void
   onClear: () => void
 }) {
   const lists = useCrmApolloMailingLists(workspaceId)
@@ -113,11 +118,39 @@ export function ApolloImportFooter({
           <Button
             type='button'
             size='sm'
+            variant='outline'
             disabled={count === 0 || count > MAX_IMPORT || pending}
-            onClick={onImport}
+            onClick={() => onImport('EMAIL')}
+          >
+            Importar só com e-mail
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            disabled={
+              count === 0 ||
+              count > MAX_IMPORT ||
+              pending ||
+              !phoneRevealAvailable
+            }
+            title={
+              phoneRevealAvailable
+                ? undefined
+                : 'Indisponível: exige HTTPS público'
+            }
+            onClick={() => onImport('PHONE')}
+          >
+            Importar só com telefone
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            disabled={count === 0 || count > MAX_IMPORT || pending}
+            onClick={() => onImport('ALL')}
           >
             <SteelIcon icon={Download01Icon} strokeWidth={2} />
-            {pending ? 'Enviando…' : 'Importar'}
+            {pending ? 'Enviando…' : 'Importar todos'}
           </Button>
         </div>
       </div>
@@ -132,7 +165,7 @@ export function ApolloImportFooter({
             disabled={!phoneRevealAvailable || pending}
             onCheckedChange={(next) => onRevealPhonesChange(next === true)}
           />
-          Revelar telefones (até +8 créditos por pessoa)
+          Revelar telefones em “Importar todos” (até +8 créditos por pessoa)
         </Label>
         {phoneRevealAvailable ? (
           revealPhones ? (

@@ -111,6 +111,8 @@ const importBase = {
   mailingListId: z.string().min(1).max(64).nullish(),
   /** Ask Apollo for phone numbers too (they arrive later, +8 credits each). */
   revealPhones: z.boolean().default(false),
+  /** ALL: current behavior. EMAIL: only people with e-mail. PHONE: only people whose phone Apollo delivers. */
+  contactMode: z.enum(['ALL', 'EMAIL', 'PHONE']).default('ALL'),
 }
 
 export const CreateApolloImportSchema = z.discriminatedUnion('source', [

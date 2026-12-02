@@ -496,6 +496,29 @@ async function importOne(
   reasons: SkipReasons,
 ): Promise<Outcome> {
   const email = candidate.email?.trim().toLowerCase() ?? null
+  if (row.contactMode === 'PHONE' && phoneOnly) {
+    if (alreadyImported.has(candidate.externalId)) {
+      bump(reasons, 'already_imported')
+      return 'skipped'
+    }
+    const usableEmail =
+      email && isImportableEmailStatus(candidate.emailStatus) ? email : null
+    if (usableEmail && optedOut.has(usableEmail)) {
+      bump(reasons, 'opted_out')
+      return 'skipped'
+    }
+    bump(reasons, 'no_phone_yet')
+    phoneOnly.set(candidate.externalId, {
+      id: candidate.externalId,
+      name: candidate.name,
+      title: candidate.title,
+      company: candidate.company,
+      city: candidate.city,
+      linkedin: candidate.linkedin,
+      email: usableEmail,
+    })
+    return 'skipped'
+  }
   if (!email || !isImportableEmailStatus(candidate.emailStatus)) {
     // No usable e-mail: with phones requested the lead is only created if the
     // webhook brings a number (then through intake, phone only).

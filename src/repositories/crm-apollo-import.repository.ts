@@ -1,4 +1,5 @@
 import type {
+  CrmApolloContactMode,
   CrmApolloImport,
   CrmApolloImportSource,
   CrmApolloImportStatus,
@@ -14,6 +15,7 @@ export const CrmApolloImportRepository = {
   async create(data: {
     id?: string
     revealPhones?: boolean
+    contactMode?: CrmApolloContactMode
     webhookTokenHash?: string | null
     workspaceId: string
     createdById: string

@@ -27,6 +27,7 @@ import {
 } from '@/src/hooks/use-crm-apollo'
 import type { CrmApolloContactDTO } from '@/types/crm-apollo'
 import { ApolloImportFooter } from './apollo-import-footer'
+import type { ApolloContactMode } from './apollo-labels'
 import { ApolloPager } from './apollo-pager'
 
 const PER_PAGE = 25
@@ -103,7 +104,7 @@ export function ApolloListsTab({
     })
   }
 
-  function startImport() {
+  function startImport(mode: ApolloContactMode) {
     if (!labelId) return
     const label = options.find((option) => option.value === labelId)?.label
     createImport.mutate(
@@ -123,7 +124,10 @@ export function ApolloListsTab({
           city: contact.city,
         })),
         mailingListId,
-        revealPhones: phoneRevealAvailable && revealPhones,
+        contactMode: mode,
+        revealPhones:
+          phoneRevealAvailable &&
+          (mode === 'PHONE' || (mode === 'ALL' && revealPhones)),
       },
       {
         onSuccess: () => {

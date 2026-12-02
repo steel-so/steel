@@ -360,6 +360,12 @@ export const CrmApolloService = {
       )
     }
 
+    if (dto.contactMode === 'PHONE' && !dto.revealPhones) {
+      return err(
+        validationError('Para importar só com telefone, revele os telefones.'),
+      )
+    }
+
     if (dto.mailingListId) {
       const list = await CrmMailingListRepository.findById(
         dto.mailingListId,
@@ -375,6 +381,7 @@ export const CrmApolloService = {
       createdById: actorId,
       mailingListId: dto.mailingListId ?? null,
       revealPhones: dto.revealPhones,
+      contactMode: dto.contactMode,
       webhookTokenHash: dto.revealPhones
         ? hashApolloWebhookToken(apolloWebhookToken(id))
         : null,
@@ -438,6 +445,7 @@ export const CrmApolloService = {
         requested: created.value.requestedCount,
         mailingListId: dto.mailingListId ?? null,
         revealPhones: dto.revealPhones,
+        contactMode: dto.contactMode,
       },
     })
     return ok(toCrmApolloImportDTO(created.value))

@@ -12,6 +12,49 @@ export const SENIORITY_OPTIONS = APOLLO_SENIORITIES
 export const EMPLOYEE_RANGE_OPTIONS = APOLLO_EMPLOYEE_RANGES
 export const EMAIL_STATUS_OPTIONS = APOLLO_EMAIL_STATUSES
 
+export const LOCATION_OPTIONS = [
+  'Brazil',
+  'São Paulo, Brazil',
+  'Rio de Janeiro, Brazil',
+  'Minas Gerais, Brazil',
+  'Paraná, Brazil',
+  'Santa Catarina, Brazil',
+  'Rio Grande do Sul, Brazil',
+  'Bahia, Brazil',
+  'Pernambuco, Brazil',
+  'Ceará, Brazil',
+  'Goiás, Brazil',
+  'Distrito Federal, Brazil',
+  'Campinas, São Paulo, Brazil',
+  'Curitiba, Paraná, Brazil',
+  'Belo Horizonte, Minas Gerais, Brazil',
+  'Porto Alegre, Rio Grande do Sul, Brazil',
+  'Florianópolis, Santa Catarina, Brazil',
+  'Brasília, Distrito Federal, Brazil',
+  'United States',
+  'Portugal',
+] as const
+
+export const KEYWORD_OPTIONS = [
+  'telecom',
+  'ISP',
+  'SaaS',
+  'fibra óptica',
+  'provedor de internet',
+  'cloud',
+  'software',
+  'tecnologia',
+  'varejo',
+  'logística',
+  'saúde',
+  'educação',
+  'financeiro',
+  'indústria',
+  'agronegócio',
+] as const
+
+export type ApolloContactMode = 'ALL' | 'EMAIL' | 'PHONE'
+
 export const EMPTY_FILTERS: ApolloSearchFiltersDTO = {
   personTitles: [],
   includeSimilarTitles: true,
@@ -76,6 +119,6 @@ export const SKIP_REASON_LABELS: Record<string, string> = {
   already_imported: 'Já importado antes',
   duplicate_lead: 'Já existe um lead com esse e-mail',
   no_phone_yet:
-    'Sem e-mail; o lead só é criado se a Apollo entregar um telefone',
+    'Aguardando telefone; o lead só é criado se a Apollo entregar um número',
   not_found: 'A Apollo não encontrou a pessoa',
 }

@@ -9997,6 +9997,15 @@ enum CrmApolloImportSource {
   @@map("crm_apollo_import_source")
 }
 
+/// Which contact data a lead needs to be created: any, an e-mail, or a phone.
+enum CrmApolloContactMode {
+  ALL
+  EMAIL
+  PHONE
+
+  @@map("crm_apollo_contact_mode")
+}
+
 /// One run of "Importar da Apollo": the people picked in the preview
 /// (`apolloIds`) are enriched in batches of 10 by the `crm-apollo-import`
 /// worker and become CRM leads. The API key never lives here (it is the
@@ -10023,6 +10032,8 @@ model CrmApolloImport {
   creditsConsumed  Int                   @default(0) @map("credits_consumed")
   /// "Revelar telefones": Apollo delivers the numbers later, to the webhook.
   revealPhones     Boolean               @default(false) @map("reveal_phones")
+  /// PHONE: no lead is created until Apollo delivers a number for the person.
+  contactMode      CrmApolloContactMode  @default(ALL) @map("contact_mode")
   /// SHA-256 of the webhook token (the token itself is derived, never stored).
   webhookTokenHash String?               @unique @map("webhook_token_hash")
   phonesRequested  Int                   @default(0) @map("phones_requested")

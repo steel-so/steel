@@ -133,4 +133,6 @@ export interface ApolloPhoneOnlyPerson {
   company?: string | null
   city?: string | null
   linkedin?: string | null
+  /** Importable e-mail, kept for "só com telefone" imports (lead created with both). */
+  email?: string | null
 }
