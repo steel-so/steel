@@ -90,9 +90,14 @@ describe('<CrmMailingListsTable /> create', () => {
     fireEvent.change(await screen.findByPlaceholderText('Ex: Clientes VIP'), {
       target: { value: '  Newsletter  ' },
     })
-    fireEvent.change(screen.getByPlaceholderText('Descrição da lista…'), {
-      target: { value: '   ' },
-    })
+    fireEvent.change(
+      screen.getByPlaceholderText(
+        'Ex: Clientes que compraram mais de 3 vezes no último ano',
+      ),
+      {
+        target: { value: '   ' },
+      },
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }))
 
     await waitFor(() =>
@@ -144,7 +149,7 @@ describe('<CrmMailingListsTable /> detail', () => {
     )
     expect(
       await screen.findByText(
-        'Esta lista ainda não tem membros. Escolha leads existentes, cole e-mails ou importe um arquivo CSV acima.',
+        /Esta lista ainda não tem membros\. Use os passos 1 ou 2 acima/,
       ),
     ).toBeTruthy()
   })
