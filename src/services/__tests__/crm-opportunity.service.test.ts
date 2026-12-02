@@ -72,7 +72,12 @@ describe('CrmOpportunityService', () => {
         ok(createFakeMembership({ role: 'MEMBER' })),
       )
       mockedOpportunityRepo.listByWorkspace.mockResolvedValue(
-        ok([createFakeCrmOpportunity({ workspaceId: 'ws1' })]),
+        ok([
+          {
+            ...createFakeCrmOpportunity({ workspaceId: 'ws1' }),
+            lineItems: [],
+          },
+        ]),
       )
 
       const dtos = expectOk(await CrmOpportunityService.list('u1', 'ws1', {}))
@@ -546,7 +551,9 @@ describe('CrmOpportunityService — authz, errors and edge branches', () => {
     it('should forward the filters and merge custom fields in the list', async () => {
       asRole('VIEWER')
       const opp = createFakeCrmOpportunity({ id: 'op1' })
-      mockedOpportunityRepo.listByWorkspace.mockResolvedValue(ok([opp]))
+      mockedOpportunityRepo.listByWorkspace.mockResolvedValue(
+        ok([{ ...opp, lineItems: [] }]),
+      )
       mockedCustomFieldValueRepo.listByRecords.mockResolvedValue(
         ok([{ recordId: 'op1', definitionId: 'd1', value: 'x' } as never]),
       )
