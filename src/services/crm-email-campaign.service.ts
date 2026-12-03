@@ -644,6 +644,7 @@ async function collectCandidates(
       await CrmMailingListMemberRepository.listByList(mailingListId)
     if (!members.ok) return members
     for (const member of members.value) {
+      if (!member.email) continue
       candidates.push({
         email: member.email,
         name: member.name ?? undefined,

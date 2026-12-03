@@ -104,7 +104,7 @@ export function useAddCrmMailingListMember(
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: { email: string; name?: string }) =>
+    mutationFn: (data: { email?: string; phone?: string; name?: string }) =>
       apiFetch<CrmMailingListMemberDTO>(
         `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/members`,
         {

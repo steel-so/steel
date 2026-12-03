@@ -112,6 +112,7 @@ export function createFakeCrmEmailCampaignRecipient(
     campaignId: createId(),
     personId: null,
     email: 'jane@acme.com',
+    phone: null,
     name: 'Jane',
     status: 'PENDING',
     providerMessageId: null,

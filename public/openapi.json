@@ -56330,6 +56330,11 @@
                     "type": "string",
                     "format": "email"
                   },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 40
+                  },
                   "name": {
                     "type": "string",
                     "maxLength": 200
@@ -56337,8 +56342,7 @@
                   "personId": {
                     "type": "string"
                   }
-                },
-                "required": ["email"]
+                }
               },
               "example": {
                 "email": "carlos@empresa.com.br",
@@ -234797,8 +234801,25 @@
             "type": "string"
           },
           "email": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "example": "carlos@empresa.com.br"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "anyOf": [
@@ -234841,6 +234862,7 @@
           "id",
           "mailingListId",
           "email",
+          "phone",
           "name",
           "personId",
           "createdAt",

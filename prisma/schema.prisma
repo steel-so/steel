@@ -4153,7 +4153,9 @@ model CrmMailingList {
 model CrmMailingListMember {
   id            String   @id @default(cuid())
   mailingListId String   @map("mailing_list_id")
-  email         String
+  /// Null for a phone-only member (it cannot receive e-mail campaigns).
+  email         String?
+  phone         String?
   name          String?
   personId      String?  @map("person_id")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -4161,6 +4163,7 @@ model CrmMailingListMember {
   mailingList CrmMailingList @relation(fields: [mailingListId], references: [id], onDelete: Cascade)
 
   @@unique([mailingListId, email])
+  @@unique([mailingListId, phone])
   @@index([mailingListId])
   @@index([personId])
   @@map("crm_mailing_list_members")

@@ -30,4 +30,14 @@ describe('AddCrmMailingListMemberSchema', () => {
         .success,
     ).toBe(true)
   })
+
+  it('should accept a phone-only member and reject one with neither', () => {
+    expect(
+      AddCrmMailingListMemberSchema.safeParse({ phone: '+5513999990000' })
+        .success,
+    ).toBe(true)
+    expect(
+      AddCrmMailingListMemberSchema.safeParse({ name: 'Jane' }).success,
+    ).toBe(false)
+  })
 })

@@ -112,7 +112,7 @@ export const CrmMailingListMemberRepository = {
    */
   async campaignStats(
     workspaceId: string,
-    members: Array<{ email: string; personId: string | null }>,
+    members: Array<{ email: string | null; personId: string | null }>,
   ): Promise<
     Result<{
       byEmail: Map<string, { sent: number; read: number }>
@@ -125,7 +125,9 @@ export const CrmMailingListMemberRepository = {
 
     const emails = [
       ...new Set(
-        members.flatMap((m) => [m.email, m.email.trim().toLowerCase()]),
+        members.flatMap((m) =>
+          m.email ? [m.email, m.email.trim().toLowerCase()] : [],
+        ),
       ),
     ]
     const personIds = [
@@ -180,10 +182,12 @@ export const CrmMailingListMemberRepository = {
   /** CRM people and still-open leads in a workspace that own an address. */
   async findContactsByEmail(
     workspaceId: string,
-    email: string,
+    email: string | null,
     personId: string | null,
   ): Promise<Result<{ personIds: string[]; leadIds: string[] }>> {
-    const variants = [...new Set([email, email.trim().toLowerCase()])]
+    const variants = email
+      ? [...new Set([email, email.trim().toLowerCase()])]
+      : []
     try {
       const [people, leads] = await Promise.all([
         prisma.crmPerson.findMany({
@@ -191,7 +195,9 @@ export const CrmMailingListMemberRepository = {
             workspaceId,
             deletedAt: null,
             OR: [
-              { emails: { hasSome: variants } },
+              ...(variants.length > 0
+                ? [{ emails: { hasSome: variants } }]
+                : []),
               ...(personId ? [{ id: personId }] : []),
             ],
           },
@@ -203,7 +209,9 @@ export const CrmMailingListMemberRepository = {
             deletedAt: null,
             stage: { not: 'CLOSED' },
             OR: [
-              { emails: { hasSome: variants } },
+              ...(variants.length > 0
+                ? [{ emails: { hasSome: variants } }]
+                : []),
               ...(personId ? [{ convertedPersonId: personId }] : []),
             ],
           },
@@ -221,7 +229,8 @@ export const CrmMailingListMemberRepository = {
 
   async add(data: {
     mailingListId: string
-    email: string
+    email?: string
+    phone?: string
     name?: string
     personId?: string
   }): Promise<Result<CrmMailingListMember>> {
@@ -239,7 +248,7 @@ export const CrmMailingListMemberRepository = {
   /** Bulk add (imports): existing addresses are skipped, not an error. */
   async addMany(
     mailingListId: string,
-    members: Array<{ email: string; name?: string }>,
+    members: Array<{ email?: string; phone?: string; name?: string }>,
   ): Promise<Result<number>> {
     if (members.length === 0) return ok(0)
     try {

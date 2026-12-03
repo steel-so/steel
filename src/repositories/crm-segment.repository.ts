@@ -61,7 +61,7 @@ async function resolveOne(
       where: { workspaceId },
       select: { email: true, personId: true },
     })
-    set.emails = unique(lower(rows.map((r) => r.email)))
+    set.emails = unique(lower(rows.flatMap((r) => (r.email ? [r.email] : []))))
     set.personIds = unique(rows.map((r) => r.personId))
     return set
   }

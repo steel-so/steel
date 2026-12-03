@@ -88,7 +88,8 @@ export interface CrmMailingListDTO {
 export interface CrmMailingListMemberDTO {
   id: string
   mailingListId: string
-  email: string
+  email: string | null
+  phone: string | null
   name: string | null
   personId: string | null
   createdAt: string

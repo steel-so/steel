@@ -48,7 +48,9 @@ export const CrmCampaignAudienceRepository = {
         )
         const emailVariants = [
           ...new Set(
-            unlinked.flatMap((m) => [m.email, m.email.trim().toLowerCase()]),
+            unlinked.flatMap((m) =>
+              m.email ? [m.email, m.email.trim().toLowerCase()] : [],
+            ),
           ),
         ]
         const [peopleByEmail, leadsByEmail] = emailVariants.length
@@ -99,21 +101,27 @@ export const CrmCampaignAudienceRepository = {
           if (linked) {
             candidates.push({
               personId: linked.id,
-              name: linked.name ?? member.name ?? member.email,
+              name: linked.name ?? member.name ?? member.email ?? '',
               email: member.email,
-              phone: linked.phones[0] ?? null,
+              phone: linked.phones[0] ?? member.phone,
             })
             continue
           }
-          const key = member.email.trim().toLowerCase()
-          const person = personByEmail.get(key)
-          const lead = leadByEmail.get(key)
+          const key = member.email?.trim().toLowerCase()
+          const person = key ? personByEmail.get(key) : undefined
+          const lead = key ? leadByEmail.get(key) : undefined
           candidates.push({
             personId: person?.id ?? lead?.convertedPersonId ?? null,
             leadId: lead?.id ?? null,
-            name: member.name ?? person?.name ?? lead?.name ?? member.email,
+            name:
+              member.name ??
+              person?.name ??
+              lead?.name ??
+              member.email ??
+              member.phone ??
+              '',
             email: member.email,
-            phone: person?.phones[0] ?? lead?.phones[0] ?? null,
+            phone: person?.phones[0] ?? lead?.phones[0] ?? member.phone,
           })
         }
       }

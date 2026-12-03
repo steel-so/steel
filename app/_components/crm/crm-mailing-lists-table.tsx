@@ -270,17 +270,28 @@ function CreateListPanel({
   )
 }
 
+/** Chave de unicidade de um contato na lista: e-mail ou, sem e-mail, telefone. */
+function memberKey(
+  email: string | null | undefined,
+  phone: string | null | undefined,
+): string | null {
+  if (email) return email.toLowerCase()
+  return phone ?? null
+}
+
 /** Dropdown com checkbox para adicionar membros a uma lista — só a partir de
  * leads existentes (nome, email, empresa, status, criado há), nunca por digitação livre. */
 function LeadPickerDropdown({
   workspaceId,
-  existingEmails,
+  existingKeys,
   onAdd,
   isAdding,
 }: {
   workspaceId: string
-  existingEmails: Set<string>
-  onAdd: (leads: { email: string; name?: string }[]) => Promise<unknown>
+  existingKeys: Set<string>
+  onAdd: (
+    leads: { email?: string; phone?: string; name?: string }[],
+  ) => Promise<unknown>
   isAdding: boolean
 }) {
   const { items: leads, isLoading } = useCrmResourceList<CrmLeadDTO>(
@@ -293,11 +304,11 @@ function LeadPickerDropdown({
 
   const eligible = useMemo(
     () =>
-      leads.filter(
-        (l) =>
-          l.emails.length > 0 && !existingEmails.has(l.emails[0].toLowerCase()),
-      ),
-    [leads, existingEmails],
+      leads.filter((l) => {
+        const key = memberKey(l.emails[0], l.phones[0])
+        return key !== null && !existingKeys.has(key)
+      }),
+    [leads, existingKeys],
   )
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -305,7 +316,8 @@ function LeadPickerDropdown({
     return eligible.filter(
       (l) =>
         l.name.toLowerCase().includes(q) ||
-        l.emails.some((e) => e.toLowerCase().includes(q)),
+        l.emails.some((e) => e.toLowerCase().includes(q)) ||
+        l.phones.some((phone) => phone.includes(q)),
     )
   }, [eligible, search])
 
@@ -320,7 +332,13 @@ function LeadPickerDropdown({
 
   async function handleAdd() {
     const chosen = eligible.filter((l) => selected.has(l.id))
-    await onAdd(chosen.map((l) => ({ email: l.emails[0], name: l.name })))
+    await onAdd(
+      chosen.map((l) =>
+        l.emails[0]
+          ? { email: l.emails[0], name: l.name }
+          : { phone: l.phones[0], name: l.name },
+      ),
+    )
     setSelected(new Set())
     setOpen(false)
   }
@@ -390,7 +408,7 @@ function LeadPickerDropdown({
                         {l.name}
                       </span>
                       <span className='truncate text-muted-foreground text-xs'>
-                        {l.emails[0]}
+                        {l.emails[0] ?? l.phones[0]}
                       </span>
                       <span className='truncate text-muted-foreground text-xs'>
                         {l.company ?? '—'}
@@ -546,7 +564,7 @@ function ListDetailPanel({
 
   const { isOptedOut } = useCrmEmailOptOuts(workspaceId)
   const optedOutCount = members.filter((m) =>
-    isOptedOut(m.email, m.personId),
+    isOptedOut(m.email ?? undefined, m.personId),
   ).length
   const addMember = useAddCrmMailingListMember(workspaceId, id)
   const removeMember = useRemoveCrmMailingListMember(workspaceId, id)
@@ -562,14 +580,25 @@ function ListDetailPanel({
   }
 
   const existingEmails = useMemo(
-    () => new Set(members.map((m) => m.email.toLowerCase())),
+    () =>
+      new Set(members.flatMap((m) => (m.email ? [m.email.toLowerCase()] : []))),
+    [members],
+  )
+  const existingKeys = useMemo(
+    () =>
+      new Set(
+        members.flatMap((m) => {
+          const key = memberKey(m.email, m.phone)
+          return key ? [key] : []
+        }),
+      ),
     [members],
   )
 
   /** Adds one by one and reports what worked, so a failure never hides the rest. */
   /** Adds the members one by one; returns the e-mails that could not be added. */
   async function addMembers(
-    toAdd: { email: string; name?: string }[],
+    toAdd: { email?: string; phone?: string; name?: string }[],
   ): Promise<string[]> {
     let added = 0
     const failed: string[] = []
@@ -579,7 +608,7 @@ function ListDetailPanel({
         await addMember.mutateAsync(member)
         added += 1
       } catch (err) {
-        failed.push(member.email)
+        failed.push(member.email ?? member.phone ?? '')
         firstError ??= err
       }
     }
@@ -627,7 +656,7 @@ function ListDetailPanel({
             >
               <LeadPickerDropdown
                 workspaceId={workspaceId}
-                existingEmails={existingEmails}
+                existingKeys={existingKeys}
                 isAdding={addMember.isPending}
                 onAdd={addMembers}
               />
@@ -662,7 +691,7 @@ function ListDetailPanel({
                         </div>
                       ) : null}
                       <div className='truncate text-muted-foreground text-xs'>
-                        {m.email}
+                        {m.email ?? m.phone}
                       </div>
                     </div>
                     <span
@@ -673,7 +702,7 @@ function ListDetailPanel({
                         ? 'Sem envios'
                         : `${m.campaignsSent} enviada${m.campaignsSent === 1 ? '' : 's'} · ${m.campaignsRead} lida${m.campaignsRead === 1 ? '' : 's'}`}
                     </span>
-                    {isOptedOut(m.email, m.personId) ? (
+                    {isOptedOut(m.email ?? undefined, m.personId) ? (
                       <span
                         className='shrink-0 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-600'
                         title='Descadastrado das campanhas (LGPD) — não receberá'
@@ -686,14 +715,14 @@ function ListDetailPanel({
                         <Button
                           variant='ghost'
                           size='icon-sm'
-                          aria-label={`Remover ${m.email} da lista`}
+                          aria-label={`Remover ${m.email ?? m.phone} da lista`}
                           className='shrink-0 text-muted-foreground hover:text-destructive'
                         >
                           <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
                         </Button>
                       }
                       title='Remover da lista e marcar como desqualificado?'
-                      description={`${m.email} sai desta lista e é marcado como desqualificado: leads abertos com este e-mail são fechados como perdidos (motivo "Desqualificado") e o contato deixa de receber campanhas de e-mail. O cadastro continua no CRM.`}
+                      description={`${m.email ?? m.phone} sai desta lista e é marcado como desqualificado: leads abertos com este e-mail são fechados como perdidos (motivo "Desqualificado") e o contato deixa de receber campanhas de e-mail. O cadastro continua no CRM.`}
                       confirmLabel='Remover e desqualificar'
                       onConfirm={() => handleRemoveMember(m.id)}
                     />

@@ -44,7 +44,7 @@ export const CrmEmailConditionRepository = {
         const lists = new Set(memberships.get(email) ?? [])
         for (const row of rows) {
           if (
-            row.email.trim().toLowerCase() === email ||
+            row.email?.trim().toLowerCase() === email ||
             (contact.personId && row.personId === contact.personId)
           ) {
             lists.add(row.mailingListId)

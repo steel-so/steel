@@ -115,6 +115,7 @@ export function toCrmMailingListMemberDTO(
     id: member.id,
     mailingListId: member.mailingListId,
     email: member.email,
+    phone: member.phone,
     name: member.name,
     personId: member.personId,
     createdAt: member.createdAt.toISOString(),

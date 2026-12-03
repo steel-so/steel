@@ -203,6 +203,7 @@ export const CrmMailingListService = {
     const result = await CrmMailingListMemberRepository.add({
       mailingListId: listId,
       email: dto.email,
+      phone: dto.phone,
       name: dto.name,
       personId: dto.personId,
     })
@@ -213,7 +214,7 @@ export const CrmMailingListService = {
       action: 'update',
       actorId,
       targetId: listId,
-      meta: { memberAdded: dto.email },
+      meta: { memberAdded: dto.email ?? dto.phone },
     })
 
     return ok(toCrmMailingListMemberDTO(result.value))
@@ -249,13 +250,15 @@ export const CrmMailingListService = {
 
     // Flag the address first: it keeps the contact out of every future
     // campaign, so a failure must not leave a half-removed member.
-    const optOut = await CrmEmailOptOutRepository.upsert({
-      workspaceId,
-      email: member.value.email,
-      personId: member.value.personId ?? contacts.value.personIds[0] ?? null,
-      source: 'DISQUALIFIED',
-    })
-    if (!optOut.ok) return optOut
+    if (member.value.email) {
+      const optOut = await CrmEmailOptOutRepository.upsert({
+        workspaceId,
+        email: member.value.email,
+        personId: member.value.personId ?? contacts.value.personIds[0] ?? null,
+        source: 'DISQUALIFIED',
+      })
+      if (!optOut.ok) return optOut
+    }
 
     // Close open leads through the regular service so stage side effects,
     // notifications, webhooks and audit run. A lead the actor cannot close

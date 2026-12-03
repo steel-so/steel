@@ -171,7 +171,8 @@ export const CrmMailingListMemberDTO = dto(
   z.object({
     id: z.string(),
     mailingListId: z.string(),
-    email: z.string().meta({ example: 'carlos@empresa.com.br' }),
+    email: z.string().nullable().meta({ example: 'carlos@empresa.com.br' }),
+    phone: z.string().nullable(),
     name: z.string().nullable(),
     personId: z.string().nullable(),
     createdAt: dateTime(),
