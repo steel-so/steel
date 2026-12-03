@@ -3,6 +3,10 @@ import {
   APOLLO_EMPLOYEE_RANGES,
   APOLLO_SENIORITIES,
 } from '@/src/lib/integrations/apollo'
+import {
+  APOLLO_KEYWORDS,
+  locationFromApollo,
+} from '@/src/lib/integrations/apollo-translate'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import type { CrmApolloImportStatusDTO } from '@/types/crm-apollo'
 
@@ -35,23 +39,9 @@ export const LOCATION_OPTIONS = [
   'Portugal',
 ] as const
 
-export const KEYWORD_OPTIONS = [
-  'telecom',
-  'ISP',
-  'SaaS',
-  'fibra óptica',
-  'provedor de internet',
-  'cloud',
-  'software',
-  'tecnologia',
-  'varejo',
-  'logística',
-  'saúde',
-  'educação',
-  'financeiro',
-  'indústria',
-  'agronegócio',
-] as const
+export const LOCATION_SUGGESTIONS = LOCATION_OPTIONS.map(locationFromApollo)
+
+export const KEYWORD_SUGGESTIONS = APOLLO_KEYWORDS.map(([pt]) => pt)
 
 export type ApolloContactMode = 'ALL' | 'EMAIL' | 'PHONE'
 
