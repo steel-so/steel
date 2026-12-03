@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Combobox,
   ComboboxChip,
@@ -14,7 +14,11 @@ import {
   useComboboxAnchor,
 } from '@/components/ui/combobox'
 
-/** Multi-select list filtered by typing; a typed value outside the list is offered too. */
+/**
+ * Multi-select list filtered by typing. Any typed text can be added as a custom
+ * value: pick "Adicionar …" (always the first option) or press Enter with no
+ * option highlighted.
+ */
 export function ApolloMultiSelect({
   id,
   value,
@@ -32,8 +36,26 @@ export function ApolloMultiSelect({
 }) {
   const anchor = useComboboxAnchor()
   const [draft, setDraft] = useState('')
+  const highlighted = useRef<string | undefined>(undefined)
   const typed = draft.trim()
-  const items = [...new Set([...value, ...options, ...(typed ? [typed] : [])])]
+  const known = new Set([...value, ...options].map((v) => v.toLowerCase()))
+  const isCustom = (item: string) =>
+    item === typed && !known.has(typed.toLowerCase())
+  const items = [
+    ...new Set([
+      ...(typed && !known.has(typed.toLowerCase()) ? [typed] : []),
+      ...value,
+      ...options,
+    ]),
+  ]
+
+  function addTyped() {
+    if (!typed) return
+    if (!known.has(typed.toLowerCase())) {
+      onChange([...value, typed].slice(0, max))
+    }
+    setDraft('')
+  }
 
   return (
     <Combobox
@@ -42,6 +64,9 @@ export function ApolloMultiSelect({
       value={value}
       inputValue={draft}
       onInputValueChange={setDraft}
+      onItemHighlighted={(item) => {
+        highlighted.current = item as string | undefined
+      }}
       onValueChange={(next) => {
         setDraft('')
         onChange((next as string[]).slice(0, max))
@@ -54,7 +79,20 @@ export function ApolloMultiSelect({
               {selected.map((item) => (
                 <ComboboxChip key={item}>{item}</ComboboxChip>
               ))}
-              <ComboboxChipsInput id={id} placeholder={placeholder} />
+              <ComboboxChipsInput
+                id={id}
+                placeholder={placeholder}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    typed &&
+                    highlighted.current === undefined
+                  ) {
+                    event.preventDefault()
+                    addTyped()
+                  }
+                }}
+              />
             </>
           )}
         </ComboboxValue>
@@ -64,7 +102,7 @@ export function ApolloMultiSelect({
         <ComboboxList>
           {(item: string) => (
             <ComboboxItem key={item} value={item}>
-              {item}
+              {isCustom(item) ? `Adicionar “${item}”` : item}
             </ComboboxItem>
           )}
         </ComboboxList>

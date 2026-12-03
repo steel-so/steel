@@ -140,7 +140,11 @@ export function ApolloFiltersForm({
             placeholder='Adicionar localização'
           />
         </Field>
-        <Field id='apollo-org-locations' label='Localização da empresa'>
+        <Field
+          id='apollo-org-locations'
+          label='Localização da empresa'
+          hint='Escolha da lista ou digite um local próprio e tecle Enter. Ex.: Santos, Brazil'
+        >
           <ApolloMultiSelect
             id='apollo-org-locations'
             options={LOCATION_OPTIONS}
@@ -161,7 +165,11 @@ export function ApolloFiltersForm({
             placeholder='Adicionar domínio'
           />
         </Field>
-        <Field id='apollo-keywords' label='Palavras-chave'>
+        <Field
+          id='apollo-keywords'
+          label='Palavras-chave'
+          hint='Escolha da lista ou digite um termo próprio e tecle Enter. Ex.: Health Care'
+        >
           <ApolloMultiSelect
             id='apollo-keywords'
             options={KEYWORD_OPTIONS}
@@ -170,7 +178,18 @@ export function ApolloFiltersForm({
                 ? value.keywords.split(',').map((item) => item.trim())
                 : []
             }
-            onChange={(next) => set('keywords', next.join(', ').slice(0, 200))}
+            onChange={(next) =>
+              set(
+                'keywords',
+                next
+                  .map((item) =>
+                    item.replace(/,/g, ' ').replace(/\s+/g, ' ').trim(),
+                  )
+                  .filter(Boolean)
+                  .join(', ')
+                  .slice(0, 200),
+              )
+            }
             placeholder='Ex.: telecom, ISP, SaaS'
           />
         </Field>
