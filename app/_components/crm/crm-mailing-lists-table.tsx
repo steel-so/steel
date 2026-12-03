@@ -40,6 +40,7 @@ import {
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import { parsePastedEmails } from '@/src/lib/crm-email-paste'
+import { formatRelative } from '@/src/lib/format-relative'
 import type {
   CrmMailingListDTO,
   CrmMailingListMemberDTO,
@@ -270,7 +271,7 @@ function CreateListPanel({
 }
 
 /** Dropdown com checkbox para adicionar membros a uma lista — só a partir de
- * leads existentes (nome, email, status), nunca por digitação livre. */
+ * leads existentes (nome, email, empresa, status, criado há), nunca por digitação livre. */
 function LeadPickerDropdown({
   workspaceId,
   existingEmails,
@@ -346,7 +347,10 @@ function LeadPickerDropdown({
           </Button>
         }
       />
-      <PopoverContent className='w-96 p-3' align='start'>
+      <PopoverContent
+        className='w-[min(46rem,calc(100vw-2rem))] p-3'
+        align='start'
+      >
         <div className='flex flex-col gap-2.5'>
           <div className='relative'>
             <SteelIcon
@@ -375,26 +379,32 @@ function LeadPickerDropdown({
               <ul className='divide-y divide-border'>
                 {filtered.map((l) => (
                   <li key={l.id}>
-                    <label className='flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-muted/40'>
+                    <label className='grid cursor-pointer grid-cols-[1rem_minmax(0,1.1fr)_minmax(0,1.4fr)_minmax(0,1fr)_auto_4.5rem] items-center gap-3 px-3 py-2 hover:bg-muted/40'>
                       <input
                         type='checkbox'
-                        className='size-4 shrink-0 accent-primary'
+                        className='size-4 accent-primary'
                         checked={selected.has(l.id)}
                         onChange={() => toggle(l.id)}
                       />
-                      <span className='w-28 shrink-0 truncate font-medium text-sm'>
+                      <span className='truncate font-medium text-sm'>
                         {l.name}
                       </span>
-                      <span className='min-w-0 flex-1 truncate text-muted-foreground text-xs'>
+                      <span className='truncate text-muted-foreground text-xs'>
                         {l.emails[0]}
+                      </span>
+                      <span className='truncate text-muted-foreground text-xs'>
+                        {l.company ?? '—'}
                       </span>
                       <span
                         className={cn(
-                          'shrink-0 rounded-full px-2 py-0.5 font-medium text-[10px]',
+                          'rounded-full px-2 py-0.5 font-medium text-[10px]',
                           STAGE_STYLES[l.stage],
                         )}
                       >
                         {STAGE_LABELS[l.stage]}
+                      </span>
+                      <span className='text-right text-muted-foreground text-xs'>
+                        {formatRelative(l.createdAt)}
                       </span>
                     </label>
                   </li>
