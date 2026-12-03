@@ -2094,6 +2094,7 @@ const LEAD_SOURCE_SUGGESTIONS = [
   'Evento',
   'Ligação',
   'E-mail',
+  'Apollo',
 ]
 
 function LeadCompanyField({

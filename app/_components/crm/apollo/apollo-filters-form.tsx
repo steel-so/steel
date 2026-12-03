@@ -4,39 +4,16 @@ import type { ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import {
-  keywordFromApollo,
-  keywordToApollo,
-  locationFromApollo,
-  locationToApollo,
-} from '@/src/lib/integrations/apollo-translate'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
   EMPLOYEE_RANGE_OPTIONS,
-  KEYWORD_SUGGESTIONS,
-  LOCATION_SUGGESTIONS,
+  KEYWORD_OPTIONS,
+  LOCATION_OPTIONS,
   SENIORITY_OPTIONS,
 } from './apollo-labels'
 import { ApolloMultiSelect } from './apollo-multi-select'
 import { ApolloTagInput } from './apollo-tag-input'
-
-const toApolloLocations = (labels: string[]) => [
-  ...new Set(labels.map(locationToApollo).filter(Boolean)),
-]
-
-/** One comma-separated string for Apollo: a term itself never holds a comma. */
-const toApolloKeywords = (labels: string[]) =>
-  [
-    ...new Set(
-      labels
-        .map((label) => label.replace(/,/g, ' ').replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-        .map(keywordToApollo),
-    ),
-  ]
-    .join(', ')
-    .slice(0, 200)
 
 function Field({
   id,
@@ -153,28 +130,26 @@ export function ApolloFiltersForm({
         <Field
           id='apollo-person-locations'
           label='Localização da pessoa'
-          hint='Escreva em português: o Steel envia à Apollo em inglês (Brasil → Brazil)'
+          hint='Em inglês, como a Apollo grava: "Brazil", "São Paulo, Brazil"'
         >
           <ApolloMultiSelect
             id='apollo-person-locations'
-            options={LOCATION_SUGGESTIONS}
-            value={value.personLocations.map(locationFromApollo)}
-            onChange={(next) => set('personLocations', toApolloLocations(next))}
+            options={LOCATION_OPTIONS}
+            value={value.personLocations}
+            onChange={(next) => set('personLocations', next)}
             placeholder='Adicionar localização'
           />
         </Field>
         <Field
           id='apollo-org-locations'
           label='Localização da empresa'
-          hint='Escolha da lista ou digite um local próprio e tecle Enter. Ex.: Santos, Brasil'
+          hint='Escolha da lista ou digite um local próprio e tecle Enter. Ex.: Santos, Brazil'
         >
           <ApolloMultiSelect
             id='apollo-org-locations'
-            options={LOCATION_SUGGESTIONS}
-            value={value.organizationLocations.map(locationFromApollo)}
-            onChange={(next) =>
-              set('organizationLocations', toApolloLocations(next))
-            }
+            options={LOCATION_OPTIONS}
+            value={value.organizationLocations}
+            onChange={(next) => set('organizationLocations', next)}
             placeholder='Adicionar localização'
           />
         </Field>
@@ -193,19 +168,28 @@ export function ApolloFiltersForm({
         <Field
           id='apollo-keywords'
           label='Palavras-chave'
-          hint='Escolha da lista ou digite um termo próprio e tecle Enter. Termos da lista vão em inglês à Apollo; os seus vão como digitados.'
+          hint='Escolha da lista ou digite um termo próprio e tecle Enter. Ex.: Health Care'
         >
           <ApolloMultiSelect
             id='apollo-keywords'
-            options={KEYWORD_SUGGESTIONS}
+            options={KEYWORD_OPTIONS}
             value={
               value.keywords
-                ? value.keywords
-                    .split(',')
-                    .map((item) => keywordFromApollo(item.trim()))
+                ? value.keywords.split(',').map((item) => item.trim())
                 : []
             }
-            onChange={(next) => set('keywords', toApolloKeywords(next))}
+            onChange={(next) =>
+              set(
+                'keywords',
+                next
+                  .map((item) =>
+                    item.replace(/,/g, ' ').replace(/\s+/g, ' ').trim(),
+                  )
+                  .filter(Boolean)
+                  .join(', ')
+                  .slice(0, 200),
+              )
+            }
             placeholder='Ex.: telecom, ISP, SaaS'
           />
         </Field>
