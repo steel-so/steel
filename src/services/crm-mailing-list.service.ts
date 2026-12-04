@@ -169,9 +169,9 @@ export const CrmMailingListService = {
 
     return ok(
       result.value.map((member) => {
-        const byEmail = stats.value.byEmail.get(
-          member.email.trim().toLowerCase(),
-        )
+        const byEmail = member.email
+          ? stats.value.byEmail.get(member.email.trim().toLowerCase())
+          : undefined
         const byPerson = member.personId
           ? stats.value.byPerson.get(member.personId)
           : undefined

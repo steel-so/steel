@@ -171,7 +171,7 @@ async function resolveOne(
         select: { email: true, personId: true },
       })
       set.personIds = unique(rows.map((r) => r.personId))
-      set.emails = unique(lower(rows.map((r) => r.email)))
+      set.emails = lower(unique(rows.map((r) => r.email)))
       return set
     }
     default:

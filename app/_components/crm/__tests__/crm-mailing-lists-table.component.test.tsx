@@ -46,12 +46,30 @@ const LIST = {
   description: 'Quem mais compra',
   memberCount: 1,
 }
-const MEMBERS = [{ id: 'm1', email: 'ana@acme.com', name: 'Ana' }]
+const MEMBERS = [{ id: 'm1', email: 'ana@acme.com', phone: null, name: 'Ana' }]
 const LEADS = [
-  { id: 'd1', name: 'Ana', emails: ['ANA@acme.com'], stage: 'RECEIVED' },
-  { id: 'd2', name: 'Bruno', emails: ['bruno@acme.com'], stage: 'QUALIFIED' },
-  { id: 'd3', name: 'Sem email', emails: [], stage: 'RECEIVED' },
-  { id: 'd4', name: 'Carla', emails: ['carla@acme.com'], stage: 'PROPOSAL' },
+  {
+    id: 'd1',
+    name: 'Ana',
+    emails: ['ANA@acme.com'],
+    phones: [],
+    stage: 'RECEIVED',
+  },
+  {
+    id: 'd2',
+    name: 'Bruno',
+    emails: ['bruno@acme.com'],
+    phones: [],
+    stage: 'QUALIFIED',
+  },
+  { id: 'd3', name: 'Sem email', emails: [], phones: [], stage: 'RECEIVED' },
+  {
+    id: 'd4',
+    name: 'Carla',
+    emails: ['carla@acme.com'],
+    phones: [],
+    stage: 'PROPOSAL',
+  },
 ]
 
 function setup(extra: Parameters<typeof mockFetch>[0] = []) {
