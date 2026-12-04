@@ -249,6 +249,26 @@ describe('audience snapshot', () => {
     expect(rows[0].emailState.status).toBe('PENDING')
   })
 
+  it('should keep phone-only contacts and dedupe them by number', () => {
+    const { rows, counts } = buildCampaignAudience(
+      [
+        { name: 'Valéria', phone: '5513991723582' },
+        { name: 'Valéria dup', phone: '(13) 99172-3582' },
+        { name: 'Sem contato' },
+      ],
+      none,
+      { whatsappEnabled: true },
+    )
+    expect(rows.map((r) => r.name)).toEqual(['Valéria'])
+    expect(rows[0]).toMatchObject({
+      email: null,
+      waId: '5513991723582',
+      emailState: { status: 'NONE', skipReason: 'missing' },
+      whatsappState: { status: 'PENDING', skipReason: null },
+    })
+    expect(counts.whatsapp).toEqual({ reachable: 1, optedOut: 0, missing: 0 })
+  })
+
   it('should leave WhatsApp off when disabled', () => {
     const { rows, counts } = buildCampaignAudience(
       [{ personId: 'p1', name: 'A', email: 'a@x.com', phone: '11999990001' }],

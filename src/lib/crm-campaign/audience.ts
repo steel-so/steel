@@ -49,10 +49,15 @@ function normalizeEmail(email: string | null | undefined): string | null {
   return value?.includes('@') ? value : null
 }
 
-function dedupeKey(candidate: CampaignCandidate, email: string | null) {
+function dedupeKey(
+  candidate: CampaignCandidate,
+  email: string | null,
+  waId: string | null,
+) {
   if (candidate.personId) return `p:${candidate.personId}`
   if (candidate.leadId) return `l:${candidate.leadId}`
   if (email) return `e:${email}`
+  if (waId) return `w:${waId}`
   return null
 }
 
@@ -71,14 +76,14 @@ export function buildCampaignAudience(
 
   for (const candidate of candidates) {
     const email = normalizeEmail(candidate.email)
-    const key = dedupeKey(candidate, email)
+    const waId = toCampaignWaId(candidate.phone)
+    const key = dedupeKey(candidate, email, waId)
     if (!key || seen.has(key)) continue
     // The same address under another person/lead is still one inbox.
     if (email && seenEmails.has(email)) continue
     seen.add(key)
     if (email) seenEmails.add(email)
 
-    const waId = toCampaignWaId(candidate.phone)
     const emailOptedOut =
       (email !== null && optOuts.emails.has(email)) ||
       (candidate.personId ? optOuts.personIds.has(candidate.personId) : false)
