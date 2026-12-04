@@ -66,7 +66,7 @@ export function ApolloSearchTab({
   )
   const [selectingAll, setSelectingAll] = useState(false)
   const search = useCrmApolloSearch(workspaceId)
-  const [revealPhones, setRevealPhones] = useState(false)
+  const [revealPhones, setRevealPhones] = useState(true)
   // People seen in results without an e-mail: they cost a credit and only
   // become leads when a phone is revealed, so they start unselected.
   const [noEmailIds, setNoEmailIds] = useState<Set<string>>(new Set())

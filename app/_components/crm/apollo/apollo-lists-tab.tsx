@@ -61,7 +61,7 @@ export function ApolloListsTab({
     page,
     PER_PAGE,
   )
-  const [revealPhones, setRevealPhones] = useState(false)
+  const [revealPhones, setRevealPhones] = useState(true)
   const createImport = useCreateCrmApolloImport(workspaceId)
 
   if (lists.isLoading) {
