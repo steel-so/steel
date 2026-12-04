@@ -38,7 +38,7 @@ describe('buildApolloSearchBody', () => {
           organizationLocations: ['São Paulo, Brazil'],
           organizationDomains: ['acme.com'],
           employeeRanges: ['11,50'],
-          keywords: '  telecom ',
+          keywords: '  telecom , ISP ,, ',
           emailStatuses: ['verified'],
         },
         3,
@@ -55,7 +55,7 @@ describe('buildApolloSearchBody', () => {
       q_organization_domains_list: ['acme.com'],
       organization_num_employees_ranges: ['11,50'],
       contact_email_status: ['verified'],
-      q_keywords: 'telecom',
+      q_organization_keyword_tags: ['telecom', 'ISP'],
     })
   })
 })

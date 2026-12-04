@@ -167,7 +167,7 @@ export function ApolloFiltersForm({
         </Field>
         <Field
           id='apollo-keywords'
-          label='Palavras-chave'
+          label='Palavras-chave da empresa'
           hint='Escolha da lista ou digite um termo próprio e tecle Enter. Ex.: Health Care'
         >
           <ApolloMultiSelect

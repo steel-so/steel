@@ -81,8 +81,11 @@ export function buildApolloSearchBody(
   if (filters.personTitles.length > 0) {
     body.include_similar_titles = filters.includeSimilarTitles
   }
-  const keywords = filters.keywords.trim()
-  if (keywords) body.q_keywords = keywords
+  const keywordTags = filters.keywords
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean)
+  if (keywordTags.length > 0) body.q_organization_keyword_tags = keywordTags
   return body
 }
 
