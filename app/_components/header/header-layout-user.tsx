@@ -29,11 +29,7 @@ export function UserHeader({
       className='flex w-full min-h-11 items-center gap-1 px-1.5 pt-[env(safe-area-inset-top)] md:px-3.5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,28rem)_minmax(0,1fr)] lg:gap-3'
     >
       <div className='flex min-w-0 flex-1 items-center gap-0.5 lg:justify-self-start'>
-        <MobileNavDrawer
-          slug={slug}
-          wikiEnabled={wikiEnabled}
-          whiteboardEnabled={whiteboardEnabled}
-        />
+        <MobileNavDrawer slug={slug} />
         <div data-tour='app-workspace' className='min-w-0'>
           <WorkSpaceDropdown currentSlug={slug} />
         </div>

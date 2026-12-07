@@ -1,11 +1,9 @@
 import {
   AiMagicIcon,
-  BookOpen01Icon,
   Settings02Icon,
   Ticket01Icon,
   UserGroupIcon,
   WhatsappBusinessIcon,
-  WhiteboardIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { SteelIcon } from '@/components/icon/icon'
 
@@ -25,13 +23,7 @@ export type GlobalNavItem = {
  * The workspace-wide destinations, shared by the desktop rail and the mobile
  * drawer so both always list the same modules in the same order.
  */
-export function globalNavItems(
-  slug: string,
-  {
-    wikiEnabled = false,
-    whiteboardEnabled = false,
-  }: { wikiEnabled?: boolean; whiteboardEnabled?: boolean } = {},
-): GlobalNavItem[] {
+export function globalNavItems(slug: string): GlobalNavItem[] {
   const base = `/${slug}`
   return [
     {
@@ -52,35 +44,11 @@ export function globalNavItems(
       icon: WhatsappBusinessIcon,
       shortcut: 'nav.zap',
     },
-    // Only once an OWNER/ADMIN turns it on in Ajustes > Wiki.
-    ...(wikiEnabled
-      ? [
-          {
-            href: `${base}/wiki`,
-            label: 'Wiki',
-            icon: BookOpen01Icon,
-            separated: true,
-            shortcut: 'nav.wiki',
-          },
-        ]
-      : []),
-    // Right below the Wiki; on by default, off in Ajustes > Quadro-branco.
-    ...(whiteboardEnabled
-      ? [
-          {
-            href: `${base}/whiteboard`,
-            label: 'Quadro-branco',
-            icon: WhiteboardIcon,
-            separated: !wikiEnabled,
-            shortcut: 'nav.whiteboard',
-          },
-        ]
-      : []),
     {
       href: `${base}/ai`,
       label: 'Steel AI',
       icon: AiMagicIcon,
-      separated: !wikiEnabled && !whiteboardEnabled,
+      separated: true,
       shortcut: 'nav.ai',
     },
     {
