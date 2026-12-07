@@ -32,7 +32,7 @@ export function SteelAiTopBar({
           icon={AiMagicIcon}
           strokeWidth={2}
           className={cn(
-            'size-4 shrink-0 text-primary',
+            'size-4 shrink-0 text-muted-foreground',
             title && 'hidden sm:block',
           )}
         />
