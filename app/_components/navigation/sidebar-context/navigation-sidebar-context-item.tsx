@@ -12,15 +12,20 @@ type IconType = Parameters<typeof SteelIcon>[0]['icon']
 export function NavItem({
   href,
   icon,
+  activePaths,
   className,
   children,
   ...props
 }: ComponentProps<typeof Button> & {
   href: string
   icon: IconType
+  /** Extra path prefixes that keep this item active (a section's sub-tabs). */
+  activePaths?: string[]
 }) {
   const pathname = usePathname()
-  const isActive = pathname === href
+  const isActive =
+    pathname === href ||
+    (activePaths?.some((path) => pathname.startsWith(path)) ?? false)
 
   return (
     <Link href={href} className='block'>

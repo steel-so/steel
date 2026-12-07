@@ -6,8 +6,6 @@ import {
 } from '@/src/__tests__/helpers/e2e'
 import { BASE_URL } from '@/src/__tests__/setup.e2e'
 
-// Regression: "Registro de e-mails" and "Chaves de API" existed as pages but had
-// no entry in the CRM sidebar, so nobody could reach them without the URL.
 async function renderPage(slug: string, cookie: string, path = 'leads') {
   const res = await fetch(`${BASE_URL}/${slug}/crm/${path}`, {
     headers: { ...defaultHeaders, Cookie: cookie },
@@ -17,26 +15,40 @@ async function renderPage(slug: string, cookie: string, path = 'leads') {
 }
 
 describe('CRM sidebar entries', () => {
-  it('should link e-mail sync and API keys for an owner', async () => {
+  it('should list the top-level entries and the Marketing and Vendas groups', async () => {
     const { user, workspace } = await authenticatedOwner()
+    const base = `/${workspace.slug}/crm`
 
     const { status, html } = await renderPage(workspace.slug, user.cookie)
 
     expect(status).toBe(200)
-    expect(html).toContain(`href="/${workspace.slug}/crm/email-sync"`)
-    expect(html).toContain(`href="/${workspace.slug}/crm/integration-keys"`)
-    expect(html).toContain('Registro e histórico de e-mails')
-    expect(html).toContain('Chaves de API')
+    for (const href of [
+      base,
+      `${base}/tasks`,
+      `${base}/notes`,
+      `${base}/dashboards`,
+      `${base}/reports`,
+      `${base}/social`,
+      `${base}/campaigns`,
+      `${base}/sites`,
+      `${base}/leads`,
+      `${base}/opportunities`,
+      `${base}/documents`,
+      `${base}/settings`,
+    ]) {
+      expect(html).toContain(`href="${href}"`)
+    }
+    for (const label of ['Marketing', 'Vendas', 'Seu trabalho']) {
+      expect(html).toContain(label)
+    }
   })
 
-  it('should hide API keys from a plain member, keeping e-mail sync', async () => {
-    const { workspace } = await authenticatedOwner()
-    const member = await addMember(workspace.id, 'MEMBER')
+  it('should no longer link the retired entries from the sidebar', async () => {
+    const { user, workspace } = await authenticatedOwner()
 
-    const { status, html } = await renderPage(workspace.slug, member.cookie)
+    const { html } = await renderPage(workspace.slug, user.cookie)
 
-    expect(status).toBe(200)
-    expect(html).toContain(`href="/${workspace.slug}/crm/email-sync"`)
+    expect(html).not.toContain(`href="/${workspace.slug}/crm/email-sync"`)
     expect(html).not.toContain(`href="/${workspace.slug}/crm/integration-keys"`)
   })
 
