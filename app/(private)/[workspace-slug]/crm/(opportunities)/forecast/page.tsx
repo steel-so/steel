@@ -1,13 +1,6 @@
-import { ChartLineData01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { CrmForecastBoard } from '@/app/_components/crm/crm-forecast-board'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
@@ -34,17 +27,6 @@ export default async function CrmForecastPage({
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Previsão'>
-            <SteelIcon
-              icon={ChartLineData01Icon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-      </HeaderInternalNavigation>
       <div className='h-full min-h-0 flex-1 overflow-y-scroll p-6'>
         <CrmForecastBoard workspaceId={membership.value.workspaceId} />
       </div>

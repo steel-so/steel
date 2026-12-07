@@ -145,7 +145,7 @@ export default async function CrmLayout({
                 Relacionamento
               </NavItem>
               <NavItem
-                href={`${base}/opportunities`}
+                href={`${base}/opportunities/overview`}
                 icon={FunnelIcon}
                 activePaths={[
                   `${base}/opportunities`,
