@@ -95,14 +95,16 @@ const INSTAGRAM_POST_TYPE_LABELS: Record<CrmInstagramPostType, string> = {
 
 /* -------------------------------- Composer -------------------------------- */
 
-function Composer({
+export function Composer({
   workspaceId,
   connected,
   onCreated,
+  bare = false,
 }: {
   workspaceId: string
   connected: Set<CrmPublishablePlatform>
   onCreated: () => void
+  bare?: boolean
 }) {
   const createPost = useCreateCrmScheduledPost(workspaceId)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -225,8 +227,9 @@ function Composer({
     }
   }
 
+  const Wrapper = bare ? 'div' : Card
   return (
-    <Card className='p-4 sm:p-6'>
+    <Wrapper className={bare ? undefined : 'p-4 sm:p-6'}>
       <form onSubmit={handleSubmit} className='flex flex-col gap-5'>
         <div data-tour='crm-social-platforms' className='space-y-2'>
           <span className='font-medium text-sm'>Plataformas</span>
@@ -492,13 +495,13 @@ function Composer({
           </Button>
         </div>
       </form>
-    </Card>
+    </Wrapper>
   )
 }
 
 /* ---------------------------------- List ---------------------------------- */
 
-function RescheduleButton({
+export function RescheduleButton({
   workspaceId,
   postId,
 }: {
@@ -699,6 +702,21 @@ function PostCard({
   )
 }
 
+export function connectedPublishablePlatforms(
+  connections: { status: string; platform: string }[] | undefined,
+) {
+  const set = new Set<CrmPublishablePlatform>()
+  for (const c of connections ?? []) {
+    if (
+      c.status === 'CONNECTED' &&
+      (CRM_PUBLISHABLE_PLATFORMS as readonly string[]).includes(c.platform)
+    ) {
+      set.add(c.platform as CrmPublishablePlatform)
+    }
+  }
+  return set
+}
+
 /* --------------------------------- Studio --------------------------------- */
 
 export function CrmSocialScheduleStudio({
@@ -712,18 +730,10 @@ export function CrmSocialScheduleStudio({
   const publishPost = usePublishCrmScheduledPost(workspaceId)
   const cancelPost = useCancelCrmScheduledPost(workspaceId)
 
-  const connected = useMemo(() => {
-    const set = new Set<CrmPublishablePlatform>()
-    for (const c of connections ?? []) {
-      if (
-        c.status === 'CONNECTED' &&
-        (CRM_PUBLISHABLE_PLATFORMS as readonly string[]).includes(c.platform)
-      ) {
-        set.add(c.platform as CrmPublishablePlatform)
-      }
-    }
-    return set
-  }, [connections])
+  const connected = useMemo(
+    () => connectedPublishablePlatforms(connections),
+    [connections],
+  )
 
   async function handleDelete(postId: string) {
     try {

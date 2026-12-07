@@ -5,10 +5,10 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { CrmCompetitorsTable } from '@/app/_components/crm/crm-competitors-table'
-import { CrmHookVaultTable } from '@/app/_components/crm/crm-hook-vault-table'
-import { CrmSocialScheduleStudio } from '@/app/_components/crm/crm-social-schedule-studio'
 import { CrmSidePanel } from '@/app/_components/crm/section/crm-side-panel'
+import { CrmCompetitorsPanel } from '@/app/_components/crm/social/crm-competitors-panel'
+import { CrmHookVaultPanel } from '@/app/_components/crm/social/crm-hook-vault-panel'
+import { CrmSchedulePanel } from '@/app/_components/crm/social/crm-schedule-panel'
 import { CrmSocialOverview } from '@/app/_components/crm/social/crm-social-overview'
 import { FeatureGate, FeatureUnavailable } from '@/app/_components/feature-gate'
 import { getAuthSession } from '@/src/lib/auth-session'
@@ -39,14 +39,13 @@ export default async function CrmSocialPage({
   return (
     <CrmSidePanel
       storageKey={`steel:crm-social-panel:${workspaceId}`}
-      wideTabs={['schedule', 'competitors', 'hooks']}
       tabs={[
         {
           id: 'competitors',
           label: 'Concorrentes',
           icon: BinocularsIcon,
           content: (
-            <CrmCompetitorsTable workspaceId={workspaceId} slug={slug} />
+            <CrmCompetitorsPanel workspaceId={workspaceId} slug={slug} />
           ),
         },
         {
@@ -61,7 +60,7 @@ export default async function CrmSocialPage({
                 <FeatureUnavailable title='Publicação em redes sociais' />
               }
             >
-              <CrmSocialScheduleStudio workspaceId={workspaceId} />
+              <CrmSchedulePanel workspaceId={workspaceId} />
             </FeatureGate>
           ),
         },
@@ -69,7 +68,7 @@ export default async function CrmSocialPage({
           id: 'hooks',
           label: 'Hook Vault',
           icon: BulbIcon,
-          content: <CrmHookVaultTable workspaceId={workspaceId} slug={slug} />,
+          content: <CrmHookVaultPanel workspaceId={workspaceId} />,
         },
       ]}
     >

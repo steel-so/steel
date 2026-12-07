@@ -1,6 +1,6 @@
 'use client'
 
-import { Search01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { Add01Icon, Search01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -42,9 +42,11 @@ function formatFollowers(count: number): string {
 export function CrmCompetitorQuickAdd({
   workspaceId,
   onAdded,
+  compact = false,
 }: {
   workspaceId: string
   onAdded: () => void
+  compact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [platform, setPlatform] = useState<SyncablePlatform>('INSTAGRAM')
@@ -133,13 +135,27 @@ export function CrmCompetitorQuickAdd({
     >
       <PopoverTrigger
         render={
-          <Button variant='outline' size='sm'>
-            <SteelIcon icon={Search01Icon} size={14} />
-            Buscar e adicionar
-          </Button>
+          compact ? (
+            <Button
+              variant='outline'
+              size='icon-sm'
+              aria-label='Adicionar concorrente'
+              title='Adicionar concorrente'
+            >
+              <SteelIcon icon={Add01Icon} strokeWidth={2} />
+            </Button>
+          ) : (
+            <Button variant='outline' size='sm'>
+              <SteelIcon icon={Search01Icon} size={14} />
+              Buscar e adicionar
+            </Button>
+          )
         }
       />
-      <PopoverContent className='w-80 space-y-3' align='start'>
+      <PopoverContent
+        className='w-80 space-y-3'
+        align={compact ? 'end' : 'start'}
+      >
         <div className='flex gap-2'>
           <Select
             value={platform}
