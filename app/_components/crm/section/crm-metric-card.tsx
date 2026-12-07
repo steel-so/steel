@@ -1,0 +1,65 @@
+import { SteelIcon } from '@/components/icon/icon'
+import { cn } from '@/lib/utils'
+
+type IconType = Parameters<typeof SteelIcon>[0]['icon']
+
+const numberFormat = new Intl.NumberFormat('pt-BR')
+
+export function formatMetric(value: number): string {
+  return numberFormat.format(value)
+}
+
+/**
+ * KPI tile: label with an icon chip, big tabular value, optional hint line.
+ * `trend` colours the hint (positive = green, negative = red).
+ */
+export function CrmMetricCard({
+  icon,
+  label,
+  value,
+  hint,
+  trend,
+  className,
+}: {
+  icon: IconType
+  label: string
+  value: string | number
+  hint?: string
+  trend?: 'up' | 'down'
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs',
+        className,
+      )}
+    >
+      <div className='flex items-center justify-between gap-2'>
+        <span className='truncate font-medium text-muted-foreground text-xs'>
+          {label}
+        </span>
+        <span className='flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
+          <SteelIcon icon={icon} size={15} strokeWidth={2} />
+        </span>
+      </div>
+      <div className='space-y-0.5'>
+        <p className='font-heading font-semibold text-2xl tabular-nums tracking-tight'>
+          {typeof value === 'number' ? formatMetric(value) : value}
+        </p>
+        {hint ? (
+          <p
+            className={cn(
+              'text-xs',
+              trend === 'up' && 'text-emerald-600 dark:text-emerald-400',
+              trend === 'down' && 'text-red-600 dark:text-red-400',
+              !trend && 'text-muted-foreground',
+            )}
+          >
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
