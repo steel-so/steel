@@ -48,6 +48,7 @@ import { crmSiteSeoRoutes } from './crm/site-seo'
 import { crmSiteStudioRoutes } from './crm/site-studio'
 import { crmSitesRoutes } from './crm/sites'
 import { crmSocialRoutes } from './crm/social'
+import { crmStickyNoteRoutes } from './crm/sticky-notes'
 import { crmWorkflowsRoutes } from './crm/workflows'
 
 /**
@@ -93,6 +94,7 @@ const routes: RouteConfig[] = [
   ...crmSiteSeoRoutes,
   ...crmSiteExperimentRoutes,
   ...crmSocialRoutes,
+  ...crmStickyNoteRoutes,
   ...crmGoogleRoutes,
   ...crmWorkflowsRoutes,
   ...crmNewsletterRoutes,

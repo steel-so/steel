@@ -290,16 +290,13 @@ describe('<WhatsAppCostsTab />', () => {
     renderWithQuery(<WhatsAppCostsTab workspaceId='ws_1' />)
     await screen.findByText('Custo no período')
 
+    const costCalls = () =>
+      spy.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => /costs\?from=.*&to=/.test(url))
+    const before = costCalls().length
     fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 dias' }))
-    await waitFor(() =>
-      expect(
-        spy.mock.calls.some(([url]) => /costs\?from=.*&to=/.test(String(url))),
-      ).toBe(true),
-    )
-    const calls = spy.mock.calls.map(([url]) => String(url))
-    expect(
-      calls.filter((url) => url.includes('/costs?')).length,
-    ).toBeGreaterThan(1)
+    await waitFor(() => expect(costCalls().length).toBeGreaterThan(before))
   })
 
   it('links the CSV export with the same filters', async () => {

@@ -178,6 +178,11 @@ export const TAG_GROUPS = [
           'Biblioteca de banners e criativos de mídia display: formatos, modelos, texto com IA e imagem de apoio para exportação no navegador.',
       },
       {
+        name: 'CRM · Notas adesivas',
+        description:
+          'Notas adesivas compartilhadas por todo o workspace do CRM.',
+      },
+      {
         name: 'CRM · IA',
         description:
           'Hook Vault, análise de concorrentes e o mini chat de IA dos campos de texto.',
