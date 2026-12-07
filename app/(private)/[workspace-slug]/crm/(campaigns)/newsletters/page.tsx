@@ -1,13 +1,6 @@
-import { NewsIcon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { CrmNewslettersList } from '@/app/_components/crm/newsletters/crm-newsletters-list'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
@@ -34,17 +27,6 @@ export default async function CrmNewslettersPage({
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Newsletters'>
-            <SteelIcon
-              icon={NewsIcon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-      </HeaderInternalNavigation>
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <CrmNewslettersList
           workspaceId={membership.value.workspaceId}

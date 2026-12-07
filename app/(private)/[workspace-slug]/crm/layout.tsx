@@ -98,7 +98,7 @@ export default async function CrmLayout({
                 Redes Sociais
               </NavItem>
               <NavItem
-                href={`${base}/campaigns`}
+                href={`${base}/campaigns/overview`}
                 icon={MailSend01Icon}
                 activePaths={[
                   `${base}/campaigns`,

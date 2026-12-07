@@ -29,7 +29,7 @@ describe('CRM sidebar entries', () => {
       `${base}/dashboards`,
       `${base}/reports`,
       `${base}/social`,
-      `${base}/campaigns`,
+      `${base}/campaigns/overview`,
       `${base}/site`,
       `${base}/leads`,
       `${base}/opportunities`,
