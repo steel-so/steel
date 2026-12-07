@@ -184,7 +184,6 @@ describe('<WebPhoneProvider />', () => {
     expect(h.instances).toHaveLength(1)
     expect(h.instances[0].credentials).toEqual(credentials)
     expect(h.instances[0].start).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Telefone web')).toBeTruthy()
   })
 
   it('mirrors the calls of the client and forwards the actions', async () => {
@@ -372,7 +371,6 @@ describe('<WebPhoneProvider />', () => {
       mountProvider()
 
       expect(state()).toBe('enabled|other-tab|-|-')
-      expect(screen.getByText('Aberto em outra aba')).toBeTruthy()
       expect(h.apiFetch).not.toHaveBeenCalled()
     })
 

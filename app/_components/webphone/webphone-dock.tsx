@@ -12,17 +12,9 @@ import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { WebPhoneCall } from '@/src/lib/webphone/client'
-import { useWebPhone, type WebPhoneUiStatus } from './webphone-context'
+import { useWebPhone } from './webphone-context'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
-
-const STATUS_PILL: Record<WebPhoneUiStatus, { dot: string; label: string }> = {
-  online: { dot: 'bg-emerald-500', label: 'Telefone web' },
-  connecting: { dot: 'bg-amber-500 animate-pulse', label: 'Conectando…' },
-  offline: { dot: 'bg-muted-foreground', label: 'Telefone web desligado' },
-  error: { dot: 'bg-destructive', label: 'Telefone web sem conexão' },
-  'other-tab': { dot: 'bg-muted-foreground', label: 'Aberto em outra aba' },
-}
 
 function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds))
@@ -93,7 +85,7 @@ function callSubtitle(call: WebPhoneCall, now: number): string {
   }
 }
 
-/** Floating phone: connection pill, incoming-call prompt and in-call controls. */
+/** Floating phone: incoming-call prompt and in-call controls. */
 export function WebPhoneDock() {
   const phone = useWebPhone()
   const { call } = phone
@@ -116,24 +108,7 @@ export function WebPhoneDock() {
     setKeypad(false)
   }, [call])
 
-  if (!call) {
-    const pill = STATUS_PILL[phone.status]
-    const canRetry = phone.status === 'error'
-    return (
-      <div className='fixed right-3 bottom-3 z-40 print:hidden'>
-        <button
-          type='button'
-          disabled={!canRetry}
-          onClick={phone.reconnect}
-          title={phone.error ?? pill.label}
-          className='flex items-center gap-2 rounded-full border bg-background/95 px-3 py-1.5 text-xs shadow-sm backdrop-blur disabled:cursor-default'
-        >
-          <span className={cn('size-2 rounded-full', pill.dot)} />
-          {canRetry ? 'Telefone web sem conexão · Reconectar' : pill.label}
-        </button>
-      </div>
-    )
-  }
+  if (!call) return null
 
   const live = call.state !== 'ended'
   return (

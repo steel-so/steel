@@ -74,35 +74,9 @@ describe('<WebPhoneDock />', () => {
     vi.unstubAllGlobals()
   })
 
-  describe('connection pill', () => {
-    it.each([
-      ['online', 'Telefone web'],
-      ['connecting', 'Conectando…'],
-      ['offline', 'Telefone web desligado'],
-      ['other-tab', 'Aberto em outra aba'],
-    ] as const)('shows %s', (status, label) => {
-      renderDock(api({ status }))
-      expect(screen.getByText(label)).toBeTruthy()
-    })
-
-    it('offers to reconnect after a failure', () => {
-      const phone = api({ status: 'error', error: 'Conexão perdida' })
-      renderDock(phone)
-
-      const pill = screen.getByRole('button', {
-        name: /Telefone web sem conexão · Reconectar/,
-      })
-      fireEvent.click(pill)
-
-      expect(phone.reconnect).toHaveBeenCalledTimes(1)
-      expect(pill.getAttribute('title')).toBe('Conexão perdida')
-    })
-
-    it('is not clickable while healthy', () => {
-      renderDock(api())
-      const pill = screen.getByRole('button') as HTMLButtonElement
-      expect(pill.disabled).toBe(true)
-    })
+  it('renders nothing while there is no call', () => {
+    const { container } = renderDock(api({ status: 'online' }))
+    expect(container.textContent).toBe('')
   })
 
   describe('incoming call', () => {
