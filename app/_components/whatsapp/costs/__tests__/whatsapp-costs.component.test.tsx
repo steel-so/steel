@@ -295,7 +295,7 @@ describe('<WhatsAppCostsTab />', () => {
         .map(([url]) => String(url))
         .filter((url) => /costs\?from=.*&to=/.test(url))
     const before = costCalls().length
-    fireEvent.click(screen.getByRole('button', { name: 'Últimos 7 dias' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mês passado' }))
     await waitFor(() => expect(costCalls().length).toBeGreaterThan(before))
   })
 
