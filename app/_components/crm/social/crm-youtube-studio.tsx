@@ -2,17 +2,21 @@
 
 import {
   Album02Icon,
+  Analytics01Icon,
   Comment01Icon,
   EyeIcon,
   FavouriteIcon,
+  PencilEdit02Icon,
   Share08Icon,
   Time01Icon,
   UserMultipleIcon,
   Video01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { ResponsiveLine } from '@nivo/line'
 import type { ChangeEvent, SyntheticEvent } from 'react'
 import { useState } from 'react'
+import { CrmAreaChart } from '@/app/_components/crm/section/crm-area-chart'
+import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
+import { CrmSidePanel } from '@/app/_components/crm/section/crm-side-panel'
 import { SteelIcon } from '@/components/icon/icon'
 import { AiInput, AiTextarea } from '@/components/ui/ai-text-field'
 import {
@@ -40,7 +44,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/lib/notify'
 import {
   type CrmSocialApiError,
@@ -56,11 +60,10 @@ import type {
   CrmSocialYoutubeVideoDTO,
 } from '@/src/schemas/crm-social-youtube.schema'
 import {
-  CHART_THEME,
   formatAxisLabel,
   getFortnightKey,
   getMonthKey,
-  toNivoSeries,
+  toAreaRows,
 } from './chart-utils'
 
 const nf = new Intl.NumberFormat('pt-BR')
@@ -85,28 +88,6 @@ function isReconnectError(error: unknown): error is CrmSocialApiError {
     typeof error === 'object' &&
     'code' in error &&
     RECONNECT_CODES.has(String((error as { code?: string }).code))
-  )
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-}: {
-  icon: typeof EyeIcon
-  label: string
-  value: number
-}) {
-  return (
-    <Card size='sm' className='gap-1 px-4 py-3'>
-      <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-        <SteelIcon icon={icon} className='size-3.5' />
-        {label}
-      </div>
-      <span className='font-heading font-semibold text-2xl tabular-nums tracking-tight'>
-        {nf.format(value)}
-      </span>
-    </Card>
   )
 }
 
@@ -607,7 +588,7 @@ export function CrmYoutubeStudio({ workspaceId }: { workspaceId: string }) {
 
   if (overviewQuery.isLoading && !overview) {
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6'>
+      <div className='mx-auto h-full w-full max-w-4xl space-y-6 overflow-y-auto p-6'>
         <Skeleton className='h-20 w-full' />
         <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
           <Skeleton className='h-20' />
@@ -621,7 +602,7 @@ export function CrmYoutubeStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview && isReconnectError(overviewQuery.error)) {
     return (
-      <div className='px-4 py-6 sm:px-6'>
+      <div className='h-full overflow-y-auto p-6'>
         <ReconnectNotice
           workspaceId={workspaceId}
           error={overviewQuery.error}
@@ -632,7 +613,7 @@ export function CrmYoutubeStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview) {
     return (
-      <div className='px-4 py-6 text-center text-muted-foreground text-sm sm:px-6'>
+      <div className='h-full overflow-y-auto p-6 text-center text-muted-foreground text-sm'>
         {overviewQuery.error?.message ?? 'Não foi possível carregar o canal.'}
         <div className='mt-3'>
           <Button
@@ -651,239 +632,233 @@ export function CrmYoutubeStudio({ workspaceId }: { workspaceId: string }) {
     !insights && isReconnectError(insightsQuery.error)
 
   return (
-    <div className='mx-auto w-full max-w-5xl px-4 py-6 sm:px-6'>
-      <header className='mb-6 flex items-center gap-4'>
-        {overview.thumbnailUrl ? (
-          <img
-            src={overview.thumbnailUrl}
-            alt={overview.title}
-            className='size-16 rounded-full border border-border/70'
-          />
-        ) : (
-          <div className='flex size-16 items-center justify-center rounded-full bg-red-600/10 text-red-600'>
-            <SteelIcon icon={Video01Icon} className='size-7' />
-          </div>
-        )}
-        <div className='min-w-0'>
-          <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
-            {overview.title}
-          </h2>
-          {overview.customUrl ? (
-            <p className='truncate text-muted-foreground text-sm'>
-              {overview.customUrl}
-            </p>
-          ) : null}
-        </div>
-      </header>
-
-      <Tabs defaultValue='overview'>
-        <div className='mb-6 border-border/60 border-b'>
-          <TabsList variant='line' className='w-full justify-start'>
-            <TabsTrigger value='overview'>Visão Geral</TabsTrigger>
-            <TabsTrigger value='post'>Post</TabsTrigger>
-            <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value='overview' className='space-y-4'>
-          <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-            <StatCard
-              icon={UserMultipleIcon}
-              label='Inscritos'
-              value={overview.subscriberCount}
-            />
-            <StatCard
-              icon={EyeIcon}
-              label='Visualizações'
-              value={overview.viewCount}
-            />
-            <StatCard
-              icon={Album02Icon}
-              label='Vídeos'
-              value={overview.videoCount}
-            />
-          </div>
-
-          {videos && videos.videos.length > 0 ? (
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-              {videos.videos.map((video) => {
-                const date = video.publishedAt
-                  ? new Date(video.publishedAt).toLocaleDateString('pt-BR', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                  : null
-                return (
-                  <button
-                    key={video.videoId}
-                    type='button'
-                    onClick={() => setSelectedVideo(video)}
-                    className='block w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                  >
-                    <Card className='group overflow-hidden p-0'>
-                      <div className='relative aspect-video w-full bg-muted'>
-                        {video.thumbnailUrl ? (
-                          <img
-                            src={video.thumbnailUrl}
-                            alt={video.title}
-                            className='size-full object-cover transition-transform group-hover:scale-[1.03]'
-                          />
-                        ) : (
-                          <div className='flex size-full items-center justify-center text-muted-foreground/30'>
-                            <SteelIcon icon={Video01Icon} className='size-10' />
-                          </div>
-                        )}
-                      </div>
-                      <div className='space-y-0.5 p-3'>
-                        <p className='line-clamp-2 font-medium text-sm leading-snug'>
-                          {video.title}
-                        </p>
-                        {date && (
-                          <p className='text-muted-foreground text-xs'>
-                            {date}
-                          </p>
-                        )}
-                      </div>
-                    </Card>
-                  </button>
-                )
-              })}
-            </div>
-          ) : videos && videos.videos.length === 0 ? (
-            <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
-              <SteelIcon
-                icon={Video01Icon}
-                className='mx-auto mb-2 size-6 opacity-60'
-              />
-              Nenhum vídeo recente.
-            </Card>
-          ) : null}
-        </TabsContent>
-
-        <TabsContent value='post'>
-          <div className='grid gap-6 lg:grid-cols-2'>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base tracking-tight'>
-                Publicar vídeo
-              </h3>
-              <UploadForm
-                workspaceId={workspaceId}
-                onPublished={() => setUploadPreview(null)}
-                title={title}
-                onTitleChange={setTitle}
-                privacyStatus={privacyStatus}
-                onPrivacyStatusChange={setPrivacyStatus}
-                onPreview={setUploadPreview}
-              />
-            </div>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
-                Pré-visualização
-              </h3>
-              <YoutubeVideoPreview
-                channelTitle={overview.title}
-                channelThumbnailUrl={overview.thumbnailUrl}
-                title={title}
-                privacyStatus={privacyStatus}
-                filePreview={uploadPreview}
-              />
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value='analytics' className='space-y-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <h3 className='font-heading font-semibold text-lg tracking-tight'>
-              Análises
-            </h3>
-            <Tabs
-              value={range}
-              onValueChange={(v) =>
-                setRange(v as CrmSocialYoutubeInsightsRange)
-              }
-            >
-              <TabsList>
-                {RANGES.map((r) => (
-                  <TabsTrigger key={r.value} value={r.value}>
-                    {r.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {insightsNeedsReconnect ? (
-            <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-              {insightsQuery.error?.message}
-            </Card>
-          ) : insights ? (
-            <>
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
-                <StatCard
-                  icon={EyeIcon}
-                  label='Visualizações no período'
-                  value={insights.totals.views}
-                />
-                <StatCard
-                  icon={Video01Icon}
-                  label='Minutos assistidos'
-                  value={insights.totals.estimatedMinutesWatched}
-                />
-                <StatCard
-                  icon={UserMultipleIcon}
-                  label='Inscritos ganhos'
-                  value={insights.totals.subscribersGained}
-                />
-              </div>
-              <Card className='h-72 p-2 text-muted-foreground'>
-                {insights.series.length > 0 ? (
-                  (() => {
-                    const gk =
-                      range === '90d'
-                        ? getFortnightKey
-                        : range === '365d'
-                          ? getMonthKey
-                          : null
-                    const s1 = toNivoSeries(insights.series, (p) => p.views, gk)
-                    const ticks: string[] | number = gk ? s1.map((d) => d.x) : 7
-                    return (
-                      <ResponsiveLine
-                        data={[{ id: 'Visualizações', data: s1 }]}
-                        margin={{ top: 36, right: 20, bottom: 48, left: 52 }}
-                        colors={['#ef4444']}
-                        curve='monotoneX'
-                        enableArea
-                        areaOpacity={0.12}
-                        pointSize={range === '7d' ? 5 : range === '28d' ? 3 : 0}
-                        pointColor={{ from: 'color' }}
-                        useMesh
-                        xScale={{ type: 'point' }}
-                        yScale={{ type: 'linear', min: 0, max: 'auto' }}
-                        axisBottom={{
-                          tickSize: 0,
-                          tickPadding: 8,
-                          tickRotation: -45,
-                          tickValues: ticks,
-                          format: formatAxisLabel,
-                        }}
-                        axisLeft={{ tickSize: 0, tickPadding: 8 }}
-                        theme={CHART_THEME}
-                      />
-                    )
-                  })()
-                ) : (
-                  <div className='flex h-full items-center justify-center text-sm'>
-                    Sem dados no período.
+    <>
+      <CrmSidePanel
+        storageKey={`steel:crm-youtube-panel:${workspaceId}`}
+        wideTabs={['post', 'analytics']}
+        tabs={[
+          {
+            id: 'post',
+            label: 'Post',
+            icon: PencilEdit02Icon,
+            content: (
+              <div className='space-y-4'>
+                <div className='grid gap-6 @2xl:grid-cols-2'>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base tracking-tight'>
+                      Publicar vídeo
+                    </h3>
+                    <UploadForm
+                      workspaceId={workspaceId}
+                      onPublished={() => setUploadPreview(null)}
+                      title={title}
+                      onTitleChange={setTitle}
+                      privacyStatus={privacyStatus}
+                      onPrivacyStatusChange={setPrivacyStatus}
+                      onPreview={setUploadPreview}
+                    />
                   </div>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
+                      Pré-visualização
+                    </h3>
+                    <YoutubeVideoPreview
+                      channelTitle={overview.title}
+                      channelThumbnailUrl={overview.thumbnailUrl}
+                      title={title}
+                      privacyStatus={privacyStatus}
+                      filePreview={uploadPreview}
+                    />
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'analytics',
+            label: 'Analytics',
+            icon: Analytics01Icon,
+            content: (
+              <div className='space-y-4'>
+                <div className='flex items-center justify-between gap-3'>
+                  <h3 className='font-heading font-semibold text-lg tracking-tight'>
+                    Análises
+                  </h3>
+                  <Tabs
+                    value={range}
+                    onValueChange={(v) =>
+                      setRange(v as CrmSocialYoutubeInsightsRange)
+                    }
+                  >
+                    <TabsList>
+                      {RANGES.map((r) => (
+                        <TabsTrigger key={r.value} value={r.value}>
+                          {r.label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                </div>
+
+                {insightsNeedsReconnect ? (
+                  <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                    {insightsQuery.error?.message}
+                  </Card>
+                ) : insights ? (
+                  <>
+                    <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+                      <CrmMetricCard
+                        icon={EyeIcon}
+                        label='Visualizações no período'
+                        value={insights.totals.views}
+                      />
+                      <CrmMetricCard
+                        icon={Video01Icon}
+                        label='Minutos assistidos'
+                        value={insights.totals.estimatedMinutesWatched}
+                      />
+                      <CrmMetricCard
+                        icon={UserMultipleIcon}
+                        label='Inscritos ganhos'
+                        value={insights.totals.subscribersGained}
+                      />
+                    </div>
+                    <div className='rounded-xl border border-border/70 bg-card p-3'>
+                      {insights.series.length > 0 ? (
+                        <CrmAreaChart
+                          data={toAreaRows(
+                            insights.series,
+                            { views: (p) => p.views },
+                            range === '90d'
+                              ? getFortnightKey
+                              : range === '365d'
+                                ? getMonthKey
+                                : null,
+                          )}
+                          xKey='date'
+                          formatX={formatAxisLabel}
+                          series={[{ key: 'views', label: 'Visualizações' }]}
+                        />
+                      ) : (
+                        <p className='py-16 text-center text-muted-foreground text-sm'>
+                          Sem dados no período.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className='h-72 w-full' />
                 )}
+              </div>
+            ),
+          },
+        ]}
+      >
+        <div className='mx-auto w-full max-w-4xl space-y-6 p-6'>
+          <header className='flex items-center gap-4'>
+            {overview.thumbnailUrl ? (
+              <img
+                src={overview.thumbnailUrl}
+                alt={overview.title}
+                className='size-16 rounded-full border border-border/70'
+              />
+            ) : (
+              <div className='flex size-16 items-center justify-center rounded-full bg-red-600/10 text-red-600'>
+                <SteelIcon icon={Video01Icon} className='size-7' />
+              </div>
+            )}
+            <div className='min-w-0'>
+              <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
+                {overview.title}
+              </h2>
+              {overview.customUrl ? (
+                <p className='truncate text-muted-foreground text-sm'>
+                  {overview.customUrl}
+                </p>
+              ) : null}
+            </div>
+          </header>
+
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+              <CrmMetricCard
+                icon={UserMultipleIcon}
+                label='Inscritos'
+                value={overview.subscriberCount}
+              />
+              <CrmMetricCard
+                icon={EyeIcon}
+                label='Visualizações'
+                value={overview.viewCount}
+              />
+              <CrmMetricCard
+                icon={Album02Icon}
+                label='Vídeos'
+                value={overview.videoCount}
+              />
+            </div>
+
+            {videos && videos.videos.length > 0 ? (
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+                {videos.videos.map((video) => {
+                  const date = video.publishedAt
+                    ? new Date(video.publishedAt).toLocaleDateString('pt-BR', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : null
+                  return (
+                    <button
+                      key={video.videoId}
+                      type='button'
+                      onClick={() => setSelectedVideo(video)}
+                      className='block w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    >
+                      <Card className='group overflow-hidden p-0'>
+                        <div className='relative aspect-video w-full bg-muted'>
+                          {video.thumbnailUrl ? (
+                            <img
+                              src={video.thumbnailUrl}
+                              alt={video.title}
+                              className='size-full object-cover transition-transform group-hover:scale-[1.03]'
+                            />
+                          ) : (
+                            <div className='flex size-full items-center justify-center text-muted-foreground/30'>
+                              <SteelIcon
+                                icon={Video01Icon}
+                                className='size-10'
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <div className='space-y-0.5 p-3'>
+                          <p className='line-clamp-2 font-medium text-sm leading-snug'>
+                            {video.title}
+                          </p>
+                          {date && (
+                            <p className='text-muted-foreground text-xs'>
+                              {date}
+                            </p>
+                          )}
+                        </div>
+                      </Card>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : videos && videos.videos.length === 0 ? (
+              <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
+                <SteelIcon
+                  icon={Video01Icon}
+                  className='mx-auto mb-2 size-6 opacity-60'
+                />
+                Nenhum vídeo recente.
               </Card>
-            </>
-          ) : (
-            <Skeleton className='h-72 w-full' />
-          )}
-        </TabsContent>
-      </Tabs>
+            ) : null}
+          </div>
+        </div>
+      </CrmSidePanel>
 
       <Dialog
         open={selectedVideo !== null}
@@ -915,6 +890,6 @@ export function CrmYoutubeStudio({ workspaceId }: { workspaceId: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

@@ -7,6 +7,7 @@ import {
   Comment01Icon,
   EyeIcon,
   FavouriteIcon,
+  PencilEdit02Icon,
   Share08Icon,
   TiktokIcon,
   UserGroupIcon,
@@ -14,6 +15,8 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { ChangeEvent, SyntheticEvent } from 'react'
 import { useState } from 'react'
+import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
+import { CrmSidePanel } from '@/app/_components/crm/section/crm-side-panel'
 import { SteelIcon } from '@/components/icon/icon'
 import { AiTextarea } from '@/components/ui/ai-text-field'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -31,7 +34,6 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/lib/notify'
 import {
   type CrmSocialApiError,
@@ -101,28 +103,6 @@ function topByEngagement(videos: CrmTiktokVideo[]): CrmTiktokVideo[] {
       b.commentCount +
       b.shareCount -
       (a.viewCount + a.likeCount + a.commentCount + a.shareCount),
-  )
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-}: {
-  icon: typeof EyeIcon
-  label: string
-  value: number
-}) {
-  return (
-    <Card size='sm' className='gap-1 px-4 py-3'>
-      <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-        <SteelIcon icon={icon} className='size-3.5' />
-        {label}
-      </div>
-      <span className='font-heading font-semibold text-2xl tabular-nums tracking-tight'>
-        {nf.format(value)}
-      </span>
-    </Card>
   )
 }
 
@@ -726,7 +706,7 @@ export function CrmTiktokStudio({ workspaceId }: { workspaceId: string }) {
 
   if (overviewQuery.isLoading && !overview) {
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6'>
+      <div className='mx-auto h-full w-full max-w-4xl space-y-6 overflow-y-auto p-6'>
         <Skeleton className='h-20 w-full' />
         <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
           <Skeleton className='h-20' />
@@ -741,7 +721,7 @@ export function CrmTiktokStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview && isReconnectError(overviewQuery.error)) {
     return (
-      <div className='px-4 py-6 sm:px-6'>
+      <div className='h-full overflow-y-auto p-6'>
         <ReconnectNotice
           workspaceId={workspaceId}
           error={overviewQuery.error}
@@ -752,7 +732,7 @@ export function CrmTiktokStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview) {
     return (
-      <div className='px-4 py-6 text-center text-muted-foreground text-sm sm:px-6'>
+      <div className='h-full overflow-y-auto p-6 text-center text-muted-foreground text-sm'>
         {overviewQuery.error?.message ?? 'Não foi possível carregar a conta.'}
         <div className='mt-3'>
           <Button
@@ -770,262 +750,276 @@ export function CrmTiktokStudio({ workspaceId }: { workspaceId: string }) {
   const videosNeedReconnect = !videos && isReconnectError(videosQuery.error)
 
   return (
-    <div className='mx-auto w-full max-w-5xl px-4 py-6 sm:px-6'>
-      <header className='mb-6 flex items-center gap-4'>
-        {overview.avatarUrl ? (
-          <img
-            src={overview.avatarUrl}
-            alt={overview.displayName}
-            className='size-16 rounded-full border border-border/70'
-          />
-        ) : (
-          <div className='flex size-16 items-center justify-center rounded-full bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white'>
-            <SteelIcon icon={TiktokIcon} className='size-7' />
-          </div>
-        )}
-        <div className='min-w-0'>
-          <div className='flex items-center gap-1.5'>
-            <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
-              {overview.displayName}
-            </h2>
-            {overview.isVerified ? (
-              <SteelIcon
-                icon={CheckmarkBadge01Icon}
-                className='size-4 shrink-0 text-sky-500'
-              />
-            ) : null}
-          </div>
-          {overview.bio ? (
-            <p className='line-clamp-1 text-muted-foreground text-sm'>
-              {overview.bio}
-            </p>
-          ) : null}
-          {overview.profileLink ? (
-            <a
-              href={overview.profileLink}
-              target='_blank'
-              rel='noreferrer'
-              className='text-muted-foreground text-sm hover:text-foreground'
-            >
-              Abrir perfil
-            </a>
-          ) : null}
-        </div>
-      </header>
-
-      <Tabs defaultValue='overview'>
-        <div className='mb-6 border-border/60 border-b'>
-          <TabsList variant='line' className='w-full justify-start'>
-            <TabsTrigger value='overview'>Visão Geral</TabsTrigger>
-            <TabsTrigger value='post'>Post</TabsTrigger>
-            <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value='overview' className='space-y-4'>
-          <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-            <StatCard
-              icon={UserMultipleIcon}
-              label='Seguidores'
-              value={overview.followerCount}
-            />
-            <StatCard
-              icon={UserGroupIcon}
-              label='Seguindo'
-              value={overview.followingCount}
-            />
-            <StatCard
-              icon={FavouriteIcon}
-              label='Curtidas'
-              value={overview.likesCount}
-            />
-            <StatCard
-              icon={Album02Icon}
-              label='Vídeos'
-              value={overview.videoCount}
-            />
-          </div>
-
-          {videosNeedReconnect ? (
-            <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-              {videosQuery.error?.message}
-            </Card>
-          ) : videos ? (
-            videos.videos.length > 0 ? (
-              <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'>
-                {videos.videos.map((video) => (
-                  <button
-                    key={video.id}
-                    type='button'
-                    onClick={() => setSelectedVideo(video)}
-                    className='block w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                  >
-                    <VideoCard video={video} />
-                  </button>
-                ))}
+    <>
+      <CrmSidePanel
+        storageKey={`steel:crm-tiktok-panel:${workspaceId}`}
+        wideTabs={['post', 'analytics']}
+        tabs={[
+          {
+            id: 'post',
+            label: 'Post',
+            icon: PencilEdit02Icon,
+            content: (
+              <div className='space-y-4'>
+                <div className='grid gap-6 @2xl:grid-cols-2'>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base tracking-tight'>
+                      Publicar vídeo
+                    </h3>
+                    <UploadForm
+                      workspaceId={workspaceId}
+                      onPublished={() => {
+                        setUploadPreview(null)
+                      }}
+                      caption={caption}
+                      onCaptionChange={setCaption}
+                      privacy={privacy}
+                      onPrivacyChange={setPrivacy}
+                      disableComment={disableComment}
+                      onDisableCommentChange={setDisableComment}
+                      disableDuet={disableDuet}
+                      onDisableDuetChange={setDisableDuet}
+                      disableStitch={disableStitch}
+                      onDisableStitchChange={setDisableStitch}
+                      onPreview={setUploadPreview}
+                    />
+                  </div>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
+                      Pré-visualização
+                    </h3>
+                    <TiktokVideoPreview
+                      displayName={overview.displayName}
+                      isVerified={overview.isVerified}
+                      caption={caption}
+                      privacy={privacy}
+                      filePreview={uploadPreview}
+                    />
+                  </div>
+                </div>
               </div>
-            ) : (
-              <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
-                <SteelIcon
-                  icon={TiktokIcon}
-                  className='mx-auto mb-2 size-6 opacity-60'
-                />
-                Nenhum vídeo recente.
-              </Card>
-            )
-          ) : (
-            <Skeleton className='h-64 w-full' />
-          )}
-        </TabsContent>
-
-        <TabsContent value='post'>
-          <div className='grid gap-6 lg:grid-cols-2'>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base tracking-tight'>
-                Publicar vídeo
-              </h3>
-              <UploadForm
-                workspaceId={workspaceId}
-                onPublished={() => {
-                  setUploadPreview(null)
-                }}
-                caption={caption}
-                onCaptionChange={setCaption}
-                privacy={privacy}
-                onPrivacyChange={setPrivacy}
-                disableComment={disableComment}
-                onDisableCommentChange={setDisableComment}
-                disableDuet={disableDuet}
-                onDisableDuetChange={setDisableDuet}
-                disableStitch={disableStitch}
-                onDisableStitchChange={setDisableStitch}
-                onPreview={setUploadPreview}
-              />
-            </div>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
-                Pré-visualização
-              </h3>
-              <TiktokVideoPreview
-                displayName={overview.displayName}
-                isVerified={overview.isVerified}
-                caption={caption}
-                privacy={privacy}
-                filePreview={uploadPreview}
-              />
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value='analytics' className='space-y-4'>
-          {videosNeedReconnect ? (
-            <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-              {videosQuery.error?.message}
-            </Card>
-          ) : videos ? (
-            <>
-              <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-                <StatCard
-                  icon={EyeIcon}
-                  label='Visualizações'
-                  value={videos.totals.views}
-                />
-                <StatCard
-                  icon={FavouriteIcon}
-                  label='Curtidas'
-                  value={videos.totals.likes}
-                />
-                <StatCard
-                  icon={Comment01Icon}
-                  label='Comentários'
-                  value={videos.totals.comments}
-                />
-                <StatCard
-                  icon={Share08Icon}
-                  label='Compart.'
-                  value={videos.totals.shares}
-                />
-              </div>
-
-              <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-                <SteelIcon
-                  icon={Analytics01Icon}
-                  className='mx-auto mb-2 size-6 opacity-60'
-                />
-                A API do TikTok não fornece séries temporais de analytics.
-                Métricas acima referem-se aos vídeos recentes.
-              </Card>
-
-              <div className='space-y-3 border-border/60 border-t pt-4'>
-                <h3 className='font-heading font-semibold text-lg tracking-tight'>
-                  Engajamento (7 dias)
-                </h3>
-                {engagement ? (
+            ),
+          },
+          {
+            id: 'analytics',
+            label: 'Analytics',
+            icon: Analytics01Icon,
+            content: (
+              <div className='space-y-4'>
+                {videosNeedReconnect ? (
+                  <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                    {videosQuery.error?.message}
+                  </Card>
+                ) : videos ? (
                   <>
                     <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-                      <StatCard
+                      <CrmMetricCard
                         icon={EyeIcon}
-                        label='Views 7d'
-                        value={engagement.views7d}
+                        label='Visualizações'
+                        value={videos.totals.views}
+                      />
+                      <CrmMetricCard
+                        icon={FavouriteIcon}
+                        label='Curtidas'
+                        value={videos.totals.likes}
+                      />
+                      <CrmMetricCard
+                        icon={Comment01Icon}
+                        label='Comentários'
+                        value={videos.totals.comments}
+                      />
+                      <CrmMetricCard
+                        icon={Share08Icon}
+                        label='Compart.'
+                        value={videos.totals.shares}
                       />
                     </div>
-                    {engagement.top5.length > 0 ? (
-                      <div className='space-y-2'>
-                        <p className='text-muted-foreground text-sm'>
-                          Top 5 mais quentes
-                        </p>
-                        <div className='grid grid-cols-2 gap-3 sm:grid-cols-5'>
-                          {engagement.top5.map((video) => (
-                            <VideoCard key={video.id} video={video} />
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-                        Nenhum vídeo nos últimos 7 dias.
-                      </Card>
-                    )}
+
+                    <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                      <SteelIcon
+                        icon={Analytics01Icon}
+                        className='mx-auto mb-2 size-6 opacity-60'
+                      />
+                      A API do TikTok não fornece séries temporais de analytics.
+                      Métricas acima referem-se aos vídeos recentes.
+                    </Card>
+
+                    <div className='space-y-3 border-border/60 border-t pt-4'>
+                      <h3 className='font-heading font-semibold text-lg tracking-tight'>
+                        Engajamento (7 dias)
+                      </h3>
+                      {engagement ? (
+                        <>
+                          <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+                            <CrmMetricCard
+                              icon={EyeIcon}
+                              label='Views 7d'
+                              value={engagement.views7d}
+                            />
+                          </div>
+                          {engagement.top5.length > 0 ? (
+                            <div className='space-y-2'>
+                              <p className='text-muted-foreground text-sm'>
+                                Top 5 mais quentes
+                              </p>
+                              <div className='grid grid-cols-2 gap-3 sm:grid-cols-5'>
+                                {engagement.top5.map((video) => (
+                                  <VideoCard key={video.id} video={video} />
+                                ))}
+                              </div>
+                            </div>
+                          ) : (
+                            <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                              Nenhum vídeo nos últimos 7 dias.
+                            </Card>
+                          )}
+                        </>
+                      ) : (
+                        (() => {
+                          const top = topByEngagement(videos.videos)
+                          const views7d = top.reduce(
+                            (sum, v) => sum + v.viewCount,
+                            0,
+                          )
+                          return (
+                            <>
+                              <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+                                <CrmMetricCard
+                                  icon={EyeIcon}
+                                  label='Views 7d'
+                                  value={views7d}
+                                />
+                              </div>
+                              {top.length > 0 ? (
+                                <div className='space-y-2'>
+                                  <p className='text-muted-foreground text-sm'>
+                                    Top 5 mais quentes
+                                  </p>
+                                  <div className='grid grid-cols-2 gap-3 sm:grid-cols-5'>
+                                    {top.slice(0, 5).map((video) => (
+                                      <VideoCard key={video.id} video={video} />
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : (
+                                <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                                  Nenhum vídeo nos últimos 7 dias.
+                                </Card>
+                              )}
+                            </>
+                          )
+                        })()
+                      )}
+                    </div>
                   </>
                 ) : (
-                  (() => {
-                    const top = topByEngagement(videos.videos)
-                    const views7d = top.reduce((sum, v) => sum + v.viewCount, 0)
-                    return (
-                      <>
-                        <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-                          <StatCard
-                            icon={EyeIcon}
-                            label='Views 7d'
-                            value={views7d}
-                          />
-                        </div>
-                        {top.length > 0 ? (
-                          <div className='space-y-2'>
-                            <p className='text-muted-foreground text-sm'>
-                              Top 5 mais quentes
-                            </p>
-                            <div className='grid grid-cols-2 gap-3 sm:grid-cols-5'>
-                              {top.slice(0, 5).map((video) => (
-                                <VideoCard key={video.id} video={video} />
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-                            Nenhum vídeo nos últimos 7 dias.
-                          </Card>
-                        )}
-                      </>
-                    )
-                  })()
+                  <Skeleton className='h-48 w-full' />
                 )}
               </div>
-            </>
-          ) : (
-            <Skeleton className='h-48 w-full' />
-          )}
-        </TabsContent>
-      </Tabs>
+            ),
+          },
+        ]}
+      >
+        <div className='mx-auto w-full max-w-4xl space-y-6 p-6'>
+          <header className='flex items-center gap-4'>
+            {overview.avatarUrl ? (
+              <img
+                src={overview.avatarUrl}
+                alt={overview.displayName}
+                className='size-16 rounded-full border border-border/70'
+              />
+            ) : (
+              <div className='flex size-16 items-center justify-center rounded-full bg-neutral-900/10 text-neutral-900 dark:bg-white/10 dark:text-white'>
+                <SteelIcon icon={TiktokIcon} className='size-7' />
+              </div>
+            )}
+            <div className='min-w-0'>
+              <div className='flex items-center gap-1.5'>
+                <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
+                  {overview.displayName}
+                </h2>
+                {overview.isVerified ? (
+                  <SteelIcon
+                    icon={CheckmarkBadge01Icon}
+                    className='size-4 shrink-0 text-sky-500'
+                  />
+                ) : null}
+              </div>
+              {overview.bio ? (
+                <p className='line-clamp-1 text-muted-foreground text-sm'>
+                  {overview.bio}
+                </p>
+              ) : null}
+              {overview.profileLink ? (
+                <a
+                  href={overview.profileLink}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='text-muted-foreground text-sm hover:text-foreground'
+                >
+                  Abrir perfil
+                </a>
+              ) : null}
+            </div>
+          </header>
+
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+              <CrmMetricCard
+                icon={UserMultipleIcon}
+                label='Seguidores'
+                value={overview.followerCount}
+              />
+              <CrmMetricCard
+                icon={UserGroupIcon}
+                label='Seguindo'
+                value={overview.followingCount}
+              />
+              <CrmMetricCard
+                icon={FavouriteIcon}
+                label='Curtidas'
+                value={overview.likesCount}
+              />
+              <CrmMetricCard
+                icon={Album02Icon}
+                label='Vídeos'
+                value={overview.videoCount}
+              />
+            </div>
+
+            {videosNeedReconnect ? (
+              <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                {videosQuery.error?.message}
+              </Card>
+            ) : videos ? (
+              videos.videos.length > 0 ? (
+                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4'>
+                  {videos.videos.map((video) => (
+                    <button
+                      key={video.id}
+                      type='button'
+                      onClick={() => setSelectedVideo(video)}
+                      className='block w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    >
+                      <VideoCard video={video} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
+                  <SteelIcon
+                    icon={TiktokIcon}
+                    className='mx-auto mb-2 size-6 opacity-60'
+                  />
+                  Nenhum vídeo recente.
+                </Card>
+              )
+            ) : (
+              <Skeleton className='h-64 w-full' />
+            )}
+          </div>
+        </div>
+      </CrmSidePanel>
 
       <Dialog
         open={selectedVideo !== null}
@@ -1044,6 +1038,6 @@ export function CrmTiktokStudio({ workspaceId }: { workspaceId: string }) {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }

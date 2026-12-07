@@ -81,3 +81,27 @@ export const CHART_THEME = {
     },
   },
 } as const
+
+/**
+ * Flat rows for `CrmAreaChart`: one `date` column plus one numeric column per
+ * field. With `groupKey`, points of the same group are summed.
+ */
+export function toAreaRows<T extends { date: string }>(
+  series: T[],
+  fields: Record<string, (point: T) => number>,
+  groupKey: ((date: string) => string) | null,
+): Record<string, string | number>[] {
+  const rows = new Map<string, Record<string, string | number>>()
+  for (const point of series) {
+    const date = groupKey ? groupKey(point.date) : point.date
+    const row = rows.get(date) ?? {
+      date,
+      ...Object.fromEntries(Object.keys(fields).map((key) => [key, 0])),
+    }
+    for (const [key, read] of Object.entries(fields)) {
+      row[key] = (row[key] as number) + read(point)
+    }
+    rows.set(date, row)
+  }
+  return [...rows.values()]
+}

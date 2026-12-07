@@ -5,12 +5,15 @@ import {
   Comment01Icon,
   Facebook01Icon,
   FavouriteIcon,
+  PencilEdit02Icon,
   PlayIcon,
   Share08Icon,
   UserMultipleIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { ResponsiveLine } from '@nivo/line'
 import { useEffect, useState } from 'react'
+import { CrmAreaChart } from '@/app/_components/crm/section/crm-area-chart'
+import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
+import { CrmSidePanel } from '@/app/_components/crm/section/crm-side-panel'
 import { SteelIcon } from '@/components/icon/icon'
 import { AiTextarea } from '@/components/ui/ai-text-field'
 import {
@@ -31,7 +34,7 @@ import { GhostAiProvider } from '@/components/ui/ghost-ai'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/lib/notify'
 import {
   CrmSocialApiError,
@@ -47,42 +50,15 @@ import type {
   CrmFacebookInsightsRange,
   CrmFacebookPost,
 } from '@/src/schemas/crm-social-facebook.schema'
-import {
-  CHART_THEME,
-  formatAxisLabel,
-  getFortnightKey,
-  toNivoSeries,
-} from './chart-utils'
+import { formatAxisLabel, getFortnightKey, toAreaRows } from './chart-utils'
 
-const nf = new Intl.NumberFormat('pt-BR')
+const _nf = new Intl.NumberFormat('pt-BR')
 
 const RANGES: { value: CrmFacebookInsightsRange; label: string }[] = [
   { value: '7d', label: '7 dias' },
   { value: '28d', label: '28 dias' },
   { value: '90d', label: '90 dias' },
 ]
-
-function StatCard({
-  icon,
-  label,
-  value,
-}: {
-  icon: typeof FavouriteIcon
-  label: string
-  value: number
-}) {
-  return (
-    <Card size='sm' className='gap-1 px-4 py-3'>
-      <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-        <SteelIcon icon={icon} className='size-3.5' />
-        {label}
-      </div>
-      <span className='font-heading font-semibold text-2xl tabular-nums tracking-tight'>
-        {nf.format(value)}
-      </span>
-    </Card>
-  )
-}
 
 function ReconnectNotice({
   workspaceId,
@@ -528,7 +504,7 @@ export function CrmFacebookStudio({
 
   if (overviewQuery.isLoading) {
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-6 py-6'>
+      <div className='mx-auto h-full w-full max-w-4xl space-y-6 overflow-y-auto p-6'>
         <Skeleton className='h-20 w-full' />
         <div className='grid grid-cols-2 gap-3'>
           <Skeleton className='h-20' />
@@ -541,7 +517,7 @@ export function CrmFacebookStudio({
 
   if (!overview && isCrmSocialReconnectError(overviewQuery.error)) {
     return (
-      <div className='py-6'>
+      <div className='h-full overflow-y-auto p-6'>
         <ReconnectNotice
           workspaceId={workspaceId}
           message={overviewQuery.error.message}
@@ -552,7 +528,7 @@ export function CrmFacebookStudio({
 
   if (!overview) {
     return (
-      <div className='py-6 text-center text-muted-foreground text-sm'>
+      <div className='h-full overflow-y-auto p-6 text-center text-muted-foreground text-sm'>
         {overviewQuery.error instanceof Error
           ? overviewQuery.error.message
           : 'Não foi possível carregar a Página.'}
@@ -572,259 +548,242 @@ export function CrmFacebookStudio({
   const insightsNeedsReconnect = isCrmSocialReconnectError(insightsQuery.error)
 
   return (
-    <div className='mx-auto w-full max-w-5xl py-6'>
-      <header className='mb-6 flex items-center gap-4'>
-        {overview.pictureUrl ? (
-          <img
-            src={overview.pictureUrl}
-            alt={overview.name}
-            className='size-16 rounded-full border border-border/70'
-          />
-        ) : (
-          <div className='flex size-16 items-center justify-center rounded-full bg-blue-600/10 text-blue-600'>
-            <SteelIcon icon={Facebook01Icon} className='size-7' />
-          </div>
-        )}
-        <div className='min-w-0'>
-          <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
-            {overview.name}
-          </h2>
-          {overview.link ? (
-            <a
-              href={overview.link}
-              target='_blank'
-              rel='noreferrer'
-              className='truncate text-muted-foreground text-sm hover:text-foreground'
-            >
-              Abrir Página
-            </a>
-          ) : null}
-        </div>
-      </header>
-
-      <Tabs defaultValue='overview'>
-        <div className='mb-6 border-b border-border/60'>
-          <TabsList variant='line' className='w-full justify-start'>
-            <TabsTrigger value='overview'>Visão Geral</TabsTrigger>
-            <TabsTrigger value='post'>Post</TabsTrigger>
-            <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value='overview' className='space-y-4'>
-          <div className='grid grid-cols-2 gap-3'>
-            <StatCard
-              icon={FavouriteIcon}
-              label='Curtidas'
-              value={overview.fanCount}
-            />
-            <StatCard
-              icon={UserMultipleIcon}
-              label='Seguidores'
-              value={overview.followersCount}
-            />
-          </div>
-
-          {posts && posts.posts.length > 0 ? (
-            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-              {posts.posts.map((post) => {
-                const text = post.message ?? post.story
-                const date = post.createdTime
-                  ? new Date(post.createdTime).toLocaleDateString('pt-BR', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                  : null
-                return (
-                  <button
-                    key={post.id}
-                    type='button'
-                    onClick={() => setSelectedPost(post)}
-                    className='block cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    <>
+      <CrmSidePanel
+        storageKey={`steel:crm-facebook-panel:${workspaceId}`}
+        wideTabs={['post', 'analytics']}
+        tabs={[
+          {
+            id: 'post',
+            label: 'Post',
+            icon: PencilEdit02Icon,
+            content: (
+              <div className='space-y-4'>
+                <div className='grid gap-6 @2xl:grid-cols-2'>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base tracking-tight'>
+                      Publicar na Página
+                    </h3>
+                    <PostComposer
+                      workspaceId={workspaceId}
+                      connectionId={connectionId}
+                      message={message}
+                      onMessageChange={setMessage}
+                      onImageChange={setImageFile}
+                      onVideoChange={setVideoFile}
+                    />
+                  </div>
+                  <div className='space-y-3'>
+                    <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
+                      Pré-visualização
+                    </h3>
+                    <FacebookPostPreview
+                      pageName={overview.name}
+                      avatarUrl={overview.pictureUrl}
+                      message={message}
+                      imageFile={imageFile}
+                      videoFile={videoFile}
+                    />
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            id: 'analytics',
+            label: 'Analytics',
+            icon: Analytics01Icon,
+            content: (
+              <div className='space-y-4'>
+                <div className='flex items-center justify-between gap-3'>
+                  <h3 className='font-heading font-semibold text-lg tracking-tight'>
+                    Insights
+                  </h3>
+                  <Tabs
+                    value={range}
+                    onValueChange={(v) =>
+                      setRange(v as CrmFacebookInsightsRange)
+                    }
                   >
-                    <Card size='sm' className='overflow-hidden p-0'>
-                      {post.fullPicture && (
-                        <div className='relative aspect-square w-full bg-muted'>
-                          <img
-                            src={post.fullPicture}
-                            alt=''
-                            className='size-full object-cover'
-                          />
-                          {post.isVideo && (
-                            <div className='absolute inset-0 flex items-center justify-center'>
-                              <div className='flex size-8 items-center justify-center rounded-full bg-black/50 text-white'>
-                                <SteelIcon icon={PlayIcon} className='size-4' />
+                    <TabsList>
+                      {RANGES.map((r) => (
+                        <TabsTrigger key={r.value} value={r.value}>
+                          {r.label}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                </div>
+
+                {insightsNeedsReconnect ? (
+                  <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
+                    {insightsQuery.error instanceof Error
+                      ? insightsQuery.error.message
+                      : null}
+                  </Card>
+                ) : insights ? (
+                  <>
+                    <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
+                      <CrmMetricCard
+                        icon={Analytics01Icon}
+                        label='Visualizantes'
+                        value={insights.totals.impressions}
+                      />
+                      <CrmMetricCard
+                        icon={FavouriteIcon}
+                        label='Engajamentos'
+                        value={insights.totals.engagements}
+                      />
+                      <CrmMetricCard
+                        icon={UserMultipleIcon}
+                        label='Novos fãs'
+                        value={insights.totals.fanAdds}
+                      />
+                    </div>
+                    <div className='rounded-xl border border-border/70 bg-card p-3'>
+                      {insights.series.length > 0 ? (
+                        <CrmAreaChart
+                          data={toAreaRows(
+                            insights.series,
+                            {
+                              impressions: (p) => p.impressions,
+                              engagements: (p) => p.engagements,
+                            },
+                            range === '90d' ? getFortnightKey : null,
+                          )}
+                          xKey='date'
+                          formatX={formatAxisLabel}
+                          series={[
+                            { key: 'impressions', label: 'Visualizantes' },
+                            { key: 'engagements', label: 'Engajamentos' },
+                          ]}
+                        />
+                      ) : (
+                        <p className='py-16 text-center text-muted-foreground text-sm'>
+                          Sem dados no período.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className='h-72 w-full' />
+                )}
+              </div>
+            ),
+          },
+        ]}
+      >
+        <div className='mx-auto w-full max-w-4xl space-y-6 p-6'>
+          <header className='flex items-center gap-4'>
+            {overview.pictureUrl ? (
+              <img
+                src={overview.pictureUrl}
+                alt={overview.name}
+                className='size-16 rounded-full border border-border/70'
+              />
+            ) : (
+              <div className='flex size-16 items-center justify-center rounded-full bg-blue-600/10 text-blue-600'>
+                <SteelIcon icon={Facebook01Icon} className='size-7' />
+              </div>
+            )}
+            <div className='min-w-0'>
+              <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
+                {overview.name}
+              </h2>
+              {overview.link ? (
+                <a
+                  href={overview.link}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='truncate text-muted-foreground text-sm hover:text-foreground'
+                >
+                  Abrir Página
+                </a>
+              ) : null}
+            </div>
+          </header>
+
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-3'>
+              <CrmMetricCard
+                icon={FavouriteIcon}
+                label='Curtidas'
+                value={overview.fanCount}
+              />
+              <CrmMetricCard
+                icon={UserMultipleIcon}
+                label='Seguidores'
+                value={overview.followersCount}
+              />
+            </div>
+
+            {posts && posts.posts.length > 0 ? (
+              <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+                {posts.posts.map((post) => {
+                  const text = post.message ?? post.story
+                  const date = post.createdTime
+                    ? new Date(post.createdTime).toLocaleDateString('pt-BR', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : null
+                  return (
+                    <button
+                      key={post.id}
+                      type='button'
+                      onClick={() => setSelectedPost(post)}
+                      className='block cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    >
+                      <Card size='sm' className='overflow-hidden p-0'>
+                        {post.fullPicture && (
+                          <div className='relative aspect-square w-full bg-muted'>
+                            <img
+                              src={post.fullPicture}
+                              alt=''
+                              className='size-full object-cover'
+                            />
+                            {post.isVideo && (
+                              <div className='absolute inset-0 flex items-center justify-center'>
+                                <div className='flex size-8 items-center justify-center rounded-full bg-black/50 text-white'>
+                                  <SteelIcon
+                                    icon={PlayIcon}
+                                    className='size-4'
+                                  />
+                                </div>
                               </div>
-                            </div>
+                            )}
+                          </div>
+                        )}
+                        <div className='space-y-1 p-2.5'>
+                          {text && (
+                            <p className='line-clamp-2 text-xs leading-relaxed'>
+                              {text}
+                            </p>
+                          )}
+                          {date && (
+                            <p className='text-muted-foreground text-[11px]'>
+                              {date}
+                            </p>
                           )}
                         </div>
-                      )}
-                      <div className='space-y-1 p-2.5'>
-                        {text && (
-                          <p className='line-clamp-2 text-xs leading-relaxed'>
-                            {text}
-                          </p>
-                        )}
-                        {date && (
-                          <p className='text-muted-foreground text-[11px]'>
-                            {date}
-                          </p>
-                        )}
-                      </div>
-                    </Card>
-                  </button>
-                )
-              })}
-            </div>
-          ) : posts && posts.posts.length === 0 ? (
-            <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
-              <SteelIcon
-                icon={Facebook01Icon}
-                className='mx-auto mb-2 size-6 opacity-60'
-              />
-              Nenhuma publicação recente.
-            </Card>
-          ) : null}
-        </TabsContent>
-
-        <TabsContent value='post'>
-          <div className='grid gap-6 lg:grid-cols-2'>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base tracking-tight'>
-                Publicar na Página
-              </h3>
-              <PostComposer
-                workspaceId={workspaceId}
-                connectionId={connectionId}
-                message={message}
-                onMessageChange={setMessage}
-                onImageChange={setImageFile}
-                onVideoChange={setVideoFile}
-              />
-            </div>
-            <div className='space-y-3'>
-              <h3 className='font-heading font-semibold text-base text-muted-foreground tracking-tight'>
-                Pré-visualização
-              </h3>
-              <FacebookPostPreview
-                pageName={overview.name}
-                avatarUrl={overview.pictureUrl}
-                message={message}
-                imageFile={imageFile}
-                videoFile={videoFile}
-              />
-            </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value='analytics' className='space-y-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <h3 className='font-heading font-semibold text-lg tracking-tight'>
-              Insights
-            </h3>
-            <Tabs
-              value={range}
-              onValueChange={(v) => setRange(v as CrmFacebookInsightsRange)}
-            >
-              <TabsList>
-                {RANGES.map((r) => (
-                  <TabsTrigger key={r.value} value={r.value}>
-                    {r.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {insightsNeedsReconnect ? (
-            <Card className='px-4 py-6 text-center text-muted-foreground text-sm'>
-              {insightsQuery.error instanceof Error
-                ? insightsQuery.error.message
-                : null}
-            </Card>
-          ) : insights ? (
-            <>
-              <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
-                <StatCard
-                  icon={Analytics01Icon}
-                  label='Visualizantes'
-                  value={insights.totals.impressions}
-                />
-                <StatCard
-                  icon={FavouriteIcon}
-                  label='Engajamentos'
-                  value={insights.totals.engagements}
-                />
-                <StatCard
-                  icon={UserMultipleIcon}
-                  label='Novos fãs'
-                  value={insights.totals.fanAdds}
-                />
+                      </Card>
+                    </button>
+                  )
+                })}
               </div>
-              <Card className='h-72 p-2 text-muted-foreground'>
-                {insights.series.length > 0 ? (
-                  (() => {
-                    const gk = range === '90d' ? getFortnightKey : null
-                    const s1 = toNivoSeries(
-                      insights.series,
-                      (p) => p.impressions,
-                      gk,
-                    )
-                    const s2 = toNivoSeries(
-                      insights.series,
-                      (p) => p.engagements,
-                      gk,
-                    )
-                    const ticks: string[] | number = gk ? s1.map((d) => d.x) : 7
-                    return (
-                      <ResponsiveLine
-                        data={[
-                          { id: 'Visualizantes', data: s1 },
-                          { id: 'Engajamentos', data: s2 },
-                        ]}
-                        margin={{ top: 36, right: 20, bottom: 64, left: 52 }}
-                        colors={['#2563eb', '#22c55e']}
-                        curve='monotoneX'
-                        pointSize={range === '7d' ? 5 : range === '28d' ? 3 : 0}
-                        pointColor={{ from: 'color' }}
-                        useMesh
-                        xScale={{ type: 'point' }}
-                        yScale={{ type: 'linear', min: 0, max: 'auto' }}
-                        axisBottom={{
-                          tickSize: 0,
-                          tickPadding: 8,
-                          tickRotation: -45,
-                          tickValues: ticks,
-                          format: formatAxisLabel,
-                        }}
-                        axisLeft={{ tickSize: 0, tickPadding: 8 }}
-                        legends={[
-                          {
-                            anchor: 'bottom',
-                            direction: 'row',
-                            translateY: 56,
-                            itemWidth: 110,
-                            itemHeight: 16,
-                            symbolSize: 10,
-                          },
-                        ]}
-                        theme={CHART_THEME}
-                      />
-                    )
-                  })()
-                ) : (
-                  <div className='flex h-full items-center justify-center text-sm'>
-                    Sem dados no período.
-                  </div>
-                )}
+            ) : posts && posts.posts.length === 0 ? (
+              <Card className='px-4 py-10 text-center text-muted-foreground text-sm'>
+                <SteelIcon
+                  icon={Facebook01Icon}
+                  className='mx-auto mb-2 size-6 opacity-60'
+                />
+                Nenhuma publicação recente.
               </Card>
-            </>
-          ) : (
-            <Skeleton className='h-72 w-full' />
-          )}
-        </TabsContent>
-      </Tabs>
+            ) : null}
+          </div>
+        </div>
+      </CrmSidePanel>
 
       <Dialog
         open={selectedPost !== null}
@@ -853,6 +812,6 @@ export function CrmFacebookStudio({
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   )
 }
