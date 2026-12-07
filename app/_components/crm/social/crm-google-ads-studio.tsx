@@ -8,19 +8,22 @@ import {
   MoneyBag01Icon,
   Target01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { ResponsiveLine } from '@nivo/line'
 import { useState } from 'react'
 import {
-  CHART_THEME,
+  CrmDashboardHeader,
+  CrmMetricChart,
+  CrmPills,
+  CrmWeekdayChart,
+} from '@/app/_components/crm/section/crm-dashboard-parts'
+import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
+import {
   formatAxisLabel,
   getFortnightKey,
-  toNivoSeries,
+  toAreaRows,
 } from '@/app/_components/crm/social/chart-utils'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   useCrmGoogleAdsInsights,
   useCrmGoogleAdsOverview,
@@ -32,10 +35,6 @@ const nfCurrency = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 })
-
-function formatCost(micros: number): string {
-  return nfCurrency.format(micros / 1_000_000)
-}
 
 const RANGES: { value: CrmSocialGoogleAdsInsightsRange; label: string }[] = [
   { value: '7d', label: '7 dias' },
@@ -78,28 +77,6 @@ function ReconnectNotice({
   )
 }
 
-function StatCard({
-  icon,
-  label,
-  value,
-}: {
-  icon: typeof EyeIcon
-  label: string
-  value: string
-}) {
-  return (
-    <Card size='sm' className='gap-1 px-4 py-3'>
-      <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
-        <SteelIcon icon={icon} size={14} />
-        {label}
-      </div>
-      <span className='font-heading font-semibold text-2xl tabular-nums tracking-tight'>
-        {value}
-      </span>
-    </Card>
-  )
-}
-
 export function CrmGoogleAdsStudio({ workspaceId }: { workspaceId: string }) {
   const [range, setRange] = useState<CrmSocialGoogleAdsInsightsRange>('30d')
 
@@ -113,7 +90,7 @@ export function CrmGoogleAdsStudio({ workspaceId }: { workspaceId: string }) {
 
   if (overviewQuery.isLoading && !overview) {
     return (
-      <div className='mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6'>
+      <div className='mx-auto w-full max-w-6xl space-y-6 p-6'>
         <Skeleton className='h-20 w-full' />
         <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
           {['impressions', 'clicks', 'ctr', 'cost'].map((key) => (
@@ -127,7 +104,7 @@ export function CrmGoogleAdsStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview && overviewQuery.error) {
     return (
-      <div className='px-4 py-6 sm:px-6'>
+      <div className='p-6'>
         {RECONNECT_CODES.has(overviewErrorCode ?? '') ? (
           <ReconnectNotice
             workspaceId={workspaceId}
@@ -153,165 +130,106 @@ export function CrmGoogleAdsStudio({ workspaceId }: { workspaceId: string }) {
 
   if (!overview) return null
 
+  const fields = {
+    impressions: (p: { impressions: number }) => p.impressions,
+    clicks: (p: { clicks: number }) => p.clicks,
+    conversions: (p: { conversions: number }) => p.conversions,
+    cost: (p: { costMicros: number }) => p.costMicros / 1_000_000,
+  }
+  const daily = insights ? toAreaRows(insights.series, fields, null) : []
+  const chartRows =
+    insights && range === '90d'
+      ? toAreaRows(insights.series, fields, getFortnightKey)
+      : daily
+  const totals = insights?.totals ?? overview.totals
   const ctr =
-    overview.totals.impressions > 0
-      ? ((overview.totals.clicks / overview.totals.impressions) * 100).toFixed(
-          2,
-        )
-      : '0.00'
-
-  const clicksData = insights
-    ? (() => {
-        const gk = range === '90d' ? getFortnightKey : null
-        return toNivoSeries(insights.series, (p) => p.clicks, gk)
-      })()
-    : null
-
-  const tickValues: string[] | number =
-    clicksData && range === '90d'
-      ? clicksData.map((d) => d.x)
-      : range === '7d'
-        ? 7
-        : 6
+    totals.impressions > 0 ? (totals.clicks / totals.impressions) * 100 : 0
+  const cost = totals.costMicros / 1_000_000
+  const cpc = totals.clicks > 0 ? cost / totals.clicks : 0
+  const cpa = totals.conversions > 0 ? cost / totals.conversions : 0
+  const money = (value: number) => `R$ ${nfCurrency.format(value)}`
 
   return (
-    <div className='mx-auto w-full max-w-5xl px-4 py-6 sm:px-6'>
-      <header className='mb-6 flex items-center gap-4'>
-        <div className='flex size-16 items-center justify-center rounded-full bg-blue-500/10 text-blue-500'>
-          <SteelIcon icon={Megaphone01Icon} size={28} />
-        </div>
-        <div className='min-w-0 flex-1'>
-          <h2 className='truncate font-heading font-semibold text-xl tracking-tight'>
-            Google Ads
-          </h2>
-          {overview.customerName && (
-            <p className='truncate text-muted-foreground text-sm'>
-              {overview.customerName}
-            </p>
-          )}
-        </div>
-        <span className='shrink-0 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400'>
-          {nf.format(overview.activeCampaigns)} campanha
-          {overview.activeCampaigns !== 1 ? 's' : ''} ativa
-          {overview.activeCampaigns !== 1 ? 's' : ''}
+    <div className='mx-auto w-full max-w-6xl space-y-6 p-6'>
+      <CrmDashboardHeader
+        icon={Megaphone01Icon}
+        title='Google Ads'
+        subtitle={overview.customerName}
+        tone='bg-blue-500/10 text-blue-600 dark:text-blue-400'
+      >
+        <span className='shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-700 text-xs dark:text-emerald-400'>
+          {nf.format(overview.activeCampaigns)}{' '}
+          {overview.activeCampaigns === 1
+            ? 'campanha ativa'
+            : 'campanhas ativas'}
         </span>
-      </header>
+        <CrmPills
+          label='Período'
+          value={range}
+          options={RANGES}
+          onChange={setRange}
+        />
+      </CrmDashboardHeader>
 
-      <Tabs defaultValue='overview'>
-        <div className='mb-6 border-b border-border/60'>
-          <TabsList variant='line' className='w-full justify-start'>
-            <TabsTrigger value='overview'>Visão Geral</TabsTrigger>
-            <TabsTrigger value='analytics'>Analytics</TabsTrigger>
-          </TabsList>
-        </div>
+      <div className='grid grid-cols-2 gap-3 lg:grid-cols-3'>
+        <CrmMetricCard
+          icon={MoneyBag01Icon}
+          label='Investimento'
+          value={money(cost)}
+          hint={`CPC médio ${money(cpc)}`}
+        />
+        <CrmMetricCard
+          icon={EyeIcon}
+          label='Impressões'
+          value={totals.impressions}
+        />
+        <CrmMetricCard
+          icon={Cursor01Icon}
+          label='Cliques'
+          value={totals.clicks}
+          hint={`CTR ${ctr.toFixed(2)}%`}
+        />
+        <CrmMetricCard
+          icon={Target01Icon}
+          label='Conversões'
+          value={Math.round(totals.conversions)}
+          hint={cpa > 0 ? `${money(cpa)} por conversão` : undefined}
+        />
+        <CrmMetricCard
+          icon={Analytics01Icon}
+          label='CTR'
+          value={`${ctr.toFixed(2)}%`}
+        />
+        <CrmMetricCard
+          icon={Megaphone01Icon}
+          label='Campanhas ativas'
+          value={overview.activeCampaigns}
+        />
+      </div>
 
-        <TabsContent value='overview' className='space-y-4'>
-          <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
-            <StatCard
-              icon={EyeIcon}
-              label='Impressões (30d)'
-              value={nf.format(overview.totals.impressions)}
-            />
-            <StatCard
-              icon={Cursor01Icon}
-              label='Cliques (30d)'
-              value={nf.format(overview.totals.clicks)}
-            />
-            <StatCard
-              icon={Analytics01Icon}
-              label='CTR (30d)'
-              value={`${ctr}%`}
-            />
-            <StatCard
-              icon={MoneyBag01Icon}
-              label='Custo (30d)'
-              value={`R$ ${formatCost(overview.totals.costMicros)}`}
-            />
-          </div>
-        </TabsContent>
-
-        <TabsContent value='analytics' className='space-y-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <h3 className='font-heading font-semibold text-lg tracking-tight'>
-              Insights
-            </h3>
-            <Tabs
-              value={range}
-              onValueChange={(v) =>
-                setRange(v as CrmSocialGoogleAdsInsightsRange)
-              }
-            >
-              <TabsList>
-                {RANGES.map((r) => (
-                  <TabsTrigger key={r.value} value={r.value}>
-                    {r.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-
-          {insights && clicksData ? (
-            <>
-              <Card className='p-4'>
-                <p className='mb-4 text-sm font-medium'>Cliques por período</p>
-                <div className='h-56'>
-                  <ResponsiveLine
-                    data={[{ id: 'Cliques', data: clicksData }]}
-                    theme={CHART_THEME}
-                    margin={{ top: 8, right: 16, bottom: 32, left: 40 }}
-                    xScale={{ type: 'point' }}
-                    yScale={{
-                      type: 'linear',
-                      min: 0,
-                      max: 'auto',
-                      stacked: false,
-                    }}
-                    axisBottom={{
-                      tickSize: 0,
-                      tickPadding: 8,
-                      tickValues,
-                      format: (v) => formatAxisLabel(String(v)),
-                    }}
-                    axisLeft={{
-                      tickSize: 0,
-                      tickPadding: 8,
-                      tickValues: 4,
-                      format: (v) => nf.format(Number(v)),
-                    }}
-                    enablePoints={false}
-                    enableGridX={false}
-                    curve='monotoneX'
-                    colors={['#3b82f6']}
-                    lineWidth={2}
-                    useMesh
-                    enableCrosshair={false}
-                  />
-                </div>
-              </Card>
-              <div className='grid grid-cols-2 gap-3 md:grid-cols-3'>
-                <StatCard
-                  icon={EyeIcon}
-                  label={`Impressões (${range})`}
-                  value={nf.format(insights.totals.impressions)}
-                />
-                <StatCard
-                  icon={Cursor01Icon}
-                  label={`Cliques (${range})`}
-                  value={nf.format(insights.totals.clicks)}
-                />
-                <StatCard
-                  icon={Target01Icon}
-                  label={`Conversões (${range})`}
-                  value={nf.format(Math.round(insights.totals.conversions))}
-                />
-              </div>
-            </>
-          ) : (
-            <Skeleton className='h-72 w-full' />
-          )}
-        </TabsContent>
-      </Tabs>
+      {insights ? (
+        <>
+          <CrmMetricChart
+            title='Desempenho dos anúncios'
+            data={chartRows}
+            formatX={(value) => formatAxisLabel(value)}
+            metrics={[
+              { key: 'cost', label: 'Investimento' },
+              { key: 'impressions', label: 'Impressões' },
+              { key: 'clicks', label: 'Cliques' },
+              { key: 'conversions', label: 'Conversões' },
+            ]}
+          />
+          <CrmWeekdayChart
+            title='Cliques por dia da semana (média)'
+            data={daily}
+            field='clicks'
+            valueLabel='Cliques'
+          />
+        </>
+      ) : (
+        <Skeleton className='h-96 w-full rounded-xl' />
+      )}
     </div>
   )
 }

@@ -1,23 +1,16 @@
-import { StarIcon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { GoogleReviewsScreen } from '@/app/_components/crm/google/google-reviews-view'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
+import { GoogleMapsScreen } from '@/app/_components/crm/google/google-maps-view'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
 export const metadata: Metadata = {
-  title: 'Avaliações do Google | CRM | Steel',
+  title: 'Google Maps | CRM | Steel',
   description:
-    'Avaliações do seu negócio no Google: responda, acompanhe a nota e peça novas avaliações',
+    'Seu local no Google Maps: links de avaliação e rotas, e desempenho por período',
 }
 
-export default async function CrmGoogleReviewsPage({
+export default async function CrmGoogleMapsPage({
   params,
   searchParams,
 }: {
@@ -38,19 +31,8 @@ export default async function CrmGoogleReviewsPage({
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Avaliações'>
-            <SteelIcon
-              icon={StarIcon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-      </HeaderInternalNavigation>
       <div className='min-h-0 flex-1 overflow-y-auto p-4 sm:p-6'>
-        <GoogleReviewsScreen
+        <GoogleMapsScreen
           workspaceId={membership.value.workspaceId}
           failureReason={
             query.google === 'error' ? (query.reason ?? 'unknown') : null

@@ -112,12 +112,10 @@ export default async function CrmLayout({
                 Campanhas
               </NavItem>
               <NavItem
-                href={`${base}/sites`}
+                href={`${base}/site`}
                 icon={WebDesign01Icon}
                 activePaths={[
                   `${base}/sites`,
-                  `${base}/social/google_analytics`,
-                  `${base}/social/google_ads`,
                   `${base}/banners`,
                   `${base}/google`,
                   `${base}/forms`,

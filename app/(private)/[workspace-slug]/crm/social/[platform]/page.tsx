@@ -28,6 +28,11 @@ export default async function CrmSocialPlatformPage({
   const meta = CRM_SOCIAL_PLATFORM_META.find((p) => p.slug === platformSlug)
   if (!meta) notFound()
 
+  if (meta.platform === 'GOOGLE_ANALYTICS') {
+    redirect(`/${slug}/crm/site/google-analytics`)
+  }
+  if (meta.platform === 'GOOGLE_ADS') redirect(`/${slug}/crm/site/google-ads`)
+
   const session = await getAuthSession()
   if (!session.ok) redirect('/sign-in')
 
