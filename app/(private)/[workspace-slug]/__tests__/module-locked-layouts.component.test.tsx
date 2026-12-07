@@ -14,7 +14,6 @@ vi.mock('next/navigation', () => ({
 
 const guard = vi.hoisted(() => ({
   hasModuleAccess: vi.fn(),
-  isWorkspacePrivileged: vi.fn(),
 }))
 vi.mock('@/src/lib/module-access-guard', () => guard)
 
@@ -31,7 +30,6 @@ function hrefOf(label: string) {
 describe('module-locked layouts', () => {
   beforeEach(() => {
     pathname.current = '/'
-    guard.isWorkspacePrivileged.mockResolvedValue(false)
   })
 
   it('404s the CRM when the workspace lacks the CRM module', async () => {
@@ -55,27 +53,10 @@ describe('module-locked layouts', () => {
     render(await CrmLayout({ children: <p>conteúdo CRM</p>, params }))
 
     expect(screen.getByText('conteúdo CRM')).toBeTruthy()
-    expect(hrefOf('Todos os leads')).toBe('/acme/crm/leads')
-    expect(hrefOf('Oportunidades')).toBe('/acme/crm/opportunities')
-    expect(hrefOf('Empresas')).toBe('/acme/crm/companies')
-    expect(hrefOf('Pessoas')).toBe('/acme/crm/people')
-  })
-
-  it('links e-mail sync for everyone and API keys only for OWNER/ADMIN', async () => {
-    guard.hasModuleAccess.mockResolvedValue(true)
-    const { unmount } = render(
-      await CrmLayout({ children: <p>conteúdo</p>, params }),
-    )
-    expect(hrefOf('Registro e histórico de e-mails')).toBe(
-      '/acme/crm/email-sync',
-    )
-    expect(screen.queryByText('Chaves de API')).toBeNull()
-    expect(guard.isWorkspacePrivileged).toHaveBeenCalledWith('acme')
-    unmount()
-
-    guard.isWorkspacePrivileged.mockResolvedValue(true)
-    render(await CrmLayout({ children: <p>conteúdo</p>, params }))
-    expect(hrefOf('Chaves de API')).toBe('/acme/crm/integration-keys')
+    expect(hrefOf('Relacionamento')).toBe('/acme/crm/leads')
+    expect(hrefOf('Oportunidades')).toBe('/acme/crm/opportunities/overview')
+    expect(hrefOf('Documentos')).toBe('/acme/crm/documents')
+    expect(hrefOf('Configurações')).toBe('/acme/crm/settings')
   })
 
   it('renders the WhatsApp navigation and highlights the active item', async () => {
