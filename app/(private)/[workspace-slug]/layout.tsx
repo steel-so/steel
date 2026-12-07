@@ -150,7 +150,10 @@ export default async function WorkspaceLayout({
         whiteboardEnabled={workspace.whiteboardEnabled}
       >
         <TourProvider slug={slug} isAdmin={permissions.isPrivileged}>
-          <div className='flex flex-col h-dvh overflow-hidden gap-y-0.5'>
+          <div
+            data-app-shell
+            className='flex flex-col h-dvh overflow-hidden gap-y-0.5'
+          >
             {showTrialBanner && workspace.trialEndsAt && (
               <HeaderPromotionBanner
                 endDate={workspace.trialEndsAt.toISOString()}

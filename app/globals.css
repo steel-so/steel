@@ -168,6 +168,12 @@
     @apply border-border outline-ring/50;
     @apply border-border outline-ring/50;
   }
+  /* The workspace shell fills the viewport and scrolls inside its panels: the
+     document itself must never scroll (no page-level bars, ever). */
+  html:has([data-app-shell]),
+  body:has([data-app-shell]) {
+    overflow: hidden;
+  }
   body {
     @apply bg-background text-foreground;
     @apply bg-background text-foreground;

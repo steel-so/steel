@@ -54,7 +54,7 @@ export function CrmSectionHeader({
   const current = activeTab(pathname, tabs)
 
   return (
-    <div className='sticky top-0 z-18 flex h-12 w-full shrink-0 items-end gap-5 overflow-x-auto border-b border-border/70 bg-primary-foreground px-5'>
+    <div className='sticky top-0 z-18 flex h-12 w-full shrink-0 items-end gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-border/70 bg-primary-foreground px-5'>
       <div className='flex h-full shrink-0 items-center gap-2'>
         <span className='flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary'>
           <SteelIcon icon={icon} size={14} strokeWidth={2} />
@@ -85,7 +85,7 @@ export function CrmSectionHeader({
               <span
                 aria-hidden
                 className={cn(
-                  'absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground transition-opacity',
+                  'absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-foreground transition-opacity',
                   active ? 'opacity-100' : 'opacity-0',
                 )}
               />
