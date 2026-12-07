@@ -117,6 +117,7 @@ model User {
   crmTasksUpdated                    CrmTask[]                     @relation("CrmTaskUpdatedBy")
   crmNotesCreated                    CrmNote[]                     @relation("CrmNoteCreatedBy")
   crmNotesUpdated                    CrmNote[]                     @relation("CrmNoteUpdatedBy")
+  crmStickyNotesCreated              CrmStickyNote[]               @relation("CrmStickyNoteCreatedBy")
   crmActivitiesActed                 CrmActivity[]                 @relation("CrmActivityActor")
   crmQuotasOwned                     CrmQuota[]                    @relation("CrmQuotaOwner")
   crmQuotasCreated                   CrmQuota[]                    @relation("CrmQuotaCreatedBy")
@@ -555,6 +556,7 @@ model Workspace {
   crmCustomFieldDefinitions CrmCustomFieldDefinition[]
   crmTasks                  CrmTask[]
   crmNotes                  CrmNote[]
+  crmStickyNotes            CrmStickyNote[]
   crmActivities             CrmActivity[]
   crmQuotas                 CrmQuota[]
   crmReports                CrmReport[]
@@ -958,6 +960,24 @@ model StickyNote {
 
   @@index([userId, updatedAt])
   @@map("sticky_notes")
+}
+
+/// Workspace-wide sticky note of the CRM: unlike `StickyNote` (private to one
+/// user) every member with CRM access reads and edits it.
+model CrmStickyNote {
+  id          String      @id @default(cuid())
+  content     Json        @map("content")
+  color       StickyColor @default(YELLOW) @map("color")
+  workspaceId String      @map("workspace_id")
+  createdById String      @map("created_by_id")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("CrmStickyNoteCreatedBy", fields: [createdById], references: [id])
+
+  @@index([workspaceId, updatedAt])
+  @@map("crm_sticky_notes")
 }
 
 model Project {

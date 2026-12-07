@@ -25,7 +25,7 @@ describe('CRM sidebar entries', () => {
     for (const href of [
       base,
       `${base}/tasks`,
-      `${base}/notes`,
+      `${base}/stickies`,
       `${base}/dashboards`,
       `${base}/reports`,
       `${base}/social`,

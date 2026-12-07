@@ -82,6 +82,7 @@ export type AuditEntity =
   | 'crm_custom_field_definition'
   | 'crm_task'
   | 'crm_note'
+  | 'crm_sticky_note'
   | 'crm_quota'
   | 'crm_report'
   | 'crm_dashboard'

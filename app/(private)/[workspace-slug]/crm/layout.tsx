@@ -55,7 +55,7 @@ export default async function CrmLayout({
               Seu trabalho
             </NavItem>
             <NavItem
-              href={`${base}/notes`}
+              href={`${base}/stickies`}
               icon={StickyNote01Icon}
               activePaths={[`${base}/notes`]}
             >

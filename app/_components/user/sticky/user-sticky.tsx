@@ -57,14 +57,41 @@ function colorToBg(color: StickyColorDTO): string {
   )
 }
 
+export type StickyChange = { content?: JSONContent; color?: StickyColorDTO }
+
+interface StickyCardProps {
+  sticky: { content: JSONContent; color: StickyColorDTO }
+  onSave: (change: StickyChange) => void
+  onDelete?: () => void
+  /** Small line under the note, e.g. who wrote it. */
+  caption?: ReactNode
+}
+
 interface UserStickyProps {
   sticky: StickyNoteDTO
 }
 
 export function UserStick({ sticky }: UserStickyProps) {
-  const [color, setColor] = useState<StickyColorDTO>(sticky.color)
   const update = useUpdateStickyNote(sticky.id)
   const remove = useDeleteStickyNote()
+
+  return (
+    <StickyCard
+      sticky={sticky}
+      onSave={(change) => update.mutate(change, { onError: notify.error })}
+      onDelete={() => remove.mutate(sticky.id, { onError: notify.error })}
+    />
+  )
+}
+
+/** The note itself (editor, colour, formatting); storage is up to the caller. */
+export function StickyCard({
+  sticky,
+  onSave,
+  onDelete,
+  caption,
+}: StickyCardProps) {
+  const [color, setColor] = useState<StickyColorDTO>(sticky.color)
 
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingContentRef = useRef<JSONContent | null>(null)
@@ -77,7 +104,7 @@ export function UserStick({ sticky }: UserStickyProps) {
     if (pendingContentRef.current) {
       const content = pendingContentRef.current
       pendingContentRef.current = null
-      update.mutate({ content }, { onError: notify.error })
+      onSave({ content })
     }
   }
 
@@ -114,11 +141,7 @@ export function UserStick({ sticky }: UserStickyProps) {
 
   const handleColorChange = (next: StickyColorDTO) => {
     setColor(next)
-    update.mutate({ color: next }, { onError: notify.error })
-  }
-
-  const handleDelete = () => {
-    remove.mutate(sticky.id, { onError: notify.error })
+    onSave({ color: next })
   }
 
   return (
@@ -154,10 +177,15 @@ export function UserStick({ sticky }: UserStickyProps) {
             <SteelIcon icon={CheckListIcon} strokeWidth={2} />
           </StickTextPropsButton>
         </div>
-        <StickTextPropsButton aria-label='Excluir nota' onClick={handleDelete}>
-          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-        </StickTextPropsButton>
+        {onDelete ? (
+          <StickTextPropsButton aria-label='Excluir nota' onClick={onDelete}>
+            <SteelIcon icon={Delete02Icon} strokeWidth={2} />
+          </StickTextPropsButton>
+        ) : null}
       </div>
+      {caption ? (
+        <p className='mt-2 truncate text-muted-foreground text-xs'>{caption}</p>
+      ) : null}
     </div>
   )
 }
