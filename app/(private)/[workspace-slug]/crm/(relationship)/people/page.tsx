@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { CrmPeopleTable } from '@/app/_components/crm/crm-people-table'
+import { CrmPersonWorkspace } from '@/app/_components/crm/records/crm-person-workspace'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
@@ -28,7 +28,7 @@ export default async function CrmPeoplePage({
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
       <div className='min-h-0 flex-1'>
-        <CrmPeopleTable
+        <CrmPersonWorkspace
           workspaceId={membership.value.workspaceId}
           slug={slug}
         />

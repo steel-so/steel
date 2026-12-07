@@ -136,7 +136,7 @@ function LeadCardBody({ lead }: { lead: CrmLeadDTO }) {
   )
 }
 
-const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
+export const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
   RECEIVED: 'Para avançar: registre a primeira tentativa de contato.',
   IN_CONTACT:
     'Para avançar: registre um contato efetivo (uma conversa realizada).',
@@ -913,13 +913,13 @@ function LeadAgentRow({
   )
 }
 
-function LeadPanelShortcuts({ onClose }: { onClose: () => void }) {
+export function LeadPanelShortcuts({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLSpanElement | null>(null)
   useShortcut('crm.record.back', onClose, { ref })
   return <span ref={ref} hidden />
 }
 
-function LeadStagePanel({
+export function LeadStagePanel({
   workspaceId,
   slug,
   lead,
@@ -2214,7 +2214,7 @@ function LeadCompanyField({
   )
 }
 
-function CreateLeadDialog({
+export function CreateLeadDialog({
   workspaceId,
   open,
   onClose,

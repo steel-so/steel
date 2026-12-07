@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { CrmLeadsBoard } from '@/app/_components/crm/crm-leads-board'
+import { CrmLeadWorkspace } from '@/app/_components/crm/records/crm-lead-workspace'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
@@ -28,7 +28,10 @@ export default async function CrmLeadsPage({
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
       <div className='min-h-0 flex-1'>
-        <CrmLeadsBoard workspaceId={membership.value.workspaceId} slug={slug} />
+        <CrmLeadWorkspace
+          workspaceId={membership.value.workspaceId}
+          slug={slug}
+        />
       </div>
     </div>
   )
