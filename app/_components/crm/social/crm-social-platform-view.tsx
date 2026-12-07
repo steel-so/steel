@@ -1,12 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
 import { CrmFacebookStudio } from './crm-facebook-studio'
 import { CrmGoogleAdsStudio } from './crm-google-ads-studio'
 import { CrmGoogleAnalyticsStudio } from './crm-google-analytics-studio'
@@ -42,19 +36,33 @@ export function CrmSocialPlatformView({
 
   const supportsMultiAccount = MULTI_ACCOUNT_PLATFORMS.has(meta.platform)
 
+  const studio = (
+    <>
+      {meta.platform === 'FACEBOOK' && (
+        <CrmFacebookStudio
+          workspaceId={workspaceId}
+          connectionId={connectionId}
+        />
+      )}
+      {meta.platform === 'TIKTOK' && (
+        <CrmTiktokStudio workspaceId={workspaceId} />
+      )}
+      {meta.platform === 'YOUTUBE' && (
+        <CrmYoutubeStudio workspaceId={workspaceId} />
+      )}
+      {meta.platform === 'GOOGLE_ANALYTICS' && (
+        <CrmGoogleAnalyticsStudio workspaceId={workspaceId} />
+      )}
+      {meta.platform === 'GOOGLE_ADS' && (
+        <CrmGoogleAdsStudio workspaceId={workspaceId} />
+      )}
+    </>
+  )
+
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title={meta.label}>
-            <SteelIcon
-              icon={meta.icon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-        {supportsMultiAccount && (
+      {supportsMultiAccount && (
+        <div className='flex h-11 shrink-0 items-center justify-end border-b border-border/70 px-5'>
           <CrmSocialAccountSwitcher
             workspaceId={workspaceId}
             platform={meta.platform}
@@ -62,34 +70,20 @@ export function CrmSocialPlatformView({
             connectionId={connectionId}
             onConnectionChange={handleConnectionChange}
           />
-        )}
-      </HeaderInternalNavigation>
-      <div className='h-full min-h-0 flex-1 overflow-y-scroll p-6'>
-        {meta.platform === 'FACEBOOK' && (
-          <CrmFacebookStudio
-            workspaceId={workspaceId}
-            connectionId={connectionId}
-          />
-        )}
-        {meta.platform === 'INSTAGRAM' && (
+        </div>
+      )}
+      {meta.platform === 'INSTAGRAM' ? (
+        <div className='min-h-0 flex-1'>
           <CrmInstagramStudio
             workspaceId={workspaceId}
             connectionId={connectionId}
           />
-        )}
-        {meta.platform === 'TIKTOK' && (
-          <CrmTiktokStudio workspaceId={workspaceId} />
-        )}
-        {meta.platform === 'YOUTUBE' && (
-          <CrmYoutubeStudio workspaceId={workspaceId} />
-        )}
-        {meta.platform === 'GOOGLE_ANALYTICS' && (
-          <CrmGoogleAnalyticsStudio workspaceId={workspaceId} />
-        )}
-        {meta.platform === 'GOOGLE_ADS' && (
-          <CrmGoogleAdsStudio workspaceId={workspaceId} />
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className='h-full min-h-0 flex-1 overflow-y-scroll p-6'>
+          {studio}
+        </div>
+      )}
     </div>
   )
 }

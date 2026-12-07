@@ -1,20 +1,22 @@
-import { Share08Icon } from '@hugeicons-pro/core-stroke-rounded'
+import {
+  BinocularsIcon,
+  BulbIcon,
+  Calendar01Icon,
+} from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { CrmCompetitorsTable } from '@/app/_components/crm/crm-competitors-table'
+import { CrmHookVaultTable } from '@/app/_components/crm/crm-hook-vault-table'
 import { CrmSocialScheduleStudio } from '@/app/_components/crm/crm-social-schedule-studio'
+import { CrmSidePanel } from '@/app/_components/crm/section/crm-side-panel'
+import { CrmSocialOverview } from '@/app/_components/crm/social/crm-social-overview'
 import { FeatureGate, FeatureUnavailable } from '@/app/_components/feature-gate'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
 export const metadata: Metadata = {
   title: 'Redes sociais | CRM | Steel',
-  description: 'Integrações sociais do CRM',
+  description: 'Visão geral das redes sociais do CRM',
 }
 
 export default async function CrmSocialPage({
@@ -32,29 +34,49 @@ export default async function CrmSocialPage({
     slug,
   )
   if (!membership.ok || !membership.value) notFound()
+  const workspaceId = membership.value.workspaceId
 
   return (
-    <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Redes sociais'>
-            <SteelIcon
-              icon={Share08Icon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-      </HeaderInternalNavigation>
-      <div className='h-full min-h-0 flex-1 overflow-y-scroll p-6'>
-        <FeatureGate
-          workspaceId={membership.value.workspaceId}
-          feature='crm.socialPublishing'
-          fallback={<FeatureUnavailable title='Publicação em redes sociais' />}
-        >
-          <CrmSocialScheduleStudio workspaceId={membership.value.workspaceId} />
-        </FeatureGate>
-      </div>
-    </div>
+    <CrmSidePanel
+      storageKey={`steel:crm-social-panel:${workspaceId}`}
+      wideTabs={['schedule', 'competitors', 'hooks']}
+      tabs={[
+        {
+          id: 'competitors',
+          label: 'Concorrentes',
+          icon: BinocularsIcon,
+          content: (
+            <CrmCompetitorsTable workspaceId={workspaceId} slug={slug} />
+          ),
+        },
+        {
+          id: 'schedule',
+          label: 'Agendar',
+          icon: Calendar01Icon,
+          content: (
+            <FeatureGate
+              workspaceId={workspaceId}
+              feature='crm.socialPublishing'
+              fallback={
+                <FeatureUnavailable title='Publicação em redes sociais' />
+              }
+            >
+              <CrmSocialScheduleStudio workspaceId={workspaceId} />
+            </FeatureGate>
+          ),
+        },
+        {
+          id: 'hooks',
+          label: 'Hook Vault',
+          icon: BulbIcon,
+          content: <CrmHookVaultTable workspaceId={workspaceId} slug={slug} />,
+        },
+      ]}
+    >
+      <CrmSocialOverview
+        workspaceId={workspaceId}
+        base={`/${slug}/crm/social`}
+      />
+    </CrmSidePanel>
   )
 }
