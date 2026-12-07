@@ -8,7 +8,6 @@ import {
   ContextPrimaryAction,
   ContextSidebar,
 } from '@/app/_components/navigation/sidebar-context'
-import { SteelAiAreaNav } from '@/app/_components/steel-ai/steel-ai-area-nav'
 import { SteelAiProvider } from '@/app/_components/steel-ai/steel-ai-context'
 import { SteelAiHistory } from '@/app/_components/steel-ai/steel-ai-history'
 import { SteelIcon } from '@/components/icon/icon'
@@ -63,9 +62,6 @@ export default async function AiLayout({
               </ContextPrimaryAction>
             }
           />
-          <div className='-mt-2'>
-            <SteelAiAreaNav slug={slug} />
-          </div>
           <SteelAiHistory />
         </ContextSidebar>
       </div>

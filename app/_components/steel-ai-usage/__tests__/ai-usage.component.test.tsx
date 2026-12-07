@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SteelAiProvider } from '@/app/_components/steel-ai/steel-ai-context'
 import { mockFetch, renderWithQuery } from '@/src/__tests__/component-utils'
@@ -6,7 +6,6 @@ import {
   toAiUsageAnalyticsDTO,
   toAiUsageOverviewDTO,
 } from '@/src/mappers/ai-usage-analytics.mapper'
-import { SteelAiAreaNav } from '../../steel-ai/steel-ai-area-nav'
 import { AiUsageAnalytics } from '../ai-usage-analytics'
 import { AiUsageOverview } from '../ai-usage-overview'
 
@@ -189,34 +188,5 @@ describe('<AiUsageAnalytics />', () => {
     ])
     wrap(<AiUsageAnalytics workspaceId={WS} canViewWorkspace={false} />)
     expect(await screen.findByText('Sem acesso')).toBeTruthy()
-  })
-})
-
-describe('<SteelAiAreaNav />', () => {
-  it('lists the Steel AI areas and marks the current one', () => {
-    pathname.value = '/acme/ai/analytics'
-    render(<SteelAiAreaNav slug='acme' />)
-    const links = screen.getAllByRole('link')
-    expect(links.map((l) => l.textContent)).toEqual([
-      'Skills',
-      'Agentes',
-      'Procedimentos',
-      'Uso',
-      'Análises',
-      'Avaliações',
-      'Qualidade',
-      'Memória',
-    ])
-    expect(
-      screen
-        .getByRole('link', { name: 'Análises' })
-        .getAttribute('aria-current'),
-    ).toBe('page')
-    expect(
-      screen.getByRole('link', { name: 'Agentes' }).getAttribute('href'),
-    ).toBe('/acme/ai/agents')
-    expect(
-      screen.getByRole('link', { name: 'Uso' }).getAttribute('aria-current'),
-    ).toBeNull()
   })
 })

@@ -116,6 +116,12 @@ const nextConfig: NextConfig = {
       destination: '/:workspace/crm/sites',
       permanent: false,
     },
+    {
+      source:
+        '/:workspace/ai/:area(agents|analytics|evals|memory|procedures|qualidade|skills|usage)/:path*',
+      destination: '/:workspace/ai',
+      permanent: false,
+    },
   ],
   poweredByHeader: false,
   output: 'standalone',
