@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
 import {
@@ -14,6 +15,7 @@ import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { Customer360Panel } from '@/app/_components/customer-360/customer-360-panel'
 import { CustomerContactButtons } from '@/app/_components/customer-360/customer-contact-buttons'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
+import { Button } from '@/components/ui/button'
 import {
   customFieldColumns,
   useCrmCustomFields,
@@ -141,6 +143,16 @@ export function CrmPeopleTable({
           }
           renderRecordExtra={(record) => (
             <div className='flex flex-col gap-6'>
+              <Button
+                variant='outline'
+                size='sm'
+                nativeButton={false}
+                render={
+                  <Link href={`/${slug}/crm/people/${record.id}`}>
+                    Abrir ficha completa
+                  </Link>
+                }
+              />
               <CustomerContactButtons
                 workspaceId={workspaceId}
                 slug={slug}

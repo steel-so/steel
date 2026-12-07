@@ -15,10 +15,25 @@ export type CrmSectionTab = {
   icon?: IconType
 }
 
-function isTabActive(pathname: string, tab: CrmSectionTab): boolean {
-  return [tab.href, ...(tab.activePaths ?? [])].some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  )
+function matchLength(pathname: string, tab: CrmSectionTab): number {
+  return [tab.href, ...(tab.activePaths ?? [])].reduce((best, path) => {
+    const hit = pathname === path || pathname.startsWith(`${path}/`)
+    return hit ? Math.max(best, path.length) : best
+  }, -1)
+}
+
+/** The tab owning the longest matching path wins, so `/x` never beats `/x/y`. */
+function activeTab(pathname: string, tabs: CrmSectionTab[]) {
+  let best: CrmSectionTab | undefined
+  let bestLength = -1
+  for (const tab of tabs) {
+    const length = matchLength(pathname, tab)
+    if (length > bestLength) {
+      best = tab
+      bestLength = length
+    }
+  }
+  return best
 }
 
 /**
@@ -36,6 +51,7 @@ export function CrmSectionHeader({
   tabs: CrmSectionTab[]
 }) {
   const pathname = usePathname()
+  const current = activeTab(pathname, tabs)
 
   return (
     <div className='sticky top-0 z-18 flex h-12 w-full shrink-0 items-end gap-5 overflow-x-auto border-b border-border/70 bg-primary-foreground px-5'>
@@ -48,9 +64,8 @@ export function CrmSectionHeader({
         </span>
       </div>
       <nav aria-label={title} className='flex h-full items-stretch gap-1'>
-        {tabs.map((tab, index) => {
-          const active =
-            index === 0 ? pathname === tab.href : isTabActive(pathname, tab)
+        {tabs.map((tab) => {
+          const active = tab === current
           return (
             <Link
               key={tab.href}

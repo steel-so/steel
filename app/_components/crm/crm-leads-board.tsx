@@ -953,6 +953,12 @@ function LeadStagePanel({
         <p className='text-muted-foreground text-sm'>
           {NEXT_STEP_HINT[lead.stage]}
         </p>
+        <Link
+          href={`/${slug}/crm/leads/${lead.id}`}
+          className='font-medium text-primary text-sm hover:underline'
+        >
+          Abrir ficha completa
+        </Link>
       </SheetHeader>
 
       <div className='flex flex-col gap-6 px-4'>
