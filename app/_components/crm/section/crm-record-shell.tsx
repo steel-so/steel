@@ -93,12 +93,12 @@ export function CrmRecordShell({
               {initials(name)}
             </span>
           )}
-          <div className='min-w-0 space-y-1'>
+          <div className='w-full min-w-0 space-y-1'>
             <h2 className='font-heading font-semibold text-lg leading-tight tracking-tight'>
               {name}
             </h2>
             {subtitle ? (
-              <p className='truncate text-muted-foreground text-sm'>
+              <p className='line-clamp-2 text-muted-foreground text-sm'>
                 {subtitle}
               </p>
             ) : null}
@@ -173,7 +173,7 @@ export function CrmRecordShell({
               <span
                 aria-hidden
                 className={cn(
-                  'absolute inset-x-0 -bottom-px h-0.5 bg-foreground',
+                  'absolute inset-x-0 bottom-0 h-0.5 bg-foreground',
                   side === id ? 'opacity-100' : 'opacity-0',
                 )}
               />
@@ -204,7 +204,7 @@ export function CrmRecordShell({
           ) : null}
         </div>
 
-        <div className='mt-5 flex gap-6 overflow-x-auto border-border/70 border-b px-8'>
+        <div className='mt-5 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-8'>
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -227,7 +227,7 @@ export function CrmRecordShell({
               <span
                 aria-hidden
                 className={cn(
-                  'absolute inset-x-0 -bottom-px h-0.5 bg-foreground',
+                  'absolute inset-x-0 bottom-0 h-0.5 bg-foreground',
                   current?.id === tab.id ? 'opacity-100' : 'opacity-0',
                 )}
               />
