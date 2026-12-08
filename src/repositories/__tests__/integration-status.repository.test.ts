@@ -42,7 +42,7 @@ async function seedWhatsApp(
       workspaceId,
       provider: 'ZAPI',
       label: 'Suporte',
-      phoneNumber: '5511999999999',
+      phoneNumber: `55119999${String(counter).padStart(5, '0')}`,
       zapiInstanceId: `integration-status-instance-${counter}`,
       encryptedZapiToken: 'enc:token',
       createdById,
@@ -178,7 +178,7 @@ describe('IntegrationStatusRepository', () => {
       const sdSnap = snaps.find((s) => s.id === sd.id)
       expect(commSnap).toMatchObject({
         provider: 'ZAPI',
-        name: 'Suporte (5511999999999)',
+        name: `Suporte (${comm.phoneNumber})`,
         rawStatus: 'ERROR',
         statusError: 'sem sinal',
         manageUrl: '/settings/whatsapp',
@@ -603,7 +603,9 @@ describe('IntegrationStatusRepository', () => {
         ),
       )
 
-      const rows = await prisma.integrationSyncState.findMany()
+      const rows = await prisma.integrationSyncState.findMany({
+        where: { kind: 'SOCIAL', targetId: 't1' },
+      })
       expect(rows).toHaveLength(1)
       expect(rows[0].alertedStatus).toBeNull()
       expect(rows[0].alertedAt).toBeNull()

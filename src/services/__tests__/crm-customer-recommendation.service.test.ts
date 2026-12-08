@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, forbidden } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
@@ -115,7 +115,7 @@ describe('CrmCustomerRecommendationService.listForCustomer', () => {
     ],
     ['listByWorkspace (products)', () => CrmProductRepository.listByWorkspace],
   ])('propagates a %s failure', async (_name, pick) => {
-    vi.mocked(pick() as never).mockResolvedValue(dbErr() as never)
+    ;(pick() as unknown as Mock).mockResolvedValue(dbErr())
     expectErr(
       await Service.listForCustomer('u', 'w', 'cu', now),
       'DATABASE_ERROR',

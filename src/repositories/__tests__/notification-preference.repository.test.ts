@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { NotificationPreferenceRepository } from '../notification-preference.repository'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('NotificationPreferenceRepository', () => {
   it('should upsert, list and resolve muted users per workspace and kind', async () => {

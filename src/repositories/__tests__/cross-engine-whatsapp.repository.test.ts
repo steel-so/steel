@@ -18,7 +18,7 @@ async function seedConnection(workspaceId: string, createdById: string) {
       workspaceId,
       provider: 'ZAPI',
       label: 'Suporte',
-      phoneNumber: '5511999999999',
+      phoneNumber: `55119999${String(counter).padStart(5, '0')}`,
       zapiInstanceId: `cross-engine-instance-${counter}`,
       encryptedZapiToken: 'enc:token',
       createdById,
