@@ -35,6 +35,8 @@ export function product(overrides: Partial<CrmProductDTO> = {}): CrmProductDTO {
     billingType: 'MONTHLY',
     kind: 'PRODUCT',
     active: true,
+    ownerId: null,
+    teamUserIds: [],
     position: 0,
     createdById: 'u1',
     updatedById: null,

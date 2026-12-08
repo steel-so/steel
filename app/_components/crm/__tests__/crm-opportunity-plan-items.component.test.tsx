@@ -99,6 +99,8 @@ describe('<CrmOpportunityLineItems /> with plans', () => {
             billingType: 'MONTHLY',
             kind: 'PLAN',
             active: true,
+            ownerId: null,
+            teamUserIds: [],
             position: 0,
             createdById: 'u1',
             updatedById: null,
