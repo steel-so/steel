@@ -27,7 +27,7 @@ function contactFilter(
     or.push({ [columns.lead]: { in: scope.leadIds } })
   if (columns.email && hasAny(scope.emails))
     or.push({ [columns.email]: { in: scope.emails } })
-  return or
+  return or as never[]
 }
 
 /** Multichannel campaigns: delivery, opens, clicks, replies, unsubscribes, cancels. */
@@ -300,7 +300,7 @@ export const broadcastSource: TimelineSource = {
     const rows = await db.whatsAppBroadcastRecipient.findMany({
       where: {
         sentAt: windowFilter(q),
-        contact: { workspaceId: scope.workspaceId, OR: contact },
+        contact: { workspaceId: scope.workspaceId, OR: contact as never[] },
         broadcastList: { workspaceId: scope.workspaceId },
       },
       include: { broadcastList: { select: { id: true, name: true } } },

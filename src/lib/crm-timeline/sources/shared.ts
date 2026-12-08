@@ -55,7 +55,7 @@ export function anyColumnIn(columns: string[], q: SourceQuery) {
   return {
     OR: columns.map((column) => ({
       [column]: window ?? { not: null },
-    })),
+    })) as never[],
   }
 }
 

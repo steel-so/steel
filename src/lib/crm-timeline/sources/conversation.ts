@@ -14,7 +14,7 @@ function whatsappContactFilter(scope: {
   const or: Record<string, unknown>[] = []
   if (hasAny(scope.personIds)) or.push({ crmPersonId: { in: scope.personIds } })
   if (hasAny(scope.waIds)) or.push({ waId: { in: scope.waIds } })
-  return or
+  return or as never[]
 }
 
 const EVENT_LABELS: Record<
@@ -141,7 +141,7 @@ export const emailMessageSource: TimelineSource = {
       or.push({ opportunityId: { in: scope.opportunityIds } })
     if (or.length === 0) return []
     const rows = await db.crmEmailMessage.findMany({
-      where: { workspaceId: scope.workspaceId, OR: or, sentAt: windowFilter(q) },
+      where: { workspaceId: scope.workspaceId, OR: or as never[], sentAt: windowFilter(q) },
       orderBy: { sentAt: 'desc' },
       take: q.limit,
     })

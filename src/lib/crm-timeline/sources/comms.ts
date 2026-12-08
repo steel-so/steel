@@ -25,7 +25,7 @@ export const emailOptOutSource: TimelineSource = {
     if (hasAny(scope.emails)) or.push({ email: { in: scope.emails } })
     if (or.length === 0) return []
     const rows = await db.crmEmailOptOut.findMany({
-      where: { workspaceId: scope.workspaceId, OR: or, createdAt: windowFilter(q) },
+      where: { workspaceId: scope.workspaceId, OR: or as never[], createdAt: windowFilter(q) },
       orderBy: { createdAt: 'desc' },
       take: q.limit,
     })
@@ -62,7 +62,7 @@ export const whatsappBlockSource: TimelineSource = {
       db.whatsAppContact.findMany({
         where: {
           workspaceId: scope.workspaceId,
-          OR: contact,
+          OR: contact as never[],
           broadcastOptedOutAt: windowFilter(q),
         },
         select: {
@@ -77,7 +77,7 @@ export const whatsappBlockSource: TimelineSource = {
           workspaceId: scope.workspaceId,
           blockedAt: windowFilter(q),
           OR: [
-            { contact: { OR: contact } },
+            { contact: { OR: contact as never[] } },
             ...(hasAny(scope.waIds) ? [{ waId: { in: scope.waIds } }] : []),
           ],
         },

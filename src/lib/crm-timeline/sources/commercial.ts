@@ -35,7 +35,7 @@ function linkFilter(
     or.push({ [keys.opportunity]: { in: scope.opportunityIds } })
   if (keys.person && hasAny(scope.personIds))
     or.push({ [keys.person]: { in: scope.personIds } })
-  return or
+  return or as never[]
 }
 
 /** Opportunity row: creation, deal won. */
