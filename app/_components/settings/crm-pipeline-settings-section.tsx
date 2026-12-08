@@ -35,6 +35,8 @@ import {
 import {
   CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX,
   CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN,
+  CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX,
+  CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN,
   CRM_CUSTOMER_INACTIVE_DAYS_MAX,
   CRM_CUSTOMER_INACTIVE_DAYS_MIN,
   CRM_LEAD_OPEN_STAGES,
@@ -79,6 +81,7 @@ export function CrmPipelineSettingsSection({
   const [maxStage, setMaxStage] = useState<CrmLeadStageValue>('NEGOTIATION')
   const [disabledEvents, setDisabledEvents] = useState<string[]>([])
   const [maxPerDay, setMaxPerDay] = useState('5')
+  const [runRetentionDays, setRunRetentionDays] = useState('90')
   const [notifyOwner, setNotifyOwner] = useState(true)
 
   useEffect(() => {
@@ -91,6 +94,7 @@ export function CrmPipelineSettingsSection({
     setMaxStage(settings.funnelAutomationMaxStage)
     setDisabledEvents(settings.funnelAutomationDisabledEvents)
     setMaxPerDay(String(settings.funnelAutomationMaxPerLeadPerDay))
+    setRunRetentionDays(String(settings.workflowRunRetentionDays))
     setNotifyOwner(settings.funnelNotifyOwner)
   }, [settings])
 
@@ -99,6 +103,12 @@ export function CrmPipelineSettingsSection({
     Number.isInteger(perDay) &&
     perDay >= CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN &&
     perDay <= CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX
+
+  const retention = Number(runRetentionDays)
+  const retentionValid =
+    Number.isInteger(retention) &&
+    retention >= CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN &&
+    retention <= CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX
 
   const days = Number(validityDays)
   const daysValid =
@@ -119,6 +129,7 @@ export function CrmPipelineSettingsSection({
       automationEnabled !== settings.funnelAutomationEnabled ||
       maxStage !== settings.funnelAutomationMaxStage ||
       perDay !== settings.funnelAutomationMaxPerLeadPerDay ||
+      retention !== settings.workflowRunRetentionDays ||
       notifyOwner !== settings.funnelNotifyOwner ||
       [...disabledEvents].sort().join() !==
         [...settings.funnelAutomationDisabledEvents].sort().join())
@@ -133,6 +144,12 @@ export function CrmPipelineSettingsSection({
     if (!inactiveValid) {
       notify.error(
         `Informe entre ${CRM_CUSTOMER_INACTIVE_DAYS_MIN} e ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias para a inatividade do cliente.`,
+      )
+      return
+    }
+    if (!retentionValid) {
+      notify.error(
+        `Informe de ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN} a ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX} dias para guardar o histórico das automações.`,
       )
       return
     }
@@ -154,6 +171,7 @@ export function CrmPipelineSettingsSection({
           disabledEvents as (typeof CRM_LEAD_AUTOMATION_EVENTS)[number][],
         funnelAutomationMaxPerLeadPerDay: perDay,
         funnelNotifyOwner: notifyOwner,
+        workflowRunRetentionDays: retention,
       })
       notify.success('Configurações salvas')
     } catch (err) {
@@ -364,6 +382,27 @@ export function CrmPipelineSettingsSection({
                   </Field>
                 </>
               ) : null}
+              <Field>
+                <FieldLabel htmlFor='crm-workflow-retention'>
+                  Dias para guardar o histórico das automações
+                </FieldLabel>
+                <Input
+                  id='crm-workflow-retention'
+                  type='number'
+                  min={CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN}
+                  max={CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX}
+                  value={runRetentionDays}
+                  onChange={(e) => setRunRetentionDays(e.target.value)}
+                  disabled={!isPrivileged}
+                  aria-invalid={!retentionValid}
+                  className='max-w-40'
+                />
+                <FieldDescription>
+                  As execuções concluídas, com falha ou canceladas mais antigas
+                  que isso são apagadas todo dia de madrugada. As que ainda
+                  estão em andamento ficam.
+                </FieldDescription>
+              </Field>
             </FieldGroup>
 
             {isPrivileged ? (
