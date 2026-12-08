@@ -90,7 +90,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Listar leads',
     description: describe(
-      'Leads do workspace na ordem do painel (`position`). Filtre por etapa com `stage`.',
+      'Leads do workspace na ordem do painel (`position`). Filtre por etapa (`stage`), responsável (`ownerId`, membro do workspace) e dia de captação em America/Sao_Paulo (`from` e `to`, `AAAA-MM-DD`, ambos inclusivos).',
       FUNNEL,
       crmAccess('leads', 'VIEW'),
     ),

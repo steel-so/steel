@@ -56774,7 +56774,7 @@
         "tags": ["CRM · Leads"],
         "summary": "Listar leads",
         "operationId": "getWorkspacesByIdCrmLeads",
-        "description": "Leads do workspace na ordem do painel (`position`). Filtre por etapa com `stage`.\n\nFunil: `RECEIVED` → `QUALIFIED` → `IN_SERVICE` → `DEMO_SCHEDULED` → `DEMO_DONE` → `PROPOSAL_SENT` → `NEGOTIATION` → `AWAITING_APPROVAL` → `WON` ou `LOST`. As ações da etapa (tentativa de contato, qualificação, reunião agendada ou realizada, proposta, fechamento) avançam o lead e nunca o fazem recuar; `PATCH .../stage` move para qualquer etapa. Toda mudança, manual ou automática, vira um registro em `stage-events`.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Leads do workspace na ordem do painel (`position`). Filtre por etapa (`stage`), responsável (`ownerId`, membro do workspace) e dia de captação em America/Sao_Paulo (`from` e `to`, `AAAA-MM-DD`, ambos inclusivos).\n\nFunil: `RECEIVED` → `QUALIFIED` → `IN_SERVICE` → `DEMO_SCHEDULED` → `DEMO_DONE` → `PROPOSAL_SENT` → `NEGOTIATION` → `AWAITING_APPROVAL` → `WON` ou `LOST`. As ações da etapa (tentativa de contato, qualificação, reunião agendada ou realizada, proposta, fechamento) avançam o lead e nunca o fazem recuar; `PATCH .../stage` move para qualquer etapa. Toda mudança, manual ou automática, vira um registro em `stage-events`.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -56798,6 +56798,34 @@
                 "LOST"
               ]
             }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Primeiro dia de captação (AAAA-MM-DD, America/Sao_Paulo)."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Último dia de captação (AAAA-MM-DD, America/Sao_Paulo, inclusivo)."
           }
         ],
         "responses": {
