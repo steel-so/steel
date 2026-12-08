@@ -441,7 +441,7 @@ describe('CRM funnel stages through the leads API', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspaceId}/crm/leads`,
-        { name: 'Funnel Lead', emails: [email] },
+        { name: 'Funnel Lead', emails: [email], source: 'Google Ads' },
         cookie,
       )
     ).json()

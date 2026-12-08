@@ -46,11 +46,28 @@ async function waitForKind(
 async function createLead(workspaceId: string, cookie: string, name: string) {
   const res = await postJson(
     api(workspaceId, 'crm/leads'),
-    { name, emails: [`${name.toLowerCase().replace(/\s/g, '.')}@acme.com`] },
+    {
+      name,
+      emails: [`${name.toLowerCase().replace(/\s/g, '.')}@acme.com`],
+      source: 'Google Ads',
+    },
     cookie,
   )
   expect(res.status).toBe(201)
   return (await res.json()).data as { id: string }
+}
+
+/** A workspace has no pipeline until one is created; opportunities need it. */
+async function seedPipeline(workspaceId: string, cookie: string) {
+  const pipeline = await (
+    await postJson(api(workspaceId, 'crm/pipelines'), { name: 'Vendas' }, cookie)
+  ).json()
+  const stage = await postJson(
+    api(workspaceId, `crm/pipelines/${pipeline.data.id}/stages`),
+    { name: 'Novo' },
+    cookie,
+  )
+  expect(stage.status).toBe(201)
 }
 
 async function assignLead(
@@ -116,6 +133,7 @@ describe('CRM notification catalog (events through the API)', () => {
   it('should notify the owner when an opportunity is created', async () => {
     const { user, workspace } = await authenticatedOwner()
     const member = await addMember(workspace.id, 'MEMBER')
+    await seedPipeline(workspace.id, user.cookie)
 
     const created = await postJson(
       api(workspace.id, 'crm/opportunities'),
@@ -135,6 +153,7 @@ describe('CRM notification catalog (events through the API)', () => {
   it('should skip the in-app notice of a kind the user muted', async () => {
     const { user, workspace } = await authenticatedOwner()
     const member = await addMember(workspace.id, 'MEMBER')
+    await seedPipeline(workspace.id, user.cookie)
     await putJson(
       api(workspace.id, 'crm/notification-preferences'),
       { preferences: [{ kind: 'LEAD_ASSIGNED', inApp: false }] },
@@ -187,6 +206,7 @@ describe('CRM notification catalog (events through the API)', () => {
   it('should send nothing of a kind the manager disabled, or when the CRM notices are off', async () => {
     const { user, workspace } = await authenticatedOwner()
     const member = await addMember(workspace.id, 'MEMBER')
+    await seedPipeline(workspace.id, user.cookie)
     await patchJson(
       api(workspace.id, 'crm/notification-settings'),
       { disabledNotificationKinds: ['LEAD_ASSIGNED'] },
