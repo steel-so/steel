@@ -1,20 +1,16 @@
 'use client'
 
-import { Call02Icon, WhatsappIcon } from '@hugeicons-pro/core-stroke-rounded'
-import { useCan } from '@/app/_components/workspace/workspace-permissions'
-import { SteelIcon } from '@/components/icon/icon'
-import { Button } from '@/components/ui/button'
-import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import {
-  type CustomerContactTarget,
-  useCustomerContact,
-} from './use-customer-contact'
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import type { ContactTarget } from '@/src/lib/contact-actions'
 
 /**
- * "WhatsApp" and "Ligar" for a CRM person, company or deal. Hidden while the
- * workspace has no Comunicação module; a button that cannot work says why.
- * `hasPhone` is only passed when the caller already knows the record has no
- * number (a person); companies and deals are resolved by the server.
+ * "WhatsApp" and "Ligar" for a CRM person, company or deal: the shared
+ * platform buttons side by side. `hasPhone` is only passed when the caller
+ * already knows the record has no number (a person); companies and deals are
+ * resolved by the server.
  */
 export function CustomerContactButtons({
   workspaceId,
@@ -25,46 +21,15 @@ export function CustomerContactButtons({
 }: {
   workspaceId: string
   slug: string
-  target: CustomerContactTarget
+  target: ContactTarget
   hasPhone?: boolean
   size?: 'sm' | 'xs'
 }) {
-  const capabilities = useSteelAiCapabilities(workspaceId)
-  const canStart = useCan('conversations', 'CREATE')
-  const contact = useCustomerContact(workspaceId, slug)
-
-  if (!(capabilities.data?.modules ?? []).includes('COMMUNICATION')) return null
-
-  const blocked = !hasPhone
-    ? 'Este cadastro não tem telefone'
-    : !canStart
-      ? 'Você não tem permissão para iniciar conversas'
-      : null
-
+  const props = { workspaceId, slug, target, hasPhone, size }
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <Button
-        type='button'
-        size={size}
-        variant='outline'
-        disabled={contact.pending || blocked !== null}
-        title={blocked ?? 'Abrir a conversa no WhatsApp'}
-        onClick={() => contact.whatsapp(target)}
-      >
-        <SteelIcon icon={WhatsappIcon} strokeWidth={2} className='size-3.5' />
-        WhatsApp
-      </Button>
-      <Button
-        type='button'
-        size={size}
-        variant='outline'
-        disabled={contact.pending || blocked !== null}
-        title={blocked ?? contact.callHint ?? 'Ligar para o contato'}
-        onClick={() => void contact.call(target)}
-      >
-        <SteelIcon icon={Call02Icon} strokeWidth={2} className='size-3.5' />
-        Ligar
-      </Button>
+      <WhatsAppButton {...props} />
+      <CallButton {...props} />
     </div>
   )
 }

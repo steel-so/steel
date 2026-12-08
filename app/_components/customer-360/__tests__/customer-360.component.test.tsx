@@ -391,17 +391,27 @@ describe('CustomerContactButtons', () => {
     data: { modules },
   })
 
-  it('stays hidden without the Comunicação module', async () => {
-    const spy = mockFetch([caps(['CRM'])])
-    const { container } = renderWithQuery(
+  it('is off, and says why, without the Comunicação module', async () => {
+    mockFetch([caps(['CRM'])])
+    renderWithQuery(
       <CustomerContactButtons
         workspaceId={WS}
         slug={SLUG}
         target={{ personId: 'p1' }}
       />,
     )
-    await waitFor(() => expect(spy).toHaveBeenCalled())
-    await waitFor(() => expect(container.textContent).toBe(''))
+    const whatsapp = (await screen.findByRole('button', {
+      name: 'WhatsApp',
+    })) as HTMLButtonElement
+    const call = screen.getByRole('button', {
+      name: 'Ligar',
+    }) as HTMLButtonElement
+    for (const button of [whatsapp, call]) {
+      expect(button.disabled).toBe(true)
+      expect(button.title).toBe(
+        'O módulo Comunicação não está habilitado neste workspace',
+      )
+    }
   })
 
   it('opens the conversation of the record', async () => {
