@@ -92,7 +92,7 @@ export function toCrmRenewalRowDTO(
     contractId: row.id,
     customerId: row.customerId,
     customerName: renewalCustomerName(row),
-    name: row.name,
+    contractName: row.name,
     productId: row.productId,
     value: Number(row.value),
     billingType: row.billingType,

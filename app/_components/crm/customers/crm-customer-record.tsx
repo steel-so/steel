@@ -29,6 +29,7 @@ import {
 } from '@/src/hooks/use-crm-customer-records'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
+import { CRM_RENEWAL_STATUS_LABELS } from '@/src/lib/crm-customer-renewals'
 import type {
   CrmCustomerBillingType,
   CrmCustomerContractDTO,
@@ -40,6 +41,11 @@ import {
   formatRecordDateTime,
   whatsappHref,
 } from '../records/crm-record-format'
+import {
+  CustomerOpportunitiesTab,
+  ExpansionPanel,
+  NewCustomerOpportunityButton,
+} from './customer-growth-panels'
 import {
   BILLING_LABEL,
   CONTRACT_STATUS_LABEL,
@@ -136,6 +142,15 @@ export function CrmCustomerRecord({
             customerId={customer.id}
             status={customer.status}
           />
+          <NewCustomerOpportunityButton
+            workspaceId={workspaceId}
+            customer={{
+              id: customer.id,
+              name: customer.name,
+              companyName: customer.companyName,
+              accountOwnerName: owner ?? null,
+            }}
+          />
         </div>
       }
       info={
@@ -185,6 +200,10 @@ export function CrmCustomerRecord({
                   value={formatRecordDate(customer.nextDueAt) ?? '—'}
                 />
               </div>
+              <ExpansionPanel
+                workspaceId={workspaceId}
+                customerId={customer.id}
+              />
               {customer.sourceLead ? (
                 <div className='space-y-2'>
                   <h3 className='font-heading font-semibold text-sm'>
@@ -214,6 +233,22 @@ export function CrmCustomerRecord({
               workspaceId={workspaceId}
               customerId={customer.id}
               contracts={customer.contracts}
+            />
+          ),
+        },
+        {
+          id: 'opportunities',
+          label: 'Oportunidades',
+          content: (
+            <CustomerOpportunitiesTab
+              workspaceId={workspaceId}
+              slug={slug}
+              customer={{
+                id: customer.id,
+                name: customer.name,
+                companyName: customer.companyName,
+                accountOwnerName: owner ?? null,
+              }}
             />
           ),
         },
@@ -415,6 +450,9 @@ function ContractsTab({
                   {formatBrl(contract.value)}
                   {contract.dueAt
                     ? ` · vence em ${formatRecordDate(contract.dueAt)}`
+                    : ''}
+                  {contract.dueAt
+                    ? ` · renovação: ${CRM_RENEWAL_STATUS_LABELS[contract.renewalStatus].toLowerCase()}`
                     : ''}
                 </p>
               </div>

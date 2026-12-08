@@ -31,6 +31,8 @@ import {
   RecordNameCell,
 } from '../records/crm-record-table'
 import { useSelectedRecord } from '../records/use-selected-record'
+import { CrmCustomerViewTabs } from './crm-customer-view-tabs'
+import { NewCustomerOpportunityButton } from './customer-growth-panels'
 import {
   BILLING_LABEL,
   CONTRACT_STATUS_LABEL,
@@ -162,9 +164,32 @@ export function CrmCustomerWorkspace({
         className: 'whitespace-nowrap',
         cell: (customer) => formatRecordDate(customer.customerSince) ?? '—',
       },
+      {
+        key: 'actions',
+        header: '',
+        className: 'whitespace-nowrap',
+        cell: (customer) => (
+          // biome-ignore lint/a11y/noStaticElementInteractions: keeps the row click from opening the sheet
+          <span
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <NewCustomerOpportunityButton
+              workspaceId={workspaceId}
+              size='xs'
+              customer={{
+                id: customer.id,
+                name: customer.name,
+                companyName: customer.companyName,
+                accountOwnerName: ownerName(customer) ?? null,
+              }}
+            />
+          </span>
+        ),
+      },
     ],
     // biome-ignore lint/correctness/useExhaustiveDependencies: ownerName only reads the users map
-    [lookups.maps.users],
+    [lookups.maps.users, workspaceId],
   )
 
   const selected = customers.find((customer) => customer.id === selectedId)
@@ -212,6 +237,8 @@ export function CrmCustomerWorkspace({
           />
         }
         options={
+          <>
+          <CrmCustomerViewTabs slug={slug} active='customers' />
           <div
             role='group'
             aria-label='Status do cliente'
@@ -243,6 +270,7 @@ export function CrmCustomerWorkspace({
               )
             })}
           </div>
+          </>
         }
       />
       {selected ? (
@@ -348,11 +376,22 @@ export function CustomerSheet({
               </p>
             ) : null}
           </div>
-          <CustomerStatusControl
-            workspaceId={workspaceId}
-            customerId={customer.id}
-            status={customer.status}
-          />
+          <div className='flex shrink-0 flex-col gap-2'>
+            <CustomerStatusControl
+              workspaceId={workspaceId}
+              customerId={customer.id}
+              status={customer.status}
+            />
+            <NewCustomerOpportunityButton
+              workspaceId={workspaceId}
+              customer={{
+                id: customer.id,
+                name: customer.name,
+                companyName: customer.companyName,
+                accountOwnerName: ownerName ?? null,
+              }}
+            />
+          </div>
         </div>
       }
       activities={activities}

@@ -64,7 +64,7 @@ function matches(row: CrmRenewalRowDTO, query: ListCrmRenewalsQuery): boolean {
   }
   const term = query.q?.toLowerCase()
   if (term) {
-    return `${row.customerName} ${row.name}`.toLowerCase().includes(term)
+    return `${row.customerName} ${row.contractName}`.toLowerCase().includes(term)
   }
   return true
 }

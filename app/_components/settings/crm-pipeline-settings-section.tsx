@@ -33,6 +33,8 @@ import {
   CRM_LEAD_OPEN_STAGES,
   CRM_PROPOSAL_VALIDITY_DAYS_MAX,
   CRM_PROPOSAL_VALIDITY_DAYS_MIN,
+  CRM_RENEWAL_LEAD_DAYS_MAX,
+  CRM_RENEWAL_LEAD_DAYS_MIN,
   type CrmLeadOpenStage,
 } from '@/src/schemas/crm-settings.schema'
 
@@ -53,6 +55,8 @@ export function CrmPipelineSettingsSection({
   const [validityDays, setValidityDays] = useState('15')
   const [notifyExpiry, setNotifyExpiry] = useState(true)
   const [inactiveDays, setInactiveDays] = useState('90')
+  const [renewalLeadDays, setRenewalLeadDays] = useState('60')
+  const [renewalAutoCreate, setRenewalAutoCreate] = useState(true)
 
   useEffect(() => {
     if (!settings) return
@@ -60,6 +64,8 @@ export function CrmPipelineSettingsSection({
     setValidityDays(String(settings.proposalValidityDays))
     setNotifyExpiry(settings.notifyProposalExpiry)
     setInactiveDays(String(settings.customerInactiveAfterDays))
+    setRenewalLeadDays(String(settings.renewalLeadDays))
+    setRenewalAutoCreate(settings.renewalAutoCreateOpportunity)
   }, [settings])
 
   const days = Number(validityDays)
@@ -72,11 +78,18 @@ export function CrmPipelineSettingsSection({
     Number.isInteger(inactive) &&
     inactive >= CRM_CUSTOMER_INACTIVE_DAYS_MIN &&
     inactive <= CRM_CUSTOMER_INACTIVE_DAYS_MAX
+  const renewalLead = Number(renewalLeadDays)
+  const renewalLeadValid =
+    Number.isInteger(renewalLead) &&
+    renewalLead >= CRM_RENEWAL_LEAD_DAYS_MIN &&
+    renewalLead <= CRM_RENEWAL_LEAD_DAYS_MAX
   const dirty =
     !!settings &&
     (reopenStage !== settings.leadReopenStage ||
       days !== settings.proposalValidityDays ||
       inactive !== settings.customerInactiveAfterDays ||
+      renewalLead !== settings.renewalLeadDays ||
+      renewalAutoCreate !== settings.renewalAutoCreateOpportunity ||
       notifyExpiry !== settings.notifyProposalExpiry)
 
   async function handleSave() {
@@ -92,12 +105,20 @@ export function CrmPipelineSettingsSection({
       )
       return
     }
+    if (!renewalLeadValid) {
+      notify.error(
+        `Informe entre ${CRM_RENEWAL_LEAD_DAYS_MIN} e ${CRM_RENEWAL_LEAD_DAYS_MAX} dias de antecedência para a renovação.`,
+      )
+      return
+    }
     try {
       await update.mutateAsync({
         leadReopenStage: reopenStage,
         proposalValidityDays: days,
         notifyProposalExpiry: notifyExpiry,
         customerInactiveAfterDays: inactive,
+        renewalLeadDays: renewalLead,
+        renewalAutoCreateOpportunity: renewalAutoCreate,
       })
       notify.success('Configurações salvas')
     } catch (err) {
@@ -202,6 +223,41 @@ export function CrmPipelineSettingsSection({
                   prazo passa a inativo. Um contrato ativo ou um novo negócio
                   ganho o reativa.
                 </FieldDescription>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor='crm-renewal-lead-days'>
+                  Abrir a oportunidade de renovação (dias antes do vencimento)
+                </FieldLabel>
+                <Input
+                  id='crm-renewal-lead-days'
+                  type='number'
+                  min={CRM_RENEWAL_LEAD_DAYS_MIN}
+                  max={CRM_RENEWAL_LEAD_DAYS_MAX}
+                  value={renewalLeadDays}
+                  onChange={(e) => setRenewalLeadDays(e.target.value)}
+                  disabled={!isPrivileged}
+                  aria-invalid={!renewalLeadValid}
+                  className='max-w-40'
+                />
+                <FieldDescription>
+                  O sistema avisa o responsável a 90, 60, 30 e 7 dias do
+                  vencimento, independentemente deste prazo.
+                </FieldDescription>
+              </Field>
+
+              <Field orientation='horizontal'>
+                <Switch
+                  id='crm-renewal-auto-create'
+                  checked={renewalAutoCreate}
+                  onCheckedChange={(checked) =>
+                    setRenewalAutoCreate(checked === true)
+                  }
+                  disabled={!isPrivileged}
+                />
+                <FieldLabel htmlFor='crm-renewal-auto-create'>
+                  Criar a oportunidade de renovação automaticamente
+                </FieldLabel>
               </Field>
             </FieldGroup>
 

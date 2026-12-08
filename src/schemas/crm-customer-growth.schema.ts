@@ -119,7 +119,7 @@ export interface CrmRenewalRowDTO {
   contractId: string
   customerId: string
   customerName: string
-  name: string
+  contractName: string
   productId: string | null
   value: number
   billingType: 'ONE_TIME' | 'MONTHLY' | 'YEARLY'
