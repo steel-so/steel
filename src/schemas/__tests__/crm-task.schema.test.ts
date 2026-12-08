@@ -84,3 +84,38 @@ describe('UpdateCrmTaskSchema — clearing optional fields', () => {
     expect(result.data).not.toHaveProperty('body')
   })
 })
+
+describe('follow-up fields', () => {
+  it('accepts leadId and a follow-up kind on create', () => {
+    const result = CreateCrmTaskSchema.safeParse({
+      title: 'Retomar',
+      leadId: 'l1',
+      kind: 'FOLLOW_UP',
+      dueDate: '2026-12-10T12:00:00Z',
+    })
+    expect(result.success).toBe(true)
+    expect(result.data?.kind).toBe('FOLLOW_UP')
+    expect(result.data?.leadId).toBe('l1')
+  })
+
+  it('leaves the kind undefined when omitted and rejects unknown kinds', () => {
+    expect(CreateCrmTaskSchema.parse({ title: 'x' }).kind).toBeUndefined()
+    expect(
+      CreateCrmTaskSchema.safeParse({ title: 'x', kind: 'CALL' }).success,
+    ).toBe(false)
+  })
+
+  it('allows unlinking the lead on update', () => {
+    expect(UpdateCrmTaskSchema.parse({ leadId: null }).leadId).toBeNull()
+  })
+
+  it('parses the overdue and kind list filters', () => {
+    const parsed = ListCrmTasksSchema.parse({
+      kind: 'FOLLOW_UP',
+      overdue: 'true',
+      leadId: 'l1',
+    })
+    expect(parsed).toEqual({ kind: 'FOLLOW_UP', overdue: true, leadId: 'l1' })
+    expect(ListCrmTasksSchema.parse({}).overdue).toBeUndefined()
+  })
+})

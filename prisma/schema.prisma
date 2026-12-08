@@ -169,6 +169,8 @@ model User {
   crmEmailAccounts                   CrmEmailAccount[]             @relation("CrmEmailAccountUser")
   crmEmailMessagesCreated            CrmEmailMessage[]             @relation("CrmEmailMessageCreatedBy")
   crmCalendarEventsCreated           CrmCalendarEvent[]            @relation("CrmCalendarEventCreatedBy")
+  crmCalendarEventsOwned             CrmCalendarEvent[]            @relation("CrmCalendarEventOwner")
+  crmPriceListsCreated               CrmPriceList[]                @relation("CrmPriceListCreatedBy")
 
   sdDepartmentMemberships   SdDepartmentMember[]       @relation("SdDepartmentMemberUser")
   sdCustomersCreated        SdCustomer[]               @relation("SdCustomerCreatedBy")
@@ -601,6 +603,7 @@ model Workspace {
   crmEmailAccounts          CrmEmailAccount[]
   crmEmailMessages          CrmEmailMessage[]
   crmCalendarEvents         CrmCalendarEvent[]
+  crmPriceLists             CrmPriceList[]
   crmHookVaultItems         CrmHookVaultItem[]
   crmBanners                CrmBanner[]
   crmTrackedCompetitors     CrmTrackedCompetitor[]
@@ -2799,6 +2802,8 @@ model CrmPipelineStage {
 enum CrmCatalogItemKind {
   PRODUCT
   SERVICE
+  /// Recurring plan: billingType carries the period (MONTHLY/YEARLY).
+  PLAN
 }
 
 /// Produto/serviço do catálogo da workspace.
@@ -2833,6 +2838,7 @@ model CrmProduct {
   lineItems     CrmOpportunityLineItem[]
   leadInterests CrmLeadInterestProduct[]
   opportunities CrmOpportunity[] @relation("CrmOpportunityProduct")
+  priceListItems CrmPriceListItem[]
 
   @@unique([workspaceId, sku])
   @@index([workspaceId])
@@ -2840,6 +2846,51 @@ model CrmProduct {
   @@index([deletedAt])
   @@index([ownerId])
   @@map("crm_products")
+}
+
+/// Tabela de preços da workspace: preço por produto/plano/serviço, com
+/// moeda e validade. O seletor de itens da oportunidade usa o preço da tabela
+/// como padrão; o item continua aceitando preço manual.
+model CrmPriceList {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  name        String
+  currency    String    @default("BRL")
+  active      Boolean   @default(true)
+  validFrom   DateTime? @map("valid_from")
+  validUntil  DateTime? @map("valid_until")
+  createdById String    @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User               @relation("CrmPriceListCreatedBy", fields: [createdById], references: [id])
+  items     CrmPriceListItem[]
+
+  @@index([workspaceId])
+  @@index([deletedAt])
+  @@map("crm_price_lists")
+}
+
+/// Preço de um produto numa tabela. A validade do item, quando presente,
+/// restringe a da tabela.
+model CrmPriceListItem {
+  id          String    @id @default(cuid())
+  priceListId String    @map("price_list_id")
+  productId   String    @map("product_id")
+  price       Decimal   @db.Decimal(14, 2)
+  validFrom   DateTime? @map("valid_from")
+  validUntil  DateTime? @map("valid_until")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  priceList CrmPriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  product   CrmProduct   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([priceListId, productId])
+  @@index([productId])
+  @@map("crm_price_list_items")
 }
 
 /// Oportunidade de venda vinculada a um pipeline/etapa.
@@ -3126,6 +3177,8 @@ model CrmLead {
   notes                 CrmNote[]
   scoreEvents           CrmLeadScoreEvent[]
   cadenceEnrollments    CrmCadenceEnrollment[]
+  tasks                 CrmTask[]
+  calendarEvents        CrmCalendarEvent[]
 
   @@unique([workspaceId, externalSource, externalId])
   @@index([workspaceId])
@@ -3289,6 +3342,10 @@ model CrmSettings {
   opportunityOwnerStrategy CrmOwnerStrategy[] @default([]) @map("opportunity_owner_strategy")
   /// Users eligible for the ROUND_ROBIN strategy.
   opportunityOwnerPool String[]     @default([]) @map("opportunity_owner_pool")
+  /// Avisar (sem bloquear) quando uma oportunidade em etapa avançada não tem data de fechamento.
+  closeDateWarningEnabled Boolean   @default(true) @map("close_date_warning_enabled")
+  /// Etapa avançada = probabilidade efetiva (%) igual ou acima deste valor.
+  closeDateLateStageProbability Int @default(50) @map("close_date_late_stage_probability")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -3444,6 +3501,12 @@ enum CrmTaskStatus {
   DONE
 }
 
+enum CrmTaskKind {
+  TASK
+  FOLLOW_UP
+  MEETING
+}
+
 /// Tarefa vinculada opcionalmente a Company/Person/Opportunity.
 model CrmTask {
   id            String        @id @default(cuid())
@@ -3455,6 +3518,8 @@ model CrmTask {
   companyId     String?       @map("company_id")
   personId      String?       @map("person_id")
   opportunityId String?       @map("opportunity_id")
+  leadId        String?       @map("lead_id")
+  kind          CrmTaskKind   @default(TASK)
   workspaceId   String        @map("workspace_id")
   createdById   String        @map("created_by_id")
   updatedById   String?       @map("updated_by_id")
@@ -3467,6 +3532,7 @@ model CrmTask {
   company     CrmCompany?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
   person      CrmPerson?      @relation(fields: [personId], references: [id], onDelete: SetNull)
   opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  lead        CrmLead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
   assignee    User?           @relation("CrmTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   createdBy   User            @relation("CrmTaskCreatedBy", fields: [createdById], references: [id])
   updatedBy   User?           @relation("CrmTaskUpdatedBy", fields: [updatedById], references: [id])
@@ -3475,6 +3541,8 @@ model CrmTask {
   @@index([companyId])
   @@index([personId])
   @@index([opportunityId])
+  @@index([leadId])
+  @@index([workspaceId, kind, dueDate])
   @@index([assigneeId])
   @@index([deletedAt])
   @@map("crm_tasks")
@@ -4941,6 +5009,17 @@ model CrmEmailMessage {
   @@map("crm_email_messages")
 }
 
+enum CrmCalendarEventKind {
+  MEETING
+  DEMO
+}
+
+enum CrmCalendarEventStatus {
+  SCHEDULED
+  DONE
+  CANCELED
+}
+
 /// Evento de agenda registrado manualmente, vinculado a um contato e/ou
 /// oportunidade.
 model CrmCalendarEvent {
@@ -4955,11 +5034,22 @@ model CrmCalendarEvent {
   attendees     String[] @default([])
   personId      String?  @map("person_id")
   opportunityId String?  @map("opportunity_id")
+  leadId        String?  @map("lead_id")
+  /// Registro CrmLeadMeeting criado junto da demonstração (funil do lead).
+  leadMeetingId String?  @map("lead_meeting_id")
+  kind          CrmCalendarEventKind   @default(MEETING)
+  status        CrmCalendarEventStatus @default(SCHEDULED)
+  format        CrmLeadMeetingFormat?
+  /// Link da videochamada ou endereço, conforme o formato.
+  location      String?
+  ownerId       String?  @map("owner_id")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   account     CrmEmailAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  lead        CrmLead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  owner       User?            @relation("CrmCalendarEventOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy   User             @relation("CrmCalendarEventCreatedBy", fields: [createdById], references: [id])
   person      CrmPerson?       @relation(fields: [personId], references: [id], onDelete: SetNull)
   opportunity CrmOpportunity?  @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
@@ -4967,6 +5057,8 @@ model CrmCalendarEvent {
   @@index([workspaceId])
   @@index([personId, startsAt])
   @@index([opportunityId, startsAt])
+  @@index([leadId, startsAt])
+  @@index([workspaceId, kind, status, startsAt])
   @@map("crm_calendar_events")
 }
 
@@ -5935,6 +6027,8 @@ enum NotificationKind {
   CRM_TASK_ASSIGNED
   /// CRM: task due within 1 h or overdue.
   CRM_TASK_DUE
+  /// CRM: demo/meeting starting within 1 h.
+  CRM_MEETING_REMINDER
   CRM_CUSTOMER_HEALTH_DROP
   CRM_OPPORTUNITY_AT_RISK
   /// CRM: a contract is about to expire (renewal window).

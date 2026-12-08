@@ -1,6 +1,9 @@
 'use client'
 
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { CrmCloseForecastSummary } from '@/app/_components/crm/crm-close-forecast-summary'
+import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
+import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
 import {
   applyNlResult,
@@ -486,6 +489,23 @@ export function CrmOpportunitiesTable({
                 canEdit={canEdit}
               />
               <DealRoomPanel
+                workspaceId={workspaceId}
+                opportunityId={record.id}
+                canEdit={canEdit}
+              />
+              <CrmCloseForecastSummary
+                workspaceId={workspaceId}
+                opportunityId={record.id}
+                canEdit={canEdit}
+                onChanged={refetch}
+              />
+              <CrmFollowUpsSection
+                workspaceId={workspaceId}
+                opportunityId={record.id}
+                personId={record.pointOfContactId}
+                companyId={record.companyId}
+              />
+              <CrmDemoMeetingsSection
                 workspaceId={workspaceId}
                 opportunityId={record.id}
                 canEdit={canEdit}

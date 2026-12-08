@@ -522,6 +522,7 @@ export const NotificationListDTO = dto(
           'CRM_OPPORTUNITY_ASSIGNED',
           'CRM_DEAL_CLOSED',
           'CRM_TASK_ASSIGNED',
+          'CRM_MEETING_REMINDER',
           'CRM_TASK_DUE',
           'QA_LOW_SCORE',
           'CRM_CUSTOMER_HEALTH_DROP',

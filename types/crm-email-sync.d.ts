@@ -40,6 +40,13 @@ export interface CrmCalendarEventDTO {
   attendees: string[]
   personId: string | null
   opportunityId: string | null
+  leadId: string | null
+  leadMeetingId: string | null
+  kind: 'MEETING' | 'DEMO'
+  status: 'SCHEDULED' | 'DONE' | 'CANCELED'
+  format: 'IN_PERSON' | 'ONLINE' | null
+  location: string | null
+  ownerId: string | null
   createdAt: string
   updatedAt: string
 }

@@ -10,7 +10,8 @@ order: 3
 Uma oportunidade tem nome, valor, funil, etapa, empresa, ponto de contato,
 responsável e data de fechamento. Na seção **Itens**, adicione produtos do
 catálogo (ou um item avulso) com quantidade, preço e desconto; o total é
-calculado. Remover um item pede confirmação (**Remover este item?**).
+calculado, com **Subtotal**, **Descontos** e, quando há planos, a **Recorrência
+mensal** (um plano anual entra dividido por 12). Remover um item pede confirmação (**Remover este item?**).
 
 Crie em **Oportunidades** (ou <Kbd>C</Kbd> <Kbd>O</Kbd>): a janela **Criar
 oportunidade** pede só o essencial e o resto você completa na ficha, como em
@@ -117,6 +118,47 @@ A mesma barra existe em **Leads**, **Pessoas** e **Empresas**; veja os
 exemplos em [Leads](/docs/crm/leads) e em
 [Pessoas e empresas](/docs/crm/pessoas-e-empresas).
 
+### Data de fechamento e valor ponderado
+
+No alto da ficha, **Fechamento previsto** mostra a data esperada e o **Valor
+ponderado** (valor × chance de fechar). A chance é a da própria oportunidade,
+se você definiu uma, ou a da etapa. Sem data, o negócio fica fora da
+[previsão](#previsão).
+
+Quando a oportunidade está numa etapa avançada (chance de **50%** ou mais, por
+padrão) e ainda não tem data, a ficha mostra um aviso e um campo para
+informá-la. É só um aviso: nada bloqueia a mudança de etapa. Administradores
+ligam ou desligam o aviso e ajustam a chance mínima na tela **Previsão**
+(**Avisar em etapa avançada**).
+
+### Demonstrações
+
+Na ficha da oportunidade, em **Demonstrações**, escolha data e hora, o formato
+(**Online** ou **Presencial**), o link ou endereço e os participantes (e-mails)
+e clique em **Agendar demonstração**. O responsável é o da oportunidade, e a
+demonstração dura 45 minutos. Ela aparece em **Registro de e-mails › Agenda**
+com a marca **Demonstração**, na ficha da oportunidade e na aba
+**Demonstrações** do lead.
+
+- **Reagendar** muda a data (a duração é mantida); **Concluir** marca como
+  feita; **Cancelar** libera o horário.
+- Cerca de uma hora antes, o responsável recebe uma notificação
+  (**Reunião começando**). Reagendar gera um novo lembrete para o novo horário.
+- Quando a oportunidade tem lead, a demonstração também vira a **reunião** do
+  lead no funil. Isso só vale com o lead em **Interesse/Oportunidade**; em
+  outra etapa a demonstração é agendada mesmo assim e o Steel avisa que a
+  reunião do lead não foi registrada. Cancelar a demonstração remove a reunião
+  do lead.
+
+### Follow-ups
+
+Em **Follow-ups**, na ficha da oportunidade ou do lead, agende o próximo contato
+com um toque: **Amanhã**, **Em 3 dias** ou **Em 1 semana** (sempre às 9h), ou
+escolha data e hora e clique em **Agendar**. O follow-up é uma tarefa do tipo
+**Follow-up**, atribuída a você, que aparece na linha do tempo do registro e
+recebe os mesmos avisos de prazo (vence em breve e atrasada). Em **Tarefas**, o
+botão **Follow-ups atrasados** mostra só os que passaram do prazo.
+
 ## Funis
 
 Em **Funis** (e em **Configurações › Funis**), crie funis de venda
@@ -134,17 +176,27 @@ oportunidades, a coluna que indica o funil se chama **Funil**.
   Membros consultam os funis; criar e alterar funis é para administradores.
 </Callout>
 
-## Produtos e Serviços
+## Produtos, Planos e Serviços
 
-Em **Produtos e Serviços**, cadastre o que você vende: nome, tipo (produto ou
-serviço), descrição, preço, cobrança (único, mensal ou anual) e se está ativo.
-Use o filtro **Todos / Produtos / Serviços** para ver só um tipo.
+Em **Produtos e Serviços**, cadastre o que você vende: nome, tipo (**Produto**,
+**Serviço** ou **Plano**), descrição, preço, cobrança (único, mensal ou anual) e
+se está ativo. Um **Plano** é cobrado por período, então precisa ser mensal ou
+anual. Use o filtro **Todos / Produtos / Serviços / Planos** para ver só um tipo.
 
 Ao criar ou editar uma oportunidade, use a seção **Produtos e serviços** para
 vincular um ou mais itens do catálogo, ajustar quantidade e desconto e remover
 itens. Se você não informar o valor da oportunidade ao criá-la com itens
 vinculados, ele é preenchido com a soma dos itens. Os itens também entram nas
 propostas.
+
+### Tabelas de preços
+
+O botão **Tabelas de preços** (em **Produtos e Serviços**) cria listas como
+"Parceiros" ou "Varejo", com um preço por item do catálogo. Item sem preço na
+tabela usa o preço do catálogo. Numa oportunidade, escolha a tabela ao lado de
+**Vincular**: o preço dela vira o padrão dos itens vinculados, e você ainda pode
+digitar outro preço (ou desconto) em cada linha. Tabelas inativas não aparecem na lista; fora da
+validade, vale o preço do catálogo.
 
 ## Previsão
 
@@ -156,3 +208,8 @@ A tela **Previsão** mostra, por mês ou trimestre e por responsável:
 - **Atingimento** da meta.
 
 Para entrar na previsão, a oportunidade precisa ter um responsável.
+
+Oportunidades abertas **sem data de fechamento** não entram em nenhum período.
+Em vez de sumirem, aparecem no fim da tela, em **Sem data de fechamento**, com o
+valor total e o valor ponderado que ficam fora da previsão. Defina a data de
+cada uma para o negócio cair no mês certo.

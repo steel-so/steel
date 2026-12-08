@@ -31,16 +31,18 @@ const BILLING_STYLES: Record<CrmBillingTypeDTO, string> = {
   YEARLY: 'bg-violet-500/15 text-violet-600',
 }
 
-const KINDS: CrmCatalogItemKindDTO[] = ['PRODUCT', 'SERVICE']
+const KINDS: CrmCatalogItemKindDTO[] = ['PRODUCT', 'SERVICE', 'PLAN']
 
 const KIND_LABELS: Record<CrmCatalogItemKindDTO, string> = {
   PRODUCT: 'Produto',
   SERVICE: 'Serviço',
+  PLAN: 'Plano',
 }
 
 const KIND_STYLES: Record<CrmCatalogItemKindDTO, string> = {
   PRODUCT: 'bg-emerald-500/15 text-emerald-600',
   SERVICE: 'bg-amber-500/15 text-amber-600',
+  PLAN: 'bg-blue-500/15 text-blue-600',
 }
 
 type KindFilter = 'ALL' | CrmCatalogItemKindDTO
@@ -49,6 +51,7 @@ const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
   { value: 'PRODUCT', label: 'Produtos' },
   { value: 'SERVICE', label: 'Serviços' },
+  { value: 'PLAN', label: 'Planos' },
 ]
 
 const COLUMNS: GridColumn[] = [

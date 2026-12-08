@@ -11,6 +11,8 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
+import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import {
   STAGE_LABELS,
   STAGE_STYLES,
@@ -262,13 +264,14 @@ export function CrmLeadRecord({
                       description={[
                         item.productName,
                         `${item.pipelineName} · ${item.stageName}`,
+                        `fecha em ${item.closeDate ? formatRecordDate(item.closeDate) : 'sem data'}`,
                         item.stageCategory === 'LOST' && item.lossReason
                           ? crmOpportunityLossReasonLabel(item.lossReason)
                           : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
-                      trailing={formatBrl(item.amount)}
+                      trailing={`${formatBrl(item.amount)} · pond. ${formatBrl(item.weightedAmount)}`}
                       href={`${base}/opportunities?record=${item.id}`}
                       action={
                         item.stageCategory === 'LOST' ? (
@@ -288,6 +291,24 @@ export function CrmLeadRecord({
                   ))
                 )}
               </div>
+            ),
+          },
+          {
+            id: 'demos',
+            label: 'Demonstrações',
+            content: (
+              <CrmDemoMeetingsSection
+                workspaceId={workspaceId}
+                leadId={leadId}
+                schedulingOpportunityId={opportunities[0]?.id}
+              />
+            ),
+          },
+          {
+            id: 'follow-ups',
+            label: 'Follow-ups',
+            content: (
+              <CrmFollowUpsSection workspaceId={workspaceId} leadId={leadId} />
             ),
           },
           {

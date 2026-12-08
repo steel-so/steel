@@ -30,7 +30,10 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
     companyId: searchParams.get('companyId') ?? undefined,
     personId: searchParams.get('personId') ?? undefined,
     opportunityId: searchParams.get('opportunityId') ?? undefined,
+    leadId: searchParams.get('leadId') ?? undefined,
     status: searchParams.get('status') ?? undefined,
+    kind: searchParams.get('kind') ?? undefined,
+    overdue: searchParams.get('overdue') ?? undefined,
   })
 
   if (!parsed.success) {

@@ -14,6 +14,8 @@ export function createFakeCrmSettings(
     ...CRM_SETTINGS_DEFAULTS,
     opportunityOwnerStrategy: [],
     opportunityOwnerPool: [],
+    closeDateWarningEnabled: true,
+    closeDateLateStageProbability: 50,
     updatedById: null,
     createdAt: now,
     updatedAt: now,

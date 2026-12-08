@@ -251,6 +251,12 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'alarm',
     color: 'amber',
   },
+  CRM_MEETING_REMINDER: {
+    module: 'CRM',
+    label: 'Reunião começando',
+    icon: 'alarm',
+    color: 'amber',
+  },
   QA_LOW_SCORE: {
     module: 'OTHER',
     label: 'Nota baixa no QA',

@@ -1,5 +1,6 @@
 import type { Job } from 'bullmq'
 import { logger } from '@/lib/axiom/logger'
+import { CrmMeetingReminderService } from '@/src/services/crm-meeting-reminder.service'
 import {
   CrmTaskReminderService,
   type CrmTaskReminderTickResult,
@@ -18,10 +19,21 @@ export async function processCrmTaskReminders(
           `Failed to run CRM task reminders: ${result.error.code} (${result.error.message})`,
         )
       }
+      // Demo reminders ride the same 15-min tick; a failure here must not
+      // fail (and re-run) the task reminders that already went out.
+      const meetings = await CrmMeetingReminderService.runTick()
+      if (!meetings.ok) {
+        logger.error('queue.crm_task_reminders.meeting_tick_failed', {
+          component: 'Worker',
+          jobId: job.id,
+          code: meetings.error.code,
+        })
+      }
       logger.info('queue.crm_task_reminders.tick_completed', {
         component: 'Worker',
         jobId: job.id,
         ...result.value,
+        meetings: meetings.ok ? meetings.value : null,
       })
       return result.value
     }

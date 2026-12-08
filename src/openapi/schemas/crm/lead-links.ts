@@ -13,6 +13,9 @@ export const CrmLeadLinksDTO = dto(
         amount: z.number().nullable(),
         stageName: z.string(),
         pipelineName: z.string(),
+        closeDate: z.string().nullable(),
+        probability: z.number(),
+        weightedAmount: z.number(),
       }),
     ),
     proposals: z.array(

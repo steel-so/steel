@@ -1,4 +1,8 @@
 import { describeDelivery } from '@/src/lib/crm-campaign-delivery'
+import {
+  effectiveProbability,
+  weightedAmount,
+} from '@/src/lib/crm-close-forecast'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import type {
@@ -31,7 +35,11 @@ export const CrmLeadLinksRepository = {
               productId: true,
               lossReason: true,
               product: { select: { name: true } },
-              stage: { select: { name: true, category: true } },
+              closeDate: true,
+              probability: true,
+              stage: {
+                select: { name: true, category: true, probability: true },
+              },
               pipeline: { select: { name: true } },
             },
           },
@@ -101,6 +109,12 @@ export const CrmLeadLinksRepository = {
           productId: o.productId,
           productName: o.product?.name ?? null,
           lossReason: o.lossReason,
+          closeDate: o.closeDate ? o.closeDate.toISOString() : null,
+          probability: effectiveProbability(o.probability, o.stage.probability),
+          weightedAmount: weightedAmount(
+            o.amount === null ? null : Number(o.amount),
+            effectiveProbability(o.probability, o.stage.probability),
+          ),
         })),
         proposals: lead.proposals,
         campaigns: recipients.map((r) => ({

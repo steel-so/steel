@@ -15,6 +15,8 @@ export function createFakeCrmTask(overrides?: Partial<CrmTask>): CrmTask {
     companyId: null,
     personId: null,
     opportunityId: null,
+    leadId: null,
+    kind: 'TASK',
     workspaceId: createId(),
     createdById: createId(),
     updatedById: null,
@@ -40,6 +42,8 @@ export function createFakeCrmTaskDTO(
     companyId: null,
     personId: null,
     opportunityId: null,
+    leadId: null,
+    kind: 'TASK',
     workspaceId: createId(),
     createdById: createId(),
     updatedById: null,
@@ -61,6 +65,9 @@ export async function seedCrmTask(
       | 'companyId'
       | 'personId'
       | 'opportunityId'
+      | 'leadId'
+      | 'kind'
+      | 'dueDate'
       | 'assigneeId'
       | 'position'
       | 'deletedAt'

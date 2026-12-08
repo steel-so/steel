@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { CrmOpportunityLineItemDTO } from '@/types/crm-opportunity'
+import type { CrmBillingTypeDTO } from '@/types/crm-product'
 
 type ApiResponse<T> = { success: boolean; data?: T; message?: string }
 
@@ -66,6 +67,7 @@ export function createCrmOpportunityLineItem(
     quantity: number
     unitPrice?: number
     discountPct?: number
+    billingType?: CrmBillingTypeDTO
   },
 ): Promise<MutationResult> {
   return send(baseUrl(workspaceId, opportunityId), {
