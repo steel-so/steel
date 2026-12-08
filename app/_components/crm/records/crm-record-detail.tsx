@@ -57,7 +57,7 @@ export function CrmRecordSplit({
   )
 }
 
-function QuickAction({ action }: { action: RecordQuickAction }) {
+export function QuickAction({ action }: { action: RecordQuickAction }) {
   const icon = (
     <SteelIcon
       icon={action.icon}
