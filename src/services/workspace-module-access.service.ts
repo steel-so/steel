@@ -6,6 +6,7 @@ import { ok, type Result } from '@/src/lib/result'
 import { toWorkspaceModuleAccessDTO } from '@/src/mappers/workspace-module-access.mapper'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { CrmPipelineSeedService } from '@/src/services/crm-pipeline-seed.service'
+import { provisionCrmReports } from '@/src/services/crm-report-provision.service'
 import { SdDashboardSeedService } from '@/src/services/sd-dashboard-seed.service'
 import { SdSeedService } from '@/src/services/sd-seed.service'
 import { WhatsAppDashboardSeedService } from '@/src/services/whatsapp-dashboard-seed.service'
@@ -126,6 +127,15 @@ export const WorkspaceModuleAccessService = {
           'workspace_module_access.seed_default_pipeline_failed',
           seed.error,
           'O pipeline padrão do CRM não foi criado. Crie um pipeline nas configurações do CRM antes de usar os leads.',
+        )
+      }
+
+      const reports = await provisionCrmReports(workspaceId)
+      if (!reports.ok) {
+        warn(
+          'workspace_module_access.seed_crm_reports_failed',
+          reports.error,
+          'Os relatórios padrão do CRM não foram criados. Eles voltam a ser criados ao abrir CRM > Relatórios.',
         )
       }
     }
