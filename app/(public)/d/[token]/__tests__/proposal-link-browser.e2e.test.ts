@@ -1,6 +1,7 @@
-import { type Browser, chromium } from 'playwright-core'
+import type { Browser } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { sampleDocumentContent } from '@/src/__tests__/factories/document-backend.factory'
+import { launchBrowser, signedInContext } from '@/src/__tests__/helpers/browser'
 import {
   authenticatedOwner,
   getJson,
@@ -18,7 +19,7 @@ describe('proposal link of a lead (Chromium)', () => {
   let browser: Browser
 
   beforeAll(async () => {
-    browser = await chromium.launch()
+    browser = await launchBrowser()
   }, 60_000)
 
   afterAll(async () => {
@@ -88,7 +89,7 @@ describe('proposal link of a lead (Chromium)', () => {
     const url = (await sent.json()).data.recipients[0].url as string
     const token = url.split('/d/')[1]
 
-    const context = await browser.newContext({ locale: 'pt-BR' })
+    const context = await signedInContext(browser, user.cookie)
     try {
       const page = await context.newPage()
       const res = await page.goto(`${BASE_URL}/d/${token}`, {
