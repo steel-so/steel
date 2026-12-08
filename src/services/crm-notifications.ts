@@ -75,6 +75,24 @@ export function notifyCrmOpportunityAssigned(input: {
   })
 }
 
+export function notifyCrmOpportunityReopened(input: {
+  workspaceId: string
+  opportunity: { id: string; name: string }
+  ownerId: string | null | undefined
+  actorId: string
+  reason: string
+}): Promise<number> {
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: [input.ownerId],
+    actorId: input.actorId,
+    kind: 'CRM_DEAL_CLOSED',
+    title: `Oportunidade reaberta: ${input.opportunity.name}`,
+    body: `Motivo: ${excerpt(input.reason)}`,
+    path: opportunityPath(input.opportunity.id),
+  })
+}
+
 export function notifyCrmDealClosed(input: {
   workspaceId: string
   lead: { id: string; name: string; ownerId: string | null }

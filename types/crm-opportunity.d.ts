@@ -1,4 +1,7 @@
+import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
 import type { CrmBillingTypeDTO } from './crm-product'
+
+export type CrmOpportunityLossReasonDTO = CrmOpportunityLossReasonValue
 
 export interface CrmOpportunityDTO {
   id: string
@@ -9,6 +12,10 @@ export interface CrmOpportunityDTO {
   pipelineId: string
   stageId: string
   companyId: string | null
+  /** Lead the opportunity belongs to (a lead can have many). */
+  leadId: string | null
+  /** Primary product of the negotiation. */
+  productId: string | null
   pointOfContactId: string | null
   ownerId: string | null
   source: string | null
@@ -22,6 +29,11 @@ export interface CrmOpportunityDTO {
   wonAt: string | null
   /** Última troca de etapa. */
   stageChangedAt: string | null
+  /** Motivo da perda (só em etapa LOST). */
+  lossReason: CrmOpportunityLossReasonDTO | null
+  lossDetail: string | null
+  /** Data de retomada, só para PROJECT_POSTPONED. */
+  lossResumeAt: string | null
   /** Valores de campos customizados achatados, chave `cf_<definitionId>`. */
   customFields?: Record<string, unknown>
   /** Linked catalog items, as listed by the opportunities table. */
@@ -47,4 +59,16 @@ export interface CrmOpportunityLineItemDTO {
   position: number
   createdAt: string
   updatedAt: string
+}
+
+export interface CrmOpportunityReopeningDTO {
+  id: string
+  opportunityId: string
+  reason: string
+  previousStageId: string
+  toStageId: string
+  previousLossReason: CrmOpportunityLossReasonDTO | null
+  previousLossDetail: string | null
+  reopenedById: string
+  createdAt: string
 }

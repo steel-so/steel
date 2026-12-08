@@ -7,6 +7,10 @@ export interface CrmLeadLinkOpportunityDTO extends CrmLeadLinkRefDTO {
   amount: number | null
   stageName: string
   pipelineName: string
+  stageCategory: 'OPEN' | 'WON' | 'LOST'
+  productId: string | null
+  productName: string | null
+  lossReason: string | null
 }
 
 export interface CrmLeadLinkProposalDTO extends CrmLeadLinkRefDTO {

@@ -12,7 +12,12 @@ export const GET = apiV1Route({
     const result = await CrmOpportunityService.list(
       session.userId,
       session.workspaceId,
-      { pipelineId: query.pipelineId, stageId: query.stageId },
+      {
+        pipelineId: query.pipelineId,
+        stageId: query.stageId,
+        productId: query.productId,
+        lossReason: query.lossReason,
+      },
     )
     if (!result.ok) return result
     return paginateArray(result.value, query)

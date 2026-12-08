@@ -2,6 +2,8 @@ import type {
   CrmBillingType,
   CrmOpportunity,
   CrmOpportunityLineItem,
+  CrmOpportunityLossReason,
+  CrmOpportunityReopening,
   Prisma,
 } from '@prisma/client'
 import { notFound } from '@/src/errors'
@@ -19,7 +21,13 @@ type OpportunityWithLineItems = Prisma.CrmOpportunityGetPayload<{
 export const CrmOpportunityRepository = {
   async listByWorkspace(
     workspaceId: string,
-    filters?: { pipelineId?: string; stageId?: string },
+    filters?: {
+      pipelineId?: string
+      stageId?: string
+      productId?: string
+      leadId?: string
+      lossReason?: CrmOpportunityLossReason
+    },
   ): Promise<Result<OpportunityWithLineItems[]>> {
     try {
       const opportunities = await prisma.crmOpportunity.findMany({
@@ -34,6 +42,9 @@ export const CrmOpportunityRepository = {
           deletedAt: null,
           ...(filters?.pipelineId ? { pipelineId: filters.pipelineId } : {}),
           ...(filters?.stageId ? { stageId: filters.stageId } : {}),
+          ...(filters?.productId ? { productId: filters.productId } : {}),
+          ...(filters?.leadId ? { leadId: filters.leadId } : {}),
+          ...(filters?.lossReason ? { lossReason: filters.lossReason } : {}),
         },
         orderBy: { position: 'asc' },
       })
@@ -105,10 +116,15 @@ export const CrmOpportunityRepository = {
     pipelineId: string
     stageId: string
     companyId?: string
+    leadId?: string
+    productId?: string
     pointOfContactId?: string
     ownerId?: string
     source?: string
     wonAt?: Date
+    lossReason?: CrmOpportunityLossReason
+    lossDetail?: string | null
+    lossResumeAt?: Date | null
   }): Promise<Result<CrmOpportunity>> {
     try {
       const position = await prisma.crmOpportunity.count({
@@ -133,11 +149,16 @@ export const CrmOpportunityRepository = {
       pipelineId?: string
       stageId?: string
       companyId?: string | null
+      leadId?: string | null
+      productId?: string | null
       pointOfContactId?: string | null
       ownerId?: string | null
       source?: string | null
       updatedById?: string
       wonAt?: Date | null
+      lossReason?: CrmOpportunityLossReason | null
+      lossDetail?: string | null
+      lossResumeAt?: Date | null
       stageChangedAt?: Date
       contactChangedAt?: Date
     },
@@ -150,6 +171,112 @@ export const CrmOpportunityRepository = {
       return ok(opportunity)
     } catch (error) {
       return err(dbError('Failed to update CRM opportunity', error))
+    }
+  },
+
+  /**
+   * An OPEN-stage opportunity of the same lead and product (the one-per-
+   * product guard), ignoring `excludeId` (the record being edited).
+   */
+  async findOpenByLeadAndProduct(
+    workspaceId: string,
+    leadId: string,
+    productId: string,
+    excludeId?: string,
+  ): Promise<Result<CrmOpportunity | null>> {
+    try {
+      const opportunity = await prisma.crmOpportunity.findFirst({
+        where: {
+          workspaceId,
+          leadId,
+          productId,
+          deletedAt: null,
+          stage: { category: 'OPEN' },
+          ...(excludeId ? { id: { not: excludeId } } : {}),
+        },
+      })
+      return ok(opportunity)
+    } catch (error) {
+      return err(
+        dbError('Failed to look up open opportunity by product', error),
+      )
+    }
+  },
+
+  /**
+   * Moves a LOST opportunity back to an open stage and writes the history row
+   * in one transaction, clearing the loss data. Returns `null` when the
+   * opportunity is no longer in the expected state.
+   */
+  async reopen(
+    id: string,
+    data: {
+      workspaceId: string
+      reason: string
+      fromStageId: string
+      toStageId: string
+      pipelineId: string
+      reopenedById: string
+    },
+  ): Promise<Result<CrmOpportunity | null>> {
+    try {
+      const opportunity = await prisma.$transaction(async (tx) => {
+        const current = await tx.crmOpportunity.findFirst({
+          where: {
+            id,
+            workspaceId: data.workspaceId,
+            stageId: data.fromStageId,
+            deletedAt: null,
+          },
+        })
+        if (!current) return null
+        await tx.crmOpportunityReopening.create({
+          data: {
+            opportunityId: id,
+            workspaceId: data.workspaceId,
+            reason: data.reason,
+            previousStageId: data.fromStageId,
+            toStageId: data.toStageId,
+            previousLossReason: current.lossReason,
+            previousLossDetail: current.lossDetail,
+            reopenedById: data.reopenedById,
+          },
+        })
+        const position = await tx.crmOpportunity.count({
+          where: { stageId: data.toStageId, deletedAt: null },
+        })
+        return tx.crmOpportunity.update({
+          where: { id },
+          data: {
+            pipelineId: data.pipelineId,
+            stageId: data.toStageId,
+            position,
+            lossReason: null,
+            lossDetail: null,
+            lossResumeAt: null,
+            wonAt: null,
+            stageChangedAt: new Date(),
+            updatedById: data.reopenedById,
+          },
+        })
+      })
+      return ok(opportunity)
+    } catch (error) {
+      return err(dbError('Failed to reopen CRM opportunity', error))
+    }
+  },
+
+  async listReopenings(
+    opportunityId: string,
+  ): Promise<Result<CrmOpportunityReopening[]>> {
+    try {
+      const reopenings = await prisma.crmOpportunityReopening.findMany({
+        where: { opportunityId },
+        orderBy: { createdAt: 'desc' },
+      })
+      return ok(reopenings)
+    } catch (error) {
+      return err(dbError('Failed to list CRM opportunity reopenings', error))
     }
   },
 
