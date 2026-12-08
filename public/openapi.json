@@ -61187,7 +61187,18 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+              "enum": [
+                "RECEIVED",
+                "QUALIFIED",
+                "IN_SERVICE",
+                "DEMO_SCHEDULED",
+                "DEMO_DONE",
+                "PROPOSAL_SENT",
+                "NEGOTIATION",
+                "AWAITING_APPROVAL",
+                "WON",
+                "LOST"
+              ]
             }
           },
           {
@@ -61365,7 +61376,18 @@
                         },
                         "leadStage": {
                           "type": "string",
-                          "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+                          "enum": [
+                            "RECEIVED",
+                            "QUALIFIED",
+                            "IN_SERVICE",
+                            "DEMO_SCHEDULED",
+                            "DEMO_DONE",
+                            "PROPOSAL_SENT",
+                            "NEGOTIATION",
+                            "AWAITING_APPROVAL",
+                            "WON",
+                            "LOST"
+                          ]
                         }
                       }
                     }
@@ -61567,7 +61589,18 @@
                   },
                   "leadStage": {
                     "type": "string",
-                    "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+                    "enum": [
+                      "RECEIVED",
+                      "QUALIFIED",
+                      "IN_SERVICE",
+                      "DEMO_SCHEDULED",
+                      "DEMO_DONE",
+                      "PROPOSAL_SENT",
+                      "NEGOTIATION",
+                      "AWAITING_APPROVAL",
+                      "WON",
+                      "LOST"
+                    ]
                   }
                 }
               },
@@ -61737,7 +61770,18 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+                        "enum": [
+                          "RECEIVED",
+                          "QUALIFIED",
+                          "IN_SERVICE",
+                          "DEMO_SCHEDULED",
+                          "DEMO_DONE",
+                          "PROPOSAL_SENT",
+                          "NEGOTIATION",
+                          "AWAITING_APPROVAL",
+                          "WON",
+                          "LOST"
+                        ]
                       },
                       {
                         "type": "null"
@@ -106127,7 +106171,6 @@
                             "QA_LOW_SCORE",
                             "CRM_CUSTOMER_HEALTH_DROP",
                             "CRM_OPPORTUNITY_AT_RISK",
-                            "CRM_CONTRACT_EXPIRING",
                             "CRM_PROPOSAL_PAID",
                             "CRM_DEAL_ROOM_ACTIVITY",
                             "CRM_PROPOSAL_VIEWED",
@@ -106185,9 +106228,7 @@
                             "CRM_DOCUMENT_EXPIRED",
                             "CRM_DOCUMENT_VIEWED",
                             "CRM_GOOGLE_REVIEW_NEGATIVE",
-                            "INTEGRATION_ALERT",
-                            "CRM_GOAL_PROGRESS",
-                            "CRM_GOAL_AT_RISK"
+                            "INTEGRATION_ALERT"
                           ]
                         },
                         "inApp": {
@@ -268186,7 +268227,20 @@
                     "INTEGRATION_ALERT",
                     "CRM_GOAL_PROGRESS",
                     "CRM_GOAL_REACHED",
-                    "CRM_GOAL_AT_RISK"
+                    "CRM_GOAL_AT_RISK",
+                    "SD_SLA_BREACH_PREDICTED",
+                    "SD_PROBLEM_SUGGESTED",
+                    "SD_KB_REVIEW",
+                    "SD_REPORT_READY",
+                    "CRM_LEAD_QUALIFIED",
+                    "CRM_OPPORTUNITY_CREATED",
+                    "CRM_COMMERCIAL_INTEREST_AI",
+                    "CRM_STAGE_AUTO_CHANGED",
+                    "CRM_LEAD_REPLIED",
+                    "CRM_PROPOSAL_PENDING",
+                    "CRM_SALE_WON",
+                    "CRM_GOAL_DEADLINE_NEAR",
+                    "CRM_NOTIFICATION_DIGEST"
                   ]
                 },
                 "title": {

@@ -151,10 +151,7 @@ export function CrmRecordTable<T extends RecordRow>({
         <span className='rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] text-primary'>
           {total}
         </span>
-        <div
-          {...tourAnchors?.search}
-          className='relative ml-2 min-w-48 flex-1'
-        >
+        <div {...tourAnchors?.search} className='relative ml-2 min-w-48 flex-1'>
           <SteelIcon
             icon={Search01Icon}
             strokeWidth={2}

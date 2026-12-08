@@ -450,7 +450,9 @@ describe('CrmGoalService.history()', () => {
       workspaceId: 'ws1',
       goalId: 'g1',
       metric: 'PROPOSALS_SENT',
-      periodStart: new Date(`2026-11-${String(day).padStart(2, '0')}T03:00:00Z`),
+      periodStart: new Date(
+        `2026-11-${String(day).padStart(2, '0')}T03:00:00Z`,
+      ),
       periodEnd: new Date(
         `2026-11-${String(day + 1).padStart(2, '0')}T03:00:00Z`,
       ),
