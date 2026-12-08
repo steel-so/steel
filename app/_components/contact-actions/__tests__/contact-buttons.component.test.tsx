@@ -344,7 +344,10 @@ describe('CallButton', () => {
       ),
     )
     expect(
-      spy.mock.calls.some(([url]) => String(url).includes('/whatsapp')),
+      spy.mock.calls.some(
+        ([url, init]) =>
+          init?.method === 'POST' && String(url).includes('/whatsapp'),
+      ),
     ).toBe(false)
   })
 

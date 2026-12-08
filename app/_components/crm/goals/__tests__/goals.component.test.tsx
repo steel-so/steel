@@ -190,19 +190,19 @@ describe('<CrmGoalsBoard />', () => {
   it('offers the scope and owner pickers only to managers', async () => {
     renderBoard(true)
     await screen.findByText(/Você ainda não tem metas/)
+    expect(screen.getByRole('tab', { name: 'Todas' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Nova meta' }))
     expect(await screen.findByLabelText('Para')).toBeTruthy()
     expect(screen.getByLabelText('Responsável')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: 'Todas' })).toBeTruthy()
   })
 
   it('does not offer the scope picker to members', async () => {
     renderBoard(false)
     await screen.findByText(/Você ainda não tem metas/)
+    expect(screen.queryByRole('tab', { name: 'Todas' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Nova meta' }))
     await screen.findByLabelText('Valor da meta')
     expect(screen.queryByLabelText('Para')).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'Todas' })).toBeNull()
   })
 })
 

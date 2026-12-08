@@ -90,7 +90,9 @@ describe('<CrmGoalsSettingsSection />', () => {
 
     fireEvent.change(input, { target: { value: '25, 75, 100' } })
     fireEvent.click(
-      screen.getByLabelText(/Copiar proprietários e administradores/),
+      screen.getByRole('switch', {
+        name: /Copiar proprietários e administradores/,
+      }),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 

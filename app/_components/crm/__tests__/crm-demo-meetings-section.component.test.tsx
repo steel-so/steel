@@ -43,7 +43,7 @@ describe('<CrmDemoMeetingsSection />', () => {
     expect(await screen.findByText('Demonstração: Acme')).toBeTruthy()
     expect(screen.getByText('Agendada')).toBeTruthy()
     expect(screen.getByText('Cancelada')).toBeTruthy()
-    expect(screen.getByText(/meet\.example\.com/)).toBeTruthy()
+    expect(screen.getAllByText(/meet\.example\.com/)).toHaveLength(2)
     expect(screen.getAllByRole('button', { name: 'Reagendar' })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Concluir' })).toHaveLength(1)
   })
@@ -117,7 +117,7 @@ describe('<CrmDemoMeetingsSection />', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }))
 
     await waitFor(() =>
-      expect(fetchBody(fetchSpy, /demo-meetings\/e1$/)).toEqual({
+      expect(fetchBody(fetchSpy, /demo-meetings\/e1$/, 'PATCH')).toEqual({
         action: 'cancel',
       }),
     )

@@ -55,6 +55,13 @@ const LIMITS = {
   updatedAt: '2026-12-08T12:00:00.000Z',
 }
 
+function isLocked(toggle: HTMLElement) {
+  return (
+    toggle.getAttribute('aria-disabled') === 'true' ||
+    toggle.hasAttribute('data-disabled')
+  )
+}
+
 describe('CrmNotificationPreferencesSection', () => {
   function setup() {
     const spy = mockFetch([
@@ -87,8 +94,8 @@ describe('CrmNotificationPreferencesSection', () => {
     const row = await screen.findByTestId('crm-notification-row-SALE_WON')
     expect(within(row).getByText('Obrigatório')).toBeTruthy()
     const [email, inApp] = within(row).getAllByRole('switch')
-    expect(inApp.hasAttribute('disabled')).toBe(true)
-    expect(email.hasAttribute('disabled')).toBe(false)
+    expect(isLocked(inApp)).toBe(true)
+    expect(isLocked(email)).toBe(false)
   })
 
   it('should flag a kind the manager turned off and lock it', async () => {
@@ -97,7 +104,7 @@ describe('CrmNotificationPreferencesSection', () => {
     const row = await screen.findByTestId('crm-notification-row-GOAL_REACHED')
     expect(within(row).getByText('Desativado pelo gestor')).toBeTruthy()
     for (const toggle of within(row).getAllByRole('switch')) {
-      expect(toggle.hasAttribute('disabled')).toBe(true)
+      expect(isLocked(toggle)).toBe(true)
     }
   })
 

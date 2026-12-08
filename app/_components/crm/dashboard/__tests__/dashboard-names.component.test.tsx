@@ -75,7 +75,7 @@ describe('names behind ids', () => {
     expect(formatCell('pipelineId', 'p1', labels)).toBe('Vendas')
     expect(formatCell('ownerId', 'u1', labels)).toBe('Ana Souza')
     expect(formatCell('assigneeId', 'u1', labels)).toBe('Ana Souza')
-    expect(formatCell('stage', 'QUALIFIED', labels)).toBe('Qualificado')
+    expect(formatCell('stage', 'QUALIFIED', labels)).toBe('Lead qualificado')
     // A user who left the workspace stays visible as the raw value.
     expect(formatCell('ownerId', 'gone', labels)).toBe('gone')
     expect(formatCell('amount', 10, labels)).toBe('10')

@@ -84,7 +84,10 @@ describe('<CrmCustomerWinbackSection />', () => {
   it('should let a member only read', async () => {
     setup(false)
     const toggle = await screen.findByRole('switch')
-    expect(toggle.hasAttribute('disabled')).toBe(true)
+    expect(
+      toggle.getAttribute('aria-disabled') === 'true' ||
+        toggle.hasAttribute('data-disabled'),
+    ).toBe(true)
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
   })
 })

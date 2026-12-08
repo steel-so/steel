@@ -23,6 +23,9 @@ const notify = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
 
 const WS = 'ws_1'
 const BASE = `/api/workspaces/${WS}/crm`

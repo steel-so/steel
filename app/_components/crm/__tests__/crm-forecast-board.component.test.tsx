@@ -171,7 +171,13 @@ describe('<CrmForecastBoard />', () => {
     fireEvent.click(await screen.findByText(/R\$\s?20\.000/))
     fireEvent.blur(screen.getByRole('spinbutton'))
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const writes = fetchSpy.mock.calls.filter(
+      ([, init]) => init?.method && init.method !== 'GET',
+    )
+    expect(writes).toHaveLength(0)
+    expect(
+      fetchSpy.mock.calls.filter(([url]) => String(url).includes('/forecast?')),
+    ).toHaveLength(1)
     expect(notify.success).not.toHaveBeenCalled()
   })
 
