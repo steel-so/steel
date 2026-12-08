@@ -81,3 +81,38 @@ describe('CreateWhatsAppTemplateSchema', () => {
     expect(result.success).toBe(false)
   })
 })
+
+describe('CreateWhatsAppTemplateSchema header rules', () => {
+  const base = {
+    connectionId: 'conn1',
+    name: 'confirmacao_exame',
+    language: 'pt_BR',
+    category: 'UTILITY' as const,
+    body: 'Olá.',
+  }
+
+  it('should require the header text for a TEXT header', () => {
+    expect(
+      CreateWhatsAppTemplateSchema.safeParse({ ...base, headerFormat: 'TEXT' })
+        .success,
+    ).toBe(false)
+    expect(
+      CreateWhatsAppTemplateSchema.safeParse({ ...base, headerText: 'Oi' })
+        .success,
+    ).toBe(true)
+  })
+
+  it('should require the media url for a media header', () => {
+    expect(
+      CreateWhatsAppTemplateSchema.safeParse({ ...base, headerFormat: 'IMAGE' })
+        .success,
+    ).toBe(false)
+    expect(
+      CreateWhatsAppTemplateSchema.safeParse({
+        ...base,
+        headerFormat: 'IMAGE',
+        headerMediaUrl: 'https://example.com/a.png',
+      }).success,
+    ).toBe(true)
+  })
+})

@@ -99,3 +99,15 @@ describe('satisfaction survey schemas', () => {
     )
   })
 })
+
+describe('AnswerSurveySchema comment', () => {
+  it('should turn a blank or missing comment into undefined and keep a real one', () => {
+    expect(AnswerSurveySchema.parse({ score: 9, comment: '  ' }).comment).toBe(
+      undefined,
+    )
+    expect(AnswerSurveySchema.parse({ score: 9 }).comment).toBe(undefined)
+    expect(
+      AnswerSurveySchema.parse({ score: 9, comment: ' ótimo ' }).comment,
+    ).toBe('ótimo')
+  })
+})

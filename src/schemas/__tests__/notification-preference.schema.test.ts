@@ -80,3 +80,18 @@ describe('CONFIGURABLE_NOTIFICATION_KINDS (Steel AI)', () => {
     expect(CONFIGURABLE_NOTIFICATION_KINDS).toContain('AI_ACTION_EXPIRING')
   })
 })
+
+describe('NotificationPreferenceItemSchema', () => {
+  it('should accept a whatsapp only item and reject an empty one', () => {
+    expect(
+      UpdateNotificationPreferencesSchema.safeParse({
+        preferences: [{ kind: 'CRM_LEAD_ASSIGNED', whatsapp: true }],
+      }).success,
+    ).toBe(true)
+    expect(
+      UpdateNotificationPreferencesSchema.safeParse({
+        preferences: [{ kind: 'CRM_LEAD_ASSIGNED' }],
+      }).success,
+    ).toBe(false)
+  })
+})

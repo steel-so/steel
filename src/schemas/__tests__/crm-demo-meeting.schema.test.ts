@@ -72,3 +72,28 @@ describe('ListCrmDemoMeetingsSchema', () => {
     )
   })
 })
+
+describe('UpdateCrmDemoMeetingSchema reschedule end', () => {
+  it('should accept a reschedule without an end and reject an end before the start', () => {
+    expect(
+      UpdateCrmDemoMeetingSchema.safeParse({
+        action: 'reschedule',
+        startsAt: '2026-12-20T14:00:00Z',
+      }).success,
+    ).toBe(true)
+    expect(
+      UpdateCrmDemoMeetingSchema.safeParse({
+        action: 'reschedule',
+        startsAt: '2026-12-20T14:00:00Z',
+        endsAt: '2026-12-20T13:00:00Z',
+      }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmDemoMeetingSchema.safeParse({
+        action: 'reschedule',
+        startsAt: '2026-12-20T14:00:00Z',
+        endsAt: '2026-12-20T15:00:00Z',
+      }).success,
+    ).toBe(true)
+  })
+})
