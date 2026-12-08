@@ -14,6 +14,9 @@ vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-email-sync.repository')
 vi.mock('../crm-cadence-reply.service')
+vi.mock('../crm-email-reply-notifier', () => ({
+  CrmEmailReplyNotifier: { notify: vi.fn() },
+}))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import {
@@ -24,6 +27,7 @@ import {
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { CrmCadenceReplyService } from '../crm-cadence-reply.service'
+import { CrmEmailReplyNotifier } from '../crm-email-reply-notifier'
 import {
   CrmCalendarEventService,
   CrmEmailAccountService,
@@ -268,6 +272,42 @@ describe('CrmEmailMessageService', () => {
         'ws1',
         'ana@empresa.com.br',
       )
+    })
+
+    it('should notify the lead owner of an inbound reply, once per message id', async () => {
+      asRole('MEMBER')
+      mockedMessageRepo.create.mockResolvedValue(ok(message))
+
+      expectOk(
+        await CrmEmailMessageService.create('u1', 'ws1', {
+          ...messageInput,
+          snippet: 'Pode me ligar?',
+          personId: 'p1',
+        }),
+      )
+      expect(CrmEmailReplyNotifier.notify).toHaveBeenCalledWith({
+        workspaceId: 'ws1',
+        messageId: 'msg1',
+        fromEmail: 'jane@acme.com',
+        subject: 'Olá',
+        snippet: 'Pode me ligar?',
+        personId: 'p1',
+        opportunityId: undefined,
+      })
+    })
+
+    it('should not notify on an outbound message', async () => {
+      asRole('MEMBER')
+      mockedMessageRepo.create.mockResolvedValue(ok(message))
+      vi.mocked(CrmEmailReplyNotifier.notify).mockClear()
+
+      expectOk(
+        await CrmEmailMessageService.create('u1', 'ws1', {
+          ...messageInput,
+          direction: 'OUTBOUND',
+        }),
+      )
+      expect(CrmEmailReplyNotifier.notify).not.toHaveBeenCalled()
     })
 
     it('should leave the cadences alone on an outbound message', async () => {
