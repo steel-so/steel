@@ -41,7 +41,7 @@ negativos; o score nunca fica abaixo de zero.
 - **Inatividade**: o job `crm-lead-inactivity` marca `no_interaction` nos leads
   abertos sem interação há 30 dias.
 
-Leads fechados ou excluídos não recebem sinais.
+Leads ganhos, perdidos ou excluídos não recebem sinais.
 
 ## Edição manual
 

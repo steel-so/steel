@@ -810,9 +810,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       const dto = expectOk(
@@ -845,9 +843,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p9' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       const dto = expectOk(
@@ -874,9 +870,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       expectOk(await CrmLeadService.closeWon('u1', 'ws1', 'l1', wonDto))
@@ -955,9 +949,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' })),
       )
 
       expectOk(
@@ -1150,9 +1142,7 @@ describe('CrmLeadService', () => {
     it('should refuse to reopen a won lead', async () => {
       mockMember()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       expectErr(

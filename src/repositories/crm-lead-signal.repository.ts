@@ -39,7 +39,7 @@ export const CrmLeadSignalRepository = {
         SELECT l.id FROM crm_leads l
         WHERE l.workspace_id = ${workspaceId}
           AND l.deleted_at IS NULL
-          AND l.stage <> 'CLOSED'
+          AND l.stage NOT IN ('WON', 'LOST')
           AND (
             (${personId}::text IS NOT NULL AND l.converted_person_id = ${personId})
             OR (${email} <> '' AND EXISTS (
@@ -179,7 +179,7 @@ export const CrmLeadSignalRepository = {
       >`
         SELECT l.id, l.workspace_id FROM crm_leads l
         WHERE l.deleted_at IS NULL
-          AND l.stage <> 'CLOSED'
+          AND l.stage NOT IN ('WON', 'LOST')
           AND COALESCE(l.last_interaction_at, l.created_at) < ${before}
           AND NOT EXISTS (
             SELECT 1 FROM crm_lead_signals s

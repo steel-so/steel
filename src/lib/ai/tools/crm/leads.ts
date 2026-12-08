@@ -4,8 +4,8 @@ import {
   crmLeadReopenNotAllowed,
   crmLeadStageTransitionInvalid,
 } from '@/src/errors'
-import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { canCloseLeadWonFrom, isClosedLeadStage } from '@/src/lib/crm-funnel'
+import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import { err, ok } from '@/src/lib/result'
 import {
