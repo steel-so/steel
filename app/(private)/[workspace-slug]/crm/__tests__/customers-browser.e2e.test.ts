@@ -220,6 +220,8 @@ describe('Clientes page (browser)', () => {
               ?.textContent ?? '',
           ),
         )
+        await page.keyboard.press('Escape')
+        await page.getByRole('dialog').waitFor({ state: 'detached' })
         expect(await group.innerText()).toMatch(/Ativos\s*0/)
       },
     )
