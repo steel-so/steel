@@ -10,7 +10,9 @@ vi.mock('@/src/repositories/workspace-module-access.repository')
 vi.mock('@/src/repositories/crm-customer-growth.repository')
 vi.mock('@/src/repositories/crm-customer-record.repository')
 vi.mock('@/src/repositories/crm-product.repository')
-vi.mock('../crm-opportunity.service')
+vi.mock('../crm-opportunity.service', () => ({
+  CrmOpportunityService: { create: vi.fn() },
+}))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
 import { CrmCustomerGrowthRepository } from '@/src/repositories/crm-customer-growth.repository'

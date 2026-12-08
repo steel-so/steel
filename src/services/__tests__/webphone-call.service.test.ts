@@ -11,6 +11,7 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/lib/env/server', () => ({
   BETTER_AUTH_URL: 'https://steel.test',
   PABX_CALLBACK_URL: undefined,
+  REDIS_URL: undefined,
 }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/user.repository')
