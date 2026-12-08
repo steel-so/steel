@@ -20,7 +20,7 @@ import {
   newsletterFromHeader,
   newsletterTags,
 } from '@/src/lib/crm-newsletter/email'
-import { addNewsletterLinkTracking } from '@/src/lib/crm-newsletter/tracked-links'
+import { trackNewsletterEmail } from '@/src/lib/crm-newsletter/tracked-links'
 import { type BatchEmail, sendEmailBatch } from '@/src/lib/mail/send-batch'
 import {
   createPreferencesToken,
@@ -607,12 +607,13 @@ export const CrmNewsletterSendService = {
         // nl2-engage: this delivery's vote link per poll option.
         pollLink: pollVoteLinkFor(row.id),
       })
+      const tracked = trackNewsletterEmail(email, row.id, BETTER_AUTH_URL)
       return {
         from,
         to: row.email,
         subject: email.subject,
-        html: addNewsletterLinkTracking(email.html, row.id, BETTER_AUTH_URL),
-        text: email.text,
+        html: tracked.html,
+        text: tracked.text,
         headers: newsletterUnsubscribeHeaders(links),
         tags: newsletterTags(issue.id),
         ...(newsletter.replyTo ? { replyTo: newsletter.replyTo } : {}),

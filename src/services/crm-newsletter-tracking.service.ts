@@ -6,10 +6,12 @@ import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import {
   isNewsletterTrackedUrl,
   verifyNewsletterTrackedLinkToken,
+  WELCOME_LINK_PREFIX,
 } from '@/src/lib/crm-newsletter/tracked-links'
 import { err, ok, type Result } from '@/src/lib/result'
 import { isTestLinkId, TEST_LINK_PREFIX } from '@/src/lib/tracked-link-token'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
+import { CrmNewsletterWelcomeRepository } from '@/src/repositories/crm-newsletter-welcome.repository'
 import type { ResendWebhookEvent } from '@/src/schemas/crm-campaign.schema'
 import { CrmNewsletterBridge } from './crm-newsletter-bridge.service'
 
@@ -26,6 +28,53 @@ import { CrmNewsletterBridge } from './crm-newsletter-bridge.service'
  *   workspace; temporary → only recorded on the recipient.
  * - complained: the subscriber leaves that newsletter (COMPLAINED).
  */
+type ClickOrigin = { ipAddress: string | null; userAgent: string | null }
+
+/** Audited click on a welcome-step e-mail (same rules as an issue). */
+async function resolveWelcomeLinkClick(
+  deliveryId: string,
+  url: string,
+  now: Date,
+  origin: ClickOrigin,
+): Promise<Result<string>> {
+  const W = CrmNewsletterWelcomeRepository
+  const found = await W.findById(deliveryId)
+  if (!found.ok) return found
+  if (!found.value) return err(crmCampaignLinkInvalid())
+  const delivery = found.value
+
+  const recorded = await W.recordClick({
+    deliveryId,
+    stepId: delivery.stepId,
+    url,
+    clickedAt: now,
+    ...origin,
+  })
+  if (!recorded.ok) {
+    logger.warn('crm.newsletter.welcome_link_click_not_recorded', {
+      component: 'CrmNewsletterTrackingService',
+      deliveryId,
+    })
+    return ok(url)
+  }
+  const opened = await W.markFirst(deliveryId, 'openedAt', now)
+  await W.markFirst(deliveryId, 'clickedAt', now)
+  const D = CrmNewsletterDeliveryRepository
+  await D.touchSubscriber(delivery.subscriberId, 'lastOpenedAt', now)
+  await D.touchSubscriber(delivery.subscriberId, 'lastClickedAt', now)
+  const base = { subscriberId: delivery.subscriberId, stepId: delivery.stepId }
+  if (opened.ok && opened.value) {
+    await CrmNewsletterBridge.emit({ type: 'welcome_opened', ...base })
+  }
+  await CrmNewsletterBridge.emit({
+    type: 'welcome_link_clicked',
+    ...base,
+    deliveryId,
+    url,
+  })
+  return ok(url)
+}
+
 export const CrmNewsletterTrackingService = {
   /**
    * Click on a template link of an issue: stores the audited click (who,
@@ -48,6 +97,15 @@ export const CrmNewsletterTrackingService = {
         url,
       })
       return ok(url)
+    }
+
+    if (recipientId.startsWith(WELCOME_LINK_PREFIX)) {
+      return resolveWelcomeLinkClick(
+        recipientId.slice(WELCOME_LINK_PREFIX.length),
+        url,
+        now,
+        origin,
+      )
     }
 
     const R = CrmNewsletterDeliveryRepository

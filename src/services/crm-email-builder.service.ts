@@ -28,7 +28,7 @@ import {
   productIdsOf,
   validateEmailDocument,
 } from '@/src/lib/canvas-email/validate'
-import { addCampaignLinkTracking } from '@/src/lib/crm-campaign/tracked-links'
+import { trackCampaignEmail } from '@/src/lib/crm-campaign/tracked-links'
 import {
   type EmailBrand,
   resolveEmailBrand,
@@ -562,12 +562,11 @@ export const CrmEmailBuilderService = {
         from: defaultFrom,
         to: recipient,
         subject: `[Teste] ${email.value.subject}`,
-        html: addCampaignLinkTracking(
-          email.value.html,
+        ...trackCampaignEmail(
+          email.value,
           testLinkId(actorId),
           BETTER_AUTH_URL,
         ),
-        text: email.value.text,
       })
     } catch (error) {
       logger.error('crm_email_builder.test_send_failed', {

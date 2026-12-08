@@ -19,3 +19,4 @@ ALTER TABLE "crm_campaign_link_clicks" ADD CONSTRAINT "crm_campaign_link_clicks_
 ALTER TABLE "crm_campaign_link_clicks" ADD CONSTRAINT "crm_campaign_link_clicks_recipient_id_fkey" FOREIGN KEY ("recipient_id") REFERENCES "crm_campaign_recipients"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 ALTER TABLE "crm_newsletter_link_clicks" ADD COLUMN "ip_address" TEXT, ADD COLUMN "user_agent" TEXT;
+ALTER TABLE "crm_newsletter_welcome_link_clicks" ADD COLUMN "ip_address" TEXT, ADD COLUMN "user_agent" TEXT;

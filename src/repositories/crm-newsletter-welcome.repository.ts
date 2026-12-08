@@ -427,6 +427,18 @@ export const CrmNewsletterWelcomeRepository = {
     }
   },
 
+  async findById(
+    id: string,
+  ): Promise<Result<CrmNewsletterWelcomeDelivery | null>> {
+    try {
+      return ok(
+        await prisma.crmNewsletterWelcomeDelivery.findUnique({ where: { id } }),
+      )
+    } catch (error) {
+      return err(dbError('Failed to find CRM newsletter welcome send', error))
+    }
+  },
+
   /** Sets `field` only the first time; `true` when it changed. */
   async markFirst(
     id: string,
@@ -450,6 +462,8 @@ export const CrmNewsletterWelcomeRepository = {
     stepId: string
     url: string
     clickedAt: Date
+    ipAddress?: string | null
+    userAgent?: string | null
   }): Promise<Result<void>> {
     try {
       await prisma.crmNewsletterWelcomeLinkClick.create({ data: input })
