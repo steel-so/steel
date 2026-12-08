@@ -224,6 +224,7 @@ The project follows **trunk-based development with direct commits to `main`** (A
 - **Commits** follow Conventional Commits, enforced by commitlint + Husky pre-commit hooks.
 - **Language split (strict):** everything that is engineering — commit messages (subject **and** body), PR titles and bodies, branch names, code comments, docstrings, identifiers, log messages, technical error messages, and anything written into a GitHub issue or PR — is **English**. Everything the end user reads — UI strings, user-facing error messages, transactional e-mail copy — is **Portuguese (pt-BR)**. **One exception, decided by the product owner: `docs/` stays in pt-BR** — runbooks, ADRs and architecture notes are read by the dev and IT team, and Portuguese is easier for them. Commits before 2026-10-02 have pt-BR bodies; history is not rewritten.
 - Prisma models use `@map`/`@@map` to snake_case DB names while keeping camelCase in code.
+- **Migration folders never share a timestamp prefix.** `pnpm migrations:check` (run in CI) fails when a new `prisma/migrations` folder reuses another folder's 14-digit prefix; twelve legacy repeats are allowlisted and must never be renamed or edited, because they are already applied and checksummed in `_prisma_migrations`. See `docs/architecture/migracoes.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
