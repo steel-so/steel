@@ -53,6 +53,7 @@ vi.mock('playwright-core', () => ({ chromium: { launch: mocks.launch } }))
 
 import { DocumentsPdfJob } from '@/src/lib/queue/jobs'
 import {
+  bandImageDataUri,
   EXPORT_FAILED_MESSAGE,
   EXPORT_TIMEOUT_MESSAGE,
   handleDocumentsPdfJob,
@@ -484,5 +485,82 @@ describe('handleDocumentsPdfJob', () => {
     await expect(
       handleDocumentsPdfJob({ name: 'nope', data: {} } as unknown as Job),
     ).rejects.toThrow('(id=unknown)')
+  })
+})
+
+describe('bandImageDataUri', () => {
+  const URL_OK = 'https://cdn.example.com/logo.png'
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubFetch(response: Response | Error) {
+    const fetchMock = vi.fn(async () => {
+      if (response instanceof Error) throw response
+      return response
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('should skip a missing or disallowed url without fetching', async () => {
+    const fetchMock = stubFetch(new Response('x'))
+
+    expect(await bandImageDataUri(undefined, [])).toBeUndefined()
+    expect(await bandImageDataUri('http://localhost/a.png', [])).toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('should inline an allowed image as a data uri', async () => {
+    stubFetch(
+      new Response(new Uint8Array([1, 2, 3]), {
+        headers: { 'content-type': 'image/png; charset=binary' },
+      }),
+    )
+
+    expect(await bandImageDataUri(URL_OK, [])).toBe(
+      `data:image/png;base64,${Buffer.from([1, 2, 3]).toString('base64')}`,
+    )
+  })
+
+  it('should return undefined for a failed response or a non image type', async () => {
+    stubFetch(
+      new Response('nope', {
+        status: 404,
+        headers: { 'content-type': 'image/png' },
+      }),
+    )
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
+
+    stubFetch(
+      new Response('<html>', { headers: { 'content-type': 'text/html' } }),
+    )
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
+
+    stubFetch(new Response(new Uint8Array([1])))
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
+  })
+
+  it('should return undefined for an empty or oversized body', async () => {
+    stubFetch(
+      new Response(new Uint8Array(0), {
+        headers: { 'content-type': 'image/png' },
+      }),
+    )
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
+
+    stubFetch(
+      new Response(new Uint8Array(1024 * 1024 + 1), {
+        headers: { 'content-type': 'image/png' },
+      }),
+    )
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
+  })
+
+  it('should return undefined when fetch throws', async () => {
+    stubFetch(new Error('network down'))
+
+    expect(await bandImageDataUri(URL_OK, [])).toBeUndefined()
   })
 })
