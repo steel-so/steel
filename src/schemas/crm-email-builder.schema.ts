@@ -268,6 +268,21 @@ export const RenderCrmEmailTemplateSchema = z.object({
   campaignLink: z.url().max(2000).optional(),
 })
 
+/**
+ * Test-send input: who receives it is a typed address (`to`), a lead of the
+ * workspace (`leadId`: its address and variables) or, with neither, the
+ * actor's own e-mail.
+ */
+export const TestSendCrmEmailTemplateSchema =
+  RenderCrmEmailTemplateSchema.extend({
+    to: z.email().max(254).optional(),
+    leadId: z.string().min(1).optional(),
+  })
+
+export type TestSendCrmEmailTemplateDTO = z.infer<
+  typeof TestSendCrmEmailTemplateSchema
+>
+
 export type RenderCrmEmailTemplateDTO = z.infer<
   typeof RenderCrmEmailTemplateSchema
 >

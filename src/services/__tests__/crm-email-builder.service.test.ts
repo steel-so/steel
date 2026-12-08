@@ -1,5 +1,5 @@
 import type { Role } from '@prisma/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFakeCrmEmailBrand,
   createFakeCrmEmailBuilderTemplate,
@@ -542,6 +542,91 @@ describe('CrmEmailBuilderService', () => {
           action: 'test',
         }),
       )
+    })
+
+    describe('recipient', () => {
+      const lead = (emails: string[]) => ({
+        id: 'l1',
+        name: 'Lead Ana',
+        emails,
+        phones: [],
+        city: null,
+        jobTitle: null,
+        companyName: null,
+      })
+
+      beforeEach(() => {
+        asRole('MEMBER')
+        mockedTemplates.findById.mockResolvedValueOnce(ok(builderTemplate()))
+        mockedBuilder.findUserIdentity.mockResolvedValueOnce(
+          ok({ email: 'me@acme.com', name: 'Eu' }),
+        )
+        mockedSend.mockResolvedValueOnce({ id: 'msg-1' })
+      })
+
+      afterEach(() => {
+        mockedTemplates.findById.mockReset()
+        mockedBuilder.findUserIdentity.mockReset()
+        mockedBuilder.findLeadContact.mockReset()
+        mockedSend.mockReset()
+      })
+
+      it('sends to the typed address', async () => {
+        const result = expectOk(
+          await CrmEmailBuilderService.testSend('u1', 'ws1', 't', {
+            to: 'outro@acme.com',
+          }),
+        )
+        expect(result).toEqual({ to: 'outro@acme.com' })
+        expect(mockedSend.mock.calls[0][0].to).toBe('outro@acme.com')
+      })
+
+      it("sends to the lead's address with the lead's data", async () => {
+        mockedBuilder.findLeadContact.mockResolvedValueOnce(
+          ok(lead(['ana@lead.com'])),
+        )
+        const result = expectOk(
+          await CrmEmailBuilderService.testSend('u1', 'ws1', 't', {
+            leadId: 'l1',
+          }),
+        )
+        expect(result).toEqual({ to: 'ana@lead.com' })
+        expect(mockedBuilder.findLeadContact).toHaveBeenCalledWith('ws1', 'l1')
+      })
+
+      it('lets the typed address win over the lead', async () => {
+        mockedBuilder.findLeadContact.mockResolvedValueOnce(
+          ok(lead(['ana@lead.com'])),
+        )
+        const result = expectOk(
+          await CrmEmailBuilderService.testSend('u1', 'ws1', 't', {
+            leadId: 'l1',
+            to: 'outro@acme.com',
+          }),
+        )
+        expect(result).toEqual({ to: 'outro@acme.com' })
+      })
+
+      it('refuses a lead without e-mail instead of mailing the actor', async () => {
+        mockedBuilder.findLeadContact.mockResolvedValueOnce(ok(lead([])))
+        expectErr(
+          await CrmEmailBuilderService.testSend('u1', 'ws1', 't', {
+            leadId: 'l1',
+          }),
+          'VALIDATION_ERROR',
+        )
+        expect(mockedSend).not.toHaveBeenCalled()
+      })
+
+      it('returns not found for a lead of another workspace', async () => {
+        mockedBuilder.findLeadContact.mockResolvedValueOnce(ok(null))
+        expectErr(
+          await CrmEmailBuilderService.testSend('u1', 'ws1', 't', {
+            leadId: 'zz',
+          }),
+          'RESOURCE_NOT_FOUND',
+        )
+      })
     })
 
     it('returns MAIL_ERROR when the provider fails', async () => {

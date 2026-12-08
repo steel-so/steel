@@ -74,6 +74,32 @@ export const CrmEmailBuilderRepository = {
     }
   },
 
+  /** A lead of the workspace (not deleted), shaped like a person. */
+  async findLeadContact(
+    workspaceId: string,
+    leadId: string,
+  ): Promise<Result<PersonalizationContact | null>> {
+    try {
+      const lead = await prisma.crmLead.findFirst({
+        where: { id: leadId, workspaceId, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          emails: true,
+          phones: true,
+          city: true,
+          jobTitle: true,
+          company: true,
+        },
+      })
+      if (!lead) return ok(null)
+      const { company, ...rest } = lead
+      return ok({ ...rest, companyName: company })
+    } catch (error) {
+      return err(dbError('Failed to find CRM lead for e-mail', error))
+    }
+  },
+
   /** People of the workspace (not deleted) with their company name. */
   async findContacts(
     workspaceId: string,
