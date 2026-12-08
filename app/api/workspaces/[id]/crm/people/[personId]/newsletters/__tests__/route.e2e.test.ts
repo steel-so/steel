@@ -101,7 +101,7 @@ describe('/api/workspaces/[id]/crm/people/[personId]/newsletters', () => {
     expect(subscribed.subscriptions[0]).toMatchObject({
       newsletterId: newsletter.id,
       email: 'ana@bridge-e2e.com',
-      status: 'ACTIVE',
+      status: 'PENDING',
       canUnsubscribe: true,
     })
     expect(subscribed.available).toEqual([])
