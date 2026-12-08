@@ -17,11 +17,8 @@ import type {
 import { apiFetch, apiFetchJson } from './_fetch'
 
 export type CrmCommunicationBlockFilters = Partial<
-  Pick<
-    ListCrmCommunicationBlocksDTO,
-    'search' | 'kind' | 'reason' | 'source' | 'includeRemoved' | 'page'
-  >
->
+  Pick<ListCrmCommunicationBlocksDTO, 'search' | 'kind' | 'reason' | 'source'>
+> & { includeRemoved?: boolean; page?: number }
 
 const base = (workspaceId: string) =>
   `/api/workspaces/${workspaceId}/crm/communication-blocks`

@@ -50,7 +50,10 @@ export const CrmCommunicationBlockAdminService = {
   ): Promise<Result<CrmCommunicationBlockListDTO>> {
     const access = await canView(actorId, workspaceId)
     if (!access.ok) return access
-    const found = await CrmCommunicationBlockRepository.list(workspaceId, query)
+    const found = await CrmCommunicationBlockRepository.list(workspaceId, {
+      ...query,
+      includeRemoved: query.includeRemoved === 'true',
+    })
     if (!found.ok) return found
     return ok({
       items: found.value.rows.map(toCrmCommunicationBlockDTO),
@@ -70,7 +73,8 @@ export const CrmCommunicationBlockAdminService = {
 
     const value = normalizeBlockValue(dto.kind, dto.value)
     if (!value) return err(validationError('Valor inválido para o tipo'))
-    if (dto.expiresAt && dto.expiresAt <= new Date()) {
+    const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : null
+    if (expiresAt && expiresAt <= new Date()) {
       return err(validationError('A expiração precisa ser no futuro'))
     }
     if (dto.kind === 'PHONE' && dto.channelScope === 'EMAIL') {
@@ -96,7 +100,7 @@ export const CrmCommunicationBlockAdminService = {
       note: dto.note ?? null,
       source: 'USER',
       createdById: actorId,
-      expiresAt: dto.expiresAt ?? null,
+      expiresAt,
     })
     if (!created.ok) return created
     if (!created.value) return err(crmCommunicationBlockExists())

@@ -12,7 +12,7 @@ export const CreateCrmCommunicationBlockSchema = z.object({
   channelScope: BlockScopeSchema.default('ALL'),
   reason: BlockReasonSchema.default('MANUAL'),
   note: z.string().trim().max(500).optional(),
-  expiresAt: z.coerce.date().optional(),
+  expiresAt: z.iso.datetime().optional(),
 })
 
 export const UnblockCrmCommunicationBlockSchema = z.object({
@@ -24,10 +24,7 @@ export const ListCrmCommunicationBlocksSchema = z.object({
   kind: BlockKindSchema.optional(),
   reason: BlockReasonSchema.optional(),
   source: BlockSourceSchema.optional(),
-  includeRemoved: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
+  includeRemoved: z.enum(['true', 'false']).default('false'),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 })
