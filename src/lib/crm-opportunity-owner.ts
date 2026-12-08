@@ -92,9 +92,3 @@ export function pickRoundRobinUser(
   )
   return ranked[0]?.userId ?? null
 }
-
-export const OWNER_STRATEGY_LABELS: Record<CrmOwnerStrategy, string> = {
-  PORTFOLIO: 'carteira',
-  PRODUCT: 'produto',
-  ROUND_ROBIN: 'rodízio',
-}

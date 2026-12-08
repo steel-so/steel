@@ -14,6 +14,7 @@ import { CrmPipelinesPanel } from '@/app/_components/crm/crm-pipelines-panel'
 import { CrmAuditLogSection } from '@/app/_components/settings/crm-audit-log-section'
 import { CrmDealsSettingsSection } from '@/app/_components/settings/crm-deals-settings-section'
 import { CrmLeadRulesSection } from '@/app/_components/settings/crm-lead-rules-section'
+import { CrmOpportunityOwnerSection } from '@/app/_components/settings/crm-opportunity-owner-section'
 import { CrmPipelineSettingsSection } from '@/app/_components/settings/crm-pipeline-settings-section'
 import { CrmPrivacySection } from '@/app/_components/settings/crm-privacy-section'
 import { CrmProfilesSection } from '@/app/_components/settings/crm-profiles-section'
@@ -85,6 +86,14 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: TargetDollarIcon,
     description: 'Validade de propostas e regras de negócios.',
     render: (id) => <CrmDealsSettingsSection workspaceId={id} />,
+  },
+  {
+    id: 'opportunity-owner',
+    label: 'Responsável das oportunidades',
+    group: 'Funil de vendas',
+    icon: UserMultipleIcon,
+    description: 'Atribuição automática por carteira, produto ou rodízio.',
+    render: (id) => <CrmOpportunityOwnerSection workspaceId={id} />,
   },
   {
     id: 'retention',
