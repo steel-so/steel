@@ -94,6 +94,7 @@ function connection(
     encryptedMetaPin: null,
     monthlyFee: null,
     coexistence: false,
+    captureLeads: false,
     createdById: ACTOR,
     createdAt: NOW,
     updatedAt: NOW,
