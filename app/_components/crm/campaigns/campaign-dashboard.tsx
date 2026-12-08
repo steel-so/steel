@@ -52,6 +52,7 @@ import {
   formatCampaignDate,
   percent,
 } from './campaign-labels'
+import { CampaignRecoveryCard } from './campaign-recovery-card'
 import { CopyLinkRow } from './campaign-steps'
 
 type FunnelStep = { label: string; value: number }
@@ -620,6 +621,13 @@ export function CrmCampaignDashboard({
       ) : (
         <Skeleton className='h-64 rounded-xl' />
       )}
+
+      {campaign.audience.customers ? (
+        <CampaignRecoveryCard
+          workspaceId={workspaceId}
+          campaignId={campaign.id}
+        />
+      ) : null}
 
       <RecipientsTable
         workspaceId={workspaceId}
