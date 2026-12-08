@@ -1,131 +1,222 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  createFakeCrmWorkflow,
-  createFakeCrmWorkflowRun,
-  createFakeCrmWorkflowVersion,
-} from '@/src/__tests__/factories/crm-workflow.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { databaseError } from '@/src/errors'
+import { buildTriggerPayload } from '@/src/lib/crm-workflow/triggers'
 import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/crm-workflow.repository')
+vi.mock('@/src/repositories/crm-workflow-trigger.repository')
 vi.mock('@/src/services/crm-workflow-runner')
 
+import { dbError } from '@/src/repositories/db-error'
+import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
-  CrmWorkflowVersionRepository,
 } from '@/src/repositories/crm-workflow.repository'
-import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
-import { runCrmWorkflow } from '@/src/services/crm-workflow-runner'
-import { CrmWorkflowService } from '../crm-workflow.service'
+import { runCrmWorkflow } from '../crm-workflow-runner'
+import {
+  CrmWorkflowSystemTriggerService,
+  startSystemTriggerRun,
+  systemTriggerOf,
+} from '../crm-workflow-system-trigger.service'
 
-const workflowRepo = vi.mocked(CrmWorkflowRepository)
-const versionRepo = vi.mocked(CrmWorkflowVersionRepository)
-const runRepo = vi.mocked(CrmWorkflowRunRepository)
-const run = vi.mocked(runCrmWorkflow)
+const workflows = vi.mocked(CrmWorkflowRepository)
+const runs = vi.mocked(CrmWorkflowRunRepository)
+const triggers = vi.mocked(CrmWorkflowTriggerRepository)
+const runner = vi.mocked(runCrmWorkflow)
 
-const payload = { event: 'whatsapp.button.clicked', conversationId: 'c1' }
+function workflowWith(id: string, data: Record<string, unknown> | null) {
+  return {
+    id,
+    workspaceId: 'ws1',
+    createdById: 'owner1',
+    activeVersion: {
+      id: `v-${id}`,
+      definition: {
+        trigger: { id: 'trigger', position: { x: 0, y: 0 }, data },
+        nodes: [],
+        edges: [],
+      },
+    },
+  } as never
+}
+
+const payloadOf = (
+  kind: Parameters<typeof buildTriggerPayload>[0],
+  extra: Partial<Parameters<typeof buildTriggerPayload>[1]> = {},
+) =>
+  buildTriggerPayload(kind, { workspaceId: 'ws1', refId: 'ref1', ...extra })
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  workflowRepo.findById.mockResolvedValue(
-    ok(
-      createFakeCrmWorkflow({
-        id: 'w1',
-        workspaceId: 'ws1',
-        status: 'ACTIVE',
-        createdById: 'owner',
-      }),
-    ),
-  )
-  versionRepo.findActive.mockResolvedValue(
-    ok(createFakeCrmWorkflowVersion({ id: 'v1' })),
-  )
-  runRepo.create.mockResolvedValue(
-    ok(createFakeCrmWorkflowRun({ id: 'r1', workflowId: 'w1' })),
-  )
-  runRepo.findById.mockResolvedValue(
-    ok({ ...createFakeCrmWorkflowRun({ id: 'r1' }), steps: [] } as never),
-  )
-  run.mockResolvedValue(undefined)
+  triggers.claim.mockResolvedValue(ok(true))
+  triggers.release.mockResolvedValue(undefined)
+  runs.create.mockResolvedValue(ok({ id: 'run1' } as never))
+  runner.mockResolvedValue(undefined as never)
 })
 
-const trigger = () => CrmWorkflowService.triggerFromSystem('ws1', 'w1', payload)
+describe('systemTriggerOf()', () => {
+  it('returns the trigger of a system kind only', () => {
+    expect(
+      systemTriggerOf(workflowWith('a', { type: 'link-clicked' }))?.trigger,
+    ).toMatchObject({ type: 'link-clicked' })
+    expect(
+      systemTriggerOf(workflowWith('b', { type: 'launch-manually', inputs: [] })),
+    ).toBeNull()
+    expect(systemTriggerOf(workflowWith('c', null))).toBeNull()
+    expect(systemTriggerOf({ id: 'd', activeVersion: null } as never)).toBeNull()
+  })
+})
 
-describe('CrmWorkflowService.triggerFromSystem()', () => {
-  it('runs the active version as a manual launch by the creator', async () => {
-    expect(expectOk(await trigger()).id).toBe('r1')
-    expect(runRepo.create).toHaveBeenCalledWith({
-      workflowId: 'w1',
-      versionId: 'v1',
-      triggerType: 'LAUNCH_MANUALLY',
-      triggerPayload: payload,
-      startedById: null,
-    })
-    expect(run).toHaveBeenCalledWith(
+describe('CrmWorkflowSystemTriggerService.findCandidates()', () => {
+  it('keeps only the active workflows listening to the kind', async () => {
+    workflows.findActiveByWorkspace.mockResolvedValue(
+      ok([
+        workflowWith('match', { type: 'message-read' }),
+        workflowWith('other', { type: 'message-delivered' }),
+        workflowWith('record', { type: 'record-is-created', entity: 'lead' }),
+      ]),
+    )
+
+    const found = await CrmWorkflowSystemTriggerService.findCandidates(
+      'ws1',
+      'message-read',
+    )
+
+    expect(found.map((candidate) => candidate.workflow.id)).toEqual(['match'])
+  })
+
+  it('returns nothing when the workflows cannot be read', async () => {
+    workflows.findActiveByWorkspace.mockResolvedValue(
+      err(dbError('boom', new Error('x'))),
+    )
+    expect(
+      await CrmWorkflowSystemTriggerService.findCandidates('ws1', 'message-read'),
+    ).toEqual([])
+  })
+})
+
+describe('CrmWorkflowSystemTriggerService.dispatch()', () => {
+  const candidate = (id: string, data: Record<string, unknown>) =>
+    ({
+      workflow: workflowWith(id, data),
+      ...systemTriggerOf(workflowWith(id, data))!,
+    }) as never
+
+  it('starts one run per matching workflow, acting as its creator', async () => {
+    const started = await CrmWorkflowSystemTriggerService.dispatch(
+      [
+        candidate('w1', { type: 'message-delivered' }),
+        candidate('w2', { type: 'message-delivered', channel: 'EMAIL' }),
+      ],
+      payloadOf('message-delivered', { channel: 'EMAIL' }),
+    )
+
+    expect(started).toBe(2)
+    expect(runs.create).toHaveBeenCalledTimes(2)
+    expect(runs.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        runId: 'r1',
+        workflowId: 'w1',
+        triggerType: 'MESSAGE_DELIVERED',
+        startedById: null,
+      }),
+    )
+    expect(runner).toHaveBeenCalledWith(
+      expect.objectContaining({
         workspaceId: 'ws1',
-        actingUserId: 'owner',
-        triggerType: 'launch-manually',
-        triggerPayload: payload,
+        actingUserId: 'owner1',
+        triggerType: 'message-delivered',
         testMode: false,
       }),
     )
   })
 
-  it('stores an empty payload row when none is given', async () => {
-    expectOk(await CrmWorkflowService.triggerFromSystem('ws1', 'w1', null))
-    expect(runRepo.create.mock.calls[0][0].triggerPayload).toEqual({})
+  it('skips the workflows whose filters reject the event', async () => {
+    const started = await CrmWorkflowSystemTriggerService.dispatch(
+      [candidate('w1', { type: 'message-delivered', channel: 'WHATSAPP' })],
+      payloadOf('message-delivered', { channel: 'EMAIL' }),
+    )
+
+    expect(started).toBe(0)
+    expect(triggers.claim).not.toHaveBeenCalled()
+    expect(runs.create).not.toHaveBeenCalled()
   })
 
-  it('requires the CRM module', async () => {
-    vi.mocked(WorkspaceModuleAccessRepository.isEnabled).mockResolvedValueOnce(
-      ok(false),
-    )
-    expectErr(await trigger(), 'MODULE_DISABLED')
-    expect(runRepo.create).not.toHaveBeenCalled()
+  it('is idempotent: an event a workflow already started from is skipped', async () => {
+    triggers.claim.mockResolvedValueOnce(ok(true)).mockResolvedValueOnce(ok(false))
+    const target = candidate('w1', { type: 'proposal-sent' })
+    const payload = payloadOf('proposal-sent', { refId: 'doc1:v1' })
+
+    expect(await CrmWorkflowSystemTriggerService.dispatch([target], payload)).toBe(1)
+    expect(await CrmWorkflowSystemTriggerService.dispatch([target], payload)).toBe(0)
+
+    expect(triggers.claim).toHaveBeenCalledWith({
+      workflowId: 'w1',
+      workspaceId: 'ws1',
+      dedupeKey: 'proposal-sent:doc1:v1',
+    })
+    expect(runs.create).toHaveBeenCalledTimes(1)
   })
 
-  it('refuses a workflow of another workspace, inactive or without version', async () => {
-    workflowRepo.findById.mockResolvedValueOnce(
-      ok(createFakeCrmWorkflow({ id: 'w1', workspaceId: 'other' })),
+  it('claims per workflow: two workflows both run for the same event', async () => {
+    await CrmWorkflowSystemTriggerService.dispatch(
+      [
+        candidate('w1', { type: 'proposal-sent' }),
+        candidate('w2', { type: 'proposal-sent' }),
+      ],
+      payloadOf('proposal-sent'),
     )
-    expectErr(await trigger(), 'CRM_WORKFLOW_NOT_FOUND')
 
-    workflowRepo.findById.mockResolvedValueOnce(
-      ok(
-        createFakeCrmWorkflow({
-          id: 'w1',
-          workspaceId: 'ws1',
-          status: 'DEACTIVATED',
-        }),
+    const claimed = triggers.claim.mock.calls.map(([input]) => input.workflowId)
+    expect(claimed).toEqual(['w1', 'w2'])
+  })
+
+  it('gives the claim back when the run cannot be created', async () => {
+    runs.create.mockResolvedValue(err(dbError('boom', new Error('x'))))
+
+    const started = await CrmWorkflowSystemTriggerService.dispatch(
+      [candidate('w1', { type: 'goal-reached' })],
+      payloadOf('goal-reached'),
+    )
+
+    expect(started).toBe(0)
+    expect(triggers.release).toHaveBeenCalledWith('w1', 'goal-reached:ref1')
+    expect(runner).not.toHaveBeenCalled()
+  })
+
+  it('keeps going when one workflow throws', async () => {
+    triggers.claim.mockRejectedValueOnce(new Error('db')).mockResolvedValue(ok(true))
+
+    const started = await CrmWorkflowSystemTriggerService.dispatch(
+      [
+        candidate('w1', { type: 'goal-reached' }),
+        candidate('w2', { type: 'goal-reached' }),
+      ],
+      payloadOf('goal-reached'),
+    )
+
+    expect(started).toBe(1)
+  })
+
+  it('does not let a failing run reject the dispatch', async () => {
+    runner.mockRejectedValue(new Error('runner failed'))
+
+    await expect(
+      CrmWorkflowSystemTriggerService.dispatch(
+        [candidate('w1', { type: 'goal-reached' })],
+        payloadOf('goal-reached'),
       ),
-    )
-    expectErr(await trigger(), 'CRM_WORKFLOW_VERSION_NOT_FOUND')
-
-    versionRepo.findActive.mockResolvedValueOnce(ok(null))
-    expectErr(await trigger(), 'CRM_WORKFLOW_VERSION_NOT_FOUND')
+    ).resolves.toBe(1)
   })
+})
 
-  it('maps runner failures and propagates database errors', async () => {
-    run.mockRejectedValueOnce(new Error('boom'))
-    expectErr(await trigger(), 'CRM_WORKFLOW_EXECUTION_FAILED')
-
-    run.mockRejectedValueOnce('weird')
-    expectErr(await trigger(), 'CRM_WORKFLOW_EXECUTION_FAILED')
-
-    versionRepo.findActive.mockResolvedValueOnce(err(databaseError()))
-    expectErr(await trigger(), 'DATABASE_ERROR')
-
-    runRepo.create.mockResolvedValueOnce(err(databaseError()))
-    expectErr(await trigger(), 'DATABASE_ERROR')
-
-    runRepo.findById.mockResolvedValueOnce(err(databaseError()))
-    expectErr(await trigger(), 'DATABASE_ERROR')
-
-    runRepo.findById.mockResolvedValueOnce(ok(null))
-    expectErr(await trigger(), 'CRM_WORKFLOW_NOT_FOUND')
+describe('startSystemTriggerRun()', () => {
+  it('does nothing for a workflow with no active version', async () => {
+    const ran = await startSystemTriggerRun({
+      workflow: { id: 'w', activeVersion: null } as never,
+      definition: {} as never,
+      trigger: { type: 'goal-reached' },
+      payload: payloadOf('goal-reached'),
+    })
+    expect(ran).toBe(false)
+    expect(triggers.claim).not.toHaveBeenCalled()
   })
 })

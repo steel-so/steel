@@ -165,6 +165,12 @@ export const CrmGoalAlertsCron = '*/15 * * * *' as const
 /** CRM goals: period close snapshots hourly, at minute 7. */
 export const CrmGoalCloseCron = '7 * * * *' as const
 
+/** Workflow trigger "no response in time": every 15 minutes. */
+export const CrmWorkflowNoResponseCron = '*/15 * * * *' as const
+
+/** Workflow trigger "contract near its end": daily at 06:45. */
+export const CrmWorkflowContractExpiryCron = '45 6 * * *' as const
+
 /** CRM contract renewals: daily at 06:30 (before the sales day starts). */
 export const CrmDealsCron = '30 6 * * *' as const
 

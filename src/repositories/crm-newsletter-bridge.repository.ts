@@ -4,6 +4,10 @@ import {
   type CrmNewsletterSubscriberStatus,
   Prisma,
 } from '@prisma/client'
+import {
+  emitLeadScoreChanged,
+  type LeadScoreMove,
+} from '@/src/lib/crm-workflow/emit-score'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -225,6 +229,7 @@ export const CrmNewsletterBridgeRepository = {
     points: number
   }): Promise<Result<boolean>> {
     try {
+      const moves: LeadScoreMove[] = []
       const awarded = await prisma.$transaction(async (tx) => {
         const created = await tx.crmLeadScoreEvent.createMany({
           data: [input],
@@ -232,13 +237,23 @@ export const CrmNewsletterBridgeRepository = {
         })
         if (created.count === 0) return false
         if (input.points !== 0) {
-          await tx.crmLead.update({
+          const updated = await tx.crmLead.update({
             where: { id: input.leadId },
             data: { score: { increment: input.points } },
+            select: { score: true },
+          })
+          moves.push({
+            workspaceId: input.workspaceId,
+            leadId: input.leadId,
+            previousScore: updated.score - input.points,
+            newScore: updated.score,
+            reason: input.ruleId,
+            eventKey: `${input.ruleId}:${input.eventKey}`,
           })
         }
         return true
       })
+      for (const move of moves) void emitLeadScoreChanged(move)
       return ok(awarded)
     } catch (error) {
       return err(dbError('Failed to award lead engagement points', error))

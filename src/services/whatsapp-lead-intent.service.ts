@@ -4,6 +4,7 @@ import {
   detectCommercialSignals,
   type LeadSignalKind,
 } from '@/src/lib/crm-lead-signals'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
@@ -108,6 +109,22 @@ export const WhatsAppLeadIntentService = {
           message.id,
         )
         void notifyCommercialInterest(ref, message)
+        void emitWorkflowTrigger('commercial-interest-detected', {
+          workspaceId: message.workspaceId,
+          refId: `whatsapp:${message.id}`,
+          entityId: message.id,
+          personId: ref.personId,
+          phone: ref.phone,
+          channel: 'WHATSAPP',
+          source: 'chat',
+          occurredAt: message.createdAt,
+          data: {
+            signals: signals.filter((kind) => kind !== 'commercial_refusal'),
+            excerpt: message.text?.slice(0, 200) ?? null,
+            conversationId: message.conversationId,
+            viaAi: aiSignals !== null,
+          },
+        })
       }
     } catch (error) {
       logger.error('whatsapp.lead_intent_failed', {

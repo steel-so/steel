@@ -49,6 +49,7 @@ export const QueueName = {
   WorkspaceIntegrations: 'workspace-integrations',
   CrmCampaigns: 'crm-campaigns',
   CrmWorkflowDelay: 'crm-workflow-delay',
+  CrmWorkflowTriggers: 'crm-workflow-triggers',
   WhatsappButtonActions: 'whatsapp-button-actions',
   SatisfactionSurvey: 'satisfaction-survey',
   QaReview: 'qa-review',
@@ -760,6 +761,25 @@ export type CrmGoalsJob = (typeof CrmGoalsJob)[keyof typeof CrmGoalsJob]
 export type CrmGoalsJobPayload = {
   [CrmGoalsJob.EvaluateAlerts]: Record<string, never>
   [CrmGoalsJob.ClosePeriods]: Record<string, never>
+}
+
+/**
+ * CRM workflow system triggers: the timer based ones. `no-response-scan`
+ * (every 15 min) fires the workflows waiting for an unanswered message and
+ * `contract-expiry-scan` (daily) the ones watching contracts near their end.
+ * Both claim every (workflow, event) once, so a retry never repeats a run.
+ */
+export const CrmWorkflowTriggersJob = {
+  NoResponseScan: 'no-response-scan',
+  ContractExpiryScan: 'contract-expiry-scan',
+} as const
+
+export type CrmWorkflowTriggersJob =
+  (typeof CrmWorkflowTriggersJob)[keyof typeof CrmWorkflowTriggersJob]
+
+export type CrmWorkflowTriggersJobPayload = {
+  [CrmWorkflowTriggersJob.NoResponseScan]: Record<string, never>
+  [CrmWorkflowTriggersJob.ContractExpiryScan]: Record<string, never>
 }
 
 /**

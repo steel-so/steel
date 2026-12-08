@@ -16,6 +16,10 @@ import {
   verifyCampaignTrackedLinkToken,
 } from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
+import {
+  clickOnce,
+  emitCampaignRecipientTrigger,
+} from '@/src/lib/crm-workflow/emit-hooks'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   isHttpUrl,
@@ -121,11 +125,21 @@ export const CrmCampaignTrackingService = {
   async recordOpen(token: string, now: Date): Promise<Result<boolean>> {
     const verified = verifyCampaignLinkToken(token)
     if (verified?.channel !== 'EMAIL') return ok(false)
-    return CrmCampaignRecipientRepository.markFirst(
+    const marked = await CrmCampaignRecipientRepository.markFirst(
       { id: verified.recipientId },
       'emailOpenedAt',
       now,
     )
+    if (marked.ok && marked.value) {
+      void emitCampaignRecipientTrigger({
+        kind: 'email-opened',
+        recipient: verified.recipientId,
+        channel: 'EMAIL',
+        once: 'opened',
+        at: now,
+      })
+    }
+    return marked
   },
 
   /**
@@ -174,7 +188,11 @@ export const CrmCampaignTrackingService = {
 
     const where = { id: recipientId }
     await CrmCampaignRecipientRepository.markFirst(where, 'emailClickedAt', now)
-    await CrmCampaignRecipientRepository.markFirst(where, 'emailOpenedAt', now)
+    const opened = await CrmCampaignRecipientRepository.markFirst(
+      where,
+      'emailOpenedAt',
+      now,
+    )
     // Security gateways open every link right after the send: not a real click.
     const { emailSentAt } = recipient.value
     const scanner =
@@ -188,6 +206,23 @@ export const CrmCampaignTrackingService = {
         leadId: recipient.value.leadId,
         emails: [recipient.value.email],
         phones: [recipient.value.waId],
+      })
+      if (opened.ok && opened.value) {
+        void emitCampaignRecipientTrigger({
+          kind: 'email-opened',
+          recipient: recipient.value,
+          channel: 'EMAIL',
+          once: 'opened',
+          at: now,
+        })
+      }
+      void emitCampaignRecipientTrigger({
+        kind: 'link-clicked',
+        recipient: recipient.value,
+        channel: 'EMAIL',
+        once: clickOnce(url),
+        at: now,
+        data: { url },
       })
     }
     return ok(url)
@@ -255,22 +290,31 @@ export const CrmCampaignTrackingService = {
       })
     }
 
-    return ok(
-      withCampaignParams(
-        campaignDestinationUrl(
-          BETTER_AUTH_URL,
-          typeof ref === 'string'
-            ? { type: 'FORM', token: ref }
-            : { type: 'SITE_PAGE', url: ref.url },
-        ),
-        {
-          source: verified.channel === 'EMAIL' ? 'email' : 'whatsapp',
-          medium: campaign.utmMedium,
-          campaign: campaign.slug,
-          ref: token,
-        },
+    const destinationUrl = withCampaignParams(
+      campaignDestinationUrl(
+        BETTER_AUTH_URL,
+        typeof ref === 'string'
+          ? { type: 'FORM', token: ref }
+          : { type: 'SITE_PAGE', url: ref.url },
       ),
+      {
+        source: verified.channel === 'EMAIL' ? 'email' : 'whatsapp',
+        medium: campaign.utmMedium,
+        campaign: campaign.slug,
+        ref: token,
+      },
     )
+    if (!scanner) {
+      void emitCampaignRecipientTrigger({
+        kind: 'link-clicked',
+        recipient: recipient.value,
+        channel: verified.channel,
+        once: clickOnce(destinationUrl),
+        at: now,
+        data: { url: destinationUrl },
+      })
+    }
+    return ok(destinationUrl)
   },
 
   /**
@@ -401,19 +445,60 @@ export const CrmCampaignTrackingService = {
       )
     if (!recipient.ok) return recipient
     if (!recipient.value) return ok(false)
-    const where = { id: recipient.value.id }
+    const tracked = recipient.value
+    const where = { id: tracked.id }
     const R = CrmCampaignRecipientRepository
+
+    const emit = (
+      kind: 'message-delivered' | 'email-opened',
+      once: string,
+    ) =>
+      void emitCampaignRecipientTrigger({
+        kind,
+        recipient: tracked,
+        channel: 'EMAIL',
+        once,
+        at: now,
+      })
+    const emitFirst = (
+      marked: Result<boolean>,
+      kind: 'message-delivered' | 'email-opened',
+      once: string,
+    ) => {
+      if (marked.ok && marked.value) emit(kind, once)
+      return marked
+    }
 
     switch (event.type) {
       case 'email.delivered':
-        return R.markFirst(where, 'emailDeliveredAt', now)
+        return emitFirst(
+          await R.markFirst(where, 'emailDeliveredAt', now),
+          'message-delivered',
+          'delivered',
+        )
       case 'email.opened':
         // Webhooks can arrive out of order: an open proves the delivery.
-        await R.markFirst(where, 'emailDeliveredAt', now)
-        return R.markFirst(where, 'emailOpenedAt', now)
+        emitFirst(
+          await R.markFirst(where, 'emailDeliveredAt', now),
+          'message-delivered',
+          'delivered',
+        )
+        return emitFirst(
+          await R.markFirst(where, 'emailOpenedAt', now),
+          'email-opened',
+          'opened',
+        )
       case 'email.clicked':
-        await R.markFirst(where, 'emailDeliveredAt', now)
-        await R.markFirst(where, 'emailOpenedAt', now)
+        emitFirst(
+          await R.markFirst(where, 'emailDeliveredAt', now),
+          'message-delivered',
+          'delivered',
+        )
+        emitFirst(
+          await R.markFirst(where, 'emailOpenedAt', now),
+          'email-opened',
+          'opened',
+        )
         return R.markFirst(where, 'emailClickedAt', now)
       case 'email.bounced':
         if (recipient.value.email && isPermanentBounce(event.data)) {
@@ -473,12 +558,31 @@ export const CrmCampaignTrackingService = {
       'whatsappDeliveredAt',
       now,
     )
+    if (delivered.ok && delivered.value) {
+      void emitCampaignRecipientTrigger({
+        kind: 'message-delivered',
+        recipient: recipient.value,
+        channel: 'WHATSAPP',
+        once: 'delivered',
+        at: now,
+      })
+    }
     if (status === 'DELIVERED') return delivered
-    return CrmCampaignRecipientRepository.markFirst(
+    const read = await CrmCampaignRecipientRepository.markFirst(
       where,
       'whatsappReadAt',
       now,
     )
+    if (read.ok && read.value) {
+      void emitCampaignRecipientTrigger({
+        kind: 'message-read',
+        recipient: recipient.value,
+        channel: 'WHATSAPP',
+        once: 'read',
+        at: now,
+      })
+    }
+    return read
   },
 
   /**

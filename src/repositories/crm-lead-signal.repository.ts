@@ -1,5 +1,9 @@
 import type { CrmLeadRuleField, CrmLeadTemperature } from '@prisma/client'
 import { temperatureFromSignals } from '@/src/lib/crm-lead-signals'
+import {
+  emitLeadScoreChanged,
+  type LeadScoreMove,
+} from '@/src/lib/crm-workflow/emit-score'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -65,6 +69,7 @@ export const CrmLeadSignalRepository = {
    */
   async record(input: LeadSignalInput): Promise<Result<LeadSignalOutcome>> {
     try {
+      const moves: LeadScoreMove[] = []
       const outcome = await prisma.$transaction(async (tx) => {
         const created = await tx.crmLeadSignal.createMany({
           data: [
@@ -100,7 +105,7 @@ export const CrmLeadSignalRepository = {
 
         const lead = await tx.crmLead.findUnique({
           where: { id: input.leadId },
-          select: { scoreManual: true, temperatureManual: true },
+          select: { scoreManual: true, temperatureManual: true, score: true },
         })
         if (!lead) return { recorded: false, temperature: null }
 
@@ -125,11 +130,26 @@ export const CrmLeadSignalRepository = {
           where: { id: input.leadId, score: { lt: 0 } },
           data: { score: 0 },
         })
+        if (!lead.scoreManual && input.points !== 0) {
+          const fresh = await tx.crmLead.findUnique({
+            where: { id: input.leadId },
+            select: { score: true },
+          })
+          moves.push({
+            workspaceId: input.workspaceId,
+            leadId: input.leadId,
+            previousScore: lead.score,
+            newScore: fresh?.score ?? lead.score,
+            reason: input.kind,
+            eventKey: `${input.kind}:${input.eventKey}`,
+          })
+        }
         return {
           recorded: true,
           temperature: lead.temperatureManual ? null : temperature,
         }
       })
+      for (const move of moves) void emitLeadScoreChanged(move)
       return ok(outcome)
     } catch (error) {
       return err(dbError('Failed to record the lead signal', error))

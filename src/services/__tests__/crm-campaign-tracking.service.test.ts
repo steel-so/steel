@@ -18,8 +18,10 @@ vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-lookup.repository')
 vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/lib/crm-lead-automation-link')
+vi.mock('@/src/lib/crm-workflow/emit-hooks')
 
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
+import { emitCampaignRecipientTrigger } from '@/src/lib/crm-workflow/emit-hooks'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
@@ -825,5 +827,112 @@ describe('resolveLinkClick()', () => {
     ).toBe(URL_A)
     expect(recipients.findById).not.toHaveBeenCalled()
     expect(linkClicks.record).not.toHaveBeenCalled()
+  })
+})
+
+describe('workflow automation triggers', () => {
+  const emitted = () =>
+    vi.mocked(emitCampaignRecipientTrigger).mock.calls.map(([call]) => ({
+      kind: call.kind,
+      channel: call.channel,
+      once: call.once,
+    }))
+
+  beforeEach(() => {
+    recipients.findByProviderMessageId.mockResolvedValue(
+      ok(createFakeCrmCampaignRecipient({ id: 'r1' })),
+    )
+  })
+
+  it('emits email-opened on the first open of the pixel only', async () => {
+    await T.recordOpen(createCampaignLinkToken('r1', 'EMAIL'), NOW)
+    expect(emitted()).toEqual([
+      { kind: 'email-opened', channel: 'EMAIL', once: 'opened' },
+    ])
+
+    vi.mocked(emitCampaignRecipientTrigger).mockClear()
+    recipients.markFirst.mockResolvedValue(ok(false))
+    await T.recordOpen(createCampaignLinkToken('r1', 'EMAIL'), NOW)
+    expect(emitted()).toEqual([])
+  })
+
+  it('emits delivered for a Resend delivery and opened for an open', async () => {
+    await T.onEmailEvent({ type: 'email.delivered', data: { email_id: 'em1' } }, NOW)
+    expect(emitted()).toEqual([
+      { kind: 'message-delivered', channel: 'EMAIL', once: 'delivered' },
+    ])
+
+    vi.mocked(emitCampaignRecipientTrigger).mockClear()
+    await T.onEmailEvent({ type: 'email.opened', data: { email_id: 'em1' } }, NOW)
+    expect(emitted()).toEqual([
+      { kind: 'message-delivered', channel: 'EMAIL', once: 'delivered' },
+      { kind: 'email-opened', channel: 'EMAIL', once: 'opened' },
+    ])
+  })
+
+  it('does not emit again for a stage that was already stamped', async () => {
+    recipients.markFirst.mockResolvedValue(ok(false))
+    await T.onEmailEvent({ type: 'email.delivered', data: { email_id: 'em1' } }, NOW)
+    expect(emitted()).toEqual([])
+  })
+
+  it('emits delivered then read for WhatsApp receipts', async () => {
+    await T.onWhatsAppStatus('wa1', 'READ', NOW)
+    expect(emitted()).toEqual([
+      { kind: 'message-delivered', channel: 'WHATSAPP', once: 'delivered' },
+      { kind: 'message-read', channel: 'WHATSAPP', once: 'read' },
+    ])
+  })
+
+  it('emits nothing for a failed WhatsApp message', async () => {
+    recipients.markFailed.mockResolvedValue(ok(undefined))
+    await T.onWhatsAppStatus('wa1', 'FAILED', NOW, 'Meta 131026')
+    expect(emitted()).toEqual([])
+  })
+
+  it('emits email-opened and link-clicked for a real click, not for a scanner', async () => {
+    const URL_A = 'https://site.com/oferta'
+    recipients.findById.mockResolvedValue(
+      ok(
+        createFakeCrmCampaignRecipient({
+          id: 'r1',
+          workspaceId: 'ws1',
+          emailSentAt: new Date(NOW.getTime() - 60_000),
+        }),
+      ),
+    )
+    linkClicks.record.mockResolvedValue(ok({} as never))
+
+    await T.resolveLinkClick(
+      createCampaignTrackedLinkToken('r1', URL_A),
+      URL_A,
+      NOW,
+      { ipAddress: null, userAgent: null },
+    )
+    expect(emitted().map((call) => call.kind)).toEqual([
+      'email-opened',
+      'link-clicked',
+    ])
+    expect(
+      vi.mocked(emitCampaignRecipientTrigger).mock.calls[1]?.[0].data,
+    ).toEqual({ url: URL_A })
+
+    vi.mocked(emitCampaignRecipientTrigger).mockClear()
+    recipients.findById.mockResolvedValue(
+      ok(
+        createFakeCrmCampaignRecipient({
+          id: 'r1',
+          workspaceId: 'ws1',
+          emailSentAt: new Date(NOW.getTime() - 2_000),
+        }),
+      ),
+    )
+    await T.resolveLinkClick(
+      createCampaignTrackedLinkToken('r1', URL_A),
+      URL_A,
+      NOW,
+      { ipAddress: null, userAgent: null },
+    )
+    expect(emitted()).toEqual([])
   })
 })

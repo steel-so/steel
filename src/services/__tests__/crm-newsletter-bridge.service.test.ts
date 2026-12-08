@@ -11,6 +11,7 @@ vi.mock('@/src/services/crm-lead-scoring-rule.service')
 vi.mock('@/src/services/crm-workflow-dispatcher')
 
 import { logger } from '@/lib/axiom/logger'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import { CrmNewsletterBridgeRepository } from '@/src/repositories/crm-newsletter-bridge.repository'
 import { CrmLeadScoringRuleService } from '../crm-lead-scoring-rule.service'
@@ -541,5 +542,53 @@ describe('CrmNewsletterBridge.emit — never fails the caller', () => {
     dispatch.mockRejectedValueOnce('plain')
     await CrmNewsletterBridge.emit({ type: 'subscribed', subscriberId: 's1' })
     expect(warn.mock.calls.map((c) => c[1]?.error)).toEqual(['boom', 'plain'])
+  })
+})
+
+describe('CrmNewsletterBridge.emit — automation triggers', () => {
+  it('emits email-opened for an issue open, with the resolved person', async () => {
+    repo.findPersonIdByEmail.mockResolvedValue(ok('p9'))
+    given({ personId: null })
+
+    await CrmNewsletterBridge.emit({
+      type: 'issue_opened',
+      subscriberId: 's1',
+      issueId: 'is1',
+    })
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'email-opened',
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        refId: 'newsletter:s1:issue:is1:opened',
+        personId: 'p9',
+        source: 'newsletter',
+        channel: 'EMAIL',
+      }),
+    )
+  })
+
+  it('emits message-delivered for a receipt and link-clicked for a click', async () => {
+    await CrmNewsletterBridge.emit({
+      type: 'issue_received',
+      subscriberId: 's1',
+      issueId: 'is1',
+    })
+    await CrmNewsletterBridge.emit({
+      type: 'link_clicked',
+      subscriberId: 's1',
+      issueId: 'is1',
+      recipientId: 'r1',
+      url: 'https://x.com/a',
+    })
+
+    expect(
+      vi.mocked(emitWorkflowTrigger).mock.calls.map(([kind]) => kind),
+    ).toEqual(['message-delivered', 'link-clicked'])
+  })
+
+  it('emits nothing for subscription events', async () => {
+    await CrmNewsletterBridge.emit({ type: 'subscribed', subscriberId: 's1' })
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
   })
 })

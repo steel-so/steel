@@ -22,6 +22,7 @@ import {
   CrmSocialPostsTickJob,
   CrmTaskRemindersJob,
   CrmWorkflowScheduleJob,
+  CrmWorkflowTriggersJob,
   DatabaseBackupJob,
   DataRetentionJob,
   DocumentsAnalyticsJob,
@@ -76,6 +77,7 @@ import {
   getCrmSocialPostsTickQueue,
   getCrmTaskRemindersQueue,
   getCrmWorkflowScheduleQueue,
+  getCrmWorkflowTriggersQueue,
   getDatabaseBackupQueue,
   getDataRetentionQueue,
   getDocumentsAnalyticsQueue,
@@ -134,6 +136,8 @@ import {
   CrmScheduledSendCron,
   CrmSocialPostsTickCron,
   CrmTaskRemindersCron,
+  CrmWorkflowContractExpiryCron,
+  CrmWorkflowNoResponseCron,
   CrmWorkflowScheduleCron,
   DatabaseBackupCron,
   DocumentsAnalyticsFlushCron,
@@ -805,6 +809,27 @@ export async function scheduleCrmTaskRemindersJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_task_reminders_registered', {
     component: 'Worker',
     pattern: CrmTaskRemindersCron,
+    timezone: RetentionTimezone,
+  })
+}
+
+export async function scheduleCrmWorkflowTriggersJobs(): Promise<void> {
+  const queue = getCrmWorkflowTriggersQueue()
+  await queue.upsertJobScheduler(
+    CrmWorkflowTriggersJob.NoResponseScan,
+    { pattern: CrmWorkflowNoResponseCron, tz: RetentionTimezone },
+    { name: CrmWorkflowTriggersJob.NoResponseScan, data: {} },
+  )
+  await queue.upsertJobScheduler(
+    CrmWorkflowTriggersJob.ContractExpiryScan,
+    { pattern: CrmWorkflowContractExpiryCron, tz: RetentionTimezone },
+    { name: CrmWorkflowTriggersJob.ContractExpiryScan, data: {} },
+  )
+
+  logger.info('queue.scheduler.crm_workflow_triggers_registered', {
+    component: 'Worker',
+    noResponse: CrmWorkflowNoResponseCron,
+    contractExpiry: CrmWorkflowContractExpiryCron,
     timezone: RetentionTimezone,
   })
 }

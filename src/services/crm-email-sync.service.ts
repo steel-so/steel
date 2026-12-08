@@ -3,6 +3,7 @@ import {
   hasCommercialIntent,
   isDemoMeetingTitle,
 } from '@/src/lib/crm-commercial-intent'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { ok, type Result } from '@/src/lib/result'
 import {
   toCrmCalendarEventDTO,
@@ -183,6 +184,18 @@ export const CrmEmailMessageService = {
     // An answer from the lead ends the sales cadences it is running.
     if (dto.direction === 'INBOUND') {
       await CrmCadenceReplyService.onEmailReply(workspaceId, dto.fromEmail)
+      void emitWorkflowTrigger('message-replied', {
+        workspaceId,
+        refId: `email:${result.value.id}`,
+        entityId: result.value.id,
+        personId: dto.personId,
+        opportunityId: dto.opportunityId,
+        email: dto.fromEmail,
+        channel: 'EMAIL',
+        source: 'email-log',
+        occurredAt: dto.sentAt,
+        data: { messageId: result.value.id, subject: dto.subject ?? null },
+      })
       if (hasCommercialIntent(`${dto.subject ?? ''} ${dto.snippet ?? ''}`)) {
         void CrmLeadFunnelTrigger.fire(
           {

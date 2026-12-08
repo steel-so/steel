@@ -10,6 +10,7 @@ vi.mock('../crm-lead-signal.service')
 vi.mock('../crm-lead-funnel-trigger')
 vi.mock('../crm-notification-helpers')
 
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
@@ -108,5 +109,51 @@ describe('WhatsAppLeadIntentService commercial interest hook', () => {
 
     expect(trigger.fire).toHaveBeenCalledTimes(1)
     expect(notify).not.toHaveBeenCalled()
+  })
+})
+
+describe('WhatsAppLeadIntentService automation trigger', () => {
+  it('emits commercial-interest-detected with the signals, once per message', async () => {
+    await Service.apply(message, ['price_requested', 'info_requested'])
+    await flush()
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledTimes(1)
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'commercial-interest-detected',
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        refId: 'whatsapp:m1',
+        personId: 'p1',
+        phone: '5511999990000',
+        channel: 'WHATSAPP',
+        data: expect.objectContaining({
+          signals: ['price_requested', 'info_requested'],
+          conversationId: 'c1',
+          viaAi: true,
+        }),
+      }),
+    )
+  })
+
+  it('reads the keywords when the AI gave no signals', async () => {
+    await Service.apply(message, null)
+    await flush()
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'commercial-interest-detected',
+      expect.objectContaining({
+        data: expect.objectContaining({
+          signals: ['price_requested'],
+          viaAi: false,
+        }),
+      }),
+    )
+  })
+
+  it('does not emit for a refusal or a message with no signal', async () => {
+    await Service.apply(message, ['commercial_refusal'])
+    await Service.apply({ ...message, text: 'bom dia' }, null)
+    await flush()
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
   })
 })

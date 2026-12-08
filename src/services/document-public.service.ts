@@ -22,6 +22,7 @@ import {
   sanitizePricingSelection,
   validateDocumentAnswers,
 } from '@/src/lib/documents/answers'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { formatDocumentMoney } from '@/src/lib/documents/format'
 import { hashDocumentIp, newDocumentToken } from '@/src/lib/documents/hash'
 import { isLinkPreviewBot } from '@/src/lib/documents/user-agent'
@@ -337,6 +338,27 @@ function afterAnswer(
       totalValue: input.total,
     },
   )
+  if (context.kind === 'PROPOSAL') {
+    void emitWorkflowTrigger(
+      input.action === 'ACCEPT' ? 'proposal-accepted' : 'proposal-declined',
+      {
+        workspaceId: context.workspaceId,
+        refId: `${context.id}:${link.recipient?.id ?? 'public'}`,
+        entityId: context.id,
+        documentId: context.id,
+        opportunityId: context.opportunityId,
+        email: input.readerEmail,
+        source: 'document',
+        data: {
+          title: context.title,
+          opportunityId: context.opportunityId,
+          readerName: input.readerName,
+          reason: input.reason,
+          totalValue: input.total,
+        },
+      },
+    )
+  }
   if (
     input.action === 'ACCEPT' &&
     context.kind === 'PROPOSAL' &&

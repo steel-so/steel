@@ -37,6 +37,7 @@ vi.mock('../notification-emitter', () => ({
   workspaceAdminIds: mocks.admins,
 }))
 
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmGoalRepository } from '@/src/repositories/crm-goal.repository'
 import { CrmGoalEvaluationService } from '../crm-goal-evaluation.service'
 import { CrmSettingsService } from '../crm-settings.service'
@@ -154,6 +155,35 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
         title: 'Meta concluída! Você concluiu a meta semanal.',
       }),
     )
+  })
+
+  it('emits goal-reached once, keyed by goal and period, only at 100%', async () => {
+    repo.listActiveForEvaluation.mockResolvedValue(ok([goal()]))
+    measured({ g1: 10 })
+
+    expectOk(await CrmGoalEvaluationService.evaluateAlerts(now))
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledTimes(1)
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'goal-reached',
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        refId: `g1:${WEEK.start.toISOString()}`,
+        data: expect.objectContaining({ goalId: 'g1', target: 10 }),
+      }),
+    )
+  })
+
+  it('does not emit goal-reached below 100% or when the alert was claimed', async () => {
+    repo.listActiveForEvaluation.mockResolvedValue(ok([goal()]))
+    measured({ g1: 8 })
+    expectOk(await CrmGoalEvaluationService.evaluateAlerts(now))
+
+    measured({ g1: 10 })
+    repo.claimAlert.mockResolvedValue(ok(false))
+    expectOk(await CrmGoalEvaluationService.evaluateAlerts(now))
+
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
   })
 
   it('is idempotent: a threshold already claimed notifies nobody', async () => {

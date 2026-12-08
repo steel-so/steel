@@ -169,6 +169,15 @@ vi.mock('@/src/repositories/whatsapp-contact-block.repository', () => ({
   },
 }))
 
+// Workflow system triggers (`emitWorkflowTrigger`, fire-and-forget from the
+// webhooks, trackers and score writes): no-op in unit tests so a host test
+// never reaches the workflow tables. `crm-workflow-emit*.test.ts` un-mock the
+// module; host tests assert the call with `vi.mocked(emitWorkflowTrigger)`.
+vi.mock('@/src/lib/crm-workflow/emit', () => ({
+  emitWorkflowTrigger: vi.fn(async () => undefined),
+  resolveTriggerContext: vi.fn(async () => ({ leadId: null, personId: null })),
+}))
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
