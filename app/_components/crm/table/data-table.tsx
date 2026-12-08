@@ -688,6 +688,7 @@ export function DataTable<TData extends WithId>({
   renderRecordExtra,
   createExtra,
   kanban,
+  beforePatch,
 }: {
   columns: GridColumn[]
   data: TData[]
@@ -731,6 +732,15 @@ export function DataTable<TData extends WithId>({
    * (ex.: products/services linked to a new opportunity).
    */
   createExtra?: CreateExtraField
+  /**
+   * Gate for every inline/kanban edit: may ask the user for more data and
+   * resolve to the fields to send, or `null` to cancel the edit (e.g. the
+   * loss reason dialog when a deal is moved to a LOST stage).
+   */
+  beforePatch?: (
+    id: string,
+    fields: Record<string, unknown>,
+  ) => Promise<Record<string, unknown> | null>
   /**
    * Habilita a opção de visualização em Kanban (além da tabela) — colunas
    * fixas de um campo categórico (ex.: status). Arrastar um card entre
@@ -885,7 +895,7 @@ export function DataTable<TData extends WithId>({
     useSensor(KeyboardSensor),
   )
 
-  const patch = React.useCallback(
+  const applyPatch = React.useCallback(
     (id: string, fields: Record<string, unknown>) => {
       const wasNewRow = newRowId === id
       setNewRowId((cur) => (cur === id ? null : cur))
@@ -908,6 +918,17 @@ export function DataTable<TData extends WithId>({
       })
     },
     [workspaceId, resource, refetch, newRowId],
+  )
+
+  const patch = React.useCallback(
+    (id: string, fields: Record<string, unknown>) => {
+      if (!beforePatch) return applyPatch(id, fields)
+      void beforePatch(id, fields).then((resolved) => {
+        if (resolved) applyPatch(id, resolved)
+        else refetch()
+      })
+    },
+    [beforePatch, applyPatch, refetch],
   )
 
   const removeRow = React.useCallback(

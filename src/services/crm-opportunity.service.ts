@@ -1,13 +1,22 @@
-import type { CrmBillingType } from '@prisma/client'
+import type { CrmBillingType, CrmOpportunityLossReason } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
-import { badRequest, crmPipelineNotFound } from '@/src/errors'
+import {
+  badRequest,
+  crmOpportunityDuplicateProduct,
+  crmOpportunityLossReasonRequired,
+  crmOpportunityReopenNotAllowed,
+  crmPipelineNotFound,
+} from '@/src/errors'
 import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
+import { CRM_LOSS_REASON_WITH_RESUME_DATE } from '@/src/lib/crm-opportunity-loss-reason'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import {
   toCrmOpportunityDTO,
   toCrmOpportunityLineItemDTO,
+  toCrmOpportunityReopeningDTO,
 } from '@/src/mappers/crm-opportunity.mapper'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import {
   CrmOpportunityLineItemRepository,
   CrmOpportunityRepository,
@@ -20,12 +29,14 @@ import { CrmProductRepository } from '@/src/repositories/crm-product.repository'
 import type {
   CreateCrmOpportunityDTO,
   CreateCrmOpportunityLineItemDTO,
+  ReopenCrmOpportunityDTO,
   UpdateCrmOpportunityDTO,
   UpdateCrmOpportunityLineItemDTO,
 } from '@/src/schemas/crm-opportunity.schema'
 import type {
   CrmOpportunityDTO,
   CrmOpportunityLineItemDTO,
+  CrmOpportunityReopeningDTO,
 } from '@/types/crm-opportunity'
 import { assertModuleMember } from './authz'
 import { recordCrmActivity } from './crm-activity-recorder'
@@ -34,20 +45,135 @@ import {
   withCustomFields,
   withCustomFieldsList,
 } from './crm-custom-field-sync'
-import { notifyCrmOpportunityAssigned } from './crm-notifications'
+import {
+  notifyCrmOpportunityAssigned,
+  notifyCrmOpportunityReopened,
+} from './crm-notifications'
 import { CrmOpportunityOwnerService } from './crm-opportunity-owner.service'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmPipelineService } from './crm-pipeline.service'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 
 /** `won`: the stage is of category WON (stamps `wonAt`, ADR 0031). */
-type StageRefs = { pipelineId: string; stageId: string; won?: boolean }
+type StageRefs = {
+  pipelineId: string
+  stageId: string
+  won?: boolean
+  lost?: boolean
+}
+
+/** Loss columns written together; `undefined` leaves the column alone. */
+type LossColumns = {
+  lossReason?: CrmOpportunityLossReason | null
+  lossDetail?: string | null
+  lossResumeAt?: Date | null
+}
+
+type LossInput = {
+  lossReason?: CrmOpportunityLossReason
+  lossDetail?: string | null
+  lossResumeAt?: Date | null
+}
+
+const NO_LOSS: LossColumns = {
+  lossReason: null,
+  lossDetail: null,
+  lossResumeAt: null,
+}
+
+/** Loss columns for a validated reason; the resume date only fits a postponement. */
+function lossColumnsFrom(
+  reason: CrmOpportunityLossReason,
+  input: LossInput,
+): LossColumns {
+  return {
+    lossReason: reason,
+    lossDetail: input.lossDetail?.trim() || null,
+    lossResumeAt:
+      reason === CRM_LOSS_REASON_WITH_RESUME_DATE
+        ? (input.lossResumeAt ?? null)
+        : null,
+  }
+}
+
+/** Creating straight into a LOST stage needs a reason, like moving there. */
+function lossForCreate(refs: StageRefs, input: LossInput): Result<LossColumns> {
+  if (!refs.lost) return ok({})
+  if (!input.lossReason) return err(crmOpportunityLossReasonRequired())
+  return ok(lossColumnsFrom(input.lossReason, input))
+}
+
+/**
+ * Loss columns for an update. Entering a LOST stage requires the reason;
+ * leaving one clears it; editing the reason while parked in LOST is allowed.
+ */
+function lossForUpdate(
+  refs: StageRefs | null,
+  stageChanged: boolean,
+  currentlyLost: boolean,
+  input: LossInput,
+): Result<LossColumns> {
+  const willBeLost = refs ? Boolean(refs.lost) : currentlyLost
+  if (!willBeLost) {
+    if (input.lossReason) {
+      return err(badRequest('O motivo de perda só vale para etapas de perda'))
+    }
+    return ok(stageChanged && currentlyLost ? NO_LOSS : {})
+  }
+  if (input.lossReason) return ok(lossColumnsFrom(input.lossReason, input))
+  if (stageChanged && !currentlyLost) {
+    return err(crmOpportunityLossReasonRequired())
+  }
+  return ok({})
+}
+
+/** Validates the lead and the primary product and applies the one-open-per-product guard. */
+async function resolveLeadAndProduct(
+  workspaceId: string,
+  input: {
+    leadId?: string | null
+    productId?: string | null
+    open: boolean
+    allowDuplicateProduct?: boolean
+    excludeId?: string
+    /** `false` when the product was already loaded from the catalog. */
+    validateProduct?: boolean
+  },
+): Promise<Result<void>> {
+  if (input.leadId) {
+    const lead = await CrmLeadRepository.findById(input.leadId, workspaceId)
+    if (!lead.ok) return lead
+  }
+  if (input.productId && input.validateProduct !== false) {
+    const product = await CrmProductRepository.findById(
+      input.productId,
+      workspaceId,
+    )
+    if (!product.ok) return product
+  }
+  if (
+    input.leadId &&
+    input.productId &&
+    input.open &&
+    !input.allowDuplicateProduct
+  ) {
+    const duplicate = await CrmOpportunityRepository.findOpenByLeadAndProduct(
+      workspaceId,
+      input.leadId,
+      input.productId,
+      input.excludeId,
+    )
+    if (!duplicate.ok) return duplicate
+    if (duplicate.value) return err(crmOpportunityDuplicateProduct())
+  }
+  return ok(undefined)
+}
 
 /** Primeira etapa (categoria OPEN, ou a primeira por posição) do pipeline. */
 async function firstStageOf(
   workspaceId: string,
   pipelineId: string,
-): Promise<Result<{ id: string; won: boolean }>> {
+): Promise<Result<{ id: string; won: boolean; lost: boolean }>> {
   const pipeline = await CrmPipelineRepository.findById(pipelineId, workspaceId)
   if (!pipeline.ok) return pipeline
 
@@ -57,7 +183,27 @@ async function firstStageOf(
 
   const ordered = [...stages.value].sort((a, b) => a.position - b.position)
   const stage = ordered.find((s) => s.category === 'OPEN') ?? ordered[0]
-  return ok({ id: stage.id, won: stage.category === 'WON' })
+  return ok({
+    id: stage.id,
+    won: stage.category === 'WON',
+    lost: stage.category === 'LOST',
+  })
+}
+
+/** First OPEN stage of the pipeline (the reopen default). */
+async function firstOpenStageOf(
+  workspaceId: string,
+  pipelineId: string,
+): Promise<Result<{ id: string }>> {
+  const pipeline = await CrmPipelineRepository.findById(pipelineId, workspaceId)
+  if (!pipeline.ok) return pipeline
+  const stages = await CrmPipelineStageRepository.listByPipeline(pipelineId)
+  if (!stages.ok) return stages
+  const open = [...stages.value]
+    .sort((a, b) => a.position - b.position)
+    .find((stage) => stage.category === 'OPEN')
+  if (!open) return err(badRequest('O funil não tem uma etapa aberta'))
+  return ok({ id: open.id })
 }
 
 /**
@@ -68,14 +214,17 @@ async function assertStage(
   workspaceId: string,
   pipelineId: string,
   stageId: string,
-): Promise<Result<{ won: boolean }>> {
+): Promise<Result<{ won: boolean; lost: boolean }>> {
   const pipeline = await CrmPipelineRepository.findById(pipelineId, workspaceId)
   if (!pipeline.ok) return pipeline
 
   const stage = await CrmPipelineStageRepository.findById(stageId, pipelineId)
   if (!stage.ok) return stage
 
-  return ok({ won: stage.value.category === 'WON' })
+  return ok({
+    won: stage.value.category === 'WON',
+    lost: stage.value.category === 'LOST',
+  })
 }
 
 /** Resolve pipeline+etapa para a criação, aplicando os defaults da workspace. */
@@ -97,6 +246,7 @@ async function resolveStageForCreate(
       pipelineId: input.pipelineId,
       stageId: input.stageId,
       won: valid.value.won,
+      lost: valid.value.lost,
     })
   }
   if (input.pipelineId) {
@@ -106,6 +256,7 @@ async function resolveStageForCreate(
       pipelineId: input.pipelineId,
       stageId: stage.value.id,
       won: stage.value.won,
+      lost: stage.value.lost,
     })
   }
   return CrmPipelineService.resolveDefaultStage(workspaceId)
@@ -136,6 +287,7 @@ async function resolveStageForUpdate(
       pipelineId: targetPipelineId,
       stageId: input.stageId,
       won: valid.value.won,
+      lost: valid.value.lost,
     })
   }
   const stage = await firstStageOf(workspaceId, targetPipelineId)
@@ -144,6 +296,7 @@ async function resolveStageForUpdate(
     pipelineId: targetPipelineId,
     stageId: stage.value.id,
     won: stage.value.won,
+    lost: stage.value.lost,
   })
 }
 
@@ -165,7 +318,13 @@ export const CrmOpportunityService = {
   async list(
     actorId: string,
     workspaceId: string,
-    filters: { pipelineId?: string; stageId?: string },
+    filters: {
+      pipelineId?: string
+      stageId?: string
+      productId?: string
+      leadId?: string
+      lossReason?: CrmOpportunityLossReason
+    },
   ): Promise<Result<CrmOpportunityDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'opportunities',
@@ -244,6 +403,18 @@ export const CrmOpportunityService = {
         billingType: product.value.billingType,
       })
     }
+    const productId = dto.productId ?? linkedItems[0]?.productId
+    const loss = lossForCreate(stageRefs.value, dto)
+    if (!loss.ok) return loss
+    const linkage = await resolveLeadAndProduct(workspaceId, {
+      leadId: dto.leadId,
+      productId,
+      validateProduct: dto.productId !== undefined,
+      open: !stageRefs.value.won && !stageRefs.value.lost,
+      allowDuplicateProduct: dto.allowDuplicateProduct,
+    })
+    if (!linkage.ok) return linkage
+
     const itemsTotal = linkedItems.reduce(
       (sum, item) =>
         sum +
@@ -275,10 +446,13 @@ export const CrmOpportunityService = {
       pipelineId: stageRefs.value.pipelineId,
       stageId: stageRefs.value.stageId,
       companyId: dto.companyId,
+      leadId: dto.leadId,
+      productId,
       pointOfContactId: dto.pointOfContactId,
       ownerId: dto.ownerId ?? routed?.ownerId,
       ownerStrategy: routed?.strategy,
       source: dto.source,
+      ...loss.value,
       ...(stageRefs.value.won ? { wonAt: new Date() } : {}),
     })
 
@@ -387,6 +561,50 @@ export const CrmOpportunityService = {
       existing.value.pointOfContactId !== null &&
       dto.pointOfContactId !== existing.value.pointOfContactId
 
+    const needsCurrentStage =
+      stageChanged ||
+      dto.lossReason !== undefined ||
+      dto.leadId !== undefined ||
+      dto.productId !== undefined
+    const currentStage = needsCurrentStage
+      ? await CrmPipelineStageRepository.findById(
+          existing.value.stageId,
+          existing.value.pipelineId,
+        )
+      : null
+    const currentCategory = currentStage?.ok
+      ? currentStage.value.category
+      : null
+    const currentlyLost = currentCategory === 'LOST'
+    const loss = lossForUpdate(
+      stageRefs.value,
+      stageChanged,
+      currentlyLost,
+      dto,
+    )
+    if (!loss.ok) return loss
+
+    const willBeOpen = stageRefs.value
+      ? !stageRefs.value.won && !stageRefs.value.lost
+      : currentCategory === 'OPEN'
+    if (
+      dto.leadId !== undefined ||
+      dto.productId !== undefined ||
+      (stageChanged && willBeOpen)
+    ) {
+      const linkage = await resolveLeadAndProduct(workspaceId, {
+        leadId: dto.leadId !== undefined ? dto.leadId : existing.value.leadId,
+        productId:
+          dto.productId !== undefined
+            ? dto.productId
+            : existing.value.productId,
+        open: willBeOpen,
+        allowDuplicateProduct: dto.allowDuplicateProduct,
+        excludeId: opportunityId,
+      })
+      if (!linkage.ok) return linkage
+    }
+
     const result = await CrmOpportunityRepository.update(opportunityId, {
       name: dto.name,
       amount: dto.amount,
@@ -395,6 +613,8 @@ export const CrmOpportunityService = {
       pipelineId: stageRefs.value?.pipelineId,
       stageId: stageRefs.value?.stageId,
       companyId: dto.companyId,
+      leadId: dto.leadId,
+      productId: dto.productId,
       pointOfContactId: dto.pointOfContactId,
       ownerId: dto.ownerId,
       ...(dto.ownerId !== undefined && dto.ownerId !== existing.value.ownerId
@@ -402,6 +622,7 @@ export const CrmOpportunityService = {
         : {}),
       source: dto.source,
       updatedById: actorId,
+      ...loss.value,
       ...(wonAt !== undefined ? { wonAt } : {}),
       ...(stageChanged ? { stageChangedAt: new Date() } : {}),
       ...(contactChanged ? { contactChangedAt: new Date() } : {}),
@@ -467,6 +688,158 @@ export const CrmOpportunityService = {
 
     void indexSearchDocument('crm-opportunity', workspaceId, opportunityId)
     return ok(updatedMerged.value)
+  },
+
+  /**
+   * Reopens a LOST opportunity: back to the pipeline's first OPEN stage (or
+   * the chosen OPEN one), loss data cleared, previous loss kept in
+   * `crm_opportunity_reopenings`. Same webhooks as any other stage move.
+   */
+  async reopen(
+    actorId: string,
+    workspaceId: string,
+    opportunityId: string,
+    dto: ReopenCrmOpportunityDTO,
+  ): Promise<Result<CrmOpportunityDTO>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'opportunities',
+      action: 'EDIT',
+    })
+    if (!membership.ok) return membership
+
+    const existing = await CrmOpportunityRepository.findById(
+      opportunityId,
+      workspaceId,
+    )
+    if (!existing.ok) return existing
+
+    const currentStage = await CrmPipelineStageRepository.findById(
+      existing.value.stageId,
+      existing.value.pipelineId,
+    )
+    if (!currentStage.ok) return currentStage
+    if (currentStage.value.category !== 'LOST') {
+      return err(crmOpportunityReopenNotAllowed())
+    }
+
+    let toStageId: string
+    if (dto.stageId) {
+      const chosen = await CrmPipelineStageRepository.findById(
+        dto.stageId,
+        existing.value.pipelineId,
+      )
+      if (!chosen.ok) return chosen
+      if (chosen.value.category !== 'OPEN') {
+        return err(badRequest('Escolha uma etapa aberta para reabrir'))
+      }
+      toStageId = chosen.value.id
+    } else {
+      const first = await firstOpenStageOf(
+        workspaceId,
+        existing.value.pipelineId,
+      )
+      if (!first.ok) return first
+      toStageId = first.value.id
+    }
+
+    const guard = await resolveLeadAndProduct(workspaceId, {
+      leadId: existing.value.leadId,
+      productId: existing.value.productId,
+      open: true,
+      allowDuplicateProduct: dto.allowDuplicateProduct,
+      excludeId: opportunityId,
+    })
+    if (!guard.ok) return guard
+
+    const reopened = await CrmOpportunityRepository.reopen(opportunityId, {
+      workspaceId,
+      reason: dto.reason,
+      fromStageId: existing.value.stageId,
+      toStageId,
+      pipelineId: existing.value.pipelineId,
+      reopenedById: actorId,
+    })
+    if (!reopened.ok) {
+      auditMutation({
+        entity: 'crm_opportunity',
+        action: 'update',
+        actorId,
+        targetId: opportunityId,
+        outcome: 'failure',
+        reason: reopened.error.code,
+        meta: { reopened: true },
+      })
+      return reopened
+    }
+    if (!reopened.value) return err(crmOpportunityReopenNotAllowed())
+
+    auditMutation({
+      entity: 'crm_opportunity',
+      action: 'update',
+      actorId,
+      targetId: opportunityId,
+      meta: {
+        reopened: true,
+        toStageId,
+        previousStageId: existing.value.stageId,
+        previousLossReason: existing.value.lossReason,
+      },
+    })
+    void emitCrmOpportunityStageWebhooks({
+      workspaceId,
+      before: existing.value,
+      after: reopened.value,
+      actorId,
+    })
+    void notifyCrmOpportunityReopened({
+      workspaceId,
+      opportunity: reopened.value,
+      ownerId: reopened.value.ownerId,
+      actorId,
+      reason: dto.reason,
+    })
+
+    const merged = await withCustomFields(toCrmOpportunityDTO(reopened.value))
+    if (!merged.ok) return merged
+
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'opportunity',
+      event: 'updated',
+      record: merged.value,
+    })
+    void dispatchCrmWorkflowRecordEvent({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'opportunity',
+      event: 'updated',
+      record: merged.value,
+    })
+    void indexSearchDocument('crm-opportunity', workspaceId, opportunityId)
+    return ok(merged.value)
+  },
+
+  async listReopenings(
+    actorId: string,
+    workspaceId: string,
+    opportunityId: string,
+  ): Promise<Result<CrmOpportunityReopeningDTO[]>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'opportunities',
+      action: 'VIEW',
+    })
+    if (!membership.ok) return membership
+
+    const existing = await CrmOpportunityRepository.findById(
+      opportunityId,
+      workspaceId,
+    )
+    if (!existing.ok) return existing
+
+    const result = await CrmOpportunityRepository.listReopenings(opportunityId)
+    if (!result.ok) return result
+    return ok(result.value.map(toCrmOpportunityReopeningDTO))
   },
 
   async remove(
@@ -588,6 +961,20 @@ export const CrmOpportunityLineItemService = {
       workspaceId,
     )
     if (!opportunity.ok) return opportunity
+
+    if (dto.productId && !opportunity.value.productId) {
+      const free = await resolveLeadAndProduct(workspaceId, {
+        leadId: opportunity.value.leadId,
+        productId: dto.productId,
+        open: true,
+        excludeId: opportunityId,
+      })
+      if (free.ok) {
+        await CrmOpportunityRepository.update(opportunityId, {
+          productId: dto.productId,
+        })
+      }
+    }
 
     const result = await CrmOpportunityLineItemRepository.create({
       opportunityId,

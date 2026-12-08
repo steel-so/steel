@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
 import {
   applyNlResult,
@@ -15,7 +15,12 @@ import {
   HealthBadge,
   HealthNextAction,
 } from '@/app/_components/crm/health/health-parts'
+import {
+  OpportunityLossDialog,
+  type OpportunityLossInput,
+} from '@/app/_components/crm/opportunity-loss-dialog'
 import { OpportunityProductsCell } from '@/app/_components/crm/opportunity-products-cell'
+import { OpportunityReopenDialog } from '@/app/_components/crm/opportunity-reopen-dialog'
 import {
   LinkedItemsField,
   useCatalogItems,
@@ -25,6 +30,7 @@ import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { CustomerContactButtons } from '@/app/_components/customer-360/customer-contact-buttons'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -43,6 +49,10 @@ import {
   type LookupKind,
   useCrmWorkspaceLookups,
 } from '@/src/hooks/use-crm-workspace-lookups'
+import {
+  CRM_OPPORTUNITY_LOSS_REASON_OPTIONS,
+  crmOpportunityLossReasonLabel,
+} from '@/src/lib/crm-opportunity-loss-reason'
 import type { CrmOpportunityDTO } from '@/types/crm-opportunity'
 
 const LOOKUP_KINDS: LookupKind[] = [
@@ -75,6 +85,13 @@ const COLUMNS: GridColumn[] = [
     header: 'Etapa',
     kind: 'relation',
     relationKind: 'stages',
+  },
+  {
+    key: 'productId',
+    header: 'Produto',
+    kind: 'relation',
+    relationKind: 'products',
+    clearable: true,
   },
   {
     key: 'probability',
@@ -149,6 +166,37 @@ export function CrmOpportunitiesTable({
   const { data: customFields } = useCrmCustomFields(workspaceId, 'OPPORTUNITY')
 
   const { items: catalog } = useCatalogItems(workspaceId)
+  const pipelines = useCrmPipelineStages(workspaceId)
+  const stageInfo = useMemo(() => {
+    const map = new Map<string, { name: string; lost: boolean }>()
+    for (const pipeline of pipelines.data ?? []) {
+      for (const stage of pipeline.stages) {
+        map.set(stage.id, { name: stage.name, lost: stage.category === 'LOST' })
+      }
+    }
+    return map
+  }, [pipelines.data])
+  const lostStageIds = useMemo(
+    () =>
+      new Set(
+        [...stageInfo.entries()]
+          .filter(([, info]) => info.lost)
+          .map(([id]) => id),
+      ),
+    [stageInfo],
+  )
+  const [productFilter, setProductFilter] = useState('')
+  const [lossFilter, setLossFilter] = useState('')
+  const [reopening, setReopening] = useState<{
+    id: string
+    name: string
+  } | null>(null)
+  const [lossPrompt, setLossPrompt] = useState<{ stageName: string } | null>(
+    null,
+  )
+  const lossResolver = useRef<
+    ((value: OpportunityLossInput | null) => void) | null
+  >(null)
   const [nlResult, setNlResult] = useState<CrmNlAnyResult | null>(null)
   const canEdit = useCan('opportunities', 'EDIT')
   const columns = useMemo<GridColumn[]>(
@@ -185,12 +233,42 @@ export function CrmOpportunitiesTable({
           />
         ),
       },
+      {
+        key: 'lossReason',
+        header: 'Motivo da perda',
+        kind: 'custom',
+        readonly: true,
+        renderCell: (row) =>
+          row.lossReason ? (
+            <span className='text-sm'>
+              {crmOpportunityLossReasonLabel(row.lossReason as string)}
+            </span>
+          ) : null,
+      },
+      {
+        key: 'reopen',
+        header: 'Ações',
+        kind: 'custom',
+        readonly: true,
+        renderCell: (row) =>
+          canEdit && lostStageIds.has(row.stageId as string) ? (
+            <Button
+              size='xs'
+              variant='outline'
+              aria-label={`Reabrir ${row.name as string}`}
+              onClick={() =>
+                setReopening({ id: row.id as string, name: row.name as string })
+              }
+            >
+              Reabrir
+            </Button>
+          ) : null,
+      },
       ...customFieldColumns(customFields ?? []),
     ],
-    [customFields, workspaceId, catalog, canEdit, refetch],
+    [customFields, workspaceId, catalog, canEdit, refetch, lostStageIds],
   )
   const health = useCrmOpportunityHealthMap(workspaceId)
-  const pipelines = useCrmPipelineStages(workspaceId)
   const [pipelineChoice, setPipelineChoice] = useState<string | null>(null)
   // Kanban shows one funnel at a time: dragging only changes the stage, and a
   // stage belongs to a single funnel.
@@ -208,15 +286,66 @@ export function CrmOpportunitiesTable({
   )
   const rows = useMemo(
     () =>
-      applyNlResult(items, nlResult).map((item) => ({
-        ...item,
-        ...(item.customFields ?? {}),
-      })),
-    [items, nlResult],
+      applyNlResult(items, nlResult)
+        .filter(
+          (item) =>
+            (!productFilter || item.productId === productFilter) &&
+            (!lossFilter || item.lossReason === lossFilter),
+        )
+        .map((item) => ({
+          ...item,
+          ...(item.customFields ?? {}),
+        })),
+    [items, nlResult, productFilter, lossFilter],
   )
+
+  // Moving a deal into a LOST stage (grid cell, kanban drag or panel) asks
+  // for the loss reason first; cancelling the dialog cancels the move.
+  const beforePatch = useCallback(
+    (id: string, fields: Record<string, unknown>) => {
+      const target =
+        typeof fields.stageId === 'string'
+          ? stageInfo.get(fields.stageId)
+          : undefined
+      const current = items.find((item) => item.id === id)
+      if (!target?.lost || (current && lostStageIds.has(current.stageId))) {
+        return Promise.resolve(fields)
+      }
+      setLossPrompt({ stageName: target.name })
+      return new Promise<Record<string, unknown> | null>((resolve) => {
+        lossResolver.current = (value) =>
+          resolve(value ? { ...fields, ...value } : null)
+      })
+    },
+    [stageInfo, items, lostStageIds],
+  )
+
+  function settleLoss(value: OpportunityLossInput | null) {
+    lossResolver.current?.(value)
+    lossResolver.current = null
+    setLossPrompt(null)
+  }
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
+      <OpportunityLossDialog
+        open={lossPrompt !== null}
+        stageName={lossPrompt?.stageName}
+        onConfirm={(input) => settleLoss(input)}
+        onCancel={() => settleLoss(null)}
+      />
+      {reopening ? (
+        <OpportunityReopenDialog
+          workspaceId={workspaceId}
+          opportunityId={reopening.id}
+          opportunityName={reopening.name}
+          open
+          onOpenChange={(open) => {
+            if (!open) setReopening(null)
+          }}
+          onReopened={refetch}
+        />
+      ) : null}
       <CrmNlSearchBar workspaceId={workspaceId} onResult={setNlResult} />
       <div className='min-h-0 flex-1'>
         <DataTable
@@ -238,35 +367,64 @@ export function CrmOpportunitiesTable({
             ),
           }}
           lookups={lookups}
+          beforePatch={beforePatch}
           isLoading={isLoading}
           error={error}
           searchPlaceholder='Buscar oportunidades…'
           refetch={refetch}
           headerExtra={
-            (pipelines.data?.length ?? 0) > 1 && kanbanPipeline ? (
-              <Select
-                items={pipelines.data?.map((pipeline) => ({
-                  value: pipeline.id,
-                  label: pipeline.name,
-                }))}
-                value={kanbanPipeline.id}
-                onValueChange={(value) => setPipelineChoice(value as string)}
+            <>
+              <select
+                aria-label='Filtrar por produto'
+                value={productFilter}
+                onChange={(event) => setProductFilter(event.target.value)}
+                className='h-8 rounded-md border bg-background px-2 text-sm'
               >
-                <SelectTrigger
-                  aria-label='Funil do kanban'
-                  className='h-8 w-44'
+                <option value=''>Todos os produtos</option>
+                {catalog.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label='Filtrar por motivo da perda'
+                value={lossFilter}
+                onChange={(event) => setLossFilter(event.target.value)}
+                className='h-8 rounded-md border bg-background px-2 text-sm'
+              >
+                <option value=''>Todos os motivos</option>
+                {CRM_OPPORTUNITY_LOSS_REASON_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {(pipelines.data?.length ?? 0) > 1 && kanbanPipeline ? (
+                <Select
+                  items={pipelines.data?.map((pipeline) => ({
+                    value: pipeline.id,
+                    label: pipeline.name,
+                  }))}
+                  value={kanbanPipeline.id}
+                  onValueChange={(value) => setPipelineChoice(value as string)}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {pipelines.data?.map((pipeline) => (
-                    <SelectItem key={pipeline.id} value={pipeline.id}>
-                      {pipeline.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : null
+                  <SelectTrigger
+                    aria-label='Funil do kanban'
+                    className='h-8 w-44'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {pipelines.data?.map((pipeline) => (
+                      <SelectItem key={pipeline.id} value={pipeline.id}>
+                        {pipeline.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </>
           }
           kanban={
             kanbanColumns.length > 0

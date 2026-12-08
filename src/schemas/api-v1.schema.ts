@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { V1PageQuerySchema } from '@/src/lib/api/v1-pagination'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { CrmLeadStageEnum } from '@/src/schemas/crm-lead.schema'
 import {
   DocumentKindSchema,
@@ -147,6 +148,11 @@ export type ImportV1CrmLeadsQueryDTO = z.infer<
 export const ListV1CrmOpportunitiesSchema = V1PageQuerySchema.extend({
   pipelineId: z.preprocess(blank, id.optional()),
   stageId: z.preprocess(blank, id.optional()),
+  productId: z.preprocess(blank, id.optional()),
+  lossReason: z.preprocess(
+    blank,
+    z.enum(CRM_OPPORTUNITY_LOSS_REASONS).optional(),
+  ),
 })
 export type ListV1CrmOpportunitiesDTO = z.infer<
   typeof ListV1CrmOpportunitiesSchema
@@ -157,6 +163,14 @@ export const MoveV1CrmOpportunityStageSchema = z.object({
   pipelineId: id.optional().meta({
     description:
       'Funil da etapa, quando a oportunidade muda de funil. Omitido = o funil atual.',
+  }),
+  lossReason: z.enum(CRM_OPPORTUNITY_LOSS_REASONS).optional().meta({
+    description:
+      'Motivo da perda. Obrigatório ao mover para uma etapa perdida.',
+  }),
+  lossDetail: z.string().trim().max(1000).optional(),
+  lossResumeAt: z.coerce.date().optional().meta({
+    description: 'Data de retomada, só para o motivo PROJECT_POSTPONED.',
   }),
 })
 export type MoveV1CrmOpportunityStageDTO = z.infer<

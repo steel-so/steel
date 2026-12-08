@@ -483,6 +483,18 @@ export const crmProductConflict = (
 export const crmOpportunityNotFound = (): AppError =>
   appError('CRM_OPPORTUNITY_NOT_FOUND', 'Oportunidade não encontrada')
 
+export const crmOpportunityDuplicateProduct = (
+  message = 'Este lead já tem uma oportunidade em aberto para este produto',
+): AppError => appError('CRM_OPPORTUNITY_DUPLICATE_PRODUCT', message)
+
+export const crmOpportunityLossReasonRequired = (
+  message = 'Informe o motivo da perda para mover a oportunidade a uma etapa perdida',
+): AppError => appError('CRM_OPPORTUNITY_LOSS_REASON_REQUIRED', message)
+
+export const crmOpportunityReopenNotAllowed = (
+  message = 'Apenas oportunidades perdidas podem ser reabertas',
+): AppError => appError('CRM_OPPORTUNITY_REOPEN_NOT_ALLOWED', message)
+
 export const crmOpportunityLineItemNotFound = (): AppError =>
   appError(
     'CRM_OPPORTUNITY_LINE_ITEM_NOT_FOUND',

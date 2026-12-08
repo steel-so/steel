@@ -13,6 +13,12 @@ export const POST = apiV1Route({
       session.userId,
       session.workspaceId,
       params.opportunityId,
-      { stageId: body.stageId, pipelineId: body.pipelineId },
+      {
+        stageId: body.stageId,
+        pipelineId: body.pipelineId,
+        lossReason: body.lossReason,
+        lossDetail: body.lossDetail,
+        lossResumeAt: body.lossResumeAt,
+      },
     ),
 })

@@ -23,6 +23,7 @@ vi.mock('@/src/services/crm-opportunity-owner.service', () => ({
 }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-opportunity.repository')
+vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-pipeline.repository')
 vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/crm-custom-field.repository')
@@ -721,6 +722,7 @@ describe('CrmOpportunityService — authz, errors and edge branches', () => {
         await CrmOpportunityService.create('u1', 'ws1', {
           name: 'N',
           pipelineId: 'pl1',
+          lossReason: 'PRICE',
         }),
       )
       expect(mockedOpportunityRepo.create).toHaveBeenCalledWith(

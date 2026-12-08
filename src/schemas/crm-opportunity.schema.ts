@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { clearableText } from '@/src/schemas/clearable.schema'
 import { CustomFieldsInputSchema } from '@/src/schemas/crm-custom-field.schema'
 
@@ -6,6 +7,21 @@ import { CustomFieldsInputSchema } from '@/src/schemas/crm-custom-field.schema'
  * Catalog item (product or service) linked to an opportunity at creation time.
  * Name, price and billing are snapshotted from the catalog item unless sent.
  */
+export const CrmOpportunityLossReasonSchema = z.enum(
+  CRM_OPPORTUNITY_LOSS_REASONS,
+)
+
+/**
+ * Loss data sent when the opportunity lands in a LOST-category stage. The
+ * resume date only applies to PROJECT_POSTPONED (the service drops it
+ * otherwise).
+ */
+const lossFields = {
+  lossReason: CrmOpportunityLossReasonSchema.optional(),
+  lossDetail: z.string().trim().max(1000).nullable().optional(),
+  lossResumeAt: z.coerce.date().nullable().optional(),
+}
+
 export const CreateCrmOpportunityLinkedItemSchema = z.object({
   productId: z.string().min(1),
   quantity: z.number().int().min(1).default(1),
@@ -29,10 +45,17 @@ export const CreateCrmOpportunitySchema = z.object({
   pipelineId: z.string().min(1).optional(),
   stageId: z.string().min(1).optional(),
   companyId: z.string().optional(),
+  // Lead the opportunity belongs to; a lead can have several (0..N).
+  leadId: z.string().min(1).optional(),
+  // Primary product; defaults to the first line item's product.
+  productId: z.string().min(1).optional(),
+  // Opt out of the one-open-opportunity-per-lead-and-product guard.
+  allowDuplicateProduct: z.boolean().optional(),
   pointOfContactId: z.string().optional(),
   ownerId: z.string().optional(),
   source: z.string().max(100).optional(),
   customFields: CustomFieldsInputSchema.optional(),
+  ...lossFields,
   // Products/services linked at creation; each becomes a line item. When
   // `amount` is omitted it defaults to the sum of the line item totals.
   lineItems: z.array(CreateCrmOpportunityLinkedItemSchema).max(100).optional(),
@@ -49,13 +72,26 @@ export const UpdateCrmOpportunitySchema = z.object({
   stageId: z.string().min(1).optional(),
   // Nullable: colunas limpáveis na grade (enviam null para desvincular).
   companyId: z.string().nullable().optional(),
+  leadId: z.string().min(1).nullable().optional(),
+  productId: z.string().min(1).nullable().optional(),
+  allowDuplicateProduct: z.boolean().optional(),
   pointOfContactId: z.string().nullable().optional(),
   ownerId: z.string().nullable().optional(),
   source: clearableText(100),
   customFields: CustomFieldsInputSchema.optional(),
+  ...lossFields,
 })
 
 export type UpdateCrmOpportunityDTO = z.infer<typeof UpdateCrmOpportunitySchema>
+
+export const ReopenCrmOpportunitySchema = z.object({
+  reason: z.string().trim().min(1, 'Informe o motivo da reabertura').max(1000),
+  // Open stage to reopen into; defaults to the pipeline's first OPEN stage.
+  stageId: z.string().min(1).optional(),
+  allowDuplicateProduct: z.boolean().optional(),
+})
+
+export type ReopenCrmOpportunityDTO = z.infer<typeof ReopenCrmOpportunitySchema>
 
 export const ReorderCrmOpportunitiesSchema = z.object({
   // Quando omitido, reordena globalmente (usado pela grade genérica); quando

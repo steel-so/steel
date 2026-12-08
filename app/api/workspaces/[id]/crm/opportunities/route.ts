@@ -3,7 +3,10 @@ import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
-import { CreateCrmOpportunitySchema } from '@/src/schemas/crm-opportunity.schema'
+import {
+  CreateCrmOpportunitySchema,
+  CrmOpportunityLossReasonSchema,
+} from '@/src/schemas/crm-opportunity.schema'
 import { CrmOpportunityService } from '@/src/services/crm-opportunity.service'
 import { readJsonBody } from '@/utils/http-request'
 import {
@@ -23,10 +26,16 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
 
   const { id } = await ctx.params
   const { searchParams } = new URL(request.url)
+  const parsedLossReason = CrmOpportunityLossReasonSchema.safeParse(
+    searchParams.get('lossReason'),
+  )
 
   const result = await CrmOpportunityService.list(auth.value.user.id, id, {
     pipelineId: searchParams.get('pipelineId') ?? undefined,
     stageId: searchParams.get('stageId') ?? undefined,
+    productId: searchParams.get('productId') ?? undefined,
+    leadId: searchParams.get('leadId') ?? undefined,
+    lossReason: parsedLossReason.success ? parsedLossReason.data : undefined,
   })
   if (!result.ok) return handleError(result.error)
 

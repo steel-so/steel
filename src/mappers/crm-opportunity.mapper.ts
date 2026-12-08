@@ -1,7 +1,12 @@
-import type { CrmOpportunity, CrmOpportunityLineItem } from '@prisma/client'
+import type {
+  CrmOpportunity,
+  CrmOpportunityLineItem,
+  CrmOpportunityReopening,
+} from '@prisma/client'
 import type {
   CrmOpportunityDTO,
   CrmOpportunityLineItemDTO,
+  CrmOpportunityReopeningDTO,
 } from '@/types/crm-opportunity'
 
 export function toCrmOpportunityDTO(
@@ -20,6 +25,8 @@ export function toCrmOpportunityDTO(
     pipelineId: opportunity.pipelineId,
     stageId: opportunity.stageId,
     companyId: opportunity.companyId,
+    leadId: opportunity.leadId,
+    productId: opportunity.productId,
     pointOfContactId: opportunity.pointOfContactId,
     ownerId: opportunity.ownerId,
     ownerStrategy: opportunity.ownerStrategy,
@@ -33,6 +40,11 @@ export function toCrmOpportunityDTO(
     wonAt: opportunity.wonAt ? opportunity.wonAt.toISOString() : null,
     stageChangedAt: opportunity.stageChangedAt
       ? opportunity.stageChangedAt.toISOString()
+      : null,
+    lossReason: opportunity.lossReason,
+    lossDetail: opportunity.lossDetail,
+    lossResumeAt: opportunity.lossResumeAt
+      ? opportunity.lossResumeAt.toISOString()
       : null,
     ...(opportunity.lineItems
       ? {
@@ -62,5 +74,21 @@ export function toCrmOpportunityLineItemDTO(
     position: item.position,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
+  }
+}
+
+export function toCrmOpportunityReopeningDTO(
+  reopening: CrmOpportunityReopening,
+): CrmOpportunityReopeningDTO {
+  return {
+    id: reopening.id,
+    opportunityId: reopening.opportunityId,
+    reason: reopening.reason,
+    previousStageId: reopening.previousStageId,
+    toStageId: reopening.toStageId,
+    previousLossReason: reopening.previousLossReason,
+    previousLossDetail: reopening.previousLossDetail,
+    reopenedById: reopening.reopenedById,
+    createdAt: reopening.createdAt.toISOString(),
   }
 }

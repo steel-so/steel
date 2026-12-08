@@ -111,6 +111,7 @@ model User {
   crmLeadProposalPresentationsLogged CrmLeadProposalPresentation[] @relation("CrmLeadProposalPresentationCreatedBy")
   crmLeadRoutingRulesOwned           CrmLeadRoutingRule[]          @relation("CrmLeadRoutingOwner")
   crmLeadReopeningsLogged            CrmLeadReopening[]            @relation("CrmLeadReopeningReopenedBy")
+  crmOpportunityReopeningsLogged     CrmOpportunityReopening[]     @relation("CrmOpportunityReopeningReopenedBy")
   crmSettingsUpdated                 CrmSettings[]                 @relation("CrmSettingsUpdatedBy")
   crmCustomFieldsCreated             CrmCustomFieldDefinition[]    @relation("CrmCustomFieldCreatedBy")
   crmCustomFieldsUpdated             CrmCustomFieldDefinition[]    @relation("CrmCustomFieldUpdatedBy")
@@ -554,6 +555,7 @@ model Workspace {
   crmLeadScoringRules       CrmLeadScoringRule[]
   crmLeadRoutingRules       CrmLeadRoutingRule[]
   crmLeadReopenings         CrmLeadReopening[]
+  crmOpportunityReopenings  CrmOpportunityReopening[]
   crmSettings               CrmSettings?
   crmOwnerRotations         CrmOwnerRotation[]
   crmCustomFieldDefinitions CrmCustomFieldDefinition[]
@@ -2830,6 +2832,7 @@ model CrmProduct {
 
   lineItems     CrmOpportunityLineItem[]
   leadInterests CrmLeadInterestProduct[]
+  opportunities CrmOpportunity[] @relation("CrmOpportunityProduct")
 
   @@unique([workspaceId, sku])
   @@index([workspaceId])
@@ -2853,6 +2856,9 @@ model CrmOpportunity {
   companyId        String?   @map("company_id")
   /// Lead ligado à oportunidade (vários por lead).
   leadId           String?   @map("lead_id")
+  /// Produto principal da negociação (primeiro item, editável). Separa as
+  /// negociações do mesmo lead por produto.
+  productId        String?   @map("product_id")
   pointOfContactId String?   @map("point_of_contact_id")
   ownerId          String?   @map("owner_id")
   /// Routing strategy that picked `ownerId` on creation; cleared when a person
@@ -2873,9 +2879,15 @@ model CrmOpportunity {
   /// nov-health-scores). Null until the first change after the deal exists.
   stageChangedAt   DateTime? @map("stage_changed_at")
   contactChangedAt DateTime? @map("contact_changed_at")
+  /// Motivo da perda: obrigatório ao entrar numa etapa LOST; limpo ao reabrir.
+  lossReason       CrmOpportunityLossReason? @map("loss_reason")
+  lossDetail       String?   @map("loss_detail")
+  /// Data de retomada, só para PROJECT_POSTPONED.
+  lossResumeAt     DateTime? @map("loss_resume_at")
 
   workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   pipeline       CrmPipeline      @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
+  product        CrmProduct?      @relation("CrmOpportunityProduct", fields: [productId], references: [id], onDelete: SetNull)
   stage          CrmPipelineStage @relation(fields: [stageId], references: [id], onDelete: Restrict)
   company        CrmCompany?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
   lead           CrmLead?         @relation("CrmOpportunityLead", fields: [leadId], references: [id], onDelete: SetNull)
@@ -2899,6 +2911,7 @@ model CrmOpportunity {
   dealRoom          CrmDealRoom?
   originContracts   CrmContract[] @relation("CrmContractOrigin")
   renewalContracts  CrmContract[] @relation("CrmContractRenewal")
+  reopenings        CrmOpportunityReopening[]
 
   @@index([workspaceId])
   @@index([pipelineId])
@@ -2909,8 +2922,46 @@ model CrmOpportunity {
   @@index([workspaceId, wonAt])
   @@index([pointOfContactId])
   @@index([leadId])
+  @@index([leadId, productId])
+  @@index([productId])
+  @@index([workspaceId, lossReason])
   @@map("crm_opportunities")
   documents Document[]
+}
+
+/// Motivos de perda de uma oportunidade (lista fixa; rótulos em
+/// src/lib/crm-opportunity-loss-reason.ts).
+enum CrmOpportunityLossReason {
+  PRICE
+  COMPETITOR_HIRED
+  NO_BUDGET
+  NO_INTEREST
+  NO_RESPONSE
+  PRODUCT_MISMATCH
+  PROJECT_CANCELED
+  PROJECT_POSTPONED
+}
+
+/// Reabertura de uma oportunidade perdida: histórico do que foi desfeito.
+model CrmOpportunityReopening {
+  id                 String    @id @default(cuid())
+  opportunityId      String    @map("opportunity_id")
+  workspaceId        String    @map("workspace_id")
+  reason             String
+  previousStageId    String    @map("previous_stage_id")
+  toStageId          String    @map("to_stage_id")
+  previousLossReason CrmOpportunityLossReason? @map("previous_loss_reason")
+  previousLossDetail String?   @map("previous_loss_detail")
+  reopenedById       String    @map("reopened_by_id")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  opportunity CrmOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reopenedBy  User           @relation("CrmOpportunityReopeningReopenedBy", fields: [reopenedById], references: [id])
+
+  @@index([opportunityId, createdAt])
+  @@index([workspaceId])
+  @@map("crm_opportunity_reopenings")
 }
 
 /// Item de uma oportunidade. Faz snapshot do produto (nome/preço) no momento da inclusão.
