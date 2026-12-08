@@ -1,5 +1,6 @@
 import type { CrmSocialConnection } from '@prisma/client'
 import { crmSocialConnectionNotFound } from '@/src/errors'
+import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   decryptToken,
@@ -66,6 +67,10 @@ export async function getFreshAccessToken(
   )
   if (!refreshed.ok) {
     await CrmSocialConnectionRepository.setStatus(connection.id, 'EXPIRED')
+    await recordIntegrationSync('SOCIAL', connection.id, {
+      ok: false,
+      error: refreshed.error.message,
+    })
     return refreshed
   }
 
@@ -81,6 +86,7 @@ export async function getFreshAccessToken(
     },
   )
   if (!updated.ok) return updated
+  await recordIntegrationSync('SOCIAL', connection.id, { ok: true })
 
   return ok({
     accessToken: refreshed.value.accessToken,

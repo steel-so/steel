@@ -5,6 +5,7 @@ import {
   WHATSAPP_META_APP_SECRET,
   WHATSAPP_META_VERIFY_TOKEN,
 } from '@/lib/env/server'
+import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { consume, whatsappWebhookLimiter } from '@/src/lib/rate-limit'
 import { parseMetaReferral } from '@/src/lib/whatsapp/ad-referral'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
@@ -331,6 +332,7 @@ export const POST = withAxiom(async (request: NextRequest) => {
   if (!limit.ok) {
     return new Response('Muitas requisições', { status: 429 })
   }
+  void recordIntegrationSync('WHATSAPP', connection.id, { ok: true })
 
   const status = value.statuses?.[0]
   // A signed event for this number proves it is reachable: bring a

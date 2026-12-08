@@ -12,6 +12,7 @@ export const QueueName = {
   CrmScheduledSend: 'crm-scheduled-send',
   CrmWorkflowSchedule: 'crm-workflow-schedule',
   CrmCompetitorSync: 'crm-competitor-sync',
+  IntegrationStatusScan: 'integration-status-scan',
   CrmGoogleSync: 'crm-google-sync',
   CrmSocialPostsTick: 'crm-social-posts-tick',
   CrmSocialPublish: 'crm-social-publish',
@@ -349,6 +350,18 @@ export type CrmCompetitorSyncJob =
 
 export type CrmCompetitorSyncJobPayload = {
   [CrmCompetitorSyncJob.RunTick]: Record<string, never>
+}
+
+/** Daily scan that alerts when an integration errors or its token is expiring. */
+export const IntegrationStatusScanJob = {
+  RunTick: 'run-tick',
+} as const
+
+export type IntegrationStatusScanJob =
+  (typeof IntegrationStatusScanJob)[keyof typeof IntegrationStatusScanJob]
+
+export type IntegrationStatusScanJobPayload = {
+  [IntegrationStatusScanJob.RunTick]: Record<string, never>
 }
 
 /**

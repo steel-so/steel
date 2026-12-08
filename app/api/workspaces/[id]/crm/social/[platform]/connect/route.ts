@@ -1,6 +1,10 @@
-import type { NextRequest } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
+import {
+  setReturnCookieHeader,
+  wantsIntegrationsReturn,
+} from '@/src/lib/integrations/return-to'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { parseCrmPlatformSlug } from '@/src/schemas/crm-social.schema'
 import { CrmSocialConnectionService } from '@/src/services/crm-social.service'
@@ -10,7 +14,7 @@ type Params = { params: Promise<{ id: string; platform: string }> }
 
 const PKCE_COOKIE = 'social_pkce'
 
-export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
+export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
 
@@ -30,12 +34,15 @@ export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
   )
   if (!result.ok) return handleError(result.error)
 
-  const response = Response.redirect(result.value.authorizeUrl, 302)
+  const response = NextResponse.redirect(result.value.authorizeUrl, 302)
   if (result.value.pkceVerifier) {
     response.headers.append(
       'Set-Cookie',
       `${PKCE_COOKIE}=${result.value.pkceVerifier}; Path=/api/social/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,
     )
+  }
+  if (wantsIntegrationsReturn(request.nextUrl.searchParams)) {
+    response.headers.append('Set-Cookie', setReturnCookieHeader())
   }
   return response
 })

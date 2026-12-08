@@ -15,11 +15,12 @@ import { H3 } from '@/components/typography/heading/h3'
 import { Muted } from '@/components/typography/text/muted'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
+import { IntegrationStatusPanel } from './integration-status-panel'
 import { IntegrationsManager } from './integrations-manager'
 
 export const metadata: Metadata = {
   title: 'Integrações | Steel',
-  description: 'Conecte o Slack, o GitHub e o GitLab a todos os módulos',
+  description: 'Status, última sincronização e reconexão de todas as integrações',
 }
 
 const PRIVILEGED_ROLES = ['OWNER', 'ADMIN']
@@ -29,7 +30,11 @@ export default async function SettingsIntegrationsPage({
   searchParams,
 }: {
   params: Promise<{ 'workspace-slug': string }>
-  searchParams: Promise<{ slack?: string }>
+  searchParams: Promise<{
+    slack?: string
+    reconnect?: string
+    reason?: string
+  }>
 }) {
   const [{ 'workspace-slug': slug }, query, session] = await Promise.all([
     params,
@@ -47,6 +52,10 @@ export default async function SettingsIntegrationsPage({
   const canManage = PRIVILEGED_ROLES.includes(membership.value.role)
   const slackResult =
     query.slack === 'connected' || query.slack === 'error' ? query.slack : null
+  const flash =
+    query.reconnect === 'connected' || query.reconnect === 'error'
+      ? { status: query.reconnect, reason: query.reason ?? null }
+      : null
 
   return (
     <div className='w-full'>
@@ -69,6 +78,13 @@ export default async function SettingsIntegrationsPage({
             módulos. Tokens e segredos ficam cifrados e nunca são exibidos.
           </Muted>
         </div>
+        <IntegrationStatusPanel
+          workspaceId={membership.value.workspaceId}
+          workspaceSlug={slug}
+          currentUserId={session.value.user.id}
+          canManage={canManage}
+          flash={flash}
+        />
         {canManage ? (
           <>
             <IntegrationsManager
@@ -95,8 +111,9 @@ export default async function SettingsIntegrationsPage({
           </>
         ) : (
           <Muted>
-            Apenas o dono e os administradores do workspace podem gerenciar as
-            integrações.
+            Você pode acompanhar o status. Apenas o dono e os administradores
+            do workspace gerenciam as integrações (quem conectou uma também
+            pode reconectá-la).
           </Muted>
         )}
       </div>
