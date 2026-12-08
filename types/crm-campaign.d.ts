@@ -265,6 +265,24 @@ export interface CrmCampaignRecipientPageDTO {
   pageSize: number
 }
 
+export interface CrmCampaignLinkClickDTO {
+  id: string
+  recipientId: string
+  name: string
+  email: string | null
+  url: string
+  clickedAt: string
+  ipAddress: string | null
+  userAgent: string | null
+}
+
+export interface CrmCampaignLinkClickPageDTO {
+  items: CrmCampaignLinkClickDTO[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export interface CrmCampaignChannelReachDTO {
   reachable: number
   optedOut: number

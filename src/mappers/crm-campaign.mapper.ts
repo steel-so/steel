@@ -8,13 +8,17 @@ import {
   campaignDestinationUrl,
   withCampaignParams,
 } from '@/src/lib/crm-campaign/campaign-url'
-import type { CampaignFunnelCounts } from '@/src/repositories/crm-campaign.repository'
+import type {
+  CampaignFunnelCounts,
+  CampaignLinkClickWithRecipient,
+} from '@/src/repositories/crm-campaign.repository'
 import type {
   CrmCampaignAudienceDTO,
   CrmCampaignConvertedContactDTO,
   CrmCampaignDestinationDTO,
   CrmCampaignDTO,
   CrmCampaignKpisDTO,
+  CrmCampaignLinkClickDTO,
   CrmCampaignLinksDTO,
   CrmCampaignRecipientDTO,
   CrmCampaignStatsDTO,
@@ -256,5 +260,20 @@ export function toCrmCampaignRecipientDTO(
     whatsappRepliedAt: iso(row.whatsappRepliedAt),
     conversationId: row.conversationId,
     convertedAt: iso(row.convertedAt),
+  }
+}
+
+export function toCrmCampaignLinkClickDTO(
+  row: CampaignLinkClickWithRecipient,
+): CrmCampaignLinkClickDTO {
+  return {
+    id: row.id,
+    recipientId: row.recipientId,
+    name: row.recipient.name,
+    email: row.recipient.email,
+    url: row.url,
+    clickedAt: row.clickedAt.toISOString(),
+    ipAddress: row.ipAddress,
+    userAgent: row.userAgent,
   }
 }

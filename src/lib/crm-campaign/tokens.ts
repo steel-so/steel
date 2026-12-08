@@ -17,6 +17,7 @@ export type CampaignLinkChannel = 'EMAIL' | 'WHATSAPP'
 
 const LINK_DOMAIN = 'crm-campaign-link:v1'
 const UNSUBSCRIBE_DOMAIN = 'crm-campaign-unsubscribe:v1'
+const TRACKED_LINK_DOMAIN = 'crm-campaign-tracked-link:v1'
 const CHANNEL_CODE: Record<CampaignLinkChannel, string> = {
   EMAIL: 'e',
   WHATSAPP: 'w',
@@ -81,4 +82,45 @@ export function campaignClickUrl(baseUrl: string, token: string): string {
 
 export function campaignOpenPixelUrl(baseUrl: string, token: string): string {
   return `${baseUrl.replace(/\/$/, '')}/api/crm/campaigns/o/${token}`
+}
+
+/**
+ * Token of a template link: signs the recipient and the destination, so
+ * `/l/<token>?u=<url>` can only follow links we wrote (never an open
+ * redirect). `<recipientId>.<sig(recipientId|url)>`.
+ */
+export function createCampaignTrackedLinkToken(
+  recipientId: string,
+  url: string,
+): string {
+  return `${recipientId}.${sign(TRACKED_LINK_DOMAIN, `${recipientId}|${url}`)}`
+}
+
+/** Recipient id when the signature covers exactly this destination. */
+export function verifyCampaignTrackedLinkToken(
+  token: string,
+  url: string,
+): string | null {
+  const dot = token.lastIndexOf('.')
+  if (dot <= 0) return null
+  const recipientId = token.slice(0, dot)
+  const signature = Buffer.from(token.slice(dot + 1))
+  const expected = Buffer.from(
+    sign(TRACKED_LINK_DOMAIN, `${recipientId}|${url}`),
+  )
+  if (
+    signature.length !== expected.length ||
+    !timingSafeEqual(signature, expected)
+  ) {
+    return null
+  }
+  return recipientId
+}
+
+export function campaignTrackedLinkUrl(
+  baseUrl: string,
+  recipientId: string,
+  url: string,
+): string {
+  return `${baseUrl.replace(/\/$/, '')}/api/crm/campaigns/l/${createCampaignTrackedLinkToken(recipientId, url)}?u=${encodeURIComponent(url)}`
 }

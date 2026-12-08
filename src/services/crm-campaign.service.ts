@@ -39,12 +39,14 @@ import {
   toCrmCampaignAudienceDTO,
   toCrmCampaignDTO,
   toCrmCampaignKpisDTO,
+  toCrmCampaignLinkClickDTO,
   toCrmCampaignLinks,
   toCrmCampaignRecipientDTO,
   toCrmCampaignStatsDTO,
 } from '@/src/mappers/crm-campaign.mapper'
 import {
   CrmCampaignConversionRepository,
+  CrmCampaignLinkClickRepository,
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
@@ -57,6 +59,7 @@ import type {
   CrmCampaignAudiencePreviewInput,
   CrmCampaignTestSendDTO,
   CrmCampaignWhatsAppVariables,
+  ListCrmCampaignLinkClicksQuery,
   ListCrmCampaignRecipientsQuery,
   UpdateCrmCampaignDTO,
 } from '@/src/schemas/crm-campaign.schema'
@@ -68,6 +71,7 @@ import type {
   CrmCampaignEmailPreviewDTO,
   CrmCampaignFormEmbedDTO,
   CrmCampaignIssueDTO,
+  CrmCampaignLinkClickPageDTO,
   CrmCampaignListItemDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignRecipientPageDTO,
@@ -1359,6 +1363,35 @@ export const CrmCampaignService = {
     if (!page.ok) return page
     return ok({
       items: page.value.items.map(toCrmCampaignRecipientDTO),
+      total: page.value.total,
+      page: query.page,
+      pageSize: query.pageSize,
+    })
+  },
+
+  /** Audit of the template links: who clicked what, and when. */
+  async listLinkClicks(
+    actorId: string,
+    workspaceId: string,
+    campaignId: string,
+    query: ListCrmCampaignLinkClicksQuery,
+  ): Promise<Result<CrmCampaignLinkClickPageDTO>> {
+    const membership = await authorize(actorId, workspaceId, 'VIEW')
+    if (!membership.ok) return membership
+
+    const campaign = await CrmCampaignRepository.findById(
+      campaignId,
+      workspaceId,
+    )
+    if (!campaign.ok) return campaign
+
+    const page = await CrmCampaignLinkClickRepository.listPage(
+      campaignId,
+      query,
+    )
+    if (!page.ok) return page
+    return ok({
+      items: page.value.items.map(toCrmCampaignLinkClickDTO),
       total: page.value.total,
       page: query.page,
       pageSize: query.pageSize,

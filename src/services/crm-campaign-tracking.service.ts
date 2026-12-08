@@ -10,12 +10,16 @@ import {
   campaignDestinationUrl,
   withCampaignParams,
 } from '@/src/lib/crm-campaign/campaign-url'
-import { verifyCampaignLinkToken } from '@/src/lib/crm-campaign/tokens'
+import {
+  verifyCampaignLinkToken,
+  verifyCampaignTrackedLinkToken,
+} from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
+  CrmCampaignLinkClickRepository,
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
@@ -114,6 +118,46 @@ export const CrmCampaignTrackingService = {
       'emailOpenedAt',
       now,
     )
+  },
+
+  /**
+   * Click on any link of the e-mail template: records the audit row (who,
+   * which link, when), marks the funnel click/open and returns the signed
+   * destination.
+   */
+  async resolveLinkClick(
+    token: string,
+    url: string,
+    now: Date,
+    origin: { ipAddress: string | null; userAgent: string | null },
+  ): Promise<Result<string>> {
+    const recipientId = verifyCampaignTrackedLinkToken(token, url)
+    if (!recipientId) return err(crmCampaignLinkInvalid())
+
+    const recipient = await CrmCampaignRecipientRepository.findById(recipientId)
+    if (!recipient.ok) return recipient
+    if (!recipient.value) return err(crmCampaignLinkInvalid())
+
+    const recorded = await CrmCampaignLinkClickRepository.record({
+      workspaceId: recipient.value.workspaceId,
+      campaignId: recipient.value.campaignId,
+      recipientId,
+      url,
+      clickedAt: now,
+      ipAddress: origin.ipAddress,
+      userAgent: origin.userAgent,
+    })
+    if (!recorded.ok) {
+      logger.warn('crm.campaign.link_click_not_recorded', {
+        component: 'CrmCampaignTrackingService',
+        recipientId,
+      })
+    }
+
+    const where = { id: recipientId }
+    await CrmCampaignRecipientRepository.markFirst(where, 'emailClickedAt', now)
+    await CrmCampaignRecipientRepository.markFirst(where, 'emailOpenedAt', now)
+    return ok(url)
   },
 
   /**

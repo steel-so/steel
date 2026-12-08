@@ -72,7 +72,7 @@ const PUBLIC_ROUTES = [
   '/unsubscribe', '/api/crm/unsubscribe',
   // CRM multichannel campaigns: click redirect + open pixel (signed token)
   // and the Resend webhook (Svix signature) — no session.
-  '/api/crm/campaigns/c', '/api/crm/campaigns/o',
+  '/api/crm/campaigns/c', '/api/crm/campaigns/o', '/api/crm/campaigns/l',
   // Sales cadence e-mails: same pair, signed run token.
   '/api/crm/cadences/c', '/api/crm/cadences/o',
   '/api/crm/campaigns/resend-webhook',
