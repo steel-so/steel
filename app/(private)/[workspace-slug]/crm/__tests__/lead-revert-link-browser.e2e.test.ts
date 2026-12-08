@@ -150,7 +150,9 @@ describe('lead record ?revert link (browser)', () => {
       linkPath(owner.workspace.slug, leadId, 'does-not-exist'),
       async (page) => {
         await page
-          .getByText('Esta movimentação não foi encontrada no histórico do lead.')
+          .getByText(
+            'Esta movimentação não foi encontrada no histórico do lead.',
+          )
           .waitFor({ state: 'visible' })
         expect(
           await page.getByText('Reverter movimentação automática?').count(),

@@ -276,7 +276,10 @@ describe('entity and dedupe discriminators', () => {
       def.dedupeSuffix?.(base),
     )
     expect(
-      def.dedupeSuffix?.({ ...base, termEnd: new Date('2028-02-01T12:00:00Z') }),
+      def.dedupeSuffix?.({
+        ...base,
+        termEnd: new Date('2028-02-01T12:00:00Z'),
+      }),
     ).not.toBe(def.dedupeSuffix?.(base))
   })
 

@@ -289,7 +289,9 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
     const managerCall = mocks.notify.mock.calls
       .map(([call]) => call)
       .find((call) => call.input.recipientIds.includes('admin1'))
-    expect(managerCall.input.text.title).toBe('Ana: Você atingiu 80% da meta semanal!')
+    expect(managerCall.input.text.title).toBe(
+      'Ana: Você atingiu 80% da meta semanal!',
+    )
   })
 
   it('notifies every member of a team goal, naming the team', async () => {

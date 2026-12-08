@@ -116,7 +116,10 @@ describe('CrmTaskService', () => {
       )
 
       const dtos = expectOk(
-        await CrmTaskService.list('u1', 'ws1', { ...NO_FILTERS, status: 'TODO' }),
+        await CrmTaskService.list('u1', 'ws1', {
+          ...NO_FILTERS,
+          status: 'TODO',
+        }),
       )
       expect(dtos).toHaveLength(1)
       expect(mockedTaskRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {

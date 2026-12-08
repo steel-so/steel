@@ -148,7 +148,9 @@ export function LeadStageMovePanel({
       >
         <AlertDialogContent data-testid='lead-revert-dialog'>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reverter movimentação automática?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Reverter movimentação automática?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming
                 ? `O lead volta de "${STAGE_LABELS[confirming.toStage]}" para "${STAGE_LABELS[confirming.fromStage]}".`
