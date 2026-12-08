@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { launchBrowser, signedInContext } from '@/src/__tests__/helpers/browser'
 import { authenticatedOwner, postJson } from '@/src/__tests__/helpers/e2e'
 import { BASE_URL } from '@/src/__tests__/setup.e2e'
+import { prisma } from '@/src/lib/prisma'
 
 let browser: Browser
 
@@ -41,6 +42,10 @@ describe('CRM goals page (browser)', () => {
       )
       expect(res.status).toBe(201)
     }
+    await prisma.crmLead.updateMany({
+      where: { workspaceId: workspace.id },
+      data: { ownerId: user.id },
+    })
 
     await openAs(user.cookie, `/${workspace.slug}/crm/goals`, async (page) => {
       await page.getByText(/Você ainda não tem metas/).waitFor()
