@@ -19,6 +19,51 @@ ficha, os botões **WhatsApp** e **Ligar** falam com o contato da oportunidade e
 com o ServiceDesk ligado, **Criar chamado** abre um chamado ligado a ela. Os
 filtros e a ordem da tabela ficam guardados neste navegador.
 
+### Várias oportunidades por lead e produto principal
+
+Um lead pode ter nenhuma, uma ou várias oportunidades. Na página do lead (e na
+ficha rápida), **Nova oportunidade** cria uma já ligada a ele, com nome, produto
+e valor opcionais; a aba **Oportunidades** lista todas com funil, etapa, valor e
+produto.
+
+Cada oportunidade tem um **Produto** principal. Ele vem do primeiro item
+vinculado, quando você não escolhe um, e pode ser trocado depois. Isso separa as
+negociações do mesmo lead por produto: o Steel não deixa criar uma segunda
+oportunidade **em aberto** para o mesmo lead e o mesmo produto. Se for
+intencional, confirme em **Criar mesmo assim** (pela API, envie
+`allowDuplicateProduct: true`; sem isso a resposta é `409
+CRM_OPPORTUNITY_DUPLICATE_PRODUCT`). Na tabela de oportunidades, filtre por
+**Produto** e por **Motivo da perda**; a API aceita `productId`, `leadId` e
+`lossReason` na listagem.
+
+### Motivo da perda
+
+Mover uma oportunidade para uma etapa de perda (tabela, quadro, ficha ou API)
+pede o **motivo da perda**, obrigatório: Preço, Contratação de concorrente,
+Falta de orçamento, Falta de interesse, Ausência de retorno, Produto incompatível
+com a necessidade, Projeto cancelado ou Projeto adiado. Você pode somar um texto
+livre e, em **Projeto adiado**, a data de retomada. Pela API, mover sem motivo
+devolve `422 CRM_OPPORTUNITY_LOSS_REASON_REQUIRED`
+(`lossReason`, `lossDetail` e `lossResumeAt` no `PATCH`, e também em
+`POST /api/v1/crm/opportunities/{id}/stage`). Oportunidades que já estavam
+perdidas antes ficam sem motivo.
+
+### Reabrir uma oportunidade perdida
+
+Em uma oportunidade perdida, **Reabrir** (na tabela de oportunidades, na página
+do lead e na ficha rápida) pede o **motivo da reabertura**, devolve o negócio à
+primeira etapa aberta do funil e limpa o motivo da perda. O histórico guarda o
+que foi desfeito: motivo da reabertura, etapa e motivo de perda anteriores,
+quem reabriu e quando. O responsável recebe uma notificação e os mesmos
+webhooks de mudança de etapa são enviados. Se o lead já tiver outra
+oportunidade em aberto para o mesmo produto, o Steel pergunta se você quer
+**Reabrir mesmo assim**.
+
+Pela API: `POST /api/workspaces/{id}/crm/opportunities/{opportunityId}/reopen`
+(`reason`, e `stageId` opcional para uma etapa aberta) e
+`GET .../{opportunityId}/reopenings` para o histórico. Oportunidades que não
+estão perdidas respondem `409 CRM_OPPORTUNITY_REOPEN_NOT_ALLOWED`.
+
 ### Buscar com uma pergunta
 
 Em **Oportunidades**, a barra acima da tabela aceita uma pergunta em português,
