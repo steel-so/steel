@@ -209,7 +209,7 @@ describe('CRM reports hub — campaigns report', () => {
       `${reports(workspace.id)}/campaigns?period=forever`,
       user.cookie,
     )
-    expect(bad.status).toBe(400)
+    expect(bad.status).toBe(422)
   })
 
   it('should export csv, xlsx and pdf with the right content types', async () => {
@@ -237,7 +237,7 @@ describe('CRM reports hub — campaigns report', () => {
     expect(pdfBytes.subarray(0, 4).toString()).toBe('%PDF')
 
     const invalid = await getJson(`${base}?format=docx`, user.cookie)
-    expect(invalid.status).toBe(400)
+    expect(invalid.status).toBe(422)
   })
 
   it('should keep a per-user saved view', async () => {
@@ -260,7 +260,7 @@ describe('CRM reports hub — campaigns report', () => {
       { filters: { channels: 'SMS' } },
       user.cookie,
     )
-    expect(invalid.status).toBe(400)
+    expect(invalid.status).toBe(422)
 
     expect((await deleteJson(url, user.cookie)).status).toBe(200)
     expect((await (await getJson(url, user.cookie)).json()).data).toBeNull()
