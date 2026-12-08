@@ -180,6 +180,7 @@ describe('CrmNotificationService.notify: delivery', () => {
   })
 
   it('should keep going when the e-mail provider fails', async () => {
+    adminIds.mockResolvedValue([])
     sendEmail.mockRejectedValue(new Error('resend down'))
 
     const result = await CrmNotificationService.notify(
@@ -375,6 +376,7 @@ describe('CrmNotificationService.notify: preferences', () => {
   })
 
   it('should respect the e-mail opt-out of a kind that e-mails by default', async () => {
+    adminIds.mockResolvedValue([])
     prefs.listByKind.mockResolvedValue(
       ok([prefRow('u1', { inApp: true, email: false })]),
     )
