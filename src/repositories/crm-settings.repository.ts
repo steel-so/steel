@@ -1,6 +1,7 @@
 import type {
   CrmLeadStage,
   CrmOwnerStrategy,
+  CrmReportsMemberVisibility,
   CrmSettings,
 } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
@@ -45,6 +46,7 @@ export const CrmSettingsRepository = {
       renewalLeadDays?: number
       renewalAutoCreateOpportunity?: boolean
       workflowRunRetentionDays?: number
+      reportsMemberVisibility?: CrmReportsMemberVisibility
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

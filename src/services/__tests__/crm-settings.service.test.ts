@@ -46,6 +46,7 @@ describe('CrmSettingsService', () => {
         renewalLeadDays: 60,
         renewalAutoCreateOpportunity: true,
         workflowRunRetentionDays: 90,
+      reportsMemberVisibility: 'OWN',
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -179,6 +180,7 @@ describe('CrmSettingsService', () => {
         customerWinbackCampaignId: null,
         renewalLeadDays: 60,
         renewalAutoCreateOpportunity: true,
+      reportsMemberVisibility: 'OWN',
       })
     })
 

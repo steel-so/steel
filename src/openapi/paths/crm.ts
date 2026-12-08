@@ -39,6 +39,7 @@ import { crmPeopleRoutes } from './crm/people'
 import { crmProductsRoutes } from './crm/products'
 import { crmProposalsRoutes } from './crm/proposals'
 import { crmReportsRoutes } from './crm/reports'
+import { crmSalesReportRoutes } from './crm/reports-sales'
 import { crmSegmentRoutes } from './crm/segments'
 import { crmNotificationRoutes } from './crm/notifications'
 import { crmSettingsRoutes } from './crm/settings'
@@ -89,6 +90,7 @@ const routes: RouteConfig[] = [
   ...crmProductsRoutes,
   ...crmProposalsRoutes,
   ...crmReportsRoutes,
+  ...crmSalesReportRoutes,
   ...crmNotificationRoutes,
   ...crmSettingsRoutes,
   ...crmSitesRoutes,

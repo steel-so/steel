@@ -30,6 +30,7 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       goalNotifyManagers: false,
       renewalLeadDays: 60,
       renewalAutoCreateOpportunity: true,
+      reportsMemberVisibility: 'OWN',
       isDefault: true,
     })
 
@@ -45,6 +46,34 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       proposalValidityDays: 30,
       isDefault: false,
     })
+  })
+
+  it('should let only OWNER/ADMIN change what members see in the reports', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const member = await addMember(workspace.id, 'MEMBER')
+    const url = `/api/workspaces/${workspace.id}/crm/settings`
+
+    const denied = await patchJson(
+      url,
+      { reportsMemberVisibility: 'ALL' },
+      member.cookie,
+    )
+    expect(denied.status).toBe(403)
+
+    const updated = await patchJson(
+      url,
+      { reportsMemberVisibility: 'ALL' },
+      user.cookie,
+    )
+    expect(updated.status).toBe(200)
+    expect((await updated.json()).data.reportsMemberVisibility).toBe('ALL')
+
+    const invalid = await patchJson(
+      url,
+      { reportsMemberVisibility: 'TEAM' },
+      user.cookie,
+    )
+    expect(invalid.status).toBe(422)
   })
 
   it('should save the goal alert settings, normalised, for OWNER/ADMIN only', async () => {

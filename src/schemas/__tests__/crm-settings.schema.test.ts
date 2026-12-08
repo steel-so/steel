@@ -20,6 +20,7 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       customerWinbackCampaignId: null,
       renewalLeadDays: 60,
       renewalAutoCreateOpportunity: true,
+      reportsMemberVisibility: 'OWN',
     })
   })
 })
@@ -29,6 +30,19 @@ describe('UpdateCrmSettingsSchema', () => {
     expect(
       UpdateCrmSettingsSchema.safeParse({ proposalValidityDays: 30 }).success,
     ).toBe(true)
+  })
+
+  it('should accept only ALL or OWN as the member visibility of reports', () => {
+    for (const value of ['ALL', 'OWN']) {
+      expect(
+        UpdateCrmSettingsSchema.safeParse({ reportsMemberVisibility: value })
+          .success,
+      ).toBe(true)
+    }
+    expect(
+      UpdateCrmSettingsSchema.safeParse({ reportsMemberVisibility: 'TEAM' })
+        .success,
+    ).toBe(false)
   })
 
   it('should reject an empty payload', () => {

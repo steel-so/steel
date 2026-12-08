@@ -46,6 +46,7 @@ export function toCrmSettingsDTO(
     renewalLeadDays: settings.renewalLeadDays,
     renewalAutoCreateOpportunity: settings.renewalAutoCreateOpportunity,
     workflowRunRetentionDays: settings.workflowRunRetentionDays,
+    reportsMemberVisibility: settings.reportsMemberVisibility,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

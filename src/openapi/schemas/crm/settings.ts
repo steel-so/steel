@@ -4,6 +4,7 @@ import {
   CrmFunnelAutomationEventEnum,
   CrmLeadOpenStageEnum,
   CrmOwnerStrategyEnum,
+  CrmReportsMemberVisibilityEnum,
 } from '@/src/schemas/crm-settings.schema'
 import { dto } from '../../common'
 
@@ -86,6 +87,10 @@ export const CrmSettingsDTO = dto(
       description:
         'Dias que o histórico de execuções das automações é mantido; uma rotina diária apaga as execuções mais antigas. Padrão 90.',
       example: 90,
+    }),
+    reportsMemberVisibility: CrmReportsMemberVisibilityEnum.meta({
+      description:
+        'O que um MEMBER vê nos relatórios comerciais (Desempenho comercial): `OWN` só a própria linha (padrão) ou `ALL` a de toda a equipe. OWNER/ADMIN sempre veem todos. Só OWNER/ADMIN alteram.',
     }),
     isDefault: z.boolean().meta({
       description:

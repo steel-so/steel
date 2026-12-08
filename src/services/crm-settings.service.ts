@@ -28,6 +28,7 @@ export type ResolvedCrmSettings = Pick<
   | 'renewalLeadDays'
   | 'renewalAutoCreateOpportunity'
   | 'workflowRunRetentionDays'
+  | 'reportsMemberVisibility'
 >
 
 export const CrmSettingsService = {
@@ -114,6 +115,7 @@ export const CrmSettingsService = {
       renewalLeadDays: dto.renewalLeadDays,
       renewalAutoCreateOpportunity: dto.renewalAutoCreateOpportunity,
       workflowRunRetentionDays: dto.workflowRunRetentionDays,
+      reportsMemberVisibility: dto.reportsMemberVisibility,
     })
   },
 }

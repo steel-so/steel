@@ -3462,6 +3462,11 @@ model CrmLeadStageEvent {
   @@map("crm_lead_stage_events")
 }
 
+enum CrmReportsMemberVisibility {
+  ALL
+  OWN
+}
+
 /// Configurações do CRM por workspace, editáveis por OWNER/ADMIN. No máximo
 /// uma linha por workspace; sem linha valem os padrões (`CRM_SETTINGS_DEFAULTS`
 /// em src/schemas/crm-settings.schema.ts, espelhados nos @default abaixo).
@@ -3528,6 +3533,9 @@ model CrmSettings {
   renewalAutoCreateOpportunity Boolean @default(true) @map("renewal_auto_create_opportunity")
   /// Dias que o histórico de execuções das automações é mantido (limpeza diária).
   workflowRunRetentionDays Int      @default(90) @map("workflow_run_retention_days")
+  /// What a MEMBER sees in the commercial reports: only their own row (OWN) or
+  /// the whole team's (ALL). OWNER/ADMIN always see everyone.
+  reportsMemberVisibility CrmReportsMemberVisibility @default(OWN) @map("reports_member_visibility")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
