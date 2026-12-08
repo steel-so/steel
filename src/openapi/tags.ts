@@ -142,6 +142,11 @@ export const TAG_GROUPS = [
         description: 'Atividades, tarefas, notas e eventos de calendário.',
       },
       {
+        name: 'CRM · Metas',
+        description:
+          'Metas comerciais individuais e por equipe, progresso, histórico e ranking.',
+      },
+      {
         name: 'CRM · Forecast e cotas',
         description: 'Previsão de vendas e cotas por vendedor.',
       },

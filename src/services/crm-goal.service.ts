@@ -103,7 +103,7 @@ export const CrmGoalService = {
 
     const [goals, names] = await Promise.all([
       CrmGoalRepository.listByWorkspace(workspaceId, {
-        includeInactive: filters.includeInactive,
+        includeInactive: filters.includeInactive === 'true',
       }),
       memberNames(workspaceId),
     ])

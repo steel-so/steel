@@ -1,5 +1,6 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { ok, type Result } from '@/src/lib/result'
+import { normalizeThresholds } from '@/src/schemas/crm-goal.schema'
 import { toCrmSettingsDTO } from '@/src/mappers/crm-settings.mapper'
 import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repository'
 import type { UpdateCrmSettingsDTO } from '@/src/schemas/crm-settings.schema'
@@ -43,6 +44,9 @@ export const CrmSettingsService = {
 
     const result = await CrmSettingsRepository.upsert(workspaceId, {
       ...dto,
+      ...(dto.goalAlertThresholds && {
+        goalAlertThresholds: normalizeThresholds(dto.goalAlertThresholds),
+      }),
       updatedById: actorId,
     })
 

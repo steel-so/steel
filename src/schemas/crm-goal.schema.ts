@@ -85,10 +85,7 @@ export type UpdateCrmGoalDTO = z.infer<typeof UpdateCrmGoalSchema>
 export const ListCrmGoalsSchema = z.object({
   /** `mine` = goals of the caller, `team` = team goals of the caller's teams. */
   view: z.enum(['all', 'mine', 'team']).default('all'),
-  includeInactive: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
+  includeInactive: z.enum(['true', 'false']).default('false'),
 })
 
 export type ListCrmGoalsDTO = z.infer<typeof ListCrmGoalsSchema>
@@ -122,4 +119,8 @@ export const GoalAlertThresholdsSchema = z
   )
   .min(1, 'Informe ao menos um percentual')
   .max(GOAL_ALERT_THRESHOLDS_MAX_COUNT, 'Use no máximo 6 percentuais')
-  .transform((values) => Array.from(new Set(values)).sort((a, b) => a - b))
+
+/** Distinct, ascending: how the thresholds are stored. */
+export function normalizeThresholds(values: number[]): number[] {
+  return Array.from(new Set(values)).sort((a, b) => a - b)
+}

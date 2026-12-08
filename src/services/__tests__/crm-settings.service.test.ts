@@ -102,6 +102,24 @@ describe('CrmSettingsService', () => {
       })
     })
 
+    it('should store the goal thresholds distinct and ascending', async () => {
+      mockRole('OWNER')
+      mockedSettingsRepo.upsert.mockResolvedValue(
+        ok(createFakeCrmSettings({ workspaceId: 'ws1' })),
+      )
+
+      expectOk(
+        await CrmSettingsService.update('u1', 'ws1', {
+          goalAlertThresholds: [90, 30, 30],
+        }),
+      )
+
+      expect(mockedSettingsRepo.upsert).toHaveBeenCalledWith('ws1', {
+        goalAlertThresholds: [30, 90],
+        updatedById: 'u1',
+      })
+    })
+
     it('should refuse members and viewers', async () => {
       for (const role of ['MEMBER', 'VIEWER'] as const) {
         mockRole(role)
