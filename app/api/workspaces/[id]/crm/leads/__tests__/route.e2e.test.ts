@@ -42,7 +42,7 @@ describe('POST /api/workspaces/[id]/crm/leads', () => {
 
     const res = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads`,
-      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
       user.cookie,
     )
 
@@ -55,13 +55,18 @@ describe('POST /api/workspaces/[id]/crm/leads', () => {
     const { user, workspace } = await authenticatedOwner()
     await postJson(
       `/api/workspaces/${workspace.id}/crm/lead-routing-rules`,
-      { field: 'source', operator: 'equals', value: 'ads', ownerId: user.id },
+      {
+        field: 'source',
+        operator: 'equals',
+        value: 'Google Ads',
+        ownerId: user.id,
+      },
       user.cookie,
     )
 
     const res = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads`,
-      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
       user.cookie,
     )
 
@@ -77,7 +82,7 @@ describe('PATCH & DELETE /api/workspaces/[id]/crm/leads/[leadId]', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -98,7 +103,7 @@ describe('PATCH & DELETE /api/workspaces/[id]/crm/leads/[leadId]', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -117,7 +122,7 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/convert (legacy)', () => 
     const lead = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -138,13 +143,17 @@ describe('CRM lead intake dedupe', () => {
     const { user, workspace } = await authenticatedOwner()
     await postJson(
       `/api/workspaces/${workspace.id}/crm/leads`,
-      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+      { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
       user.cookie,
     )
 
     const res = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads`,
-      { name: 'Jane D.', emails: ['JANE@acme.com'], source: 'site' },
+      {
+        name: 'Jane D.',
+        emails: ['JANE@acme.com'],
+        source: 'Formulário do site',
+      },
       user.cookie,
     )
     expect(res.status).toBe(409)
@@ -159,7 +168,7 @@ describe('CRM lead 6-stage pipeline', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -274,7 +283,7 @@ describe('CRM lead 6-stage pipeline', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -297,7 +306,7 @@ describe('CRM lead 6-stage pipeline', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -320,7 +329,7 @@ describe('CRM lead 6-stage pipeline', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()
@@ -342,7 +351,7 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspaceId}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         cookie,
       )
     ).json()
@@ -400,7 +409,7 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Google Ads' },
         user.cookie,
       )
     ).json()

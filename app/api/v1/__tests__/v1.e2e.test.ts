@@ -90,7 +90,7 @@ describe('/api/v1 without a valid personal token', () => {
     const write = await v1('/api/v1/crm/leads', {
       method: 'POST',
       cookie: user.cookie,
-      body: { name: 'Lead', emails: ['l@x.com'], source: 'e2e' },
+      body: { name: 'Lead', emails: ['l@x.com'], source: 'Cadastro manual' },
     })
     expect(write.status).toBe(401)
   })
@@ -124,7 +124,7 @@ describe('/api/v1 with a personal token', () => {
     const write = await v1('/api/v1/crm/leads', {
       method: 'POST',
       token,
-      body: { name: 'Lead', emails: ['l@x.com'], source: 'e2e' },
+      body: { name: 'Lead', emails: ['l@x.com'], source: 'Cadastro manual' },
     })
     expect(write.status).toBe(403)
     expect((await write.json()).error.code).toBe('API_TOKEN_SCOPE_REQUIRED')
@@ -177,14 +177,22 @@ describe('/api/v1 with a personal token', () => {
     const created = await v1('/api/v1/crm/leads', {
       method: 'POST',
       token,
-      body: { name: 'Lead v1', emails: ['v1@x.com'], source: 'e2e' },
+      body: {
+        name: 'Lead v1',
+        emails: ['v1@x.com'],
+        source: 'Cadastro manual',
+      },
     })
     expect(created.status).toBe(201)
 
     const duplicate = await v1('/api/v1/crm/leads', {
       method: 'POST',
       token,
-      body: { name: 'Lead v1', emails: ['v1@x.com'], source: 'e2e' },
+      body: {
+        name: 'Lead v1',
+        emails: ['v1@x.com'],
+        source: 'Cadastro manual',
+      },
     })
     expect(duplicate.status).toBe(409)
 

@@ -67,7 +67,11 @@ describe('cadence lifecycle', () => {
 
     const leadRes = await postJson(
       `${base}/leads`,
-      { name: 'Ana Souza', emails: ['ana@empresa.com.br'], source: 'Teste' },
+      {
+        name: 'Ana Souza',
+        emails: ['ana@empresa.com.br'],
+        source: 'Cadastro manual',
+      },
       user.cookie,
     )
     expect(leadRes.status).toBe(201)

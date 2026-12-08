@@ -91,11 +91,26 @@ describe('CRM integration keys', () => {
     expect(first.status).toBe(201)
     const firstBody = await first.json()
     expect(firstBody.data.score).toBe(15)
-    expect(firstBody.data.source).toBe('integration')
+    expect(firstBody.data.source).toBe('Cadastro manual')
 
     const again = await ingest({ name: 'Jane', emails: ['JANE@acme.com'] })
     expect(again.status).toBe(200)
     expect((await again.json()).data.id).toBe(firstBody.data.id)
+
+    const referral = await ingest({
+      name: 'Rita',
+      emails: ['rita@acme.com'],
+      source: 'indicacao',
+    })
+    expect((await referral.json()).data.source).toBe('Indicação')
+
+    const unknownOrigin = await ingest({
+      name: 'Beto',
+      emails: ['beto@acme.com'],
+      source: 'Feira de negócios',
+    })
+    expect(unknownOrigin.status).toBe(201)
+    expect((await unknownOrigin.json()).data.source).toBe('Cadastro manual')
 
     const noContact = await ingest({ name: 'Sem contato' })
     expect(noContact.status).toBe(422)

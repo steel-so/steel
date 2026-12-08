@@ -1,3 +1,4 @@
+import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { z } from 'zod'
 import {
   crmLeadAlreadyClosed,
@@ -162,7 +163,11 @@ export const crmCreateLeadTool: SteelAiTool<
       jobTitle: { type: 'string' },
       city: { type: 'string' },
       linkedin: { type: 'string' },
-      source: { type: 'string', description: 'Origem do lead (obrigatório).' },
+      source: {
+        type: 'string',
+        enum: [...LEAD_ORIGINS],
+        description: 'Origem do lead (obrigatório).',
+      },
       channel: { type: 'string' },
     },
     required: ['name', 'source'],
