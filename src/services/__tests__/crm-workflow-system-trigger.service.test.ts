@@ -99,7 +99,7 @@ describe('CrmWorkflowService.triggerFromSystem()', () => {
         createFakeCrmWorkflow({
           id: 'w1',
           workspaceId: 'ws1',
-          status: 'DEACTIVATED',
+          status: 'PAUSED',
         }),
       ),
     )

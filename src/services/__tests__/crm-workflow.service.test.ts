@@ -66,7 +66,7 @@ describe('CrmWorkflowService', () => {
   describe('activate()', () => {
     it('should reject activation without a configured trigger', async () => {
       mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
-        ok(createFakeMembership({ role: 'MEMBER' })),
+        ok(createFakeMembership({ role: 'OWNER' })),
       )
       mockedWorkflowRepo.findById.mockResolvedValue(
         ok(createFakeCrmWorkflow({ id: 'w1', workspaceId: 'ws1' })),
@@ -91,7 +91,7 @@ describe('CrmWorkflowService', () => {
 
     it('should activate the draft when a trigger is configured', async () => {
       mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
-        ok(createFakeMembership({ role: 'MEMBER' })),
+        ok(createFakeMembership({ role: 'OWNER' })),
       )
       mockedWorkflowRepo.findById
         .mockResolvedValueOnce(
@@ -117,7 +117,11 @@ describe('CrmWorkflowService', () => {
 
       const dto = expectOk(await CrmWorkflowService.activate('u1', 'ws1', 'w1'))
       expect(dto.status).toBe('ACTIVE')
-      expect(mockedVersionRepo.activateDraft).toHaveBeenCalledWith('w1', 'v1')
+      expect(mockedVersionRepo.activateDraft).toHaveBeenCalledWith(
+        'w1',
+        'v1',
+        expect.objectContaining({ actorId: 'u1' }),
+      )
     })
   })
 
@@ -445,8 +449,20 @@ describe('CrmWorkflowService — authorization and loading', () => {
     mockedWorkflowRepo.listByWorkspace.mockResolvedValue(
       ok([createFakeCrmWorkflow({ id: WF, workspaceId: WS })]),
     )
+    mockedWorkflowRepo.runStats.mockResolvedValue(
+      ok(
+        new Map([
+          [WF, { failedRuns7d: 2, runningRuns: 1, waitingRuns: 0 }],
+        ]),
+      ),
+    )
     const list = expectOk(await CrmWorkflowService.list('u1', WS))
     expect(list.map((w) => w.id)).toEqual([WF])
+    expect(list[0].stats).toEqual({
+      failedRuns7d: 2,
+      runningRuns: 1,
+      waitingRuns: 0,
+    })
   })
 })
 
@@ -488,7 +504,6 @@ describe('CrmWorkflowService — CRUD', () => {
     const dto = expectOk(
       await CrmWorkflowService.update('u1', WS, WF, {
         name: 'Novo',
-        status: 'DEACTIVATED',
       }),
     )
     expect(dto.name).toBe('Novo')
@@ -496,7 +511,6 @@ describe('CrmWorkflowService — CRUD', () => {
       updatedById: 'u1',
       name: 'Novo',
       description: undefined,
-      status: 'DEACTIVATED',
     })
   })
 
@@ -525,23 +539,27 @@ describe('CrmWorkflowService — CRUD', () => {
     expectErr(await CrmWorkflowService.remove('u1', WS, WF), 'DATABASE_ERROR')
   })
 
-  it('deactivate() should set DEACTIVATED', async () => {
-    asMember()
+  it('deactivate() should pause the automation keeping in-flight runs', async () => {
+    asMember('OWNER')
     withWorkflow({ status: 'ACTIVE' })
     mockedWorkflowRepo.update.mockResolvedValue(
-      ok(createFakeCrmWorkflow({ id: WF, status: 'DEACTIVATED' })),
+      ok(createFakeCrmWorkflow({ id: WF, status: 'PAUSED' })),
     )
     const dto = expectOk(await CrmWorkflowService.deactivate('u1', WS, WF))
-    expect(dto.status).toBe('DEACTIVATED')
-    expect(mockedWorkflowRepo.update).toHaveBeenCalledWith(WF, {
-      updatedById: 'u1',
-      status: 'DEACTIVATED',
-    })
+    expect(dto.status).toBe('PAUSED')
+    expect(mockedWorkflowRepo.update).toHaveBeenCalledWith(
+      WF,
+      expect.objectContaining({
+        updatedById: 'u1',
+        status: 'PAUSED',
+        inFlightPolicy: 'KEEP',
+      }),
+    )
   })
 
   it('deactivate() should propagate a repository error', async () => {
-    asMember()
-    withWorkflow()
+    asMember('OWNER')
+    withWorkflow({ status: 'ACTIVE' })
     mockedWorkflowRepo.update.mockResolvedValue(err(dbErr))
     expectErr(
       await CrmWorkflowService.deactivate('u1', WS, WF),
@@ -693,7 +711,7 @@ describe('CrmWorkflowService — versions', () => {
 
   describe('activate() edge cases', () => {
     it('should reject when there is no draft', async () => {
-      asMember()
+      asMember('OWNER')
       withWorkflow()
       mockedVersionRepo.findDraft.mockResolvedValue(ok(null))
       expectErr(
@@ -703,7 +721,7 @@ describe('CrmWorkflowService — versions', () => {
     })
 
     it('should propagate a findDraft error', async () => {
-      asMember()
+      asMember('OWNER')
       withWorkflow()
       mockedVersionRepo.findDraft.mockResolvedValue(err(dbErr))
       expectErr(
@@ -713,7 +731,7 @@ describe('CrmWorkflowService — versions', () => {
     })
 
     it('should treat a corrupt definition as an unconfigured trigger', async () => {
-      asMember()
+      asMember('OWNER')
       withWorkflow()
       mockedVersionRepo.findDraft.mockResolvedValue(
         ok(createFakeCrmWorkflowVersion({ definition: { garbage: true } })),
@@ -726,7 +744,7 @@ describe('CrmWorkflowService — versions', () => {
     })
 
     it('should propagate an activateDraft error', async () => {
-      asMember()
+      asMember('OWNER')
       withWorkflow()
       mockedVersionRepo.findDraft.mockResolvedValue(
         ok(createFakeCrmWorkflowVersion({ id: 'v1' })),
@@ -742,7 +760,7 @@ describe('CrmWorkflowService — versions', () => {
       ['reload error', err(dbErr), 'DATABASE_ERROR'],
       ['reload returns null', ok(null), 'CRM_WORKFLOW_NOT_FOUND'],
     ])('should fail on %s after activating', async (_label, reload, c) => {
-      asMember()
+      asMember('OWNER')
       mockedWorkflowRepo.findById
         .mockResolvedValueOnce(
           ok(createFakeCrmWorkflow({ id: WF, workspaceId: WS })),

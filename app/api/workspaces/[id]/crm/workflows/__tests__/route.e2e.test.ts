@@ -201,7 +201,7 @@ describe('POST activate/deactivate/discard', () => {
     )
     expect(deactivated.status).toBe(200)
     const deactivatedBody = await deactivated.json()
-    expect(deactivatedBody.data.status).toBe('DEACTIVATED')
+    expect(deactivatedBody.data.status).toBe('PAUSED')
 
     // Edita o novo draft criado pela ativação, então descarta.
     await patchJson(

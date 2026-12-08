@@ -291,7 +291,7 @@ describe('CrmWorkflowRepository — lookups and lifecycle', () => {
       await CrmWorkflowRepository.softDelete(workflow.id, user.id),
     )
     expect(deleted.deletedAt).not.toBeNull()
-    expect(deleted.status).toBe('DEACTIVATED')
+    expect(deleted.status).toBe('PAUSED')
     expect(deleted.updatedById).toBe(user.id)
     expect(
       expectOk(await CrmWorkflowRepository.listByWorkspace(workspace.id)),

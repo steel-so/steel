@@ -178,7 +178,7 @@ export const CrmWorkflowLifecycleService = {
     if (!reloaded.value) return err(crmWorkflowNotFound())
     audit(actorId, workflowId, 'activate', {
       status: 'ACTIVE',
-      version: activated.value.activated.version,
+      version: activated.value.activated?.version,
       changeNote: dto.changeNote ?? null,
     })
     return ok(toCrmWorkflowDTO(reloaded.value))

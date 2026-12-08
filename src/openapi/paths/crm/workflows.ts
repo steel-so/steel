@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import {
+  ActivateCrmWorkflowSchema,
+  ArchiveCrmWorkflowSchema,
+  CancelCrmWorkflowSchema,
   CreateCrmWorkflowSchema,
+  DuplicateCrmWorkflowSchema,
+  ListCrmWorkflowRunsQuerySchema,
+  PauseCrmWorkflowSchema,
   ResumeCrmWorkflowRunSchema,
   TriggerCrmWorkflowManualRunSchema,
   UpdateCrmWorkflowDraftSchema,
@@ -8,6 +14,7 @@ import {
 } from '@/src/schemas/crm-workflow.schema'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
+  CrmWorkflowDefinitionDiffDTO,
   CrmWorkflowDTO,
   CrmWorkflowVersionDTO,
 } from '../../schemas/crm/workflows'
@@ -30,6 +37,18 @@ const RUN_ID = {
 const WORKFLOW_NOT_FOUND: ErrorEntry = {
   code: 'CRM_WORKFLOW_NOT_FOUND',
   when: 'Workflow inexistente, excluído ou de outro workspace',
+}
+const VERSION_ID = {
+  description: 'Id da versão do workflow.',
+  example: 'ckw1wver0000ab7d3k1e5xyz',
+}
+const CANCELED: ErrorEntry = {
+  code: 'CRM_WORKFLOW_CANCELED',
+  when: 'A automação foi cancelada e não aceita mais alterações',
+}
+const BAD_TRANSITION: ErrorEntry = {
+  code: 'CRM_WORKFLOW_INVALID_TRANSITION',
+  when: 'O status atual não permite esta mudança',
 }
 const NO_DRAFT: ErrorEntry = {
   code: 'CRM_WORKFLOW_VERSION_NOT_DRAFT',
@@ -117,11 +136,12 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     tags: TAG,
     summary: 'Ativar workflow',
     description: describe(
-      'Promove a versão DRAFT a `ACTIVE` (a ativa anterior vira `ARCHIVED`), cria um novo DRAFT com a mesma definição para as próximas edições e marca o workflow como `ACTIVE`. Exige o trigger configurado no draft.',
-      crmAccess('workflows', 'EDIT'),
+      'Promove a versão DRAFT a `ACTIVE` (a ativa anterior vira `ARCHIVED`), cria um novo DRAFT com a mesma definição para as próximas edições e marca o workflow como `ACTIVE`. Exige o trigger configurado e etapas válidas. Grava o snapshot da versão com a nota de mudança (`changeNote`). Em uma automação ativa, publica a próxima versão. Se estava pausada, retoma as execuções seguradas.',
+      crmAccess('workflow-status', 'EDIT'),
     ),
     params: { workflowId: WORKFLOW_ID },
     consent: true,
+    body: ActivateCrmWorkflowSchema,
     responses: {
       200: { description: 'Workflow ativado.', schema: CrmWorkflowDTO },
     },
@@ -131,8 +151,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
       {
         code: 'CRM_WORKFLOW_INVALID_DEFINITION',
         message: 'Configure o trigger antes de ativar',
-        when: 'Draft sem trigger configurado',
+        when: 'Draft sem trigger configurado ou com etapas inválidas',
       },
+      CANCELED,
     ],
   },
   {
@@ -141,7 +162,7 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     tags: TAG,
     summary: 'Desativar workflow',
     description: describe(
-      'Muda o `status` para `DEACTIVATED` — os gatilhos param de disparar. As versões não são alteradas.',
+      'Pausa a automação (`status` `PAUSED`, as execuções em andamento continuam) — os gatilhos param de disparar. As versões não são alteradas.',
       crmAccess('workflows', 'EDIT'),
     ),
     params: { workflowId: WORKFLOW_ID },
@@ -237,10 +258,11 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     tags: TAG,
     summary: 'Listar execuções do workflow',
     description: describe(
-      'As 50 execuções (runs) mais recentes do workflow, sem os steps — use o detalhe da execução para vê-los.',
+      'Execuções (runs) mais recentes do workflow, sem os steps — use o detalhe da execução para vê-los. Filtros por status, período e registro.',
       crmAccess('workflows', 'VIEW'),
     ),
     params: { workflowId: WORKFLOW_ID },
+    query: ListCrmWorkflowRunsQuerySchema,
     responses: {
       200: { description: 'Execuções.', schema: z.array(CrmWorkflowRunDTO) },
     },
@@ -327,6 +349,152 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
         code: 'CRM_WORKFLOW_EXECUTION_FAILED',
         when: 'Erro durante a execução',
       },
+    ],
+  },
+
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/pause',
+    tags: TAG,
+    summary: 'Pausar automação',
+    description: describe(
+      'Para de iniciar novas execuções. As em andamento seguem (`KEEP`) ou ficam seguradas até a retomada (`HOLD`).',
+      crmAccess('workflow-status', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    consent: true,
+    body: PauseCrmWorkflowSchema,
+    responses: { 200: { description: 'Automação pausada.', schema: CrmWorkflowDTO } },
+    errors: [...ON_WORKFLOW, BAD_TRANSITION, CANCELED],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/resume',
+    tags: TAG,
+    summary: 'Retomar automação',
+    description: describe(
+      'Volta uma automação pausada para `ACTIVE` e continua as execuções seguradas.',
+      crmAccess('workflow-status', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    consent: true,
+    responses: { 200: { description: 'Automação retomada.', schema: CrmWorkflowDTO } },
+    errors: [...ON_WORKFLOW, BAD_TRANSITION, CANCELED],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/cancel',
+    tags: TAG,
+    summary: 'Cancelar automação',
+    description: describe(
+      'Irreversível. Cancela as execuções pendentes, em andamento e em espera; o histórico fica. A automação não aceita mais edição nem ativação.',
+      crmAccess('workflow-status', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    consent: true,
+    body: CancelCrmWorkflowSchema,
+    responses: { 200: { description: 'Automação cancelada.', schema: CrmWorkflowDTO } },
+    errors: [...ON_WORKFLOW, CANCELED],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/duplicate',
+    tags: TAG,
+    summary: 'Duplicar automação',
+    description: describe(
+      'Cria "<nome> (cópia)" como rascunho inativo, sem histórico e com um novo token de webhook.',
+      crmAccess('workflows', 'CREATE'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    consent: true,
+    body: DuplicateCrmWorkflowSchema,
+    responses: { 200: { description: 'Cópia criada.', schema: CrmWorkflowDTO } },
+    errors: [...ON_WORKFLOW, NO_DRAFT],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/archive',
+    tags: TAG,
+    summary: 'Arquivar ou desarquivar automação',
+    description: describe(
+      'Tira a automação da lista (arquivamento lógico). O histórico é mantido e uma automação ativa é pausada.',
+      crmAccess('workflow-status', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    consent: true,
+    body: ArchiveCrmWorkflowSchema,
+    responses: { 200: { description: 'Automação atualizada.', schema: CrmWorkflowDTO } },
+    errors: ON_WORKFLOW,
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/versions/{versionId}',
+    tags: TAG,
+    summary: 'Detalhe da versão',
+    description: describe(
+      'Versão com a definição, quem publicou, a nota de mudança e a versão de origem quando foi restaurada.',
+      crmAccess('workflows', 'VIEW'),
+    ),
+    params: { workflowId: WORKFLOW_ID, versionId: VERSION_ID },
+    responses: { 200: { description: 'Versão.', schema: CrmWorkflowVersionDTO } },
+    errors: [
+      ...ON_WORKFLOW,
+      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+    ],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/versions/diff',
+    tags: TAG,
+    summary: 'Comparar versões',
+    description: describe(
+      'Resumo do que mudou de `from` para `to`: etapas adicionadas, removidas e alteradas.',
+      crmAccess('workflows', 'VIEW'),
+    ),
+    params: { workflowId: WORKFLOW_ID },
+    query: z.object({ from: z.string(), to: z.string() }),
+    responses: {
+      200: { description: 'Diferenças.', schema: CrmWorkflowDefinitionDiffDTO },
+    },
+    errors: [
+      ...ON_WORKFLOW,
+      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+    ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/versions/{versionId}/restore',
+    tags: TAG,
+    summary: 'Restaurar versão',
+    description: describe(
+      'Copia a definição da versão para o rascunho. Nada vai ao ar até publicar (ativar), o que gera o próximo número de versão.',
+      crmAccess('workflows', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID, versionId: VERSION_ID },
+    consent: true,
+    responses: { 200: { description: 'Rascunho restaurado.', schema: CrmWorkflowVersionDTO } },
+    errors: [
+      ...ON_WORKFLOW,
+      CANCELED,
+      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+    ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/workflows/{workflowId}/runs/{runId}/rerun',
+    tags: TAG,
+    summary: 'Reexecutar execução com falha',
+    description: describe(
+      'Reexecuta a partir da etapa que falhou, na versão original. As etapas concluídas não rodam de novo (nada é enviado duas vezes).',
+      crmAccess('workflows', 'EDIT'),
+    ),
+    params: { workflowId: WORKFLOW_ID, runId: RUN_ID },
+    consent: true,
+    responses: { 200: { description: 'Execução.', schema: CrmWorkflowRunDTO } },
+    errors: [
+      ...ON_WORKFLOW,
+      CANCELED,
+      { code: 'CRM_WORKFLOW_RUN_NOT_RERUNNABLE', when: 'A execução não está com falha' },
     ],
   },
 ]
