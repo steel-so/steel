@@ -287,7 +287,7 @@ describe('Leads page (browser)', () => {
       }
 
       await fill('Rita Alves', 'rita@acme.com')
-      const options = page.getByRole('option')
+      const options = page.getByRole('listbox').getByRole('option')
       await options.first().waitFor({ state: 'visible' })
       expect(await options.allInnerTexts()).toEqual([...LEAD_ORIGINS])
       await options.filter({ hasText: 'Indicação' }).click()
@@ -301,7 +301,10 @@ describe('Leads page (browser)', () => {
       expect(created.data[0].source).toBe('Indicação')
 
       await fill('Rita de novo', 'RITA@acme.com')
-      await page.getByRole('option', { name: 'WhatsApp' }).click()
+      await page
+        .getByRole('listbox')
+        .getByRole('option', { name: 'WhatsApp' })
+        .click()
       await page.getByRole('button', { name: 'Criar lead' }).click()
       await page
         .getByText(/Já existe um lead com este e-mail ou telefone/)
