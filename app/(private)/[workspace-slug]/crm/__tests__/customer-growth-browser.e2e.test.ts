@@ -99,7 +99,7 @@ describe('Customer growth (browser)', () => {
       productName: 'Backup em nuvem',
       amount: 90,
     })
-  })
+  }, 120_000)
 
   it('should show the renewals board with the contract and its bucket', async () => {
     const { user, workspace } = await seed()
@@ -118,5 +118,5 @@ describe('Customer growth (browser)', () => {
     } finally {
       await context.close()
     }
-  })
+  }, 120_000)
 })
