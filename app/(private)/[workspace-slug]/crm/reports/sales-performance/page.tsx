@@ -45,7 +45,7 @@ export default async function CrmSalesPerformancePage({
             />
           </HeaderBreadcrumbCrumb>
           <HeaderBreadcrumbCrumb title='Desempenho comercial'>
-            <></>
+            {null}
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>

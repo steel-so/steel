@@ -229,7 +229,6 @@ export function CrmCustomerRenewals({
       header: 'Renovação',
       className: 'min-w-40',
       cell: (row) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: keeps the row click from opening a record
         <span
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}

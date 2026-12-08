@@ -104,7 +104,7 @@ describe('CrmWorkflowSystemTriggerService.dispatch()', () => {
   const candidate = (id: string, data: Record<string, unknown>) =>
     ({
       workflow: workflowWith(id, data),
-      ...systemTriggerOf(workflowWith(id, data))!,
+      ...(systemTriggerOf(workflowWith(id, data)) ?? {}),
     }) as never
 
   it('starts one run per matching workflow, acting as its creator', async () => {

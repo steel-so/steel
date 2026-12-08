@@ -79,7 +79,6 @@ function goal(overrides: Record<string, unknown> = {}) {
     owner: { id: 'u1', name: 'Ana', email: 'ana@x.com' },
     team: null,
     ...overrides,
-    // biome-ignore lint/suspicious/noExplicitAny: fixture of the repository row
   } as any
 }
 
@@ -104,7 +103,6 @@ function enableSettings(overrides: Record<string, unknown> = {}) {
       goalAlertThresholds: [50, 80, 100],
       goalNotifyManagers: false,
       ...overrides,
-      // biome-ignore lint/suspicious/noExplicitAny: partial settings fixture
     } as any),
   )
 }

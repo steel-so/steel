@@ -61,7 +61,6 @@ function row(overrides: Record<string, unknown> = {}) {
     owner: { id: 'u1', name: 'Ana', email: 'ana@x.com' },
     team: null,
     ...overrides,
-    // biome-ignore lint/suspicious/noExplicitAny: fixture of the repository row
   } as any
 }
 
@@ -83,9 +82,7 @@ beforeEach(() => {
   )
   memberships.listWithUserByWorkspace.mockResolvedValue(
     ok([
-      // biome-ignore lint/suspicious/noExplicitAny: partial membership fixture
       { user: { id: 'u1', name: 'Ana', email: 'a@x.com', image: null } } as any,
-      // biome-ignore lint/suspicious/noExplicitAny: partial membership fixture
       { user: { id: 'u2', name: 'Bia', email: 'b@x.com', image: null } } as any,
     ]),
   )
@@ -403,7 +400,6 @@ describe('CrmGoalService.syncFromQuota()', () => {
         ownerId: 'u2',
         period: 'MONTH',
         periodKey: '2026-12',
-        // biome-ignore lint/suspicious/noExplicitAny: Decimal fixture
         targetAmount: 50000 as any,
       }),
     )
@@ -428,7 +424,6 @@ describe('CrmGoalService.syncFromQuota()', () => {
         ownerId: 'u2',
         period: 'QUARTER',
         periodKey: '2026-Q4',
-        // biome-ignore lint/suspicious/noExplicitAny: Decimal fixture
         targetAmount: 0 as any,
       }),
     )
@@ -464,15 +459,10 @@ describe('CrmGoalService.history()', () => {
     })
     goals.listResults.mockResolvedValue(
       ok([
-        // biome-ignore lint/suspicious/noExplicitAny: result fixture
         result('r4', 4, 100, 'u1') as any,
-        // biome-ignore lint/suspicious/noExplicitAny: result fixture
         result('r3', 3, 120, 'u1') as any,
-        // biome-ignore lint/suspicious/noExplicitAny: result fixture
         result('r2', 2, 40, 'u1') as any,
-        // biome-ignore lint/suspicious/noExplicitAny: result fixture
         result('r1', 1, 100, 'u1') as any,
-        // biome-ignore lint/suspicious/noExplicitAny: result fixture
         result('x', 5, 100, 'u9') as any,
       ]),
     )

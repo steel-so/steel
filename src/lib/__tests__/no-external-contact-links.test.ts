@@ -111,7 +111,7 @@ describe('contact links stay inside the platform', () => {
 
   it('flags the links it is meant to catch', () => {
     const samples = [
-      '<a href={`tel:${phone}`}>',
+      '<a href={`tel:$\u007Bphone}`}>',
       "window.open('https://wa.me/5511988887777')",
       'https://api.whatsapp.com/send?phone=1',
       'https://web.whatsapp.com/',

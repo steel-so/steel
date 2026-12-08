@@ -57,7 +57,8 @@ describe('trigger registry', () => {
   it('stores lead-created as the existing record-is-created lead trigger', () => {
     const entry = findTriggerEntry('lead-created')
     expect(entry?.emission).toBe('existing')
-    const data = defaultTriggerDataFor(entry!)
+    if (!entry) throw new Error('lead-created is not in the registry')
+    const data = defaultTriggerDataFor(entry)
     expect(data).toEqual({ type: 'record-is-created', entity: 'lead' })
     expect(CrmWorkflowTriggerDataSchema.safeParse(data).success).toBe(true)
     expect(findTriggerEntryForData(data as { type: string })?.id).toBe(
@@ -73,7 +74,8 @@ describe('trigger registry', () => {
 
   it('builds default data that the workflow trigger schema accepts', () => {
     for (const kind of CRM_WORKFLOW_SYSTEM_TRIGGER_TYPES) {
-      const entry = findTriggerEntry(kind)!
+      const entry = findTriggerEntry(kind)
+      if (!entry) throw new Error(`${kind} is not in the registry`)
       const parsed = CrmWorkflowTriggerDataSchema.safeParse(
         defaultTriggerDataFor(entry),
       )

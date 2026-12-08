@@ -86,9 +86,9 @@ describe('Clientes page (browser)', () => {
         clientes.boundingBox(),
         empresas.boundingBox(),
       ])
-      expect(a && b && c).toBeTruthy()
-      expect(a!.x).toBeLessThan(b!.x)
-      expect(b!.x).toBeLessThan(c!.x)
+      if (!a || !b || !c) throw new Error('A tab has no bounding box')
+      expect(a.x).toBeLessThan(b.x)
+      expect(b.x).toBeLessThan(c.x)
 
       await clientes.click()
       await page.waitForURL(`**${base}/customers`)

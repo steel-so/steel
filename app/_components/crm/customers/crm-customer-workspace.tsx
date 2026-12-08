@@ -189,7 +189,6 @@ export function CrmCustomerWorkspace({
         header: '',
         className: 'whitespace-nowrap',
         cell: (customer) => (
-          // biome-ignore lint/a11y/noStaticElementInteractions: keeps the row click from opening the sheet
           <span
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
@@ -208,7 +207,6 @@ export function CrmCustomerWorkspace({
         ),
       },
     ],
-    // biome-ignore lint/correctness/useExhaustiveDependencies: ownerName only reads the users map
     [lookups.maps.users, blocked, workspaceId],
   )
 

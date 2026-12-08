@@ -188,7 +188,6 @@ function VersionRow({
       {showDiff && diff && (
         <ul className='mt-2 list-disc space-y-0.5 pl-5 text-xs'>
           {describeDiff(diff).map((line, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: lines repeat when two steps of one type change
             <li key={`${index}-${line}`}>{line}</li>
           ))}
         </ul>

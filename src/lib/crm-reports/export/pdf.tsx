@@ -138,12 +138,7 @@ function Table({
         ))}
       </View>
       {rows.map((row, r) => (
-        <View
-          // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id
-          key={r}
-          style={styles.row}
-          wrap={false}
-        >
+        <View key={r} style={styles.row} wrap={false}>
           {columns.map((column, i) => (
             <Text
               key={column.key}

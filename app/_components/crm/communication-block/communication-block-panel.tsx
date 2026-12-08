@@ -114,7 +114,6 @@ export function CommunicationBlockPanel({
             variant='outline'
             size='xs'
             render={
-              // biome-ignore lint/a11y/useAnchorContent: Button renders the content
               <a
                 href={crmCommunicationBlockExportUrl(workspaceId)}
                 download='lista-de-bloqueio.csv'
