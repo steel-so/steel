@@ -46,6 +46,7 @@ async function seed() {
     productId: internet.id,
     value: 120,
     billingType: 'MONTHLY',
+    endDate: new Date(Date.now() + 20 * 86_400_000).toISOString(),
     renewalDate: new Date(Date.now() + 20 * 86_400_000).toISOString(),
   })
   await json(`products/${internet.id}/relations`, {
