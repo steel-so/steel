@@ -127,7 +127,7 @@ export const CrmWorkflowTriggerScanService = {
     }
     for (const workflow of list.value) {
       const found = systemTriggerOf(workflow)
-      if (!found || found.trigger.type !== 'no-response') continue
+      if (found?.trigger.type !== 'no-response') continue
       const trigger = found.trigger
       result.workflows++
 
@@ -213,7 +213,7 @@ export const CrmWorkflowTriggerScanService = {
     }
     for (const workflow of list.value) {
       const found = systemTriggerOf(workflow)
-      if (!found || found.trigger.type !== 'contract-expiring') continue
+      if (found?.trigger.type !== 'contract-expiring') continue
       const trigger = found.trigger
       result.workflows++
 

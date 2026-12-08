@@ -27,7 +27,6 @@ import type {
   CrmCommunicationBlockCheckDTO,
   CrmCommunicationBlockDTO,
   CrmCommunicationBlockImportPreviewDTO,
-  CrmCommunicationBlockImportResultDTO,
   CrmCommunicationBlockListDTO,
 } from '@/types/crm-communication-block'
 import { assertModuleMember, assertModulePrivileged } from './authz'
