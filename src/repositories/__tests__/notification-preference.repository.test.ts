@@ -110,3 +110,85 @@ describe('NotificationPreferenceRepository', () => {
     )
   })
 })
+
+describe('NotificationPreferenceRepository.listWhatsappChoices()', () => {
+  it('should return an empty map without querying when there are no users', async () => {
+    const workspace = await seedWorkspace()
+
+    const result = expectOk(
+      await NotificationPreferenceRepository.listWhatsappChoices(
+        workspace.id,
+        'CRM_TASK_DUE',
+        [],
+      ),
+    )
+
+    expect(result.size).toBe(0)
+  })
+
+  it('should map each user to the explicit WhatsApp choice, null meaning the default', async () => {
+    const [workspace, other, alice, bob, carol] = await Promise.all([
+      seedWorkspace(),
+      seedWorkspace(),
+      seedUser(),
+      seedUser(),
+      seedUser(),
+    ])
+    await prisma.notificationPreference.createMany({
+      data: [
+        {
+          userId: alice.id,
+          workspaceId: workspace.id,
+          kind: 'CRM_TASK_DUE',
+          whatsapp: true,
+        },
+        {
+          userId: bob.id,
+          workspaceId: workspace.id,
+          kind: 'CRM_TASK_DUE',
+          whatsapp: null,
+        },
+        {
+          userId: alice.id,
+          workspaceId: workspace.id,
+          kind: 'MEMBER_JOINED',
+          whatsapp: false,
+        },
+        {
+          userId: carol.id,
+          workspaceId: other.id,
+          kind: 'CRM_TASK_DUE',
+          whatsapp: true,
+        },
+      ],
+    })
+
+    const result = expectOk(
+      await NotificationPreferenceRepository.listWhatsappChoices(
+        workspace.id,
+        'CRM_TASK_DUE',
+        [alice.id, bob.id, carol.id],
+      ),
+    )
+
+    expect(result.get(alice.id)).toBe(true)
+    expect(result.get(bob.id)).toBeNull()
+    expect(result.has(carol.id)).toBe(false)
+    expect(result.size).toBe(2)
+  })
+
+  it('should return DATABASE_ERROR when the database fails', async () => {
+    vi.spyOn(prisma.notificationPreference, 'findMany').mockRejectedValueOnce(
+      new Error('db down'),
+    )
+
+    expectErr(
+      await NotificationPreferenceRepository.listWhatsappChoices(
+        'w',
+        'CRM_TASK_DUE',
+        ['u'],
+      ),
+      'DATABASE_ERROR',
+    )
+  })
+})

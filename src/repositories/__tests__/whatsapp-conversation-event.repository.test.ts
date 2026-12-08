@@ -123,3 +123,59 @@ describe('WhatsAppConversationEventRepository', () => {
     })
   })
 })
+
+describe('WhatsAppConversationEventRepository.latestCloseSource()', () => {
+  it('should return the source of the most recent close', async () => {
+    const { workspace, conversation } = await seedConversation()
+    await prisma.whatsAppConversationEvent.create({
+      data: {
+        workspaceId: workspace.id,
+        conversationId: conversation.id,
+        kind: 'CLOSED',
+        source: 'AGENT',
+        createdAt: new Date('2026-10-01T10:00:00.000Z'),
+      },
+    })
+    await prisma.whatsAppConversationEvent.create({
+      data: {
+        workspaceId: workspace.id,
+        conversationId: conversation.id,
+        kind: 'CLOSED',
+        source: 'INACTIVITY',
+        createdAt: new Date('2026-10-02T10:00:00.000Z'),
+      },
+    })
+
+    const source = expectOk(
+      await WhatsAppConversationEventRepository.latestCloseSource(
+        conversation.id,
+      ),
+    )
+
+    expect(source).toBe('INACTIVITY')
+  })
+
+  it('should return null when the conversation was never closed', async () => {
+    const { conversation } = await seedConversation()
+
+    const source = expectOk(
+      await WhatsAppConversationEventRepository.latestCloseSource(
+        conversation.id,
+      ),
+    )
+
+    expect(source).toBeNull()
+  })
+
+  it('should return DATABASE_ERROR when the database fails', async () => {
+    vi.spyOn(
+      prisma.whatsAppConversationEvent,
+      'findFirst',
+    ).mockRejectedValueOnce(new Error('db down'))
+
+    expectErr(
+      await WhatsAppConversationEventRepository.latestCloseSource('c'),
+      'DATABASE_ERROR',
+    )
+  })
+})

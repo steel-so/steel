@@ -85,3 +85,96 @@ describe('NotificationDeliverySettingRepository', () => {
     )
   })
 })
+
+describe('NotificationDeliverySettingRepository.listWhatsappTargets()', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('should return an empty list without querying when there are no users', async () => {
+    const workspace = await seedWorkspace()
+
+    expect(
+      expectOk(
+        await NotificationDeliverySettingRepository.listWhatsappTargets(
+          workspace.id,
+          [],
+        ),
+      ),
+    ).toEqual([])
+  })
+
+  it('should return only users with WhatsApp enabled, verified and a number', async () => {
+    const [workspace, other, ready, unverified, disabled, noNumber, foreign] =
+      await Promise.all([
+        seedWorkspace(),
+        seedWorkspace(),
+        seedUser(),
+        seedUser(),
+        seedUser(),
+        seedUser(),
+        seedUser(),
+      ])
+    const verifiedAt = new Date()
+    await prisma.notificationDeliverySetting.createMany({
+      data: [
+        {
+          userId: ready.id,
+          workspaceId: workspace.id,
+          whatsappEnabled: true,
+          whatsappNumber: '5511999990001',
+          whatsappVerifiedAt: verifiedAt,
+        },
+        {
+          userId: unverified.id,
+          workspaceId: workspace.id,
+          whatsappEnabled: true,
+          whatsappNumber: '5511999990002',
+        },
+        {
+          userId: disabled.id,
+          workspaceId: workspace.id,
+          whatsappEnabled: false,
+          whatsappNumber: '5511999990003',
+          whatsappVerifiedAt: verifiedAt,
+        },
+        {
+          userId: noNumber.id,
+          workspaceId: workspace.id,
+          whatsappEnabled: true,
+          whatsappVerifiedAt: verifiedAt,
+        },
+        {
+          userId: foreign.id,
+          workspaceId: other.id,
+          whatsappEnabled: true,
+          whatsappNumber: '5511999990004',
+          whatsappVerifiedAt: verifiedAt,
+        },
+      ],
+    })
+
+    const targets = expectOk(
+      await NotificationDeliverySettingRepository.listWhatsappTargets(
+        workspace.id,
+        [ready.id, unverified.id, disabled.id, noNumber.id, foreign.id],
+      ),
+    )
+
+    expect(targets).toEqual([{ userId: ready.id, number: '5511999990001' }])
+  })
+
+  it('should return DATABASE_ERROR when the database fails', async () => {
+    vi.spyOn(
+      prisma.notificationDeliverySetting,
+      'findMany',
+    ).mockRejectedValueOnce(new Error('db down'))
+
+    expectErr(
+      await NotificationDeliverySettingRepository.listWhatsappTargets('w', [
+        'u',
+      ]),
+      'DATABASE_ERROR',
+    )
+  })
+})
