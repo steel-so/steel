@@ -18,6 +18,9 @@ vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
 }))
 vi.mock('@/src/services/crm-notifications')
+vi.mock('@/src/services/crm-lead-customer-hook', () => ({
+  ensureCustomerForWonLead: vi.fn(),
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-lead-scoring-rule.repository')
@@ -55,6 +58,7 @@ import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { notifyCrmLeadCreated } from '@/src/services/crm-notifications'
 import { CrmLeadService } from '../crm-lead.service'
+import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { dispatchCrmWorkflowRecordEvent } from '../crm-workflow-dispatcher'
 import { DocumentCrmService } from '../document-crm.service'
 
@@ -881,6 +885,11 @@ describe('CrmLeadService', () => {
           leadEvents: ['stage-changed', 'won'],
         }),
       )
+      expect(ensureCustomerForWonLead).toHaveBeenCalledWith({
+        workspaceId: 'ws1',
+        leadId: 'l1',
+        actorId: 'u1',
+      })
     })
 
     it('should reject closing won without a proposal presentation', async () => {
@@ -937,10 +946,79 @@ describe('CrmLeadService', () => {
 
       const dto = expectOk(
         await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
-          lostReason: 'Sem resposta',
+          lossReason: 'NO_RESPONSE',
         }),
       )
       expect(dto.closeResult).toBe('LOST')
+    })
+
+    it('should store the structured loss reason and its legacy label', async () => {
+      mockMember()
+      mockedLeadRepo.findById.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'NEGOTIATION' })),
+      )
+      mockedLeadRepo.update.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' })),
+      )
+
+      expectOk(
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PROJECT_POSTPONED',
+          lossDetail: ' volta em março ',
+          lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+        }),
+      )
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({
+          stage: 'LOST',
+          closeResult: 'LOST',
+          lossReason: 'PROJECT_POSTPONED',
+          lossDetail: 'volta em março',
+          lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+          lostReason: 'Projeto adiado',
+        }),
+        expect.objectContaining({ source: 'close-lost' }),
+      )
+    })
+
+    it('should drop the resume date of a reason that is not a postponement', async () => {
+      mockMember()
+      mockedLeadRepo.findById.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
+      )
+      mockedLeadRepo.update.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' })),
+      )
+
+      expectOk(
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PRICE',
+          lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+        }),
+      )
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({ lossReason: 'PRICE', lossResumeAt: null }),
+        expect.anything(),
+      )
+    })
+
+    it('should not create a customer when the lead is lost', async () => {
+      mockMember()
+      mockedLeadRepo.findById.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
+      )
+      mockedLeadRepo.update.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' })),
+      )
+
+      expectOk(
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PRICE',
+        }),
+      )
+      expect(ensureCustomerForWonLead).not.toHaveBeenCalled()
     })
 
     it('should fire stage-changed and lost lead workflow events', async () => {
@@ -954,7 +1032,7 @@ describe('CrmLeadService', () => {
 
       expectOk(
         await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
-          lostReason: 'Preço',
+          lossReason: 'PRICE',
         }),
       )
       expect(mockedDispatch).toHaveBeenCalledWith(
@@ -974,7 +1052,7 @@ describe('CrmLeadService', () => {
 
       expectErr(
         await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
-          lostReason: 'Sem resposta',
+          lossReason: 'NO_RESPONSE',
         }),
         'CRM_LEAD_ALREADY_CLOSED',
       )

@@ -656,6 +656,13 @@ export const CrmOpportunityService = {
         'SALE_LOST',
         'opportunity_stage',
         opportunityId,
+        result.value.lossReason
+          ? {
+              lossReason: result.value.lossReason,
+              lossDetail: result.value.lossDetail,
+              lossResumeAt: result.value.lossResumeAt,
+            }
+          : undefined,
       )
     }
 

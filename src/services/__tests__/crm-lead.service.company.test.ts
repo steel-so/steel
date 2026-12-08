@@ -10,6 +10,9 @@ vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
 }))
 vi.mock('@/src/services/crm-notifications')
+vi.mock('@/src/services/crm-lead-customer-hook', () => ({
+  ensureCustomerForWonLead: vi.fn(),
+}))
 vi.mock('@/src/services/crm-workflow-dispatcher')
 vi.mock('@/src/services/crm-company.service', () => ({
   CrmCompanyService: { create: vi.fn() },

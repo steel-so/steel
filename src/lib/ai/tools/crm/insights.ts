@@ -439,6 +439,9 @@ export const crmGetRecordTool: SteelAiTool<z.output<typeof GetRecordArgs>> = {
             closedAt: lead.value.closedAt,
             lostNote: lead.value.lostNote,
             retryAt: lead.value.retryAt,
+            lossReason: lead.value.lossReason,
+            lossDetail: lead.value.lossDetail,
+            lossResumeAt: lead.value.lossResumeAt,
           },
           convertedPerson:
             person?.ok === true ? compactPerson(person.value, base) : null,

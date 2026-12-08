@@ -55,6 +55,7 @@ curl "$STEEL_URL/api/v1/crm/leads?stage=QUALIFIED&limit=50" \
         "closedAt": null,
         "closedAmount": null,
         "lostReason": null,
+        "lossReason": null,
         "createdById": "cm2usr0001",
         "position": 3,
         "createdAt": "2026-10-15T14:00:00.000Z",
@@ -68,7 +69,10 @@ curl "$STEEL_URL/api/v1/crm/leads?stage=QUALIFIED&limit=50" \
 
 Um lead fechado traz `closeResult` (`WON` ou `LOST`), `closedAt`,
 `closedAmount` e `billingType` (`ONE_TIME`, `MONTHLY` ou `YEARLY`); perdido,
-também `lostReason` e `lostNote`.
+também `lossReason` (`PRICE`, `COMPETITOR_HIRED`, `NO_BUDGET`, `NO_INTEREST`,
+`NO_RESPONSE`, `PRODUCT_MISMATCH`, `PROJECT_CANCELED` ou `PROJECT_POSTPONED`),
+`lossDetail` e, só em `PROJECT_POSTPONED`, `lossResumeAt`. `lostReason` é o
+texto livre dos leads perdidos antes do motivo estruturado.
 
 No CLI, `--stage` aceita `recebido`, `qualificado`, `em-atendimento`,
 `demo-agendada`, `demo-realizada`, `proposta-enviada`, `negociacao`,

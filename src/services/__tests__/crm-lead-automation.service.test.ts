@@ -22,12 +22,18 @@ vi.mock('../crm-lead.service', () => ({
 }))
 vi.mock('../crm-lead-stage.service', () => ({
   announceLeadClosed: vi.fn(),
-  closingFieldsFor: vi.fn((stage: string, reason?: string) =>
-    stage === 'WON'
-      ? { closeResult: 'WON', closedAt: new Date('2026-12-08') }
-      : { closeResult: 'LOST', lostReason: reason },
-  ),
+  closingFieldsFor: vi.fn(() => ({
+    closeResult: 'WON',
+    closedAt: new Date('2026-12-08'),
+  })),
+  lostFieldsFor: vi.fn((loss: { lossReason: string }) => ({
+    closeResult: 'LOST',
+    lossReason: loss.lossReason,
+  })),
   revertStageEvent: vi.fn(),
+}))
+vi.mock('../crm-lead-customer-hook', () => ({
+  ensureCustomerForWonLead: vi.fn(),
 }))
 vi.mock('../crm-notifications', () => ({
   notifyCrmLeadStageAutomated: vi.fn(),
@@ -45,6 +51,7 @@ import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-e
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { assertModuleEnabled, assertModuleMember } from '../authz'
 import { resolvePersonForLead } from '../crm-lead.service'
+import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { revertStageEvent } from '../crm-lead-stage.service'
 import { CrmLeadAutomationService } from '../crm-lead-automation.service'
 import { notifyCrmLeadStageAutomated } from '../crm-notifications'
@@ -423,6 +430,38 @@ describe('CrmLeadAutomationService.trigger()', () => {
       )
     })
 
+    it('should register the customer of a won sale, with its opportunity', async () => {
+      givenLead({ stage: 'NEGOTIATION' })
+      mockedResolvePerson.mockResolvedValue(
+        ok({ person: { id: 'person1' }, created: false } as never),
+      )
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_CONFIRMED',
+          opportunityId: 'opp1',
+        }),
+      )
+      expect(ensureCustomerForWonLead).toHaveBeenCalledWith({
+        workspaceId: 'ws1',
+        leadId: 'l1',
+        opportunityId: 'opp1',
+        actorId: null,
+      })
+    })
+
+    it('should not register a customer when the sale is lost', async () => {
+      givenLead({ stage: 'IN_SERVICE' })
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_LOST',
+          lossReason: 'PRICE',
+        }),
+      )
+      expect(ensureCustomerForWonLead).not.toHaveBeenCalled()
+    })
+
     it('should not snapshot a person that already existed', async () => {
       givenLead({ stage: 'NEGOTIATION' })
       mockedResolvePerson.mockResolvedValue(
@@ -441,12 +480,13 @@ describe('CrmLeadAutomationService.trigger()', () => {
       )
     })
 
-    it('should lose the sale with the standard reason', async () => {
+    it('should lose the sale with the reason the trigger carries', async () => {
       givenLead({ stage: 'IN_SERVICE' })
       expectOk(
         await CrmLeadAutomationService.trigger({
           ...base,
           event: 'SALE_LOST',
+          lossReason: 'NO_INTEREST',
         }),
       )
       expect(leadRepo.moveStage).toHaveBeenCalledWith(
@@ -454,10 +494,41 @@ describe('CrmLeadAutomationService.trigger()', () => {
         expect.objectContaining({
           stage: 'LOST',
           closeResult: 'LOST',
-          lostReason: 'Recusa/encerramento',
+          lossReason: 'NO_INTEREST',
         }),
         expect.anything(),
       )
+    })
+
+    it('should default to no response only for a lack-of-response source', async () => {
+      givenLead({ stage: 'IN_SERVICE' })
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          source: 'no_response',
+          event: 'SALE_LOST',
+        }),
+      )
+      expect(leadRepo.moveStage).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({ stage: 'LOST', lossReason: 'NO_RESPONSE' }),
+        expect.anything(),
+      )
+    })
+
+    it('should skip a SALE_LOST that carries no reason', async () => {
+      givenLead({ stage: 'IN_SERVICE' })
+      const result = expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_LOST',
+        }),
+      )
+      expect(result).toEqual({
+        applied: false,
+        reason: 'loss-reason-required',
+      })
+      expect(leadRepo.moveStage).not.toHaveBeenCalled()
     })
 
     it('should propagate a failure resolving the person', async () => {

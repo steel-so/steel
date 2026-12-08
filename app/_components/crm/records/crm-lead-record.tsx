@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import { useCrmCustomerOfLead } from '@/src/hooks/use-crm-customer-records'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
+import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import { crmOpportunityLossReasonLabel } from '@/src/lib/crm-opportunity-loss-reason'
 import {
   formatBrl,
@@ -198,6 +199,21 @@ export function CrmLeadRecord({
               { label: 'Canal', value: lead.channel },
               { label: 'Formulário', value: data?.origin.formName },
               { label: 'Anúncio', value: data?.origin.adHeadline },
+              ...(lead.closeResult === 'LOST'
+                ? [
+                    {
+                      label: 'Motivo da perda',
+                      value: crmLeadLossLabel(lead),
+                    },
+                    { label: 'Detalhes da perda', value: lead.lossDetail },
+                    {
+                      label: 'Retomada prevista',
+                      value: lead.lossResumeAt
+                        ? formatRecordDate(lead.lossResumeAt)
+                        : null,
+                    },
+                  ]
+                : []),
             ]}
           />
         }

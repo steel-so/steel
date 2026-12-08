@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import {
   CrmFormFieldSchema,
   CrmFormPhaseSchema,
@@ -131,6 +132,12 @@ export const CrmLeadDTO = dto(
     lostReason: z.string().nullable(),
     lostNote: z.string().nullable(),
     retryAt: nullableDateTime(),
+    lossReason: z.enum(CRM_OPPORTUNITY_LOSS_REASONS).nullable().meta({
+      description:
+        'Motivo estruturado da perda, um dos oito das oportunidades (`null` em leads abertos, ganhos ou perdidos antes do motivo estruturado).',
+    }),
+    lossDetail: z.string().nullable(),
+    lossResumeAt: nullableDateTime(),
     createdById: z.string(),
     updatedById: z.string().nullable(),
     position: z.number(),

@@ -16,6 +16,9 @@ vi.mock('../crm-lead.service', () => ({
   resolvePersonForLead: vi.fn(),
 }))
 vi.mock('../crm-notifications', () => ({ notifyCrmDealClosed: vi.fn() }))
+vi.mock('../crm-lead-customer-hook', () => ({
+  ensureCustomerForWonLead: vi.fn(),
+}))
 vi.mock('../webhook-emitter', () => ({ emitWebhookEvent: vi.fn() }))
 
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
@@ -26,7 +29,9 @@ import {
   announceLeadClosed,
   CrmLeadStageService,
   closingFieldsFor,
+  lostFieldsFor,
 } from '../crm-lead-stage.service'
+import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { notifyCrmDealClosed } from '../crm-notifications'
 import { emitWebhookEvent } from '../webhook-emitter'
 
@@ -72,12 +77,26 @@ describe('closingFieldsFor()', () => {
     })
   })
 
-  it('should stamp LOST with the given or the default reason', () => {
-    expect(closingFieldsFor('LOST', 'Preço')).toMatchObject({
+  it('should stamp LOST with the structured reason and its label', () => {
+    expect(
+      lostFieldsFor({ lossReason: 'PRICE', lossDetail: '  caro  ' }),
+    ).toMatchObject({
       closeResult: 'LOST',
+      lossReason: 'PRICE',
+      lossDetail: 'caro',
+      lossResumeAt: null,
       lostReason: 'Preço',
     })
-    expect(closingFieldsFor('LOST').lostReason).toBeTruthy()
+  })
+
+  it('should keep the resume date only for a postponed project', () => {
+    const resume = new Date('2027-03-01T00:00:00Z')
+    expect(
+      lostFieldsFor({ lossReason: 'PROJECT_POSTPONED', lossResumeAt: resume }),
+    ).toMatchObject({ lossResumeAt: resume })
+    expect(
+      lostFieldsFor({ lossReason: 'PRICE', lossResumeAt: resume }),
+    ).toMatchObject({ lossResumeAt: null })
   })
 
   it('should clear every closing field for an open stage', () => {
@@ -90,6 +109,9 @@ describe('closingFieldsFor()', () => {
       lostReason: null,
       lostNote: null,
       retryAt: null,
+      lossReason: null,
+      lossDetail: null,
+      lossResumeAt: null,
     })
   })
 })
@@ -195,13 +217,28 @@ describe('CrmLeadStageService.move()', () => {
       expect.objectContaining({ snapshot: { createdPersonId: 'p1' } }),
     )
     expect(notifyCrmDealClosed).toHaveBeenCalled()
+    expect(ensureCustomerForWonLead).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      leadId: 'l1',
+      actorId: 'u1',
+    })
   })
 
-  it('should record the reason when moved to LOST', async () => {
+  it('should not touch customers when moved to another stage', async () => {
+    expectOk(
+      await CrmLeadStageService.move('u1', 'ws1', 'l1', {
+        stage: 'NEGOTIATION',
+      }),
+    )
+    expect(ensureCustomerForWonLead).not.toHaveBeenCalled()
+  })
+
+  it('should record the loss reason when moved to LOST', async () => {
     expectOk(
       await CrmLeadStageService.move('u1', 'ws1', 'l1', {
         stage: 'LOST',
-        reason: 'Preço',
+        lossReason: 'PRICE',
+        lossDetail: 'Achou caro',
       }),
     )
     expect(leadRepo.moveStage).toHaveBeenCalledWith(
@@ -209,10 +246,21 @@ describe('CrmLeadStageService.move()', () => {
       expect.objectContaining({
         stage: 'LOST',
         closeResult: 'LOST',
+        lossReason: 'PRICE',
+        lossDetail: 'Achou caro',
         lostReason: 'Preço',
       }),
       expect.anything(),
     )
+    expect(ensureCustomerForWonLead).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a move to LOST without a loss reason', async () => {
+    expectErr(
+      await CrmLeadStageService.move('u1', 'ws1', 'l1', { stage: 'LOST' }),
+      'VALIDATION_ERROR',
+    )
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
   })
 
   it('should propagate a failure resolving the person', async () => {

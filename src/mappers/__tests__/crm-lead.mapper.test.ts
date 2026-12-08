@@ -28,6 +28,27 @@ describe('toCrmLeadDTO()', () => {
     expect(dto.id).toBe('l-1')
     expect(dto.score).toBe(25)
   })
+
+  it('should map the structured loss reason and keep the legacy text', () => {
+    const dto = toCrmLeadDTO(
+      createFakeCrmLead({
+        lostReason: 'Texto antigo',
+        lossReason: 'PROJECT_POSTPONED',
+        lossDetail: 'Volta em março',
+        lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+      }),
+    )
+    expect(dto.lossReason).toBe('PROJECT_POSTPONED')
+    expect(dto.lossDetail).toBe('Volta em março')
+    expect(dto.lossResumeAt).toBe('2027-03-01T00:00:00.000Z')
+    expect(dto.lostReason).toBe('Texto antigo')
+  })
+
+  it('should leave the loss fields empty on an open lead', () => {
+    const dto = toCrmLeadDTO(createFakeCrmLead())
+    expect(dto.lossReason).toBeNull()
+    expect(dto.lossResumeAt).toBeNull()
+  })
 })
 
 describe('toCrmLeadScoringRuleDTO()', () => {

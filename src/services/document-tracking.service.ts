@@ -16,7 +16,6 @@ import {
   type DocumentTrackInput,
 } from '@/src/schemas/document.schema'
 import { assertModuleEnabled } from './authz'
-import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { resolveDocumentToken } from './document-track-token'
 import { emitNotification } from './notification-emitter'
 import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
@@ -271,12 +270,6 @@ async function dispatchFirstProposalView(
     'agent:first-view',
   )
   if (!claimed) return
-  void CrmLeadFunnelTrigger.fire(
-    { workspaceId: document.workspaceId, documentId: document.id },
-    'PROPOSAL_AWAITING_APPROVAL',
-    'proposal_status',
-    document.id,
-  )
   await dispatchSteelAgentEvent(document.workspaceId, 'crm.proposal.viewed', {
     proposalId: document.id,
     documentId: document.id,

@@ -11,9 +11,14 @@ import type {
   CrmLeadReopening,
   CrmLeadStage,
   CrmLeadTemperature,
+  CrmOpportunityLossReason,
   Prisma,
 } from '@prisma/client'
 import { crmLeadReopenNotAllowed, notFound } from '@/src/errors'
+import {
+  CRM_LEAD_LOSS_CLEARED,
+  crmLeadLossLabel,
+} from '@/src/lib/crm-lead-loss'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { LEAD_SNAPSHOT_FIELDS } from './crm-lead-stage-event.repository'
@@ -273,9 +278,12 @@ export const CrmLeadRepository = {
       contractSignedAt?: Date
       billingType?: 'ONE_TIME' | 'MONTHLY' | 'YEARLY'
       closedAmount?: number
-      lostReason?: string
-      lostNote?: string
-      retryAt?: Date
+      lostReason?: string | null
+      lostNote?: string | null
+      retryAt?: Date | null
+      lossReason?: CrmOpportunityLossReason | null
+      lossDetail?: string | null
+      lossResumeAt?: Date | null
       updatedById?: string
     },
     /** When given, the stage change and its history row commit together. */
@@ -587,10 +595,10 @@ export const CrmLeadRepository = {
             workspaceId: data.workspaceId,
             toStage: data.toStage,
             reason: data.reason,
-            previousLostReason: current.lostReason,
-            previousLostNote: current.lostNote,
+            previousLostReason: crmLeadLossLabel(current),
+            previousLostNote: current.lossDetail ?? current.lostNote,
             previousClosedAt: current.closedAt,
-            previousRetryAt: current.retryAt,
+            previousRetryAt: current.lossResumeAt ?? current.retryAt,
             reopenedById: data.reopenedById,
           },
         })
@@ -601,9 +609,7 @@ export const CrmLeadRepository = {
             stage: data.toStage,
             closeResult: null,
             closedAt: null,
-            lostReason: null,
-            lostNote: null,
-            retryAt: null,
+            ...CRM_LEAD_LOSS_CLEARED,
             updatedById: data.reopenedById,
           },
         })

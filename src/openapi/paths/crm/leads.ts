@@ -76,7 +76,7 @@ function requirements(message: string, when: string): ErrorSpec {
 }
 
 const FUNNEL = [
-  'Funil: `RECEIVED` → `QUALIFIED` → `IN_SERVICE` → `DEMO_SCHEDULED` → `DEMO_DONE` → `PROPOSAL_SENT` → `NEGOTIATION` → `AWAITING_APPROVAL` → `WON` ou `LOST`. As ações da etapa (tentativa de contato, qualificação, reunião, proposta, fechamento) avançam o lead e nunca o fazem recuar; `PATCH .../stage` move para qualquer etapa. Toda mudança, manual ou automática, vira um registro em `stage-events`.',
+  'Funil: `RECEIVED` → `QUALIFIED` → `IN_SERVICE` → `DEMO_SCHEDULED` → `DEMO_DONE` → `PROPOSAL_SENT` → `NEGOTIATION` → `AWAITING_APPROVAL` → `WON` ou `LOST`. As ações da etapa (tentativa de contato, qualificação, reunião agendada ou realizada, proposta, fechamento) avançam o lead e nunca o fazem recuar; `PATCH .../stage` move para qualquer etapa. Toda mudança, manual ou automática, vira um registro em `stage-events`.',
 ].join('')
 
 const RULE_SEMANTICS =
@@ -529,7 +529,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Fechar lead como perdido',
     description: describe(
-      'Aceito em qualquer etapa aberta (em `PROPOSAL_SENT`, só depois de registrar a apresentação). Move para `LOST` com `closeResult: LOST`, motivo e, opcionalmente, a data para tentar de novo (`retryAt`).',
+      'Aceito em qualquer etapa aberta (em `PROPOSAL_SENT`, só depois de registrar a apresentação). Move para `LOST` com `closeResult: LOST` e o motivo da perda, obrigatório: um dos oito das oportunidades (`PRICE`, `COMPETITOR_HIRED`, `NO_BUDGET`, `NO_INTEREST`, `NO_RESPONSE`, `PRODUCT_MISMATCH`, `PROJECT_CANCELED`, `PROJECT_POSTPONED`) em `lossReason`, mais `lossDetail` e, só para `PROJECT_POSTPONED`, `lossResumeAt`.',
       crmAccess('leads', 'EDIT'),
     ),
     consent: true,
@@ -597,7 +597,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Mover lead de etapa',
     description: describe(
-      'Movimento manual para qualquer etapa, sem os gates das ações da etapa. Em `WON` converte o lead em pessoa (como `close-won`); em `LOST` grava `reason` como motivo da perda; numa etapa aberta limpa os campos de fechamento. Grava um registro `MANUAL` em `stage-events`, de onde o movimento pode ser desfeito.',
+      'Movimento manual para qualquer etapa, sem os gates das ações da etapa. Em `WON` converte o lead em pessoa e registra o cliente (como `close-won`); em `LOST` exige `lossReason` (um dos oito motivos de perda), com `lossDetail` e `lossResumeAt` opcionais; numa etapa aberta limpa os campos de fechamento. Grava um registro `MANUAL` em `stage-events`, de onde o movimento pode ser desfeito.',
       crmAccess('leads', 'EDIT'),
     ),
     consent: true,

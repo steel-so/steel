@@ -420,11 +420,15 @@ describe('crm_close_lead_won', () => {
 })
 
 describe('crm_close_lead_lost', () => {
-  const args = { leadId: 'lead_1', lostReason: 'Preço', retryAt: '2027-01-10' }
+  const args = {
+    leadId: 'lead_1',
+    lossReason: 'PROJECT_POSTPONED',
+    lossResumeAt: '2027-01-10',
+  }
 
-  it('requires a reason', () => {
+  it('requires one of the eight loss reasons', () => {
     expectErr(
-      crmCloseLeadLostTool.parse({ leadId: 'lead_1', lostReason: ' ' }),
+      crmCloseLeadLostTool.parse({ leadId: 'lead_1', lossReason: 'Preço' }),
       'VALIDATION_ERROR',
     )
   })
@@ -432,11 +436,11 @@ describe('crm_close_lead_lost', () => {
   it('previews and refuses a closed lead', async () => {
     svc.getById.mockResolvedValue(ok(lead({ stage: 'IN_SERVICE' })))
     const preview = expectOk(await previewOf(crmCloseLeadLostTool, args))
-    expect(preview.summary).toBe('Motivo: Preço')
+    expect(preview.summary).toBe('Motivo: Projeto adiado')
     expect(preview.fields).toEqual(
       expect.arrayContaining([
         { label: 'Etapa', before: 'Em atendimento', after: 'Venda perdida' },
-        { label: 'Tentar de novo em', after: '10/01/2027' },
+        { label: 'Retomar em', after: '10/01/2027' },
       ]),
     )
     svc.getById.mockResolvedValue(ok(lead({ stage: 'LOST' })))
@@ -454,8 +458,8 @@ describe('crm_close_lead_lost', () => {
     )
     const out = expectOk(await run(crmCloseLeadLostTool, args))
     expect(svc.closeLost).toHaveBeenCalledWith(ME, WS, 'lead_1', {
-      lostReason: 'Preço',
-      retryAt: new Date('2027-01-10'),
+      lossReason: 'PROJECT_POSTPONED',
+      lossResumeAt: new Date('2027-01-10'),
     })
     expect(out.summary).toContain('perdido')
     svc.closeLost.mockResolvedValue(err(dbErr))

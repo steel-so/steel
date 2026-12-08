@@ -19,6 +19,9 @@ vi.mock('@/src/services/crm-lead-contact-sync', () => ({
 }))
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/lib/axiom/audit')
+vi.mock('@/src/services/crm-lead-customer-hook', () => ({
+  ensureCustomerForWonLead: vi.fn(),
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-lead-scoring-rule.repository')
@@ -212,7 +215,8 @@ describe('CrmLeadService — authorization gates', () => {
     ['closeWon', () => CrmLeadService.closeWon('u1', 'ws1', 'l1', wonDto)],
     [
       'closeLost',
-      () => CrmLeadService.closeLost('u1', 'ws1', 'l1', { lostReason: 'x' }),
+      () =>
+        CrmLeadService.closeLost('u1', 'ws1', 'l1', { lossReason: 'PRICE' }),
     ],
     ['reopen', () => CrmLeadService.reopen('u1', 'ws1', 'l1', { reason: 'x' })],
     ['listReopenings', () => CrmLeadService.listReopenings('u1', 'ws1', 'l1')],
@@ -1482,12 +1486,12 @@ describe('CrmLeadService — pipeline stage gating', () => {
         ok(createFakeLostCrmLead({ id: 'l1' })),
       )
 
-      const retryAt = new Date('2030-01-01T00:00:00Z')
+      const lossResumeAt = new Date('2030-01-01T00:00:00Z')
       const dto = expectOk(
         await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
-          lostReason: 'Preço',
-          lostNote: 'Caro',
-          retryAt,
+          lossReason: 'PROJECT_POSTPONED',
+          lossDetail: 'Caro agora',
+          lossResumeAt,
         }),
       )
       expect(dto.closeResult).toBe('LOST')
@@ -1496,14 +1500,17 @@ describe('CrmLeadService — pipeline stage gating', () => {
         expect.objectContaining({
           stage: 'LOST',
           closeResult: 'LOST',
-          lostReason: 'Preço',
-          lostNote: 'Caro',
-          retryAt,
+          lossReason: 'PROJECT_POSTPONED',
+          lossDetail: 'Caro agora',
+          lossResumeAt,
+          lostReason: 'Projeto adiado',
         }),
         expect.objectContaining({ mode: 'MANUAL', source: 'close-lost' }),
       )
       expect(mockedAudit).toHaveBeenCalledWith(
-        expect.objectContaining({ meta: { closed: 'LOST', reason: 'Preço' } }),
+        expect.objectContaining({
+          meta: { closed: 'LOST', reason: 'PROJECT_POSTPONED' },
+        }),
       )
     })
 
@@ -1514,7 +1521,9 @@ describe('CrmLeadService — pipeline stage gating', () => {
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(ok([]))
       expectErr(
-        await CrmLeadService.closeLost('u1', 'ws1', 'l1', { lostReason: 'x' }),
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PRICE',
+        }),
         'CRM_LEAD_STAGE_REQUIREMENTS_NOT_MET',
       )
       expect(mockedLeadRepo.update).not.toHaveBeenCalled()
@@ -1527,7 +1536,9 @@ describe('CrmLeadService — pipeline stage gating', () => {
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(dbErr())
       expectErr(
-        await CrmLeadService.closeLost('u1', 'ws1', 'l1', { lostReason: 'x' }),
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PRICE',
+        }),
         'DATABASE_ERROR',
       )
     })
@@ -1539,7 +1550,9 @@ describe('CrmLeadService — pipeline stage gating', () => {
       )
       mockedLeadRepo.update.mockResolvedValue(dbErr())
       expectErr(
-        await CrmLeadService.closeLost('u1', 'ws1', 'l1', { lostReason: 'x' }),
+        await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
+          lossReason: 'PRICE',
+        }),
         'DATABASE_ERROR',
       )
       expect(mockedDispatch).not.toHaveBeenCalled()
@@ -1874,7 +1887,7 @@ describe('CrmLeadService notifications', () => {
 
     expectOk(
       await CrmLeadService.closeLost('u1', 'ws1', 'l1', {
-        lostReason: 'Preço',
+        lossReason: 'PRICE',
       }),
     )
 

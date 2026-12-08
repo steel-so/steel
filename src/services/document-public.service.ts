@@ -316,10 +316,17 @@ function afterAnswer(
   })
   void emailOwner(context, input)
   void CrmLeadFunnelTrigger.fire(
-    { workspaceId: context.workspaceId, documentId: context.id },
+    {
+      workspaceId: context.workspaceId,
+      documentId: context.id,
+      opportunityId: context.opportunityId,
+    },
     input.action === 'ACCEPT' ? 'SALE_CONFIRMED' : 'SALE_LOST',
     'proposal_status',
     context.id,
+    input.action === 'DECLINE'
+      ? { lossReason: 'NO_INTEREST', lossDetail: input.reason?.slice(0, 1000) }
+      : undefined,
   )
   void dispatchSteelAgentEvent(
     context.workspaceId,

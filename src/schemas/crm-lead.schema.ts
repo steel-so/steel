@@ -1,5 +1,6 @@
 import z from 'zod'
 import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { LEAD_ORIGINS, normalizeLeadOrigin } from '@/src/lib/crm-lead-origin'
 import { LEAD_SIGNAL_KINDS } from '@/src/lib/crm-lead-signals'
 import { PhoneField } from '@/src/schemas/phone.schema'
@@ -224,11 +225,20 @@ export const CloseCrmLeadWonSchema = z.object({
 
 export type CloseCrmLeadWonDTO = z.infer<typeof CloseCrmLeadWonSchema>
 
-export const CloseCrmLeadLostSchema = z.object({
-  lostReason: z.string().min(1, 'Informe o motivo da perda').max(200),
-  lostNote: z.string().max(2000).optional(),
-  retryAt: z.coerce.date().optional(),
-})
+/** The structured loss reason, shared by the close-lost and stage-move bodies. */
+export const CrmLeadLossFields = {
+  lossReason: z.enum(CRM_OPPORTUNITY_LOSS_REASONS, {
+    error: 'Informe o motivo da perda',
+  }),
+  lossDetail: z
+    .string()
+    .trim()
+    .max(1000, 'Os detalhes podem ter no máximo 1000 caracteres')
+    .optional(),
+  lossResumeAt: z.coerce.date().optional(),
+}
+
+export const CloseCrmLeadLostSchema = z.object(CrmLeadLossFields)
 
 export type CloseCrmLeadLostDTO = z.infer<typeof CloseCrmLeadLostSchema>
 
@@ -246,15 +256,19 @@ export const ReopenCrmLeadSchema = z.object({
 export type ReopenCrmLeadDTO = z.infer<typeof ReopenCrmLeadSchema>
 
 // Movimento manual: vai para qualquer etapa, sem os gates dos registros. O
-// motivo só é usado ao marcar a venda como perdida.
-export const MoveCrmLeadStageSchema = z.object({
-  stage: CrmLeadStageEnum,
-  reason: z
-    .string()
-    .trim()
-    .max(1000, 'O motivo pode ter no máximo 1000 caracteres')
-    .optional(),
-})
+// motivo da perda é obrigatório ao marcar a venda como perdida e ignorado nas
+// demais etapas.
+export const MoveCrmLeadStageSchema = z
+  .object({
+    stage: CrmLeadStageEnum,
+    lossReason: CrmLeadLossFields.lossReason.optional(),
+    lossDetail: CrmLeadLossFields.lossDetail,
+    lossResumeAt: CrmLeadLossFields.lossResumeAt,
+  })
+  .refine((value) => value.stage !== 'LOST' || value.lossReason, {
+    path: ['lossReason'],
+    message: 'Informe o motivo da perda',
+  })
 
 export type MoveCrmLeadStageDTO = z.infer<typeof MoveCrmLeadStageSchema>
 

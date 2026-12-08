@@ -81,11 +81,25 @@ describe('CrmOpportunityService.update() funnel events', () => {
     )
   })
 
-  it('fires SALE_LOST when the deal moves to a LOST stage', async () => {
+  it('fires SALE_LOST with the loss reason when the deal moves to a LOST stage', async () => {
     stages.findById.mockResolvedValue(ok(stage('s-lost', 'LOST')))
+    opportunities.update.mockResolvedValue(
+      ok(
+        createFakeCrmOpportunity({
+          id: 'op1',
+          leadId: 'lead1',
+          lossReason: 'PROJECT_POSTPONED',
+          lossDetail: 'Volta em março',
+          lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+        }),
+      ),
+    )
     expectOk(
       await CrmOpportunityService.update('u1', 'ws1', 'op1', {
         stageId: 's-lost',
+        lossReason: 'PROJECT_POSTPONED',
+        lossDetail: 'Volta em março',
+        lossResumeAt: new Date('2027-03-01T00:00:00Z'),
       }),
     )
     expect(fire).toHaveBeenCalledWith(
@@ -93,6 +107,11 @@ describe('CrmOpportunityService.update() funnel events', () => {
       'SALE_LOST',
       'opportunity_stage',
       'op1',
+      {
+        lossReason: 'PROJECT_POSTPONED',
+        lossDetail: 'Volta em março',
+        lossResumeAt: new Date('2027-03-01T00:00:00Z'),
+      },
     )
   })
 

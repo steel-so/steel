@@ -13,6 +13,11 @@ import {
 import { LeadStageMovePanel } from '@/app/_components/crm/crm-lead-stage-panel'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
 import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
+import {
+  EMPTY_LEAD_LOSS_DRAFT,
+  LeadLossFields,
+  leadLossPayload,
+} from '@/app/_components/crm/lead-loss-fields'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
@@ -41,6 +46,7 @@ import { apiFetch, isApiErrorCode } from '@/src/hooks/_fetch'
 import {
   useCloseCrmLeadLost,
   useCloseCrmLeadWon,
+  useCompleteCrmLeadMeeting,
   useCreateCrmLeadProposal,
   useCrmLeadReopenings,
   useRegisterCrmLeadContactAttempt,
@@ -67,6 +73,7 @@ import {
 } from '@/src/lib/crm-cnpj'
 import { lookupCnpj } from '@/src/lib/crm-cnpj-lookup'
 import { isClosedLeadStage } from '@/src/lib/crm-funnel'
+import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { toDisplayPhone } from '@/src/lib/phone-br'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
@@ -81,17 +88,20 @@ import type {
 import type { CrmProductDTO } from '@/types/crm-product'
 
 export const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
-  RECEIVED: 'Para avançar: registre a primeira tentativa de contato.',
-  QUALIFIED: 'Para avançar: inicie o atendimento e registre um contato efetivo.',
-  IN_SERVICE:
-    'Para avançar: informe a previsão de fechamento e o decisor, ou agende a demonstração.',
-  DEMO_SCHEDULED: 'Para avançar: realize a demonstração e registre a reunião.',
+  RECEIVED:
+    'Para avançar: qualifique o lead (decisor e previsão) ou registre o primeiro contato.',
+  QUALIFIED:
+    'Para avançar: inicie o atendimento registrando um contato, ou agende a demonstração (registre a reunião).',
+  IN_SERVICE: 'Para avançar: agende a demonstração (registre a reunião).',
+  DEMO_SCHEDULED:
+    'Para avançar: realize a demonstração e marque a reunião como realizada.',
   DEMO_DONE: 'Para avançar: crie e envie a proposta comercial.',
-  PROPOSAL_SENT: 'Para avançar: acompanhe a proposta e negocie com o cliente.',
+  PROPOSAL_SENT:
+    'Para avançar: registre a apresentação da proposta e negocie com o cliente.',
   NEGOTIATION:
-    'Para avançar: registre o resultado da proposta (ganho ou perdido).',
+    'Para avançar: aguarde a aprovação, ou feche como ganho ou perdido.',
   AWAITING_APPROVAL:
-    'Para avançar: registre o resultado da proposta (ganho ou perdido).',
+    'Para avançar: feche como ganho assim que o cliente aprovar, ou como perdido.',
   WON: 'Venda realizada.',
   LOST: 'Venda perdida.',
 }
@@ -352,7 +362,9 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'QUALIFIED' || lead.stage === 'IN_SERVICE' ? (
+        {lead.stage === 'RECEIVED' ||
+        lead.stage === 'QUALIFIED' ||
+        lead.stage === 'IN_SERVICE' ? (
           <QualificationForm
             workspaceId={workspaceId}
             lead={lead}
@@ -360,7 +372,10 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'DEMO_SCHEDULED' || lead.stage === 'DEMO_DONE' ? (
+        {lead.stage === 'QUALIFIED' ||
+        lead.stage === 'IN_SERVICE' ||
+        lead.stage === 'DEMO_SCHEDULED' ||
+        lead.stage === 'DEMO_DONE' ? (
           <OpportunityForms
             workspaceId={workspaceId}
             lead={lead}
@@ -767,7 +782,7 @@ function QualificationForm({
         {upsertQualification.isPending ? 'Salvando…' : 'Confirmar qualificação'}
       </Button>
       <p className='text-muted-foreground text-xs'>
-        * Obrigatório. Sem o decisor, o lead não avança para a próxima etapa.
+        * Obrigatório. Qualificar leva o lead para "Lead qualificado".
       </p>
     </div>
   )
@@ -790,7 +805,10 @@ function OpportunityForms({
   const [proposalName, setProposalName] = useState(`Proposta ${lead.name}`)
   const [meetings, setMeetings] = useState<CrmLeadMeetingDTO[]>([])
   const registerMeeting = useRegisterCrmLeadMeeting(workspaceId)
+  const completeMeeting = useCompleteCrmLeadMeeting(workspaceId)
   const createProposal = useCreateCrmLeadProposal(workspaceId)
+  const showProposal =
+    lead.stage === 'DEMO_SCHEDULED' || lead.stage === 'DEMO_DONE'
 
   useEffect(() => {
     apiFetch<CrmLeadMeetingDTO[]>(
@@ -799,6 +817,19 @@ function OpportunityForms({
       .then(setMeetings)
       .catch(() => setMeetings([]))
   }, [workspaceId, lead.id])
+
+  async function handleCompleteMeeting(meetingId: string) {
+    try {
+      await completeMeeting.mutateAsync({ leadId: lead.id, meetingId })
+      notify.success('Reunião concluída')
+      onChanged()
+      apiFetch<CrmLeadMeetingDTO[]>(
+        `/api/workspaces/${workspaceId}/crm/leads/${lead.id}/meetings`,
+      ).then(setMeetings)
+    } catch (err) {
+      notify.error(err)
+    }
+  }
 
   async function handleRegisterMeeting() {
     if (!interestDetails.trim() || !identifiedNeed.trim() || !scheduledAt) {
@@ -815,7 +846,6 @@ function OpportunityForms({
         identifiedNeed: identifiedNeed.trim(),
       })
       notify.success('Reunião registrada')
-      setMeetings((prev) => [...prev])
       onChanged()
       apiFetch<CrmLeadMeetingDTO[]>(
         `/api/workspaces/${workspaceId}/crm/leads/${lead.id}/meetings`,
@@ -912,12 +942,33 @@ function OpportunityForms({
         </Button>
 
         {meetings.length > 0 ? (
-          <p className='text-muted-foreground text-xs'>
-            {meetings.length} reunião(ões) registrada(s).
-          </p>
+          <ul className='flex flex-col gap-1.5'>
+            {meetings.map((meeting) => (
+              <li
+                key={meeting.id}
+                className='flex items-center justify-between gap-2 rounded-md border p-2 text-xs'
+              >
+                <span>
+                  {new Date(meeting.scheduledAt).toLocaleString('pt-BR')} ·{' '}
+                  {meeting.completedAt ? 'realizada' : 'agendada'}
+                </span>
+                {meeting.completedAt ? null : (
+                  <Button
+                    size='xs'
+                    variant='outline'
+                    onClick={() => void handleCompleteMeeting(meeting.id)}
+                    disabled={completeMeeting.isPending}
+                  >
+                    Marcar como realizada
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
 
+      {showProposal ? (
       <div className='flex flex-col gap-3 border-t pt-4'>
         <p className='font-medium text-sm'>Criar proposta comercial</p>
         <p className='text-muted-foreground text-xs'>
@@ -948,6 +999,7 @@ function OpportunityForms({
             : 'Criar e avançar para Proposta'}
         </Button>
       </div>
+      ) : null}
     </div>
   )
 }
@@ -1046,7 +1098,9 @@ function ProposalStageForms({
         closedAmount: Number(closedAmount),
         contractSignedConfirmed: true,
       })
-      notify.success('Negócio fechado como ganho — lead convertido em pessoa')
+      notify.success(
+        'Negócio fechado como ganho — lead convertido em pessoa e cliente registrado',
+      )
       onChanged()
     } catch (err) {
       notify.error(err)
@@ -1250,14 +1304,20 @@ function ClosedSummary({
     return (
       <div className='flex flex-col gap-2'>
         <Badge className='w-fit bg-rose-500/15 text-rose-600'>Perdido</Badge>
-        <p className='text-sm'>Motivo: {lead.lostReason ?? '—'}</p>
-        {lead.lostNote ? (
-          <p className='text-muted-foreground text-sm'>{lead.lostNote}</p>
+        <p className='text-sm' data-testid='lead-loss-reason'>
+          Motivo: {crmLeadLossLabel(lead) ?? '—'}
+        </p>
+        {lead.lossDetail || lead.lostNote ? (
+          <p className='text-muted-foreground text-sm'>
+            {lead.lossDetail ?? lead.lostNote}
+          </p>
         ) : null}
-        {lead.retryAt ? (
+        {lead.lossResumeAt || lead.retryAt ? (
           <p className='text-muted-foreground text-xs'>
-            Nova tentativa prevista para{' '}
-            {new Date(lead.retryAt).toLocaleDateString('pt-BR')}
+            Retomada prevista para{' '}
+            {new Date(
+              (lead.lossResumeAt ?? lead.retryAt) as string,
+            ).toLocaleDateString('pt-BR')}
           </p>
         ) : null}
         <ReopenLeadAction
@@ -1403,21 +1463,17 @@ function CloseLostAction({
   onChanged: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [lostReason, setLostReason] = useState('')
-  const [lostNote, setLostNote] = useState('')
+  const [loss, setLoss] = useState(EMPTY_LEAD_LOSS_DRAFT)
   const closeLost = useCloseCrmLeadLost(workspaceId)
 
   async function handleSubmit() {
-    if (!lostReason.trim()) {
-      notify.error('Informe o motivo da perda')
+    const payload = leadLossPayload(loss)
+    if (!payload) {
+      notify.error('Selecione o motivo da perda')
       return
     }
     try {
-      await closeLost.mutateAsync({
-        leadId: lead.id,
-        lostReason: lostReason.trim(),
-        lostNote: lostNote.trim() || undefined,
-      })
+      await closeLost.mutateAsync({ leadId: lead.id, ...payload })
       notify.success('Lead marcado como perdido')
       onChanged()
     } catch (err) {
@@ -1434,18 +1490,8 @@ function CloseLostAction({
   }
 
   return (
-    <div className='flex flex-col gap-2'>
-      <Input
-        placeholder='Motivo da perda'
-        value={lostReason}
-        onChange={(e) => setLostReason(e.target.value)}
-      />
-      <Textarea
-        placeholder='Observação (opcional)'
-        value={lostNote}
-        onChange={(e) => setLostNote(e.target.value)}
-        rows={2}
-      />
+    <div className='flex flex-col gap-2' data-testid='close-lost-form'>
+      <LeadLossFields value={loss} onChange={setLoss} />
       <div className='flex gap-2'>
         <Button size='sm' variant='ghost' onClick={() => setOpen(false)}>
           Cancelar
@@ -1454,7 +1500,7 @@ function CloseLostAction({
           size='sm'
           variant='destructive'
           onClick={handleSubmit}
-          disabled={closeLost.isPending}
+          disabled={closeLost.isPending || !loss.reason}
         >
           {closeLost.isPending ? 'Fechando…' : 'Confirmar perda'}
         </Button>

@@ -1,4 +1,5 @@
 import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
+import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
 
 export type CrmLeadStageDTO = CrmLeadStageValue
 
@@ -91,6 +92,9 @@ export interface CrmLeadDTO {
   lostReason: string | null
   lostNote: string | null
   retryAt: string | null
+  lossReason: CrmOpportunityLossReasonValue | null
+  lossDetail: string | null
+  lossResumeAt: string | null
   createdById: string
   updatedById: string | null
   position: number

@@ -20,9 +20,9 @@ export type DemoLeadSync = 'NOT_APPLICABLE' | 'SYNCED' | 'FAILED'
 export interface ScheduledDemoMeeting {
   meeting: CrmCalendarEventDTO
   /**
-   * Whether the funnel's `CrmLeadMeeting` was created. The lead service only
-   * accepts meetings in its "Interesse/Oportunidade" stage, so a failure
-   * leaves the demo scheduled and says so instead of dropping it.
+   * Whether the funnel's `CrmLeadMeeting` was created (registering it also
+   * moves the lead to "Demonstração agendada"). A failure, such as a lead
+   * already closed, leaves the demo scheduled and says so instead of dropping it.
    */
   leadSync: DemoLeadSync
 }
@@ -203,6 +203,23 @@ export const CrmDemoMeetingService = {
       updated = await CrmDemoMeetingRepository.update(eventId, {
         status: 'DONE',
       })
+      if (updated.ok && current.leadId && current.leadMeetingId) {
+        const completed = await CrmLeadService.completeMeeting(
+          actorId,
+          workspaceId,
+          current.leadId,
+          current.leadMeetingId,
+          {},
+        )
+        if (!completed.ok) {
+          logger.warn('crm.demo_meeting.lead_complete_failed', {
+            component: 'CrmDemoMeetingService',
+            eventId,
+            leadId: current.leadId,
+            code: completed.error.code,
+          })
+        }
+      }
     }
     if (!updated.ok) return updated
 
