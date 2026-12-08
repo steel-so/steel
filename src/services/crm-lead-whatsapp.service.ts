@@ -76,7 +76,7 @@ export const CrmLeadWhatsappService = {
       leadId,
       workspaceId,
       createdById: actorId,
-      contactedWith: phone,
+      contactedWith: phone.startsWith('+') ? phone : `+${phone}`,
       channel: input.intent === 'call' ? 'PHONE' : 'WHATSAPP',
       outcome: 'ATTEMPTED',
       occurredAt: new Date(),
