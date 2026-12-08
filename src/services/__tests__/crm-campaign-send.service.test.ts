@@ -46,6 +46,8 @@ vi.mock('@/src/lib/queue/queues', () => ({
 import { auditMutation } from '@/lib/axiom/audit'
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import { sendEmail } from '@/src/lib/mail/send'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import {
   type CampaignFunnelCounts,
@@ -521,6 +523,37 @@ describe('send() — e-mail', () => {
       await CrmCampaignSendService.send('c1', 'r1', 'EMAIL', NOW),
       'DATABASE_ERROR',
     )
+  })
+
+  it('should skip blocklisted contacts at send time with the blocked reason', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'DOMAIN',
+          value: 'example.com',
+          reason: 'COMPETITOR',
+        }),
+      ]),
+    )
+    expect(
+      expectOk(await CrmCampaignSendService.send('c1', 'r1', 'EMAIL', NOW)),
+    ).toEqual({ status: 'skipped', reason: 'blocked' })
+    expect(recipients.markSkipped).toHaveBeenCalledWith('r1', 'EMAIL', 'blocked')
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('should release the recipient when the blocklist cannot be read', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(err(databaseError('x')))
+    expectErr(
+      await CrmCampaignSendService.send('c1', 'r1', 'EMAIL', NOW),
+      'DATABASE_ERROR',
+    )
+    expect(recipients.release).toHaveBeenCalledWith('r1', 'EMAIL')
+    expect(sendEmail).not.toHaveBeenCalled()
   })
 
   it('should skip opted-out contacts (LGPD) at send time', async () => {

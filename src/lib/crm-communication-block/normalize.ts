@@ -55,7 +55,7 @@ export function phoneVariants(raw: string | null | undefined): string[] {
       const old = national.slice(0, 2) + national.slice(3)
       variants.add(old)
       variants.add(`55${old}`)
-    } else if (national.length === 10) {
+    } else if (national.length === 10 && /^[6-9]/.test(national.slice(2))) {
       const modern = `${national.slice(0, 2)}9${national.slice(2)}`
       variants.add(modern)
       variants.add(`55${modern}`)

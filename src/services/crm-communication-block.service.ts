@@ -245,32 +245,37 @@ export const CrmCommunicationBlockService = {
     channels: { email: boolean; whatsapp: boolean },
   ): Promise<Result<{ emails: Set<string>; waIds: Set<string> }>> {
     const index = { emails: new Set<string>(), waIds: new Set<string>() }
-    const items = candidates.map((candidate, at) => ({
-      key: String(at),
-      email: candidate.email,
-      phone: candidate.phone,
-    }))
     if (channels.email) {
+      const items = candidates.flatMap((candidate, at) =>
+        normalizeEmail(candidate.email)
+          ? [{ key: String(at), email: candidate.email }]
+          : [],
+      )
       const found = await CrmCommunicationBlockService.filterBlocked(
         workspaceId,
-        items.filter((item) => normalizeEmail(item.email)),
+        items,
         { channel: 'EMAIL', legacyOptOut: false },
       )
       if (!found.ok) return found
       for (const key of found.value.keys()) {
-        const email = normalizeEmail(items[Number(key)].email)
+        const email = normalizeEmail(candidates[Number(key)].email)
         if (email) index.emails.add(email)
       }
     }
     if (channels.whatsapp) {
+      const items = candidates.flatMap((candidate, at) =>
+        normalizePhone(candidate.phone)
+          ? [{ key: String(at), phone: candidate.phone }]
+          : [],
+      )
       const found = await CrmCommunicationBlockService.filterBlocked(
         workspaceId,
-        items.filter((item) => normalizePhone(item.phone)),
+        items,
         { channel: 'WHATSAPP', legacyOptOut: false },
       )
       if (!found.ok) return found
       for (const key of found.value.keys()) {
-        const waId = normalizePhone(items[Number(key)].phone)
+        const waId = normalizePhone(candidates[Number(key)].phone)
         if (waId) index.waIds.add(waId)
       }
     }

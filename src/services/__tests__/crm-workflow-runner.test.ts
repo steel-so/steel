@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { moduleDisabled, validationError } from '@/src/errors'
 import { sendEmail } from '@/src/lib/mail/send'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { err, ok } from '@/src/lib/result'
 import type { CrmWorkflowDefinition } from '@/src/schemas/crm-workflow.schema'
 
@@ -305,6 +307,57 @@ describe('runCrmWorkflow()', () => {
 
     expect(mockedSendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'lead@acme.com', subject: 'Oi' }),
+    )
+    expect(mockedRunRepo.setStatus).toHaveBeenCalledWith(
+      'run-1',
+      'COMPLETED',
+      expect.anything(),
+    )
+  })
+
+  it('send-email should skip a blocked recipient and still complete the run', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          value: 'lead@acme.com',
+          reason: 'LEGAL_REQUEST',
+        }),
+      ]),
+    )
+    const definition: CrmWorkflowDefinition = {
+      trigger: {
+        id: 'trigger',
+        position: { x: 0, y: 0 },
+        data: { type: 'launch-manually', inputs: [] },
+      },
+      nodes: [
+        {
+          id: 'mail1',
+          position: { x: 0, y: 0 },
+          data: {
+            type: 'send-email',
+            to: '{{trigger.record.email}}',
+            subject: 'Oi',
+            body: '<p>Oi</p>',
+          },
+        },
+      ],
+      edges: [{ id: 'e1', source: 'trigger', target: 'mail1' }],
+    }
+
+    await runCrmWorkflow(baseParams(definition))
+
+    expect(mockedSendEmail).not.toHaveBeenCalled()
+    expect(mockedRunRepo.updateStep).toHaveBeenCalledWith(
+      'step-1',
+      expect.objectContaining({
+        output: expect.objectContaining({
+          skipped: true,
+          reason: 'blocked',
+        }),
+      }),
     )
     expect(mockedRunRepo.setStatus).toHaveBeenCalledWith(
       'run-1',

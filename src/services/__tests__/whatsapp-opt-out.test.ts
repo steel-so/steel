@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseError } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
@@ -8,6 +9,7 @@ vi.mock('@/lib/axiom/logger', () => ({
 vi.mock('@/src/repositories/whatsapp-contact.repository')
 
 import { logger } from '@/lib/axiom/logger'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { checkWhatsAppOptOut } from '../whatsapp-opt-out'
 
@@ -43,5 +45,27 @@ describe('checkWhatsAppOptOut()', () => {
       'whatsapp.opt_out.lookup_failed',
       expect.objectContaining({ workspaceId: 'ws' }),
     )
+  })
+
+  it('reports a number on the communication blocklist as opted out', async () => {
+    repo.findByWaId.mockResolvedValue(ok({ broadcastOptedOutAt: null } as never))
+    vi.mocked(CrmCommunicationBlockRepository.findActiveMatches).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'PHONE',
+          value: '5511999998888',
+          reason: 'DO_NOT_CONTACT',
+        }),
+      ]),
+    )
+    expect(await checkWhatsAppOptOut('ws', '5511999998888')).toBe('opted_out')
+  })
+
+  it('fails closed when the blocklist cannot be read', async () => {
+    repo.findByWaId.mockResolvedValue(ok({ broadcastOptedOutAt: null } as never))
+    vi.mocked(CrmCommunicationBlockRepository.findActiveMatches).mockResolvedValueOnce(
+      err(databaseError()),
+    )
+    expect(await checkWhatsAppOptOut('ws', '5511999998888')).toBe('unverified')
   })
 })

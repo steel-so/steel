@@ -3,6 +3,7 @@ import {
   createFakeWhatsAppBroadcastList,
   createFakeWhatsAppBroadcastRecipient,
 } from '@/src/__tests__/factories/whatsapp-broadcast.factory'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createFakeWhatsAppConnection } from '@/src/__tests__/factories/whatsapp-connection.factory'
 import { createFakeWhatsAppContact } from '@/src/__tests__/factories/whatsapp-contact.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -26,6 +27,7 @@ vi.mock('@/src/lib/queue/queues', () => ({
 }))
 
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { WhatsAppBroadcastRepository } from '@/src/repositories/whatsapp-broadcast.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppContactBlockRepository } from '@/src/repositories/whatsapp-contact-block.repository'
@@ -124,5 +126,41 @@ describe('sendToRecipient() with a blocked contact (zap-block-contacts)', () => 
       await WhatsAppBroadcastService.sendToRecipient('list1', 'r1'),
       'DATABASE_ERROR',
     )
+  })
+})
+
+describe('sendToRecipient() with the communication blocklist', () => {
+  it('skips a number on the workspace blocklist and records the reason', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'PHONE',
+          value: '5511988887777',
+          reason: 'COMPLAINT',
+        }),
+      ]),
+    )
+    const outcome = expectOk(
+      await WhatsAppBroadcastService.sendToRecipient('list1', 'r1'),
+    )
+    expect(outcome).toEqual({ status: 'skipped', reason: 'blocked' })
+    expect(broadcastRepo.updateRecipientStatus).toHaveBeenCalledWith('r1', {
+      status: 'SKIPPED',
+      errorMessage: 'Contato na lista de bloqueio',
+    })
+    expect(send.text).not.toHaveBeenCalled()
+  })
+
+  it('propagates a failed blocklist lookup without sending', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(err(databaseError()))
+    expectErr(
+      await WhatsAppBroadcastService.sendToRecipient('list1', 'r1'),
+      'DATABASE_ERROR',
+    )
+    expect(send.text).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { createFakeWhatsAppConnection } from '@/src/__tests__/factories/whatsapp-connection.factory'
 import { createFakeWhatsAppContact } from '@/src/__tests__/factories/whatsapp-contact.factory'
@@ -52,6 +53,7 @@ vi.mock('@/src/lib/whatsapp/send', () => ({
 
 import { whatsappOutsideBusinessHours } from '@/src/errors'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
@@ -139,6 +141,44 @@ describe('WhatsAppMessageService', () => {
       )
 
       expectErr(result, 'WHATSAPP_CONVERSATION_AI_HANDLING')
+      expect(mockedSend.text).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+    })
+
+    it('should refuse the send to a contact on the communication blocklist', async () => {
+      mockSendableConversation()
+      mockedConversationRepo.findById.mockResolvedValue(
+        ok(
+          createFakeWhatsAppConversationWithPreview({
+            id: 'conv1',
+            workspaceId: 'ws1',
+            connectionId: 'conn1',
+            aiActive: false,
+            contact: createFakeWhatsAppContact({ waId: '5511999990000' }),
+          }),
+        ),
+      )
+      vi.mocked(
+        CrmCommunicationBlockRepository.findActiveMatches,
+      ).mockResolvedValueOnce(
+        ok([
+          createFakeCrmCommunicationBlock({
+            kind: 'PHONE',
+            value: '5511999990000',
+            reason: 'LEGAL_REQUEST',
+          }),
+        ]),
+      )
+
+      const result = await WhatsAppMessageService.sendText(
+        'u1',
+        'ws1',
+        'conv1',
+        { text: 'Olá!' },
+      )
+
+      const error = expectErr(result, 'CRM_COMMUNICATION_BLOCKED')
+      expect(error.message).toBe('Contato na lista de bloqueio')
       expect(mockedSend.text).not.toHaveBeenCalled()
       expect(mockedMessageRepo.create).not.toHaveBeenCalled()
     })
