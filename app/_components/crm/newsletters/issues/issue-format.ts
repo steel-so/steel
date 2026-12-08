@@ -46,6 +46,7 @@ export const DELIVERY_STATUS_LABEL: Record<
 
 export const SKIP_REASON_LABEL: Record<string, string> = {
   OPTED_OUT: 'Descadastro geral (LGPD)',
+  BLOCKED: 'Na lista de bloqueio',
   UNSUBSCRIBED: 'Saiu da newsletter',
   BOUNCED: 'Endereço inválido',
   COMPLAINED: 'Marcou como spam',

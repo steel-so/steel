@@ -8,6 +8,7 @@ import {
   newsletterFromHeader,
 } from '@/src/lib/crm-newsletter/email'
 import { renderReengagementEmail } from '@/src/lib/crm-newsletter/reengagement-email'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { type BatchEmail, sendEmailBatch } from '@/src/lib/mail/send-batch'
 import {
   createReengageToken,
@@ -36,6 +37,7 @@ import {
   type NewsletterReengageResultDTO,
   type UpdateCrmNewsletterReengagementDTO,
 } from '@/src/schemas/crm-newsletter-automation.schema'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { notifyNewsletterReengagementSummary } from './crm-newsletter-automation-notifications'
 import {
   AUTOMATION_BATCH,
@@ -137,11 +139,23 @@ async function previewOf(
 async function sendChunk(
   settings: ReengagementSettingsWithNewsletter,
   brand: ReturnType<typeof resolveEmailBrand>,
-  rows: { id: string; subscriberId: string; email: string }[],
+  claimed: { id: string; subscriberId: string; email: string }[],
   now: Date,
 ): Promise<Result<{ sent: number; failed: number }>> {
   const { newsletter } = settings
   const R = CrmNewsletterReengagementRepository
+  const blocked = await CrmCommunicationBlockService.filterBlocked(
+    newsletter.workspaceId,
+    claimed.map((row) => ({ key: row.id, email: row.email })),
+    { channel: 'EMAIL', legacyOptOut: false },
+  )
+  if (!blocked.ok) return blocked
+  const rows = claimed.filter((row) => !blocked.value.has(row.id))
+  if (blocked.value.size > 0) {
+    const marked = await R.markFailed([...blocked.value.keys()], BLOCKED_MESSAGE)
+    if (!marked.ok) return marked
+    if (rows.length === 0) return ok({ sent: 0, failed: blocked.value.size })
+  }
   const from = newsletterFromHeader(newsletter.fromName, newsletter.fromEmail)
   const emails: BatchEmail[] = rows.map((row) => {
     const links = subscriberLinks(newsletter.workspaceId, row)

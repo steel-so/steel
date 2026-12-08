@@ -196,8 +196,8 @@ describe('audience snapshot', () => {
     })
     expect(counts).toEqual({
       total: 4,
-      email: { reachable: 4, optedOut: 0, missing: 0 },
-      whatsapp: { reachable: 1, optedOut: 0, missing: 3 },
+      email: { reachable: 4, optedOut: 0, missing: 0, blocked: 0 },
+      whatsapp: { reachable: 1, optedOut: 0, missing: 3, blocked: 0 },
     })
   })
 
@@ -224,8 +224,18 @@ describe('audience snapshot', () => {
       status: 'SKIPPED',
       skipReason: 'opted_out',
     })
-    expect(counts.email).toEqual({ reachable: 0, optedOut: 2, missing: 1 })
-    expect(counts.whatsapp).toEqual({ reachable: 2, optedOut: 1, missing: 0 })
+    expect(counts.email).toEqual({
+      reachable: 0,
+      optedOut: 2,
+      missing: 1,
+      blocked: 0,
+    })
+    expect(counts.whatsapp).toEqual({
+      reachable: 2,
+      optedOut: 1,
+      missing: 0,
+      blocked: 0,
+    })
   })
 
   it('should treat Apollo-imported leads like any other on WhatsApp', () => {
@@ -266,7 +276,12 @@ describe('audience snapshot', () => {
       emailState: { status: 'NONE', skipReason: 'missing' },
       whatsappState: { status: 'PENDING', skipReason: null },
     })
-    expect(counts.whatsapp).toEqual({ reachable: 1, optedOut: 0, missing: 0 })
+    expect(counts.whatsapp).toEqual({
+      reachable: 1,
+      optedOut: 0,
+      missing: 0,
+      blocked: 0,
+    })
   })
 
   it('should leave WhatsApp off when disabled', () => {

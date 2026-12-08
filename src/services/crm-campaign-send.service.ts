@@ -55,6 +55,7 @@ import {
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import type { CrmCampaignWhatsAppVariables } from '@/src/schemas/crm-campaign.schema'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import { templatePreview } from '@/src/services/whatsapp-automation-send.service'
 import {
   recordCrmOutbound,
@@ -104,6 +105,7 @@ export type CampaignSendOutcome =
         | 'outside_window'
         | 'not_pending'
         | 'opted_out'
+        | 'blocked'
         | 'tier_limit'
         // WhatsApp quality gate: the campaign was paused, row left PENDING.
         | 'quality_blocked'
@@ -767,6 +769,28 @@ export const CrmCampaignSendService = {
       if (!skipped.ok) return skipped
       await CrmCampaignSendService.completeIfDrained(campaignId, now)
       return ok({ status: 'skipped', reason: 'opted_out' })
+    }
+
+    // Communication blocklist: may have grown after the launch snapshot.
+    const blocked = await CrmCommunicationBlockService.isBlocked(
+      campaign.workspaceId,
+      channel === 'EMAIL'
+        ? { email: recipient.email, channel, legacyOptOut: false }
+        : { phone: recipient.waId, channel, legacyOptOut: false },
+    )
+    if (!blocked.ok) {
+      await CrmCampaignRecipientRepository.release(recipientId, channel)
+      return blocked
+    }
+    if (blocked.value) {
+      const skipped = await CrmCampaignRecipientRepository.markSkipped(
+        recipientId,
+        channel,
+        'blocked',
+      )
+      if (!skipped.ok) return skipped
+      await CrmCampaignSendService.completeIfDrained(campaignId, now)
+      return ok({ status: 'skipped', reason: 'blocked' })
     }
 
     const sent =

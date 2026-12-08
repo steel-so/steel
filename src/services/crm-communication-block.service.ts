@@ -9,6 +9,7 @@ import {
   type BlockChannel,
   emailDomain,
   normalizeEmail,
+  normalizePhone,
   phoneVariants,
   scopeCoversChannel,
 } from '@/src/lib/crm-communication-block/normalize'
@@ -230,6 +231,50 @@ export const CrmCommunicationBlockService = {
       }
     }
     return ok(blocked)
+  },
+
+  /**
+   * Audience form: the e-mails and waIds of `candidates` that sit on the
+   * blocklist for each channel, as plain sets the pure audience builder can
+   * read. Legacy opt-outs are left out on purpose: the audience already
+   * counts them as `opted_out`.
+   */
+  async indexForAudience(
+    workspaceId: string,
+    candidates: { email?: string | null; phone?: string | null }[],
+    channels: { email: boolean; whatsapp: boolean },
+  ): Promise<Result<{ emails: Set<string>; waIds: Set<string> }>> {
+    const index = { emails: new Set<string>(), waIds: new Set<string>() }
+    const items = candidates.map((candidate, at) => ({
+      key: String(at),
+      email: candidate.email,
+      phone: candidate.phone,
+    }))
+    if (channels.email) {
+      const found = await CrmCommunicationBlockService.filterBlocked(
+        workspaceId,
+        items.filter((item) => normalizeEmail(item.email)),
+        { channel: 'EMAIL', legacyOptOut: false },
+      )
+      if (!found.ok) return found
+      for (const key of found.value.keys()) {
+        const email = normalizeEmail(items[Number(key)].email)
+        if (email) index.emails.add(email)
+      }
+    }
+    if (channels.whatsapp) {
+      const found = await CrmCommunicationBlockService.filterBlocked(
+        workspaceId,
+        items.filter((item) => normalizePhone(item.phone)),
+        { channel: 'WHATSAPP', legacyOptOut: false },
+      )
+      if (!found.ok) return found
+      for (const key of found.value.keys()) {
+        const waId = normalizePhone(items[Number(key)].phone)
+        if (waId) index.waIds.add(waId)
+      }
+    }
+    return ok(index)
   },
 
   /**

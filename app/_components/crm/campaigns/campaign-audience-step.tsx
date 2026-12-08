@@ -89,6 +89,9 @@ export function CampaignAudienceCounts({
               alcançáveis · {row.reach?.optedOut ?? 0} descadastrados ·{' '}
               {row.reach?.missing ?? 0} sem{' '}
               {row.key === 'email' ? 'e-mail' : 'WhatsApp'}
+              {(row.reach?.blocked ?? 0) > 0
+                ? ` · ${row.reach?.blocked} bloqueados`
+                : null}
             </span>
           </li>
         ))}

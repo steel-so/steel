@@ -87,6 +87,7 @@ import {
   CrmCampaignSendService,
   sendCampaignWhatsApp,
 } from './crm-campaign-send.service'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { CrmSegmentService } from './crm-segment.service'
 
 type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'DELETE'
@@ -430,10 +431,16 @@ async function resolveAudience(
     ? await CrmCampaignAudienceRepository.whatsappOptOuts(workspaceId)
     : ok(new Set<string>())
   if (!waOptOuts.ok) return waOptOuts
+  const blocked = await CrmCommunicationBlockService.indexForAudience(
+    workspaceId,
+    candidates.value,
+    { email: emailEnabled, whatsapp: whatsappEnabled },
+  )
+  if (!blocked.ok) return blocked
   return ok(
     buildCampaignAudience(
       candidates.value,
-      { ...emailOptOuts.value, waIds: waOptOuts.value },
+      { ...emailOptOuts.value, waIds: waOptOuts.value, blocked: blocked.value },
       { whatsappEnabled, emailEnabled },
     ),
   )

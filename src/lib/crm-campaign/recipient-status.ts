@@ -18,6 +18,7 @@ export interface RecipientChannelStatus {
 
 const SKIP_REASON_LABEL: Record<string, string> = {
   opted_out: 'Descadastrado (LGPD)',
+  blocked: 'Na lista de bloqueio',
   missing: 'Sem contato no canal',
   canceled: 'Campanha cancelada',
 }

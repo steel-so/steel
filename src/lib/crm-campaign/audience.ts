@@ -21,11 +21,17 @@ export interface CampaignOptOutIndex {
   personIds: Set<string>
   /** WhatsApp numbers (waId) opted out of broadcasts (SAIR/PARAR...). */
   waIds: Set<string>
+  /**
+   * Targets on the communication blocklist (reason `blocked`, apart from the
+   * opt-outs above): lower-case e-mails and waIds, already resolved by the
+   * guard (domain and phone variants included).
+   */
+  blocked?: { emails: Set<string>; waIds: Set<string> }
 }
 
 export type ChannelState = {
   status: 'NONE' | 'PENDING' | 'SKIPPED'
-  skipReason: 'missing' | 'opted_out' | null
+  skipReason: 'missing' | 'opted_out' | 'blocked' | null
 }
 
 export interface CampaignAudienceRow {
@@ -40,8 +46,18 @@ export interface CampaignAudienceRow {
 
 export interface CampaignAudienceCounts {
   total: number
-  email: { reachable: number; optedOut: number; missing: number }
-  whatsapp: { reachable: number; optedOut: number; missing: number }
+  email: {
+    reachable: number
+    optedOut: number
+    missing: number
+    blocked: number
+  }
+  whatsapp: {
+    reachable: number
+    optedOut: number
+    missing: number
+    blocked: number
+  }
 }
 
 function normalizeEmail(email: string | null | undefined): string | null {
@@ -101,14 +117,18 @@ export function buildCampaignAudience(
             ? { status: 'NONE', skipReason: 'missing' }
             : emailOptedOut
               ? { status: 'SKIPPED', skipReason: 'opted_out' }
-              : { status: 'PENDING', skipReason: null },
+              : optOuts.blocked?.emails.has(email)
+                ? { status: 'SKIPPED', skipReason: 'blocked' }
+                : { status: 'PENDING', skipReason: null },
       whatsappState: !options.whatsappEnabled
         ? { status: 'NONE', skipReason: null }
         : !waId
           ? { status: 'NONE', skipReason: 'missing' }
           : optOuts.waIds.has(waId)
             ? { status: 'SKIPPED', skipReason: 'opted_out' }
-            : { status: 'PENDING', skipReason: null },
+            : optOuts.blocked?.waIds.has(waId)
+              ? { status: 'SKIPPED', skipReason: 'blocked' }
+              : { status: 'PENDING', skipReason: null },
     })
   }
 
@@ -116,6 +136,7 @@ export function buildCampaignAudience(
     reachable: rows.filter((row) => pick(row).status === 'PENDING').length,
     optedOut: rows.filter((row) => pick(row).skipReason === 'opted_out').length,
     missing: rows.filter((row) => pick(row).skipReason === 'missing').length,
+    blocked: rows.filter((row) => pick(row).skipReason === 'blocked').length,
   })
 
   return {

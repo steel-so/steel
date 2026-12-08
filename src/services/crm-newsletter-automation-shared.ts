@@ -45,8 +45,10 @@ export function subscriberLinks(
 export function automationSkipReason(
   row: { email: string; subscriberStatus: string },
   optedOut: Set<string>,
+  blocked?: Set<string>,
 ): string | null {
   if (optedOut.has(row.email.toLowerCase())) return 'OPTED_OUT'
+  if (blocked?.has(row.email.toLowerCase())) return 'BLOCKED'
   switch (row.subscriberStatus) {
     case 'ACTIVE':
       return null
