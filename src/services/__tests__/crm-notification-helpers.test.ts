@@ -9,6 +9,9 @@ import {
   formatBrl,
   notifiedCount,
   notifyCrmCommercialInterest,
+  notifyCrmContractExpiringKind,
+  notifyCrmGoalAtRisk,
+  notifyCrmGoalProgress,
   notifyCrmGoalReached,
   notifyCrmLeadQualified,
   notifyCrmLeadReplied,
@@ -131,6 +134,43 @@ describe('kind helpers', () => {
           goalId: 'g1',
           name: 'Meta',
           recipientIds: ['u1'],
+        }),
+    ],
+    [
+      'GOAL_PROGRESS',
+      () =>
+        notifyCrmGoalProgress({
+          workspaceId: 'ws1',
+          goalId: 'g1',
+          name: 'Meta',
+          periodKey: '1',
+          threshold: 80,
+          recipientIds: ['u1'],
+        }),
+    ],
+    [
+      'GOAL_AT_RISK',
+      () =>
+        notifyCrmGoalAtRisk({
+          workspaceId: 'ws1',
+          goalId: 'g1',
+          name: 'Meta',
+          periodKey: '1',
+          recipientIds: ['u1'],
+        }),
+    ],
+    [
+      'CONTRACT_EXPIRING',
+      () =>
+        notifyCrmContractExpiringKind({
+          workspaceId: 'ws1',
+          contractId: 'c1',
+          contractName: 'Plano',
+          customerName: 'Acme',
+          ownerId: 'u1',
+          body: 'Faltam 30 dias.',
+          termEnd: new Date('2027-02-01T00:00:00Z'),
+          window: '30',
         }),
     ],
   ])(

@@ -21,6 +21,9 @@ export const CRM_NOTIFICATION_KIND_IDS = [
   'SALE_WON',
   'GOAL_DEADLINE_NEAR',
   'GOAL_REACHED',
+  'GOAL_PROGRESS',
+  'GOAL_AT_RISK',
+  'CONTRACT_EXPIRING',
 ] as const
 
 export type CrmNotificationKindId = (typeof CRM_NOTIFICATION_KIND_IDS)[number]
@@ -56,6 +59,12 @@ interface BasePayload {
   actorId?: string | null
   /** Extra recipients, used by the `EXPLICIT` rule (goals). */
   recipientIds?: string[]
+}
+
+/** Copy computed by the producer, for notices whose text depends on the recipient. */
+export interface CrmNotificationText {
+  title: string
+  body: string
 }
 
 export interface CrmNotificationPayloads {
@@ -141,6 +150,36 @@ export interface CrmNotificationPayloads {
     name: string
     ownerId?: string | null
     periodKey?: string
+    text?: CrmNotificationText
+  }
+  GOAL_PROGRESS: BasePayload & {
+    goalId: string
+    name: string
+    ownerId?: string | null
+    /** Period start in ms: one notice per goal, period and threshold. */
+    periodKey: string
+    threshold: number
+    text?: CrmNotificationText
+  }
+  GOAL_AT_RISK: BasePayload & {
+    goalId: string
+    name: string
+    ownerId?: string | null
+    periodKey: string
+    text?: CrmNotificationText
+  }
+  CONTRACT_EXPIRING: BasePayload & {
+    contractId: string
+    contractName: string
+    customerName: string
+    ownerId: string | null | undefined
+    body: string
+    /** End of the term being warned about: a renewed term warns again. */
+    termEnd: Date
+    /** Notice window (90, 60, 30, 7, EXPIRED, ALERT): one notice per window. */
+    window: string
+    /** Workspace path of the screen; defaults to the customer renewals. */
+    path?: string
   }
 }
 
@@ -418,9 +457,66 @@ export const CRM_NOTIFICATION_CATALOG: {
     entityId: (p) => p.goalId,
     dedupeSuffix: (p) => p.periodKey ?? '',
     template: (p) => ({
-      title: `Meta atingida: ${p.name}`,
-      body: 'Parabéns! A meta foi batida.',
+      title: p.text?.title ?? `Meta atingida: ${p.name}`,
+      body: p.text ? p.text.body : 'Parabéns! A meta foi batida.',
       path: goalPath(p.goalId),
+    }),
+  }),
+  GOAL_PROGRESS: define({
+    id: 'GOAL_PROGRESS',
+    label: 'Progresso da meta',
+    description:
+      'Uma meta de vendas cruzou uma faixa de progresso (50%, 80%...).',
+    notificationKind: 'CRM_GOAL_PROGRESS',
+    severity: 'info',
+    urgent: false,
+    defaultChannels: { inApp: true, email: false },
+    defaultRecipients: ['OWNER', 'EXPLICIT'],
+    dedupeWindow: 'once',
+    entityId: (p) => p.goalId,
+    dedupeSuffix: (p) => `${p.periodKey}:${p.threshold}`,
+    template: (p) => ({
+      title: p.text?.title ?? `Meta ${p.name}: ${p.threshold}% atingido`,
+      body: p.text?.body ?? '',
+      path: goalPath(p.goalId),
+    }),
+  }),
+  GOAL_AT_RISK: define({
+    id: 'GOAL_AT_RISK',
+    label: 'Meta em risco',
+    description:
+      'Pouco prazo restante e longe do alvo: a meta pode não ser batida.',
+    notificationKind: 'CRM_GOAL_AT_RISK',
+    severity: 'warning',
+    urgent: false,
+    defaultChannels: { inApp: true, email: false },
+    defaultRecipients: ['OWNER', 'EXPLICIT'],
+    dedupeWindow: 'once',
+    entityId: (p) => p.goalId,
+    dedupeSuffix: (p) => p.periodKey,
+    template: (p) => ({
+      title: p.text?.title ?? `Meta em risco: ${p.name}`,
+      body: p.text?.body ?? 'Pouco prazo restante e longe do alvo.',
+      path: goalPath(p.goalId),
+    }),
+  }),
+  CONTRACT_EXPIRING: define({
+    id: 'CONTRACT_EXPIRING',
+    label: 'Contrato perto de vencer',
+    description:
+      'Um contrato entrou na janela de renovação ou venceu sem renovar.',
+    notificationKind: 'CRM_CONTRACT_EXPIRING',
+    severity: 'warning',
+    urgent: false,
+    defaultChannels: { inApp: true, email: false },
+    defaultRecipients: ['OWNER'],
+    dedupeWindow: 'once',
+    entityId: (p) => p.contractId,
+    dedupeSuffix: (p) => `${p.termEnd.toISOString().slice(0, 10)}:${p.window}`,
+    template: (p) => ({
+      title: `Renovação: ${p.contractName} · ${p.customerName}`,
+      body: p.body,
+      path: p.path ?? '/crm/customers/renewals',
     }),
   }),
 }

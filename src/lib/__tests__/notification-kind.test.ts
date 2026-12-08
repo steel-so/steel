@@ -154,6 +154,9 @@ describe('configurable notification kinds', () => {
       'CRM_SALE_WON',
       'CRM_GOAL_DEADLINE_NEAR',
       'CRM_GOAL_REACHED',
+      'CRM_GOAL_PROGRESS',
+      'CRM_GOAL_AT_RISK',
+      'CRM_CONTRACT_EXPIRING',
       'CRM_NOTIFICATION_DIGEST',
     ]) {
       expect(isConfigurableNotificationKind(kind)).toBe(false)

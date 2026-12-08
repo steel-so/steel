@@ -11,7 +11,7 @@ import {
   type UnmetGoal,
 } from '@/src/lib/crm-goals/alerts'
 import { type GoalSubject, measureGoals } from '@/src/lib/crm-goals/evaluate'
-import type { GoalDb } from '@/src/lib/crm-goals/metrics'
+import { GOAL_METRICS, type GoalDb } from '@/src/lib/crm-goals/metrics'
 import { closedPeriods, type GoalPeriod } from '@/src/lib/crm-goals/period'
 import { computeProgress, percentOf } from '@/src/lib/crm-goals/progress'
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
@@ -23,7 +23,11 @@ import {
   CrmGoalRepository,
   type CrmGoalWithRelations,
 } from '@/src/repositories/crm-goal.repository'
-import { notifyCrmGoalAlert } from './crm-notifications'
+import {
+  notifyCrmGoalAtRisk,
+  notifyCrmGoalProgress,
+  notifyCrmGoalReached,
+} from './crm-notification-helpers'
 import { CrmSettingsService } from './crm-settings.service'
 import { workspaceAdminIds } from './notification-emitter'
 
@@ -279,7 +283,7 @@ async function evaluateWorkspace(input: {
         notified += await deliver({
           item,
           managerIds,
-          kind: decision.send >= 100 ? 'CRM_GOAL_REACHED' : 'CRM_GOAL_PROGRESS',
+          kind: decision.send >= 100 ? 'GOAL_REACHED' : 'GOAL_PROGRESS',
           threshold: decision.send,
           textFor: (userId) =>
             decision.send >= 100
@@ -315,7 +319,7 @@ async function evaluateWorkspace(input: {
         notified += await deliver({
           item,
           managerIds,
-          kind: 'CRM_GOAL_AT_RISK',
+          kind: 'GOAL_AT_RISK',
           threshold: AT_RISK_THRESHOLD,
           textFor: (userId) =>
             atRiskAlertText({
@@ -332,26 +336,55 @@ async function evaluateWorkspace(input: {
   return ok({ alerts, notified })
 }
 
+interface GoalNotice {
+  workspaceId: string
+  goalId: string
+  name: string
+  recipientIds: string[]
+  /** Period start in ms: with the goal and threshold, the dedupe scheme. */
+  periodKey: string
+  threshold: number
+  text: GoalAlertText
+}
+
+/**
+ * One catalog notice per recipient. The catalog dedupes by goal, period and
+ * threshold per user and applies each user's preferences and the manager's
+ * limits.
+ */
+function notifyGoal(
+  kind: 'GOAL_PROGRESS' | 'GOAL_REACHED' | 'GOAL_AT_RISK',
+  notice: GoalNotice,
+): Promise<number> {
+  const { threshold, ...base } = notice
+  if (kind === 'GOAL_PROGRESS') {
+    return notifyCrmGoalProgress({ ...base, threshold })
+  }
+  if (kind === 'GOAL_REACHED') return notifyCrmGoalReached(base)
+  return notifyCrmGoalAtRisk(base)
+}
+
 async function deliver(input: {
   item: Evaluated
   managerIds: string[]
-  kind: 'CRM_GOAL_PROGRESS' | 'CRM_GOAL_REACHED' | 'CRM_GOAL_AT_RISK'
+  kind: 'GOAL_PROGRESS' | 'GOAL_REACHED' | 'GOAL_AT_RISK'
   threshold: number
   textFor: (userId: string) => GoalAlertText
 }): Promise<number> {
   const { item } = input
+  const notice = {
+    workspaceId: item.goal.workspaceId,
+    goalId: item.goal.id,
+    name: item.goal.name ?? GOAL_METRICS[item.goal.metric].label,
+    periodKey: String(item.period.start.getTime()),
+    threshold: input.threshold,
+  }
   let count = 0
   for (const userId of item.recipients) {
-    const text = input.textFor(userId)
-    count += await notifyCrmGoalAlert({
-      workspaceId: item.goal.workspaceId,
-      recipients: [userId],
-      kind: input.kind,
-      title: text.title,
-      body: text.body,
-      goalId: item.goal.id,
-      periodStart: item.period.start,
-      threshold: input.threshold,
+    count += await notifyGoal(input.kind, {
+      ...notice,
+      recipientIds: [userId],
+      text: input.textFor(userId),
     })
   }
 
@@ -364,15 +397,10 @@ async function deliver(input: {
         ? `Equipe ${item.goal.team?.name ?? ''}`.trim()
         : (item.goal.owner?.name ?? 'Vendedor')
     const text = input.textFor(item.recipients[0] ?? '')
-    count += await notifyCrmGoalAlert({
-      workspaceId: item.goal.workspaceId,
-      recipients: managers,
-      kind: input.kind,
-      title: `${who}: ${text.title}`,
-      body: text.body,
-      goalId: item.goal.id,
-      periodStart: item.period.start,
-      threshold: input.threshold,
+    count += await notifyGoal(input.kind, {
+      ...notice,
+      recipientIds: managers,
+      text: { ...text, title: `${who}: ${text.title}` },
     })
   }
   return count

@@ -567,6 +567,7 @@ describe('renewalTick', () => {
       expect.objectContaining({
         contractId: 'k1',
         recipientId: 'owner',
+        termEnd: expect.any(Date),
         body: expect.stringContaining('vence em 30 dia(s)'),
       }),
     )

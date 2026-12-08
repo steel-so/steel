@@ -32,7 +32,14 @@ vi.mock('@/src/repositories/crm-goal.repository', async (importOriginal) => ({
 vi.mock('../crm-settings.service', () => ({
   CrmSettingsService: { resolve: vi.fn() },
 }))
-vi.mock('../crm-notifications', () => ({ notifyCrmGoalAlert: mocks.notify }))
+vi.mock('../crm-notification-helpers', () => ({
+  notifyCrmGoalProgress: (input: Record<string, unknown>) =>
+    mocks.notify({ kind: 'GOAL_PROGRESS', input }),
+  notifyCrmGoalReached: (input: Record<string, unknown>) =>
+    mocks.notify({ kind: 'GOAL_REACHED', input: { ...input, threshold: 100 } }),
+  notifyCrmGoalAtRisk: (input: Record<string, unknown>) =>
+    mocks.notify({ kind: 'GOAL_AT_RISK', input: { ...input, threshold: 0 } }),
+}))
 vi.mock('../notification-emitter', () => ({
   workspaceAdminIds: mocks.admins,
 }))
@@ -126,13 +133,19 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
     expect(result.alerts).toBe(2)
     const proposals = mocks.notify.mock.calls
       .map(([call]) => call)
-      .find((call) => call.goalId === 'g1')
+      .find((call) => call.input.goalId === 'g1')
     expect(proposals).toMatchObject({
-      kind: 'CRM_GOAL_PROGRESS',
-      recipients: ['u1'],
-      threshold: 80,
-      title: 'Você atingiu 80% da meta semanal!',
-      body: 'Faltam 2 propostas e 1 reunião para concluir',
+      kind: 'GOAL_PROGRESS',
+      input: {
+        workspaceId: 'ws1',
+        recipientIds: ['u1'],
+        threshold: 80,
+        periodKey: String(WEEK.start.getTime()),
+        text: {
+          title: 'Você atingiu 80% da meta semanal!',
+          body: 'Faltam 2 propostas e 1 reunião para concluir',
+        },
+      },
     })
     expect(repo.recordAlerts).toHaveBeenCalledWith([
       expect.objectContaining({ goalId: 'g1', threshold: 50 }),
@@ -147,9 +160,13 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
 
     expect(mocks.notify).toHaveBeenCalledWith(
       expect.objectContaining({
-        kind: 'CRM_GOAL_REACHED',
-        threshold: 100,
-        title: 'Meta concluída! Você concluiu a meta semanal.',
+        kind: 'GOAL_REACHED',
+        input: expect.objectContaining({
+          threshold: 100,
+          text: expect.objectContaining({
+            title: 'Meta concluída! Você concluiu a meta semanal.',
+          }),
+        }),
       }),
     )
   })
@@ -222,8 +239,11 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
     )
     expect(mocks.notify).toHaveBeenCalledWith(
       expect.objectContaining({
-        kind: 'CRM_GOAL_AT_RISK',
-        threshold: 0,
+        kind: 'GOAL_AT_RISK',
+        input: expect.objectContaining({
+          threshold: 0,
+          periodKey: String(WEEK.start.getTime()),
+        }),
       }),
     )
   })
@@ -248,8 +268,12 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
 
     expect(mocks.notify).toHaveBeenCalledWith(
       expect.objectContaining({
-        threshold: 25,
-        title: 'Você atingiu 25% da meta semanal!',
+        input: expect.objectContaining({
+          threshold: 25,
+          text: expect.objectContaining({
+            title: 'Você atingiu 25% da meta semanal!',
+          }),
+        }),
       }),
     )
   })
@@ -264,8 +288,8 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
 
     const managerCall = mocks.notify.mock.calls
       .map(([call]) => call)
-      .find((call) => call.recipients.includes('admin1'))
-    expect(managerCall.title).toBe('Ana: Você atingiu 80% da meta semanal!')
+      .find((call) => call.input.recipientIds.includes('admin1'))
+    expect(managerCall.input.text.title).toBe('Ana: Você atingiu 80% da meta semanal!')
   })
 
   it('notifies every member of a team goal, naming the team', async () => {
@@ -288,9 +312,11 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
 
     expectOk(await CrmGoalEvaluationService.evaluateAlerts(now))
 
-    const recipients = mocks.notify.mock.calls.map(([call]) => call.recipients)
+    const recipients = mocks.notify.mock.calls.map(
+      ([call]) => call.input.recipientIds,
+    )
     expect(recipients).toEqual([['u1'], ['u2']])
-    expect(mocks.notify.mock.calls[0][0].title).toBe(
+    expect(mocks.notify.mock.calls[0][0].input.text.title).toBe(
       'A equipe Vendas atingiu 50% da meta semanal!',
     )
   })

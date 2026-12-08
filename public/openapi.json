@@ -70167,7 +70167,10 @@
                             "FOLLOWUP_OVERDUE",
                             "SALE_WON",
                             "GOAL_DEADLINE_NEAR",
-                            "GOAL_REACHED"
+                            "GOAL_REACHED",
+                            "GOAL_PROGRESS",
+                            "GOAL_AT_RISK",
+                            "CONTRACT_EXPIRING"
                           ]
                         },
                         "inApp": {
@@ -70317,7 +70320,10 @@
                         "FOLLOWUP_OVERDUE",
                         "SALE_WON",
                         "GOAL_DEADLINE_NEAR",
-                        "GOAL_REACHED"
+                        "GOAL_REACHED",
+                        "GOAL_PROGRESS",
+                        "GOAL_AT_RISK",
+                        "CONTRACT_EXPIRING"
                       ]
                     }
                   },
@@ -70336,7 +70342,10 @@
                         "FOLLOWUP_OVERDUE",
                         "SALE_WON",
                         "GOAL_DEADLINE_NEAR",
-                        "GOAL_REACHED"
+                        "GOAL_REACHED",
+                        "GOAL_PROGRESS",
+                        "GOAL_AT_RISK",
+                        "CONTRACT_EXPIRING"
                       ]
                     }
                   },
@@ -252676,7 +252685,10 @@
                 "FOLLOWUP_OVERDUE",
                 "SALE_WON",
                 "GOAL_DEADLINE_NEAR",
-                "GOAL_REACHED"
+                "GOAL_REACHED",
+                "GOAL_PROGRESS",
+                "GOAL_AT_RISK",
+                "CONTRACT_EXPIRING"
               ]
             }
           },
@@ -252695,7 +252707,10 @@
                 "FOLLOWUP_OVERDUE",
                 "SALE_WON",
                 "GOAL_DEADLINE_NEAR",
-                "GOAL_REACHED"
+                "GOAL_REACHED",
+                "GOAL_PROGRESS",
+                "GOAL_AT_RISK",
+                "CONTRACT_EXPIRING"
               ]
             }
           },
@@ -252781,7 +252796,10 @@
               "FOLLOWUP_OVERDUE",
               "SALE_WON",
               "GOAL_DEADLINE_NEAR",
-              "GOAL_REACHED"
+              "GOAL_REACHED",
+              "GOAL_PROGRESS",
+              "GOAL_AT_RISK",
+              "CONTRACT_EXPIRING"
             ]
           },
           "label": {

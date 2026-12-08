@@ -4,12 +4,14 @@ vi.mock('../notification-emitter', () => ({
   emitNotification: vi.fn(),
 }))
 vi.mock('../crm-notification-helpers', () => ({
+  notifyCrmContractExpiringKind: vi.fn(),
   notifyCrmLeadAssignedKind: vi.fn(),
   notifyCrmSaleWon: vi.fn(),
   notifyCrmFollowupOverdue: vi.fn(),
 }))
 
 import {
+  notifyCrmContractExpiringKind,
   notifyCrmFollowupOverdue,
   notifyCrmLeadAssignedKind,
   notifyCrmSaleWon,
@@ -17,6 +19,8 @@ import {
 import {
   notifyCrmCampaignFinished,
   notifyCrmCompetitorSyncFailed,
+  notifyCrmContractExpiring,
+  notifyCrmCustomerRenewal,
   notifyCrmCustomerHealthDrop,
   notifyCrmDealClosed,
   notifyCrmFormSubmitted,
@@ -37,6 +41,7 @@ import { emitNotification } from '../notification-emitter'
 const mockedEmit = vi.mocked(emitNotification)
 const mockedLeadAssigned = vi.mocked(notifyCrmLeadAssignedKind)
 const mockedSaleWon = vi.mocked(notifyCrmSaleWon)
+const mockedContractExpiring = vi.mocked(notifyCrmContractExpiringKind)
 const mockedFollowupOverdue = vi.mocked(notifyCrmFollowupOverdue)
 
 function lastCall() {
@@ -49,6 +54,7 @@ beforeEach(() => {
   mockedLeadAssigned.mockResolvedValue(1)
   mockedSaleWon.mockResolvedValue(1)
   mockedFollowupOverdue.mockResolvedValue(1)
+  mockedContractExpiring.mockResolvedValue(1)
 })
 
 describe('CRM notifications', () => {
@@ -436,5 +442,54 @@ describe('notifyCrmApolloImportDone', () => {
       }),
     )
     expect(lastCall()?.body).not.toContain('Motivo principal')
+  })
+})
+
+describe('contract renewal notices go through the catalog', () => {
+  const termEnd = new Date('2027-02-01T12:00:00Z')
+
+  it('customer renewal: one notice per contract, term end and stage', async () => {
+    await expect(
+      notifyCrmCustomerRenewal({
+        workspaceId: 'ws1',
+        contractId: 'c1',
+        contractName: 'Plano Anual',
+        customerName: 'Acme',
+        recipientId: 'u1',
+        body: 'Faltam 30 dias para o vencimento.',
+        dueAt: termEnd,
+        stage: 30,
+      }),
+    ).resolves.toBe(1)
+    expect(mockedContractExpiring).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        contractId: 'c1',
+        ownerId: 'u1',
+        termEnd,
+        window: '30',
+      }),
+    )
+    expect(mockedEmit).not.toHaveBeenCalled()
+  })
+
+  it('deals contract alert: its own screen and window', async () => {
+    await notifyCrmContractExpiring({
+      workspaceId: 'ws1',
+      contractId: 'k1',
+      contractName: 'Contrato',
+      customerName: 'Acme',
+      recipientId: 'u1',
+      termEnd,
+      body: 'vence em 30 dia(s)',
+    })
+    expect(mockedContractExpiring).toHaveBeenCalledWith(
+      expect.objectContaining({
+        window: 'ALERT',
+        path: '/crm/renewals',
+        termEnd,
+      }),
+    )
+    expect(mockedEmit).not.toHaveBeenCalled()
   })
 })
