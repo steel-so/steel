@@ -60,6 +60,9 @@ export function CrmReportHub({
             <p className='line-clamp-3 text-sm text-muted-foreground'>
               {entry.description}
             </p>
+            <p className='text-xs text-muted-foreground'>
+              Tabela com filtros e exportação em Excel, CSV e PDF.
+            </p>
             <div className='flex gap-2'>
               <Button
                 type='button'

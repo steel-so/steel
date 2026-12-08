@@ -44,23 +44,29 @@ describe('CRM > Relatórios (browser)', () => {
         .getByRole('link', { name: 'Campanhas' })
         .click()
       await page.waitForURL(/\/crm\/reports\/standard\/campaigns/)
-      await page.getByText('Campanha do Navegador').first().waitFor()
+      const table = page.getByRole('table', { name: 'Campanhas' })
+      await table.getByText('Campanha do Navegador').waitFor()
+      expect(
+        await page
+          .getByRole('link', { name: 'Abrir painel' })
+          .getAttribute('href'),
+      ).toBe(`/${workspace.slug}/crm/dashboards`)
 
       await page.getByLabel('Filtrar por Canal').click()
       await page.locator('label', { hasText: /^WhatsApp$/ }).click()
       await page.waitForURL(/channels=WHATSAPP/)
-      await page.getByText('Campanha do Navegador').first().waitFor({
+      await table.getByText('Campanha do Navegador').waitFor({
         state: 'detached',
       })
 
       await page.locator('label', { hasText: /^WhatsApp$/ }).click()
       await page.keyboard.press('Escape')
-      await page.getByText('Campanha do Navegador').first().waitFor()
+      await table.getByText('Campanha do Navegador').waitFor()
 
-      await page.getByText('Exportar').click()
+      await page.getByRole('button', { name: 'Exportar' }).click()
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.getByText('CSV (.csv)').click(),
+        page.getByRole('menuitem', { name: 'CSV (.csv)' }).click(),
       ])
       expect(download.suggestedFilename()).toMatch(/\.csv$/)
     } finally {

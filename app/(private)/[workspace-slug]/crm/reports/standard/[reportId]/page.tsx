@@ -41,12 +41,15 @@ export default async function CrmStandardReportPage({
     <div className='flex h-full w-full min-h-0 flex-col'>
       <HeaderInternalNavigation>
         <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title={`Relatórios · ${definition.title}`}>
+          <HeaderBreadcrumbCrumb title='Relatórios'>
             <SteelIcon
               icon={ChartHistogramIcon}
               strokeWidth={2}
               className='text-primary'
             />
+          </HeaderBreadcrumbCrumb>
+          <HeaderBreadcrumbCrumb title={definition.title}>
+            {null}
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>

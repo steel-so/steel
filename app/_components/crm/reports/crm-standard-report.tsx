@@ -2,6 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
 import {
   reportDownloadUrl,
@@ -18,13 +20,14 @@ import {
 } from '@/src/lib/crm-reports/filters'
 import { ReportExportMenu } from './report-export-menu'
 import { ReportFilterBar, type ReportFilterValue } from './report-filter-bar'
+import { ReportPageHeader } from './report-page-parts'
 import { ReportResultView } from './report-result-view'
 
 function toQuery(value: ReportFilterValue): string {
   return new URLSearchParams(value).toString()
 }
 
-/** Page body of a registered report: filters (URL + saved view), result, export. */
+/** Page body of a registered report: header, filters (URL + saved view), summary, table, export. */
 export function CrmStandardReport({
   workspaceId,
   slug,
@@ -77,20 +80,13 @@ export function CrmStandardReport({
   }
 
   return (
-    <div className='flex flex-col gap-4 p-6'>
-      <header className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='max-w-3xl'>
-          <h1 className='text-xl font-semibold'>
-            {entry?.name ?? run.data?.title ?? 'Relatório'}
-          </h1>
-          {entry?.description && (
-            <p className='mt-1 text-sm text-muted-foreground'>
-              {entry.description}
-            </p>
-          )}
-        </div>
-        <ReportExportMenu onExport={download} disabled={!run.data} />
-      </header>
+    <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 p-6'>
+      <ReportPageHeader
+        title={entry?.name ?? run.data?.title ?? 'Relatório'}
+        description={entry?.description}
+        slug={slug}
+        actions={<ReportExportMenu onExport={download} disabled={!run.data} />}
+      />
 
       <ReportFilterBar
         value={filters}
@@ -114,12 +110,16 @@ export function CrmStandardReport({
       />
 
       {run.isPending && (
-        <p className='text-sm text-muted-foreground'>Gerando relatório...</p>
+        <div className='space-y-3' aria-busy='true'>
+          <Skeleton className='h-16 w-full' />
+          <Skeleton className='h-64 w-full' />
+        </div>
       )}
       {run.isError && (
-        <p role='alert' className='text-sm text-destructive'>
-          {run.error.message}
-        </p>
+        <Alert variant='destructive'>
+          <AlertTitle>Não foi possível gerar o relatório</AlertTitle>
+          <AlertDescription>{run.error.message}</AlertDescription>
+        </Alert>
       )}
       {run.data && <ReportResultView result={run.data} slug={slug} />}
     </div>

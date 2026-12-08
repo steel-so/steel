@@ -1,20 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { mockFetch, renderWithQuery } from '@/src/__tests__/component-utils'
 import type { CrmSalesPerformanceDTO } from '@/types/crm-report-sales'
+import { sortRows } from '../../report-data-table'
 import { formatDuration, formatReportValue } from '../format'
 import { SalesPerformanceReport } from '../sales-performance-report'
-import { sortRows } from '../sortable-report-table'
-
-vi.mock('@/app/_components/crm/section/crm-bar-chart', () => ({
-  CrmBarChart: ({ data }: { data: { label: string; value: number }[] }) => (
-    <ul data-testid='bars'>
-      {data.map((item) => (
-        <li key={item.label}>{`${item.label}=${item.value}`}</li>
-      ))}
-    </ul>
-  ),
-}))
 
 const WS = 'ws_1'
 const REPORT = '/crm/reports/sales-performance'
@@ -203,56 +193,40 @@ const reportCalls = (spy: ReturnType<typeof mockFetch>) =>
     .filter((url) => url.includes(REPORT))
 
 describe('<SalesPerformanceReport />', () => {
-  it('shows the KPI cards with the median beside and "Sem dados" where there is none', async () => {
+  it('shows a summary strip of four totals, without cards or charts', async () => {
     setup()
     await screen.findByText('Receita total')
 
-    const lead = document.querySelector('[data-kpi="leadResponseTime"]')
-    expect(lead?.textContent).toContain('4 min 20 s')
-    expect(lead?.textContent).toContain('Mediana: 2 min')
-    expect(lead?.getAttribute('title')).toBe(
-      'Definição de Tempo de resposta do lead',
-    )
-
-    const first = document.querySelector('[data-kpi="userFirstResponse"]')
-    expect(first?.textContent).toContain('Sem dados')
+    const strip = screen.getByLabelText('Resumo')
+    expect(strip.querySelectorAll('[data-kpi]').length).toBeLessThanOrEqual(4)
     expect(
-      document.querySelector('[data-kpi="goalAttainment"]')?.textContent,
-    ).toContain('Sem dados')
-
-    expect(
-      document.querySelector('[data-kpi="totalRevenue"]')?.textContent,
+      strip.querySelector('[data-kpi="totalRevenue"]')?.textContent,
     ).toMatch(/4\.000,00/)
     expect(
-      document.querySelector('[data-kpi="conversionRate"]')?.textContent,
+      strip.querySelector('[data-kpi="conversionRate"]')?.textContent,
     ).toContain('33,3%')
+    expect(strip.querySelector('[data-kpi="leadResponseTime"]')).toBeNull()
+    expect(screen.queryByText('Tendência')).toBeNull()
+    expect(screen.queryByRole('list', { name: /Funil/ })).toBeNull()
   })
 
-  it('draws the funnel with the step conversion and links each stage to the lead list', async () => {
+  it('links to the dashboards list', async () => {
     setup()
-    const funnel = await screen.findByRole('list', {
-      name: 'Funil de conversão por etapa',
+    const link = await screen.findByRole('link', { name: /Abrir painel/ })
+    expect(link.getAttribute('href')).toBe('/acme/crm/dashboards')
+  })
+
+  it('shows the funnel as a table linking each stage to the lead list', async () => {
+    setup()
+    const table = await screen.findByRole('table', {
+      name: 'Conversão por etapa',
     })
 
-    const received = within(funnel).getByText('Lead recebido')
-    expect(received.closest('li')?.textContent).toContain('10 leads')
-    expect(received.closest('li')?.textContent).toContain('60,0% avançam')
+    const received = within(table).getByRole('link', { name: 'Lead recebido' })
     expect(received.getAttribute('href')).toMatch(
       /^\/acme\/crm\/leads\?stage=RECEIVED&from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/,
     )
-    expect(
-      within(funnel).getByText('Venda perdida').closest('li')?.textContent,
-    ).not.toContain('avançam')
-  })
-
-  it('charts revenue by month and the cycle in days', async () => {
-    setup()
-    await screen.findByText('Receita total')
-
-    const bars = (await screen.findAllByTestId('bars')).map(
-      (node) => node.textContent,
-    )
-    expect(bars).toEqual(['12/2026=4000', '12/2026=12.5'])
+    expect(received.closest('tr')?.textContent).toContain('60,0%')
   })
 
   it('lists the individual table by rank and links each name to the lead list', async () => {
@@ -314,7 +288,7 @@ describe('<SalesPerformanceReport />', () => {
 
   it('refetches with the chosen period', async () => {
     const spy = setup()
-    await screen.findByText('Receita total')
+    await screen.findByLabelText('Resumo')
     const before = reportCalls(spy).at(-1) ?? ''
 
     fireEvent.change(screen.getByLabelText('Período'), {
@@ -383,15 +357,15 @@ describe('<SalesPerformanceReport />', () => {
           ...report().tables,
           funnel: {
             ...report().tables.funnel,
-            rows: [{ stage: 'RECEIVED', label: 'Lead recebido', reached: 0 }],
+            rows: [],
           },
         },
       }),
     )
 
     expect(
-      (await screen.findAllByText('Nenhum lead captado no período.')).length,
-    ).toBeGreaterThan(0)
+      await screen.findByText('Nenhum lead captado no período.'),
+    ).toBeTruthy()
   })
 })
 
