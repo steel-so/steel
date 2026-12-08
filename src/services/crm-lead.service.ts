@@ -3,6 +3,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import {
   crmLeadAlreadyClosed,
   crmLeadDuplicate,
+  crmLeadOriginLocked,
   crmLeadProposalNotFound,
   crmLeadReopenNotAllowed,
   crmLeadStageRequirementsNotMet,
@@ -541,6 +542,14 @@ export const CrmLeadService = {
 
     const existing = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!existing.ok) return existing
+
+    if (
+      dto.source !== undefined &&
+      existing.value.source &&
+      dto.source !== existing.value.source
+    ) {
+      return err(crmLeadOriginLocked())
+    }
 
     let score: number | undefined
     const scoreRelevantFields =

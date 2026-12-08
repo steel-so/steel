@@ -830,6 +830,41 @@ describe('CrmLeadService.update()', () => {
     )
   })
 
+  it('should refuse to change an origin that is already set', async () => {
+    mockRole()
+    mockedLeadRepo.findById.mockResolvedValue(
+      ok(createFakeCrmLead({ source: 'Apollo' })),
+    )
+
+    const result = await CrmLeadService.update('u1', 'ws1', 'l1', {
+      source: 'Indicação',
+    })
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.code).toBe('CRM_LEAD_ORIGIN_LOCKED')
+    expect(mockedLeadRepo.update).not.toHaveBeenCalled()
+  })
+
+  it('should accept the same origin again and fill an empty one', async () => {
+    mockRole()
+    mockedScoringRepo.listActiveByWorkspace.mockResolvedValue(ok([]))
+    mockedLeadRepo.update.mockResolvedValue(ok(createFakeCrmLead()))
+
+    mockedLeadRepo.findById.mockResolvedValue(
+      ok(createFakeCrmLead({ source: 'Apollo' })),
+    )
+    expectOk(
+      await CrmLeadService.update('u1', 'ws1', 'l1', { source: 'Apollo' }),
+    )
+
+    mockedLeadRepo.findById.mockResolvedValue(
+      ok(createFakeCrmLead({ source: null })),
+    )
+    expectOk(
+      await CrmLeadService.update('u1', 'ws1', 'l1', { source: 'WhatsApp' }),
+    )
+  })
+
   it.each([
     ['name', { name: 'X' }],
     ['emails', { emails: ['x@y.com'] }],

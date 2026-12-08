@@ -101,6 +101,7 @@ export {
   crmLeadAlreadyConverted,
   crmLeadDuplicate,
   crmLeadNotFound,
+  crmLeadOriginLocked,
   crmLeadProposalNotFound,
   crmLeadQualificationNotFound,
   crmLeadReopenNotAllowed,

@@ -56,14 +56,13 @@ describe('CrmLeadRepository', () => {
       expect(found?.id).toBe(seeded.id)
     })
 
-    it('should ignore closed, deleted and other-workspace leads', async () => {
+    it('should ignore deleted and other-workspace leads', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
         seedWorkspace(),
         seedUser(),
       ])
       const emails = ['jane@acme.com']
-      await seedCrmLead(workspace.id, user.id, { emails, stage: 'CLOSED' })
       await seedCrmLead(workspace.id, user.id, {
         emails,
         deletedAt: new Date(),
@@ -77,6 +76,23 @@ describe('CrmLeadRepository', () => {
         }),
       )
       expect(found).toBeNull()
+    })
+
+    it('should match a closed lead so it is never captured twice', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const emails = ['jane@acme.com']
+      const closed = await seedCrmLead(workspace.id, user.id, {
+        emails,
+        stage: 'CLOSED',
+      })
+
+      const found = expectOk(
+        await CrmLeadRepository.findOpenByContacts(workspace.id, {
+          emails,
+          phones: [],
+        }),
+      )
+      expect(found?.id).toBe(closed.id)
     })
 
     it('should return null without contacts', async () => {

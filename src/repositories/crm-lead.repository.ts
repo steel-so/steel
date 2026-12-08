@@ -63,7 +63,7 @@ export const CrmLeadRepository = {
   },
 
   /**
-   * Lead em aberto (não fechado, não excluído) mais antigo da workspace que
+   * Lead (em qualquer etapa, inclusive fechado; só não excluído) mais antigo da workspace que
    * compartilha ao menos um e-mail (case-insensitive) ou telefone (só
    * dígitos). Base do dedupe de entrada de leads em todos os canais.
    * Espera `emails` em minúsculas e `phones` só com dígitos.
@@ -80,7 +80,6 @@ export const CrmLeadRepository = {
         SELECT id FROM crm_leads
         WHERE workspace_id = ${workspaceId}
           AND deleted_at IS NULL
-          AND stage <> 'CLOSED'
           AND (
             EXISTS (
               SELECT 1 FROM unnest(emails) e
