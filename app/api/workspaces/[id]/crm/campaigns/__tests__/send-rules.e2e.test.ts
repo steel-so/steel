@@ -43,7 +43,11 @@ describe('/api/workspaces/[id]/crm/campaigns — send rules', () => {
     )
     const { id } = await draft(base, user.cookie, 'Vendas')
     const product = await prisma.crmProduct.create({
-      data: { workspaceId: workspace.id, name: 'Plano Pro' },
+      data: {
+        workspaceId: workspace.id,
+        name: 'Plano Pro',
+        createdById: user.id,
+      },
     })
 
     const saved = await patchJson(
@@ -83,7 +87,11 @@ describe('/api/workspaces/[id]/crm/campaigns — send rules', () => {
     )
     await draft(base, user.cookie, 'Vendas')
     const product = await prisma.crmProduct.create({
-      data: { workspaceId: workspace.id, name: 'Plano Pro' },
+      data: {
+        workspaceId: workspace.id,
+        name: 'Plano Pro',
+        createdById: user.id,
+      },
     })
 
     const options = (

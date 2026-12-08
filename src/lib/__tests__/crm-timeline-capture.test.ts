@@ -29,9 +29,11 @@ function oppRow(over: Row = {}): Row {
 
 function makeClient() {
   const created: Row[] = []
-  const createMany = vi.fn(async ({ data }: { data: Row[] }) => {
-    created.push(...data)
-  })
+  const createMany = vi.fn(
+    async ({ data }: { data: Row[]; skipDuplicates?: boolean }) => {
+      created.push(...data)
+    },
+  )
   const client = {
     crmTimelineEvent: { createMany },
     crmLead: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },

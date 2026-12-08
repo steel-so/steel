@@ -13,6 +13,7 @@ import { createFakeMembership } from '@/src/__tests__/factories/membership.facto
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { crmProposalNotFound, databaseError, notFound } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
+import type { UpdateCrmLeadDTO } from '@/src/schemas/crm-lead.schema'
 
 vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
@@ -869,7 +870,7 @@ describe('CrmLeadService.update()', () => {
     )
   })
 
-  it.each([
+  it.each<[string, UpdateCrmLeadDTO]>([
     ['name', { name: 'X' }],
     ['emails', { emails: ['x@y.com'] }],
     ['phones', { phones: ['1234'] }],

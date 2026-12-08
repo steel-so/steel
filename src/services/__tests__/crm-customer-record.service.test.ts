@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { createFakeCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
+import { createFakeResolvedCrmSettings } from '@/src/__tests__/factories/crm-settings.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { crmCustomerConflict, notFound } from '@/src/errors'
@@ -501,14 +502,7 @@ describe('inactivityTick', () => {
   beforeEach(() => {
     health.listCrmWorkspaceIds.mockResolvedValue(ok([WS]))
     settings.resolve.mockResolvedValue(
-      ok({
-        leadReopenStage: 'RECEIVED',
-        proposalValidityDays: 15,
-        notifyProposalExpiry: true,
-        customerInactiveAfterDays: 90,
-        customerWinbackEnabled: false,
-        customerWinbackCampaignId: null,
-      }),
+      ok(createFakeResolvedCrmSettings({ customerInactiveAfterDays: 90 })),
     )
     repo.latestActivity.mockResolvedValue(
       ok({ byPerson: new Map(), byCompany: new Map() }),
@@ -603,14 +597,7 @@ describe('inactivityTick', () => {
 
   it('uses the days configured by the workspace', async () => {
     settings.resolve.mockResolvedValue(
-      ok({
-        leadReopenStage: 'RECEIVED',
-        proposalValidityDays: 15,
-        notifyProposalExpiry: true,
-        customerInactiveAfterDays: 365,
-        customerWinbackEnabled: false,
-        customerWinbackCampaignId: null,
-      }),
+      ok(createFakeResolvedCrmSettings({ customerInactiveAfterDays: 365 })),
     )
     repo.listForInactivityScan.mockResolvedValue(ok([scanRow()]))
 
@@ -622,14 +609,7 @@ describe('inactivityTick', () => {
     settings.resolve
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce(
-        ok({
-          leadReopenStage: 'RECEIVED',
-          proposalValidityDays: 15,
-          notifyProposalExpiry: true,
-          customerInactiveAfterDays: 90,
-          customerWinbackEnabled: false,
-          customerWinbackCampaignId: null,
-        }),
+        ok(createFakeResolvedCrmSettings({ customerInactiveAfterDays: 90 })),
       )
     repo.listForInactivityScan.mockResolvedValue(ok([scanRow()]))
 

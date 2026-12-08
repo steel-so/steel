@@ -291,7 +291,11 @@ function runWithSteps(
   overrides: Parameters<typeof createFakeCrmWorkflowRun>[0] = {},
   steps: ReturnType<typeof createFakeCrmWorkflowRunStep>[] = [],
 ) {
-  return { ...createFakeCrmWorkflowRun(overrides), steps }
+  return {
+    ...createFakeCrmWorkflowRun(overrides),
+    steps,
+    version: { version: 1 },
+  }
 }
 
 /** Todo método autenticado passa por membership → módulo → permissão → load. */
@@ -804,7 +808,12 @@ describe('CrmWorkflowService — runs', () => {
     asMember('VIEWER')
     withWorkflow()
     mockedRunRepo.listByWorkflow.mockResolvedValue(
-      ok([createFakeCrmWorkflowRun({ id: 'r1', status: 'COMPLETED' })]),
+      ok([
+        {
+          ...createFakeCrmWorkflowRun({ id: 'r1', status: 'COMPLETED' }),
+          version: { version: 1 },
+        },
+      ]),
     )
     const runs = expectOk(await CrmWorkflowService.listRuns('u1', WS, WF))
     expect(runs.map((r) => [r.id, r.status])).toEqual([['r1', 'COMPLETED']])

@@ -6,6 +6,7 @@ import {
   createFakeCrmEmailCampaign,
   createFakeCrmEmailCampaignRecipient,
   createFakeCrmEmailTemplate,
+  createFakeCrmMailingListMember,
 } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import { createBuilderDocument } from '@/src/lib/crm-email-builder/layouts'
 import {
@@ -114,15 +115,16 @@ describe('toCrmMailingListMemberDTO()', () => {
   it('should map a member', () => {
     const createdAt = new Date('2026-10-09T12:00:00.000Z')
     expect(
-      toCrmMailingListMemberDTO({
-        id: 'm1',
-        mailingListId: 'l1',
-        email: 'a@b.com',
-        phone: null,
-        name: null,
-        personId: 'p1',
-        createdAt,
-      }),
+      toCrmMailingListMemberDTO(
+        createFakeCrmMailingListMember({
+          id: 'm1',
+          mailingListId: 'l1',
+          email: 'a@b.com',
+          name: null,
+          personId: 'p1',
+          createdAt,
+        }),
+      ),
     ).toEqual({
       id: 'm1',
       mailingListId: 'l1',
@@ -130,6 +132,14 @@ describe('toCrmMailingListMemberDTO()', () => {
       phone: null,
       name: null,
       personId: 'p1',
+      leadId: null,
+      status: 'ACTIVE',
+      company: null,
+      city: null,
+      state: null,
+      origin: null,
+      temperature: null,
+      leadStage: null,
       createdAt: '2026-10-09T12:00:00.000Z',
       campaignsSent: 0,
       campaignsRead: 0,

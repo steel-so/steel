@@ -103,6 +103,7 @@ export function createFakeCrmCampaignRecipient(
     whatsappRepliedAt: null,
     conversationId: null,
     convertedAt: null,
+    handoffAt: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

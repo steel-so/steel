@@ -134,7 +134,6 @@ export function sdConnection(
     phoneNumber: '5511988887777',
     status: 'CONNECTED',
     statusError: null,
-    captureLeads: false,
     zapiInstanceId: 'inst-1',
     metaPhoneNumberId: null,
     metaWabaId: null,

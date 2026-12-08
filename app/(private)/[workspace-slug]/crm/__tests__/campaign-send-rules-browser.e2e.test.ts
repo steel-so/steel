@@ -25,7 +25,11 @@ describe('Campaign send rules (browser)', () => {
     const { user, workspace } = await authenticatedOwner()
     const base = `/api/workspaces/${workspace.id}/crm/campaigns`
     const product = await prisma.crmProduct.create({
-      data: { workspaceId: workspace.id, name: 'Plano Pro' },
+      data: {
+        workspaceId: workspace.id,
+        name: 'Plano Pro',
+        createdById: user.id,
+      },
     })
     const nurture = (
       await (await postJson(base, { name: 'Nutrição' }, user.cookie)).json()

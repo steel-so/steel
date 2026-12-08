@@ -290,6 +290,7 @@ describe('crm_get_forecast', () => {
             attainmentPct: null,
           }),
         ],
+        noCloseDate: { count: 0, amount: 0, weightedAmount: 0, items: [] },
       }),
     )
   })

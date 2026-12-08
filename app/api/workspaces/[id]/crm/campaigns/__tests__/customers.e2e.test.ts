@@ -11,7 +11,7 @@ const NO_BASE = { mailingListIds: [], allPeople: false, leadStages: [] }
 
 async function seedCustomers(workspaceId: string, userId: string) {
   const product = await prisma.crmProduct.create({
-    data: { workspaceId, name: 'Plano Pro' },
+    data: { workspaceId, name: 'Plano Pro', createdById: userId },
   })
   const make = async (
     name: string,

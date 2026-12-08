@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeCrmCampaign } from '@/src/__tests__/factories/crm-campaign.factory'
+import { createFakeResolvedCrmSettings } from '@/src/__tests__/factories/crm-settings.factory'
 import { databaseError } from '@/src/errors'
 import type { CustomerAudienceRecord } from '@/src/lib/crm-campaign/customer-audience'
 import { err, ok } from '@/src/lib/result'
@@ -18,7 +19,10 @@ import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repositor
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCustomerCampaignRepository } from '@/src/repositories/crm-customer-campaign.repository'
 import { CrmCustomerWinbackService as Service } from '../crm-customer-winback.service'
-import { CrmSettingsService } from '../crm-settings.service'
+import {
+  CrmSettingsService,
+  type ResolvedCrmSettings,
+} from '../crm-settings.service'
 
 const campaigns = vi.mocked(CrmCampaignRepository)
 const audience = vi.mocked(CrmCampaignAudienceRepository)
@@ -28,16 +32,14 @@ const settings = vi.mocked(CrmSettingsService)
 const WS = 'ws1'
 const NOW = new Date('2026-12-20T12:00:00.000Z')
 
-function resolved(overrides: Record<string, unknown> = {}) {
-  return ok({
-    leadReopenStage: 'RECEIVED' as const,
-    proposalValidityDays: 15,
-    notifyProposalExpiry: true,
-    customerInactiveAfterDays: 90,
-    customerWinbackEnabled: true,
-    customerWinbackCampaignId: 'cmp1',
-    ...overrides,
-  })
+function resolved(overrides: Partial<ResolvedCrmSettings> = {}) {
+  return ok(
+    createFakeResolvedCrmSettings({
+      customerWinbackEnabled: true,
+      customerWinbackCampaignId: 'cmp1',
+      ...overrides,
+    }),
+  )
 }
 
 function record(
