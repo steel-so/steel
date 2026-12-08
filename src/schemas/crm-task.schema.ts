@@ -46,8 +46,8 @@ export const ListCrmTasksSchema = z.object({
   /** `true`: open tasks whose due date has passed ("atrasados"). */
   overdue: z
     .string()
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v === 'true')),
+    .transform((v) => v === 'true')
+    .optional(),
 })
 
 export type ListCrmTasksDTO = z.infer<typeof ListCrmTasksSchema>

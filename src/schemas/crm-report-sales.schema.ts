@@ -20,7 +20,7 @@ function boundary(value: string, edge: 'start' | 'end'): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-const list = <T extends z.ZodType>(item: T) =>
+const list = <T extends z.ZodType<unknown, string>>(item: T) =>
   z
     .string()
     .transform((value) =>

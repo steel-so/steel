@@ -15,7 +15,10 @@ import { H3 } from '@/components/typography/heading/h3'
 import { Muted } from '@/components/typography/text/muted'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
-import { IntegrationStatusPanel } from './integration-status-panel'
+import {
+  IntegrationStatusPanel,
+  type ReconnectFlash,
+} from './integration-status-panel'
 import { IntegrationsManager } from './integrations-manager'
 
 export const metadata: Metadata = {
@@ -53,7 +56,7 @@ export default async function SettingsIntegrationsPage({
   const canManage = PRIVILEGED_ROLES.includes(membership.value.role)
   const slackResult =
     query.slack === 'connected' || query.slack === 'error' ? query.slack : null
-  const flash =
+  const flash: ReconnectFlash | null =
     query.reconnect === 'connected' || query.reconnect === 'error'
       ? { status: query.reconnect, reason: query.reason ?? null }
       : null

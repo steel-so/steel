@@ -28,11 +28,11 @@ export interface CustomerCampaignPreset {
   maxAttemptsPerLead: number
 }
 
-const NO_FILTERS = {
-  statuses: [],
-  productIds: [],
-  accountOwnerIds: [],
-} as const
+const noFilters = () => ({
+  statuses: [] as ('ACTIVE' | 'INACTIVE')[],
+  productIds: [] as string[],
+  accountOwnerIds: [] as string[],
+})
 
 export const CUSTOMER_CAMPAIGN_PRESETS: readonly CustomerCampaignPreset[] = [
   {
@@ -40,7 +40,7 @@ export const CUSTOMER_CAMPAIGN_PRESETS: readonly CustomerCampaignPreset[] = [
     name: 'Recuperação de clientes inativos',
     description:
       'Clientes que ficaram inativos: e-mail primeiro e, dois dias depois, WhatsApp. Para de falar com quem responde.',
-    filters: { ...NO_FILTERS, statuses: ['INACTIVE'] },
+    filters: { ...noFilters(), statuses: ['INACTIVE'] },
     emailSubject: '{{primeiro_nome}}, sentimos a sua falta',
     emailParagraphs: [
       'Olá, {{primeiro_nome}}!',
@@ -57,7 +57,7 @@ export const CUSTOMER_CAMPAIGN_PRESETS: readonly CustomerCampaignPreset[] = [
     name: 'Reativação por contrato vencido',
     description:
       'Clientes com contrato vencido e nenhum contrato ativo: convite para renovar.',
-    filters: { ...NO_FILTERS, contractExpired: true },
+    filters: { ...noFilters(), contractExpired: true },
     emailSubject: '{{primeiro_nome}}, o seu contrato venceu',
     emailParagraphs: [
       'Olá, {{primeiro_nome}}!',
@@ -74,7 +74,7 @@ export const CUSTOMER_CAMPAIGN_PRESETS: readonly CustomerCampaignPreset[] = [
     name: 'Ativos em risco',
     description: `Clientes ativos sem atividade há ${CRM_AT_RISK_DEFAULT_DAYS} dias ou com contrato vencido: um contato antes de virarem inativos.`,
     filters: {
-      ...NO_FILTERS,
+      ...noFilters(),
       statuses: ['ACTIVE'],
       atRisk: true,
       noActivityDays: CRM_AT_RISK_DEFAULT_DAYS,

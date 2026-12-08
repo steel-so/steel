@@ -28,7 +28,7 @@ import {
  * Bloquear nunca apaga dados; desbloquear mantém o histórico.
  */
 
-const TAGS = ['CRM · Lista de bloqueio']
+const TAGS: RouteConfig['tags'] = ['CRM · Lista de bloqueio']
 const BASE = '/workspaces/{id}/crm/communication-blocks'
 
 const BLOCK_NOT_FOUND: ErrorEntry = {

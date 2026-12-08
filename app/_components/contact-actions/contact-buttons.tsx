@@ -61,7 +61,10 @@ function Face({
   )
 }
 
-const sizeFor = (variant: 'button' | 'icon', size: 'sm' | 'xs') =>
+const sizeFor = (
+  variant: 'button' | 'icon',
+  size: 'sm' | 'xs',
+): 'sm' | 'xs' | 'icon-xs' | 'icon-sm' =>
   variant === 'icon' ? (size === 'xs' ? 'icon-xs' : 'icon-sm') : size
 
 /**

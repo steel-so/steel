@@ -8,7 +8,7 @@ import type { TimelineOrigin, TimelineRef } from './types'
  * Prisma capture extension attributes every field change without the
  * services knowing about it.
  */
-export interface TimelineContext {
+export type TimelineContext = {
   origin: TimelineOrigin
   /** Overrides the user of the session (API token owner, impersonation). */
   actorUserId?: string | null

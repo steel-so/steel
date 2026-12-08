@@ -29,7 +29,7 @@ export interface FunnelEvent {
   createdAt: Date
 }
 
-export interface FunnelRow {
+export type FunnelRow = {
   stage: CrmLeadStageValue
   label: string
   /** Leads that got to this stage or any later one. */
