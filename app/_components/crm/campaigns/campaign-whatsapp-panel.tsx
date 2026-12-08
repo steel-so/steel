@@ -574,7 +574,7 @@ export function CampaignWhatsAppPanel({
           {draft.emailEnabled ? (
             <div className='flex flex-col gap-2'>
               <Label htmlFor='wa-delay'>
-                Enviar quantas horas depois do e-mail?
+                Intervalo entre o primeiro e o segundo envio (horas)
               </Label>
               <Input
                 id='wa-delay'
@@ -593,7 +593,7 @@ export function CampaignWhatsAppPanel({
                 }
               />
               <p className='text-muted-foreground text-xs'>
-                0 = junto com o e-mail. Respostas viram conversas na
+                0 = os dois canais juntos. Respostas viram conversas na
                 Comunicação, ligadas ao contato.
               </p>
             </div>

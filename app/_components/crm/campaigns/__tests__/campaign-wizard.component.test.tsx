@@ -237,7 +237,9 @@ describe('CrmCampaignWizard', () => {
       target: { value: 'Oferta' },
     })
     fireEvent.change(
-      screen.getByLabelText('Enviar quantas horas depois do e-mail?'),
+      screen.getByLabelText(
+        'Intervalo entre o primeiro e o segundo envio (horas)',
+      ),
       {
         target: { value: '2' },
       },
@@ -287,7 +289,9 @@ describe('CrmCampaignWizard', () => {
     ).toBeTruthy()
     // The send window sits under "Opções avançadas de envio".
     expect(screen.getByText('Opções avançadas de envio')).toBeTruthy()
-    fireEvent.click(screen.getByRole('switch', { hidden: true }))
+    fireEvent.click(
+      screen.getByRole('switch', { hidden: true, name: /janela de envio/i }),
+    )
     expect((screen.getByLabelText('Das') as HTMLInputElement).value).toBe('8')
     expect((screen.getByLabelText('às') as HTMLInputElement).value).toBe('18')
   })

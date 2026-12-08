@@ -389,6 +389,8 @@ export interface CrmCampaignOptionsDTO {
     updatedAt: string
   }[]
   mailingLists: { id: string; name: string }[]
+  products: { id: string; name: string }[]
+  relationshipCampaigns: { id: string; name: string }[]
   segments?: { id: string; name: string; target: 'PERSON' | 'LEAD' | 'COMPANY' }[]
   whatsapp: {
     available: boolean

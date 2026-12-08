@@ -907,6 +907,8 @@ export const CrmCampaignService = {
       })),
       mailingLists: options.value.mailingLists,
       segments: options.value.segments ?? [],
+      products: options.value.products,
+      relationshipCampaigns: options.value.relationshipCampaigns,
       whatsapp: {
         available: reason === null,
         reason,

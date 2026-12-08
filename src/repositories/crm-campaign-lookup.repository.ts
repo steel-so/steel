@@ -280,6 +280,8 @@ export const CrmCampaignLookupRepository = {
       }[]
       mailingLists: { id: string; name: string }[]
       segments?: { id: string; name: string; target: CrmSegmentTarget }[]
+      products: { id: string; name: string }[]
+      relationshipCampaigns: { id: string; name: string }[]
       connections: (WhatsAppConnection & { templates: WhatsAppTemplate[] })[]
       sites: CampaignSiteRecord[]
       quickReplies: WhatsAppQuickReply[]
@@ -292,6 +294,8 @@ export const CrmCampaignLookupRepository = {
         canvasTemplates,
         mailingLists,
         segments,
+        products,
+        relationshipCampaigns,
         connections,
         sites,
         quickReplies,
@@ -331,6 +335,21 @@ export const CrmCampaignLookupRepository = {
           select: { id: true, name: true, target: true },
           orderBy: { name: 'asc' },
         }),
+        prisma.crmProduct.findMany({
+          where: { workspaceId },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
+        prisma.crmCampaign.findMany({
+          where: {
+            workspaceId,
+            deletedAt: null,
+            purpose: 'RELATIONSHIP',
+            status: { in: ['SENDING', 'SCHEDULED', 'DRAFT'] },
+          },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        }),
         prisma.whatsAppConnection.findMany({
           where: {
             workspaceId,
@@ -367,6 +386,8 @@ export const CrmCampaignLookupRepository = {
         })),
         mailingLists,
         segments,
+        products,
+        relationshipCampaigns,
         connections,
         sites: sites.map(toSiteRecord),
         quickReplies,

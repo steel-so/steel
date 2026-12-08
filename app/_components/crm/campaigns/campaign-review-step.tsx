@@ -30,6 +30,7 @@ import {
   toLocalInput,
 } from './campaign-labels'
 import { EmailPreview } from './campaign-previews'
+import { CampaignSendRules } from './campaign-send-rules'
 import {
   AdvancedOptions,
   campaignLinks,
@@ -470,6 +471,14 @@ export function ReviewStep({
                 </Label>
               </div>
             ) : null}
+          </AdvancedOptions>
+
+          <AdvancedOptions label='Regras de envio'>
+            <CampaignSendRules
+              draft={draft}
+              onChange={onChange}
+              options={options}
+            />
           </AdvancedOptions>
         </div>
       </div>

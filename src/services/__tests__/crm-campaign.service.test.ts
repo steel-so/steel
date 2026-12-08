@@ -930,6 +930,8 @@ describe('CrmCampaignService.options()', () => {
       },
     ],
     mailingLists: [{ id: 'ml', name: 'Lista' }],
+    products: [],
+    relationshipCampaigns: [],
     connections: [
       {
         ...connection({ id: 'meta', provider: 'META' }),

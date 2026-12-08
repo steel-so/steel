@@ -161,6 +161,8 @@ export function options(
       },
     ],
     mailingLists: [{ id: 'ml1', name: 'Clientes VIP' }],
+    products: [{ id: 'p1', name: 'Plano Pro' }],
+    relationshipCampaigns: [{ id: 'c-nurture', name: 'Nutrição' }],
     whatsapp: {
       available: true,
       reason: null,
