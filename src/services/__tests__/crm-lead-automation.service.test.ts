@@ -579,6 +579,175 @@ describe('CrmLeadAutomationService.trigger()', () => {
   })
 })
 
+describe('CrmLeadAutomationService.moveTo()', () => {
+  const move = {
+    workspaceId: 'ws1',
+    leadId: 'l1',
+    stage: 'QUALIFIED' as const,
+    source: 'workflow',
+    refId: 'run-1:n1',
+  }
+
+  it('should move forward and record a WORKFLOW_ACTION event from the workflow', async () => {
+    givenLead({ stage: 'RECEIVED' })
+
+    expect(expectOk(await CrmLeadAutomationService.moveTo(move))).toEqual({
+      applied: true,
+    })
+
+    expect(leadRepo.moveStage).toHaveBeenCalledWith(
+      'l1',
+      { stage: 'QUALIFIED' },
+      expect.objectContaining({
+        mode: 'AUTOMATIC',
+        event: 'WORKFLOW_ACTION',
+        source: 'workflow',
+        refId: 'run-1:n1',
+        actorId: null,
+      }),
+    )
+    expect(mockedAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          automation: 'WORKFLOW_ACTION',
+          source: 'workflow',
+          from: 'RECEIVED',
+          to: 'QUALIFIED',
+        }),
+      }),
+    )
+  })
+
+  it('should announce the move exactly once through the stage notification', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    eventRepo.findAutomaticByKey
+      .mockResolvedValueOnce(ok(null))
+      .mockResolvedValueOnce(ok({ id: 'e7' } as never))
+
+    expectOk(await CrmLeadAutomationService.moveTo(move))
+
+    expect(mockedNotify).toHaveBeenCalledTimes(1)
+    expect(mockedNotify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        historyId: 'e7',
+        reason: 'WORKFLOW_ACTION',
+        toStageLabel: 'Lead qualificado',
+      }),
+    )
+  })
+
+  it('should stay quiet when the workspace does not notify owners', async () => {
+    givenSettings({ funnelNotifyOwner: false })
+    givenLead({ stage: 'RECEIVED' })
+
+    expectOk(await CrmLeadAutomationService.moveTo(move))
+
+    expect(mockedNotify).not.toHaveBeenCalled()
+  })
+
+  it('should be idempotent per refId', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    eventRepo.findAutomaticByKey.mockResolvedValue(ok({ id: 'done' } as never))
+
+    expect(expectOk(await CrmLeadAutomationService.moveTo(move))).toEqual({
+      applied: false,
+      reason: 'already-applied',
+    })
+    expect(eventRepo.findAutomaticByKey).toHaveBeenCalledWith(
+      'l1',
+      'WORKFLOW_ACTION',
+      'run-1:n1',
+    )
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a backward move', { stage: 'IN_SERVICE' }, {}, 'not-forward'],
+    ['a closed lead', { stage: 'WON' }, {}, 'lead-closed'],
+    [
+      'a stage past the manager ceiling',
+      { stage: 'RECEIVED' },
+      { funnelAutomationMaxStage: 'RECEIVED' },
+      'beyond-max-stage',
+    ],
+    [
+      'the automation switched off',
+      { stage: 'RECEIVED' },
+      { funnelAutomationEnabled: false },
+      'automation-disabled',
+    ],
+  ] as const)('should skip %s', async (_label, lead, settings, reason) => {
+    givenSettings(settings)
+    givenLead(lead)
+
+    expect(expectOk(await CrmLeadAutomationService.moveTo(move))).toEqual({
+      applied: false,
+      reason,
+    })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should stop at the per-lead daily cap', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    eventRepo.countAutomaticSince.mockResolvedValue(ok(1000))
+
+    expect(expectOk(await CrmLeadAutomationService.moveTo(move))).toEqual({
+      applied: false,
+      reason: 'daily-limit',
+    })
+  })
+
+  it('should never close a lead from a workflow', async () => {
+    expect(
+      expectOk(
+        await CrmLeadAutomationService.moveTo({ ...move, stage: 'WON' }),
+      ),
+    ).toEqual({ applied: false, reason: 'requires-confirmation' })
+    expect(
+      expectOk(
+        await CrmLeadAutomationService.moveTo({ ...move, stage: 'LOST' }),
+      ),
+    ).toEqual({ applied: false, reason: 'requires-confirmation' })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should run every gate and write nothing on a dry run', async () => {
+    givenLead({ stage: 'RECEIVED' })
+
+    expect(
+      expectOk(
+        await CrmLeadAutomationService.moveTo({ ...move, dryRun: true }),
+      ),
+    ).toEqual({ applied: false, reason: 'dry-run' })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+    expect(mockedNotify).not.toHaveBeenCalled()
+  })
+
+  it('should keep trigger() unchanged for the funnel events', async () => {
+    givenLead({ stage: 'RECEIVED' })
+
+    expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+
+    expect(leadRepo.moveStage).toHaveBeenCalledWith(
+      'l1',
+      { stage: 'IN_SERVICE' },
+      expect.objectContaining({ event: 'SERVICE_STARTED' }),
+    )
+  })
+
+  it('should turn an unexpected throw into a database error', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    leadRepo.moveStage.mockRejectedValue(new Error('boom'))
+
+    expectErr(await CrmLeadAutomationService.moveTo(move), 'DATABASE_ERROR')
+  })
+})
+
 describe('CrmLeadAutomationService.revert()', () => {
   const automatic = { id: 'e1', mode: 'AUTOMATIC' }
 
