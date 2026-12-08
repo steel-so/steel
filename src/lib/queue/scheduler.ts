@@ -118,6 +118,7 @@ import {
   CrmCompetitorSyncCron,
   CrmCustomerInactivityCron,
   IntegrationStatusScanCron,
+  CrmCustomerRenewalCron,
   CrmDealsCron,
   CrmDuplicatesCron,
   CrmGoogleSyncCron,
@@ -746,6 +747,11 @@ export async function scheduleCrmDealsJobs(): Promise<void> {
     CrmDealsJob.CustomerInactivityScan,
     { pattern: CrmCustomerInactivityCron, tz: RetentionTimezone },
     { name: CrmDealsJob.CustomerInactivityScan, data: {} },
+  )
+  await queue.upsertJobScheduler(
+    CrmDealsJob.CustomerRenewalScan,
+    { pattern: CrmCustomerRenewalCron, tz: RetentionTimezone },
+    { name: CrmDealsJob.CustomerRenewalScan, data: {} },
   )
 
   logger.info('queue.scheduler.crm_deals_registered', {

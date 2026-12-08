@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { CrmPriceListsPanel } from '@/app/_components/crm/crm-price-lists-panel'
+import { CrmProductRelationsPanel } from '@/app/_components/crm/crm-product-relations-panel'
 import { CrmProductsTable } from '@/app/_components/crm/crm-products-table'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
@@ -28,7 +29,8 @@ export default async function CrmProductsPage({
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <div className='flex justify-end px-4 pt-2'>
+      <div className='flex justify-end gap-2 px-4 pt-2'>
+        <CrmProductRelationsPanel workspaceId={membership.value.workspaceId} />
         <CrmPriceListsPanel workspaceId={membership.value.workspaceId} />
       </div>
       <div className='min-h-0 flex-1'>

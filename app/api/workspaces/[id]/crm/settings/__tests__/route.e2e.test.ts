@@ -28,6 +28,8 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       goalNotificationsEnabled: true,
       goalAlertThresholds: [50, 80, 100],
       goalNotifyManagers: false,
+      renewalLeadDays: 60,
+      renewalAutoCreateOpportunity: true,
       isDefault: true,
     })
 

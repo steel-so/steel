@@ -4,8 +4,12 @@ import {
   ReorderCrmProductsSchema,
   UpdateCrmProductSchema,
 } from '@/src/schemas/crm-product.schema'
+import {
+  CreateCrmProductRelationSchema,
+  UpdateCrmProductRelationSchema,
+} from '@/src/schemas/crm-product-relation.schema'
 import type { RouteConfig } from '../../registry'
-import { CrmProductDTO } from '../../schemas/crm/products'
+import { CrmProductDTO, CrmProductRelationDTO } from '../../schemas/crm/products'
 import { CRM_ERRORS, crmAccess, describe, notFoundError } from './shared'
 
 const TAG = ['CRM · Produtos'] as const
@@ -17,6 +21,19 @@ const PRODUCT_NOT_FOUND = notFoundError(
 const SKU_CONFLICT = {
   code: 'CRM_PRODUCT_CONFLICT',
   when: 'Já existe um produto com o mesmo SKU no workspace',
+} as const
+
+const RELATION_PARAMS = {
+  productId: 'ID do produto de origem.',
+  relationId: 'ID da relação.',
+}
+const RELATION_NOT_FOUND = {
+  code: 'CRM_PRODUCT_RELATION_NOT_FOUND',
+  when: 'Relação inexistente neste produto',
+} as const
+const RELATION_CONFLICT = {
+  code: 'CRM_PRODUCT_RELATION_CONFLICT',
+  when: 'O par de produtos já tem uma relação deste tipo',
 } as const
 
 const REORDER_TEXT =
@@ -122,5 +139,83 @@ export const crmProductsRoutes: RouteConfig[] = [
     params: PRODUCT_PARAM,
     responses: { 200: { description: 'Produto excluído.', schema: null } },
     errors: [...CRM_ERRORS, PRODUCT_NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/products/{productId}/relations',
+    tags: [...TAG],
+    summary: 'Listar relações do produto',
+    description: describe(
+      'Complementos, upgrades e vendas cruzadas definidos para o produto; alimentam as sugestões de expansão na página do cliente.',
+      crmAccess('products', 'VIEW'),
+    ),
+    params: PRODUCT_PARAM,
+    responses: {
+      200: {
+        description: 'Relações.',
+        schema: z.array(CrmProductRelationDTO),
+      },
+    },
+    errors: [...CRM_ERRORS, PRODUCT_NOT_FOUND],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/products/{productId}/relations',
+    tags: [...TAG],
+    summary: 'Criar relação entre produtos',
+    description: describe(
+      '`relation` é COMPLEMENT, UPGRADE ou CROSS_SELL; `minContractAgeDays` opcional adia a sugestão até o contrato ter essa idade.',
+      crmAccess('products', 'EDIT'),
+    ),
+    consent: true,
+    params: PRODUCT_PARAM,
+    body: CreateCrmProductRelationSchema,
+    responses: {
+      201: { description: 'Relação criada.', schema: CrmProductRelationDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      PRODUCT_NOT_FOUND,
+      RELATION_CONFLICT,
+      'VALIDATION_ERROR',
+    ],
+  },
+  {
+    method: 'patch',
+    path: '/workspaces/{id}/crm/products/{productId}/relations/{relationId}',
+    tags: [...TAG],
+    summary: 'Editar relação entre produtos',
+    description: describe(
+      'Altera o tipo, o tempo mínimo de contrato ou a observação.',
+      crmAccess('products', 'EDIT'),
+    ),
+    consent: true,
+    params: RELATION_PARAMS,
+    body: UpdateCrmProductRelationSchema,
+    responses: {
+      200: { description: 'Relação atualizada.', schema: CrmProductRelationDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      RELATION_NOT_FOUND,
+      RELATION_CONFLICT,
+      'VALIDATION_ERROR',
+    ],
+  },
+  {
+    method: 'delete',
+    path: '/workspaces/{id}/crm/products/{productId}/relations/{relationId}',
+    tags: [...TAG],
+    summary: 'Excluir relação entre produtos',
+    description: describe('Remove a relação.', crmAccess('products', 'EDIT')),
+    consent: true,
+    params: RELATION_PARAMS,
+    responses: {
+      200: {
+        description: 'Removida.',
+        schema: z.object({ deleted: z.literal(true) }),
+      },
+    },
+    errors: [...CRM_ERRORS, RELATION_NOT_FOUND],
   },
 ]

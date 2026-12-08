@@ -1,6 +1,7 @@
 import type {
   CrmBillingType,
   CrmOpportunity,
+  CrmOpportunityKind,
   CrmOpportunityLineItem,
   CrmOpportunityLossReason,
   CrmOpportunityReopening,
@@ -144,6 +145,10 @@ export const CrmOpportunityRepository = {
     lossReason?: CrmOpportunityLossReason
     lossDetail?: string | null
     lossResumeAt?: Date | null
+    kind?: CrmOpportunityKind
+    customerId?: string
+    renewalContractId?: string
+    renewalTermEnd?: Date
   }): Promise<Result<CrmOpportunity>> {
     try {
       const position = await prisma.crmOpportunity.count({

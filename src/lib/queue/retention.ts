@@ -171,6 +171,9 @@ export const CrmDealsCron = '30 6 * * *' as const
 /** CRM customer inactivity: daily at 06:45, after the renewal scan. */
 export const CrmCustomerInactivityCron = '45 6 * * *' as const
 
+/** CRM customer contract renewals: daily at 07:00, after the inactivity scan. */
+export const CrmCustomerRenewalCron = '0 7 * * *' as const
+
 /** Sales cadences: due steps run every minute. */
 export const CrmCadencesCron = '* * * * *' as const
 

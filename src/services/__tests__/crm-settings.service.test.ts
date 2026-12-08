@@ -43,6 +43,8 @@ describe('CrmSettingsService', () => {
         goalNotifyManagers: false,
         customerWinbackEnabled: false,
         customerWinbackCampaignId: null,
+        renewalLeadDays: 60,
+        renewalAutoCreateOpportunity: true,
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -174,6 +176,8 @@ describe('CrmSettingsService', () => {
         goalNotifyManagers: false,
         customerWinbackEnabled: false,
         customerWinbackCampaignId: null,
+        renewalLeadDays: 60,
+        renewalAutoCreateOpportunity: true,
       })
     })
 

@@ -38,6 +38,10 @@ export interface CrmSettingsDTO {
   customerWinbackEnabled: boolean
   /** Campanha de relacionamento da recuperação (`null` = nenhuma). */
   customerWinbackCampaignId: string | null
+  /** Dias antes do vencimento em que a renovação do contrato vira oportunidade. */
+  renewalLeadDays: number
+  /** Abrir a oportunidade de renovação automaticamente. */
+  renewalAutoCreateOpportunity: boolean
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

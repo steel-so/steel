@@ -25,6 +25,8 @@ export type ResolvedCrmSettings = Pick<
   | 'goalNotifyManagers'
   | 'customerWinbackEnabled'
   | 'customerWinbackCampaignId'
+  | 'renewalLeadDays'
+  | 'renewalAutoCreateOpportunity'
 >
 
 export const CrmSettingsService = {
@@ -108,6 +110,8 @@ export const CrmSettingsService = {
       goalNotifyManagers: dto.goalNotifyManagers,
       customerWinbackEnabled: dto.customerWinbackEnabled,
       customerWinbackCampaignId: dto.customerWinbackCampaignId,
+      renewalLeadDays: dto.renewalLeadDays,
+      renewalAutoCreateOpportunity: dto.renewalAutoCreateOpportunity,
     })
   },
 }

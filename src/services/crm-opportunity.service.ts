@@ -8,6 +8,7 @@ import {
   crmPipelineNotFound,
 } from '@/src/errors'
 import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
+import { skipsLeadProductGuard } from '@/src/lib/crm-opportunity-kind'
 import { CRM_LOSS_REASON_WITH_RESUME_DATE } from '@/src/lib/crm-opportunity-loss-reason'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
@@ -50,6 +51,7 @@ import {
   notifyCrmOpportunityAssigned,
   notifyCrmOpportunityReopened,
 } from './crm-notifications'
+import { CrmCustomerGrowthHooks } from './crm-customer-growth-hooks.service'
 import { CrmOpportunityOwnerService } from './crm-opportunity-owner.service'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmPipelineService } from './crm-pipeline.service'
@@ -407,12 +409,18 @@ export const CrmOpportunityService = {
     const productId = dto.productId ?? linkedItems[0]?.productId
     const loss = lossForCreate(stageRefs.value, dto)
     if (!loss.ok) return loss
+    const customerLink = await CrmCustomerGrowthHooks.validateLink(
+      workspaceId,
+      dto,
+    )
+    if (!customerLink.ok) return customerLink
     const linkage = await resolveLeadAndProduct(workspaceId, {
       leadId: dto.leadId,
       productId,
       validateProduct: dto.productId !== undefined,
       open: !stageRefs.value.won && !stageRefs.value.lost,
-      allowDuplicateProduct: dto.allowDuplicateProduct,
+      allowDuplicateProduct:
+        dto.allowDuplicateProduct || skipsLeadProductGuard(dto.kind),
     })
     if (!linkage.ok) return linkage
 
@@ -453,6 +461,10 @@ export const CrmOpportunityService = {
       ownerId: dto.ownerId ?? routed?.ownerId,
       ownerStrategy: routed?.strategy,
       source: dto.source,
+      kind: dto.kind,
+      customerId: dto.customerId,
+      renewalContractId: dto.renewalContractId,
+      renewalTermEnd: dto.renewalTermEnd,
       ...loss.value,
       ...(stageRefs.value.won ? { wonAt: new Date() } : {}),
     })
@@ -600,7 +612,8 @@ export const CrmOpportunityService = {
             ? dto.productId
             : existing.value.productId,
         open: willBeOpen,
-        allowDuplicateProduct: dto.allowDuplicateProduct,
+        allowDuplicateProduct:
+          dto.allowDuplicateProduct || skipsLeadProductGuard(existing.value.kind),
         excludeId: opportunityId,
       })
       if (!linkage.ok) return linkage
@@ -664,6 +677,17 @@ export const CrmOpportunityService = {
             }
           : undefined,
       )
+    }
+
+    if (stageChanged && result.value.customerId) {
+      await CrmCustomerGrowthHooks.onOpportunityStageChange({
+        workspaceId,
+        before: existing.value,
+        after: result.value,
+        won: Boolean(stageRefs.value?.won),
+        lost: Boolean(stageRefs.value?.lost),
+        actorId,
+      })
     }
 
     if (dto.customFields) {

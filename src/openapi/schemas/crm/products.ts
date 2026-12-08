@@ -41,3 +41,20 @@ export const CrmProductDTO = dto(
     updatedAt: z.iso.datetime(),
   }),
 )
+
+export const CrmProductRelationDTO = dto(
+  'CrmProductRelation',
+  z.object({
+    id: z.string(),
+    productId: z.string(),
+    relatedProductId: z.string(),
+    relatedProductName: z.string(),
+    relation: z
+      .enum(['COMPLEMENT', 'UPGRADE', 'CROSS_SELL'])
+      .meta({ description: 'Complemento, upgrade ou venda cruzada.' }),
+    minContractAgeDays: z.number().int().nullable(),
+    note: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  }),
+)

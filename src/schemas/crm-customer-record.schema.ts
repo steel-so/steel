@@ -1,4 +1,5 @@
 import z from 'zod'
+import type { RenewalStatus as CrmRenewalStatusValue } from '@/src/lib/crm-customer-renewals'
 
 /**
  * Clientes (CRM > Relacionamento > Clientes): the customer entity. A person
@@ -145,6 +146,9 @@ export interface CrmCustomerContractDTO {
   dueAt: string | null
   status: CrmCustomerContractStatus
   autoRenew: boolean
+  renewalStatus: CrmRenewalStatusValue
+  churnReason: string | null
+  renewalResolvedAt: string | null
   createdAt: string
   updatedAt: string
 }

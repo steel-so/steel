@@ -61,6 +61,8 @@ export async function seedCrmSettings(
       | 'goalNotifyManagers'
       | 'customerWinbackEnabled'
       | 'customerWinbackCampaignId'
+      | 'renewalLeadDays'
+      | 'renewalAutoCreateOpportunity'
       | 'updatedById'
     >
   >,

@@ -470,6 +470,13 @@ export const crmCustomerConflict = (
 export const crmCustomerContractNotFound = (): AppError =>
   appError('CRM_CUSTOMER_CONTRACT_NOT_FOUND', 'Contrato não encontrado')
 
+export const crmProductRelationNotFound = (): AppError =>
+  appError('CRM_PRODUCT_RELATION_NOT_FOUND', 'Relação não encontrada')
+
+export const crmProductRelationConflict = (
+  message = 'Esses produtos já têm essa relação',
+): AppError => appError('CRM_PRODUCT_RELATION_CONFLICT', message)
+
 export const crmPersonNotFound = (): AppError =>
   appError('CRM_PERSON_NOT_FOUND', 'Pessoa não encontrada')
 

@@ -178,6 +178,7 @@ model User {
   crmCalendarEventsOwned             CrmCalendarEvent[]            @relation("CrmCalendarEventOwner")
   crmPriceListsCreated               CrmPriceList[]                @relation("CrmPriceListCreatedBy")
   crmCustomersOwned                  CrmCustomer[]                 @relation("CrmCustomerAccountOwner")
+  crmProductRelationsCreated         CrmProductRelation[]          @relation("CrmProductRelationCreatedBy")
 
   sdDepartmentMemberships   SdDepartmentMember[]       @relation("SdDepartmentMemberUser")
   sdCustomersCreated        SdCustomer[]               @relation("SdCustomerCreatedBy")
@@ -726,6 +727,7 @@ model Workspace {
   crmRetentionActions       CrmRetentionAction[]
   crmContracts              CrmContract[]
   crmCustomers              CrmCustomer[]
+  crmProductRelations       CrmProductRelation[]
   crmDealRooms              CrmDealRoom[]
   aiProcedures              AiProcedure[]
   satisfactionSurveyConfigs SatisfactionSurveyConfig[]
@@ -2859,6 +2861,8 @@ model CrmProduct {
   opportunities CrmOpportunity[] @relation("CrmOpportunityProduct")
   priceListItems CrmPriceListItem[]
   customerContracts CrmCustomerContract[]
+  relationsFrom CrmProductRelation[] @relation("CrmProductRelationSource")
+  relationsTo   CrmProductRelation[] @relation("CrmProductRelationTarget")
 
   @@unique([workspaceId, sku])
   @@index([workspaceId])
@@ -2955,8 +2959,19 @@ model CrmOpportunity {
   lossDetail       String?   @map("loss_detail")
   /// Data de retomada, só para PROJECT_POSTPONED.
   lossResumeAt     DateTime? @map("loss_resume_at")
+  /// Why the deal exists: a first sale, an upsell/cross-sell to a customer or
+  /// the renewal of one of its contracts.
+  kind             CrmOpportunityKind @default(NEW_BUSINESS)
+  /// Customer the deal sells to (expansion and renewal deals).
+  customerId       String?   @map("customer_id")
+  /// Contract and term (its due date when the deal opened) a RENEWAL deal
+  /// renews: one deal per contract and term.
+  renewalContractId String?  @map("renewal_contract_id")
+  renewalTermEnd   DateTime? @map("renewal_term_end")
 
   workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer       CrmCustomer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  renewalContract CrmCustomerContract? @relation("CrmCustomerContractRenewal", fields: [renewalContractId], references: [id], onDelete: SetNull)
   pipeline       CrmPipeline      @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
   product        CrmProduct?      @relation("CrmOpportunityProduct", fields: [productId], references: [id], onDelete: SetNull)
   stage          CrmPipelineStage @relation(fields: [stageId], references: [id], onDelete: Restrict)
@@ -2983,8 +2998,11 @@ model CrmOpportunity {
   originContracts   CrmContract[] @relation("CrmContractOrigin")
   renewalContracts  CrmContract[] @relation("CrmContractRenewal")
   reopenings        CrmOpportunityReopening[]
-  customerContracts CrmCustomerContract[]
+  customerContracts CrmCustomerContract[] @relation("CrmCustomerContractOpportunity")
 
+  @@unique([renewalContractId, renewalTermEnd])
+  @@index([customerId])
+  @@index([workspaceId, kind])
   @@index([workspaceId])
   @@index([pipelineId])
   @@index([stageId])
@@ -3488,6 +3506,10 @@ model CrmSettings {
   customerWinbackEnabled    Boolean @default(false) @map("customer_winback_enabled")
   /// RELATIONSHIP campaign that receives the win-back enrollments.
   customerWinbackCampaignId String? @map("customer_winback_campaign_id")
+  /// Days before a contract's due date the daily worker opens its renewal deal.
+  renewalLeadDays Int @default(60) @map("renewal_lead_days")
+  /// Open the renewal deal on its own (the board and alerts work either way).
+  renewalAutoCreateOpportunity Boolean @default(true) @map("renewal_auto_create_opportunity")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -15007,6 +15029,29 @@ enum CrmCustomerContractStatus {
   RENEWED
 }
 
+/// Why a deal exists, for the customer growth views.
+enum CrmOpportunityKind {
+  NEW_BUSINESS
+  UPSELL
+  CROSS_SELL
+  RENEWAL
+}
+
+/// Where the renewal of a contract stands (separate from the contract status).
+enum CrmRenewalStatus {
+  PENDING
+  IN_NEGOTIATION
+  RENEWED
+  NOT_RENEWED
+  CHURNED
+}
+
+enum CrmProductRelationKind {
+  COMPLEMENT
+  UPGRADE
+  CROSS_SELL
+}
+
 /// A person and/or company that became a customer. The lead it came from
 /// stays untouched; `sourceLeadId` only links back to it.
 model CrmCustomer {
@@ -15036,6 +15081,8 @@ model CrmCustomer {
 
   contracts   CrmCustomerContract[]
   enrollments CrmCustomerCampaignEnrollment[]
+  contracts     CrmCustomerContract[]
+  opportunities CrmOpportunity[]
 
   @@unique([workspaceId, personId])
   @@unique([workspaceId, companyId])
@@ -15064,14 +15111,21 @@ model CrmCustomerContract {
   renewalDate   DateTime?                 @map("renewal_date")
   status        CrmCustomerContractStatus @default(ACTIVE)
   autoRenew     Boolean                   @default(false) @map("auto_renew")
+  renewalStatus CrmRenewalStatus          @default(PENDING) @map("renewal_status")
+  /// Required when the renewal status is NOT_RENEWED or CHURNED.
+  churnReason   String?                   @map("churn_reason")
+  /// When the renewal status last left PENDING/IN_NEGOTIATION.
+  renewalResolvedAt DateTime?             @map("renewal_resolved_at")
   createdAt     DateTime                  @default(now()) @map("created_at")
   updatedAt     DateTime                  @updatedAt @map("updated_at")
 
   customer    CrmCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
   product     CrmProduct?     @relation(fields: [productId], references: [id], onDelete: SetNull)
-  opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  opportunity CrmOpportunity? @relation("CrmCustomerContractOpportunity", fields: [opportunityId], references: [id], onDelete: SetNull)
+  renewalOpportunities CrmOpportunity[] @relation("CrmCustomerContractRenewal")
 
   @@unique([customerId, lineItemId])
+  @@index([workspaceId, renewalStatus])
   @@index([workspaceId, status])
   @@index([customerId, status])
   @@map("crm_customer_contracts")
@@ -15260,4 +15314,28 @@ model CrmCustomerCampaignEnrollment {
   @@unique([campaignId, customerId])
   @@index([workspaceId, customerId])
   @@map("crm_customer_campaign_enrollments")
+/// Manager-defined link between two catalog items, feeding the expansion
+/// suggestions on the customer page.
+model CrmProductRelation {
+  id                 String                 @id @default(cuid())
+  workspaceId        String                 @map("workspace_id")
+  productId          String                 @map("product_id")
+  relatedProductId   String                 @map("related_product_id")
+  relation           CrmProductRelationKind
+  /// Only suggest once the customer has had the source product this long.
+  minContractAgeDays Int?                   @map("min_contract_age_days")
+  note               String?
+  createdById        String                 @map("created_by_id")
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  product        CrmProduct @relation("CrmProductRelationSource", fields: [productId], references: [id], onDelete: Cascade)
+  relatedProduct CrmProduct @relation("CrmProductRelationTarget", fields: [relatedProductId], references: [id], onDelete: Cascade)
+  createdBy      User       @relation("CrmProductRelationCreatedBy", fields: [createdById], references: [id])
+
+  @@unique([productId, relatedProductId, relation])
+  @@index([workspaceId])
+  @@index([relatedProductId])
+  @@map("crm_product_relations")
 }

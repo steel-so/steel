@@ -18,6 +18,8 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       funnelNotifyOwner: true,
       customerWinbackEnabled: false,
       customerWinbackCampaignId: null,
+      renewalLeadDays: 60,
+      renewalAutoCreateOpportunity: true,
     })
   })
 })

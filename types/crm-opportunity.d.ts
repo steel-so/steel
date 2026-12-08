@@ -1,4 +1,5 @@
 import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
+import type { CrmOpportunityKindValue } from '@/src/lib/crm-opportunity-kind'
 import type { CrmBillingTypeDTO } from './crm-product'
 
 export type CrmOpportunityLossReasonDTO = CrmOpportunityLossReasonValue
@@ -36,6 +37,12 @@ export interface CrmOpportunityDTO {
   lossDetail: string | null
   /** Data de retomada, só para PROJECT_POSTPONED. */
   lossResumeAt: string | null
+  /** Por que o negócio existe (novo, upsell, cross-sell ou renovação). */
+  kind: CrmOpportunityKindValue
+  /** Cliente do negócio de expansão ou renovação. */
+  customerId: string | null
+  /** Contrato que a renovação renova. */
+  renewalContractId: string | null
   /** Valores de campos customizados achatados, chave `cf_<definitionId>`. */
   customFields?: Record<string, unknown>
   /** Linked catalog items, as listed by the opportunities table. */

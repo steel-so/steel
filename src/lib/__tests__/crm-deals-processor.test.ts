@@ -5,10 +5,14 @@ const mocks = vi.hoisted(() => ({
   loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   renewalTick: vi.fn(),
   inactivityTick: vi.fn(),
+  customerRenewalTick: vi.fn(),
 }))
 
 vi.mock('@/src/services/crm-customer-record.service', () => ({
   CrmCustomerRecordService: { inactivityTick: mocks.inactivityTick },
+}))
+vi.mock('@/src/services/crm-customer-renewal.service', () => ({
+  CrmCustomerRenewalService: { renewalTick: mocks.customerRenewalTick },
 }))
 vi.mock('@/lib/axiom/logger', () => ({ logger: mocks.loggerMock }))
 vi.mock('@/src/services/crm-contract.service', () => ({
@@ -84,6 +88,25 @@ describe('processCrmDeals', () => {
     await expect(
       processCrmDeals(job(CrmDealsJob.CustomerInactivityScan)),
     ).rejects.toThrow('DATABASE_ERROR')
+  })
+
+  it('runs the customer renewal scan on its own job', async () => {
+    const renewals = {
+      workspaces: 1,
+      opportunitiesCreated: 2,
+      notified: 3,
+      expired: 1,
+      errors: 0,
+    }
+    mocks.customerRenewalTick.mockResolvedValue({ ok: true, value: renewals })
+
+    expect(
+      await processCrmDeals(job(CrmDealsJob.CustomerRenewalScan)),
+    ).toEqual(renewals)
+    expect(mocks.customerRenewalTick).toHaveBeenCalledWith({
+      workspaceId: undefined,
+    })
+    expect(mocks.renewalTick).not.toHaveBeenCalled()
   })
 
   it('scopes to one workspace when the payload asks', async () => {

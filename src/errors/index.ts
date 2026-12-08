@@ -154,6 +154,8 @@ export {
   crmOpportunityReopenNotAllowed,
   crmPersonNotFound,
   crmPipelineNotFound,
+  crmProductRelationConflict,
+  crmProductRelationNotFound,
   crmPipelineStageInUse,
   crmPipelineStageNotFound,
   crmProductConflict,

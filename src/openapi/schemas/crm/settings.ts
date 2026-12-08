@@ -53,6 +53,7 @@ export const CrmSettingsDTO = dto(
     funnelNotifyOwner: z.boolean().meta({
       description:
         'Avisar o responsável (e os gestores) quando a automação move um lead.',
+    }),
     goalNotificationsEnabled: z.boolean().meta({
       description: 'Liga/desliga todos os avisos de metas comerciais.',
     }),
@@ -71,6 +72,15 @@ export const CrmSettingsDTO = dto(
     customerWinbackCampaignId: z.string().nullable().meta({
       description:
         'Campanha de relacionamento que recebe os clientes inativados. Precisa estar em andamento (agendada, enviando, pausada ou concluída) para receber.',
+    }),
+    renewalLeadDays: z.number().int().meta({
+      description:
+        'Dias antes do vencimento em que o worker abre a oportunidade de renovação do contrato (7 a 365).',
+      example: 60,
+    }),
+    renewalAutoCreateOpportunity: z.boolean().meta({
+      description:
+        'Abrir a oportunidade de renovação automaticamente. Só OWNER/ADMIN alteram.',
     }),
     isDefault: z.boolean().meta({
       description:
