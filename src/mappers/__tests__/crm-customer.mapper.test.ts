@@ -90,3 +90,26 @@ describe('toCrmCustomersCsv', () => {
     ).toBe(true)
   })
 })
+
+describe('toCrmCustomersCsv empty cells', () => {
+  it('writes a person without health, dates or subtitle as empty cells', () => {
+    const csv = toCrmCustomersCsv([
+      toCrmCustomerRowDTO(
+        row({
+          kind: 'PERSON',
+          subtitle: null,
+          first_won: null,
+          last_won: null,
+          next_renewal: null,
+          owner_name: null,
+          health_level: null,
+          health_risk: null,
+          total: 12.5,
+          average: null,
+        }),
+      ),
+    ])
+
+    expect(csv.slice(1).split('\r\n')[1]).toBe('Acme,Pessoa,,3,12.5,0,,,,,')
+  })
+})
