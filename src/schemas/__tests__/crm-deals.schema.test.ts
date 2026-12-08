@@ -169,3 +169,29 @@ describe('contract schemas', () => {
     ).toBe(false)
   })
 })
+
+describe('CreateCrmProposalChargeSchema payer tax id', () => {
+  it('strips the mask and accepts a CPF or a CNPJ', () => {
+    expect(
+      CreateCrmProposalChargeSchema.parse({
+        method: 'PIX',
+        payerTaxId: '123.456.789-09',
+      }).payerTaxId,
+    ).toBe('12345678909')
+    expect(
+      CreateCrmProposalChargeSchema.parse({
+        method: 'PIX',
+        payerTaxId: '12.345.678/0001-95',
+      }).payerTaxId,
+    ).toBe('12345678000195')
+  })
+
+  it('rejects a tax id with the wrong length', () => {
+    expect(
+      CreateCrmProposalChargeSchema.safeParse({
+        method: 'PIX',
+        payerTaxId: '123',
+      }).success,
+    ).toBe(false)
+  })
+})

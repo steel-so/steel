@@ -359,3 +359,64 @@ describe('directPhoneAvailability', () => {
     expect(directPhoneAvailability(raw)).toBe(expected)
   })
 })
+
+describe('ApolloClient.webhookResult', () => {
+  it('reports ready when Apollo finished, dropping people without an id', async () => {
+    fetchMock.mockResolvedValue(
+      reply({
+        webhook_status: 'success',
+        webhook_result: {
+          credits_consumed: 2,
+          people: [
+            {
+              id: 'p1',
+              phone_numbers: [
+                {
+                  sanitized_number: '+5511999990000',
+                  raw_number: '11 99999-0000',
+                  status_cd: 'valid_number',
+                },
+              ],
+            },
+            { phone_numbers: [] },
+          ],
+        },
+      }),
+    )
+
+    const { data } = expectOk(await ApolloClient.webhookResult(KEY, 'req 1'))
+
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/webhook_result/req%201')
+    expect(data.ready).toBe(true)
+    expect(data.creditsConsumed).toBe(2)
+    expect(data.people).toHaveLength(1)
+    expect(data.people[0]?.phone_numbers[0]?.sanitized_number).toBe(
+      '+5511999990000',
+    )
+  })
+
+  it('is ready when people arrive before the status flips', async () => {
+    fetchMock.mockResolvedValue(
+      reply({ webhook_result: { people: [{ id: 'p1' }] } }),
+    )
+
+    const { data } = expectOk(await ApolloClient.webhookResult(KEY, 'r'))
+
+    expect(data.ready).toBe(true)
+    expect(data.creditsConsumed).toBe(0)
+  })
+
+  it('is not ready while Apollo is still processing', async () => {
+    fetchMock.mockResolvedValue(reply({}))
+
+    const { data } = expectOk(await ApolloClient.webhookResult(KEY, 'r'))
+
+    expect(data).toEqual({ ready: false, creditsConsumed: 0, people: [] })
+  })
+
+  it('propagates a request failure', async () => {
+    fetchMock.mockResolvedValue(reply({}, 401))
+
+    expectErr(await ApolloClient.webhookResult(KEY, 'r'))
+  })
+})
