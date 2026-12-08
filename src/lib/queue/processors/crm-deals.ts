@@ -1,6 +1,8 @@
 import type { Job } from 'bullmq'
 import { logger } from '@/lib/axiom/logger'
 import { CrmContractService } from '@/src/services/crm-contract.service'
+import { CrmCustomerRecordService } from '@/src/services/crm-customer-record.service'
+import type { CrmCustomerInactivityScanDTO } from '@/src/schemas/crm-customer-record.schema'
 import type { CrmRenewalScanResultDTO } from '@/types/crm-deals'
 import { CrmDealsJob } from '../jobs'
 
@@ -15,7 +17,7 @@ import { CrmDealsJob } from '../jobs'
  */
 export async function processCrmDeals(
   job: Job<{ workspaceId?: string }>,
-): Promise<CrmRenewalScanResultDTO> {
+): Promise<CrmRenewalScanResultDTO | CrmCustomerInactivityScanDTO> {
   switch (job.name) {
     case CrmDealsJob.RenewalScan: {
       const result = await CrmContractService.renewalTick({
@@ -27,6 +29,22 @@ export async function processCrmDeals(
         )
       }
       logger.info('queue.crm_deals.renewal_scan_completed', {
+        component: 'Worker',
+        jobId: job.id,
+        ...result.value,
+      })
+      return result.value
+    }
+    case CrmDealsJob.CustomerInactivityScan: {
+      const result = await CrmCustomerRecordService.inactivityTick({
+        workspaceId: job.data?.workspaceId,
+      })
+      if (!result.ok) {
+        throw new Error(
+          `crm-deals customer inactivity scan failed: ${result.error.code} ${result.error.message}`,
+        )
+      }
+      logger.info('queue.crm_deals.customer_inactivity_completed', {
         component: 'Worker',
         jobId: job.id,
         ...result.value,
