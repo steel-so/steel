@@ -138,6 +138,7 @@ export default async function CrmLayout({
                 activePaths={[
                   `${base}/leads`,
                   `${base}/people`,
+                  `${base}/customers`,
                   `${base}/companies`,
                   `${base}/duplicates`,
                 ]}

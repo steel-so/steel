@@ -1,5 +1,6 @@
 import {
   Building03Icon,
+  UserGroupIcon,
   UserMultipleIcon,
   UserSearch01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
@@ -8,7 +9,8 @@ import { CrmSectionHeader } from '@/app/_components/crm/section/crm-section-head
 
 /**
  * Relacionamento. Order follows the journey of a prospect: a lead is
- * qualified, becomes a contact, and the contact belongs to a company.
+ * qualified, becomes a contact and, once it buys, a customer; the contact
+ * belongs to a company.
  */
 export default async function CrmRelationshipLayout({
   children,
@@ -36,6 +38,11 @@ export default async function CrmRelationshipLayout({
             label: 'Contatos',
             href: `${base}/people`,
             icon: UserMultipleIcon,
+          },
+          {
+            label: 'Clientes',
+            href: `${base}/customers`,
+            icon: UserGroupIcon,
           },
           {
             label: 'Empresas',
