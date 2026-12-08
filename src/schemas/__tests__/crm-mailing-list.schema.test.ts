@@ -41,3 +41,54 @@ describe('AddCrmMailingListMemberSchema', () => {
     ).toBe(false)
   })
 })
+
+describe('rating, archive and member schemas', () => {
+  it('should accept a rating from 0 to 10 and reject the rest', async () => {
+    const { CreateCrmMailingListSchema, UpdateCrmMailingListSchema } =
+      await import('../crm-mailing-list.schema')
+    expect(
+      CreateCrmMailingListSchema.safeParse({ name: 'A', rating: 0 }).success,
+    ).toBe(true)
+    expect(
+      CreateCrmMailingListSchema.safeParse({ name: 'A', rating: 10 }).success,
+    ).toBe(true)
+    expect(
+      CreateCrmMailingListSchema.safeParse({ name: 'A', rating: 11 }).success,
+    ).toBe(false)
+    expect(
+      CreateCrmMailingListSchema.safeParse({ name: 'A', rating: 7.5 }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmMailingListSchema.safeParse({ rating: null, archived: true })
+        .success,
+    ).toBe(true)
+  })
+
+  it('should require e-mail or phone on every imported row', async () => {
+    const { ImportCrmMailingListMembersSchema } = await import(
+      '../crm-mailing-list.schema'
+    )
+    expect(
+      ImportCrmMailingListMembersSchema.safeParse({ members: [{ name: 'x' }] })
+        .success,
+    ).toBe(false)
+    expect(
+      ImportCrmMailingListMembersSchema.safeParse({
+        members: [{ phone: '+5511999990000' }],
+      }).success,
+    ).toBe(true)
+  })
+
+  it('should reject an unknown member status', async () => {
+    const { UpdateCrmMailingListMemberSchema } = await import(
+      '../crm-mailing-list.schema'
+    )
+    expect(
+      UpdateCrmMailingListMemberSchema.safeParse({ status: 'PAUSED' }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmMailingListMemberSchema.safeParse({ status: 'INACTIVE' })
+        .success,
+    ).toBe(true)
+  })
+})

@@ -172,8 +172,8 @@ describe('<CrmEmailCampaignRecipientPicker /> lists tab', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Listas' }))
 
     expect(await screen.findByText('Clientes VIP')).toBeTruthy()
-    expect(screen.getByText('12 membro(s) · Top')).toBeTruthy()
-    expect(screen.getByText('3 membro(s)')).toBeTruthy()
+    expect(screen.getByText('12 contato(s) · Top')).toBeTruthy()
+    expect(screen.getByText('3 contato(s)')).toBeTruthy()
 
     fireEvent.click(checkboxFor('Newsletter'))
     expect(last()).toMatchObject({ scope: 'ALL', mailingListIds: ['l2'] })

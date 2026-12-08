@@ -6,6 +6,7 @@ import {
   Search01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useMemo, useState } from 'react'
+import { RatingBadge } from '@/app/_components/crm/mailing-lists/rating-control'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -272,7 +273,8 @@ function MailingListsTab({ workspaceId, value, onChange }: Props) {
   return (
     <div className='flex flex-col gap-3'>
       <p className='text-muted-foreground text-xs'>
-        Os membros das listas selecionadas serão incluídos como destinatários.
+        Os contatos ativos das listas selecionadas serão incluídos como
+        destinatários. Inativos e bloqueados ficam de fora.
       </p>
 
       <div className='max-h-64 overflow-auto rounded-md border border-border'>
@@ -296,10 +298,11 @@ function MailingListsTab({ workspaceId, value, onChange }: Props) {
                   <div className='min-w-0 flex-1'>
                     <div className='truncate font-medium text-sm'>{l.name}</div>
                     <div className='truncate text-muted-foreground text-xs'>
-                      {l.memberCount} membro(s)
+                      {l.memberCount} contato(s)
                       {l.description ? ` · ${l.description}` : ''}
                     </div>
                   </div>
+                  {l.rating !== null ? <RatingBadge rating={l.rating} /> : null}
                 </label>
               </li>
             ))}

@@ -468,7 +468,7 @@ export const CrmSegmentRepository = {
           select: { id: true, name: true },
         }),
         prisma.crmMailingList.findMany({
-          where: { workspaceId, deletedAt: null },
+          where: { workspaceId, deletedAt: null, archivedAt: null },
           orderBy: { name: 'asc' },
           select: { id: true, name: true },
         }),
