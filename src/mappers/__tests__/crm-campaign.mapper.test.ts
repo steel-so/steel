@@ -31,9 +31,9 @@ describe('crm-campaign mapper', () => {
       toCrmCampaignAudienceDTO({
         mailingListIds: [],
         allPeople: true,
-        leadStages: ['CLOSED'],
+        leadStages: ['WON'],
       }),
-    ).toEqual({ mailingListIds: [], allPeople: true, leadStages: ['CLOSED'] })
+    ).toEqual({ mailingListIds: [], allPeople: true, leadStages: ['WON'] })
   })
 
   it('should build channel links only with a destination token', () => {

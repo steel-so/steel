@@ -56,6 +56,23 @@ ALTER TABLE "crm_settings"
     END
   )::"CrmLeadStage_new";
 
+-- Mailing list members keep the lead's stage as a snapshot. CLOSED follows the
+-- linked lead (already converted to WON/LOST above), LOST when it has none.
+ALTER TABLE "crm_mailing_list_members"
+  ALTER COLUMN "lead_stage" TYPE TEXT USING "lead_stage"::text;
+
+UPDATE "crm_mailing_list_members" AS m
+  SET "lead_stage" = CASE
+    WHEN m."lead_stage" = 'IN_CONTACT' THEN 'IN_SERVICE'
+    WHEN m."lead_stage" = 'OPPORTUNITY' THEN 'NEGOTIATION'
+    WHEN m."lead_stage" = 'PROPOSAL' THEN 'PROPOSAL_SENT'
+    ELSE COALESCE((SELECT l."stage"::text FROM "crm_leads" l WHERE l."id" = m."lead_id" AND l."stage"::text IN ('WON', 'LOST')), 'LOST')
+  END
+  WHERE m."lead_stage" IN ('IN_CONTACT', 'OPPORTUNITY', 'PROPOSAL', 'CLOSED');
+
+ALTER TABLE "crm_mailing_list_members"
+  ALTER COLUMN "lead_stage" TYPE "CrmLeadStage_new" USING "lead_stage"::"CrmLeadStage_new";
+
 DROP TYPE "CrmLeadStage";
 ALTER TYPE "CrmLeadStage_new" RENAME TO "CrmLeadStage";
 
