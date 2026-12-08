@@ -7,6 +7,10 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type FormEvent, useMemo, useState } from 'react'
+import {
+  BlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { notify } from '@/lib/notify'
@@ -92,6 +96,15 @@ export function CrmCustomerWorkspace({
       ? lookups.maps.users[customer.accountOwnerId]
       : undefined)
 
+  const blocked = useBlockedRows(
+    workspaceId,
+    visible.map((customer) => ({
+      key: customer.id,
+      email: customer.email,
+      phone: customer.phone,
+    })),
+  )
+
   const columns: RecordColumn<CrmCustomerRecordDTO>[] = useMemo(
     () => [
       {
@@ -99,7 +112,10 @@ export function CrmCustomerWorkspace({
         header: 'Nome',
         className: 'min-w-48',
         cell: (customer) => (
-          <RecordNameCell name={customer.name} avatarUrl={customer.avatar} />
+          <div className='flex items-center gap-2'>
+            <RecordNameCell name={customer.name} avatarUrl={customer.avatar} />
+            <BlockedBadge check={blocked[customer.id]} />
+          </div>
         ),
       },
       {
@@ -164,7 +180,7 @@ export function CrmCustomerWorkspace({
       },
     ],
     // biome-ignore lint/correctness/useExhaustiveDependencies: ownerName only reads the users map
-    [lookups.maps.users],
+    [lookups.maps.users, blocked],
   )
 
   const selected = customers.find((customer) => customer.id === selectedId)

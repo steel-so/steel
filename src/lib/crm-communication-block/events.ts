@@ -14,9 +14,9 @@ type Listener = (event: CommunicationBlockEvent) => void | Promise<void>
 const listeners = new Set<Listener>()
 
 /**
- * Hook point for the unified CRM timeline (`src/lib/crm-timeline`, not in
- * this branch yet): it subscribes once and records an entry per event.
- * Listener failures never reach the block operation that emitted.
+ * Hook point of the unified CRM timeline: `timeline-subscriber.ts` subscribes
+ * once and records an entry per event. Listener failures never reach the
+ * block operation that emitted.
  */
 export function onCommunicationBlockEvent(listener: Listener): () => void {
   listeners.add(listener)

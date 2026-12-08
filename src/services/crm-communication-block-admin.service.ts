@@ -9,6 +9,7 @@ import {
   parseBlockCsv,
 } from '@/src/lib/crm-communication-block/csv'
 import { emitCommunicationBlockEvent } from '@/src/lib/crm-communication-block/events'
+import '@/src/lib/crm-communication-block/timeline-subscriber'
 import { normalizeBlockValue } from '@/src/lib/crm-communication-block/normalize'
 import { err, ok, type Result } from '@/src/lib/result'
 import { toCrmCommunicationBlockDTO } from '@/src/mappers/crm-communication-block.mapper'

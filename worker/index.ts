@@ -6,6 +6,7 @@ import {
   AXIOM_TRACES_TOKEN,
   TRACES_SAMPLE_RATE,
 } from '../lib/env/server'
+import '../src/lib/crm-communication-block/timeline-subscriber'
 import { runWithTimelineContext } from '../src/lib/crm-timeline/context'
 import { timelineContextFromJob } from '../src/lib/crm-timeline/request-origin'
 import { createJobTracing, installJobContext } from '../lib/otel/job-tracing'
