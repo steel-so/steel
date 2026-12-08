@@ -280,20 +280,21 @@ async function evaluateWorkspace(input: {
             },
           })
         }
+        const sendThreshold = decision.send
         notified += await deliver({
           item,
           managerIds,
-          kind: decision.send >= 100 ? 'GOAL_REACHED' : 'GOAL_PROGRESS',
-          threshold: decision.send,
+          kind: sendThreshold >= 100 ? 'GOAL_REACHED' : 'GOAL_PROGRESS',
+          threshold: sendThreshold,
           textFor: (userId) =>
-            decision.send >= 100
+            sendThreshold >= 100
               ? reachedAlertText({
                   subject: alertSubject(goal),
                   unmet: unmetOf(userId),
                 })
               : progressAlertText({
                   subject: alertSubject(goal),
-                  threshold: decision.send as number,
+                  threshold: sendThreshold,
                   unmet: unmetOf(userId),
                 }),
         })

@@ -140,9 +140,8 @@ export const CrmOpportunityRepository = {
     ownerId?: string
     ownerStrategy?: CrmOwnerStrategy
     source?: string
-    leadId?: string
     wonAt?: Date
-    lossReason?: CrmOpportunityLossReason
+    lossReason?: CrmOpportunityLossReason | null
     lossDetail?: string | null
     lossResumeAt?: Date | null
     kind?: CrmOpportunityKind
