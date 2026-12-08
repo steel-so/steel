@@ -2,8 +2,9 @@ export const TRUSTED_NEWSLETTER_DOMAINS = ['stratustelecom.com.br'] as const
 
 /** Exact domain match: subdomains and look-alike domains are not trusted. */
 export function isTrustedNewsletterEmail(email: string): boolean {
-  const domain = email.trim().toLowerCase().split('@').pop()
-  return TRUSTED_NEWSLETTER_DOMAINS.some((trusted) => domain === trusted)
+  const parts = email.trim().toLowerCase().split('@')
+  if (parts.length !== 2 || !parts[0]) return false
+  return TRUSTED_NEWSLETTER_DOMAINS.some((trusted) => parts[1] === trusted)
 }
 
 /** Every address outside the trusted domains must confirm its subscription. */
