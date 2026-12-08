@@ -95,7 +95,8 @@ const STATUS_LABEL: Record<string, string> = {
   SENDING: 'Enviando',
   PAUSED: 'Pausada',
   COMPLETED: 'Concluída',
-  CANCELLED: 'Cancelada',
+  CANCELED: 'Cancelada',
+  FAILED: 'Falhou',
 }
 
 function channelsLabel(campaign: ReportCampaignRow): string {
