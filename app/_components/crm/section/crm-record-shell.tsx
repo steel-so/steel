@@ -15,6 +15,8 @@ export type CrmRecordAction = {
   /** Runs instead of navigating (e.g. opens a dialog). */
   onClick?: () => void
   tone?: 'blue' | 'green' | 'neutral'
+  /** A ready-made control (the platform call/WhatsApp buttons) in place of the link. */
+  element?: ReactNode
 }
 
 export type CrmRecordTab = {
@@ -108,6 +110,21 @@ export function CrmRecordShell({
           </div>
           <div className='flex gap-3 pt-1'>
             {actions.map((action) => {
+              if (action.element) {
+                return (
+                  <span
+                    key={action.label}
+                    className='flex flex-col items-center gap-1'
+                  >
+                    <span className='flex size-10 items-center justify-center'>
+                      {action.element}
+                    </span>
+                    <span className='text-[11px] text-muted-foreground'>
+                      {action.label}
+                    </span>
+                  </span>
+                )
+              }
               const body = (
                 <>
                   <span
