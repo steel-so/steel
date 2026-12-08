@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  RecordBlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
+import {
   Calendar01Icon,
   Download01Icon,
   KanbanIcon,
@@ -173,6 +177,15 @@ function CrmLeadSplit({
     })
   }, [leads, search, stage, source])
 
+  const blocked = useBlockedRows(
+    workspaceId,
+    visible.map((lead) => ({
+      key: lead.id,
+      email: lead.emails[0],
+      phone: lead.phones[0],
+    })),
+  )
+
   const items: RecordListItem[] = useMemo(
     () =>
       visible.map((lead) => ({
@@ -185,9 +198,12 @@ function CrmLeadSplit({
           { label: STAGE_LABELS[lead.stage], tone: STAGE_TONE[lead.stage] },
           ...(lead.source ? [{ label: lead.source }] : []),
           { label: `Score ${lead.score}`, tone: scoreTone(lead.score) },
+          ...(blocked[lead.id]
+            ? [{ label: 'Bloqueado', tone: 'rose' as const }]
+            : []),
         ],
       })),
-    [visible],
+    [visible, blocked],
   )
 
   const activeId = selectedId ?? visible[0]?.id ?? null
@@ -362,10 +378,17 @@ function LeadDetail({
       name={lead.name}
       subtitle={[lead.jobTitle, lead.company].filter(Boolean).join(' · ')}
       badge={
-        <RecordChip
-          label={STAGE_LABELS[lead.stage]}
-          tone={STAGE_TONE[lead.stage]}
-        />
+        <>
+          <RecordChip
+            label={STAGE_LABELS[lead.stage]}
+            tone={STAGE_TONE[lead.stage]}
+          />
+          <RecordBlockedBadge
+            workspaceId={workspaceId}
+            email={lead.emails[0]}
+            phone={lead.phones[0]}
+          />
+        </>
       }
       actions={[
         {

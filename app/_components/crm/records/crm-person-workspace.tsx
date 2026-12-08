@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  RecordBlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
+import {
   ListViewIcon,
   Mail01Icon,
   Menu01Icon,
@@ -136,6 +140,15 @@ function CrmPersonSplit({
     })
   }, [people, search, companyId, lookups.maps.companies])
 
+  const blocked = useBlockedRows(
+    workspaceId,
+    visible.map((person) => ({
+      key: person.id,
+      email: person.emails[0],
+      phone: person.phones[0],
+    })),
+  )
+
   const items: RecordListItem[] = useMemo(
     () =>
       visible.map((person) => ({
@@ -155,9 +168,12 @@ function CrmPersonSplit({
           ...(person.phones.length > 0
             ? [{ label: 'Telefone', tone: 'emerald' as const }]
             : []),
+          ...(blocked[person.id]
+            ? [{ label: 'Bloqueado', tone: 'rose' as const }]
+            : []),
         ],
       })),
-    [visible, lookups.maps.companies],
+    [visible, lookups.maps.companies, blocked],
   )
 
   const activeId = selectedId ?? visible[0]?.id ?? null
@@ -290,6 +306,13 @@ function PersonDetail({
       name={person.name}
       subtitle={[person.jobTitle, company].filter(Boolean).join(' · ')}
       avatarUrl={person.avatar}
+      badge={
+        <RecordBlockedBadge
+          workspaceId={workspaceId}
+          email={person.emails[0]}
+          phone={person.phones[0]}
+        />
+      }
       actions={[
         {
           label: 'Ligar',
