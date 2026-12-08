@@ -15,7 +15,11 @@ async function leadInOpportunity(owner: Owner, name = 'Jane Doe') {
   const { user, workspace } = owner
   const root = `/api/workspaces/${workspace.id}/crm/leads`
   const created = await (
-    await postJson(root, { name, emails: ['jane@acme.com'], source: 'Indicação' }, user.cookie)
+    await postJson(
+      root,
+      { name, emails: ['jane@acme.com'], source: 'Indicação' },
+      user.cookie,
+    )
   ).json()
   const leadId = created.data.id as string
   await postJson(

@@ -60,7 +60,11 @@ async function createLead(workspaceId: string, cookie: string, name: string) {
 /** A workspace has no pipeline until one is created; opportunities need it. */
 async function seedPipeline(workspaceId: string, cookie: string) {
   const pipeline = await (
-    await postJson(api(workspaceId, 'crm/pipelines'), { name: 'Vendas' }, cookie)
+    await postJson(
+      api(workspaceId, 'crm/pipelines'),
+      { name: 'Vendas' },
+      cookie,
+    )
   ).json()
   const stage = await postJson(
     api(workspaceId, `crm/pipelines/${pipeline.data.id}/stages`),

@@ -42,7 +42,11 @@ async function leadWithStageEvent() {
   const created = await (
     await postJson(
       root,
-      { name: 'Revert Lead', emails: ['revert.lead@acme.com'], source: 'Indicação' },
+      {
+        name: 'Revert Lead',
+        emails: ['revert.lead@acme.com'],
+        source: 'Indicação',
+      },
       user.cookie,
     )
   ).json()
