@@ -145,6 +145,12 @@ export const CrmDuplicatesCron = '40 2 * * *' as const
 /** CRM health scores: hourly, at minute 20 (off the :00 and :15 peaks). */
 export const CrmHealthCron = '20 * * * *' as const
 
+/** CRM goals: progress and risk alerts every 15 minutes. */
+export const CrmGoalAlertsCron = '*/15 * * * *' as const
+
+/** CRM goals: period close snapshots hourly, at minute 7. */
+export const CrmGoalCloseCron = '7 * * * *' as const
+
 /** CRM contract renewals: daily at 06:30 (before the sales day starts). */
 export const CrmDealsCron = '30 6 * * *' as const
 

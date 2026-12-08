@@ -29,6 +29,8 @@ import {
   type CrmDuplicatesJobPayload,
   type CrmGoogleSyncJob,
   type CrmGoogleSyncJobPayload,
+  type CrmGoalsJob,
+  type CrmGoalsJobPayload,
   type CrmHealthJob,
   type CrmHealthJobPayload,
   type CrmNewsletterAutomationJob,
@@ -174,6 +176,7 @@ let crmTaskRemindersQueue: Queue | null = null
 let crmCadencesQueue: Queue | null = null
 let whatsappAutomationsQueue: Queue | null = null
 let crmHealthQueue: Queue | null = null
+let crmGoalsQueue: Queue | null = null
 let crmDealsQueue: Queue | null = null
 let crmDuplicatesQueue: Queue | null = null
 let crmSocialPostsTickQueue: Queue | null = null
@@ -998,6 +1001,7 @@ export async function closeQueues(): Promise<void> {
     crmCadencesQueue?.close(),
     whatsappAutomationsQueue?.close(),
     crmHealthQueue?.close(),
+    crmGoalsQueue?.close(),
     crmDealsQueue?.close(),
     crmDuplicatesQueue?.close(),
     servicedeskTaskRemindersQueue?.close(),
@@ -1037,6 +1041,7 @@ export async function closeQueues(): Promise<void> {
   crmCadencesQueue = null
   whatsappAutomationsQueue = null
   crmHealthQueue = null
+  crmGoalsQueue = null
   crmDealsQueue = null
   crmDuplicatesQueue = null
   crmSocialPostsTickQueue = null
@@ -1088,6 +1093,25 @@ export function getCrmDuplicatesQueue(): Queue<
     CrmDuplicatesJobPayload[CrmDuplicatesJob],
     unknown,
     CrmDuplicatesJob
+  >
+}
+
+/** CRM goals: alert evaluation and period close. */
+export function getCrmGoalsQueue(): Queue<
+  CrmGoalsJobPayload[CrmGoalsJob],
+  unknown,
+  CrmGoalsJob
+> {
+  if (!crmGoalsQueue) {
+    crmGoalsQueue = new Queue(QueueName.CrmGoals, {
+      connection: getQueueConnection(),
+      defaultJobOptions,
+    })
+  }
+  return crmGoalsQueue as Queue<
+    CrmGoalsJobPayload[CrmGoalsJob],
+    unknown,
+    CrmGoalsJob
   >
 }
 
@@ -1438,6 +1462,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.CrmCadences]: getCrmCadencesQueue,
   [QueueName.WhatsappAutomations]: getWhatsappAutomationsQueue,
   [QueueName.CrmHealth]: getCrmHealthQueue,
+  [QueueName.CrmGoals]: getCrmGoalsQueue,
   [QueueName.CrmDeals]: getCrmDealsQueue,
   [QueueName.CrmDuplicates]: getCrmDuplicatesQueue,
   [QueueName.ServicedeskTaskReminders]: getServicedeskTaskRemindersQueue,

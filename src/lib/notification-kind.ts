@@ -668,6 +668,24 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'star',
     color: 'rose',
   },
+  CRM_GOAL_PROGRESS: {
+    module: 'CRM',
+    label: 'Progresso de meta',
+    icon: 'star',
+    color: 'violet',
+  },
+  CRM_GOAL_REACHED: {
+    module: 'CRM',
+    label: 'Meta concluída',
+    icon: 'star',
+    color: 'emerald',
+  },
+  CRM_GOAL_AT_RISK: {
+    module: 'CRM',
+    label: 'Meta em risco',
+    icon: 'star',
+    color: 'amber',
+  },
 }
 
 const MODULE_BY_PREFIX: [string, NotificationModule][] = [
