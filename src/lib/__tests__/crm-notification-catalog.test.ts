@@ -200,9 +200,86 @@ describe('templates', () => {
     })
     expect(copy.title).toBe('Meta atingida: Meta de dezembro')
   })
+
+  it('should keep the producer text of a goal notice', () => {
+    const text = {
+      title: 'Você atingiu 80% da meta semanal!',
+      body: 'Faltam 2 propostas e 1 reunião para concluir',
+    }
+    const copy = CRM_NOTIFICATION_CATALOG.GOAL_PROGRESS.template({
+      goalId: 'g1',
+      name: 'Meta',
+      periodKey: '1',
+      threshold: 80,
+      text,
+    })
+    expect(copy).toMatchObject({ ...text, path: '/crm/goals?record=g1' })
+    expect(
+      CRM_NOTIFICATION_CATALOG.GOAL_AT_RISK.template({
+        goalId: 'g1',
+        name: 'Meta',
+        periodKey: '1',
+        text,
+      }).title,
+    ).toBe(text.title)
+  })
+
+  it('should word the renewal notice and default its screen', () => {
+    const copy = CRM_NOTIFICATION_CATALOG.CONTRACT_EXPIRING.template({
+      contractId: 'c1',
+      contractName: 'Plano Anual',
+      customerName: 'Acme',
+      ownerId: 'u1',
+      body: 'Faltam 30 dias para o vencimento.',
+      termEnd: new Date('2027-02-01T12:00:00Z'),
+      window: '30',
+    })
+    expect(copy).toEqual({
+      title: 'Renovação: Plano Anual · Acme',
+      body: 'Faltam 30 dias para o vencimento.',
+      path: '/crm/customers/renewals',
+    })
+  })
 })
 
 describe('entity and dedupe discriminators', () => {
+  it('should dedupe goal notices by goal, period and threshold', () => {
+    const base = { goalId: 'g1', name: 'x', periodKey: '100' }
+    const progress = CRM_NOTIFICATION_CATALOG.GOAL_PROGRESS
+    expect(progress.entityId({ ...base, threshold: 50 })).toBe('g1')
+    expect(progress.dedupeSuffix?.({ ...base, threshold: 50 })).toBe('100:50')
+    expect(progress.dedupeSuffix?.({ ...base, threshold: 80 })).not.toBe(
+      progress.dedupeSuffix?.({ ...base, threshold: 50 }),
+    )
+    expect(
+      progress.dedupeSuffix?.({ ...base, periodKey: '200', threshold: 50 }),
+    ).not.toBe(progress.dedupeSuffix?.({ ...base, threshold: 50 }))
+    expect(CRM_NOTIFICATION_CATALOG.GOAL_AT_RISK.dedupeSuffix?.(base)).toBe(
+      '100',
+    )
+  })
+
+  it('should dedupe a renewal notice by contract, term end and window', () => {
+    const def = CRM_NOTIFICATION_CATALOG.CONTRACT_EXPIRING
+    const base = {
+      contractId: 'c1',
+      contractName: 'x',
+      customerName: 'y',
+      ownerId: 'u1',
+      body: '',
+      termEnd: new Date('2027-02-01T12:00:00Z'),
+      window: '30',
+    }
+    expect(def.entityId(base)).toBe('c1')
+    expect(def.dedupeSuffix?.(base)).toBe('2027-02-01:30')
+    expect(def.dedupeSuffix?.({ ...base, window: '7' })).not.toBe(
+      def.dedupeSuffix?.(base),
+    )
+    expect(
+      def.dedupeSuffix?.({ ...base, termEnd: new Date('2028-02-01T12:00:00Z') }),
+    ).not.toBe(def.dedupeSuffix?.(base))
+  })
+
   it('should dedupe a rescheduled follow-up by its due date', () => {
     const def = CRM_NOTIFICATION_CATALOG.FOLLOWUP_OVERDUE
     const task = { taskId: 't1', title: 'x', assigneeId: 'u1' }

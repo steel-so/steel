@@ -379,7 +379,9 @@ describe('renewalTick: notices', () => {
         recipientId: 'seller',
         contractName: 'Plano Anual',
         customerName: 'Jane Doe',
-        dedupeKey: `crm-customer-renewal:ct1:${day(offset).toISOString().slice(0, 10)}:${stage}`,
+        contractId: 'ct1',
+        dueAt: day(offset),
+        stage,
       }),
     )
   })
@@ -426,7 +428,7 @@ describe('renewalTick: expiry', () => {
     })
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
-        dedupeKey: expect.stringMatching(/:EXPIRED$/),
+        stage: 'EXPIRED',
         body: 'O contrato venceu sem renovação.',
       }),
     )

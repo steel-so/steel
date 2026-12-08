@@ -60,6 +60,12 @@ jobs:
       - name: Lint
         run: pnpm biome lint --error-on-warnings
 
+      - name: Migration prefixes
+        # A new prisma/migrations folder must not reuse another folder's
+        # timestamp prefix (docs/architecture/migracoes.md). Twelve legacy
+        # repeats are allowlisted; old folders are never renamed.
+        run: pnpm migrations:check
+
       - name: Public API v1 compatibility
         # ADR 0035: `public/openapi.v1.json` only grows. Compares the v1
         # document generated from this commit with the one committed at the

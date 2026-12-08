@@ -82,3 +82,16 @@ export const notifyCrmGoalDeadlineNear = (input: Input<'GOAL_DEADLINE_NEAR'>) =>
 /** Sales goal reached (sales-goals slice). */
 export const notifyCrmGoalReached = (input: Input<'GOAL_REACHED'>) =>
   run('GOAL_REACHED', input)
+
+/** Sales goal crossed a progress threshold; one notice per goal, period and threshold. */
+export const notifyCrmGoalProgress = (input: Input<'GOAL_PROGRESS'>) =>
+  run('GOAL_PROGRESS', input)
+
+/** Sales goal at risk: little time left and far from the target. */
+export const notifyCrmGoalAtRisk = (input: Input<'GOAL_AT_RISK'>) =>
+  run('GOAL_AT_RISK', input)
+
+/** A contract entered a renewal window; one notice per contract, term end and window. */
+export const notifyCrmContractExpiringKind = (
+  input: Input<'CONTRACT_EXPIRING'>,
+) => run('CONTRACT_EXPIRING', input)

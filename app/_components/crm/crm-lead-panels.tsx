@@ -258,12 +258,16 @@ export function LeadStagePanel({
   lead,
   onChanged,
   onClose,
+  revertEventId,
+  onRevertHandled,
 }: {
   workspaceId: string
   slug: string
   lead: CrmLeadDTO
   onChanged: () => void
   onClose: () => void
+  revertEventId?: string | null
+  onRevertHandled?: () => void
 }) {
   return (
     <>
@@ -380,6 +384,8 @@ export function LeadStagePanel({
           workspaceId={workspaceId}
           lead={lead}
           onChanged={onChanged}
+          revertEventId={revertEventId}
+          onRevertHandled={onRevertHandled}
         />
 
         <ReopeningHistory workspaceId={workspaceId} leadId={lead.id} />

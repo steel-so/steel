@@ -1,4 +1,5 @@
 import {
+  notifyCrmContractExpiringKind,
   notifyCrmFollowupOverdue,
   notifyCrmLeadAssignedKind,
   notifyCrmSaleWon,
@@ -590,23 +591,26 @@ export function notifyCrmProposalPaid(input: {
   })
 }
 
-/** C9: a contract is inside the renewal window (once per contract). */
+/** C9: a contract is inside the renewal window (once per contract and term). */
 export function notifyCrmContractExpiring(input: {
   workspaceId: string
   contractId: string
+  contractName: string
+  customerName: string
   recipientId: string | null | undefined
-  companyId: string
+  termEnd: Date
   body: string
 }): Promise<number> {
-  return emitNotification({
+  return notifyCrmContractExpiringKind({
     workspaceId: input.workspaceId,
-    recipients: [input.recipientId],
-    actorId: null,
-    kind: 'CRM_CONTRACT_EXPIRING',
-    title: 'Contrato perto de vencer',
+    contractId: input.contractId,
+    contractName: input.contractName,
+    customerName: input.customerName,
+    ownerId: input.recipientId,
     body: input.body,
+    termEnd: input.termEnd,
+    window: 'ALERT',
     path: '/crm/renewals',
-    dedupeKey: `crm-contract-expiring:${input.contractId}`,
   })
 }
 
@@ -651,53 +655,28 @@ export function notifyCrmRetentionTask(input: {
   })
 }
 
-// ─── crm goals ──────────────────────────────────────────────────────────────
-
-/**
- * Goal alert (progress threshold, goal reached or at risk). The dedupe key
- * carries goal, period start and threshold, so a re-run never repeats it.
- */
-export function notifyCrmGoalAlert(input: {
-  workspaceId: string
-  recipients: readonly string[]
-  kind: 'CRM_GOAL_PROGRESS' | 'CRM_GOAL_REACHED' | 'CRM_GOAL_AT_RISK'
-  title: string
-  body: string
-  goalId: string
-  periodStart: Date
-  threshold: number
-}): Promise<number> {
-  return emitNotification({
-    workspaceId: input.workspaceId,
-    recipients: input.recipients,
-    actorId: null,
-    kind: input.kind,
-    title: input.title,
-    body: input.body,
-    path: '/crm/goals',
-    dedupeKey: `crm-goal:${input.goalId}:${input.periodStart.getTime()}:${input.threshold}`,
-  })
-}
-
 // ─── customer growth: renewals ──────────────────────────────────────────────
 
-/** A customer contract is close to (or past) its due date; once per term and stage. */
+/** A customer contract is close to (or past) its due date; once per term and window. */
 export function notifyCrmCustomerRenewal(input: {
   workspaceId: string
+  contractId: string
   contractName: string
   customerName: string
   recipientId: string | null | undefined
   body: string
-  dedupeKey: string
+  dueAt: Date
+  /** Notice stage: 90, 60, 30, 7 days or `EXPIRED`. */
+  stage: string | number
 }): Promise<number> {
-  return emitNotification({
+  return notifyCrmContractExpiringKind({
     workspaceId: input.workspaceId,
-    recipients: [input.recipientId],
-    actorId: null,
-    kind: 'CRM_CONTRACT_EXPIRING',
-    title: `Renovação: ${input.contractName} · ${input.customerName}`,
+    contractId: input.contractId,
+    contractName: input.contractName,
+    customerName: input.customerName,
+    ownerId: input.recipientId,
     body: input.body,
-    path: '/crm/customers/renewals',
-    dedupeKey: input.dedupeKey,
+    termEnd: input.dueAt,
+    window: String(input.stage),
   })
 }

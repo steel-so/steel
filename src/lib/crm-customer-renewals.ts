@@ -168,15 +168,6 @@ export const RENEWAL_NOTICE_BODY: Record<RenewalNoticeStage, string> = {
   EXPIRED: 'O contrato venceu sem renovação.',
 }
 
-/** Dedupe key of a notice: once per contract, term and stage. */
-export function renewalNoticeKey(
-  contractId: string,
-  due: Date,
-  stage: RenewalNoticeStage,
-): string {
-  return `crm-customer-renewal:${contractId}:${due.toISOString().slice(0, 10)}:${stage}`
-}
-
 function addMonthsClamped(date: Date, months: number): Date {
   const next = new Date(date)
   const day = next.getUTCDate()

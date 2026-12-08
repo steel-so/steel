@@ -8,7 +8,6 @@ import {
   type RenewalContractFacts,
   renewalBucket,
   renewalKpis,
-  renewalNoticeKey,
   renewalNoticeStage,
   renewalPeriodMonths,
   shouldExpire,
@@ -187,19 +186,6 @@ describe('renewalNoticeStage', () => {
     [-1, 'EXPIRED'],
   ] as const)('at %i days the notice is %s', (days, stage) => {
     expect(renewalNoticeStage(days)).toBe(stage)
-  })
-
-  it('builds a key that is stable per contract, term and stage', () => {
-    const due = new Date('2027-02-01T12:00:00.000Z')
-    expect(renewalNoticeKey('c1', due, 30)).toBe(
-      'crm-customer-renewal:c1:2027-02-01:30',
-    )
-    expect(renewalNoticeKey('c1', due, 30)).toBe(
-      renewalNoticeKey('c1', due, 30),
-    )
-    expect(renewalNoticeKey('c1', due, 7)).not.toBe(
-      renewalNoticeKey('c1', due, 30),
-    )
   })
 })
 

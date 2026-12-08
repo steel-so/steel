@@ -10,7 +10,6 @@ import {
   RENEWAL_NOTICE_BODY,
   renewalDueAt,
   renewalKpis,
-  renewalNoticeKey,
   renewalNoticeStage,
   shouldExpire,
   summarizeBuckets,
@@ -224,11 +223,13 @@ async function scanWorkspace(
     if (!stage || lost || (stage === 'EXPIRED' && !expiredNow)) continue
     const sent = await notifyCrmCustomerRenewal({
       workspaceId,
+      contractId: row.id,
       contractName: row.name,
       customerName: renewalCustomerName(row),
       recipientId: renewalOwner(row).id,
       body: RENEWAL_NOTICE_BODY[stage],
-      dedupeKey: renewalNoticeKey(row.id, due, stage),
+      dueAt: due,
+      stage,
     })
     if (sent > 0) tally.notified++
   }

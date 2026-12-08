@@ -93,6 +93,9 @@ describe('CRM notification preferences (browser)', () => {
           'Venda realizada',
           'Prazo de meta próximo do fim',
           'Meta atingida',
+          'Progresso da meta',
+          'Meta em risco',
+          'Contrato perto de vencer',
         ]) {
           expect(await card.innerText()).toContain(label)
         }

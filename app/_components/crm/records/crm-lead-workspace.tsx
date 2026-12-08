@@ -7,7 +7,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CallButton,
   WhatsAppButton,
@@ -56,6 +56,7 @@ import {
   parseLeadListFilters,
 } from '@/src/lib/crm-lead-list-filters'
 import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
+import { REVERT_TARGET_MESSAGES } from '@/src/lib/crm-lead-revert'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
@@ -77,6 +78,7 @@ import {
   LeadTemperatureSelect,
 } from './lead-classification'
 import { LeadListFilterChips } from './lead-list-filter-chips'
+import { useRevertTarget } from './use-revert-target'
 import { useSelectedRecord } from './use-selected-record'
 
 const CHANNEL_LABELS = {
@@ -133,6 +135,7 @@ export function CrmLeadWorkspace({
   )
   const { lookups } = useCrmWorkspaceLookups(workspaceId, ['users'])
   const [selectedId, select] = useSelectedRecord()
+  const [revertTarget, clearRevert] = useRevertTarget()
   const [search, setSearch] = useState('')
   const stage = listFilters.stage ?? ''
   const setStage = (value: string) =>
@@ -365,6 +368,17 @@ export function CrmLeadWorkspace({
   const selected = leads.find((lead) => lead.id === selectedId) ?? null
   const stageLead = leads.find((lead) => lead.id === stageLeadId) ?? null
 
+  useEffect(() => {
+    if (!revertTarget || isLoading) return
+    if (!leads.some((lead) => lead.id === revertTarget.leadId)) {
+      notify.error(REVERT_TARGET_MESSAGES['lead-missing'])
+      clearRevert()
+      return
+    }
+    setStageLeadId(revertTarget.leadId)
+    select(null)
+  }, [revertTarget, isLoading, leads, select, clearRevert])
+
   return (
     <>
       <ApolloImportDialog
@@ -487,7 +501,7 @@ export function CrmLeadWorkspace({
           </>
         }
       />
-      {selected ? (
+      {selected && !revertTarget ? (
         <LeadSheet
           key={selected.id}
           workspaceId={workspaceId}
@@ -503,7 +517,10 @@ export function CrmLeadWorkspace({
       <Sheet
         open={!!stageLead}
         onOpenChange={(open) => {
-          if (!open) setStageLeadId(null)
+          if (!open) {
+            setStageLeadId(null)
+            clearRevert()
+          }
         }}
       >
         <SheetContent className='overflow-y-auto'>
@@ -516,6 +533,12 @@ export function CrmLeadWorkspace({
                 lead={stageLead}
                 onChanged={refetch}
                 onClose={() => setStageLeadId(null)}
+                revertEventId={
+                  revertTarget?.leadId === stageLead.id
+                    ? revertTarget.eventId
+                    : null
+                }
+                onRevertHandled={clearRevert}
               />
             </>
           ) : null}

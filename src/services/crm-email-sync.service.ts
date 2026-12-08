@@ -28,6 +28,7 @@ import type {
 } from '@/types/crm-email-sync'
 import { assertModuleMember } from './authz'
 import { CrmCadenceReplyService } from './crm-cadence-reply.service'
+import { CrmEmailReplyNotifier } from './crm-email-reply-notifier'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 
 export const CrmEmailAccountService = {
@@ -195,6 +196,15 @@ export const CrmEmailMessageService = {
         source: 'email-log',
         occurredAt: dto.sentAt,
         data: { messageId: result.value.id, subject: dto.subject ?? null },
+      })
+      void CrmEmailReplyNotifier.notify({
+        workspaceId,
+        messageId: result.value.id,
+        fromEmail: dto.fromEmail,
+        subject: dto.subject,
+        snippet: dto.snippet,
+        personId: dto.personId,
+        opportunityId: dto.opportunityId,
       })
       if (hasCommercialIntent(`${dto.subject ?? ''} ${dto.snippet ?? ''}`)) {
         void CrmLeadFunnelTrigger.fire(

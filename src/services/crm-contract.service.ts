@@ -143,8 +143,10 @@ async function tickWorkspace(
       await notifyCrmContractExpiring({
         workspaceId,
         contractId: contract.id,
+        contractName: contract.name,
+        customerName: contract.company.name,
         recipientId: contract.ownerId ?? contract.company.accountOwnerId,
-        companyId: contract.companyId,
+        termEnd: contract.endDate,
         body: renewalAlertBody(
           contract.name,
           contract.company.name,
