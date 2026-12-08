@@ -96,6 +96,7 @@ export type NotificationKindDTO =
   | 'CRM_DOCUMENT_EXPIRED'
   | 'CRM_DOCUMENT_VIEWED'
   | 'CRM_GOOGLE_REVIEW_NEGATIVE'
+  | 'INTEGRATION_ALERT'
 
 export type NotificationModuleDTO =
   | 'SERVICE_DESK'

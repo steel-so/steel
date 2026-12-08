@@ -1,6 +1,10 @@
-import type { NextRequest } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
+import {
+  setReturnCookieHeader,
+  wantsIntegrationsReturn,
+} from '@/src/lib/integrations/return-to'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { CrmGoogleConnectionService } from '@/src/services/crm-google-connection.service'
 import { handleError } from '@/utils/http-response'
@@ -8,7 +12,7 @@ import { handleError } from '@/utils/http-response'
 type Params = { params: Promise<{ id: string }> }
 
 /** Starts the Google OAuth flow: answers with a 302 to Google's consent screen. */
-export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
+export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
 
@@ -22,5 +26,9 @@ export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
   )
   if (!result.ok) return handleError(result.error)
 
-  return Response.redirect(result.value.authorizeUrl, 302)
+  const response = NextResponse.redirect(result.value.authorizeUrl, 302)
+  if (wantsIntegrationsReturn(request.nextUrl.searchParams)) {
+    response.headers.append('Set-Cookie', setReturnCookieHeader())
+  }
+  return response
 })

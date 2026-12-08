@@ -592,6 +592,7 @@ export const NotificationListDTO = dto(
           'CRM_DOCUMENT_EXPIRED',
           'CRM_DOCUMENT_VIEWED',
           'CRM_GOOGLE_REVIEW_NEGATIVE',
+          'INTEGRATION_ALERT',
         ]),
         title: z.string(),
         body: z.string(),

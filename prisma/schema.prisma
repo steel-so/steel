@@ -5937,6 +5937,8 @@ enum NotificationKind {
   CRM_DOCUMENT_VIEWED
   /// Google presence: a new low-rated (1-2 stars) Google review arrived.
   CRM_GOOGLE_REVIEW_NEGATIVE
+  /// Integrations: a connection dropped to ERROR or its token is about to expire.
+  INTEGRATION_ALERT
 }
 
 /// Notificação no app (caixa de entrada do usuário no workspace).
@@ -14383,4 +14385,24 @@ model WhatsAppCrmOutbound {
 
   @@index([workspaceId, waId, importedAt])
   @@map("whatsapp_crm_outbound")
+}
+
+/// Integrations panel: last sync attempt/success/error of any connection, keyed
+/// by the registry kind and the connection id (`src/lib/integrations/registry.ts`).
+/// No FK on purpose: one table serves every provider table; the daily scan prunes
+/// rows whose connection is gone. `alertedStatus` makes the alert idempotent per
+/// state change.
+model IntegrationSyncState {
+  id            String    @id @default(cuid())
+  kind          String
+  targetId      String    @map("target_id")
+  lastSyncAt    DateTime? @map("last_sync_at")
+  lastAttemptAt DateTime? @map("last_attempt_at")
+  lastError     String?   @map("last_error")
+  alertedStatus String?   @map("alerted_status")
+  alertedAt     DateTime? @map("alerted_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@unique([kind, targetId])
+  @@map("integration_sync_states")
 }

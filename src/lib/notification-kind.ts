@@ -668,6 +668,13 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'star',
     color: 'rose',
   },
+  // Integrations: a connection dropped to ERROR or its token is expiring.
+  INTEGRATION_ALERT: {
+    module: 'OTHER',
+    label: 'Alerta de integração',
+    icon: 'disconnected',
+    color: 'amber',
+  },
 }
 
 const MODULE_BY_PREFIX: [string, NotificationModule][] = [
