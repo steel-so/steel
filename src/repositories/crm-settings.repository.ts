@@ -25,6 +25,11 @@ export const CrmSettingsRepository = {
       leadReopenStage?: CrmLeadStage
       proposalValidityDays?: number
       notifyProposalExpiry?: boolean
+      funnelAutomationEnabled?: boolean
+      funnelAutomationMaxStage?: CrmLeadStage
+      funnelAutomationDisabledEvents?: string[]
+      funnelAutomationMaxPerLeadPerDay?: number
+      funnelNotifyOwner?: boolean
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

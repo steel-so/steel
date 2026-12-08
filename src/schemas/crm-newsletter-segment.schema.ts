@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 import type { CrmCustomFieldTypeDTO } from '@/types/crm-custom-field'
 import { CRM_NEWSLETTER_SUBSCRIBER_SOURCES } from './crm-newsletter.schema'
 
@@ -24,14 +25,7 @@ export const CRM_NEWSLETTER_SEGMENTS_PER_NEWSLETTER = 50
 /** Subscribers shown by the audience preview. */
 export const CRM_NEWSLETTER_AUDIENCE_SAMPLE_SIZE = 10
 
-export const CRM_LEAD_STAGE_VALUES = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-  'CLOSED',
-] as const
+export const CRM_LEAD_STAGE_VALUES = CRM_LEAD_STAGES
 
 /** Calendar day (America/Sao_Paulo), e.g. "2026-10-01". */
 const DaySchema = z

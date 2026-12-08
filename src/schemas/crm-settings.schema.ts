@@ -1,20 +1,25 @@
 import z from 'zod'
+import {
+  CRM_LEAD_AUTOMATION_EVENTS,
+  CRM_LEAD_OPEN_STAGE_VALUES,
+  CRM_LEAD_STAGES,
+  type CrmLeadStageValue,
+} from '@/src/lib/crm-funnel'
 
 /**
  * Etapas abertas do painel de leads — destinos válidos para reabrir um lead
- * perdido (CLOSED fica de fora: reabrir é justamente sair dela).
+ * perdido (WON e LOST ficam de fora: reabrir é justamente sair dela).
  */
-export const CRM_LEAD_OPEN_STAGES = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-] as const
+export const CRM_LEAD_OPEN_STAGES = CRM_LEAD_OPEN_STAGE_VALUES
 
 export const CrmLeadOpenStageEnum = z.enum(CRM_LEAD_OPEN_STAGES)
 
 export type CrmLeadOpenStage = z.infer<typeof CrmLeadOpenStageEnum>
+
+export const CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN = 1
+export const CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX = 100
+
+export const CrmFunnelAutomationEventEnum = z.enum(CRM_LEAD_AUTOMATION_EVENTS)
 
 export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
@@ -28,10 +33,20 @@ export const CRM_SETTINGS_DEFAULTS = {
   leadReopenStage: 'RECEIVED',
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
+  funnelAutomationEnabled: true,
+  funnelAutomationMaxStage: 'NEGOTIATION',
+  funnelAutomationDisabledEvents: [],
+  funnelAutomationMaxPerLeadPerDay: 5,
+  funnelNotifyOwner: true,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
+  funnelAutomationEnabled: boolean
+  funnelAutomationMaxStage: CrmLeadStageValue
+  funnelAutomationDisabledEvents: readonly string[]
+  funnelAutomationMaxPerLeadPerDay: number
+  funnelNotifyOwner: boolean
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -50,6 +65,25 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     notifyProposalExpiry: z.boolean().optional(),
+    funnelAutomationEnabled: z.boolean().optional(),
+    funnelAutomationMaxStage: z.enum(CRM_LEAD_STAGES).optional(),
+    funnelAutomationDisabledEvents: z
+      .array(CrmFunnelAutomationEventEnum)
+      .max(CRM_LEAD_AUTOMATION_EVENTS.length)
+      .optional(),
+    funnelAutomationMaxPerLeadPerDay: z
+      .number()
+      .int('Informe um número inteiro')
+      .min(
+        CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN,
+        `O mínimo é ${CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN} por dia`,
+      )
+      .max(
+        CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX,
+        `O máximo é ${CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX} por dia`,
+      )
+      .optional(),
+    funnelNotifyOwner: z.boolean().optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

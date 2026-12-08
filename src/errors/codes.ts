@@ -357,6 +357,14 @@ export const ERROR_CODES = {
     code: 'CRM_LEAD_REOPEN_NOT_ALLOWED',
     status: 409,
   },
+  CRM_LEAD_STAGE_EVENT_NOT_FOUND: {
+    code: 'CRM_LEAD_STAGE_EVENT_NOT_FOUND',
+    status: 404,
+  },
+  CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE: {
+    code: 'CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE',
+    status: 409,
+  },
   CRM_CUSTOM_FIELD_NOT_FOUND: {
     code: 'CRM_CUSTOM_FIELD_NOT_FOUND',
     status: 404,

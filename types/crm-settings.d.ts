@@ -1,3 +1,4 @@
+import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
 import type { CrmLeadOpenStage } from '@/src/schemas/crm-settings.schema'
 
 export interface CrmSettingsDTO {
@@ -8,6 +9,16 @@ export interface CrmSettingsDTO {
   proposalValidityDays: number
   /** Avisar o responsável por e-mail quando a proposta expira. */
   notifyProposalExpiry: boolean
+  /** Funil automático ligado: eventos (clique, agendamento…) movem o lead. */
+  funnelAutomationEnabled: boolean
+  /** Etapa mais adiante que a automação alcança sozinha. */
+  funnelAutomationMaxStage: CrmLeadStageValue
+  /** Eventos de automação desligados pelo gestor. */
+  funnelAutomationDisabledEvents: string[]
+  /** Teto de movimentos automáticos por lead em 24 horas. */
+  funnelAutomationMaxPerLeadPerDay: number
+  /** Avisar o responsável quando a automação move um lead. */
+  funnelNotifyOwner: boolean
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

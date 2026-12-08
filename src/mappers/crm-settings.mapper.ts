@@ -14,6 +14,9 @@ export function toCrmSettingsDTO(
     return {
       workspaceId,
       ...CRM_SETTINGS_DEFAULTS,
+      funnelAutomationDisabledEvents: [
+        ...CRM_SETTINGS_DEFAULTS.funnelAutomationDisabledEvents,
+      ],
       isDefault: true,
       updatedById: null,
       updatedAt: null,
@@ -21,10 +24,15 @@ export function toCrmSettingsDTO(
   }
   return {
     workspaceId: settings.workspaceId,
-    // O schema só aceita etapas abertas; CLOSED nunca chega a ser gravado.
+    // O schema só aceita etapas abertas; WON/LOST nunca chegam a ser gravados.
     leadReopenStage: settings.leadReopenStage as CrmLeadOpenStage,
     proposalValidityDays: settings.proposalValidityDays,
     notifyProposalExpiry: settings.notifyProposalExpiry,
+    funnelAutomationEnabled: settings.funnelAutomationEnabled,
+    funnelAutomationMaxStage: settings.funnelAutomationMaxStage,
+    funnelAutomationDisabledEvents: settings.funnelAutomationDisabledEvents,
+    funnelAutomationMaxPerLeadPerDay: settings.funnelAutomationMaxPerLeadPerDay,
+    funnelNotifyOwner: settings.funnelNotifyOwner,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

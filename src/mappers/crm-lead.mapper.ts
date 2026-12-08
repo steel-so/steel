@@ -7,6 +7,7 @@ import type {
   CrmLeadReopening,
   CrmLeadRoutingRule,
   CrmLeadScoringRule,
+  CrmLeadStageEvent,
 } from '@prisma/client'
 import type {
   CrmLeadContactAttemptDTO,
@@ -17,6 +18,7 @@ import type {
   CrmLeadReopeningDTO,
   CrmLeadRoutingRuleDTO,
   CrmLeadScoringRuleDTO,
+  CrmLeadStageEventDTO,
 } from '@/types/crm-lead'
 
 export function toCrmLeadDTO(lead: CrmLead): CrmLeadDTO {
@@ -169,5 +171,26 @@ export function toCrmLeadReopeningDTO(
     previousRetryAt: reopening.previousRetryAt?.toISOString() ?? null,
     reopenedById: reopening.reopenedById,
     createdAt: reopening.createdAt.toISOString(),
+  }
+}
+
+export function toCrmLeadStageEventDTO(
+  event: CrmLeadStageEvent,
+): CrmLeadStageEventDTO {
+  return {
+    id: event.id,
+    leadId: event.leadId,
+    fromStage: event.fromStage,
+    toStage: event.toStage,
+    mode: event.mode,
+    event: event.event,
+    source: event.source,
+    refId: event.refId,
+    actorId: event.actorId,
+    previousSnapshot:
+      (event.previousSnapshot as Record<string, unknown> | null) ?? null,
+    createdAt: event.createdAt.toISOString(),
+    revertedAt: event.revertedAt?.toISOString() ?? null,
+    revertedById: event.revertedById,
   }
 }

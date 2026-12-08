@@ -537,6 +537,16 @@ export const crmLeadReopenNotAllowed = (
   message = 'Apenas leads perdidos podem ser reabertos',
 ): AppError => appError('CRM_LEAD_REOPEN_NOT_ALLOWED', message)
 
+export const crmLeadStageEventNotFound = (): AppError =>
+  appError(
+    'CRM_LEAD_STAGE_EVENT_NOT_FOUND',
+    'Mudança de etapa do lead não encontrada',
+  )
+
+export const crmLeadStageEventNotRevertible = (
+  message = 'Esta mudança de etapa não pode ser desfeita',
+): AppError => appError('CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE', message)
+
 export const crmCustomFieldNotFound = (): AppError =>
   appError('CRM_CUSTOM_FIELD_NOT_FOUND', 'Campo customizado não encontrado')
 

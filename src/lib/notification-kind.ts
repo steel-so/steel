@@ -239,6 +239,12 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'deal',
     color: 'emerald',
   },
+  CRM_LEAD_STAGE_AUTOMATED: {
+    module: 'CRM',
+    label: 'Lead movido automaticamente',
+    icon: 'deal',
+    color: 'violet',
+  },
   CRM_TASK_ASSIGNED: {
     module: 'CRM',
     label: 'Tarefa atribuída',

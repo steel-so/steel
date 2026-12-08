@@ -1,10 +1,6 @@
-export type CrmLeadStageDTO =
-  | 'RECEIVED'
-  | 'IN_CONTACT'
-  | 'QUALIFIED'
-  | 'OPPORTUNITY'
-  | 'PROPOSAL'
-  | 'CLOSED'
+import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
+
+export type CrmLeadStageDTO = CrmLeadStageValue
 
 export type CrmLeadCloseResultDTO = 'WON' | 'LOST'
 
@@ -174,4 +170,26 @@ export interface CrmLeadReopeningDTO {
   previousRetryAt: string | null
   reopenedById: string
   createdAt: string
+}
+
+export type CrmLeadStageEventModeDTO = 'MANUAL' | 'AUTOMATIC'
+
+/** Uma mudança de etapa do lead (manual ou automática) e como desfazê-la. */
+export interface CrmLeadStageEventDTO {
+  id: string
+  leadId: string
+  fromStage: CrmLeadStageDTO
+  toStage: CrmLeadStageDTO
+  mode: CrmLeadStageEventModeDTO
+  /** Evento de automação (`LeadAutomationEvent`); `null` nos movimentos manuais. */
+  event: string | null
+  /** Origem do movimento: `manual`, `contact-attempt`, `whatsapp`… */
+  source: string
+  refId: string | null
+  actorId: string | null
+  /** O que a mudança alterou: campos de fechamento, pessoa/oportunidade criadas. */
+  previousSnapshot: Record<string, unknown> | null
+  createdAt: string
+  revertedAt: string | null
+  revertedById: string | null
 }

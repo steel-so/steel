@@ -1,3 +1,4 @@
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import type {
   Aggregation,
   ChartConfig,
@@ -39,14 +40,9 @@ export function formatValue(value: unknown): string {
 export type RefLabels = Record<string, Map<string, string>>
 
 /** Rótulos fixos de enums que aparecem crus nas linhas. */
-const LEAD_STAGE_LABELS: [string, string][] = [
-  ['RECEIVED', 'Recebido'],
-  ['IN_CONTACT', 'Em contato'],
-  ['QUALIFIED', 'Qualificado'],
-  ['OPPORTUNITY', 'Oportunidade'],
-  ['PROPOSAL', 'Proposta'],
-  ['CLOSED', 'Fechado'],
-]
+const LEAD_STAGE_LABELS: [string, string][] = Object.entries(
+  CRM_LEAD_STAGE_LABELS,
+)
 
 /**
  * Mapas de nome por campo a partir dos lookups do workspace. Os campos de

@@ -106,6 +106,8 @@ export {
   crmLeadReopenNotAllowed,
   crmLeadRoutingRuleNotFound,
   crmLeadScoringRuleNotFound,
+  crmLeadStageEventNotFound,
+  crmLeadStageEventNotRevertible,
   crmLeadStageRequirementsNotMet,
   crmLeadStageTransitionInvalid,
   crmMailingListMemberConflict,

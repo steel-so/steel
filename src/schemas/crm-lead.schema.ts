@@ -1,14 +1,8 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 import { PhoneField } from '@/src/schemas/phone.schema'
 
-export const CrmLeadStageEnum = z.enum([
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-  'CLOSED',
-])
+export const CrmLeadStageEnum = z.enum(CRM_LEAD_STAGES)
 
 export const CreateCrmLeadSchema = z
   .object({
@@ -224,6 +218,19 @@ export const ReopenCrmLeadSchema = z.object({
 })
 
 export type ReopenCrmLeadDTO = z.infer<typeof ReopenCrmLeadSchema>
+
+// Movimento manual: vai para qualquer etapa, sem os gates dos registros. O
+// motivo só é usado ao marcar a venda como perdida.
+export const MoveCrmLeadStageSchema = z.object({
+  stage: CrmLeadStageEnum,
+  reason: z
+    .string()
+    .trim()
+    .max(1000, 'O motivo pode ter no máximo 1000 caracteres')
+    .optional(),
+})
+
+export type MoveCrmLeadStageDTO = z.infer<typeof MoveCrmLeadStageSchema>
 
 const LeadRuleFieldEnum = z.enum([
   'name',

@@ -535,7 +535,7 @@ export const CrmCadenceRunService = {
     const R = CrmCadenceEnrollmentRepository
     const { cadence, lead } = enrollment
 
-    if (lead.deletedAt || lead.stage === 'CLOSED') {
+    if (lead.deletedAt || lead.stage === 'WON' || lead.stage === 'LOST') {
       const stopped = await R.finish(
         [enrollment.id],
         'STOPPED',

@@ -207,7 +207,7 @@ export const CrmMailingListMemberRepository = {
           where: {
             workspaceId,
             deletedAt: null,
-            stage: { not: 'CLOSED' },
+            stage: { notIn: ['WON', 'LOST'] },
             OR: [
               ...(variants.length > 0
                 ? [{ emails: { hasSome: variants } }]

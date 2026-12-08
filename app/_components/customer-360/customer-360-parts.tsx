@@ -19,6 +19,7 @@ import {
 } from '@/app/_components/documents/documents-tone'
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import { toDisplayPhone } from '@/src/lib/phone-br'
 import type {
   DocumentKindDTO,
@@ -70,14 +71,7 @@ const CALL_STATUS_LABEL: Record<string, string> = {
   FAILED: 'Falhou',
 }
 
-export const LEAD_STAGE_LABEL: Record<string, string> = {
-  RECEIVED: 'Recebido',
-  IN_CONTACT: 'Em contato',
-  QUALIFIED: 'Qualificado',
-  OPPORTUNITY: 'Oportunidade',
-  PROPOSAL: 'Proposta',
-  CLOSED: 'Fechado',
-}
+export const LEAD_STAGE_LABEL: Record<string, string> = CRM_LEAD_STAGE_LABELS
 
 export function formatDuration(seconds: number | null): string {
   if (seconds === null || seconds <= 0) return '—'

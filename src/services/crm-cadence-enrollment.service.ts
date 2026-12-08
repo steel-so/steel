@@ -112,7 +112,7 @@ export const CrmCadenceEnrollmentService = {
         result.skipped.push({ leadId, reason: 'Lead não encontrado' })
         continue
       }
-      if (lead.stage === 'CLOSED') {
+      if (lead.stage === 'WON' || lead.stage === 'LOST') {
         result.skipped.push({ leadId, reason: 'O lead já foi fechado' })
         continue
       }

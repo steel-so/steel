@@ -199,7 +199,7 @@ export const CrmSalesMetricsRepository = {
 
   /**
    * Leads created in `[from, to)` and how many of them reached the
-   * opportunity stage (Oportunidade/Proposta, closed as won, or converted).
+   * opportunity stage (demo done or later up to a won sale, or converted).
    */
   async countLeadFunnel(
     workspaceId: string,
@@ -218,8 +218,17 @@ export const CrmSalesMetricsRepository = {
           where: {
             ...where,
             OR: [
-              { stage: { in: ['OPPORTUNITY', 'PROPOSAL'] } },
-              { stage: 'CLOSED', closeResult: 'WON' },
+              {
+                stage: {
+                  in: [
+                    'NEGOTIATION',
+                    'PROPOSAL_SENT',
+                    'AWAITING_APPROVAL',
+                    'DEMO_DONE',
+                    'WON',
+                  ],
+                },
+              },
               { convertedPersonId: { not: null } },
             ],
           },
