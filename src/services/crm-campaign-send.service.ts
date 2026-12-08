@@ -22,6 +22,7 @@ import {
 } from '@/src/lib/crm-campaign/tokens'
 import {
   type CampaignMessageContext,
+  campaignUsesCustomFields,
   META_DAILY_CONVERSATION_LIMIT,
   renderButtonUrl,
   renderZapiText,
@@ -524,11 +525,26 @@ async function sendWhatsAppTo(
   recipient: CrmCampaignRecipient,
 ): Promise<Result<string, { retry: boolean; message: string }>> {
   const token = createCampaignLinkToken(recipient.id, 'WHATSAPP')
+  const usesCustomFields =
+    recipient.personId !== null &&
+    campaignUsesCustomFields(
+      campaign.whatsappVariables as CrmCampaignWhatsAppVariables | null,
+    )
+  const customFields = usesCustomFields
+    ? await CrmCampaignLookupRepository.customFieldValuesForPerson(
+        campaign.workspaceId,
+        recipient.personId as string,
+      )
+    : null
+  if (customFields && !customFields.ok) {
+    return err({ retry: true, message: customFields.error.message })
+  }
   const sent = await sendCampaignWhatsApp(campaign, {
     waId: recipient.waId as string,
     name: recipient.name,
     link: campaignClickUrl(BETTER_AUTH_URL, token),
     linkCode: token,
+    customFields: customFields?.value,
   })
   if (!sent.ok) {
     return err({

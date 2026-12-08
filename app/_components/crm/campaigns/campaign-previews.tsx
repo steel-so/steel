@@ -107,6 +107,8 @@ export function fillTemplateText(
         return 'abc123'
       case 'static':
         return source.value || token
+      case 'custom_field':
+        return source.value?.trim() || `[${source.key ?? token}]`
       default:
         return token
     }

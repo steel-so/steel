@@ -245,6 +245,56 @@ describe('CrmCampaignWizard', () => {
     expect(screen.getByRole('button', { name: /Salvar rascunho/ })).toBeTruthy()
   })
 
+  it('should map a template variable to a CRM custom field with a fallback', async () => {
+    const spy = setup(
+      campaign({
+        whatsappEnabled: true,
+        whatsappConnectionId: 'meta',
+        whatsappTemplateId: 'wt1',
+        whatsappVariables: {
+          header: {},
+          body: {
+            '1': {
+              source: 'custom_field',
+              entity: 'OPPORTUNITY',
+              key: 'plano',
+              value: 'seu plano',
+            },
+          },
+          buttons: {},
+        },
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Conteúdo/ }))
+    await waitFor(() =>
+      expect(screen.getByText('Oi seu plano, confira: {{2}}')).toBeTruthy(),
+    )
+    expect(screen.getByText('Oportunidade › Plano')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Valor padrão de Mensagem {{1}}'), {
+      target: { value: 'sua assinatura' },
+    })
+    await waitFor(() =>
+      expect(
+        screen.getByText('Oi sua assinatura, confira: {{2}}'),
+      ).toBeTruthy(),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Salvar rascunho/ }))
+    await waitFor(() =>
+      expect(
+        (
+          fetchBody(spy, '/crm/campaigns/c1', 'PATCH') as {
+            whatsappVariables: { body: Record<string, unknown> }
+          }
+        ).whatsappVariables.body['1'],
+      ).toEqual({
+        source: 'custom_field',
+        entity: 'OPPORTUNITY',
+        key: 'plano',
+        value: 'sua assinatura',
+      }),
+    )
+  })
+
   it('should launch only after consent and without issues', async () => {
     const spy = setup()
     fireEvent.click(screen.getByRole('button', { name: /Revisar e enviar/ }))

@@ -27,8 +27,17 @@ const delivery = z.enum([
 ])
 const legalBasis = z.enum(['CONSENT', 'LEGITIMATE_INTEREST', 'CONTRACT'])
 const variable = z.object({
-  source: z.enum(['name', 'first_name', 'link', 'link_code', 'static']),
+  source: z.enum([
+    'name',
+    'first_name',
+    'link',
+    'link_code',
+    'static',
+    'custom_field',
+  ]),
   value: z.string().optional(),
+  entity: z.enum(['PERSON', 'COMPANY', 'OPPORTUNITY']).optional(),
+  key: z.string().optional(),
 })
 const variableMap = z.record(z.string(), variable)
 
@@ -342,6 +351,13 @@ export const CrmCampaignOptionsDTO = dto(
         }),
       )
       .optional(),
+    customFields: z.array(
+      z.object({
+        entity: z.enum(['PERSON', 'COMPANY', 'OPPORTUNITY']),
+        key: z.string(),
+        label: z.string(),
+      }),
+    ),
     whatsapp: z.object({
       available: z.boolean(),
       reason: z.string().nullable(),

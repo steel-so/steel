@@ -154,6 +154,10 @@ export function options(
       },
     ],
     mailingLists: [{ id: 'ml1', name: 'Clientes VIP' }],
+    customFields: [
+      { entity: 'PERSON', key: 'cargo', label: 'Cargo' },
+      { entity: 'OPPORTUNITY', key: 'plano', label: 'Plano' },
+    ],
     whatsapp: {
       available: true,
       reason: null,

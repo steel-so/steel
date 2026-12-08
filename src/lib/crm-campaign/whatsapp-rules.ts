@@ -1,4 +1,8 @@
 import {
+  type CampaignCustomFieldValues,
+  customFieldContextKey,
+} from '@/src/lib/crm-campaign/custom-field-values'
+import {
   extractTemplateFillableFields,
   parseMetaTemplateComponents,
   type TemplateFillableFields,
@@ -149,6 +153,15 @@ export function validateCampaignWhatsApp(
  * The WhatsApp content points at the campaign link: `{link}` in the Z-API
  * text or in a quick reply button, or a Meta variable mapped to it.
  */
+export function campaignUsesCustomFields(
+  variables: CrmCampaignWhatsAppVariables | null,
+): boolean {
+  if (!variables) return false
+  return [variables.header, variables.body, variables.buttons].some((map) =>
+    Object.values(map ?? {}).some((item) => item.source === 'custom_field'),
+  )
+}
+
 export function campaignWhatsAppUsesLink(
   config: Pick<
     CampaignWhatsAppConfig,
@@ -172,6 +185,8 @@ export function campaignWhatsAppUsesLink(
 
 export interface CampaignMessageContext {
   name: string
+  /** Custom field values of the recipient, by `customFieldContextKey`. */
+  customFields?: CampaignCustomFieldValues
   /** Full tracked link of this recipient. */
   link: string
   /** Token part of the link — for URL buttons whose base is fixed. */
@@ -197,6 +212,13 @@ function resolveSource(
       return ctx.linkCode
     case 'static':
       return source.value ?? ''
+    case 'custom_field': {
+      const found =
+        source.entity && source.key
+          ? ctx.customFields?.[customFieldContextKey(source.entity, source.key)]
+          : undefined
+      return found || source.value?.trim() || ''
+    }
     default:
       return ''
   }
