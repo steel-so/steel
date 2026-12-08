@@ -9,6 +9,10 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import {
+  emitWhatsAppInboundTriggers,
+  emitWhatsAppStatusTrigger,
+} from '@/src/lib/crm-workflow/emit-hooks'
+import {
   WhatsappAiReplyJob,
   WhatsappMediaJob,
   WhatsappSentimentJob,
@@ -483,6 +487,16 @@ export const WhatsAppWebhookService = {
           reason: replied.error.code,
         })
       }
+      void emitWhatsAppInboundTriggers({
+        workspaceId,
+        conversationId,
+        messageId: message.value.id,
+        text: input.text ?? null,
+        type: input.type,
+        buttonPayload: input.buttonPayload,
+        contact: contact.value,
+        at: message.value.createdAt,
+      })
     }
 
     // Click-to-WhatsApp ad attribution: log-only on failure, the message is
@@ -1055,6 +1069,9 @@ export const WhatsAppWebhookService = {
       at: new Date(),
       error: input.error,
     })
+    if (result.value && input.module !== 'SERVICE_DESK') {
+      void emitWhatsAppStatusTrigger(result.value, input.status)
+    }
     if (!result.value) return ok(undefined)
     if (await notifyServiceDesk(input.module, result.value)) {
       return ok(undefined)

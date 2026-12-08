@@ -55,6 +55,36 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     errors: CRM_ERRORS,
   },
   {
+    method: 'get',
+    path: '/workspaces/{id}/crm/workflow-triggers',
+    tags: TAG,
+    summary: 'Listar gatilhos de automação',
+    description: describe(
+      'Catálogo dos gatilhos disponíveis para os workflows: id, rótulo, família, entidade, campos de configuração e campos do payload entregues ao fluxo.',
+      crmAccess('workflows', 'VIEW'),
+    ),
+    responses: {
+      200: {
+        description: 'Gatilhos.',
+        schema: z.array(
+          z.object({
+            id: z.string(),
+            kind: z.string(),
+            label: z.string(),
+            description: z.string(),
+            entityType: z.string(),
+            family: z.string(),
+            emission: z.enum(['event', 'scan', 'existing']),
+            configFields: z.array(z.record(z.string(), z.unknown())),
+            defaultData: z.record(z.string(), z.unknown()),
+            payloadFields: z.array(z.record(z.string(), z.unknown())),
+          }),
+        ),
+      },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
     method: 'post',
     path: '/workspaces/{id}/crm/workflows',
     tags: TAG,

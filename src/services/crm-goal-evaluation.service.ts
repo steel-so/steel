@@ -17,6 +17,7 @@ import {
   percentOf,
 } from '@/src/lib/crm-goals/progress'
 import type { GoalDb } from '@/src/lib/crm-goals/metrics'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { prisma } from '@/src/lib/prisma'
 import { ok, type Result } from '@/src/lib/result'
 import { goalUserIds, toGoalSubject } from '@/src/mappers/crm-goal.mapper'
@@ -263,6 +264,25 @@ async function evaluateWorkspace(input: {
       if (!claimed.ok) return claimed
       if (claimed.value) {
         alerts += 1
+        if (decision.send >= 100) {
+          void emitWorkflowTrigger('goal-reached', {
+            workspaceId,
+            refId: `${goal.id}:${period.start.toISOString()}`,
+            entityId: goal.id,
+            source: 'system',
+            data: {
+              goalId: goal.id,
+              metric: goal.metric,
+              scope: goal.scope,
+              target: Number(goal.target),
+              pct: item.pct,
+              ownerUserId: goal.ownerUserId,
+              teamId: goal.teamId,
+              periodStart: period.start.toISOString(),
+              periodEnd: period.end.toISOString(),
+            },
+          })
+        }
         notified += await deliver({
           item,
           managerIds,

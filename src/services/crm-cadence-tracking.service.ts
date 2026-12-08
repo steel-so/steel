@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { logger } from '@/lib/axiom/logger'
 import { crmCampaignLinkInvalid } from '@/src/errors'
 import {
@@ -6,6 +7,7 @@ import {
   verifyCadenceOpenToken,
 } from '@/src/lib/crm-cadence/tracking'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   CrmCadenceEnrollmentRepository,
@@ -33,6 +35,18 @@ export const CrmCadenceTrackingService = {
     if (!run.ok) return run
     if (!run.value) return ok(false)
     const recorded = await CrmCadenceRunRepository.recordOpen(runId, now)
+    if (recorded.ok) {
+      void emitWorkflowTrigger('email-opened', {
+        workspaceId: run.value.workspaceId,
+        refId: `cadence:${runId}:opened`,
+        entityId: runId,
+        leadId: run.value.enrollment.leadId,
+        channel: 'EMAIL',
+        source: 'cadence',
+        occurredAt: now,
+        data: { cadenceId: run.value.cadenceId, runId },
+      })
+    }
     return recorded.ok ? ok(true) : recorded
   },
 
@@ -70,6 +84,16 @@ export const CrmCadenceTrackingService = {
         source: 'cadence_click',
         refId: runId,
         leadId: enrollment.leadId,
+      })
+      void emitWorkflowTrigger('link-clicked', {
+        workspaceId: run.value.workspaceId,
+        refId: `cadence:${runId}:${createHash('sha1').update(url).digest('hex').slice(0, 16)}`,
+        entityId: runId,
+        leadId: enrollment.leadId,
+        channel: 'EMAIL',
+        source: 'cadence',
+        occurredAt: now,
+        data: { url, cadenceId: run.value.cadenceId, runId },
       })
     }
     if (cadence.stopOnClick && open && !scanner) {

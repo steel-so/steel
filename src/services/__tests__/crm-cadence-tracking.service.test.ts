@@ -13,6 +13,7 @@ vi.mock('@/lib/axiom/logger')
 vi.mock('@/src/lib/crm-lead-automation-link')
 
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import {
   CrmCadenceEnrollmentRepository,
   CrmCadenceRunRepository,
@@ -221,5 +222,61 @@ describe('resolveClick() lead automation', () => {
       later,
     )
     expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('workflow automation triggers', () => {
+  it('emits email-opened for an open, keyed by the run', async () => {
+    await CrmCadenceTrackingService.recordOpen(
+      createCadenceOpenToken('run1'),
+      later,
+    )
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'email-opened',
+      expect.objectContaining({
+        refId: 'cadence:run1:opened',
+        leadId: 'lead1',
+        channel: 'EMAIL',
+        source: 'cadence',
+        occurredAt: later,
+      }),
+    )
+  })
+
+  it('emits link-clicked for a real click with the URL', async () => {
+    await CrmCadenceTrackingService.resolveClick(
+      createCadenceClickToken('run1', URL),
+      URL,
+      later,
+    )
+
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'link-clicked',
+      expect.objectContaining({
+        leadId: 'lead1',
+        source: 'cadence',
+        data: expect.objectContaining({ url: URL }),
+      }),
+    )
+  })
+
+  it('does not emit a click that comes right after the send (security scanner)', async () => {
+    await CrmCadenceTrackingService.resolveClick(
+      createCadenceClickToken('run1', URL),
+      URL,
+      new Date(sentAt.getTime() + CADENCE_SCANNER_WINDOW_MS - 1),
+    )
+
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
+  })
+
+  it('does not emit an open the repository could not record', async () => {
+    runs.recordOpen.mockResolvedValue(err(databaseError('x')))
+    await CrmCadenceTrackingService.recordOpen(
+      createCadenceOpenToken('run1'),
+      later,
+    )
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
   })
 })

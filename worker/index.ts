@@ -44,6 +44,7 @@ import { processCrmScheduledSend } from '../src/lib/queue/processors/crm-schedul
 import { processCrmSocialPostsTick } from '../src/lib/queue/processors/crm-social-posts-tick'
 import { processCrmSocialPublish } from '../src/lib/queue/processors/crm-social-publish'
 import { processCrmTaskReminders } from '../src/lib/queue/processors/crm-task-reminders'
+import { processCrmWorkflowTriggers } from '../src/lib/queue/processors/crm-workflow-triggers'
 import { processCrmWorkflowDelay } from '../src/lib/queue/processors/crm-workflow-delay'
 import { processCrmWorkflowSchedule } from '../src/lib/queue/processors/crm-workflow-schedule'
 import { processDataExport } from '../src/lib/queue/processors/data-export'
@@ -111,6 +112,7 @@ import {
   scheduleCrmScheduledSendJobs,
   scheduleCrmSocialPostsTickJobs,
   scheduleCrmTaskRemindersJobs,
+  scheduleCrmWorkflowTriggersJobs,
   scheduleCrmWorkflowScheduleJobs,
   scheduleDatabaseBackupJobs,
   scheduleDataRetentionJobs,
@@ -346,6 +348,9 @@ async function main(): Promise<void> {
   workers.push(
     registerWorker(QueueName.CrmTaskReminders, processCrmTaskReminders),
   )
+  workers.push(
+    registerWorker(QueueName.CrmWorkflowTriggers, processCrmWorkflowTriggers),
+  )
   workers.push(registerWorker(QueueName.CrmCadences, processCrmCadences))
   workers.push(
     registerWorker(QueueName.WhatsappAutomations, processWhatsappAutomations),
@@ -456,6 +461,7 @@ async function main(): Promise<void> {
   await scheduleServicedeskInventoryJobs()
   await scheduleServicedeskIntegrationsJobs()
   await scheduleCrmTaskRemindersJobs()
+  await scheduleCrmWorkflowTriggersJobs()
   await scheduleCrmCadencesJobs()
   await scheduleWhatsappAutomationsJobs()
   await scheduleCrmHealthJobs()

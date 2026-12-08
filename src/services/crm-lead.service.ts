@@ -11,6 +11,7 @@ import {
   validationError,
 } from '@/src/errors'
 import { normalizeCnpj } from '@/src/lib/crm-cnpj'
+import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
 import {
   canCloseLeadWonFrom,
   isClosedLeadStage,
@@ -645,6 +646,14 @@ export const CrmLeadService = {
       result.value,
       Object.keys(dto),
     )
+    void emitLeadScoreChanged({
+      workspaceId,
+      leadId,
+      previousScore: existing.value.score,
+      newScore: result.value.score,
+      reason: 'manual-update',
+      eventKey: `update:${result.value.updatedAt.getTime()}`,
+    })
     if (
       result.value.ownerId &&
       result.value.ownerId !== existing.value.ownerId

@@ -124,6 +124,9 @@ export function triggerTypeToDto(
       return 'newsletter-link-clicked'
     case 'NEWSLETTER_ISSUE_OPENED':
       return 'newsletter-issue-opened'
+    default:
+      // System triggers: the enum value is the kind in UPPER_SNAKE.
+      return type.toLowerCase().replaceAll('_', '-') as CrmWorkflowRunDTO['triggerType']
   }
 }
 
@@ -154,5 +157,7 @@ export function triggerTypeToPrisma(
       return 'NEWSLETTER_LINK_CLICKED'
     case 'newsletter-issue-opened':
       return 'NEWSLETTER_ISSUE_OPENED'
+    default:
+      return type.toUpperCase().replaceAll('-', '_') as CrmWorkflowRun['triggerType']
   }
 }

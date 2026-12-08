@@ -25,6 +25,7 @@ import {
   CrmCalendarEventService,
   CrmEmailMessageService,
 } from '../crm-email-sync.service'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 
 const fire = vi.mocked(CrmLeadFunnelTrigger.fire)
@@ -163,5 +164,40 @@ describe('CrmCalendarEventService.create() funnel events', () => {
     )
 
     expect(fire).not.toHaveBeenCalled()
+  })
+})
+
+describe('CrmEmailMessageService.create() automation trigger', () => {
+  it('emits message-replied for an inbound e-mail only', async () => {
+    vi.mocked(CrmEmailMessageRepository.create).mockResolvedValue(
+      ok(createFakeCrmEmailMessage({ id: 'm9' })),
+    )
+
+    expectOk(
+      await CrmEmailMessageService.create('u1', 'ws1', {
+        ...base,
+        direction: 'INBOUND',
+        subject: 'Re: contato',
+      }),
+    )
+    expect(emitWorkflowTrigger).toHaveBeenCalledWith(
+      'message-replied',
+      expect.objectContaining({
+        refId: 'email:m9',
+        personId: 'p1',
+        channel: 'EMAIL',
+        email: 'jane@acme.com',
+      }),
+    )
+
+    vi.mocked(emitWorkflowTrigger).mockClear()
+    expectOk(
+      await CrmEmailMessageService.create('u1', 'ws1', {
+        ...base,
+        direction: 'OUTBOUND',
+        subject: 'Oi',
+      }),
+    )
+    expect(emitWorkflowTrigger).not.toHaveBeenCalled()
   })
 })

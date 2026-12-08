@@ -54,6 +54,7 @@ vi.mock('@/src/services/steel-agent-dispatcher', () => ({
 }))
 vi.mock('@/src/services/crm-campaign-tracking.service')
 vi.mock('@/src/services/crm-cadence-reply.service')
+vi.mock('@/src/lib/crm-workflow/emit-hooks')
 vi.mock('@/src/services/crm-newsletter-whatsapp-receipts.service', () => ({
   CrmNewsletterWhatsAppReceiptsService: { onWhatsAppStatus: vi.fn() },
 }))
@@ -618,6 +619,28 @@ describe('WhatsAppWebhookService', () => {
       expect(CrmCadenceReplyService.onWhatsAppReply).toHaveBeenCalledWith(
         'ws1',
         expect.any(String),
+      )
+    })
+
+    it('should emit the reply and button automation triggers for an inbound message', async () => {
+      const { emitWhatsAppInboundTriggers } = await import(
+        '@/src/lib/crm-workflow/emit-hooks'
+      )
+      arrangeClosed({ aiConfigActive: false })
+
+      expectOk(
+        await WhatsAppWebhookService.ingestInboundMessage(
+          baseInbound({ text: 'Quero saber mais' }),
+        ),
+      )
+
+      expect(emitWhatsAppInboundTriggers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws1',
+          conversationId: 'closed1',
+          type: 'TEXT',
+          text: 'Quero saber mais',
+        }),
       )
     })
 
@@ -1324,6 +1347,53 @@ describe('WhatsAppWebhookService', () => {
       })
 
       expectOk(result)
+    })
+
+    it('should emit the delivered/read automation trigger for a chat message', async () => {
+      const { emitWhatsAppStatusTrigger } = await import(
+        '@/src/lib/crm-workflow/emit-hooks'
+      )
+      const updated = createFakeWhatsAppMessage({ status: 'READ' })
+      mockedMessageRepo.updateStatusByProviderMessageId.mockResolvedValue(
+        ok(updated),
+      )
+
+      expectOk(
+        await WhatsAppWebhookService.ingestStatusUpdate({
+          providerMessageId: updated.providerMessageId ?? '',
+          status: 'READ',
+        }),
+      )
+
+      expect(emitWhatsAppStatusTrigger).toHaveBeenCalledWith(updated, 'READ')
+    })
+
+    it('should not emit the automation trigger for an unknown message or a ServiceDesk number', async () => {
+      const { emitWhatsAppStatusTrigger } = await import(
+        '@/src/lib/crm-workflow/emit-hooks'
+      )
+      mockedMessageRepo.updateStatusByProviderMessageId.mockResolvedValue(
+        ok(null),
+      )
+      expectOk(
+        await WhatsAppWebhookService.ingestStatusUpdate({
+          providerMessageId: 'unknown',
+          status: 'DELIVERED',
+        }),
+      )
+
+      mockedMessageRepo.updateStatusByProviderMessageId.mockResolvedValue(
+        ok(createFakeWhatsAppMessage({ status: 'DELIVERED' })),
+      )
+      expectOk(
+        await WhatsAppWebhookService.ingestStatusUpdate({
+          providerMessageId: 'sd',
+          status: 'DELIVERED',
+          module: 'SERVICE_DESK',
+        }),
+      )
+
+      expect(emitWhatsAppStatusTrigger).not.toHaveBeenCalled()
     })
 
     it('should update the message status when found', async () => {

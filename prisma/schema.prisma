@@ -4694,6 +4694,20 @@ enum CrmWorkflowTriggerType {
   NEWSLETTER_UNSUBSCRIBED
   NEWSLETTER_LINK_CLICKED
   NEWSLETTER_ISSUE_OPENED
+  MESSAGE_DELIVERED
+  MESSAGE_READ
+  EMAIL_OPENED
+  LINK_CLICKED
+  BUTTON_CLICKED
+  MESSAGE_REPLIED
+  NO_RESPONSE
+  LEAD_SCORE_CHANGED
+  COMMERCIAL_INTEREST_DETECTED
+  PROPOSAL_SENT
+  PROPOSAL_ACCEPTED
+  PROPOSAL_DECLINED
+  GOAL_REACHED
+  CONTRACT_EXPIRING
 }
 
 enum CrmWorkflowRunStatus {
@@ -15358,6 +15372,8 @@ model CrmCustomerCampaignEnrollment {
   @@unique([campaignId, customerId])
   @@index([workspaceId, customerId])
   @@map("crm_customer_campaign_enrollments")
+}
+
 /// Manager-defined link between two catalog items, feeding the expansion
 /// suggestions on the customer page.
 model CrmProductRelation {
@@ -15382,4 +15398,23 @@ model CrmProductRelation {
   @@index([workspaceId])
   @@index([relatedProductId])
   @@map("crm_product_relations")
+}
+
+// ─── CRM workflow system triggers (automation-engine-triggers) ──────────────
+
+/// One row per (workflow, event) a system trigger already started: the unique
+/// key makes every emit and every scan idempotent per workflow. No FK on
+/// purpose (like `IntegrationSyncState`): it never touches the workflow tables
+/// and the daily scan prunes the old rows.
+model CrmWorkflowTriggerDelivery {
+  id          String   @id @default(cuid())
+  workflowId  String   @map("workflow_id")
+  workspaceId String   @map("workspace_id")
+  /// `<kind>:<refId>`, the event of the real world.
+  dedupeKey   String   @map("dedupe_key")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([workflowId, dedupeKey])
+  @@index([createdAt])
+  @@map("crm_workflow_trigger_deliveries")
 }

@@ -53,6 +53,8 @@ import {
   type CrmSocialPublishJobPayload,
   type CrmTaskRemindersJob,
   type CrmTaskRemindersJobPayload,
+  type CrmWorkflowTriggersJob,
+  type CrmWorkflowTriggersJobPayload,
   type CrmWorkflowDelayJob,
   type CrmWorkflowDelayJobPayload,
   type CrmWorkflowScheduleJob,
@@ -181,6 +183,7 @@ let crmApolloImportQueue: Queue | null = null
 let crmCnpjEnrichmentQueue: Queue | null = null
 let crmProposalExpiryQueue: Queue | null = null
 let crmTaskRemindersQueue: Queue | null = null
+let crmWorkflowTriggersQueue: Queue | null = null
 let crmCadencesQueue: Queue | null = null
 let whatsappAutomationsQueue: Queue | null = null
 let crmHealthQueue: Queue | null = null
@@ -1045,6 +1048,7 @@ export async function closeQueues(): Promise<void> {
     servicedeskInventoryQueue?.close(),
     servicedeskIntegrationsQueue?.close(),
     crmTaskRemindersQueue?.close(),
+    crmWorkflowTriggersQueue?.close(),
     crmCadencesQueue?.close(),
     whatsappAutomationsQueue?.close(),
     crmHealthQueue?.close(),
@@ -1088,6 +1092,7 @@ export async function closeQueues(): Promise<void> {
   crmProposalExpiryQueue = null
   crmLeadInactivityQueue = null
   crmTaskRemindersQueue = null
+  crmWorkflowTriggersQueue = null
   crmCadencesQueue = null
   whatsappAutomationsQueue = null
   crmHealthQueue = null
@@ -1256,6 +1261,25 @@ export function getCrmTaskRemindersQueue(): Queue<
     CrmTaskRemindersJobPayload[CrmTaskRemindersJob],
     unknown,
     CrmTaskRemindersJob
+  >
+}
+
+/** CRM workflow system triggers: the no-response and contract scans. */
+export function getCrmWorkflowTriggersQueue(): Queue<
+  CrmWorkflowTriggersJobPayload[CrmWorkflowTriggersJob],
+  unknown,
+  CrmWorkflowTriggersJob
+> {
+  if (!crmWorkflowTriggersQueue) {
+    crmWorkflowTriggersQueue = new Queue(QueueName.CrmWorkflowTriggers, {
+      connection: getQueueConnection(),
+      defaultJobOptions,
+    })
+  }
+  return crmWorkflowTriggersQueue as Queue<
+    CrmWorkflowTriggersJobPayload[CrmWorkflowTriggersJob],
+    unknown,
+    CrmWorkflowTriggersJob
   >
 }
 
@@ -1511,6 +1535,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.ServicedeskInventory]: getServicedeskInventoryQueue,
   [QueueName.ServicedeskIntegrations]: getServicedeskIntegrationsQueue,
   [QueueName.CrmTaskReminders]: getCrmTaskRemindersQueue,
+  [QueueName.CrmWorkflowTriggers]: getCrmWorkflowTriggersQueue,
   [QueueName.CrmCadences]: getCrmCadencesQueue,
   [QueueName.WhatsappAutomations]: getWhatsappAutomationsQueue,
   [QueueName.CrmHealth]: getCrmHealthQueue,

@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { emitNewsletterBridgeTrigger } from '@/src/lib/crm-workflow/emit-newsletter'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   type BridgeIssue,
@@ -419,6 +420,7 @@ export const CrmNewsletterBridge = {
       await step('workflows', event, () =>
         dispatchWorkflows(event, subscriber, personId, subject),
       )
+      void emitNewsletterBridgeTrigger(event, subscriber, personId)
     } catch (error) {
       logFailure('load', event, error)
     }

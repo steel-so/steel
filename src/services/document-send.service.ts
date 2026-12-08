@@ -7,6 +7,7 @@ import { validateDocumentContent } from '@/src/lib/canvas-document/catalog'
 import { documentPricingTotals } from '@/src/lib/canvas-document/pricing'
 import { documentSections } from '@/src/lib/canvas-document/sections'
 import { isProposalValidityPast } from '@/src/lib/crm-proposal-validity'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { documentVersionHash, newDocumentToken } from '@/src/lib/documents/hash'
 import { parseDocumentSettings } from '@/src/lib/documents/settings'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -238,6 +239,23 @@ export const DocumentSendService = {
       'proposal_status',
       documentId,
     )
+    if (doc.kind === 'PROPOSAL') {
+      void emitWorkflowTrigger('proposal-sent', {
+        workspaceId,
+        refId: `${documentId}:v${versionNumber}`,
+        entityId: documentId,
+        leadId: doc.leadId,
+        documentId,
+        opportunityId: doc.opportunityId,
+        source: 'document',
+        data: {
+          title: doc.title,
+          opportunityId: doc.opportunityId,
+          recipients: outcomes.length,
+          versionNumber,
+        },
+      })
+    }
     return ok({
       ...sent,
       deliveries: outcomes.map((outcome) => outcome.delivery),
