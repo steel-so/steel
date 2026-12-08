@@ -11,7 +11,7 @@ export const CATEGORY_LABELS: Record<TimelineCategory, string> = {
   SCORE_CHANGE: 'Score',
   COMMERCIAL_MOVE: 'Movimentação comercial',
   PROPOSAL_NEGOTIATION: 'Proposta e negociação',
-  SALE_WON_LOST: 'Venda ganha ou perdida',
+  SALE_WON_LOST: 'Venda realizada ou perdida',
   CANCELLATION: 'Cancelamentos',
   AUTOMATION_REVERTED: 'Automação revertida',
   COMMS_BLOCK_OPTOUT: 'Bloqueio e descadastro',

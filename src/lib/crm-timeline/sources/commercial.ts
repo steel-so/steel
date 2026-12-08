@@ -86,7 +86,7 @@ export const opportunitySource: TimelineSource = {
           entry('opportunity', `won:${opp.id}:${opp.wonAt.getTime()}`, {
             category: 'SALE_WON_LOST',
             action: 'opportunity.won',
-            summary: `Venda ganha: "${opp.name}"`,
+            summary: `Venda realizada: "${opp.name}"`,
             occurredAt: opp.wonAt,
             actorId: opp.ownerId,
             origin: 'USER',
