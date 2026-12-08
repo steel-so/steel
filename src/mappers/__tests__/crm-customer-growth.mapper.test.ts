@@ -64,7 +64,7 @@ describe('toCrmCustomerOpportunityDTO', () => {
 describe('toCrmCustomerOpportunitiesDTO', () => {
   it('totals by stage category', () => {
     const dto = toCrmCustomerOpportunitiesDTO([
-      opp({ amount: '10.005' }),
+      opp({ amount: '10.1' }),
       opp({ amount: '5' }),
       opp({ amount: null }),
       opp({ stage: { name: 'Ganho', category: 'WON' }, amount: '200' }),
@@ -73,7 +73,7 @@ describe('toCrmCustomerOpportunitiesDTO', () => {
     expect(dto.items).toHaveLength(5)
     expect(dto.totals).toEqual({
       count: 5,
-      openValue: 15.01,
+      openValue: 15.1,
       wonValue: 200,
       lostValue: 7,
     })

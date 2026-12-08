@@ -20,7 +20,7 @@ const contract = (over: Record<string, unknown> = {}) =>
     value: '120',
     billingType: 'YEARLY',
     startDate: date,
-    endDate: new Date('2026-12-31T00:00:00Z'),
+    endDate: new Date('2099-12-31T00:00:00Z'),
     renewalDate: null,
     status: 'ACTIVE',
     autoRenew: false,
@@ -68,7 +68,7 @@ describe('toContractLike', () => {
 describe('toCrmCustomerContractDTO', () => {
   it('uses the end date as due date when there is no renewal date', () => {
     const dto = toCrmCustomerContractDTO(contract())
-    expect(dto.dueAt).toBe('2026-12-31T00:00:00.000Z')
+    expect(dto.dueAt).toBe('2099-12-31T00:00:00.000Z')
     expect(dto.renewalDate).toBeNull()
     expect(dto.renewalResolvedAt).toBeNull()
   })
@@ -102,7 +102,7 @@ describe('toCrmCustomerRecordDTO', () => {
       activeContracts: 1,
       mrr: 10,
       totalValue: 120,
-      nextDueAt: '2026-12-31T00:00:00.000Z',
+      nextDueAt: '2099-12-31T00:00:00.000Z',
     })
   })
 
