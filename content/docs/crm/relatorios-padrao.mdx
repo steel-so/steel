@@ -9,8 +9,10 @@ order: 11
 
 Em **CRM > Relatórios**, os cartões no topo são os relatórios prontos do workspace:
 
-- **Campanhas**: números por campanha (envio, entrega, abertura, cliques, respostas), o funil até a venda, receita e custo.
-- **Desempenho comercial**: resultado das vendas por pessoa e por equipe.
+- **Campanhas**: tabela com os números por campanha (envio, entrega, abertura, cliques, respostas), o funil até a venda, receita e custo.
+- **Desempenho comercial**: tabelas com o resultado das vendas por pessoa e por equipe, o funil por etapa e os tempos do ciclo.
+
+Os relatórios são tabelas com filtros e exportação. Os gráficos e indicadores em destaque ficam nos painéis **Campanhas** e **Desempenho comercial**, em **CRM > Painéis**; use o botão **Abrir painel** no topo do relatório para ir até eles.
 
 Eles aparecem com a etiqueta **Padrão** e não podem ser excluídos. Use **Duplicar** para criar uma cópia com outro nome (a cópia pode ser excluída). Os relatórios do construtor continuam logo abaixo.
 
@@ -47,4 +49,4 @@ Limites por arquivo: 50.000 linhas em Excel e CSV, 1.500 em PDF. Acima disso, re
 
 `GET /api/workspaces/{id}/crm/reports/{reportId}?format=json|csv|xlsx|pdf`, com `reportId` igual a `campaigns` ou `sales-performance` e os filtros na query (`period` ou `from`/`to`, e listas separadas por vírgula como `campaignIds=a,b`). Detalhes na referência da API.
 
-Workspaces criados antes desta versão recebem os relatórios prontos na primeira abertura de CRM > Relatórios. Para antecipar, rode `pnpm seed:crm-reports` (idempotente).
+Workspaces criados antes desta versão recebem os relatórios prontos na primeira abertura de CRM > Relatórios. Para antecipar, rode `pnpm seed:crm-reports` (idempotente). Os painéis prontos de Campanhas e Desempenho comercial são criados junto com o CRM; para workspaces antigos, rode `pnpm seed:crm-dashboards` (idempotente).
