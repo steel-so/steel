@@ -10,6 +10,7 @@ import {
   type CrmNlAnyResult,
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmOpportunityLineItems } from '@/app/_components/crm/crm-opportunity-line-items'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { DealRoomPanel } from '@/app/_components/crm/deals/deal-room-panel'
 import { OpportunityProposalButton } from '@/app/_components/crm/deals/opportunity-proposal-button'
@@ -534,6 +535,11 @@ export function CrmOpportunitiesTable({
                 workspaceId={workspaceId}
                 opportunityId={record.id}
                 userMap={lookups.maps.users}
+              />
+              <CrmTimeline
+                workspaceId={workspaceId}
+                workspaceSlug={slug}
+                entity={{ type: 'OPPORTUNITY', id: record.id }}
               />
             </div>
           )}

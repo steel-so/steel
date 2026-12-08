@@ -574,6 +574,7 @@ model Workspace {
   crmTasks                  CrmTask[]
   crmNotes                  CrmNote[]
   crmStickyNotes            CrmStickyNote[]
+  crmTimelineEvents         CrmTimelineEvent[]
   crmActivities             CrmActivity[]
   crmQuotas                 CrmQuota[]
   crmGoals                  CrmGoal[]
@@ -15047,4 +15048,82 @@ model IntegrationSyncState {
 
   @@unique([kind, targetId])
   @@map("integration_sync_states")
+}
+
+// ─── CRM history timeline (crm-history-timeline) ───────────────────────────
+
+enum CrmTimelineEntityType {
+  LEAD
+  PERSON
+  COMPANY
+  OPPORTUNITY
+  CUSTOMER
+}
+
+enum CrmTimelineCategory {
+  CAPTURE
+  PROFILE_CHANGE
+  LIST_MEMBERSHIP
+  CAMPAIGN_RECEIVED
+  CONTENT_ACCESSED
+  CLICK_REPLY
+  CONVERSATION
+  SCORE_CHANGE
+  COMMERCIAL_MOVE
+  PROPOSAL_NEGOTIATION
+  SALE_WON_LOST
+  CANCELLATION
+  AUTOMATION_REVERTED
+  COMMS_BLOCK_OPTOUT
+}
+
+/// Where a recorded change came from (request context of the writer).
+enum CrmTimelineOrigin {
+  USER
+  AUTOMATION
+  SYSTEM
+  WEBHOOK
+  API
+  IMPORT
+  AI
+}
+
+/// Facts of a CRM record that no source table keeps: field-level before/after
+/// of cadastral changes, list removals, opt-out reversals, reverted automations.
+/// Everything else is read from the source tables (src/lib/crm-timeline).
+/// The entity is a soft reference on purpose: the row survives the record's
+/// deletion (history/LGPD audit) and is anonymized, never dropped, on erasure.
+model CrmTimelineEvent {
+  id              String                @id @default(cuid())
+  workspaceId     String                @map("workspace_id")
+  entityType      CrmTimelineEntityType @map("entity_type")
+  entityId        String                @map("entity_id")
+  /// Other records the fact touches: `[{ type, id, label? }]`.
+  relatedEntities Json                  @default("[]") @map("related_entities")
+  category        CrmTimelineCategory
+  /// Machine key, e.g. `field.updated`, `list.removed`, `optout.reverted`.
+  action          String
+  summary         String?
+  occurredAt      DateTime              @default(now()) @map("occurred_at")
+  /// Null for automations and the system.
+  actorId         String?               @map("actor_id")
+  actorLabel      String                @map("actor_label")
+  origin          CrmTimelineOrigin
+  /// Free text or reference of the channel: `form:<id>`, `workflow:<id>`...
+  source          String?
+  before          Json?
+  after           Json?
+  /// Idempotency of the writer: unique with the entity when both are set.
+  refType         String?               @map("ref_type")
+  refId           String?               @map("ref_id")
+  requestId       String?               @map("request_id")
+  anonymizedAt    DateTime?             @map("anonymized_at")
+  createdAt       DateTime              @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, entityType, entityId, refType, refId])
+  @@index([workspaceId, entityType, entityId, occurredAt(sort: Desc), id(sort: Desc)])
+  @@index([workspaceId, category, occurredAt])
+  @@map("crm_timeline_events")
 }

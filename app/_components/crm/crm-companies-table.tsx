@@ -8,6 +8,7 @@ import {
   applyNlResult,
   type CrmNlAnyResult,
 } from '@/app/_components/crm/crm-nl-search-result'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { CustomerHealthPanel } from '@/app/_components/crm/health/health-panel'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
@@ -254,6 +255,11 @@ export function CrmCompaniesTable({
                 workspaceId={workspaceId}
                 companyId={record.id}
                 userMap={lookups.maps.users}
+              />
+              <CrmTimeline
+                workspaceId={workspaceId}
+                workspaceSlug={slug}
+                entity={{ type: 'COMPANY', id: record.id }}
               />
             </div>
           )}

@@ -8,6 +8,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import {
   CrmMetricCard,
@@ -278,6 +279,17 @@ export function CrmPersonRecord({
                 ))}
               </div>
             ),
+        },
+        {
+          id: 'history',
+          label: 'Histórico',
+          content: (
+            <CrmTimeline
+              workspaceId={workspaceId}
+              workspaceSlug={slug}
+              entity={{ type: 'PERSON', id: personId }}
+            />
+          ),
         },
       ]}
     />

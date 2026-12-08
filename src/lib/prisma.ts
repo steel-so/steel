@@ -5,6 +5,7 @@ import {
   DATABASE_URL_POOLED,
   DB_POOL_MAX,
 } from '@/lib/env/_server'
+import { crmTimelineCapture } from '@/src/lib/crm-timeline/capture'
 import { resolvePoolMax, resolveRuntimeDatabaseUrl } from '@/src/lib/db-pool'
 
 export function createPrismaClient(
@@ -21,7 +22,11 @@ export function createPrismaClient(
 
 // Through PgBouncer when DATABASE_URL_POOLED is set (ADR 0038). Migrations
 // (prisma.config.ts) and pg_dump/pg_restore keep the direct DATABASE_URL.
+// The default client also records the CRM history timeline (field-level
+// before/after, list and opt-out removals) through a query extension; typed as
+// PrismaClient so no caller changes. Module databases created by
+// `createPrismaClient` elsewhere (external Postgres) do not carry it.
 export const prisma = createPrismaClient(
   resolveRuntimeDatabaseUrl(DATABASE_URL, DATABASE_URL_POOLED),
   { max: resolvePoolMax(DB_POOL_MAX) },
-)
+).$extends(crmTimelineCapture) as unknown as PrismaClient

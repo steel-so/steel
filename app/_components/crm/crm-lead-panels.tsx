@@ -12,6 +12,7 @@ import {
 } from '@/app/_components/crm/crm-lead-stage'
 import { LeadStageMovePanel } from '@/app/_components/crm/crm-lead-stage-panel'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
@@ -401,6 +402,12 @@ export function LeadStagePanel({
         />
 
         <ReopeningHistory workspaceId={workspaceId} leadId={lead.id} />
+
+        <CrmTimeline
+          workspaceId={workspaceId}
+          workspaceSlug={slug}
+          entity={{ type: 'LEAD', id: lead.id }}
+        />
       </div>
 
       {!isClosedLeadStage(lead.stage) ? (

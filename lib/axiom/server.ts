@@ -9,6 +9,8 @@ import {
   type RequestContext,
   runWithRequestContext,
 } from '@/src/lib/analytics/request-context'
+import { runWithTimelineContext } from '@/src/lib/crm-timeline/context'
+import { timelineContextFromRequest } from '@/src/lib/crm-timeline/request-origin'
 import { recordModuleUsage } from '@/src/lib/usage/module-usage'
 
 export { logger }
@@ -74,5 +76,9 @@ export const withAxiom: typeof axiomRouteHandler = (handler) =>
   axiomRouteHandler(((req: Request, ctx: unknown) => {
     const context: RequestContext = {}
     contexts.set(req, context)
-    return runWithRequestContext(context, () => handler(req as never, ctx))
+    return runWithRequestContext(context, () =>
+      runWithTimelineContext(timelineContextFromRequest(req), () =>
+        handler(req as never, ctx),
+      ),
+    )
   }) as typeof handler)
