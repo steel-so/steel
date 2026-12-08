@@ -1,0 +1,79 @@
+---
+title: Clientes
+description: A aba Clientes do CRM, ao lado de Contatos. O que é um cliente, os contratos, o status ativo e inativo e a ligação com o lead de origem.
+section: crm
+order: 20
+---
+
+Um **cliente** é um contato e/ou uma empresa que já comprou de você. A aba
+**Clientes** fica em **Relacionamento**, logo ao lado de **Contatos**, e usa a
+mesma tabela e a mesma janela de detalhe rápido.
+
+## A tabela
+
+| Coluna | O que mostra |
+| --- | --- |
+| Nome | O contato (ou a empresa, quando não há contato) |
+| Telefone e E-mail | O primeiro cadastrado |
+| Empresa | A empresa do cliente |
+| Status | **Ativo** ou **Inativo** |
+| Produtos contratados | Os produtos dos contratos ativos |
+| Valor (MRR / total) | A receita mensal recorrente e a soma dos contratos ativos |
+| Próximo vencimento | A data de renovação (ou de fim) mais próxima entre os contratos ativos |
+| Responsável | O dono da carteira: o responsável pela conta da empresa, ou o escolhido no cliente |
+| Cliente desde | Quando virou cliente |
+
+No topo, **Todos**, **Ativos** e **Inativos** mostram quantos clientes há em cada
+situação e filtram a tabela. A busca procura por nome, empresa, e-mail, telefone
+e produto. Clique numa linha para abrir o detalhe rápido e em **Ver detalhes**
+para a página completa.
+
+## Como um lead vira cliente
+
+Quando um lead é fechado como ganho, o CRM acha ou cria o contato e a empresa
+dele e registra o cliente uma única vez. Se a venda veio de uma oportunidade,
+cada item dela vira um **contrato**. Repetir o processo não duplica nada.
+
+Também dá para cadastrar um cliente à mão em **Novo cliente**, escolhendo um
+contato, uma empresa ou os dois.
+
+O **lead não muda**: ele continua com a etapa, as notas, as atividades, as
+reuniões, as propostas e a pontuação de sempre. Na página do cliente, a aba
+**Histórico do lead** mostra o que ele passou antes de comprar (somente leitura)
+e leva de volta ao lead. Na página do lead, o selo **Cliente** leva ao cliente.
+
+## Contratos
+
+Cada produto contratado é um contrato, com nome, valor, cobrança (pontual,
+mensal ou anual), início, fim ou renovação, se renova sozinho e a situação:
+**Ativo**, **Expirado**, **Cancelado** ou **Renovado**. Na aba **Contratos** da
+página do cliente dá para adicionar, mudar a situação e remover.
+
+Só contratos **ativos** e dentro do prazo entram nos produtos contratados, no
+valor e no próximo vencimento.
+
+## Ativo e inativo
+
+- **À mão**: em **Inativar cliente** você informa o motivo, que fica registrado.
+  **Reativar cliente** traz o cliente de volta.
+- **Automático**: todo dia, de manhã, o CRM inativa o cliente que **não tem
+  contrato ativo e não teve nenhuma movimentação** (nota, tarefa, e-mail, negócio
+  ganho ou mudança nos contratos) por mais de **90 dias**. Quem administra o CRM
+  muda esse prazo em **Configurações > Funil e propostas**, de 7 a 730 dias.
+- **Volta sozinho**: um contrato ativo novo, ou um novo negócio ganho, reativa o
+  cliente. O que o CRM inativou por conta própria também volta quando surge um
+  contrato ativo; o que você inativou à mão só volta quando você reativar ou
+  adicionar um contrato ativo.
+
+## Permissões
+
+Ver, criar, editar e excluir clientes seguem a permissão de **Empresas** do
+perfil. Cada mudança fica no registro de auditoria.
+
+## Para quem integra
+
+A API fica em `/api/workspaces/{id}/crm/customers`: `records` (listar e
+cadastrar), `{customerId}` (ver, editar, remover), `{customerId}/status`,
+`{customerId}/contracts`, `from-lead` e `by-lead/{leadId}`. Veja a referência em
+[/dev/api](/dev/api). Os negócios ganhos agrupados por empresa e por pessoa, com
+ticket médio e exportação em CSV, seguem em `GET /crm/customers`.
