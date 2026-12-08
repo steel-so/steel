@@ -16,6 +16,7 @@ import {
   whatsappConversationSource,
 } from './sources/conversation'
 import { eventTableSource } from './sources/event-table'
+import { leadStageEventSource } from './sources/lead-stage'
 import {
   cadenceSource,
   formSubmissionSource,
@@ -47,6 +48,7 @@ export const TIMELINE_SOURCES: TimelineSource[] = [
   leadContactSource,
   leadScoreSource,
   leadClosingSource,
+  leadStageEventSource,
   cadenceSource,
   opportunitySource,
   proposalSource,

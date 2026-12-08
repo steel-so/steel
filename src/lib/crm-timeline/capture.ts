@@ -74,8 +74,10 @@ const str = (value: unknown): string | null =>
  * Fields captured per model. Score and the closing columns of a lead are
  * left out on purpose: their history is read from `CrmLeadScoreEvent`,
  * `CrmLeadReopening` and the lead row, so recording them here would show
- * each fact twice. When the lead stage events table lands, drop `stage`
- * from the lead list.
+ * each fact twice. The lead `stage` is left out for the same reason: its
+ * history is read from `CrmLeadStageEvent` (`sources/lead-stage.ts`).
+ * `capturedAt`, the origin and the temperature are not recorded either: the
+ * first two never change and the last is derived from the signals.
  */
 export const CAPTURE_MODELS: Record<string, ModelConfig> = {
   crmLead: {
@@ -92,15 +94,15 @@ export const CAPTURE_MODELS: Record<string, ModelConfig> = {
       'linkedin',
       'source',
       'channel',
-      'stage',
+      'state',
+      'segment',
+      'website',
       'ownerId',
       'convertedPersonId',
       'deletedAt',
     ],
     classify: (field) =>
-      field === 'stage' || field === 'ownerId'
-        ? 'COMMERCIAL_MOVE'
-        : 'PROFILE_CHANGE',
+      field === 'ownerId' ? 'COMMERCIAL_MOVE' : 'PROFILE_CHANGE',
   },
   crmPerson: {
     delegate: 'crmPerson',
@@ -153,6 +155,8 @@ export const CAPTURE_MODELS: Record<string, ModelConfig> = {
       'leadId',
       'pointOfContactId',
       'ownerId',
+      'productId',
+      'lossReason',
       'source',
       'deletedAt',
     ],

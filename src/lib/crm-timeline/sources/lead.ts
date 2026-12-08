@@ -316,7 +316,7 @@ export const leadClosingSource: TimelineSource = {
             actorId: r.reopenedById,
             origin: 'USER',
             source: 'lead',
-            before: { stage: 'CLOSED', lostReason: r.previousLostReason },
+            before: { stage: 'LOST', lostReason: r.previousLostReason },
             after: { stage: r.toStage },
             snippet: r.reason,
           }),

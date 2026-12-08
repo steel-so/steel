@@ -11,6 +11,7 @@ import {
 import Link from 'next/link'
 import { type FormEvent, useState } from 'react'
 import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import {
   CrmRecordEmpty,
   CrmRecordFields,
@@ -230,6 +231,21 @@ export function CrmCustomerRecord({
             <CrmRecordEmpty>
               Este cliente não veio de um lead.
             </CrmRecordEmpty>
+          ),
+        },
+        {
+          id: 'history',
+          label: 'Histórico',
+          content: (
+            <CrmTimeline
+              workspaceId={workspaceId}
+              workspaceSlug={slug}
+              entity={{
+                type: 'CUSTOMER',
+                id: customer.personId ?? customer.companyId ?? customer.id,
+                kind: customer.personId ? 'PERSON' : 'COMPANY',
+              }}
+            />
           ),
         },
       ]}
