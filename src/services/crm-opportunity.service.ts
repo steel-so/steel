@@ -135,13 +135,15 @@ async function resolveLeadAndProduct(
     open: boolean
     allowDuplicateProduct?: boolean
     excludeId?: string
+    /** `false` when the product was already loaded from the catalog. */
+    validateProduct?: boolean
   },
 ): Promise<Result<void>> {
   if (input.leadId) {
     const lead = await CrmLeadRepository.findById(input.leadId, workspaceId)
     if (!lead.ok) return lead
   }
-  if (input.productId) {
+  if (input.productId && input.validateProduct !== false) {
     const product = await CrmProductRepository.findById(
       input.productId,
       workspaceId,
@@ -406,6 +408,7 @@ export const CrmOpportunityService = {
     const linkage = await resolveLeadAndProduct(workspaceId, {
       leadId: dto.leadId,
       productId,
+      validateProduct: dto.productId !== undefined,
       open: !stageRefs.value.won && !stageRefs.value.lost,
       allowDuplicateProduct: dto.allowDuplicateProduct,
     })
@@ -539,12 +542,21 @@ export const CrmOpportunityService = {
       existing.value.pointOfContactId !== null &&
       dto.pointOfContactId !== existing.value.pointOfContactId
 
-    const currentStage = await CrmPipelineStageRepository.findById(
-      existing.value.stageId,
-      existing.value.pipelineId,
-    )
-    if (!currentStage.ok) return currentStage
-    const currentlyLost = currentStage.value.category === 'LOST'
+    const needsCurrentStage =
+      stageChanged ||
+      dto.lossReason !== undefined ||
+      dto.leadId !== undefined ||
+      dto.productId !== undefined
+    const currentStage = needsCurrentStage
+      ? await CrmPipelineStageRepository.findById(
+          existing.value.stageId,
+          existing.value.pipelineId,
+        )
+      : null
+    const currentCategory = currentStage?.ok
+      ? currentStage.value.category
+      : null
+    const currentlyLost = currentCategory === 'LOST'
     const loss = lossForUpdate(
       stageRefs.value,
       stageChanged,
@@ -555,7 +567,7 @@ export const CrmOpportunityService = {
 
     const willBeOpen = stageRefs.value
       ? !stageRefs.value.won && !stageRefs.value.lost
-      : currentStage.value.category === 'OPEN'
+      : currentCategory === 'OPEN'
     if (
       dto.leadId !== undefined ||
       dto.productId !== undefined ||

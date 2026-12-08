@@ -11,6 +11,7 @@ import { ok } from '@/src/lib/result'
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-opportunity.repository')
+vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-pipeline.repository')
 vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/crm-custom-field.repository')

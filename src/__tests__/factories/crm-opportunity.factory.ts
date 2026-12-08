@@ -24,6 +24,7 @@ export function createFakeCrmOpportunity(
     stageId: createId(),
     companyId: null,
     leadId: null,
+    productId: null,
     pointOfContactId: null,
     ownerId: null,
     source: null,
@@ -37,6 +38,9 @@ export function createFakeCrmOpportunity(
     wonAt: null,
     stageChangedAt: null,
     contactChangedAt: null,
+    lossReason: null,
+    lossDetail: null,
+    lossResumeAt: null,
     ...overrides,
   }
 }
@@ -54,6 +58,8 @@ export function createFakeCrmOpportunityDTO(
     pipelineId: createId(),
     stageId: createId(),
     companyId: null,
+    leadId: null,
+    productId: null,
     pointOfContactId: null,
     ownerId: null,
     source: null,
@@ -65,6 +71,9 @@ export function createFakeCrmOpportunityDTO(
     updatedAt: now,
     wonAt: null,
     stageChangedAt: null,
+    lossReason: null,
+    lossDetail: null,
+    lossResumeAt: null,
     ...overrides,
   }
 }
