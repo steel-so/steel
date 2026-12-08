@@ -38,9 +38,17 @@ export const ImportCrmCommunicationBlocksSchema = z.object({
   dryRun: z.boolean().default(false),
 })
 
-export const CheckCrmCommunicationBlockSchema = z.object({
-  email: z.string().trim().max(255).optional(),
-  phone: z.string().trim().max(40).optional(),
+export const CheckCrmCommunicationBlocksSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        key: z.string().min(1).max(100),
+        email: z.string().trim().max(255).nullish(),
+        phone: z.string().trim().max(40).nullish(),
+      }),
+    )
+    .min(1)
+    .max(200),
 })
 
 export type CreateCrmCommunicationBlockDTO = z.infer<
