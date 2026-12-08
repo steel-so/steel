@@ -73,6 +73,32 @@ UPDATE "crm_mailing_list_members" AS m
 ALTER TABLE "crm_mailing_list_members"
   ALTER COLUMN "lead_stage" TYPE "CrmLeadStage_new" USING "lead_stage"::"CrmLeadStage_new";
 
+-- Columns outside the Prisma schema (manual backup tables made on a server)
+-- may still use the old enum and would block the DROP TYPE. Their values are
+-- kept as plain text, so the backup rows survive untouched.
+DO $$
+DECLARE
+  stray RECORD;
+BEGIN
+  FOR stray IN
+    SELECT n.nspname AS schema_name, c.relname AS table_name, a.attname AS column_name
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_type t ON t.oid = a.atttypid
+    WHERE t.typname = 'CrmLeadStage'
+      AND t.typnamespace = current_schema()::regnamespace
+      AND c.relkind IN ('r', 'p')
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+  LOOP
+    EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN %I DROP DEFAULT',
+      stray.schema_name, stray.table_name, stray.column_name);
+    EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN %I TYPE TEXT USING %I::text',
+      stray.schema_name, stray.table_name, stray.column_name, stray.column_name);
+  END LOOP;
+END $$;
+
 DROP TYPE "CrmLeadStage";
 ALTER TYPE "CrmLeadStage_new" RENAME TO "CrmLeadStage";
 
