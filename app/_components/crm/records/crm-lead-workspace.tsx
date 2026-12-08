@@ -46,6 +46,11 @@ import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
+import {
+  type LeadListFilters,
+  leadListSearchParams,
+  parseLeadListFilters,
+} from '@/src/lib/crm-lead-list-filters'
 import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
@@ -68,6 +73,7 @@ import {
   LeadClassificationPanel,
   LeadTemperatureSelect,
 } from './lead-classification'
+import { LeadListFilterChips } from './lead-list-filter-chips'
 import { useSelectedRecord } from './use-selected-record'
 
 const CHANNEL_LABELS = {
@@ -84,26 +90,58 @@ function companyKey(lead: CrmLeadDTO): string {
   return name ? `name:${name}` : ''
 }
 
+/** Mirrors the drill-down filters into the page URL without navigating. */
+function writeFiltersToUrl(filters: LeadListFilters) {
+  const url = new URL(window.location.href)
+  for (const key of ['stage', 'ownerId', 'from', 'to']) {
+    url.searchParams.delete(key)
+  }
+  for (const [key, value] of leadListSearchParams(filters)) {
+    url.searchParams.set(key, value)
+  }
+  window.history.replaceState(window.history.state, '', url)
+}
+
 export function CrmLeadWorkspace({
   workspaceId,
   slug,
+  initialFilters,
 }: {
   workspaceId: string
   slug: string
+  initialFilters?: LeadListFilters
 }) {
+  const [listFilters, setListFilters] = useState<LeadListFilters>(
+    () => initialFilters ?? {},
+  )
+  const applyListFilters = useCallback((next: LeadListFilters) => {
+    setListFilters(next)
+    writeFiltersToUrl(next)
+  }, [])
+  const listQuery = leadListSearchParams(listFilters).toString()
   const {
     items: leads,
     isLoading,
     error,
     refetch,
-  } = useCrmResourceList<CrmLeadDTO>(workspaceId, 'leads')
+  } = useCrmResourceList<CrmLeadDTO>(
+    workspaceId,
+    listQuery ? `leads?${listQuery}` : 'leads',
+  )
   const { lookups } = useCrmWorkspaceLookups(workspaceId, ['users'])
   const [selectedId, select] = useSelectedRecord()
   const [search, setSearch] = useState('')
-  const [stage, setStage] = useState('')
+  const stage = listFilters.stage ?? ''
+  const setStage = (value: string) =>
+    applyListFilters({
+      ...listFilters,
+      stage: parseLeadListFilters({ stage: value }).stage,
+    })
   const [source, setSource] = useState('')
   const [company, setCompany] = useState('')
-  const [owner, setOwner] = useState('')
+  const owner = listFilters.ownerId ?? ''
+  const setOwner = (value: string) =>
+    applyListFilters({ ...listFilters, ownerId: value || undefined })
   const [temperature, setTemperature] = useState('')
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [createOpen, setCreateOpen] = useState(false)
@@ -377,7 +415,15 @@ export function CrmLeadWorkspace({
           (source ? 1 : 0) +
           (company ? 1 : 0) +
           (owner ? 1 : 0) +
-          (temperature ? 1 : 0)
+          (temperature ? 1 : 0) +
+          (listFilters.from || listFilters.to ? 1 : 0)
+        }
+        chips={
+          <LeadListFilterChips
+            filters={listFilters}
+            ownerName={owner ? lookups.maps.users[owner] : null}
+            onChange={applyListFilters}
+          />
         }
         filters={
           <>

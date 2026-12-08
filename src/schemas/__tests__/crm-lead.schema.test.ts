@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import {
   CloseCrmLeadLostSchema,
@@ -7,6 +8,7 @@ import {
   CreateCrmLeadRoutingRuleSchema,
   CreateCrmLeadSchema,
   CreateCrmLeadScoringRuleSchema,
+  ListCrmLeadsSchema,
   MoveCrmLeadStageSchema,
   RegisterCrmLeadContactAttemptSchema,
   RegisterCrmLeadMeetingSchema,
@@ -353,5 +355,56 @@ describe('MoveCrmLeadStageSchema', () => {
         lossDetail: 'x'.repeat(1001),
       }).success,
     ).toBe(false)
+  })
+})
+
+describe('ListCrmLeadsSchema', () => {
+  it('accepts every funnel stage, an owner and a day window', () => {
+    for (const stage of CRM_LEAD_STAGES) {
+      expect(ListCrmLeadsSchema.safeParse({ stage }).success).toBe(true)
+    }
+    expect(
+      ListCrmLeadsSchema.safeParse({
+        stage: 'WON',
+        ownerId: 'user-1',
+        from: '2026-12-01',
+        to: '2026-12-31',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('accepts no filter at all', () => {
+    expect(ListCrmLeadsSchema.safeParse({}).success).toBe(true)
+  })
+
+  it('rejects an unknown stage', () => {
+    expect(ListCrmLeadsSchema.safeParse({ stage: 'NOPE' }).success).toBe(false)
+  })
+
+  it('rejects an empty or oversized owner id', () => {
+    expect(ListCrmLeadsSchema.safeParse({ ownerId: '' }).success).toBe(false)
+    expect(
+      ListCrmLeadsSchema.safeParse({ ownerId: 'x'.repeat(65) }).success,
+    ).toBe(false)
+  })
+
+  it('rejects dates that are not real civil days', () => {
+    expect(ListCrmLeadsSchema.safeParse({ from: '2026-02-30' }).success).toBe(
+      false,
+    )
+    expect(ListCrmLeadsSchema.safeParse({ to: '01/12/2026' }).success).toBe(
+      false,
+    )
+  })
+
+  it('rejects a window that ends before it starts', () => {
+    expect(
+      ListCrmLeadsSchema.safeParse({ from: '2026-12-31', to: '2026-12-01' })
+        .success,
+    ).toBe(false)
+    expect(
+      ListCrmLeadsSchema.safeParse({ from: '2026-12-01', to: '2026-12-01' })
+        .success,
+    ).toBe(true)
   })
 })

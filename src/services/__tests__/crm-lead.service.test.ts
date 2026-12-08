@@ -98,6 +98,57 @@ function mockMember() {
 }
 
 describe('CrmLeadService', () => {
+  describe('list() — drill-down filters', () => {
+    it('passes the stage, the owner and the Sao Paulo day bounds to the repository', async () => {
+      mockMember()
+      mockedLeadRepo.listByWorkspace.mockResolvedValue(ok([]))
+
+      expectOk(
+        await CrmLeadService.list('u1', 'ws1', {
+          stage: 'PROPOSAL_SENT',
+          ownerId: 'u2',
+          from: '2026-12-01',
+          to: '2026-12-31',
+        }),
+      )
+
+      expect(mockedLeadRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {
+        stage: 'PROPOSAL_SENT',
+        ownerId: 'u2',
+        createdAt: {
+          gte: new Date('2026-12-01T03:00:00.000Z'),
+          lte: new Date('2027-01-01T02:59:59.999Z'),
+        },
+      })
+    })
+
+    it('sends no creation window when no day is given', async () => {
+      mockMember()
+      mockedLeadRepo.listByWorkspace.mockResolvedValue(ok([]))
+
+      expectOk(await CrmLeadService.list('u1', 'ws1', {}))
+
+      expect(mockedLeadRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {
+        stage: undefined,
+        ownerId: undefined,
+        createdAt: {},
+      })
+    })
+
+    it('rejects an owner that is not a member of the workspace', async () => {
+      mockedMembershipRepo.findByUserAndWorkspace
+        .mockResolvedValueOnce(ok(createFakeMembership({ role: 'MEMBER' })))
+        .mockResolvedValueOnce(ok(null))
+
+      const error = expectErr(
+        await CrmLeadService.list('u1', 'ws1', { ownerId: 'stranger' }),
+      )
+
+      expect(error.code).toBe('VALIDATION_ERROR')
+      expect(mockedLeadRepo.listByWorkspace).not.toHaveBeenCalled()
+    })
+  })
+
   describe('update() — manual classification', () => {
     function arrange(overrides?: Parameters<typeof createFakeCrmLead>[0]) {
       mockMember()

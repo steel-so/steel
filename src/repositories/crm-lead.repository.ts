@@ -78,7 +78,11 @@ export const CrmLeadRepository = {
 
   async listByWorkspace(
     workspaceId: string,
-    filters?: { stage?: CrmLeadStage },
+    filters?: {
+      stage?: CrmLeadStage
+      ownerId?: string
+      createdAt?: { gte?: Date; lte?: Date }
+    },
   ): Promise<Result<CrmLead[]>> {
     try {
       const leads = await prisma.crmLead.findMany({
@@ -86,6 +90,11 @@ export const CrmLeadRepository = {
           workspaceId,
           deletedAt: null,
           ...(filters?.stage ? { stage: filters.stage } : {}),
+          ...(filters?.ownerId ? { ownerId: filters.ownerId } : {}),
+          ...(filters?.createdAt &&
+          (filters.createdAt.gte || filters.createdAt.lte)
+            ? { createdAt: filters.createdAt }
+            : {}),
         },
         orderBy: { position: 'asc' },
       })

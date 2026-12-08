@@ -1,5 +1,9 @@
 import z from 'zod'
 import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
+import {
+  isDayKey,
+  MAX_OWNER_ID_LENGTH,
+} from '@/src/lib/crm-lead-list-filters'
 import { LEAD_ORIGINS, normalizeLeadOrigin } from '@/src/lib/crm-lead-origin'
 import { LEAD_SIGNAL_KINDS } from '@/src/lib/crm-lead-signals'
 import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
@@ -75,9 +79,21 @@ export const UpdateCrmLeadSchema = z.object({
 
 export type UpdateCrmLeadDTO = z.infer<typeof UpdateCrmLeadSchema>
 
-export const ListCrmLeadsSchema = z.object({
-  stage: CrmLeadStageEnum.optional(),
-})
+const DayKeySchema = z
+  .string()
+  .refine(isDayKey, 'Use uma data válida no formato AAAA-MM-DD')
+
+export const ListCrmLeadsSchema = z
+  .object({
+    stage: CrmLeadStageEnum.optional(),
+    ownerId: z.string().trim().min(1).max(MAX_OWNER_ID_LENGTH).optional(),
+    from: DayKeySchema.optional(),
+    to: DayKeySchema.optional(),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: 'A data inicial deve ser anterior ou igual à final',
+    path: ['from'],
+  })
 
 export type ListCrmLeadsDTO = z.infer<typeof ListCrmLeadsSchema>
 

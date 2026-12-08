@@ -28,6 +28,9 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const { searchParams } = new URL(request.url)
   const parsed = ListCrmLeadsSchema.safeParse({
     stage: searchParams.get('stage') ?? undefined,
+    ownerId: searchParams.get('ownerId') ?? undefined,
+    from: searchParams.get('from') ?? undefined,
+    to: searchParams.get('to') ?? undefined,
   })
 
   if (!parsed.success) {
