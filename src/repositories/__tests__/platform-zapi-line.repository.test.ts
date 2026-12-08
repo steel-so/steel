@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
@@ -13,6 +13,11 @@ const credentials = {
   label: 'Linha da plataforma',
   updatedById: 'admin-1',
 }
+
+// Not in the shared TRUNCATE list (no FK to users): clean the singleton row here.
+beforeEach(async () => {
+  await prisma.platformZapiLine.deleteMany()
+})
 
 describe('PlatformZapiLineRepository', () => {
   describe('find()', () => {

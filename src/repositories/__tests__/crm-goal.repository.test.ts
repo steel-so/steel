@@ -66,7 +66,8 @@ describe('CrmGoalRepository', () => {
           updatedById: user.id,
         }),
       )
-      expect(updated).toMatchObject({ target: 50, active: false })
+      expect(updated).toMatchObject({ active: false })
+      expect(Number(updated.target)).toBe(50)
       expect((await Repo.update('missing', { target: 1 })).ok).toBe(false)
     })
 
@@ -125,7 +126,8 @@ describe('CrmGoalRepository', () => {
       expect(expectOk(await Repo.findByLegacyQuotaId('quota-1'))).toBeNull()
       expectOk(await Repo.upsertFromQuota(input))
       const created = expectOk(await Repo.findByLegacyQuotaId('quota-1'))
-      expect(created).toMatchObject({ target: 100, metric: 'SALES_VALUE' })
+      expect(created).toMatchObject({ metric: 'SALES_VALUE' })
+      expect(Number(created?.target)).toBe(100)
 
       await prisma.crmGoal.update({
         where: { id: created?.id ?? '' },
@@ -134,11 +136,11 @@ describe('CrmGoalRepository', () => {
       expectOk(await Repo.upsertFromQuota({ ...input, target: 200 }))
       const revived = expectOk(await Repo.findByLegacyQuotaId('quota-1'))
       expect(revived).toMatchObject({
-        target: 200,
         deletedAt: null,
         active: true,
         updatedById: user.id,
       })
+      expect(Number(revived?.target)).toBe(200)
 
       expectOk(await Repo.deleteByQuota('quota-1'))
       expect(expectOk(await Repo.findByLegacyQuotaId('quota-1'))).toBeNull()
@@ -263,7 +265,7 @@ describe('CrmGoalRepository', () => {
         }),
       )
       expect(byGoal.map((r) => r.periodStart)).toEqual([start, earlier])
-      expect(byGoal[0]?.achieved).toBe(5)
+      expect(Number(byGoal[0]?.achieved)).toBe(5)
 
       const byUser = expectOk(
         await Repo.listResults({

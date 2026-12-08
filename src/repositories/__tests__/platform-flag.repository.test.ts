@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { PlatformFlagRepository } from '../platform-flag.repository'
 
 let counter = 0
+
+// Not in the shared TRUNCATE list: feature flags have no FK to workspaces/users.
+beforeEach(async () => {
+  await prisma.featureFlag.deleteMany()
+})
 
 async function createFlag(
   overrides: Partial<{
