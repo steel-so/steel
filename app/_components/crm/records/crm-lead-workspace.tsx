@@ -20,6 +20,10 @@ import {
   STAGE_STYLES,
 } from '@/app/_components/crm/crm-lead-stage'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
+import {
+  OpportunityLossDialog,
+  type OpportunityLossInput,
+} from '@/app/_components/crm/opportunity-loss-dialog'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -38,6 +42,7 @@ import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
+import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
@@ -98,11 +103,22 @@ export function CrmLeadWorkspace({
   const moveStage = useMoveCrmLeadStage(workspaceId)
   const { mutateAsync: moveLeadStage } = moveStage
 
+  const [lossLeadId, setLossLeadId] = useState<string | null>(null)
+
   const handleStageMove = useCallback(
-    async (leadId: string, to: CrmLeadStageDTO) => {
+    async (
+      leadId: string,
+      to: CrmLeadStageDTO,
+      loss?: OpportunityLossInput,
+    ) => {
+      if (to === 'LOST' && !loss) {
+        setLossLeadId(leadId)
+        return
+      }
       try {
-        await moveLeadStage({ leadId, stage: to })
+        await moveLeadStage({ leadId, stage: to, ...loss })
         notify.success(`Lead movido para "${STAGE_LABELS[to]}"`)
+        setLossLeadId(null)
         refetch()
       } catch (err) {
         notify.error(err)
@@ -214,6 +230,18 @@ export function CrmLeadWorkspace({
         },
       },
       {
+        key: 'loss',
+        header: 'Motivo da perda',
+        cell: (lead) =>
+          lead.closeResult === 'LOST' ? (
+            <span data-testid='lead-loss-cell'>
+              {crmLeadLossLabel(lead) ?? '—'}
+            </span>
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          ),
+      },
+      {
         key: 'progress',
         header: 'Progresso',
         cell: (lead) => <RecordProgressBar value={leadProgress(lead.stage)} />,
@@ -273,6 +301,15 @@ export function CrmLeadWorkspace({
         onOpenChange={setApolloOpen}
         workspaceId={workspaceId}
         slug={slug}
+      />
+      <OpportunityLossDialog
+        open={!!lossLeadId}
+        stageName={STAGE_LABELS.LOST}
+        subject='o lead'
+        onConfirm={(loss) =>
+          lossLeadId ? void handleStageMove(lossLeadId, 'LOST', loss) : null
+        }
+        onCancel={() => setLossLeadId(null)}
       />
       <CreateLeadDialog
         workspaceId={workspaceId}

@@ -21,8 +21,6 @@ import type {
 import { assertModuleMember } from './authz'
 import { CrmLeadService } from './crm-lead.service'
 
-export const DISQUALIFIED_LOST_REASON = 'Desqualificado'
-
 export const CrmMailingListService = {
   async list(
     actorId: string,
@@ -270,8 +268,8 @@ export const CrmMailingListService = {
         workspaceId,
         leadId,
         {
-          lostReason: DISQUALIFIED_LOST_REASON,
-          lostNote: `Removido da lista "${list.value.name}" e marcado como desqualificado.`,
+          lossReason: 'NO_INTEREST',
+          lossDetail: `Removido da lista "${list.value.name}" e marcado como desqualificado.`,
         },
       )
       if (closed.ok) leadsClosed += 1

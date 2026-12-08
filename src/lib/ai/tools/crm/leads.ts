@@ -6,6 +6,11 @@ import {
 } from '@/src/errors'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { canCloseLeadWonFrom, isClosedLeadStage } from '@/src/lib/crm-funnel'
+import {
+  CRM_LOSS_REASON_WITH_RESUME_DATE,
+  CRM_OPPORTUNITY_LOSS_REASON_LABELS,
+  CRM_OPPORTUNITY_LOSS_REASONS,
+} from '@/src/lib/crm-opportunity-loss-reason'
 import { err, ok } from '@/src/lib/result'
 import {
   CreateCrmLeadSchema,
@@ -468,9 +473,11 @@ export const crmCloseLeadWonTool: SteelAiTool<z.output<typeof CloseWonArgs>> = {
 
 const CloseLostArgs = z.object({
   leadId: z.string().min(1),
-  lostReason: z.string().trim().min(1, 'Informe o motivo da perda').max(200),
-  lostNote: z.string().max(2000).optional(),
-  retryAt: z.coerce.date().optional(),
+  lossReason: z.enum(CRM_OPPORTUNITY_LOSS_REASONS, {
+    error: 'Informe o motivo da perda',
+  }),
+  lossDetail: z.string().trim().max(1000).optional(),
+  lossResumeAt: z.coerce.date().optional(),
 })
 
 export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
@@ -481,7 +488,7 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
     kind: 'ACTION',
     annotations: { destructiveHint: false },
     description:
-      'Fecha um lead como PERDIDO, com motivo obrigatório (e observação/data para tentar de novo, opcionais). Pergunte o motivo se o usuário não disse.',
+      'Fecha um lead como PERDIDO, com um dos oito motivos de perda (obrigatório), detalhes opcionais e, só para PROJECT_POSTPONED, a data de retomada. Pergunte o motivo se o usuário não disse.',
     parameters: {
       type: 'object',
       properties: {
@@ -489,14 +496,21 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
           type: 'string',
           description: 'Id do lead (de crm_list_leads ou ws_search).',
         },
-        lostReason: { type: 'string', description: 'Motivo da perda.' },
-        lostNote: { type: 'string' },
-        retryAt: {
+        lossReason: {
           type: 'string',
-          description: 'Quando tentar de novo (AAAA-MM-DD), opcional.',
+          enum: [...CRM_OPPORTUNITY_LOSS_REASONS],
+          description: `Motivo da perda: ${CRM_OPPORTUNITY_LOSS_REASONS.map(
+            (reason) =>
+              `${reason} (${CRM_OPPORTUNITY_LOSS_REASON_LABELS[reason]})`,
+          ).join(', ')}.`,
+        },
+        lossDetail: { type: 'string', description: 'Detalhes, opcional.' },
+        lossResumeAt: {
+          type: 'string',
+          description: `Data de retomada (AAAA-MM-DD), só para ${CRM_LOSS_REASON_WITH_RESUME_DATE}.`,
         },
       },
-      required: ['leadId', 'lostReason'],
+      required: ['leadId', 'lossReason'],
       additionalProperties: false,
     },
     permission: { resource: 'leads', action: 'EDIT' },
@@ -514,7 +528,7 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
       const base = await crmBase(ctx)
       return ok({
         title: `Fechar o lead “${lead.value.name}” como perdido`,
-        summary: `Motivo: ${args.lostReason}`,
+        summary: `Motivo: ${CRM_OPPORTUNITY_LOSS_REASON_LABELS[args.lossReason]}`,
         fields: [
           ...changeFields([
             [
@@ -525,9 +539,9 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
             ['Resultado', null, 'Perdido'],
           ]),
           ...afterFields([
-            ['Motivo', args.lostReason],
-            ['Observação', args.lostNote],
-            ['Tentar de novo em', args.retryAt],
+            ['Motivo', CRM_OPPORTUNITY_LOSS_REASON_LABELS[args.lossReason]],
+            ['Detalhes', args.lossDetail],
+            ['Retomar em', args.lossResumeAt],
           ]),
         ],
         target: leadTarget(lead.value, base),

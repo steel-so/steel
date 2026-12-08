@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
 import type {
   CrmLeadContactAttemptDTO,
@@ -97,6 +98,22 @@ export function useRegisterCrmLeadMeeting(workspaceId: string) {
   })
 }
 
+/** Marks a registered meeting as held; the lead moves to "Demonstração realizada". */
+export function useCompleteCrmLeadMeeting(workspaceId: string) {
+  return useMutation({
+    mutationFn: (input: { leadId: string; meetingId: string }) =>
+      apiFetch<CrmLeadMeetingDTO>(
+        `${base(workspaceId, input.leadId)}/meetings/${input.meetingId}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        },
+        'Erro ao concluir a reunião',
+      ),
+  })
+}
+
 export function useCreateCrmLeadProposal(workspaceId: string) {
   return useMutation({
     mutationFn: (input: { leadId: string; name: string }) =>
@@ -164,9 +181,9 @@ export function useCloseCrmLeadLost(workspaceId: string) {
   return useMutation({
     mutationFn: (input: {
       leadId: string
-      lostReason: string
-      lostNote?: string
-      retryAt?: string
+      lossReason: CrmOpportunityLossReasonValue
+      lossDetail?: string
+      lossResumeAt?: string
     }) =>
       apiFetch<CrmLeadDTO>(
         `${base(workspaceId, input.leadId)}/close-lost`,

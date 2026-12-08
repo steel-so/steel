@@ -17,6 +17,8 @@ import {
   isStageAfter,
   leadStageIndex,
 } from '@/src/lib/crm-funnel'
+import { contactKeys } from '@/src/lib/crm-lead-contacts'
+import { crmLeadLossColumns, crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import {
   computeLeadScore,
   findLeadRoutingOwner,
@@ -76,6 +78,7 @@ import type {
 import type { CrmPersonDTO } from '@/types/crm-person'
 import { assertModuleEnabled, assertModuleMember } from './authz'
 import { syncLeadContacts } from './crm-lead-contact-sync'
+import { ensureCustomerForWonLead } from './crm-lead-customer-hook'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   notifyCrmDealClosed,
@@ -133,22 +136,6 @@ export interface CrmLeadIntakeResult {
 }
 
 /**
- * Variantes de um telefone para comparar: leads antigos foram gravados sem o
- * 55 e os novos com ele, então a busca olha as duas formas.
- */
-function phoneVariants(raw: string): string[] {
-  const digits = raw.replace(/\D/g, '')
-  if (!digits) return []
-  const hasCountryCode =
-    digits.startsWith('55') && (digits.length === 12 || digits.length === 13)
-  if (hasCountryCode) return [digits, digits.slice(2)]
-  return digits.length === 10 || digits.length === 11
-    ? [`55${digits}`, digits]
-    : [digits]
-}
-
-/** Chaves de comparação: e-mail sem caixa/espaços, telefone só com dígitos. */
-/**
  * Troca `newCompany` por um `companyId`: reaproveita a empresa viva com o
  * mesmo CNPJ ou cria uma nova. O lead duplicado é checado antes, para não
  * deixar uma empresa órfã quando a criação do lead seria recusada.
@@ -191,15 +178,6 @@ async function resolveNewCompany(
     companyId: company.value.id,
     company: rest.company ?? company.value.name,
   })
-}
-
-function contactKeys(emails: string[], phones: string[]) {
-  return {
-    emails: [
-      ...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean)),
-    ],
-    phones: [...new Set(phones.flatMap((p) => phoneVariants(p)))],
-  }
 }
 
 /**
@@ -873,13 +851,6 @@ export const CrmLeadService = {
       emitLeadUpdated(workspaceId, actorId, lead.value, updatedLead, ['stage'])
     }
 
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'SERVICE_STARTED',
-      'contact_attempt',
-      attempt.value.id,
-    )
-
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({
       lead: toCrmLeadDTO(updatedLead),
@@ -1084,12 +1055,6 @@ export const CrmLeadService = {
     if (updatedLead.stage !== lead.value.stage) {
       emitLeadUpdated(workspaceId, actorId, lead.value, updatedLead, ['stage'])
     }
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'DEMO_SCHEDULED',
-      'meeting',
-      meeting.value.id,
-    )
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({
@@ -1121,20 +1086,30 @@ export const CrmLeadService = {
     )
     if (!meeting.ok) return meeting
 
+    let updatedLead = lead.value
+    const doneStage = forwardStage(lead.value.stage, 'DEMO_DONE')
+    if (doneStage) {
+      const advanced = await CrmLeadRepository.update(
+        leadId,
+        { stage: doneStage, updatedById: actorId },
+        manualStageEvent(actorId, 'meeting-completed'),
+      )
+      if (!advanced.ok) return advanced
+      updatedLead = advanced.value
+    }
+
     auditMutation({
       entity: 'crm_lead',
       action: 'update',
       actorId,
       targetId: leadId,
-      meta: { meetingCompleted: meetingId },
+      meta: { meetingCompleted: meetingId, stage: updatedLead.stage },
     })
 
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'DEMO_DONE',
-      'meeting',
-      meetingId,
-    )
+    if (updatedLead.stage !== lead.value.stage) {
+      emitLeadUpdated(workspaceId, actorId, lead.value, updatedLead, ['stage'])
+      void indexSearchDocument('crm-lead', workspaceId, leadId)
+    }
 
     return ok(toCrmLeadMeetingDTO(meeting.value))
   },
@@ -1218,13 +1193,6 @@ export const CrmLeadService = {
     })
 
     emitLeadUpdated(workspaceId, actorId, lead.value, advanced.value, ['stage'])
-
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'PROPOSAL_AWAITING_APPROVAL',
-      'proposal_created',
-      proposal.value.id,
-    )
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({ lead: toCrmLeadDTO(advanced.value), proposal: proposal.value })
@@ -1404,12 +1372,7 @@ export const CrmLeadService = {
     void emitWebhookEvent(workspaceId, 'crm.deal.won', () =>
       crmLeadDealData({ lead: updated.value, actorId }),
     )
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'SALE_CONFIRMED',
-      'lead_closed',
-      leadId,
-    )
+    void ensureCustomerForWonLead({ workspaceId, leadId, actorId })
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     void indexSearchDocument('crm-person', workspaceId, person.id)
@@ -1451,9 +1414,7 @@ export const CrmLeadService = {
         stage: 'LOST',
         closeResult: 'LOST',
         closedAt: new Date(),
-        lostReason: dto.lostReason,
-        lostNote: dto.lostNote,
-        retryAt: dto.retryAt,
+        ...crmLeadLossColumns(dto),
         updatedById: actorId,
       },
       manualStageEvent(actorId, 'close-lost'),
@@ -1465,13 +1426,14 @@ export const CrmLeadService = {
       action: 'update',
       actorId,
       targetId: leadId,
-      meta: { closed: 'LOST', reason: dto.lostReason },
+      meta: { closed: 'LOST', reason: dto.lossReason },
     })
 
     emitLeadUpdated(workspaceId, actorId, lead.value, updated.value, [
       'stage',
       'closeResult',
       'lostReason',
+      'lossReason',
     ])
     void notifyCrmDealClosed({
       workspaceId,
@@ -1482,13 +1444,6 @@ export const CrmLeadService = {
     void emitWebhookEvent(workspaceId, 'crm.deal.lost', () =>
       crmLeadDealData({ lead: updated.value, actorId }),
     )
-    void CrmLeadFunnelTrigger.fire(
-      { workspaceId, leadId },
-      'SALE_LOST',
-      'lead_closed',
-      leadId,
-    )
-
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok(toCrmLeadDTO(updated.value))
   },
@@ -1565,7 +1520,7 @@ export const CrmLeadService = {
         reopened: true,
         toStage,
         configuredStage,
-        previousLostReason: lead.value.lostReason,
+        previousLostReason: crmLeadLossLabel(lead.value),
       },
     })
 
@@ -1573,6 +1528,7 @@ export const CrmLeadService = {
       'stage',
       'closeResult',
       'lostReason',
+      'lossReason',
     ])
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)

@@ -3161,6 +3161,12 @@ model CrmLead {
   lostReason       String?             @map("lost_reason")
   lostNote         String?             @map("lost_note")
   retryAt          DateTime?           @map("retry_at")
+  /// Motivo estruturado da perda (os mesmos oito das oportunidades). O
+  /// `lostReason` texto livre segue legível nos leads antigos.
+  lossReason       CrmOpportunityLossReason? @map("loss_reason")
+  lossDetail       String?             @map("loss_detail")
+  /// Data de retomada, só para PROJECT_POSTPONED.
+  lossResumeAt     DateTime?           @map("loss_resume_at")
 
   /// Origin system of an imported lead (`apollo`) and its id there; the pair
   /// is unique per workspace so a re-import never duplicates (deleted rows
@@ -3205,6 +3211,7 @@ model CrmLead {
   @@index([deletedAt])
   @@index([workspaceId, position])
   @@index([companyId])
+  @@index([workspaceId, lossReason])
   @@map("crm_leads")
   documents Document[]
   sdTickets SdTicket[]

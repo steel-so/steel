@@ -8,6 +8,8 @@ import {
   isClosedLeadStage,
   isStageAfter,
 } from '@/src/lib/crm-funnel'
+import type { CrmLeadLossInput } from '@/src/lib/crm-lead-loss'
+import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
@@ -15,9 +17,11 @@ import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-e
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { assertModuleEnabled, assertModuleMember } from './authz'
 import { emitLeadUpdated, resolvePersonForLead } from './crm-lead.service'
+import { ensureCustomerForWonLead } from './crm-lead-customer-hook'
 import {
   announceLeadClosed,
   closingFieldsFor,
+  lostFieldsFor,
   revertStageEvent,
 } from './crm-lead-stage.service'
 import { notifyCrmLeadStageAutomated } from './crm-notifications'
@@ -45,10 +49,18 @@ export interface LeadAutomationInput {
   event: LeadAutomationEvent
   source: string
   refId?: string
+  /** The opportunity behind a `SALE_CONFIRMED`, so its contracts follow the customer. */
+  opportunityId?: string
+  /** Why the sale was lost: `SALE_LOST` needs it unless the source is a lack of response. */
+  lossReason?: CrmOpportunityLossReasonValue
+  lossDetail?: string | null
+  lossResumeAt?: Date | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const LOST_REASON = 'Recusa/encerramento'
+
+/** Automations that only know the lead went silent: their loss reason is implied. */
+const NO_RESPONSE_SOURCES: readonly string[] = ['no_response']
 
 /** Stage each event brings the lead to (COMMERCIAL_INTEREST: the floor). */
 const TARGET_STAGE: Record<LeadAutomationEvent, CrmLeadStage> = {
@@ -66,6 +78,19 @@ const TARGET_STAGE: Record<LeadAutomationEvent, CrmLeadStage> = {
 type Outcome = Result<{ applied: boolean; reason?: string }>
 
 const skipped = (reason: string): Outcome => ok({ applied: false, reason })
+
+function lossFor(input: LeadAutomationInput): CrmLeadLossInput | null {
+  if (input.lossReason) {
+    return {
+      lossReason: input.lossReason,
+      lossDetail: input.lossDetail,
+      lossResumeAt: input.lossResumeAt,
+    }
+  }
+  return NO_RESPONSE_SOURCES.includes(input.source)
+    ? { lossReason: 'NO_RESPONSE' }
+    : null
+}
 
 /** The user the workflow and notification pipeline attribute the move to. */
 const attributedUser = (lead: CrmLead) => lead.ownerId ?? lead.createdById
@@ -134,6 +159,16 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
     )
   }
 
+  const loss = target === 'LOST' ? lossFor(input) : null
+  if (target === 'LOST' && !loss) {
+    logger.warn('crm.lead_automation.loss_reason_missing', {
+      workspaceId,
+      leadId,
+      source: input.source,
+    })
+    return skipped('loss-reason-required')
+  }
+
   const refId = input.refId ?? null
   const done = await CrmLeadStageEventRepository.findAutomaticByKey(
     leadId,
@@ -170,8 +205,8 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
     if (resolved.value.created) {
       snapshot.createdPersonId = resolved.value.person.id
     }
-  } else if (target === 'LOST') {
-    Object.assign(data, closingFieldsFor('LOST', LOST_REASON))
+  } else if (loss) {
+    Object.assign(data, lostFieldsFor(loss))
   }
 
   if (createsOpportunity) {
@@ -219,6 +254,14 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
       'convertedPersonId',
     ])
     announceLeadClosed(workspaceId, after, attributedUser(lead))
+    if (after.stage === 'WON') {
+      void ensureCustomerForWonLead({
+        workspaceId,
+        leadId,
+        opportunityId: input.opportunityId,
+        actorId: null,
+      })
+    }
   }
   if (settings.value.funnelNotifyOwner) {
     const stored = await CrmLeadStageEventRepository.findAutomaticByKey(

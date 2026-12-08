@@ -15,6 +15,9 @@ export const LEAD_SNAPSHOT_FIELDS = [
   'lostReason',
   'lostNote',
   'retryAt',
+  'lossReason',
+  'lossDetail',
+  'lossResumeAt',
   'convertedPersonId',
 ] as const
 

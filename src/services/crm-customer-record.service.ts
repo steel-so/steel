@@ -14,6 +14,7 @@ import {
   isContractLive,
   summarizeContracts,
 } from '@/src/lib/crm-customer-rules'
+import { contactKeys } from '@/src/lib/crm-lead-contacts'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   toContractLike,
@@ -58,26 +59,6 @@ export interface EnsureCustomerFromLeadInput {
   leadId: string
   opportunityId?: string
   actorId?: string | null
-}
-
-function phoneVariants(raw: string): string[] {
-  const digits = raw.replace(/\D/g, '')
-  if (!digits) return []
-  const hasCountryCode =
-    digits.startsWith('55') && (digits.length === 12 || digits.length === 13)
-  if (hasCountryCode) return [digits, digits.slice(2)]
-  return digits.length === 10 || digits.length === 11
-    ? [`55${digits}`, digits]
-    : [digits]
-}
-
-function contactKeys(emails: string[], phones: string[]) {
-  return {
-    emails: [
-      ...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean)),
-    ],
-    phones: [...new Set(phones.flatMap(phoneVariants))],
-  }
 }
 
 /** The person of the lead: the converted one, a same-contact one, or new. */

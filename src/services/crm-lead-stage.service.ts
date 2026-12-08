@@ -3,8 +3,14 @@ import { auditMutation } from '@/lib/axiom/audit'
 import {
   crmLeadStageEventNotRevertible,
   crmLeadStageTransitionInvalid,
+  validationError,
 } from '@/src/errors'
 import { isClosedLeadStage } from '@/src/lib/crm-funnel'
+import {
+  CRM_LEAD_LOSS_CLEARED,
+  type CrmLeadLossInput,
+  crmLeadLossColumns,
+} from '@/src/lib/crm-lead-loss'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { crmLeadDealData } from '@/src/lib/webhooks/payloads'
@@ -18,10 +24,9 @@ import type { MoveCrmLeadStageDTO } from '@/src/schemas/crm-lead.schema'
 import type { CrmLeadDTO, CrmLeadStageEventDTO } from '@/types/crm-lead'
 import { assertModuleMember } from './authz'
 import { emitLeadUpdated, resolvePersonForLead } from './crm-lead.service'
+import { ensureCustomerForWonLead } from './crm-lead-customer-hook'
 import { notifyCrmDealClosed } from './crm-notifications'
 import { emitWebhookEvent } from './webhook-emitter'
-
-const MANUAL_LOST_REASON = 'Movido manualmente para Venda perdida'
 
 /** Fields a move may rewrite, so the way back can restore them. */
 const CLOSING_FIELDS_CLEARED = {
@@ -30,15 +35,12 @@ const CLOSING_FIELDS_CLEARED = {
   contractSignedAt: null,
   billingType: null,
   closedAmount: null,
-  lostReason: null,
-  lostNote: null,
-  retryAt: null,
+  ...CRM_LEAD_LOSS_CLEARED,
 } as const
 
-/** Closing fields for a move to `stage` (WON/LOST set them, any other clears). */
+/** Closing fields for a move to `stage` (WON sets them, any other clears). */
 export function closingFieldsFor(
-  stage: CrmLead['stage'],
-  lostReason?: string,
+  stage: Exclude<CrmLead['stage'], 'LOST'>,
 ): Prisma.CrmLeadUncheckedUpdateInput {
   if (stage === 'WON') {
     return {
@@ -47,15 +49,19 @@ export function closingFieldsFor(
       closedAt: new Date(),
     }
   }
-  if (stage === 'LOST') {
-    return {
-      ...CLOSING_FIELDS_CLEARED,
-      closeResult: 'LOST',
-      closedAt: new Date(),
-      lostReason: lostReason ?? MANUAL_LOST_REASON,
-    }
-  }
   return { ...CLOSING_FIELDS_CLEARED }
+}
+
+/** Closing fields of a lead lost for `loss`. */
+export function lostFieldsFor(
+  loss: CrmLeadLossInput,
+): Prisma.CrmLeadUncheckedUpdateInput {
+  return {
+    ...CLOSING_FIELDS_CLEARED,
+    closeResult: 'LOST',
+    closedAt: new Date(),
+    ...crmLeadLossColumns(loss),
+  }
 }
 
 /**
@@ -99,6 +105,10 @@ function restoreFromSnapshot(
     lostReason: asString(snapshot.lostReason),
     lostNote: asString(snapshot.lostNote),
     retryAt: asDate(snapshot.retryAt),
+    lossReason:
+      (snapshot.lossReason as CrmLead['lossReason'] | undefined) ?? null,
+    lossDetail: asString(snapshot.lossDetail),
+    lossResumeAt: asDate(snapshot.lossResumeAt),
     convertedPersonId: asString(snapshot.convertedPersonId),
   }
 }
@@ -241,10 +251,23 @@ export const CrmLeadStageService = {
       return err(crmLeadStageTransitionInvalid('O lead já está nesta etapa'))
     }
 
+    let closing: Prisma.CrmLeadUncheckedUpdateInput
+    if (dto.stage === 'LOST') {
+      if (!dto.lossReason) {
+        return err(validationError('Informe o motivo da perda'))
+      }
+      closing = lostFieldsFor({
+        lossReason: dto.lossReason,
+        lossDetail: dto.lossDetail,
+        lossResumeAt: dto.lossResumeAt,
+      })
+    } else {
+      closing = closingFieldsFor(dto.stage)
+    }
     const data: Prisma.CrmLeadUncheckedUpdateInput = {
       stage: dto.stage,
       updatedById: actorId,
-      ...closingFieldsFor(dto.stage, dto.reason || undefined),
+      ...closing,
     }
     const snapshot: Record<string, unknown> = {}
     let createdPersonId: string | undefined
@@ -296,6 +319,9 @@ export const CrmLeadStageService = {
     ])
     if (isClosedLeadStage(dto.stage)) {
       announceLeadClosed(workspaceId, moved.value, actorId)
+    }
+    if (dto.stage === 'WON') {
+      void ensureCustomerForWonLead({ workspaceId, leadId, actorId })
     }
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     if (createdPersonId) {

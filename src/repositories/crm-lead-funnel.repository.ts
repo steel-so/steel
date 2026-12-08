@@ -22,7 +22,10 @@ function phoneVariants(phone: string): string[] {
     : [digits]
 }
 
-const OPEN_LEAD = { deletedAt: null, stage: { not: 'CLOSED' as const } }
+const OPEN_LEAD = {
+  deletedAt: null,
+  stage: { notIn: ['WON', 'LOST'] as ('WON' | 'LOST')[] },
+}
 
 export const CrmLeadFunnelRepository = {
   /**

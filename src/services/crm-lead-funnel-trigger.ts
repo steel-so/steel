@@ -6,9 +6,16 @@ import {
 import {
   CrmLeadAutomationService,
   type LeadAutomationEvent,
+  type LeadAutomationInput,
 } from './crm-lead-automation.service'
 
 export type { CrmLeadFunnelRef }
+
+/** Why the sale was lost, carried by a `SALE_LOST` trigger. */
+export type FunnelLossReason = Pick<
+  LeadAutomationInput,
+  'lossReason' | 'lossDetail' | 'lossResumeAt'
+>
 
 /**
  * Single entry point of the sales-side funnel events: finds the lead behind
@@ -22,6 +29,7 @@ export const CrmLeadFunnelTrigger = {
     event: LeadAutomationEvent,
     source: string,
     refId?: string,
+    loss?: FunnelLossReason,
   ): Promise<void> {
     try {
       const leadId = await CrmLeadFunnelRepository.findLeadId(ref)
@@ -33,6 +41,8 @@ export const CrmLeadFunnelTrigger = {
         event,
         source,
         refId,
+        opportunityId: ref.opportunityId ?? undefined,
+        ...loss,
       })
       if (!result.ok) {
         logger.warn('crm.lead_funnel.trigger_failed', {

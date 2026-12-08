@@ -3,13 +3,13 @@ import { formatDocumentMoney } from '@/src/lib/documents/format'
 import { CrmNoteRepository } from '@/src/repositories/crm-note.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { CrmPipelineStageRepository } from '@/src/repositories/crm-pipeline.repository'
-import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 
 /**
  * An accepted proposal moves its opportunity to the first WON stage of the
  * pipeline and leaves a note on it, as the paid charge of the legacy
- * proposals does (C6). Never throws and never fails the accept: the answer
+ * proposals does (C6). The funnel's SALE_CONFIRMED is fired once by the
+ * public answer (`document-public`), not here. Never throws and never fails the accept: the answer
  * is already recorded, so any problem here is only logged.
  */
 export async function advanceOpportunityOnAccept(input: {
@@ -52,16 +52,6 @@ export async function advanceOpportunityOnAccept(input: {
           after: moved.value,
           actorId: null,
         })
-        void CrmLeadFunnelTrigger.fire(
-          {
-            workspaceId: input.workspaceId,
-            leadId: deal.leadId,
-            opportunityId: deal.id,
-          },
-          'SALE_CONFIRMED',
-          'opportunity_stage',
-          deal.id,
-        )
       } else {
         logger.warn('documents.accept.win_failed', {
           opportunityId: deal.id,

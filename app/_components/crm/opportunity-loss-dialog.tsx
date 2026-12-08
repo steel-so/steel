@@ -27,17 +27,20 @@ export interface OpportunityLossInput {
 
 /**
  * Asks why the deal was lost whenever an opportunity lands in a LOST stage
- * (table, kanban or record page). The resume date only shows for "Projeto
- * adiado".
+ * (table, kanban or record page), or a lead is moved to "Venda perdida". The
+ * resume date only shows for "Projeto adiado".
  */
 export function OpportunityLossDialog({
   open,
   stageName,
+  subject = 'a oportunidade',
   onConfirm,
   onCancel,
 }: {
   open: boolean
   stageName?: string
+  /** What is being moved, with its article: "a oportunidade" or "o lead". */
+  subject?: string
   onConfirm: (input: OpportunityLossInput) => void
   onCancel: () => void
 }) {
@@ -71,7 +74,7 @@ export function OpportunityLossDialog({
           <DialogTitle>Motivo da perda</DialogTitle>
           <DialogDescription>
             {stageName
-              ? `Para mover a oportunidade para "${stageName}", conte por que o negócio foi perdido.`
+              ? `Para mover ${subject} para "${stageName}", conte por que o negócio foi perdido.`
               : 'Conte por que o negócio foi perdido.'}
           </DialogDescription>
         </DialogHeader>

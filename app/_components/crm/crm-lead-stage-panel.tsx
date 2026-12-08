@@ -1,6 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { LEAD_STAGES, STAGE_LABELS } from '@/app/_components/crm/crm-lead-stage'
+import {
+  OpportunityLossDialog,
+  type OpportunityLossInput,
+} from '@/app/_components/crm/opportunity-loss-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -35,11 +40,21 @@ export function LeadStageMovePanel({
   const move = useMoveCrmLeadStage(workspaceId)
   const revert = useRevertCrmLeadStageEvent(workspaceId)
 
-  async function handleMove(stage: CrmLeadStageDTO) {
+  const [askingLoss, setAskingLoss] = useState(false)
+
+  async function handleMove(
+    stage: CrmLeadStageDTO,
+    loss?: OpportunityLossInput,
+  ) {
     if (stage === lead.stage) return
+    if (stage === 'LOST' && !loss) {
+      setAskingLoss(true)
+      return
+    }
     try {
-      await move.mutateAsync({ leadId: lead.id, stage })
+      await move.mutateAsync({ leadId: lead.id, stage, ...loss })
       notify.success(`Lead movido para "${STAGE_LABELS[stage]}"`)
+      setAskingLoss(false)
       onChanged()
     } catch (err) {
       notify.error(err)
@@ -58,6 +73,13 @@ export function LeadStageMovePanel({
 
   return (
     <div className='flex flex-col gap-3' data-testid='lead-stage-panel'>
+      <OpportunityLossDialog
+        open={askingLoss}
+        stageName={STAGE_LABELS.LOST}
+        subject='o lead'
+        onConfirm={(loss) => void handleMove('LOST', loss)}
+        onCancel={() => setAskingLoss(false)}
+      />
       <div className='flex flex-col gap-1.5'>
         <p className='font-medium text-sm'>Mover para a etapa</p>
         <Select

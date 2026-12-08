@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { CrmOpportunityLossReasonValue } from '@/src/lib/crm-opportunity-loss-reason'
 import type { CrmLeadDTO, CrmLeadStageEventDTO } from '@/types/crm-lead'
 import { apiFetch } from './_fetch'
 
@@ -27,13 +28,22 @@ export function useMoveCrmLeadStage(workspaceId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (input: { leadId: string; stage: string; reason?: string }) =>
+    mutationFn: ({
+      leadId,
+      ...body
+    }: {
+      leadId: string
+      stage: string
+      lossReason?: CrmOpportunityLossReasonValue
+      lossDetail?: string
+      lossResumeAt?: string
+    }) =>
       apiFetch<CrmLeadDTO>(
-        `${base(workspaceId, input.leadId)}/stage`,
+        `${base(workspaceId, leadId)}/stage`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stage: input.stage, reason: input.reason }),
+          body: JSON.stringify(body),
         },
         'Erro ao mover o lead de etapa',
       ),
