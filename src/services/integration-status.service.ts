@@ -51,17 +51,12 @@ function errorMessage(error: unknown): string {
     : 'Falha ao falar com o provedor.'
 }
 
-async function authorizeManage(
+function canManage(
   actorId: string,
-  workspaceId: string,
+  isPrivileged: boolean,
   snapshot: IntegrationSnapshot,
-): Promise<Result<true>> {
-  const membership = await assertMember(actorId, workspaceId)
-  if (!membership.ok) return membership
-  if (membership.value.isPrivileged || snapshot.ownerId === actorId) {
-    return ok(true)
-  }
-  return err(forbidden())
+): boolean {
+  return isPrivileged || snapshot.ownerId === actorId
 }
 
 function oauthStartUrl(snapshot: IntegrationSnapshot): string | null {
@@ -186,6 +181,8 @@ export const IntegrationStatusService = {
     kind: IntegrationKind,
     id: string,
   ): Promise<Result<ReconnectOutcomeDTO>> {
+    const membership = await assertMember(actorId, workspaceId)
+    if (!membership.ok) return membership
     const found = await IntegrationStatusRepository.findOne(
       workspaceId,
       kind,
@@ -193,8 +190,9 @@ export const IntegrationStatusService = {
     )
     if (!found.ok) return found
     const { snapshot } = found.value
-    const allowed = await authorizeManage(actorId, workspaceId, snapshot)
-    if (!allowed.ok) return allowed
+    if (!canManage(actorId, membership.value.isPrivileged, snapshot)) {
+      return err(forbidden())
+    }
 
     const view = deriveIntegrationView(snapshot, found.value.state)
     const strategy = view.reconnectStrategy
@@ -243,6 +241,8 @@ export const IntegrationStatusService = {
     kind: IntegrationKind,
     id: string,
   ): Promise<Result<SyncOutcomeDTO>> {
+    const membership = await assertMember(actorId, workspaceId)
+    if (!membership.ok) return membership
     const found = await IntegrationStatusRepository.findOne(
       workspaceId,
       kind,
@@ -250,8 +250,9 @@ export const IntegrationStatusService = {
     )
     if (!found.ok) return found
     const { snapshot } = found.value
-    const allowed = await authorizeManage(actorId, workspaceId, snapshot)
-    if (!allowed.ok) return allowed
+    if (!canManage(actorId, membership.value.isPrivileged, snapshot)) {
+      return err(forbidden())
+    }
 
     const view = deriveIntegrationView(snapshot, found.value.state)
     if (!view.canSync) return err(badRequest(NO_SYNC))

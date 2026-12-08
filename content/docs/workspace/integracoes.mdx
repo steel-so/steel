@@ -38,6 +38,42 @@ requests, e um webhook no repositório para o Steel receber as mudanças.
 Os mesmos recursos do GitHub, com issues e merge requests, no gitlab.com ou numa
 instância própria (self-managed) acessível por HTTPS.
 
+## Status das integrações
+
+No topo de **Ajustes › Integrações** fica o painel de status de **todas** as
+conexões do workspace: redes sociais e anúncios, Perfil da Empresa no Google,
+WhatsApp (Meta e Z-API), Slack, GitHub, GitLab, Apollo, domínios de envio,
+webhooks, chaves de integração, contas de e-mail e concorrentes monitorados.
+Todos os membros enxergam o painel.
+
+Cada conexão mostra:
+
+- **Situação**, com uma etiqueta colorida e o motivo em português: **Conectado**,
+  **Atenção** (por exemplo, token perto de expirar ou última sincronização com
+  falha), **Desconectado** ou **Erro**.
+- **Última sincronização** com sucesso, com data e hora de Brasília. Quando a
+  última tentativa foi diferente, aparecem também a **última tentativa** e o
+  **último erro**.
+- **Reconectar**, que inicia o fluxo certo para aquele serviço: nova
+  autorização no provedor (redes sociais, Google, Slack), leitura do QR Code
+  (WhatsApp Z-API), nova checagem do acesso na Meta (WhatsApp Meta Cloud API) ou
+  revalidação da chave (GitHub, GitLab, Apollo) e do DNS (domínios de envio).
+  Ao terminar, você volta ao painel com um aviso de sucesso ou de falha.
+- **Sincronizar agora**, onde existe sincronização manual (Perfil da Empresa no
+  Google, WhatsApp, domínios de envio e as integrações do Ajustes).
+
+<Callout type='admin'>
+  O dono e os administradores reconectam e sincronizam qualquer integração. Quem
+  conectou uma integração também pode reconectá-la; os demais membros só
+  acompanham o status.
+</Callout>
+
+Todo dia de manhã o Steel confere as conexões e **avisa por notificação** o dono,
+os administradores e quem conectou quando uma integração entra em **Erro** ou
+quando um token que não se renova sozinho vai expirar em até 7 dias. O aviso sai
+uma vez por mudança de situação e volta a valer depois que a conexão se
+recupera.
+
 ## Manutenção da conexão
 
 Cada integração tem **Testar conexão**, troca do token e do segredo do webhook e
