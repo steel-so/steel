@@ -67,6 +67,12 @@ async function resolveWelcomeLinkClick(
   if (opened.ok && opened.value) {
     await CrmNewsletterBridge.emit({ type: 'welcome_opened', ...base })
   }
+  triggerLearnMoreClick({
+    workspaceId: delivery.workspaceId,
+    source: 'newsletter_click',
+    refId: delivery.id,
+    emails: [delivery.email],
+  })
   await CrmNewsletterBridge.emit({
     type: 'welcome_link_clicked',
     ...base,
@@ -142,6 +148,12 @@ export const CrmNewsletterTrackingService = {
         issueId: recipient.issueId,
       })
     }
+    triggerLearnMoreClick({
+      workspaceId: recipient.issue.workspaceId,
+      source: 'newsletter_click',
+      refId: recipient.id,
+      emails: [recipient.email],
+    })
     await CrmNewsletterBridge.emit({
       type: 'link_clicked',
       subscriberId: recipient.subscriberId,
@@ -202,7 +214,7 @@ export const CrmNewsletterTrackingService = {
         const clicked = await R.markFirst(recipient.id, 'clickedAt', at)
         if (!clicked.ok) return clicked
         const url = clickedLink(event.data)
-        // Our own redirect already audited this click (and fired the bridge).
+        // Our own redirect already audited this click (bridge + learn-more).
         if (url && isNewsletterTrackedUrl(url, BETTER_AUTH_URL)) {
           const touched = await R.touchSubscriber(
             recipient.subscriberId,

@@ -325,6 +325,12 @@ describe('CrmNewsletterTrackingService.resolveLinkClick', () => {
     expect(bridge.emit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'link_clicked', url: URL_A }),
     )
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'newsletter_click',
+      refId: 'r1',
+      emails: [recipient.email],
+    })
   })
 
   it('rejects a tampered destination', async () => {
@@ -355,5 +361,6 @@ describe('CrmNewsletterTrackingService.resolveLinkClick', () => {
     expect(bridge.emit).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'link_clicked' }),
     )
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })

@@ -169,6 +169,21 @@ export const CrmCampaignTrackingService = {
     const where = { id: recipientId }
     await CrmCampaignRecipientRepository.markFirst(where, 'emailClickedAt', now)
     await CrmCampaignRecipientRepository.markFirst(where, 'emailOpenedAt', now)
+    // Security gateways open every link right after the send: not a real click.
+    const { emailSentAt } = recipient.value
+    const scanner =
+      emailSentAt !== null &&
+      now.getTime() - emailSentAt.getTime() < CAMPAIGN_SCANNER_WINDOW_MS
+    if (!scanner) {
+      triggerLearnMoreClick({
+        workspaceId: recipient.value.workspaceId,
+        source: 'campaign_click',
+        refId: recipientId,
+        leadId: recipient.value.leadId,
+        emails: [recipient.value.email],
+        phones: [recipient.value.waId],
+      })
+    }
     return ok(url)
   },
 
