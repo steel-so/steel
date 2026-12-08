@@ -24,6 +24,8 @@ async function seed() {
   const json = async (path: string, body: unknown) =>
     (await (await postJson(`${api}/${path}`, body, user.cookie)).json()).data
 
+  const pipeline = await json('pipelines', { name: 'Vendas' })
+  await json(`pipelines/${pipeline.id}/stages`, { name: 'Negociação' })
   const company = await json('companies', { name: 'Acme Telecom' })
   const customer = await json('customers/records', {
     companyId: company.id,

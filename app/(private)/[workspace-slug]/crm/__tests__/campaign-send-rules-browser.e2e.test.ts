@@ -48,13 +48,12 @@ describe('Campaign send rules (browser)', () => {
       const page = await context.newPage()
       page.setDefaultTimeout(30_000)
       await page.goto(
-        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}`,
+        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}?passo=4`,
         {
           waitUntil: 'load',
         },
       )
 
-      await page.getByText('Revisar e enviar').first().click()
       await page.getByText('Regras de envio').click()
 
       await page.getByLabel('Produto da campanha').click()
@@ -106,12 +105,11 @@ describe('Campaign send rules (browser)', () => {
       const page = await context.newPage()
       page.setDefaultTimeout(30_000)
       await page.goto(
-        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}`,
+        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}?passo=4`,
         {
           waitUntil: 'load',
         },
       )
-      await page.getByText('Revisar e enviar').first().click()
       await page.getByText('Regras de envio').click()
 
       await page.getByLabel('Tipo de campanha').waitFor({ state: 'visible' })
