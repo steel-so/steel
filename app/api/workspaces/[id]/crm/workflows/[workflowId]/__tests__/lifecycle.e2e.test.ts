@@ -50,8 +50,13 @@ describe('workflow lifecycle routes', () => {
     const versions = await (
       await getJson(`${base}/${id}/versions`, user.cookie)
     ).json()
-    expect(versions.data).toHaveLength(1)
-    expect(versions.data[0]).toMatchObject({
+    expect(versions.data).toHaveLength(2)
+    expect(
+      versions.data.find((v: { status: string }) => v.status === 'DRAFT'),
+    ).toMatchObject({ version: 2 })
+    expect(
+      versions.data.find((v: { status: string }) => v.status === 'ACTIVE'),
+    ).toMatchObject({
       version: 1,
       changeNote: 'Primeira versão',
     })
@@ -97,7 +102,7 @@ describe('workflow lifecycle routes', () => {
     const list = (
       await (await getJson(`${base}/${id}/versions`, user.cookie)).json()
     ).data as { id: string; version: number }[]
-    expect(list).toHaveLength(2)
+    expect(list).toHaveLength(3)
     const v1 = list.find((v) => v.version === 1)
     const v2 = list.find((v) => v.version === 2)
 

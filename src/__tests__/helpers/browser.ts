@@ -13,10 +13,14 @@ export function launchBrowser(): Promise<Browser> {
 export async function signedInContext(
   browser: Browser,
   cookie: string,
+  options: { userAgent?: string } = {},
 ): Promise<BrowserContext> {
   const token = /better-auth\.session_token=([^;]+)/.exec(cookie)?.[1]
   if (!token) throw new Error('No session token in the cookie header')
-  const context = await browser.newContext({ locale: 'pt-BR' })
+  const context = await browser.newContext({
+    locale: 'pt-BR',
+    userAgent: options.userAgent,
+  })
   await context.addCookies([
     { name: 'better-auth.session_token', value: token, url: BASE_URL },
     { name: 'nx_cookie_consent', value: 'rejected', url: BASE_URL },
