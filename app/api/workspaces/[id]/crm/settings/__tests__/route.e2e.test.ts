@@ -6,6 +6,7 @@ import {
   defaultHeaders,
   getJson,
   patchJson,
+  postJson,
 } from '@/src/__tests__/helpers/e2e'
 import { BASE_URL } from '@/src/__tests__/setup.e2e'
 
@@ -39,6 +40,60 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       proposalValidityDays: 30,
       isDefault: false,
     })
+  })
+
+  it('should round-trip the customer win-back settings', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const url = `/api/workspaces/${workspace.id}/crm/settings`
+    const campaigns = `/api/workspaces/${workspace.id}/crm/campaigns`
+
+    const initial = (await (await getJson(url, user.cookie)).json()).data
+    expect(initial).toMatchObject({
+      customerWinbackEnabled: false,
+      customerWinbackCampaignId: null,
+    })
+
+    const enableWithoutCampaign = await patchJson(
+      url,
+      { customerWinbackEnabled: true },
+      user.cookie,
+    )
+    expect(enableWithoutCampaign.status).toBe(422)
+
+    const sales = await postJson(campaigns, { name: 'Vendas' }, user.cookie)
+    const salesId = (await sales.json()).data.id as string
+    const wrongPurpose = await patchJson(
+      url,
+      { customerWinbackEnabled: true, customerWinbackCampaignId: salesId },
+      user.cookie,
+    )
+    expect(wrongPurpose.status).toBe(422)
+
+    const relationship = await postJson(
+      campaigns,
+      { name: 'Relacionamento' },
+      user.cookie,
+    )
+    const relId = (await relationship.json()).data.id as string
+    await patchJson(
+      `${campaigns}/${relId}`,
+      { purpose: 'RELATIONSHIP' },
+      user.cookie,
+    )
+
+    const saved = await patchJson(
+      url,
+      { customerWinbackEnabled: true, customerWinbackCampaignId: relId },
+      user.cookie,
+    )
+    expect(saved.status).toBe(200)
+    expect((await saved.json()).data).toMatchObject({
+      customerWinbackEnabled: true,
+      customerWinbackCampaignId: relId,
+    })
+    expect((await (await getJson(url, user.cookie)).json()).data).toMatchObject(
+      { customerWinbackEnabled: true, customerWinbackCampaignId: relId },
+    )
   })
 
   it('should let a member read but not change the settings', async () => {
