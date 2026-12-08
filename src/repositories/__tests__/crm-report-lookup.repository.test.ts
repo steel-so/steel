@@ -56,7 +56,7 @@ describe('CrmReportLookupRepository', () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     await seedCrmCampaign(workspace.id, user.id, {
       name: 'Active',
-      status: 'SENT',
+      status: 'COMPLETED',
     })
     await seedCrmCampaign(workspace.id, user.id, {
       name: 'Draft',

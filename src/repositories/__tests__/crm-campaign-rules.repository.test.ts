@@ -20,7 +20,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const NO_KEYS = { personId: null, leadId: null, email: null, waId: null }
+type Keys = Record<'personId' | 'leadId' | 'email' | 'waId', string | null>
+
+const NO_KEYS: Keys = { personId: null, leadId: null, email: null, waId: null }
 
 describe('CrmCampaignRulesRepository', () => {
   describe('hasActiveNegotiation()', () => {
@@ -105,7 +107,7 @@ describe('CrmCampaignRulesRepository', () => {
       })
       const since = new Date(now.getTime() - 60_000)
 
-      const count = async (keys: Partial<typeof NO_KEYS>) =>
+      const count = async (keys: Partial<Keys>) =>
         expectOk(
           await CrmCampaignRulesRepository.countAttempts(
             workspace.id,
