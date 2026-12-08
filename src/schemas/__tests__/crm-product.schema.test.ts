@@ -110,3 +110,32 @@ describe('CrmProduct kind', () => {
     )
   })
 })
+
+describe('CrmProduct kind PLAN', () => {
+  it('accepts a monthly or yearly plan', () => {
+    for (const billingType of ['MONTHLY', 'YEARLY'] as const) {
+      const parsed = CreateCrmProductSchema.safeParse({
+        name: 'Plano Pro',
+        kind: 'PLAN',
+        billingType,
+      })
+      expect(parsed.success).toBe(true)
+    }
+  })
+
+  it('rejects a one-time plan on create and on update', () => {
+    expect(
+      CreateCrmProductSchema.safeParse({ name: 'Plano', kind: 'PLAN' }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmProductSchema.safeParse({
+        kind: 'PLAN',
+        billingType: 'ONE_TIME',
+      }).success,
+    ).toBe(false)
+  })
+
+  it('filters the list by plan', () => {
+    expect(ListCrmProductsSchema.parse({ kind: 'PLAN' }).kind).toBe('PLAN')
+  })
+})

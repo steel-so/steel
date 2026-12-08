@@ -8,7 +8,7 @@ export const CrmBillingTypeEnum = z
   .meta({ description: 'Cobrança: avulsa, mensal ou anual.' })
 
 export const CrmCatalogItemKindEnum = z
-  .enum(['PRODUCT', 'SERVICE'])
+  .enum(['PRODUCT', 'SERVICE', 'PLAN'])
   .meta({ description: 'Tipo do item do catálogo: produto ou serviço.' })
 
 export const CrmProductDTO = dto(

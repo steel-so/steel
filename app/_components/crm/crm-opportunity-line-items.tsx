@@ -20,7 +20,12 @@ import {
   updateCrmOpportunityLineItem,
   useCrmOpportunityLineItems,
 } from '@/src/hooks/use-crm-opportunity-line-item'
+import {
+  resolveCrmPrices,
+  useCrmPriceLists,
+} from '@/src/hooks/use-crm-price-lists'
 import type { Option } from '@/src/hooks/use-crm-workspace-lookups'
+import { summarizeLineItems } from '@/src/lib/crm-line-item-total'
 import type { CrmOpportunityLineItemDTO } from '@/types/crm-opportunity'
 import type { CrmProductDTO } from '@/types/crm-product'
 import { ProductServicePicker } from './product-service-picker'
@@ -32,6 +37,13 @@ const moneyFmt = new Intl.NumberFormat('pt-BR', {
 })
 
 const NONE = '__none__'
+const NO_LIST = '__catalog__'
+
+const BILLING_SUFFIX = {
+  ONE_TIME: '',
+  MONTHLY: '/mês',
+  YEARLY: '/ano',
+} as const
 
 /**
  * Itens de uma oportunidade. Cada mutação chama a API (que recalcula o
@@ -62,8 +74,11 @@ export function CrmOpportunityLineItems({
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const [pending, setPending] = React.useState<string[]>([])
   const hasCatalog = (catalog?.length ?? 0) > 0
+  const priceLists = useCrmPriceLists(workspaceId, hasCatalog)
+  const activeLists = priceLists.lists.filter((list) => list.active)
+  const [priceListId, setPriceListId] = React.useState(NO_LIST)
 
-  const total = items.reduce((sum, item) => sum + item.total, 0)
+  const summary = summarizeLineItems(items)
 
   async function afterMutation(result: { ok: boolean; message?: string }) {
     setBusy(false)
@@ -96,6 +111,13 @@ export function CrmOpportunityLineItems({
     const chosen = (catalog ?? []).filter((p) => pending.includes(p.id))
     if (chosen.length === 0) return
     setBusy(true)
+    // The price list only defaults the price; the line stays editable.
+    const resolved = await resolveCrmPrices(
+      workspaceId,
+      priceListId === NO_LIST ? undefined : priceListId,
+      chosen.map((product) => product.id),
+    )
+    const priceById = new Map(resolved.map((r) => [r.productId, r.unitPrice]))
     for (const product of chosen) {
       const res = await createCrmOpportunityLineItem(
         workspaceId,
@@ -104,7 +126,8 @@ export function CrmOpportunityLineItems({
           productId: product.id,
           name: product.name,
           quantity: 1,
-          unitPrice: product.unitPrice,
+          unitPrice: priceById.get(product.id) ?? product.unitPrice,
+          billingType: product.billingType,
         },
       )
       if (!res.ok) {
@@ -170,6 +193,27 @@ export function CrmOpportunityLineItems({
           </span>
         </div>
         <div className='flex items-center gap-1'>
+          {activeLists.length > 0 ? (
+            <Select
+              value={priceListId}
+              onValueChange={(v) => setPriceListId((v as string) ?? NO_LIST)}
+            >
+              <SelectTrigger size='sm' aria-label='Tabela de preços'>
+                <span className='truncate'>
+                  {activeLists.find((list) => list.id === priceListId)?.name ??
+                    'Preço do catálogo'}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_LIST}>Preço do catálogo</SelectItem>
+                {activeLists.map((list) => (
+                  <SelectItem key={list.id} value={list.id}>
+                    {list.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
           {hasCatalog ? (
             <ProductServicePicker
               items={catalog ?? []}
@@ -345,16 +389,43 @@ export function CrmOpportunityLineItems({
                 </span>
                 <span className='ml-auto font-medium tabular-nums'>
                   {moneyFmt.format(item.total)}
+                  {BILLING_SUFFIX[item.billingType]}
                 </span>
               </div>
             </div>
           ))}
 
-          <div className='flex items-center justify-between border-t pt-2 text-sm'>
-            <span className='text-muted-foreground'>Total</span>
-            <span className='font-semibold tabular-nums'>
-              {moneyFmt.format(total)}
-            </span>
+          <div className='flex flex-col gap-1 border-t pt-2 text-sm'>
+            {summary.discountTotal > 0 ? (
+              <>
+                <div className='flex items-center justify-between text-muted-foreground'>
+                  <span>Subtotal</span>
+                  <span className='tabular-nums'>
+                    {moneyFmt.format(summary.subtotal)}
+                  </span>
+                </div>
+                <div className='flex items-center justify-between text-muted-foreground'>
+                  <span>Descontos</span>
+                  <span className='tabular-nums'>
+                    −{moneyFmt.format(summary.discountTotal)}
+                  </span>
+                </div>
+              </>
+            ) : null}
+            <div className='flex items-center justify-between'>
+              <span className='text-muted-foreground'>Total</span>
+              <span className='font-semibold tabular-nums'>
+                {moneyFmt.format(summary.total)}
+              </span>
+            </div>
+            {summary.monthlyRecurring > 0 ? (
+              <div className='flex items-center justify-between text-muted-foreground'>
+                <span>Recorrência mensal</span>
+                <span className='tabular-nums'>
+                  {moneyFmt.format(summary.monthlyRecurring)}
+                </span>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

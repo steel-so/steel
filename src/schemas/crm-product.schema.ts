@@ -1,32 +1,42 @@
 import z from 'zod'
 import { clearableText } from '@/src/schemas/clearable.schema'
 
-const CatalogItemKindSchema = z.enum(['PRODUCT', 'SERVICE'])
+const CatalogItemKindSchema = z.enum(['PRODUCT', 'SERVICE', 'PLAN'])
 
-export const CreateCrmProductSchema = z.object({
-  name: z.string().min(1, 'Nome é obrigatório').max(200),
-  sku: z.string().max(100).optional(),
-  description: z.string().max(2000).optional(),
-  unitPrice: z.number().min(0).default(0),
-  currency: z.string().max(10).default('BRL'),
-  billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).default('ONE_TIME'),
-  kind: CatalogItemKindSchema.default('PRODUCT'),
-  active: z.boolean().default(true),
-})
+export const CreateCrmProductSchema = z
+  .object({
+    name: z.string().min(1, 'Nome é obrigatório').max(200),
+    sku: z.string().max(100).optional(),
+    description: z.string().max(2000).optional(),
+    unitPrice: z.number().min(0).default(0),
+    currency: z.string().max(10).default('BRL'),
+    billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).default('ONE_TIME'),
+    kind: CatalogItemKindSchema.default('PRODUCT'),
+    active: z.boolean().default(true),
+  })
+  .refine((dto) => dto.kind !== 'PLAN' || dto.billingType !== 'ONE_TIME', {
+    message: 'Um plano precisa de período de cobrança mensal ou anual',
+    path: ['billingType'],
+  })
 
 export type CreateCrmProductDTO = z.infer<typeof CreateCrmProductSchema>
 
-export const UpdateCrmProductSchema = z.object({
-  name: z.string().min(1, 'Nome é obrigatório').max(200).optional(),
-  // Opcionais limpáveis: null (ou '') apaga o valor.
-  sku: clearableText(100),
-  description: clearableText(2000),
-  unitPrice: z.number().min(0).optional(),
-  currency: z.string().max(10).optional(),
-  billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).optional(),
-  kind: CatalogItemKindSchema.optional(),
-  active: z.boolean().optional(),
-})
+export const UpdateCrmProductSchema = z
+  .object({
+    name: z.string().min(1, 'Nome é obrigatório').max(200).optional(),
+    // Opcionais limpáveis: null (ou '') apaga o valor.
+    sku: clearableText(100),
+    description: clearableText(2000),
+    unitPrice: z.number().min(0).optional(),
+    currency: z.string().max(10).optional(),
+    billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).optional(),
+    kind: CatalogItemKindSchema.optional(),
+    active: z.boolean().optional(),
+  })
+  .refine((dto) => dto.kind !== 'PLAN' || dto.billingType !== 'ONE_TIME', {
+    message: 'Um plano precisa de período de cobrança mensal ou anual',
+    path: ['billingType'],
+  })
 
 export type UpdateCrmProductDTO = z.infer<typeof UpdateCrmProductSchema>
 

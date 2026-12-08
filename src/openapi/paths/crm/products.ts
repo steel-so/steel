@@ -44,7 +44,7 @@ export const crmProductsRoutes: RouteConfig[] = [
         },
         kind: {
           type: 'string',
-          enum: ['PRODUCT', 'SERVICE'],
+          enum: ['PRODUCT', 'SERVICE', 'PLAN'],
           description:
             'Filtra por tipo: `PRODUCT` (produtos) ou `SERVICE` (serviços); omitido lista ambos.',
         },

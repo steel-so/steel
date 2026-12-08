@@ -17,6 +17,7 @@ import type { CrmCatalogItemKindDTO, CrmProductDTO } from '@/types/crm-product'
 export const KIND_LABELS: Record<CrmCatalogItemKindDTO, string> = {
   PRODUCT: 'Produto',
   SERVICE: 'Serviço',
+  PLAN: 'Plano',
 }
 
 const moneyFmt = new Intl.NumberFormat('pt-BR', {
@@ -74,14 +75,14 @@ export function ProductServicePicker({
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder='Buscar produtos e serviços…'
-          aria-label='Buscar produtos e serviços'
+          placeholder='Buscar produtos, planos e serviços…'
+          aria-label='Buscar produtos, planos e serviços'
           className='h-8'
         />
         <div className='flex max-h-64 flex-col overflow-y-auto'>
           {visible.length === 0 ? (
             <p className='px-2 py-3 text-muted-foreground text-xs'>
-              Nenhum produto ou serviço encontrado.
+              Nenhum item do catálogo encontrado.
             </p>
           ) : (
             visible.map((item) => (

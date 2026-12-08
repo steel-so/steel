@@ -1,6 +1,6 @@
 export type CrmBillingTypeDTO = 'ONE_TIME' | 'MONTHLY' | 'YEARLY'
 
-export type CrmCatalogItemKindDTO = 'PRODUCT' | 'SERVICE'
+export type CrmCatalogItemKindDTO = 'PRODUCT' | 'SERVICE' | 'PLAN'
 
 export interface CrmProductDTO {
   id: string
