@@ -1033,6 +1033,11 @@ export const CrmCampaignService = {
         workspaceId,
       )
       if (!customers.ok) return customers
+      const products = await CrmCustomerCampaignService.validateFilters(
+        workspaceId,
+        input.audience.customers,
+      )
+      if (!products.ok) return products
     }
 
     const audience = await resolveAudience(
