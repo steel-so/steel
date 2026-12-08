@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   CrmWorkflowDefinition,
+  CrmWorkflowDefinitionDiff,
   CrmWorkflowDTO,
   CrmWorkflowRunDTO,
   CrmWorkflowVersionDTO,
+  ListCrmWorkflowRunsQuery,
 } from '@/src/schemas/crm-workflow.schema'
 import { apiFetch, apiSend } from './_fetch'
 
@@ -239,15 +241,29 @@ export function useResumeCrmWorkflowRun(workspaceId: string) {
   })
 }
 
+export type CrmWorkflowRunFilters = Partial<
+  Pick<ListCrmWorkflowRunsQuery, 'status' | 'entityType' | 'entityId' | 'limit'>
+> & { from?: string; to?: string }
+
+function runsQuery(filters: CrmWorkflowRunFilters): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
 export function useCrmWorkflowRuns(
   workspaceId: string,
   workflowId: string | null,
+  filters: CrmWorkflowRunFilters = {},
 ) {
   return useQuery({
-    queryKey: workflowRunsKey(workspaceId, workflowId ?? ''),
+    queryKey: [...workflowRunsKey(workspaceId, workflowId ?? ''), filters],
     queryFn: () =>
       apiFetch<CrmWorkflowRunDTO[]>(
-        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/runs`,
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/runs${runsQuery(filters)}`,
         undefined,
         'Erro ao buscar execuções do workflow',
       ),
@@ -275,5 +291,141 @@ export function useCrmWorkflowRun(
       query.state.data?.status === 'PENDING'
         ? 2000
         : false,
+  })
+}
+
+export type CrmWorkflowLifecycleAction =
+  | { action: 'activate'; changeNote?: string }
+  | { action: 'pause'; inFlight: 'KEEP' | 'HOLD' }
+  | { action: 'resume' }
+  | { action: 'cancel'; reason?: string }
+  | { action: 'duplicate'; name?: string }
+  | { action: 'archive'; archived: boolean }
+
+/** Activate, pause, resume, cancel, duplicate and archive an automation. */
+export function useCrmWorkflowLifecycle(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      workflowId,
+      ...command
+    }: { workflowId: string } & CrmWorkflowLifecycleAction) => {
+      const { action, ...body } = command
+      return apiFetch<CrmWorkflowDTO>(
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/${action}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+        'Erro ao atualizar a automação',
+      )
+    },
+    onSuccess: (_data, { workflowId }) => {
+      queryClient.invalidateQueries({ queryKey: workflowsKey(workspaceId) })
+      queryClient.invalidateQueries({
+        queryKey: workflowKey(workspaceId, workflowId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workflowDraftKey(workspaceId, workflowId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workflowVersionsKey(workspaceId, workflowId),
+      })
+    },
+  })
+}
+
+function workflowVersionsKey(workspaceId: string, workflowId: string) {
+  return ['crm-workflow-versions', workspaceId, workflowId] as const
+}
+
+export function useCrmWorkflowVersions(
+  workspaceId: string,
+  workflowId: string | null,
+) {
+  return useQuery({
+    queryKey: workflowVersionsKey(workspaceId, workflowId ?? ''),
+    queryFn: () =>
+      apiFetch<CrmWorkflowVersionDTO[]>(
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/versions`,
+        undefined,
+        'Erro ao buscar as versões',
+      ),
+    enabled: !!workspaceId && !!workflowId,
+  })
+}
+
+export function useCrmWorkflowVersionDiff(
+  workspaceId: string,
+  workflowId: string | null,
+  fromId: string | null,
+  toId: string | null,
+) {
+  return useQuery({
+    queryKey: ['crm-workflow-diff', workspaceId, workflowId, fromId, toId],
+    queryFn: () =>
+      apiFetch<CrmWorkflowDefinitionDiff>(
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/versions/diff?from=${fromId}&to=${toId}`,
+        undefined,
+        'Erro ao comparar as versões',
+      ),
+    enabled: !!workspaceId && !!workflowId && !!fromId && !!toId,
+  })
+}
+
+export function useRestoreCrmWorkflowVersion(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      workflowId,
+      versionId,
+    }: {
+      workflowId: string
+      versionId: string
+    }) =>
+      apiFetch<CrmWorkflowVersionDTO>(
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/versions/${versionId}/restore`,
+        { method: 'POST' },
+        'Erro ao restaurar a versão',
+      ),
+    onSuccess: (_data, { workflowId }) => {
+      queryClient.invalidateQueries({
+        queryKey: workflowDraftKey(workspaceId, workflowId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: workflowVersionsKey(workspaceId, workflowId),
+      })
+    },
+  })
+}
+
+export function useRerunCrmWorkflowRun(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      workflowId,
+      runId,
+    }: {
+      workflowId: string
+      runId: string
+    }) =>
+      apiFetch<CrmWorkflowRunDTO>(
+        `/api/workspaces/${workspaceId}/crm/workflows/${workflowId}/runs/${runId}/rerun`,
+        { method: 'POST' },
+        'Erro ao reexecutar',
+      ),
+    onSuccess: (_data, { workflowId, runId }) => {
+      queryClient.invalidateQueries({
+        queryKey: workflowRunsKey(workspaceId, workflowId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['crm-workflow-run', workspaceId, workflowId, runId],
+      })
+      queryClient.invalidateQueries({ queryKey: workflowsKey(workspaceId) })
+    },
   })
 }

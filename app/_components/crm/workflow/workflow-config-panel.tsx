@@ -40,6 +40,10 @@ import {
   workflowNodeLabel,
 } from './workflow-labels'
 import {
+  isActionFieldNode,
+  WorkflowActionFields,
+} from './workflow-action-fields'
+import {
   isNewsletterTriggerData,
   WorkflowNewsletterTriggerFields,
 } from './workflow-newsletter-trigger-fields'
@@ -554,6 +558,24 @@ function renderBody(
           />
         </>
       )
+    case 'add-to-list':
+    case 'remove-from-list':
+    case 'change-score':
+    case 'change-classification':
+    case 'change-stage':
+    case 'start-ai-attendance':
+    case 'handoff-to-human':
+    case 'create-opportunity':
+    case 'create-task':
+    case 'notify':
+    case 'end-automation':
+      return isActionFieldNode(data) ? (
+        <WorkflowActionFields
+          data={data}
+          onChange={onChange}
+          workspaceId={workspaceId}
+        />
+      ) : null
     case 'create-ticket':
       return (
         <>

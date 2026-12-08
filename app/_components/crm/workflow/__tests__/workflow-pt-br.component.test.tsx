@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import {
@@ -31,6 +31,8 @@ const hooks = vi.hoisted(() => ({
   runs: [] as CrmWorkflowRunDTO[],
   detail: undefined as CrmWorkflowRunDTO | undefined,
   resume: vi.fn(),
+  rerun: vi.fn(),
+  lastFilters: undefined as unknown,
 }))
 
 vi.mock('next/navigation', () => ({
@@ -38,10 +40,13 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/src/hooks/use-crm-workflow', () => ({
-  useCrmWorkflowRuns: () => ({
-    data: hooks.runs,
-    isLoading: false,
-    refetch: vi.fn(),
+  useCrmWorkflowRuns: (_ws: string, _id: string | null, filters: unknown) => {
+    hooks.lastFilters = filters
+    return { data: hooks.runs, isLoading: false, refetch: vi.fn() }
+  },
+  useRerunCrmWorkflowRun: () => ({
+    mutateAsync: hooks.rerun,
+    isPending: false,
   }),
   useCrmWorkflowRun: () => ({ data: hooks.detail }),
   useResumeCrmWorkflowRun: () => ({
@@ -77,7 +82,7 @@ describe('workflow labels', () => {
   it('should fall back to the raw value for unknown types', () => {
     expect(workflowNodeLabel('legacy-node')).toBe('legacy-node')
     expect(workflowTriggerLabel('legacy-trigger')).toBe('legacy-trigger')
-    expect(workflowNodeLabel('delay')).toBe('Atraso')
+    expect(workflowNodeLabel('delay')).toBe('Aguardar período')
     expect(workflowTriggerLabel('webhook')).toBe(
       'Chamada de outro sistema (webhook)',
     )
@@ -150,8 +155,16 @@ function run(overrides: Partial<CrmWorkflowRunDTO> = {}): CrmWorkflowRunDTO {
     id: 'run-1',
     workflowId: 'wf-1',
     versionId: 'v-1',
+    version: 2,
     status: 'COMPLETED',
     triggerType: 'launch-manually',
+    triggerEvent: null,
+    entityType: null,
+    entityId: null,
+    entityLabel: null,
+    held: false,
+    rerunCount: 0,
+    outcome: null,
     triggerPayload: {},
     waitingStepId: null,
     startedById: null,
@@ -169,6 +182,7 @@ function run(overrides: Partial<CrmWorkflowRunDTO> = {}): CrmWorkflowRunDTO {
         input: null,
         output: null,
         error: null,
+        attempts: 1,
         startedAt: null,
         finishedAt: null,
       },
@@ -179,8 +193,9 @@ function run(overrides: Partial<CrmWorkflowRunDTO> = {}): CrmWorkflowRunDTO {
         nodeType: 'send-email',
         status: 'SKIPPED',
         input: null,
-        output: null,
+        output: { skipped: true, reason: 'blocked' },
         error: null,
+        attempts: 1,
         startedAt: null,
         finishedAt: null,
       },
@@ -192,6 +207,7 @@ function run(overrides: Partial<CrmWorkflowRunDTO> = {}): CrmWorkflowRunDTO {
 describe('<WorkflowRunsDrawer />', () => {
   it('should show statuses, trigger and step names in pt-BR', () => {
     hooks.runs = [run(), run({ id: 'run-2', status: 'FAILED', steps: [] })]
+    hooks.detail = run()
     render(
       <WorkflowRunsDrawer
         workspaceId='ws'
@@ -201,13 +217,17 @@ describe('<WorkflowRunsDrawer />', () => {
       />,
     )
 
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver etapas' })[0])
+
     expect(screen.getByText('Histórico de execuções')).toBeTruthy()
     expect(screen.getAllByText('Concluída').length).toBeGreaterThan(1)
     expect(screen.getByText('Falhou')).toBeTruthy()
     expect(screen.getAllByText('Disparo manual')).toHaveLength(2)
-    expect(screen.getByText('Atraso · d1')).toBeTruthy()
-    expect(screen.getByText('Enviar e-mail · m1')).toBeTruthy()
+    expect(screen.getByText('Aguardar período')).toBeTruthy()
+    expect(screen.getByText('Enviar e-mail')).toBeTruthy()
     expect(screen.getByText('Ignorada')).toBeTruthy()
+    expect(screen.getByText('Contato na lista de bloqueio')).toBeTruthy()
+    hooks.detail = undefined
     const dialog = screen.getByRole('dialog')
     expect(
       within(dialog)
@@ -244,6 +264,45 @@ describe('<WorkflowRunsDrawer />', () => {
       screen.getByText(/Aguardando o atraso. Continua sozinha em/),
     ).toBeTruthy()
     hooks.detail = undefined
+  })
+
+  it('should rerun a failed run and filter by status', async () => {
+    hooks.rerun.mockResolvedValue(undefined)
+    hooks.runs = [run({ id: 'run-9', status: 'FAILED', steps: [] })]
+    render(
+      <WorkflowRunsDrawer
+        workspaceId='ws'
+        workflowId='wf-1'
+        open
+        onOpenChange={noop}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reexecutar' }))
+    await waitFor(() =>
+      expect(hooks.rerun).toHaveBeenCalledWith({
+        workflowId: 'wf-1',
+        runId: 'run-9',
+      }),
+    )
+
+    fireEvent.change(screen.getByLabelText('Filtrar por situação'), {
+      target: { value: 'FAILED' },
+    })
+    expect(hooks.lastFilters).toMatchObject({ status: 'FAILED' })
+  })
+
+  it('should not offer a rerun for a run that did not fail', () => {
+    hooks.runs = [run({ status: 'COMPLETED', steps: [] })]
+    render(
+      <WorkflowRunsDrawer
+        workspaceId='ws'
+        workflowId='wf-1'
+        open
+        onOpenChange={noop}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Reexecutar' })).toBeNull()
   })
 
   it('should point to the pt-BR test button when there are no runs', () => {
@@ -287,7 +346,7 @@ function optionLabels() {
 describe('<WorkflowConfigPanel /> in pt-BR', () => {
   it('should translate delay units and the node title', () => {
     renderPanel({ type: 'delay', amount: 5, unit: 'minutes' })
-    expect(screen.getByText('Atraso')).toBeTruthy()
+    expect(screen.getByText('Aguardar período')).toBeTruthy()
     expect(optionLabels()).toEqual(['Segundos', 'Minutos', 'Horas', 'Dias'])
     expect(screen.getByRole('button', { name: /Excluir etapa/ })).toBeTruthy()
   })

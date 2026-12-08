@@ -13,16 +13,20 @@ import { cn } from '@/lib/utils'
 import {
   useCrmWorkflowRun,
   useCrmWorkflowRuns,
+  useRerunCrmWorkflowRun,
   useResumeCrmWorkflowRun,
 } from '@/src/hooks/use-crm-workflow'
-import type {
-  CrmWorkflowRunDTO,
-  CrmWorkflowRunStatus,
+import {
+  CRM_WORKFLOW_RUN_STATUSES,
+  type CrmWorkflowRunDTO,
+  type CrmWorkflowRunStatus,
+  type CrmWorkflowRunStepStatus,
 } from '@/src/schemas/crm-workflow.schema'
 import {
   WORKFLOW_RUN_STATUS_LABELS,
   WORKFLOW_STEP_STATUS_LABELS,
   workflowNodeLabel,
+  workflowSkipReason,
   workflowTriggerLabel,
 } from './workflow-labels'
 
@@ -33,7 +37,18 @@ const STATUS_COLOR: Record<CrmWorkflowRunStatus, string> = {
   COMPLETED: 'bg-emerald-500/10 text-emerald-600',
   FAILED: 'bg-rose-500/10 text-rose-600',
   CANCELED: 'bg-zinc-500/10 text-zinc-600',
+  SKIPPED: 'bg-muted text-muted-foreground',
 }
+
+const STEP_COLOR: Record<CrmWorkflowRunStepStatus, string> = {
+  PENDING: 'bg-muted text-muted-foreground',
+  RUNNING: 'bg-amber-500/10 text-amber-600',
+  COMPLETED: 'bg-emerald-500/10 text-emerald-600',
+  FAILED: 'bg-rose-500/10 text-rose-600',
+  SKIPPED: 'bg-muted text-muted-foreground',
+}
+
+const ALL = ''
 
 export function WorkflowRunsDrawer({
   workspaceId,
@@ -46,11 +61,20 @@ export function WorkflowRunsDrawer({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const [status, setStatus] = useState<CrmWorkflowRunStatus | typeof ALL>(ALL)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [entityId, setEntityId] = useState('')
   const {
     data: runs,
     isLoading,
     refetch,
-  } = useCrmWorkflowRuns(workspaceId, open ? workflowId : null)
+  } = useCrmWorkflowRuns(workspaceId, open ? workflowId : null, {
+    status: status || undefined,
+    from: from ? new Date(`${from}T00:00:00`).toISOString() : undefined,
+    to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
+    entityId: entityId.trim() || undefined,
+  })
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -70,6 +94,44 @@ export function WorkflowRunsDrawer({
             }
           />
         </div>
+        <div className='grid grid-cols-2 gap-2 border-b p-3'>
+          <select
+            aria-label='Filtrar por situação'
+            className='h-8 rounded-md border border-input bg-background px-2 text-xs'
+            value={status}
+            onChange={(e) =>
+              setStatus(e.target.value as CrmWorkflowRunStatus | typeof ALL)
+            }
+          >
+            <option value={ALL}>Todas as situações</option>
+            {CRM_WORKFLOW_RUN_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {WORKFLOW_RUN_STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+          <Input
+            aria-label='Filtrar por registro'
+            className='h-8 text-xs'
+            placeholder='Id do registro'
+            value={entityId}
+            onChange={(e) => setEntityId(e.target.value)}
+          />
+          <Input
+            aria-label='A partir de'
+            type='date'
+            className='h-8 text-xs'
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+          <Input
+            aria-label='Até'
+            type='date'
+            className='h-8 text-xs'
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </div>
         <div className='flex-1 space-y-2 p-3'>
           {isLoading && (
             <>
@@ -79,75 +141,185 @@ export function WorkflowRunsDrawer({
           )}
           {!isLoading && (!runs || runs.length === 0) && (
             <p className='py-8 text-center text-muted-foreground text-sm'>
-              Nenhuma execução ainda. Use "Testar" para disparar uma.
+              Nenhuma execução encontrada. Use "Testar" para disparar uma.
             </p>
           )}
           {!isLoading &&
             runs?.map((run) => (
-              <div
+              <RunCard
                 key={run.id}
-                className='rounded-lg border bg-card p-3 text-card-foreground'
-              >
-                <div className='flex items-center gap-2'>
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 font-semibold text-xs',
-                      STATUS_COLOR[run.status],
-                    )}
-                  >
-                    {WORKFLOW_RUN_STATUS_LABELS[run.status]}
-                  </span>
-                  <span className='text-muted-foreground text-xs'>
-                    {workflowTriggerLabel(run.triggerType)}
-                  </span>
-                  <span className='ml-auto text-muted-foreground text-xs'>
-                    {new Date(run.createdAt).toLocaleString('pt-BR')}
-                  </span>
-                </div>
-                {run.error && (
-                  <p className='mt-2 rounded bg-rose-500/10 p-2 text-rose-600 text-xs'>
-                    {run.error}
-                  </p>
-                )}
-                {run.steps && run.steps.length > 0 && (
-                  <ul className='mt-2 space-y-1 text-xs'>
-                    {run.steps.map((step) => (
-                      <li
-                        key={step.id}
-                        className='flex items-center gap-2 text-muted-foreground'
-                      >
-                        <span
-                          className={cn(
-                            'rounded px-1.5 py-px text-[10px]',
-                            step.status === 'COMPLETED'
-                              ? 'bg-emerald-500/10 text-emerald-600'
-                              : step.status === 'FAILED'
-                                ? 'bg-rose-500/10 text-rose-600'
-                                : 'bg-muted text-muted-foreground',
-                          )}
-                        >
-                          {WORKFLOW_STEP_STATUS_LABELS[step.status]}
-                        </span>
-                        <span className='truncate'>
-                          {workflowNodeLabel(step.nodeType)} · {step.nodeId}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {run.status === 'WAITING' && (
-                  <WaitingRun
-                    workspaceId={workspaceId}
-                    workflowId={workflowId}
-                    run={run}
-                    onResolved={refetch}
-                  />
-                )}
-              </div>
+                workspaceId={workspaceId}
+                workflowId={workflowId}
+                run={run}
+                onChanged={refetch}
+              />
             ))}
         </div>
       </SheetContent>
     </Sheet>
+  )
+}
+
+function RunCard({
+  workspaceId,
+  workflowId,
+  run,
+  onChanged,
+}: {
+  workspaceId: string
+  workflowId: string
+  run: CrmWorkflowRunDTO
+  onChanged: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const rerun = useRerunCrmWorkflowRun(workspaceId)
+
+  const onRerun = async () => {
+    try {
+      await rerun.mutateAsync({ workflowId, runId: run.id })
+      notify.success('Execução retomada a partir da etapa que falhou')
+      onChanged()
+    } catch (err) {
+      notify.error(err, 'Não foi possível reexecutar.')
+    }
+  }
+
+  return (
+    <div className='rounded-lg border bg-card p-3 text-card-foreground'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <span
+          className={cn(
+            'rounded-full px-2 py-0.5 font-semibold text-xs',
+            STATUS_COLOR[run.status],
+          )}
+        >
+          {WORKFLOW_RUN_STATUS_LABELS[run.status]}
+        </span>
+        <span className='text-muted-foreground text-xs'>
+          {workflowTriggerLabel(run.triggerType)}
+        </span>
+        {run.version !== null && (
+          <span className='text-muted-foreground text-xs'>
+            versão {run.version}
+          </span>
+        )}
+        <span className='ml-auto text-muted-foreground text-xs'>
+          {new Date(run.createdAt).toLocaleString('pt-BR')}
+        </span>
+      </div>
+      {(run.entityLabel || run.entityId) && (
+        <p className='mt-1 truncate text-xs'>
+          {run.entityLabel ?? run.entityId}
+        </p>
+      )}
+      {run.outcome && (
+        <p className='mt-1 text-muted-foreground text-xs'>
+          Resultado: {run.outcome}
+        </p>
+      )}
+      {run.error && (
+        <p className='mt-2 rounded bg-rose-500/10 p-2 text-rose-600 text-xs'>
+          {run.error}
+        </p>
+      )}
+      <div className='mt-2 flex gap-2'>
+        <Button
+          size='sm'
+          variant='ghost'
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? 'Ocultar etapas' : 'Ver etapas'}
+        </Button>
+        {run.status === 'FAILED' && (
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={onRerun}
+            disabled={rerun.isPending}
+          >
+            Reexecutar
+          </Button>
+        )}
+      </div>
+      {expanded && (
+        <RunTimeline
+          workspaceId={workspaceId}
+          workflowId={workflowId}
+          runId={run.id}
+        />
+      )}
+      {run.status === 'WAITING' && (
+        <WaitingRun
+          workspaceId={workspaceId}
+          workflowId={workflowId}
+          run={run}
+          onResolved={onChanged}
+        />
+      )}
+    </div>
+  )
+}
+
+/** The steps of one run, in order, with what each one did or why it did not. */
+export function RunTimeline({
+  workspaceId,
+  workflowId,
+  runId,
+}: {
+  workspaceId: string
+  workflowId: string
+  runId: string
+}) {
+  const { data, isLoading } = useCrmWorkflowRun(workspaceId, workflowId, runId)
+  if (isLoading) return <Skeleton className='mt-2 h-10 w-full' />
+  const steps = data?.steps ?? []
+  if (steps.length === 0) {
+    return (
+      <p className='mt-2 text-muted-foreground text-xs'>
+        Nenhuma etapa registrada.
+      </p>
+    )
+  }
+  return (
+    <ol className='mt-2 space-y-1.5 border-l pl-3 text-xs'>
+      {steps.map((step) => {
+        const output = (step.output ?? {}) as {
+          skipped?: boolean
+          reason?: string
+        }
+        return (
+          <li key={step.id} className='space-y-0.5'>
+            <div className='flex items-center gap-2'>
+              <span
+                className={cn(
+                  'rounded px-1.5 py-px text-[10px]',
+                  STEP_COLOR[step.status],
+                )}
+              >
+                {WORKFLOW_STEP_STATUS_LABELS[step.status]}
+              </span>
+              <span className='truncate'>{workflowNodeLabel(step.nodeType)}</span>
+              {step.attempts > 1 && (
+                <span className='text-muted-foreground'>
+                  {step.attempts} tentativas
+                </span>
+              )}
+              {step.finishedAt && (
+                <span className='ml-auto text-muted-foreground'>
+                  {new Date(step.finishedAt).toLocaleTimeString('pt-BR')}
+                </span>
+              )}
+            </div>
+            {output.skipped && (
+              <p className='text-muted-foreground'>
+                {workflowSkipReason(output.reason)}
+              </p>
+            )}
+            {step.error && <p className='text-rose-600'>{step.error}</p>}
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -181,7 +353,7 @@ function WaitingRun({
   )
 }
 
-/** A run paused on an "Atraso" step continues by itself at `resumeAt`. */
+/** A run paused on a "Aguardar período" step continues by itself at `resumeAt`. */
 export function DelayNotice({ run }: { run: CrmWorkflowRunDTO }) {
   const step = run.steps?.find((s) => s.id === run.waitingStepId)
   const resumeAt = (step?.output as { resumeAt?: string } | null)?.resumeAt
