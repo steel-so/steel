@@ -31,7 +31,7 @@ describe('CrmCampaignReportRepository', () => {
       const { workspace, user } = await seedBase()
       const startAt = new Date('2026-05-01T00:00:00.000Z')
       const sent = await seedCrmCampaign(workspace.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt,
         investmentAmount: 150,
       })
@@ -41,17 +41,17 @@ describe('CrmCampaignReportRepository', () => {
       })
       await seedCrmCampaign(workspace.id, user.id, { status: 'DRAFT' })
       await seedCrmCampaign(workspace.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt,
         deletedAt: new Date(),
       })
       await seedCrmCampaign(workspace.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt: new Date('2020-01-01T00:00:00.000Z'),
       })
       const other = await seedWorkspace()
       await seedCrmCampaign(other.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt,
       })
 
@@ -77,14 +77,14 @@ describe('CrmCampaignReportRepository', () => {
         },
       })
       const email = await seedCrmCampaign(workspace.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt,
         emailEnabled: true,
         whatsappEnabled: false,
         productId: product.id,
       })
       const whats = await seedCrmCampaign(workspace.id, user.id, {
-        status: 'SENT',
+        status: 'COMPLETED',
         startAt,
         emailEnabled: false,
         whatsappEnabled: true,
