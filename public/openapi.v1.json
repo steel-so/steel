@@ -1738,7 +1738,7 @@
         "tags": ["CRM"],
         "summary": "Criar lead",
         "operationId": "createLead",
-        "description": "Mesma entrada de leads do app: exige ao menos um e-mail ou telefone, calcula a pontuação, aplica o roteamento de dono e dispara os workflows de \"lead criado\". Um lead em aberto com o mesmo e-mail ou telefone responde `409 CRM_LEAD_DUPLICATE`. Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Mesma entrada de leads do app: exige ao menos um e-mail ou telefone, calcula a pontuação, aplica o roteamento de dono e dispara os workflows de \"lead criado\". Um lead com o mesmo e-mail ou telefone responde `409 CRM_LEAD_DUPLICATE`. Escopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1779,14 +1779,39 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "state": {
+                    "type": "string",
+                    "maxLength": 2
+                  },
+                  "segment": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "website": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
                   "linkedin": {
                     "type": "string",
                     "maxLength": 300
                   },
                   "source": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 100
+                    "enum": [
+                      "Apollo",
+                      "Importação de arquivo",
+                      "Cadastro manual",
+                      "Landing Pages",
+                      "Formulário do site",
+                      "WhatsApp",
+                      "Instagram",
+                      "Facebook",
+                      "LinkedIn",
+                      "TikTok",
+                      "Google Ads",
+                      "Meta Ads",
+                      "Indicação"
+                    ]
                   },
                   "channel": {
                     "type": "string",
@@ -1813,7 +1838,7 @@
                     "required": ["cnpj"]
                   }
                 },
-                "required": ["name", "source"]
+                "required": ["name"]
               }
             }
           }
@@ -1869,7 +1894,7 @@
         "tags": ["CRM"],
         "summary": "Importar leads (CSV)",
         "operationId": "importLeads",
-        "description": "Importa até 5.000 leads de um CSV enviado como corpo (`Content-Type: text/csv`, até 5 MB). Separador `,` ou `;`, primeira linha com o cabeçalho.\n\nColunas (maiúsculas e acentos não importam): `name`/`nome` (obrigatória), `email`, `phone`/`telefone`/`celular`, `company`/`empresa`, `job_title`/`cargo`, `city`/`cidade`, `linkedin`, `source`/`origem`, `channel`/`canal`. Vários e-mails ou telefones na mesma célula vão separados por `;`.\n\nCada linha passa pela mesma entrada do `POST /crm/leads`, em ordem. Linha igual a um lead em aberto conta em `skipped`; linha recusada vai para `errors` com o número da linha, e as outras seguem.\n\nEscopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Importa até 5.000 leads de um CSV enviado como corpo (`Content-Type: text/csv`, até 5 MB). Separador `,` ou `;`, primeira linha com o cabeçalho.\n\nColunas (maiúsculas e acentos não importam): `name`/`nome` (obrigatória), `email`, `phone`/`telefone`/`celular`, `company`/`empresa`, `job_title`/`cargo`, `city`/`cidade`, `linkedin`, `source`/`origem`, `channel`/`canal`. Vários e-mails ou telefones na mesma célula vão separados por `;`.\n\nCada linha passa pela mesma entrada do `POST /crm/leads`, em ordem. Linha igual a um lead existente conta em `skipped`; linha recusada vai para `errors` com o número da linha, e as outras seguem.\n\nEscopo **`api:write`**. Roda com as permissões do dono do token. Auditado com `source: api`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por token e por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "name": "source",
@@ -9169,7 +9194,7 @@
                 "value": {
                   "success": false,
                   "statusCode": 409,
-                  "message": "Já existe um lead em aberto com este e-mail ou telefone",
+                  "message": "Já existe um lead com este e-mail ou telefone",
                   "error": {
                     "code": "CRM_LEAD_DUPLICATE"
                   }
@@ -10870,6 +10895,18 @@
             ],
             "description": "Responsável."
           },
+          "ownerStrategy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["PORTFOLIO", "PRODUCT", "ROUND_ROBIN"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Regra de atribuição automática que escolheu o responsável na criação (carteira, produto ou rodízio); `null` quando foi manual."
+          },
           "source": {
             "anyOf": [
               {
@@ -10946,6 +10983,7 @@
           "companyId",
           "pointOfContactId",
           "ownerId",
+          "ownerStrategy",
           "source",
           "workspaceId",
           "createdById",
