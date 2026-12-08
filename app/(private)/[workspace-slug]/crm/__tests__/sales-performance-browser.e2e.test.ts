@@ -133,7 +133,9 @@ describe('Sales performance report (browser)', () => {
         expect(await team.getByText('Time Sul').isVisible()).toBe(true)
 
         await page.getByRole('tab', { name: 'Individual' }).click()
-        await page.getByLabel('Vendedor').selectOption({ label: 'Ana' })
+        await page.getByLabel('Filtrar por Usuário').click()
+        await page.locator('label', { hasText: 'Ana' }).click()
+        await page.keyboard.press('Escape')
         await page
           .getByRole('table', { name: 'Desempenho individual' })
           .locator('tbody tr')
