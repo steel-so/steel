@@ -105,16 +105,19 @@ describe('/api/workspaces/[id]/crm/newsletters', () => {
 
     const added = await postJson(
       subs,
-      { email: 'Ana@Example.com', name: 'Ana' },
+      { email: 'Ana@StratusTelecom.com.br', name: 'Ana' },
       user.cookie,
     )
     expect(added.status).toBe(201)
     const ana = (await added.json()).data
-    expect(ana).toMatchObject({ email: 'ana@example.com', status: 'ACTIVE' })
+    expect(ana).toMatchObject({
+      email: 'ana@stratustelecom.com.br',
+      status: 'ACTIVE',
+    })
 
     const again = await postJson(
       subs,
-      { email: 'ana@example.com' },
+      { email: 'ana@stratustelecom.com.br' },
       user.cookie,
     )
     expect(again.status).toBe(409)
@@ -144,8 +147,8 @@ describe('/api/workspaces/[id]/crm/newsletters', () => {
       `${subs}/import`,
       {
         rows: [
-          { email: 'c@example.com', name: 'Carla' },
-          { email: 'ana@example.com' },
+          { email: 'c@stratustelecom.com.br', name: 'Carla' },
+          { email: 'ana@stratustelecom.com.br' },
           { email: 'not-an-email' },
         ],
         consentConfirmed: true,
@@ -172,7 +175,7 @@ describe('/api/workspaces/[id]/crm/newsletters', () => {
     })
     expect(exported.status).toBe(200)
     expect(exported.headers.get('content-type')).toContain('text/csv')
-    expect(await exported.text()).toContain('ana@example.com')
+    expect(await exported.text()).toContain('ana@stratustelecom.com.br')
 
     const removed = await deleteJson(`${subs}/${ana.id}`, user.cookie)
     expect(removed.status).toBe(200)

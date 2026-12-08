@@ -4,7 +4,7 @@ import { Cancel01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { QuickAction, type RecordQuickAction } from './crm-record-detail'
@@ -97,13 +97,9 @@ export function CrmRecordSheet({
             </Button>
             <SheetTitle className='font-heading text-base'>{title}</SheetTitle>
           </div>
-          <Button
-            size='sm'
-            nativeButton={false}
-            render={<Link href={fullHref} />}
-          >
+          <Link href={fullHref} className={buttonVariants({ size: 'sm' })}>
             Ver detalhes
-          </Button>
+          </Link>
         </div>
 
         <div className='flex items-center gap-3 px-5 pt-4'>

@@ -29,7 +29,7 @@ async function setup() {
     await (await postJson(base, { name: 'Pontuar' }, user.cookie)).json()
   ).data
   await patchJson(
-    `${base}/${created.id}`,
+    `${base}/${created.id}/draft`,
     { definition: definition() },
     user.cookie,
   )
@@ -88,7 +88,7 @@ describe('workflow lifecycle routes', () => {
     const { user, base, id } = await setup()
     await postJson(`${base}/${id}/activate`, {}, user.cookie)
     await patchJson(
-      `${base}/${id}`,
+      `${base}/${id}/draft`,
       { definition: definition(50) },
       user.cookie,
     )
