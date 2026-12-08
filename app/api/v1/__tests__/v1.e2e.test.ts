@@ -237,7 +237,7 @@ describe('/api/v1 with a personal token', () => {
     if (!token) return ctx.skip()
 
     const res = await fetch(
-      `${BASE_URL}/api/v1/crm/leads/import?source=Feira`,
+      `${BASE_URL}/api/v1/crm/leads/import?source=Indica%C3%A7%C3%A3o`,
       {
         method: 'POST',
         headers: {
