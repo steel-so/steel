@@ -105,7 +105,7 @@ describe('Lead opportunities (browser)', () => {
         await dialog.getByRole('button', { name: 'Criar oportunidade' }).click()
         await dialog.waitFor({ state: 'hidden' })
 
-        await page.getByRole('button', { name: /^Oportunidades/ }).click()
+        await page.getByRole('button', { name: /^Oportunidades \d+$/ }).click()
         await page
           .getByText('Internet para a matriz')
           .first()
@@ -191,7 +191,7 @@ describe('Lead opportunities (browser)', () => {
       user.cookie,
       `/${workspace.slug}/crm/leads/${lead.id}`,
       async (page) => {
-        await page.getByRole('button', { name: /^Oportunidades/ }).click()
+        await page.getByRole('button', { name: /^Oportunidades \d+$/ }).click()
         await page
           .getByText('Falta de orçamento', { exact: false })
           .first()
