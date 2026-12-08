@@ -1,6 +1,7 @@
 import { ChartHistogramIcon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
+import { CrmReportHub } from '@/app/_components/crm/reports/crm-report-hub'
 import { CrmReportsTable } from '@/app/_components/crm/crm-reports-table'
 import {
   HeaderBreadcrumbCrumb,
@@ -45,7 +46,11 @@ export default async function CrmReportsPage({
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>
-      <div className='min-h-0 flex-1 p-6'>
+      <div className='flex min-h-0 flex-1 flex-col gap-6 p-6'>
+        <CrmReportHub
+          workspaceId={membership.value.workspaceId}
+          slug={slug}
+        />
         <CrmReportsTable
           workspaceId={membership.value.workspaceId}
           slug={slug}
