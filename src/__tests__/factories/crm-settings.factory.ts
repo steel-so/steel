@@ -6,6 +6,7 @@ import {
 } from '@/src/lib/crm-notification-catalog'
 import { prisma } from '@/src/lib/prisma'
 import { CRM_SETTINGS_DEFAULTS } from '@/src/schemas/crm-settings.schema'
+import type { ResolvedCrmSettings } from '@/src/services/crm-settings.service'
 import type { CrmSettingsDTO } from '@/types/crm-settings'
 
 export function createFakeCrmSettings(
@@ -32,6 +33,17 @@ export function createFakeCrmSettings(
     updatedById: null,
     createdAt: now,
     updatedAt: now,
+    ...overrides,
+  }
+}
+
+export function createFakeResolvedCrmSettings(
+  overrides?: Partial<ResolvedCrmSettings>,
+): ResolvedCrmSettings {
+  return {
+    ...CRM_SETTINGS_DEFAULTS,
+    funnelAutomationDisabledEvents: [],
+    goalAlertThresholds: [50, 80, 100],
     ...overrides,
   }
 }

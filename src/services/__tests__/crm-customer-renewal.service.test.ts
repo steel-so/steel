@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
+import { createFakeResolvedCrmSettings } from '@/src/__tests__/factories/crm-settings.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, notFound } from '@/src/errors'
@@ -97,14 +98,7 @@ function asRole(role: 'OWNER' | 'MEMBER' | 'VIEWER') {
   )
 }
 
-const defaultSettings = {
-  leadReopenStage: 'RECEIVED' as const,
-  proposalValidityDays: 15,
-  notifyProposalExpiry: true,
-  customerInactiveAfterDays: 90,
-  renewalLeadDays: 60,
-  renewalAutoCreateOpportunity: true,
-}
+const defaultSettings = createFakeResolvedCrmSettings()
 
 beforeEach(() => {
   vi.resetAllMocks()
