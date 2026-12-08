@@ -1,6 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { CRM_SETTINGS_SECTIONS } from '@/app/_components/settings/crm-settings-sections'
+import {
+  CRM_SETTINGS_SECTIONS,
+  LEGACY_CRM_SETTINGS_SECTION_IDS,
+} from '@/app/_components/settings/crm-settings-sections'
 import { SettingsPageFrame } from '@/app/_components/settings/settings-page-frame'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
@@ -16,6 +19,8 @@ export default async function CrmSettingsSectionPage({
   params: Promise<{ 'workspace-slug': string; section: string }>
 }) {
   const { 'workspace-slug': slug, section: sectionId } = await params
+  const renamed = LEGACY_CRM_SETTINGS_SECTION_IDS[sectionId]
+  if (renamed) redirect(`/${slug}/crm/settings/${renamed}`)
   const section = CRM_SETTINGS_SECTIONS.find((s) => s.id === sectionId)
   if (!section) notFound()
 

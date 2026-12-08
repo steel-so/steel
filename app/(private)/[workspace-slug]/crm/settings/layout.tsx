@@ -1,7 +1,4 @@
-import {
-  ArrowLeft01Icon,
-  Share08Icon,
-} from '@hugeicons-pro/core-stroke-rounded'
+import { ArrowLeft01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import {
@@ -49,11 +46,6 @@ export default async function CrmSettingsLayout({
             )}
           </NavGroup>
         ))}
-        <NavGroup label='Integrações'>
-          <NavItem href={`/${slug}/settings/social`} icon={Share08Icon}>
-            Redes sociais
-          </NavItem>
-        </NavGroup>
       </ContextSidebar>
       <div className='h-full min-h-0 w-full min-w-0 flex-1 self-stretch overflow-y-auto'>
         {children}

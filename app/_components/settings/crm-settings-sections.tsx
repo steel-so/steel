@@ -54,6 +54,13 @@ function Titled({ title, children }: { title: string; children: ReactNode }) {
  * global to the workspace (Ajustes › Membros) and external connections such
  * as social networks live in Ajustes › Integrações, so neither shows here.
  */
+export const LEGACY_CRM_SETTINGS_SECTION_IDS: Record<string, string> = {
+  deals: 'opportunities',
+  'opportunity-owner': 'opportunities',
+  retention: 'customers',
+  'customer-winback': 'customers',
+}
+
 export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
   {
     id: 'pipelines',
@@ -70,64 +77,59 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
   {
     id: 'lead-rules',
     label: 'Regras de leads',
-    group: 'Funil de vendas',
+    group: 'Leads e clientes',
     icon: FilterIcon,
     description: 'Pontuação e roteamento de leads.',
     render: (id) => <CrmLeadRulesSection workspaceId={id} />,
   },
   {
     id: 'funnel',
-    label: 'Funil',
+    label: 'Regras de etapas',
     group: 'Funil de vendas',
     icon: ChartHistogramIcon,
-    description: 'Regras de passagem entre etapas do funil.',
+    description: 'Regras de passagem entre etapas do funil e das propostas.',
     render: (id) => <CrmPipelineSettingsSection workspaceId={id} />,
   },
   {
     id: 'goals',
-    label: 'Metas',
+    label: 'Avisos de metas',
     group: 'Funil de vendas',
     icon: TargetDollarIcon,
     description: 'Avisos de progresso, conclusão e risco das metas.',
     render: (id) => <CrmGoalsSettingsSection workspaceId={id} />,
   },
   {
-    id: 'deals',
-    label: 'Negócios e propostas',
+    id: 'opportunities',
+    label: 'Oportunidades',
     group: 'Funil de vendas',
     icon: TargetDollarIcon,
-    description: 'Validade de propostas e regras de negócios.',
-    render: (id) => <CrmDealsSettingsSection workspaceId={id} />,
+    description:
+      'Validade de propostas, regras de negócios e responsável automático.',
+    render: (id) => (
+      <div className='flex flex-col gap-6'>
+        <CrmDealsSettingsSection workspaceId={id} />
+        <CrmOpportunityOwnerSection workspaceId={id} />
+      </div>
+    ),
   },
   {
-    id: 'opportunity-owner',
-    label: 'Responsável das oportunidades',
-    group: 'Funil de vendas',
-    icon: UserMultipleIcon,
-    description: 'Atribuição automática por carteira, produto ou rodízio.',
-    render: (id) => <CrmOpportunityOwnerSection workspaceId={id} />,
-  },
-  {
-    id: 'retention',
-    label: 'Retenção',
-    group: 'Funil de vendas',
-    icon: UserMultipleIcon,
-    description: 'Tarefa automática quando um cliente dá nota baixa ou esfria.',
-    render: (id) => <CrmRetentionSettingsSection workspaceId={id} />,
-  },
-  {
-    id: 'customer-winback',
-    label: 'Recuperação de clientes',
-    group: 'Funil de vendas',
+    id: 'customers',
+    label: 'Clientes',
+    group: 'Leads e clientes',
     icon: UserMultipleIcon,
     description:
-      'Inscreve na campanha de recuperação o cliente que ficar inativo.',
-    render: (id) => <CrmCustomerWinbackSection workspaceId={id} />,
+      'Retenção de clientes insatisfeitos e recuperação dos que ficarem inativos.',
+    render: (id) => (
+      <div className='flex flex-col gap-6'>
+        <CrmRetentionSettingsSection workspaceId={id} />
+        <CrmCustomerWinbackSection workspaceId={id} />
+      </div>
+    ),
   },
   {
     id: 'custom-fields',
     label: 'Campos customizados',
-    group: 'Dados',
+    group: 'Leads e clientes',
     icon: Shapes01Icon,
     description: 'Campos extras de leads, pessoas, empresas e oportunidades.',
     render: (id) => (
@@ -139,7 +141,7 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
   {
     id: 'profiles',
     label: 'Perfis de acesso',
-    group: 'Dados',
+    group: 'Governança',
     icon: UserMultipleIcon,
     description: 'O que cada perfil enxerga e edita no CRM.',
     render: (id) => <CrmProfilesSection workspaceId={id} />,
