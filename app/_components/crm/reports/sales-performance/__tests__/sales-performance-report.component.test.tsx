@@ -2,7 +2,9 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { mockFetch, renderWithQuery } from '@/src/__tests__/component-utils'
 import type { CrmSalesPerformanceDTO } from '@/types/crm-report-sales'
+import { formatDuration, formatReportValue } from '../format'
 import { SalesPerformanceReport } from '../sales-performance-report'
+import { sortRows } from '../sortable-report-table'
 
 vi.mock('@/app/_components/crm/section/crm-bar-chart', () => ({
   CrmBarChart: ({ data }: { data: { label: string; value: number }[] }) => (
@@ -344,5 +346,32 @@ describe('<SalesPerformanceReport />', () => {
     )
 
     expect((await screen.findAllByText('Nenhum lead captado no período.')).length).toBeGreaterThan(0)
+  })
+})
+
+describe('report formatting', () => {
+  it('should show the two largest units of a duration', () => {
+    expect(formatDuration(0)).toBe('0 s')
+    expect(formatDuration(45)).toBe('45 s')
+    expect(formatDuration(90)).toBe('1 min 30 s')
+    expect(formatDuration(7200)).toBe('2 h')
+    expect(formatDuration(93784)).toBe('1 d 2 h')
+  })
+
+  it('should format each kind of value and say "Sem dados" for the empty ones', () => {
+    expect(formatReportValue(null, 'int')).toBe('Sem dados')
+    expect(formatReportValue(undefined, 'currency')).toBe('Sem dados')
+    expect(formatReportValue(Number.NaN, 'percent')).toBe('Sem dados')
+    expect(formatReportValue(1234, 'int')).toBe('1.234')
+    expect(formatReportValue(12.34, 'percent')).toBe('12,3%')
+    expect(formatReportValue(0, 'currency')).toMatch(/0,00/)
+    expect(formatReportValue('Ana', 'text')).toBe('Ana')
+  })
+
+  it('should sort with empty values last in both directions', () => {
+    const rows = [{ v: 2 }, { v: null }, { v: 5 }]
+
+    expect(sortRows(rows, { key: 'v', direction: 'asc' }).map((r) => r.v)).toEqual([2, 5, null])
+    expect(sortRows(rows, { key: 'v', direction: 'desc' }).map((r) => r.v)).toEqual([5, 2, null])
   })
 })
