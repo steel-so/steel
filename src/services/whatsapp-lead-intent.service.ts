@@ -4,14 +4,46 @@ import {
   detectCommercialSignals,
   type LeadSignalKind,
 } from '@/src/lib/crm-lead-signals'
+import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from './crm-lead-signal.service'
+import { notifyCrmCommercialInterest } from './crm-notification-helpers'
 
 type InboundMessage = Pick<
   WhatsAppMessage,
   'id' | 'workspaceId' | 'conversationId' | 'text' | 'createdAt'
 >
+
+/** Tells the lead owner (catalog notice) about the message that showed interest. */
+async function notifyCommercialInterest(
+  ref: { workspaceId: string; personId: string | null; phone: string },
+  message: InboundMessage,
+): Promise<void> {
+  try {
+    const leadId = await CrmLeadFunnelRepository.findLeadId(ref)
+    if (!leadId.ok || !leadId.value) return
+    const lead = await CrmLeadRepository.findById(leadId.value, ref.workspaceId)
+    if (!lead.ok) return
+    await notifyCrmCommercialInterest({
+      workspaceId: ref.workspaceId,
+      leadId: lead.value.id,
+      leadName: lead.value.name,
+      ownerId: lead.value.ownerId,
+      snippet: message.text ?? '',
+      channel: 'WHATSAPP',
+      messageId: message.id,
+    })
+  } catch (error) {
+    logger.warn('whatsapp.lead_intent_notify_failed', {
+      component: 'WhatsAppLeadIntentService',
+      messageId: message.id,
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
 
 /**
  * Feeds what a customer says on WhatsApp into the lead classification: every
@@ -61,6 +93,21 @@ export const WhatsAppLeadIntentService = {
           eventKey: `whatsapp:${message.id}`,
           source: aiSignals ? 'ai' : 'whatsapp',
         })
+      }
+
+      if (signals.some((kind) => kind !== 'commercial_refusal')) {
+        const ref = {
+          workspaceId: message.workspaceId,
+          personId: contact.value.crmPersonId,
+          phone: contact.value.waId,
+        }
+        void CrmLeadFunnelTrigger.fire(
+          ref,
+          'COMMERCIAL_INTEREST',
+          'whatsapp_intent',
+          message.id,
+        )
+        void notifyCommercialInterest(ref, message)
       }
     } catch (error) {
       logger.error('whatsapp.lead_intent_failed', {

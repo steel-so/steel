@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ok } from '@/src/lib/result'
+
+vi.mock('@/lib/axiom/logger')
+vi.mock('@/src/repositories/whatsapp-contact.repository')
+vi.mock('@/src/repositories/whatsapp-conversation.repository')
+vi.mock('@/src/repositories/crm-lead-funnel.repository')
+vi.mock('@/src/repositories/crm-lead.repository')
+vi.mock('../crm-lead-signal.service')
+vi.mock('../crm-lead-funnel-trigger')
+vi.mock('../crm-notification-helpers')
+
+import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
+import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
+import { CrmLeadSignalService } from '../crm-lead-signal.service'
+import { notifyCrmCommercialInterest } from '../crm-notification-helpers'
+import { WhatsAppLeadIntentService as Service } from '../whatsapp-lead-intent.service'
+
+const conversations = vi.mocked(WhatsAppConversationRepository)
+const contacts = vi.mocked(WhatsAppContactRepository)
+const funnelRepo = vi.mocked(CrmLeadFunnelRepository)
+const leads = vi.mocked(CrmLeadRepository)
+const trigger = vi.mocked(CrmLeadFunnelTrigger)
+const signals = vi.mocked(CrmLeadSignalService)
+const notify = vi.mocked(notifyCrmCommercialInterest)
+
+const message = {
+  id: 'm1',
+  workspaceId: 'ws1',
+  conversationId: 'c1',
+  text: 'Quanto custa o plano?',
+  createdAt: new Date('2026-12-08T12:00:00Z'),
+}
+
+async function flush() {
+  await new Promise((resolve) => setImmediate(resolve))
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  conversations.findByIdRaw.mockResolvedValue(
+    ok({ contactId: 'ct1' } as never),
+  )
+  contacts.findById.mockResolvedValue(
+    ok({ crmPersonId: 'p1', waId: '5511999990000' } as never),
+  )
+  signals.record.mockResolvedValue(ok(1))
+  funnelRepo.findLeadId.mockResolvedValue(ok('l1'))
+  leads.findById.mockResolvedValue(
+    ok({ id: 'l1', name: 'Jane', ownerId: 'u1' } as never),
+  )
+  notify.mockResolvedValue(1)
+})
+
+describe('WhatsAppLeadIntentService commercial interest hook', () => {
+  it('fires COMMERCIAL_INTEREST once per message, after recording every signal', async () => {
+    await Service.apply(message, ['price_requested', 'info_requested'])
+    await flush()
+
+    expect(trigger.fire).toHaveBeenCalledTimes(1)
+    expect(trigger.fire).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', personId: 'p1', phone: '5511999990000' },
+      'COMMERCIAL_INTEREST',
+      'whatsapp_intent',
+      'm1',
+    )
+    expect(signals.record).toHaveBeenCalledTimes(3)
+  })
+
+  it('notifies the lead owner with the message snippet', async () => {
+    await Service.apply(message, ['price_requested'])
+    await flush()
+
+    expect(notify).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      leadId: 'l1',
+      leadName: 'Jane',
+      ownerId: 'u1',
+      snippet: 'Quanto custa o plano?',
+      channel: 'WHATSAPP',
+      messageId: 'm1',
+    })
+  })
+
+  it('skips the hook when the only signal is a commercial refusal', async () => {
+    await Service.apply(message, ['commercial_refusal'])
+    await flush()
+
+    expect(trigger.fire).not.toHaveBeenCalled()
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('skips the hook when the message has no commercial signal', async () => {
+    await Service.apply({ ...message, text: 'bom dia' }, null)
+    await flush()
+
+    expect(trigger.fire).not.toHaveBeenCalled()
+  })
+
+  it('does not notify when no lead matches the contact', async () => {
+    funnelRepo.findLeadId.mockResolvedValue(ok(null))
+
+    await Service.apply(message, ['demo_requested'])
+    await flush()
+
+    expect(trigger.fire).toHaveBeenCalledTimes(1)
+    expect(notify).not.toHaveBeenCalled()
+  })
+})
