@@ -39,7 +39,11 @@ describe('CRM lead stage dropdown (Chromium)', () => {
     const created = await (
       await postJson(
         `/api/workspaces/${workspace.id}/crm/leads`,
-        { name: 'Lead do Funil', emails: ['funil@acme.com'] },
+        {
+          name: 'Lead do Funil',
+          source: 'Indicação',
+          emails: ['funil@acme.com'],
+        },
         user.cookie,
       )
     ).json()

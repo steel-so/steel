@@ -39,7 +39,10 @@ describe('CRM > Relatórios (browser)', () => {
         waitUntil: 'load',
       })
 
-      await page.getByRole('link', { name: 'Campanhas' }).first().click()
+      await page
+        .getByRole('region', { name: 'Relatórios padrão' })
+        .getByRole('link', { name: 'Campanhas' })
+        .click()
       await page.waitForURL(/\/crm\/reports\/standard\/campaigns/)
       await page.getByText('Campanha do Navegador').first().waitFor()
 

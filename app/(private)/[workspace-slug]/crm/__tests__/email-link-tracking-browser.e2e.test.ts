@@ -80,6 +80,7 @@ describe('E-mail link tracking (browser)', () => {
 
       await section.getByLabel('Filtrar por link').fill(promo)
       await section.getByText(/Bruno Lima/).waitFor({ state: 'detached' })
+      await section.getByText(/Ana Souza/).waitFor()
       expect(await section.getByText(/Ana Souza/).count()).toBe(1)
     } finally {
       await context.close()
