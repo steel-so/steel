@@ -67,11 +67,7 @@ function useOpenContactConversation(workspaceId: string) {
       target: ContactTarget
       options?: ContactOpenOptions
     }) => {
-      const request = buildOpenRequest(
-        workspaceId,
-        input.target,
-        input.options,
-      )
+      const request = buildOpenRequest(workspaceId, input.target, input.options)
       return apiFetch<OpenedContactConversation>(
         request.url,
         {

@@ -24,7 +24,6 @@ export async function signedInContext(
   return context
 }
 
-
 /**
  * Every page the context opens from now on (a popup or a new tab): call it
  * after the first page exists; a button that "leaves the platform" shows up

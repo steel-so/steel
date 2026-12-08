@@ -1,16 +1,16 @@
 'use client'
 
 import {
-  CallButton,
-  WhatsAppButton,
-} from '@/app/_components/contact-actions/contact-buttons'
-import {
   Calendar01Icon,
   Mail01Icon,
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type FormEvent, useMemo, useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import {
   BlockedBadge,
   useBlockedRows,

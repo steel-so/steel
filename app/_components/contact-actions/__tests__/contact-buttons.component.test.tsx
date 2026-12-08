@@ -2,15 +2,15 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  fetchBody,
-  mockFetch,
-  renderWithQuery,
-} from '@/src/__tests__/component-utils'
-import {
   type WebPhoneApi,
   WebPhoneContext,
 } from '@/app/_components/webphone/webphone-context'
 import { WorkspacePermissionsProvider } from '@/app/_components/workspace/workspace-permissions'
+import {
+  fetchBody,
+  mockFetch,
+  renderWithQuery,
+} from '@/src/__tests__/component-utils'
 import { CallButton, WhatsAppButton } from '../contact-buttons'
 
 const push = vi.hoisted(() => vi.fn())

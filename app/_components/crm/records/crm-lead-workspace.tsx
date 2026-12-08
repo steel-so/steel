@@ -1,10 +1,6 @@
 'use client'
 
 import {
-  CallButton,
-  WhatsAppButton,
-} from '@/app/_components/contact-actions/contact-buttons'
-import {
   Calendar01Icon,
   Download01Icon,
   Mail01Icon,
@@ -12,6 +8,10 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useCallback, useMemo, useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import {
   BlockedBadge,

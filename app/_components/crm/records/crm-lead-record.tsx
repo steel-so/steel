@@ -1,10 +1,6 @@
 'use client'
 
 import {
-  CallButton,
-  WhatsAppButton,
-} from '@/app/_components/contact-actions/contact-buttons'
-import {
   AddCircleIcon,
   Calendar01Icon,
   Mail01Icon,
@@ -16,6 +12,10 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import {
@@ -175,28 +175,28 @@ export function CrmLeadRecord({
             icon: TelephoneIcon,
             tone: 'green',
             element: (
-            <CallButton
-              workspaceId={workspaceId}
-              slug={slug}
-              target={{ leadId: lead.id }}
-              hasPhone={lead.phones.length > 0}
-              variant='icon'
-            />
-          ),
+              <CallButton
+                workspaceId={workspaceId}
+                slug={slug}
+                target={{ leadId: lead.id }}
+                hasPhone={lead.phones.length > 0}
+                variant='icon'
+              />
+            ),
           },
           {
             label: 'WhatsApp',
             icon: WhatsappIcon,
             tone: 'green',
             element: (
-            <WhatsAppButton
-              workspaceId={workspaceId}
-              slug={slug}
-              target={{ leadId: lead.id }}
-              hasPhone={lead.phones.length > 0}
-              variant='icon'
-            />
-          ),
+              <WhatsAppButton
+                workspaceId={workspaceId}
+                slug={slug}
+                target={{ leadId: lead.id }}
+                hasPhone={lead.phones.length > 0}
+                variant='icon'
+              />
+            ),
           },
         ]}
         meta={`Captado em ${formatRecordDate(lead.capturedAt)}`}

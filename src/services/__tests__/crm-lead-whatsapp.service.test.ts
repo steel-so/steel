@@ -30,13 +30,13 @@ vi.mock('@/src/services/whatsapp-conversation.service', () => ({
   WhatsAppConversationService: { start: vi.fn() },
 }))
 
+import { CrmTimelineService } from '@/src/lib/crm-timeline'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
+import { assertModuleEnabled, assertModuleMember } from '@/src/services/authz'
 import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
-import { assertModuleEnabled, assertModuleMember } from '@/src/services/authz'
-import { CrmTimelineService } from '@/src/lib/crm-timeline'
 import { WhatsAppConversationService } from '@/src/services/whatsapp-conversation.service'
 import { ensureLeadContact, syncLeadContacts } from '../crm-lead-contact-sync'
 import {

@@ -1,12 +1,12 @@
 'use client'
 
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 import {
   CallButton,
   WhatsAppButton,
 } from '@/app/_components/contact-actions/contact-buttons'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
 import { LeadCadencePanel } from '@/app/_components/crm/cadences/lead-cadence-panel'
 import {
   STAGE_LABELS,

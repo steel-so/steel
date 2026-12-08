@@ -1,10 +1,6 @@
 'use client'
 
 import {
-  CallButton,
-  WhatsAppButton,
-} from '@/app/_components/contact-actions/contact-buttons'
-import {
   CheckmarkCircle02Icon,
   Mail01Icon,
   Money03Icon,
@@ -14,6 +10,10 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { type FormEvent, useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
 import {
   CrmRecordEmpty,

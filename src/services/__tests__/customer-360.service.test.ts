@@ -36,11 +36,11 @@ vi.mock('@/src/repositories/customer-360.repository')
 import { auditMutation } from '@/lib/axiom/audit'
 import { Customer360Repository } from '@/src/repositories/customer-360.repository'
 import { assertModuleEnabled, assertModuleMember } from '@/src/services/authz'
-import { ensureLeadContact } from '@/src/services/crm-lead-contact-sync'
 import {
   ContactConversationService,
   recordContactStarted,
 } from '@/src/services/contact-conversation.service'
+import { ensureLeadContact } from '@/src/services/crm-lead-contact-sync'
 import { SdAccess } from '@/src/services/sd-access'
 import {
   loadVisibleConversation,
@@ -662,10 +662,7 @@ describe('Customer360Service.openWhatsapp', () => {
       () => repo.phoneTargets.mockResolvedValue(err(databaseError('x'))),
     ],
     ['contact', () => ensure.mockResolvedValue(err(databaseError('x')))],
-    [
-      'open',
-      () => openConversation.mockResolvedValue(err(databaseError('x'))),
-    ],
+    ['open', () => openConversation.mockResolvedValue(err(databaseError('x')))],
   ] as const)('propagates a %s failure', async (_name, fail) => {
     ready()
     fail()
