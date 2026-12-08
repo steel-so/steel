@@ -12,6 +12,7 @@ import {
   DEFAULT_REPORT_PERIOD,
   REPORT_FILTER_LIST_KEYS,
   REPORT_PERIOD_PRESETS,
+  toDayKey,
   type ReportFilterListKey,
 } from '@/src/lib/crm-reports/filters'
 import type { CrmReportFilterOptionsDTO } from '@/types/crm-report-hub'
@@ -189,7 +190,8 @@ export function ReportFilterBar({
         onChange={(event) => {
           const next = event.target.value
           if (next === 'custom') {
-            patch({ period: undefined, from: value.from ?? '', to: value.to })
+            const today = toDayKey(new Date())
+            patch({ period: undefined, from: today, to: today })
             return
           }
           patch({ period: next, from: undefined, to: undefined })
