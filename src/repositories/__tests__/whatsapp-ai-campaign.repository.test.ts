@@ -308,3 +308,181 @@ describe('WhatsAppAiCampaignRepository', () => {
     expect(runs[0].contactName).toBe(contacts[0].waId)
   })
 })
+
+describe('WhatsAppAiCampaignRepository queue, report and action runs', () => {
+  it('should find a campaign only inside its workspace', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const other = await seedWorkspace()
+
+    const found = expectOk(
+      await WhatsAppAiCampaignRepository.findById(campaign.id, workspace.id),
+    )
+    const foreign = expectOk(
+      await WhatsAppAiCampaignRepository.findById(campaign.id, other.id),
+    )
+
+    expect(found?.template?.name).toBeDefined()
+    expect(foreign).toBeNull()
+  })
+
+  it('should count pending recipients and list every queued contact', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const [a, b] = await Promise.all([
+      seedContact(workspace.id),
+      seedContact(workspace.id),
+    ])
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: a.id },
+      { contactId: b.id },
+    ])
+    await prisma.whatsAppAiCampaignRecipient.updateMany({
+      where: { campaignId: campaign.id, contactId: b.id },
+      data: { status: 'SENT' },
+    })
+
+    const pending = expectOk(
+      await WhatsAppAiCampaignRepository.countPending(campaign.id),
+    )
+    const contactIds = expectOk(
+      await WhatsAppAiCampaignRepository.listRecipientContactIds(campaign.id),
+    )
+
+    expect(pending).toBe(1)
+    expect([...contactIds].sort()).toEqual([a.id, b.id].sort())
+  })
+
+  it('should clear only the pending queue, or everything with all', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const [a, b] = await Promise.all([
+      seedContact(workspace.id),
+      seedContact(workspace.id),
+    ])
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: a.id },
+      { contactId: b.id },
+    ])
+    await prisma.whatsAppAiCampaignRecipient.updateMany({
+      where: { campaignId: campaign.id, contactId: b.id },
+      data: { status: 'SENT' },
+    })
+
+    const pendingOnly = expectOk(
+      await WhatsAppAiCampaignRepository.clearRecipients(campaign.id, false),
+    )
+    const everything = expectOk(
+      await WhatsAppAiCampaignRepository.clearRecipients(campaign.id, true),
+    )
+
+    expect(pendingOnly).toBe(1)
+    expect(everything).toBe(1)
+  })
+
+  it('should update a recipient', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const contact = await seedContact(workspace.id)
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: contact.id },
+    ])
+    const recipient = await prisma.whatsAppAiCampaignRecipient.findFirstOrThrow(
+      {
+        where: { campaignId: campaign.id },
+      },
+    )
+    const sentAt = new Date('2026-10-05T10:00:00.000Z')
+
+    const updated = expectOk(
+      await WhatsAppAiCampaignRepository.updateRecipient(recipient.id, {
+        status: 'SENT',
+        sentAt,
+      }),
+    )
+
+    expect(updated.status).toBe('SENT')
+    expect(updated.sentAt).toEqual(sentAt)
+  })
+
+  it('should list recipients for the report with the campaign, contact and team names', async () => {
+    const { workspace, connection, campaign } = await seedFixtures()
+    const [withTeam, withoutConversation] = await Promise.all([
+      seedContact(workspace.id),
+      seedContact(workspace.id),
+    ])
+    const team = await prisma.whatsAppTeam.create({
+      data: { workspaceId: workspace.id, name: 'Cobrança' },
+    })
+    const conversation = await prisma.whatsAppConversation.create({
+      data: {
+        workspaceId: workspace.id,
+        connectionId: connection.id,
+        contactId: withTeam.id,
+        aiCampaignId: campaign.id,
+        teamId: team.id,
+      },
+    })
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: withTeam.id },
+      { contactId: withoutConversation.id },
+    ])
+    await prisma.whatsAppAiCampaignRecipient.updateMany({
+      where: { campaignId: campaign.id, contactId: withTeam.id },
+      data: { status: 'SENT', conversationId: conversation.id },
+    })
+
+    const rows = expectOk(
+      await WhatsAppAiCampaignRepository.listRecipientsForReport(workspace.id),
+    )
+
+    expect(rows).toHaveLength(2)
+    const teamRow = rows.find((r) => r.contactId === withTeam.id)
+    const plainRow = rows.find((r) => r.contactId === withoutConversation.id)
+    expect(teamRow).toMatchObject({
+      campaignName: 'Cobrança',
+      status: 'SENT',
+      teamName: 'Cobrança',
+    })
+    expect(plainRow?.teamName).toBeNull()
+  })
+
+  it('should return an empty report for a workspace without campaigns', async () => {
+    const workspace = await seedWorkspace()
+
+    expect(
+      expectOk(
+        await WhatsAppAiCampaignRepository.listRecipientsForReport(
+          workspace.id,
+        ),
+      ),
+    ).toEqual([])
+  })
+
+  it('should update and find an action run', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const run = expectOk(
+      await WhatsAppAiCampaignRepository.createActionRun({
+        workspaceId: workspace.id,
+        campaignId: campaign.id,
+        actionId: 'action-1',
+        kind: 'TRANSFER',
+        label: 'Transferir',
+        status: 'SUCCESS',
+      }),
+    )
+
+    const updated = expectOk(
+      await WhatsAppAiCampaignRepository.updateActionRun(run.id, {
+        status: 'FAILED',
+        error: 'sem equipe',
+      }),
+    )
+    const found = expectOk(
+      await WhatsAppAiCampaignRepository.findActionRun(run.id),
+    )
+    const missing = expectOk(
+      await WhatsAppAiCampaignRepository.findActionRun('nope'),
+    )
+
+    expect(updated.status).toBe('FAILED')
+    expect(found?.error).toBe('sem equipe')
+    expect(missing).toBeNull()
+  })
+})
