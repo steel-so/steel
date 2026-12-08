@@ -1,0 +1,128 @@
+-- Funnel stages: RECEIVED, QUALIFIED, IN_SERVICE, DEMO_SCHEDULED, DEMO_DONE,
+-- PROPOSAL_SENT, NEGOTIATION, AWAITING_APPROVAL, WON, LOST.
+-- Old -> new: IN_CONTACT -> IN_SERVICE, OPPORTUNITY -> NEGOTIATION,
+-- PROPOSAL -> PROPOSAL_SENT, CLOSED + close_result WON -> WON, any other
+-- CLOSED -> LOST. RECEIVED and QUALIFIED keep their names.
+
+CREATE TYPE "CrmLeadStage_new" AS ENUM (
+  'RECEIVED',
+  'QUALIFIED',
+  'IN_SERVICE',
+  'DEMO_SCHEDULED',
+  'DEMO_DONE',
+  'PROPOSAL_SENT',
+  'NEGOTIATION',
+  'AWAITING_APPROVAL',
+  'WON',
+  'LOST'
+);
+
+ALTER TABLE "crm_leads" ALTER COLUMN "stage" DROP DEFAULT;
+ALTER TABLE "crm_settings" ALTER COLUMN "lead_reopen_stage" DROP DEFAULT;
+
+ALTER TABLE "crm_leads"
+  ALTER COLUMN "stage" TYPE "CrmLeadStage_new"
+  USING (
+    CASE "stage"::text
+      WHEN 'IN_CONTACT' THEN 'IN_SERVICE'
+      WHEN 'OPPORTUNITY' THEN 'NEGOTIATION'
+      WHEN 'PROPOSAL' THEN 'PROPOSAL_SENT'
+      WHEN 'CLOSED' THEN (CASE WHEN "close_result"::text = 'WON' THEN 'WON' ELSE 'LOST' END)
+      ELSE "stage"::text
+    END
+  )::"CrmLeadStage_new";
+
+ALTER TABLE "crm_lead_reopenings"
+  ALTER COLUMN "to_stage" TYPE "CrmLeadStage_new"
+  USING (
+    CASE "to_stage"::text
+      WHEN 'IN_CONTACT' THEN 'IN_SERVICE'
+      WHEN 'OPPORTUNITY' THEN 'NEGOTIATION'
+      WHEN 'PROPOSAL' THEN 'PROPOSAL_SENT'
+      WHEN 'CLOSED' THEN 'LOST'
+      ELSE "to_stage"::text
+    END
+  )::"CrmLeadStage_new";
+
+ALTER TABLE "crm_settings"
+  ALTER COLUMN "lead_reopen_stage" TYPE "CrmLeadStage_new"
+  USING (
+    CASE "lead_reopen_stage"::text
+      WHEN 'IN_CONTACT' THEN 'IN_SERVICE'
+      WHEN 'OPPORTUNITY' THEN 'NEGOTIATION'
+      WHEN 'PROPOSAL' THEN 'PROPOSAL_SENT'
+      WHEN 'CLOSED' THEN 'RECEIVED'
+      ELSE "lead_reopen_stage"::text
+    END
+  )::"CrmLeadStage_new";
+
+DROP TYPE "CrmLeadStage";
+ALTER TYPE "CrmLeadStage_new" RENAME TO "CrmLeadStage";
+
+ALTER TABLE "crm_leads" ALTER COLUMN "stage" SET DEFAULT 'RECEIVED';
+ALTER TABLE "crm_settings" ALTER COLUMN "lead_reopen_stage" SET DEFAULT 'RECEIVED';
+
+-- Lead stages also live inside saved JSON (campaign audiences, segments).
+-- Only the arrays under the keys "leadStages" and "stages" are rewritten, and
+-- CLOSED expands to both WON and LOST so a saved audience keeps its reach.
+CREATE FUNCTION pg_temp.crm_remap_lead_stage_json(doc jsonb) RETURNS jsonb AS $$
+DECLARE
+  result jsonb;
+  entry record;
+BEGIN
+  IF jsonb_typeof(doc) = 'array' THEN
+    SELECT COALESCE(jsonb_agg(pg_temp.crm_remap_lead_stage_json(item)), '[]'::jsonb)
+      INTO result
+      FROM jsonb_array_elements(doc) AS item;
+    RETURN result;
+  END IF;
+
+  IF jsonb_typeof(doc) <> 'object' THEN
+    RETURN doc;
+  END IF;
+
+  result := '{}'::jsonb;
+  FOR entry IN SELECT key, value FROM jsonb_each(doc) LOOP
+    IF entry.key IN ('leadStages', 'stages') AND jsonb_typeof(entry.value) = 'array' THEN
+      result := result || jsonb_build_object(
+        entry.key,
+        COALESCE((
+          SELECT jsonb_agg(DISTINCT mapped)
+          FROM jsonb_array_elements_text(entry.value) AS old_stage,
+          LATERAL unnest(
+            CASE old_stage
+              WHEN 'IN_CONTACT' THEN ARRAY['IN_SERVICE']
+              WHEN 'OPPORTUNITY' THEN ARRAY['NEGOTIATION']
+              WHEN 'PROPOSAL' THEN ARRAY['PROPOSAL_SENT']
+              WHEN 'CLOSED' THEN ARRAY['WON', 'LOST']
+              ELSE ARRAY[old_stage]
+            END
+          ) AS mapped
+        ), '[]'::jsonb)
+      );
+    ELSE
+      result := result || jsonb_build_object(
+        entry.key,
+        pg_temp.crm_remap_lead_stage_json(entry.value)
+      );
+    END IF;
+  END LOOP;
+  RETURN result;
+END;
+$$ LANGUAGE plpgsql;
+
+UPDATE "crm_campaigns"
+  SET "audience" = pg_temp.crm_remap_lead_stage_json("audience")
+  WHERE "audience"::text LIKE '%leadStages%';
+
+UPDATE "crm_segments"
+  SET "definition" = pg_temp.crm_remap_lead_stage_json("definition")
+  WHERE "definition"::text LIKE '%leadStage%';
+
+UPDATE "crm_newsletter_segments"
+  SET "definition" = pg_temp.crm_remap_lead_stage_json("definition")
+  WHERE "definition"::text LIKE '%leadStage%';
+
+UPDATE "crm_newsletter_issues"
+  SET "segment" = pg_temp.crm_remap_lead_stage_json("segment")
+  WHERE "segment"::text LIKE '%leadStage%';
