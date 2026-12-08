@@ -59,6 +59,36 @@ describe('toWhatsAppConversationDTO()', () => {
     expect(dto.lastMessageAt).toBeNull()
   })
 
+  it('should map the lead, campaign and AI insights, null by default', () => {
+    const plain = toWhatsAppConversationDTO(
+      createFakeWhatsAppConversationWithPreview(),
+    )
+    expect(plain.lead).toBeNull()
+    expect(plain.crmCampaign).toBeNull()
+    expect(plain.aiInsights).toBeNull()
+
+    const insights = {
+      needs: ['internet'],
+      questions: [],
+      objections: [],
+      buyIntent: 'HIGH',
+      interestProduct: 'Fibra 500',
+      interestProductId: 'p1',
+    }
+    const linked = toWhatsAppConversationDTO(
+      createFakeWhatsAppConversationWithPreview({
+        aiInsights: insights,
+        aiInsightsAt: new Date('2026-12-08T12:00:00Z'),
+        lead: { id: 'l1', name: 'Ana' },
+        crmCampaign: { id: 'cp1', name: 'Black Friday' },
+      }),
+    )
+    expect(linked.lead).toEqual({ id: 'l1', name: 'Ana' })
+    expect(linked.crmCampaign).toEqual({ id: 'cp1', name: 'Black Friday' })
+    expect(linked.aiInsights).toEqual(insights)
+    expect(linked.aiInsightsAt).toBe('2026-12-08T12:00:00.000Z')
+  })
+
   it('should map avgSentimentScore through, null by default', () => {
     const withoutSentiment = createFakeWhatsAppConversationWithPreview()
     expect(

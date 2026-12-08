@@ -130,6 +130,7 @@ import {
 } from './whatsapp-composer'
 import { WhatsappConversationEventChip } from './whatsapp-conversation-event-chip'
 import { WhatsappHandoffBanner } from './whatsapp-handoff-banner'
+import { WhatsappInsightsBanner } from './whatsapp-insights-banner'
 import { WhatsappPhoneCallBanner } from './whatsapp-phone-call-banner'
 import { WhatsappSlaChip } from './whatsapp-sla-chip'
 import {
@@ -1114,6 +1115,8 @@ export function WhatsappConversationView({
         workspaceId={workspaceId}
         conversationId={conversation.id}
       />
+
+      <WhatsappInsightsBanner conversation={conversation} />
 
       {!isClosed && conversation.aiActive && (
         <WhatsappAiBanner

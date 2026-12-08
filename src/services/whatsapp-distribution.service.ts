@@ -4,6 +4,10 @@ import { logger } from '@/lib/axiom/logger'
 import { ok, type Result } from '@/src/lib/result'
 import { isWithinBusinessHours } from '@/src/lib/whatsapp/business-hours'
 import {
+  type ConversationInsights,
+  formatInsightsForNotification,
+} from '@/src/lib/whatsapp/conversation-insights'
+import {
   type DistributionCandidate,
   type DistributionSkipReason,
   pickAssignee,
@@ -397,12 +401,19 @@ async function afterAssigned(input: {
   }
 
   const label = conversation.contact.name ?? conversation.contact.waId
+  const storedInsights =
+    (conversation.aiInsights as ConversationInsights | null) ?? null
   await notifyWhatsAppUsers({
     workspaceId,
     kind: 'WHATSAPP_CONVERSATION_ASSIGNED',
     userIds: [userId],
     title: 'Nova conversa para você',
-    body: `A conversa com ${label} foi encaminhada para você pela distribuição automática.`,
+    body: [
+      `A conversa com ${label} foi encaminhada para você pela distribuição automática.`,
+      storedInsights ? formatInsightsForNotification(storedInsights) : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
     path: whatsAppConversationPath(conversation.id),
     meta: { conversationId: conversation.id, via: 'distribution' },
   })

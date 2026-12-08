@@ -10,6 +10,8 @@ import { dbError } from './db-error'
 const conversationListInclude = {
   contact: true,
   team: { select: { id: true, name: true } },
+  lead: { select: { id: true, name: true } },
+  crmCampaign: { select: { id: true, name: true } },
   messages: { orderBy: { createdAt: 'desc' as const }, take: 1 },
 } satisfies Prisma.WhatsAppConversationInclude
 

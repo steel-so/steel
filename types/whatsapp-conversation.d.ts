@@ -1,3 +1,4 @@
+import type { ConversationInsights } from '@/src/lib/whatsapp/conversation-insights'
 import type { WhatsAppCloseOutcomeDTO } from './whatsapp-close-status'
 
 export type WhatsAppConversationStatusDTO = 'NEW' | 'IN_PROGRESS' | 'CLOSED'
@@ -22,6 +23,12 @@ export interface WhatsAppConversationDTO {
   aiHandoff: boolean
   unreadCount: number
   avgSentimentScore: number | null
+  /** CRM lead and CRM campaign that originated the conversation. */
+  lead: { id: string; name: string } | null
+  crmCampaign: { id: string; name: string } | null
+  /** AI reading of the attendance (needs, questions, objections, intent, product). */
+  aiInsights: ConversationInsights | null
+  aiInsightsAt: string | null
   lastMessageAt: string | null
   /** Last message received from the contact: the Meta 24h window starts here. */
   lastInboundAt: string | null

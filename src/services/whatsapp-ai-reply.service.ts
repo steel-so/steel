@@ -1019,6 +1019,8 @@ export const WhatsAppAiReplyService = {
           actor: 'system',
         },
       })
+      // Read first so the distribution notice carries it too.
+      const insights = await readAttendanceInsights(conversationId)
       // The AI handed off: with the automatic distribution on, the next
       // agent takes it (and hears about it from the distribution).
       let distributedTo: string | null = null
@@ -1036,7 +1038,6 @@ export const WhatsAppAiReplyService = {
       // (Equipes), else the module admins (capped) — never every member
       // with conversation access.
       const label = contact.value.name ?? contact.value.waId
-      const insights = await readAttendanceInsights(conversationId)
       if (!distributedTo)
         await notifyWhatsAppUsers({
           workspaceId,
