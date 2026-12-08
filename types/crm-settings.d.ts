@@ -42,6 +42,8 @@ export interface CrmSettingsDTO {
   renewalLeadDays: number
   /** Abrir a oportunidade de renovação automaticamente. */
   renewalAutoCreateOpportunity: boolean
+  /** Dias que o histórico de execuções das automações é mantido. */
+  workflowRunRetentionDays: number
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

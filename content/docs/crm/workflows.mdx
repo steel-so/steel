@@ -70,21 +70,62 @@ reenvie o aviso.
 | Grupo | Ações |
 | --- | --- |
 | **Registros** | Criar, atualizar, excluir, buscar e "upsert" de registros |
-| **Controle** | Iterar, Filtro, If / Else e Atraso |
-| **Comunicação** | Enviar e-mail, rascunho de e-mail e **Enviar WhatsApp** (modelo aprovado ou texto) |
+| **Controle** | Iterar, Filtro, Se / senão, **Aguardar período** e **Encerrar a automação** |
+| **Comunicação** | **Enviar e-mail**, rascunho de e-mail, **Enviar WhatsApp** (modelo aprovado ou texto), **Adicionar à lista** e **Remover da lista** |
+| **Lead** | **Alterar pontuação**, **Alterar classificação**, **Alterar etapa comercial**, **Iniciar atendimento por IA** e **Encaminhar para atendimento humano** |
+| **Comercial** | **Criar oportunidade comercial** e **Criar tarefa** (inclusive follow-up) |
+| **Humano** | **Notificar** e Formulário: o workflow pausa até alguém responder |
 | **ServiceDesk** | **Criar chamado** a partir do registro (precisa do módulo ServiceDesk) |
-| **Humano** | Formulário: o workflow pausa até alguém responder |
 
-O **Atraso** pausa a execução pelo tempo escolhido (segundos, minutos, horas ou
-dias) e depois continua sozinho a partir da etapa seguinte. Enquanto espera, a
-execução aparece como **Aguardando** no histórico, com o horário em que vai
-continuar. No **Testar**, o atraso só é registrado e o teste segue direto.
+Nas ações de lead, deixe o campo **Lead** vazio para usar o lead que iniciou a
+automação (ou o lead do mesmo contato).
 
-**Enviar WhatsApp.** Escolha o número, o telefone do contato e o modelo
-aprovado (a Meta aceita o modelo a qualquer hora). Quem pediu para não receber
-mensagens (LGPD) é ignorado: a etapa termina sem enviar e o histórico
-mostra o motivo; o workflow continua. O texto livre só sai dentro da janela de 24
-horas (Meta) ou em números Z-API. No **Testar**, nada é enviado nem criado.
+**Aguardar período.** Pausa a execução por minutos, horas ou dias e continua
+sozinha na etapa seguinte, mesmo que o Steel seja reiniciado nesse meio tempo.
+Enquanto espera, a execução aparece como **Aguardando** no histórico, com o
+horário em que vai continuar. No **Testar**, a espera só é registrada e o teste
+segue direto.
+
+**Enviar e-mail e Enviar WhatsApp.** Antes de cada envio o Steel confere a
+[lista de bloqueio](/docs/crm/lista-de-bloqueio) e quem pediu para não receber
+mensagens (LGPD). Quando o contato está bloqueado, a etapa termina como
+**Ignorada**, com o motivo no histórico, e o workflow continua: não é uma falha.
+Escolha o número, o telefone do contato e o modelo aprovado (a Meta aceita o
+modelo a qualquer hora). O texto livre só sai dentro da janela de 24 horas
+(Meta) ou em números Z-API. Cada etapa envia uma vez por execução: reexecutar
+uma execução que falhou não repete o que já foi enviado.
+
+**Adicionar à lista e Remover da lista.** Escolha a lista de e-mail. Usa o
+e-mail e o telefone do contato; se ele já está (ou já não está) na lista, nada
+muda.
+
+**Alterar pontuação.** Soma, subtrai ou define a pontuação do lead. Cada
+alteração entra no histórico de pontuação do lead.
+
+**Alterar classificação.** Define o lead como frio, morno, quente ou
+qualificado. A classificação escolhida fica fixa, como se uma pessoa a tivesse
+editado, até alguém voltar para o automático.
+
+**Alterar etapa comercial.** Só avança: se o lead já está nessa etapa ou além,
+a etapa é ignorada. Respeita o que o gestor definiu em **Configurações do CRM**
+(automação do funil ligada, etapa máxima e limite de movimentos por dia).
+Etapas de fechamento (ganho e perdido) exigem confirmação manual.
+
+**Iniciar atendimento por IA e Encaminhar para atendimento humano.** Agem na
+conversa de WhatsApp do lead. Encaminhar escolhe a pessoa ou a equipe que
+atende, desliga a IA e avisa quem vai atender.
+
+**Criar oportunidade comercial.** Abre a oportunidade ligada ao lead. Sem
+responsável fixo, usa as regras de distribuição configuradas no workspace.
+
+**Criar tarefa.** Cria uma tarefa, um follow-up ou uma reunião com prazo em
+minutos, horas ou dias. Sem responsável, vai para o dono do lead.
+
+**Notificar.** Avisa uma pessoa, o responsável pelo lead ou todos de uma equipe
+no sino do Steel.
+
+**Encerrar a automação.** Termina a execução na hora e grava um resultado (por
+exemplo, "Cliente respondeu") que aparece no histórico.
 
 **Criar chamado.** Abre um chamado no ServiceDesk com título e descrição
 montados por expressões. Informe o telefone ou e-mail do solicitante para
@@ -92,7 +133,11 @@ ligar o chamado ao contato do ServiceDesk.
 
 ## Ciclo de vida
 
-Um workflow fica **Rascunho**, **Ativo** ou **Desativado**. Na barra do editor:
+Uma automação fica **Rascunho**, **Ativa**, **Pausada** ou **Cancelada**. Só
+proprietários, administradores e perfis com a permissão **Workflows · Ativar,
+pausar e cancelar** mudam a situação. Toda mudança fica registrada na auditoria.
+
+Na barra do editor:
 
 - **Adicionar etapa** abre a lista de gatilhos e ações.
 - **Testar** roda o rascunho sem gravar nada no CRM.
@@ -100,9 +145,42 @@ Um workflow fica **Rascunho**, **Ativo** ou **Desativado**. Na barra do editor:
 - **Ativar** publica o rascunho. Se não der para ativar, o Steel mostra o
   motivo (em geral, o gatilho não foi escolhido ou alguma etapa está por
   preencher).
-- **Ver execuções** abre o **Histórico de execuções**, com a situação de cada
-  execução e de cada etapa. As que pararam num **Formulário** podem ser
-  retomadas ali.
+- **Pausar** para de iniciar novas execuções. Você escolhe se as que estão em
+  andamento continuam ou ficam seguradas até **Retomar**.
+- **Duplicar** cria "nome (cópia)" como rascunho, sem histórico.
+- **Arquivar** tira a automação da lista, sem apagar o histórico.
+- **Cancelar automação** não tem volta: encerra as execuções pendentes e em
+  espera, guarda o histórico e impede novas edições.
+
+## Versões
+
+Ao ativar, o Steel guarda uma **versão** da automação com quem publicou e quando.
+Editar uma automação ativa não mexe no que está rodando: as mudanças ficam num
+rascunho e só entram no ar quando você ativa de novo, o que gera a próxima
+versão. Cada execução registra a versão que rodou.
+
+Em **Versões** você vê o histórico, compara com a anterior (**O que mudou**
+lista etapas adicionadas, removidas e alteradas) e pode **Restaurar** uma versão
+antiga: ela vai para o rascunho e vira uma nova versão quando você ativar.
+
+## Histórico de execuções
+
+**Ver execuções** abre o histórico, que você filtra por situação, período e
+registro. Cada execução mostra a versão, o resultado e, em **Ver etapas**, a
+linha do tempo de cada etapa (concluída, ignorada ou com falha, com o motivo). As
+que pararam num **Formulário** podem ser retomadas ali.
+
+Numa execução com falha, **Reexecutar** continua a partir da etapa que falhou,
+na versão original: as etapas que já deram certo não rodam de novo. A lista de
+automações mostra quantas execuções falharam nos últimos 7 dias e quantas estão
+em andamento.
+
+O resultado de cada execução também aparece na linha do tempo do lead, da
+pessoa ou da empresa, com a origem **Automação**.
+
+O histórico é guardado por 90 dias. O gestor muda esse prazo em
+**Configurações do CRM · Dias para guardar o histórico das automações**; as
+execuções em andamento nunca são apagadas.
 
 Em telas estreitas, os botões mostram só o ícone; passe o mouse ou toque e
 segure para ver o nome.

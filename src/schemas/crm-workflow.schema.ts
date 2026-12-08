@@ -49,8 +49,18 @@ export const CRM_WORKFLOW_LEAD_EVENTS = [
 ] as const
 export type CrmWorkflowLeadEvent = (typeof CRM_WORKFLOW_LEAD_EVENTS)[number]
 
-export const CRM_WORKFLOW_STATUSES = ['DRAFT', 'ACTIVE', 'DEACTIVATED'] as const
+export const CRM_WORKFLOW_STATUSES = [
+  'DRAFT',
+  'ACTIVE',
+  'PAUSED',
+  'CANCELED',
+] as const
 export type CrmWorkflowStatus = (typeof CRM_WORKFLOW_STATUSES)[number]
+
+/** What happens to the runs in flight when an automation is paused. */
+export const CRM_WORKFLOW_IN_FLIGHT_POLICIES = ['KEEP', 'HOLD'] as const
+export type CrmWorkflowInFlightPolicy =
+  (typeof CRM_WORKFLOW_IN_FLIGHT_POLICIES)[number]
 
 export const CRM_WORKFLOW_VERSION_STATUSES = [
   'DRAFT',
@@ -67,6 +77,7 @@ export const CRM_WORKFLOW_RUN_STATUSES = [
   'COMPLETED',
   'FAILED',
   'CANCELED',
+  'SKIPPED',
 ] as const
 export type CrmWorkflowRunStatus = (typeof CRM_WORKFLOW_RUN_STATUSES)[number]
 
@@ -116,8 +127,57 @@ export const CRM_WORKFLOW_NODE_TYPES = [
   'form',
   'send-whatsapp-template',
   'create-ticket',
+  'add-to-list',
+  'remove-from-list',
+  'change-score',
+  'change-classification',
+  'change-stage',
+  'start-ai-attendance',
+  'handoff-to-human',
+  'create-opportunity',
+  'create-task',
+  'notify',
+  'end-automation',
 ] as const
 export type CrmWorkflowNodeType = (typeof CRM_WORKFLOW_NODE_TYPES)[number]
+
+/** Score change modes of the "Alterar pontuação" action. */
+export const CRM_WORKFLOW_SCORE_MODES = ['add', 'subtract', 'set'] as const
+export type CrmWorkflowScoreMode = (typeof CRM_WORKFLOW_SCORE_MODES)[number]
+
+export const CRM_WORKFLOW_TEMPERATURES = [
+  'COLD',
+  'WARM',
+  'HOT',
+  'QUALIFIED',
+] as const
+export type CrmWorkflowTemperature = (typeof CRM_WORKFLOW_TEMPERATURES)[number]
+
+export const CRM_WORKFLOW_TASK_KINDS = ['TASK', 'FOLLOW_UP', 'MEETING'] as const
+export type CrmWorkflowTaskKind = (typeof CRM_WORKFLOW_TASK_KINDS)[number]
+
+export const CRM_WORKFLOW_NOTIFY_AUDIENCES = ['USER', 'OWNER', 'TEAM'] as const
+export type CrmWorkflowNotifyAudience =
+  (typeof CRM_WORKFLOW_NOTIFY_AUDIENCES)[number]
+
+/** Units of the "Criar tarefa" due date (a subset of the delay units). */
+export const CRM_WORKFLOW_DUE_UNITS = ['minutes', 'hours', 'days'] as const
+export type CrmWorkflowDueUnit = (typeof CRM_WORKFLOW_DUE_UNITS)[number]
+
+/** Funnel stages an automation may move a lead to (the closed ones are gated). */
+export const CRM_WORKFLOW_STAGES = [
+  'RECEIVED',
+  'QUALIFIED',
+  'IN_SERVICE',
+  'DEMO_SCHEDULED',
+  'DEMO_DONE',
+  'PROPOSAL_SENT',
+  'NEGOTIATION',
+  'AWAITING_APPROVAL',
+  'WON',
+  'LOST',
+] as const
+export type CrmWorkflowStage = (typeof CRM_WORKFLOW_STAGES)[number]
 
 export const CRM_WORKFLOW_FILTER_OPERATORS = [
   'equals',
@@ -439,6 +499,110 @@ const CreateTicketDataSchema = z.object({
   ...BaseNodeMixin,
 })
 
+/** Lead the action works on; empty = the record that started the run. */
+const LeadRefMixin = {
+  leadId: ExpressionSchema.optional(),
+}
+
+const AddToListDataSchema = z.object({
+  type: z.literal('add-to-list'),
+  listId: z.string().trim().max(64).default(''),
+  /** Contact overrides; empty = e-mail/phone/name of the run's record. */
+  email: ExpressionSchema.optional(),
+  phone: ExpressionSchema.optional(),
+  name: ExpressionSchema.optional(),
+  ...BaseNodeMixin,
+})
+
+const RemoveFromListDataSchema = z.object({
+  type: z.literal('remove-from-list'),
+  listId: z.string().trim().max(64).default(''),
+  email: ExpressionSchema.optional(),
+  phone: ExpressionSchema.optional(),
+  ...BaseNodeMixin,
+})
+
+const ChangeScoreDataSchema = z.object({
+  type: z.literal('change-score'),
+  mode: z.enum(CRM_WORKFLOW_SCORE_MODES).default('add'),
+  points: z.number().int().min(0).max(100_000).default(10),
+  reason: z.string().trim().max(200).optional(),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const ChangeClassificationDataSchema = z.object({
+  type: z.literal('change-classification'),
+  temperature: z.enum(CRM_WORKFLOW_TEMPERATURES).default('WARM'),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const ChangeStageDataSchema = z.object({
+  type: z.literal('change-stage'),
+  stage: z.enum(CRM_WORKFLOW_STAGES).default('QUALIFIED'),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const StartAiAttendanceDataSchema = z.object({
+  type: z.literal('start-ai-attendance'),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const HandoffToHumanDataSchema = z.object({
+  type: z.literal('handoff-to-human'),
+  /** Agent that takes the conversation; empty = the team queue. */
+  assigneeId: z.string().trim().max(64).optional(),
+  teamId: z.string().trim().max(64).optional(),
+  note: z.string().trim().max(500).optional(),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const CreateOpportunityDataSchema = z.object({
+  type: z.literal('create-opportunity'),
+  name: ExpressionSchema.default('{{trigger.record.name}}'),
+  amount: ExpressionSchema.optional(),
+  productId: z.string().trim().max(64).optional(),
+  /** Fixed owner; empty = the workspace owner-routing rules. */
+  ownerId: z.string().trim().max(64).optional(),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const CreateTaskDataSchema = z.object({
+  type: z.literal('create-task'),
+  title: ExpressionSchema.default(''),
+  body: ExpressionSchema.optional(),
+  kind: z.enum(CRM_WORKFLOW_TASK_KINDS).default('TASK'),
+  dueIn: z.number().int().min(0).max(100_000).default(1),
+  dueUnit: z.enum(CRM_WORKFLOW_DUE_UNITS).default('days'),
+  /** User id, or `owner` for the record's owner. */
+  assigneeId: z.string().trim().max(64).optional(),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const NotifyDataSchema = z.object({
+  type: z.literal('notify'),
+  audience: z.enum(CRM_WORKFLOW_NOTIFY_AUDIENCES).default('OWNER'),
+  userId: z.string().trim().max(64).optional(),
+  teamId: z.string().trim().max(64).optional(),
+  title: ExpressionSchema.default(''),
+  body: ExpressionSchema.default(''),
+  ...LeadRefMixin,
+  ...BaseNodeMixin,
+})
+
+const EndAutomationDataSchema = z.object({
+  type: z.literal('end-automation'),
+  /** What the history shows as the result of the run. */
+  outcome: z.string().trim().max(120).default('Concluída'),
+  ...BaseNodeMixin,
+})
+
 const FormFieldSchema = z.object({
   name: z
     .string()
@@ -476,6 +640,17 @@ export const CrmWorkflowNodeDataSchema = z.discriminatedUnion('type', [
   FormDataSchema,
   SendWhatsAppTemplateDataSchema,
   CreateTicketDataSchema,
+  AddToListDataSchema,
+  RemoveFromListDataSchema,
+  ChangeScoreDataSchema,
+  ChangeClassificationDataSchema,
+  ChangeStageDataSchema,
+  StartAiAttendanceDataSchema,
+  HandoffToHumanDataSchema,
+  CreateOpportunityDataSchema,
+  CreateTaskDataSchema,
+  NotifyDataSchema,
+  EndAutomationDataSchema,
 ])
 
 const NodeIdSchema = z.string().trim().min(1).max(64)
@@ -500,6 +675,11 @@ export const CrmWorkflowEdgeSchema = z.object({
 
 /* ============================ definition ================================ */
 
+export const CrmWorkflowSnapshotSettingsSchema = z.object({
+  name: z.string().max(200).optional(),
+  description: z.string().max(2000).nullable().optional(),
+})
+
 /**
  * Forma do JSON salvo em `CrmWorkflowVersion.definition`. Validamos na
  * fronteira (route + mapper) — DB guarda Json cru.
@@ -509,6 +689,8 @@ export const CrmWorkflowDefinitionSchema = z
     trigger: CrmWorkflowTriggerSchema,
     nodes: z.array(CrmWorkflowNodeSchema).max(200).default([]),
     edges: z.array(CrmWorkflowEdgeSchema).max(500).default([]),
+    /** Name and description of the automation when the snapshot was taken. */
+    settings: CrmWorkflowSnapshotSettingsSchema.optional(),
   })
   .superRefine((def, ctx) => {
     const trigger = def.trigger.data
@@ -574,7 +756,6 @@ export const UpdateCrmWorkflowSchema = z
   .object({
     name: NameSchema,
     description: DescriptionSchema.nullable(),
-    status: z.enum(CRM_WORKFLOW_STATUSES),
   })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
@@ -610,6 +791,46 @@ export const ResumeCrmWorkflowRunSchema = z.object({
 
 export type ResumeCrmWorkflowRunDTO = z.infer<typeof ResumeCrmWorkflowRunSchema>
 
+/* ============================== lifecycle =============================== */
+
+export const ActivateCrmWorkflowSchema = z.object({
+  /** Shown in the version history ("o que mudou"). */
+  changeNote: z.string().trim().max(500).optional(),
+})
+export type ActivateCrmWorkflowDTO = z.infer<typeof ActivateCrmWorkflowSchema>
+
+export const PauseCrmWorkflowSchema = z.object({
+  inFlight: z.enum(CRM_WORKFLOW_IN_FLIGHT_POLICIES).default('KEEP'),
+})
+export type PauseCrmWorkflowDTO = z.infer<typeof PauseCrmWorkflowSchema>
+
+export const CancelCrmWorkflowSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+})
+export type CancelCrmWorkflowDTO = z.infer<typeof CancelCrmWorkflowSchema>
+
+export const DuplicateCrmWorkflowSchema = z.object({
+  name: NameSchema.optional(),
+})
+export type DuplicateCrmWorkflowDTO = z.infer<typeof DuplicateCrmWorkflowSchema>
+
+export const ArchiveCrmWorkflowSchema = z.object({
+  archived: z.boolean(),
+})
+export type ArchiveCrmWorkflowDTO = z.infer<typeof ArchiveCrmWorkflowSchema>
+
+export const ListCrmWorkflowRunsQuerySchema = z.object({
+  status: z.enum(CRM_WORKFLOW_RUN_STATUSES).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  entityType: z.string().trim().min(1).max(40).optional(),
+  entityId: z.string().trim().min(1).max(64).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+})
+export type ListCrmWorkflowRunsQuery = z.infer<
+  typeof ListCrmWorkflowRunsQuerySchema
+>
+
 /* ================================ outputs =============================== */
 
 export const CrmWorkflowOutputSchema = z.object({
@@ -622,9 +843,23 @@ export const CrmWorkflowOutputSchema = z.object({
   updatedById: z.string().nullable(),
   activeVersionId: z.string().nullable(),
   lastRunAt: z.string().nullable(),
+  pausedAt: z.string().nullable(),
+  inFlightPolicy: z.enum(CRM_WORKFLOW_IN_FLIGHT_POLICIES),
+  canceledAt: z.string().nullable(),
+  canceledById: z.string().nullable(),
+  archivedAt: z.string().nullable(),
+  duplicatedFromId: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   deletedAt: z.string().nullable(),
+  /** Only on the list: failure counters for the badge. */
+  stats: z
+    .object({
+      failedRuns7d: z.number().int(),
+      runningRuns: z.number().int(),
+      waitingRuns: z.number().int(),
+    })
+    .optional(),
 })
 
 export const CrmWorkflowVersionOutputSchema = z.object({
@@ -633,9 +868,29 @@ export const CrmWorkflowVersionOutputSchema = z.object({
   status: z.enum(CRM_WORKFLOW_VERSION_STATUSES),
   version: z.number().int(),
   definition: CrmWorkflowDefinitionSchema,
+  createdById: z.string().nullable(),
+  changeNote: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+  restoredFromVersion: z.number().int().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
+
+export const CrmWorkflowDefinitionDiffSchema = z.object({
+  triggerChanged: z.boolean(),
+  settingsChanged: z.boolean(),
+  nodesAdded: z.array(z.object({ id: z.string(), type: z.string() })),
+  nodesRemoved: z.array(z.object({ id: z.string(), type: z.string() })),
+  nodesChanged: z.array(
+    z.object({ id: z.string(), type: z.string(), fields: z.array(z.string()) }),
+  ),
+  edgesAdded: z.number().int(),
+  edgesRemoved: z.number().int(),
+  identical: z.boolean(),
+})
+export type CrmWorkflowDefinitionDiff = z.infer<
+  typeof CrmWorkflowDefinitionDiffSchema
+>
 
 export const CrmWorkflowRunStepOutputSchema = z.object({
   id: z.string(),
@@ -646,6 +901,7 @@ export const CrmWorkflowRunStepOutputSchema = z.object({
   input: z.unknown(),
   output: z.unknown(),
   error: z.string().nullable(),
+  attempts: z.number().int(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
 })
@@ -654,8 +910,17 @@ export const CrmWorkflowRunOutputSchema = z.object({
   id: z.string(),
   workflowId: z.string(),
   versionId: z.string(),
+  /** Number of the version the run executed. */
+  version: z.number().int().nullable(),
   status: z.enum(CRM_WORKFLOW_RUN_STATUSES),
   triggerType: z.enum(CRM_WORKFLOW_TRIGGER_TYPES),
+  triggerEvent: z.string().nullable(),
+  entityType: z.string().nullable(),
+  entityId: z.string().nullable(),
+  entityLabel: z.string().nullable(),
+  held: z.boolean(),
+  rerunCount: z.number().int(),
+  outcome: z.string().nullable(),
   triggerPayload: z.unknown(),
   /** Quando status = WAITING, é o id do step (form) aguardando input. */
   waitingStepId: z.string().nullable(),

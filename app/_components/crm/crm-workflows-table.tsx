@@ -31,7 +31,8 @@ import type { CrmWorkflowDTO } from '@/src/schemas/crm-workflow.schema'
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-muted text-muted-foreground',
   ACTIVE: 'bg-emerald-500/15 text-emerald-600',
-  DEACTIVATED: 'bg-rose-500/15 text-rose-600',
+  PAUSED: 'bg-sky-500/15 text-sky-600',
+  CANCELED: 'bg-zinc-500/15 text-zinc-600',
 }
 
 const COLUMNS: GridColumn[] = [
@@ -52,10 +53,18 @@ const COLUMNS: GridColumn[] = [
     options: [
       { value: 'DRAFT', label: 'Rascunho' },
       { value: 'ACTIVE', label: 'Ativo' },
-      { value: 'DEACTIVATED', label: 'Desativado' },
+      { value: 'PAUSED', label: 'Pausado' },
+      { value: 'CANCELED', label: 'Cancelado' },
     ],
     optionStyles: STATUS_STYLES,
   },
+  {
+    key: 'failedRuns7d',
+    header: 'Falhas (7 dias)',
+    kind: 'number',
+    readonly: true,
+  },
+  { key: 'activeRuns', header: 'Em andamento', kind: 'number', readonly: true },
   { key: 'lastRunAt', header: 'Última execução', kind: 'readonly-date' },
   { key: 'createdAt', header: 'Criado em', kind: 'readonly-date' },
   { key: 'updatedAt', header: 'Última atualização', kind: 'readonly-date' },
@@ -72,11 +81,23 @@ export function CrmWorkflowsTable({
   const { data: workflows, isLoading, refetch } = useCrmWorkflows(workspaceId)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [])
   const columns = React.useMemo(() => COLUMNS, [])
+  // The failure and in-flight counters come nested in `stats`; the grid reads flat keys.
+  const rows = React.useMemo(
+    () =>
+      (workflows ?? []).map((workflow) => ({
+        ...workflow,
+        failedRuns7d: workflow.stats?.failedRuns7d ?? 0,
+        activeRuns:
+          (workflow.stats?.runningRuns ?? 0) +
+          (workflow.stats?.waitingRuns ?? 0),
+      })),
+    [workflows],
+  )
 
   return (
     <DataTable
       columns={columns}
-      data={workflows ?? []}
+      data={rows}
       workspaceId={workspaceId}
       slug={slug}
       resource='workflows'

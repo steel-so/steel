@@ -1,4 +1,5 @@
 import {
+  CrmWorkflowDefinitionDiffSchema,
   CrmWorkflowOutputSchema,
   CrmWorkflowVersionOutputSchema,
 } from '@/src/schemas/crm-workflow.schema'
@@ -19,5 +20,13 @@ export const CrmWorkflowVersionDTO = dto(
   CrmWorkflowVersionOutputSchema.meta({
     description:
       'Versão do workflow (`DRAFT` editável, `ACTIVE` em execução, `ARCHIVED` histórico) com a definição do canvas: `trigger`, `nodes` e `edges`.',
+  }),
+)
+
+export const CrmWorkflowDefinitionDiffDTO = dto(
+  'CrmWorkflowDefinitionDiff',
+  CrmWorkflowDefinitionDiffSchema.meta({
+    description:
+      'Resumo do que mudou entre duas versões: gatilho, etapas adicionadas, removidas e alteradas (com os campos tocados) e conexões.',
   }),
 )

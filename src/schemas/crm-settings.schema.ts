@@ -43,6 +43,8 @@ export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
 export const CRM_CUSTOMER_INACTIVE_DAYS_MAX = 730
 export const CRM_RENEWAL_LEAD_DAYS_MIN = 7
 export const CRM_RENEWAL_LEAD_DAYS_MAX = 365
+export const CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN = 7
+export const CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX = 730
 
 /**
  * Valores iniciais das configurações do CRM (a atribuição de responsável
@@ -67,6 +69,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   customerWinbackCampaignId: null,
   renewalLeadDays: 60,
   renewalAutoCreateOpportunity: true,
+  workflowRunRetentionDays: 90,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
@@ -84,6 +87,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   customerWinbackCampaignId: string | null
   renewalLeadDays: number
   renewalAutoCreateOpportunity: boolean
+  workflowRunRetentionDays: number
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -167,6 +171,18 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     renewalAutoCreateOpportunity: z.boolean().optional(),
+    workflowRunRetentionDays: z
+      .number()
+      .int('Informe um número inteiro de dias')
+      .min(
+        CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN,
+        `O mínimo é de ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN} dias`,
+      )
+      .max(
+        CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX,
+        `O máximo é de ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX} dias`,
+      )
+      .optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

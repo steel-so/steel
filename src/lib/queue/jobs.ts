@@ -285,6 +285,8 @@ export type CrmScheduledSendJobPayload = {
 
 export const CrmWorkflowScheduleJob = {
   RunTick: 'run-tick',
+  /** Daily retention: deletes the finished runs past `workflowRunRetentionDays`. */
+  CleanupRuns: 'cleanup-runs',
 } as const
 
 export type CrmWorkflowScheduleJob =
@@ -292,6 +294,7 @@ export type CrmWorkflowScheduleJob =
 
 export type CrmWorkflowScheduleJobPayload = {
   [CrmWorkflowScheduleJob.RunTick]: Record<string, never>
+  [CrmWorkflowScheduleJob.CleanupRuns]: Record<string, never>
 }
 
 export const CrmSocialPostsTickJob = {

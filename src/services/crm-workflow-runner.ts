@@ -2,7 +2,9 @@ import type { Prisma } from '@prisma/client'
 import { sendEmail } from '@/src/lib/mail/send'
 import { prisma } from '@/src/lib/prisma'
 import { enqueueCrmWorkflowResume } from '@/src/lib/queue/crm-workflow-delay'
+import { finalRunStatus, safeErrorMessage, stepStatusOf } from '@/src/lib/crm-workflow/run-status'
 import { parseCrmWorkflowDefinition } from '@/src/mappers/crm-workflow.mapper'
+import type { StepOutcome } from '@/src/repositories/crm-workflow-gate.repository'
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   CrmWorkflowRunRepository,
@@ -20,6 +22,14 @@ import {
   notifyCrmWorkflowFailed,
   notifyCrmWorkflowWaiting,
 } from './crm-notifications'
+import {
+  checkGate,
+  claimWaitingRun,
+  holdDelayedRun,
+  holdRunningRun,
+  loadRunSteps,
+  recordRunTimeline,
+} from './crm-workflow-gate'
 
 /**
  * Engine in-process — caminha pelo grafo a partir do trigger, executa cada
@@ -44,6 +54,9 @@ import {
  */
 const crossEngine = () =>
   import('./cross-engine-actions.service').then((m) => m.CrossEngineActions)
+
+/** The lead/list/task/notify actions live in their own module. */
+const automationActions = () => import('./crm-workflow-actions')
 
 type RunContext = {
   runId: string
@@ -218,6 +231,8 @@ async function executeNode(
   pause?: boolean
   /** Set by a delay step: pause the run for this long. */
   delayMs?: number
+  /** Set by the end node: stop the run here with this outcome. */
+  end?: { outcome: string }
 }> {
   const { data } = node
   const scope = ctx.scope
@@ -386,6 +401,20 @@ async function executeNode(
         return { output: { simulated: true, to: phone, variables, text } }
       }
       if (!phone) return { output: { skipped: true, reason: 'no recipient' } }
+      const blocked = await CrmCommunicationBlockService.isBlocked(
+        ctx.workspaceId,
+        { phone, channel: 'WHATSAPP', legacyOptOut: false },
+      )
+      if (blocked.ok && blocked.value) {
+        return {
+          output: {
+            skipped: true,
+            reason: 'blocked',
+            to: phone,
+            block: blocked.value.reason,
+          },
+        }
+      }
       const sent = await (await crossEngine()).sendWhatsApp({
         workspaceId: ctx.workspaceId,
         source: 'crm_workflow',
@@ -469,6 +498,22 @@ async function executeNode(
         },
         pause: true,
       }
+    }
+    default: {
+      const { executeAutomationAction } = await automationActions()
+      const done = await executeAutomationAction(node, {
+        runId: ctx.runId,
+        workspaceId: ctx.workspaceId,
+        actingUserId: ctx.actingUserId,
+        scope,
+        testMode: ctx.testMode,
+        resolve: (expression) =>
+          expression === undefined
+            ? ''
+            : String(resolveExpression(expression, scope) ?? ''),
+      })
+      if (!done) throw new Error(`Unknown node type: ${String(data.type)}`)
+      return done
     }
   }
 }
@@ -643,13 +688,16 @@ async function processQueue(args: {
   ctx: RunContext
   queue: CrmWorkflowNode[]
   visited: Set<string>
+  /** A rerun: steps already done (reused) or failed (retried in place). */
+  prior?: Map<string, StepOutcome>
 }): Promise<void> {
-  const { params, ctx, queue, visited } = args
+  const { params, ctx, queue, visited, prior } = args
   const byId = nodeMap(params.definition)
   const adj = buildAdjacency(params.definition)
   let failed = false
   let firstError: string | null = null
   let paused = false
+  let endOutcome: string | null = null
 
   while (queue.length > 0) {
     const node = queue.shift()
@@ -657,14 +705,68 @@ async function processQueue(args: {
     if (visited.has(node.id)) continue
     visited.add(node.id)
 
-    const step = await CrmWorkflowRunRepository.createStep({
-      runId: params.runId,
-      nodeId: node.id,
-      nodeType: node.data.type,
-      status: 'RUNNING',
-      input: ctx.scope.steps as Prisma.InputJsonValue,
-    })
-    const stepId = step.ok ? step.value.id : null
+    if (!ctx.testMode) {
+      const decision = await checkGate(params.runId)
+      if (decision === 'cancel') {
+        await CrmWorkflowRunRepository.clearPause(params.runId)
+        await CrmWorkflowRunRepository.setStatus(params.runId, 'CANCELED', {
+          error: 'Automação cancelada',
+          finishedAt: new Date(),
+        })
+        return
+      }
+      if (decision === 'hold') {
+        queue.unshift(node)
+        visited.delete(node.id)
+        await holdRunningRun(params.runId, pausedState(ctx, queue, visited))
+        return
+      }
+    }
+
+    // Rerun: a step that already finished is not executed again.
+    const done = prior?.get(node.id)
+    if (done && (done.status === 'COMPLETED' || done.status === 'SKIPPED')) {
+      const alias = node.data.outputAlias ?? node.id
+      ;(ctx.scope.steps as Record<string, unknown>)[alias] = {
+        output: done.output,
+      }
+      const out = (done.output ?? {}) as { passes?: boolean; branch?: string }
+      if (node.data.type === 'filter') {
+        if (done.status === 'COMPLETED' && out.passes !== false) {
+          queue.push(...nextNodes(node.id, undefined, adj, byId))
+        }
+        continue
+      }
+      if (node.data.type === 'end-automation') {
+        endOutcome = (done.output as { outcome?: string } | null)?.outcome ?? null
+        queue.length = 0
+        break
+      }
+      queue.push(...nextNodes(node.id, out.branch, adj, byId))
+      continue
+    }
+
+    const retried = done?.status === 'FAILED' ? done : null
+    let stepId: string | null
+    if (retried) {
+      await CrmWorkflowRunRepository.updateStep(retried.id, {
+        status: 'RUNNING',
+        error: null,
+        attempts: retried.attempts + 1,
+        startedAt: new Date(),
+        finishedAt: null,
+      })
+      stepId = retried.id
+    } else {
+      const step = await CrmWorkflowRunRepository.createStep({
+        runId: params.runId,
+        nodeId: node.id,
+        nodeType: node.data.type,
+        status: 'RUNNING',
+        input: ctx.scope.steps as Prisma.InputJsonValue,
+      })
+      stepId = step.ok ? step.value.id : null
+    }
     const startedAt = new Date()
 
     try {
@@ -752,16 +854,21 @@ async function processQueue(args: {
 
       if (stepId) {
         await CrmWorkflowRunRepository.updateStep(stepId, {
-          status: 'COMPLETED',
+          status: stepStatusOf(result.output),
           output: result.output as Prisma.InputJsonValue,
           startedAt,
           finishedAt: new Date(),
         })
       }
+      if (result.end) {
+        endOutcome = result.end.outcome
+        queue.length = 0
+        break
+      }
       queue.push(...nextNodes(node.id, result.sourceHandle, adj, byId))
     } catch (cause) {
       failed = true
-      const message = cause instanceof Error ? cause.message : String(cause)
+      const message = safeErrorMessage(cause)
       firstError = firstError ?? message
       if (stepId) {
         await CrmWorkflowRunRepository.updateStep(stepId, {
@@ -776,13 +883,34 @@ async function processQueue(args: {
 
   if (paused) return // status já foi setado pra WAITING.
 
-  await CrmWorkflowRunRepository.setStatus(
-    params.runId,
-    failed ? 'FAILED' : 'COMPLETED',
-    { error: firstError, finishedAt: new Date() },
-  )
+  const all = await loadRunSteps(params.runId)
+  const status = all
+    ? finalRunStatus(all, failed)
+    : failed
+      ? 'FAILED'
+      : 'COMPLETED'
+  await CrmWorkflowRunRepository.setStatus(params.runId, status, {
+    error: firstError,
+    finishedAt: new Date(),
+    outcome: endOutcome,
+  })
   if (failed) {
     await notifyRunOutcome(params, { kind: 'failed', error: firstError })
+  }
+  if (!ctx.testMode) {
+    const workflow = await CrmWorkflowRunRepository.findRunWorkflow(
+      params.runId,
+    )
+    await recordRunTimeline({
+      workspaceId: params.workspaceId,
+      runId: params.runId,
+      workflowName: workflow.ok && workflow.value ? workflow.value.name : 'Automação',
+      triggerType: ctx.triggerType,
+      triggerPayload: ctx.triggerPayload,
+      status,
+      outcome: endOutcome,
+      error: firstError,
+    })
   }
 }
 
@@ -903,6 +1031,13 @@ export async function resumeCrmWorkflowAfterDelay(
   const step = run.steps.find((s) => s.id === stepId)
   if (step?.nodeType !== 'delay' || !run.state) return 'stale'
 
+  const decision = await checkGate(runId)
+  if (decision === 'cancel') return 'stale'
+  if (decision === 'hold') {
+    await holdDelayedRun(runId)
+    return 'stale'
+  }
+
   const output = (step.output ?? {}) as { delayMs?: number; resumeAt?: string }
   const now = clock()
   const resumeAtMs = output.resumeAt ? Date.parse(output.resumeAt) : Number.NaN
@@ -932,6 +1067,9 @@ export async function resumeCrmWorkflowAfterDelay(
     })
     return 'failed'
   }
+
+  // The job and the overdue sweep can both fire: only one takes the run.
+  if (!(await claimWaitingRun(runId, stepId))) return 'stale'
 
   const definition = parseCrmWorkflowDefinition(version.value.definition)
   await CrmWorkflowRunRepository.updateStep(stepId, {
@@ -972,4 +1110,98 @@ export async function resumeCrmWorkflowAfterDelay(
     visited: new Set(resume.visited),
   })
   return 'resumed'
+}
+
+/**
+ * Continues a run a pause held between two steps (policy HOLD), from the queue
+ * saved in `run.state`. Idempotent: a run no longer held is left alone.
+ */
+export async function resumeCrmWorkflowHeld(
+  runId: string,
+  clock: () => Date = systemClock,
+): Promise<'resumed' | 'stale' | 'failed'> {
+  const found = await CrmWorkflowRunRepository.findById(runId)
+  if (!found.ok) throw new Error(`crm workflow resume: ${found.error.message}`)
+  const run = found.value
+  if (run?.status !== 'WAITING' || !run.held || !run.state) return 'stale'
+  if (!(await claimWaitingRun(runId, null))) return 'stale'
+
+  const { scope, resume } = splitPausedState(run.state as Record<string, unknown>)
+  const version = await CrmWorkflowVersionRepository.findById(run.versionId)
+  if (!version.ok) throw new Error(`crm workflow resume: ${version.error.message}`)
+  if (!resume || !version.value) {
+    await CrmWorkflowRunRepository.setStatus(runId, 'FAILED', {
+      error: 'Não foi possível retomar a execução depois da pausa.',
+      finishedAt: clock(),
+    })
+    return 'failed'
+  }
+  const definition = parseCrmWorkflowDefinition(version.value.definition)
+  const byId = nodeMap(definition)
+  await processQueue({
+    params: {
+      runId,
+      workspaceId: resume.workspaceId,
+      actingUserId: resume.actingUserId,
+      definition,
+      triggerType: resume.triggerType,
+      triggerPayload: run.triggerPayload,
+      testMode: false,
+      now: clock,
+    },
+    ctx: {
+      runId,
+      workspaceId: resume.workspaceId,
+      actingUserId: resume.actingUserId,
+      triggerType: resume.triggerType,
+      triggerPayload: run.triggerPayload,
+      testMode: false,
+      now: clock,
+      scope,
+    },
+    queue: pendingNodes(resume, byId),
+    visited: new Set(resume.visited),
+  })
+  return 'resumed'
+}
+
+/**
+ * Reruns a FAILED run from its failed step: steps that completed are reused
+ * (their output rebuilds the scope, nothing is sent twice), the failed one is
+ * retried in place and the rest of the graph follows.
+ */
+export async function rerunCrmWorkflow(
+  params: Omit<RunCrmWorkflowParams, 'testMode'>,
+  steps: StepOutcome[],
+): Promise<void> {
+  const ctx: RunContext = {
+    runId: params.runId,
+    workspaceId: params.workspaceId,
+    actingUserId: params.actingUserId,
+    triggerType: params.triggerType,
+    triggerPayload: params.triggerPayload,
+    testMode: false,
+    now: params.now ?? systemClock,
+    scope: {
+      trigger: {
+        type: params.triggerType,
+        payload: params.triggerPayload,
+        record: extractRecord(params.triggerPayload),
+      },
+      steps: {} as Record<string, unknown>,
+    },
+  }
+  await CrmWorkflowRunRepository.setStatus(params.runId, 'RUNNING')
+  await processQueue({
+    params: { ...params, testMode: false },
+    ctx,
+    queue: nextNodes(
+      'trigger',
+      undefined,
+      buildAdjacency(params.definition),
+      nodeMap(params.definition),
+    ),
+    visited: new Set<string>(),
+    prior: new Map(steps.map((step) => [step.nodeId, step])),
+  })
 }

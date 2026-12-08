@@ -139,6 +139,7 @@ import {
   CrmTaskRemindersCron,
   CrmWorkflowContractExpiryCron,
   CrmWorkflowNoResponseCron,
+  CrmWorkflowRunCleanupCron,
   CrmWorkflowScheduleCron,
   DatabaseBackupCron,
   DocumentsAnalyticsFlushCron,
@@ -302,6 +303,12 @@ export async function scheduleCrmWorkflowScheduleJobs(): Promise<void> {
     CrmWorkflowScheduleJob.RunTick,
     { pattern: CrmWorkflowScheduleCron, tz: RetentionTimezone },
     { name: CrmWorkflowScheduleJob.RunTick, data: {} },
+  )
+
+  await queue.upsertJobScheduler(
+    CrmWorkflowScheduleJob.CleanupRuns,
+    { pattern: CrmWorkflowRunCleanupCron, tz: RetentionTimezone },
+    { name: CrmWorkflowScheduleJob.CleanupRuns, data: {} },
   )
 
   logger.info('queue.scheduler.crm_workflow_schedule_registered', {

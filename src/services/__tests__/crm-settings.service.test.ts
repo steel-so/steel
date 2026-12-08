@@ -45,6 +45,7 @@ describe('CrmSettingsService', () => {
         customerWinbackCampaignId: null,
         renewalLeadDays: 60,
         renewalAutoCreateOpportunity: true,
+        workflowRunRetentionDays: 90,
         isDefault: true,
         updatedById: null,
         updatedAt: null,

@@ -2,10 +2,14 @@
 
 import {
   Add01Icon,
+  Analytics01Icon,
+  BotIcon,
+  Briefcase01Icon,
   BulbIcon,
   Calendar03Icon,
   CallReceivedIcon,
   Cancel01Icon,
+  CheckListIcon,
   CheckmarkCircle02Icon,
   ClipboardIcon,
   Cursor01Icon,
@@ -15,15 +19,21 @@ import {
   Edit02Icon,
   FilterIcon,
   GitBranchIcon,
+  ListViewIcon,
   Mail01Icon,
   MailAdd01Icon,
   MailOpen01Icon,
   MailRemove01Icon,
+  Notification01Icon,
   PlayIcon,
   PlusSignIcon,
   Search01Icon,
+  StopCircleIcon,
+  ThermometerIcon,
   Ticket01Icon,
   Time04Icon,
+  UserMinus01Icon,
+  UserSwitchIcon,
   WaterPumpIcon,
   WebhookIcon,
   WhatsappIcon,
@@ -56,6 +66,8 @@ import {
   useState,
 } from 'react'
 import { WorkflowConfigPanel } from '@/app/_components/crm/workflow/workflow-config-panel'
+import { WorkflowLifecycleMenu } from '@/app/_components/crm/workflow/workflow-lifecycle-menu'
+import { WorkflowVersionsDrawer } from '@/app/_components/crm/workflow/workflow-versions-drawer'
 import {
   WORKFLOW_NODE_LABELS,
   WORKFLOW_TRIGGER_LABELS,
@@ -255,6 +267,72 @@ const NODE_META: Record<
     icon: Ticket01Icon,
     group: 'ServiceDesk',
   },
+  'end-automation': {
+    label: WORKFLOW_NODE_LABELS['end-automation'],
+    description: 'Termina a execução com um resultado no histórico',
+    icon: StopCircleIcon,
+    group: 'Controle',
+  },
+  'add-to-list': {
+    label: WORKFLOW_NODE_LABELS['add-to-list'],
+    description: 'Coloca o contato em uma lista de e-mail',
+    icon: ListViewIcon,
+    group: 'Comunicação',
+  },
+  'remove-from-list': {
+    label: WORKFLOW_NODE_LABELS['remove-from-list'],
+    description: 'Tira o contato de uma lista de e-mail',
+    icon: UserMinus01Icon,
+    group: 'Comunicação',
+  },
+  'change-score': {
+    label: WORKFLOW_NODE_LABELS['change-score'],
+    description: 'Soma, subtrai ou define a pontuação do lead',
+    icon: Analytics01Icon,
+    group: 'Lead',
+  },
+  'change-classification': {
+    label: WORKFLOW_NODE_LABELS['change-classification'],
+    description: 'Define se o lead é frio, morno, quente ou qualificado',
+    icon: ThermometerIcon,
+    group: 'Lead',
+  },
+  'change-stage': {
+    label: WORKFLOW_NODE_LABELS['change-stage'],
+    description: 'Avança o lead no funil, dentro dos limites do gestor',
+    icon: GitBranchIcon,
+    group: 'Lead',
+  },
+  'start-ai-attendance': {
+    label: WORKFLOW_NODE_LABELS['start-ai-attendance'],
+    description: 'Liga a resposta automática da IA na conversa',
+    icon: BotIcon,
+    group: 'Lead',
+  },
+  'handoff-to-human': {
+    label: WORKFLOW_NODE_LABELS['handoff-to-human'],
+    description: 'Passa a conversa para uma pessoa ou equipe e desliga a IA',
+    icon: UserSwitchIcon,
+    group: 'Lead',
+  },
+  'create-opportunity': {
+    label: WORKFLOW_NODE_LABELS['create-opportunity'],
+    description: 'Abre uma oportunidade e define o responsável',
+    icon: Briefcase01Icon,
+    group: 'Comercial',
+  },
+  'create-task': {
+    label: WORKFLOW_NODE_LABELS['create-task'],
+    description: 'Cria uma tarefa ou um follow-up com prazo',
+    icon: CheckListIcon,
+    group: 'Comercial',
+  },
+  notify: {
+    label: WORKFLOW_NODE_LABELS.notify,
+    description: 'Avisa uma pessoa, o responsável ou uma equipe',
+    icon: Notification01Icon,
+    group: 'Humano',
+  },
 }
 
 /* ============================== custom nodes ============================= */
@@ -438,6 +516,7 @@ function WorkflowEditorInner({
     useState<CrmWorkflowDefinition | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [runsOpen, setRunsOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
 
   // Sincroniza o estado local quando o draft carrega/recarrega.
   useEffect(() => {
@@ -674,6 +753,14 @@ function WorkflowEditorInner({
       <WorkflowTopBar
         name={workflow.name}
         status={workflow.status}
+        lifecycle={
+          <WorkflowLifecycleMenu
+            workspaceId={workspaceId}
+            workflow={workflow}
+            onShowVersions={() => setVersionsOpen(true)}
+            onDuplicated={(id) => router.push(`/${slug}/crm/workflows/${id}`)}
+          />
+        }
         onBack={() => router.push(`/${slug}/crm/workflows`)}
         onActivate={onActivate}
         onDiscard={onDiscard}
@@ -730,15 +817,41 @@ function WorkflowEditorInner({
         open={runsOpen}
         onOpenChange={setRunsOpen}
       />
+      <WorkflowVersionsDrawer
+        workspaceId={workspaceId}
+        workflowId={workflowId}
+        open={versionsOpen}
+        onOpenChange={setVersionsOpen}
+      />
     </div>
   )
 }
 
 /* =============================== top bar ================================ */
 
+const TOP_BAR_STATUS: Record<string, { label: string; tone: string }> = {
+  ACTIVE: {
+    label: 'Ativo',
+    tone: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600',
+  },
+  PAUSED: {
+    label: 'Pausado',
+    tone: 'border-sky-500/40 bg-sky-500/10 text-sky-600',
+  },
+  CANCELED: {
+    label: 'Cancelado',
+    tone: 'border-zinc-500/40 bg-zinc-500/10 text-zinc-600',
+  },
+  DRAFT: {
+    label: 'Rascunho',
+    tone: 'border-amber-500/40 bg-amber-500/10 text-amber-600',
+  },
+}
+
 export function WorkflowTopBar({
   name,
   status,
+  lifecycle,
   onBack,
   onActivate,
   onDiscard,
@@ -750,6 +863,8 @@ export function WorkflowTopBar({
 }: {
   name: string
   status: string
+  /** Status actions (pause, cancel, duplicate, versions), when allowed. */
+  lifecycle?: ReactNode
   onBack: () => void
   onActivate: () => void
   onDiscard: () => void
@@ -773,12 +888,10 @@ export function WorkflowTopBar({
       <span
         className={cn(
           'shrink-0 rounded-full border px-2 py-0.5 text-xs',
-          status === 'ACTIVE'
-            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'
-            : 'border-amber-500/40 bg-amber-500/10 text-amber-600',
+          (TOP_BAR_STATUS[status] ?? TOP_BAR_STATUS.DRAFT).tone,
         )}
       >
-        {status === 'ACTIVE' ? 'Ativo' : 'Rascunho'}
+        {(TOP_BAR_STATUS[status] ?? TOP_BAR_STATUS.DRAFT).label}
       </span>
       {/* Below `lg` the buttons collapse to icons (with an accessible name)
           so the bar fits a phone without clipping "Ativar". */}
@@ -819,11 +932,13 @@ export function WorkflowTopBar({
           size='sm'
           onClick={onActivate}
           aria-label='Ativar'
+          disabled={status === 'CANCELED'}
           data-tour='workflow-activate'
         >
           <SteelIcon icon={CheckmarkCircle02Icon} strokeWidth={2} />
           <span className='hidden lg:inline'>Ativar</span>
         </Button>
+        {lifecycle}
         <AddMenu
           onPickTrigger={onPickTrigger}
           onAddNode={onAddNode}
@@ -1119,6 +1234,34 @@ function defaultNodeData(type: CrmWorkflowNodeType): CrmWorkflowNodeData {
       return { type, connectionId: '', to: '', variables: [] }
     case 'create-ticket':
       return { type, ticketType: 'INCIDENT', title: '' }
+    case 'end-automation':
+      return { type, outcome: 'Concluída' }
+    case 'add-to-list':
+      return { type, listId: '' }
+    case 'remove-from-list':
+      return { type, listId: '' }
+    case 'change-score':
+      return { type, mode: 'add', points: 10 }
+    case 'change-classification':
+      return { type, temperature: 'WARM' }
+    case 'change-stage':
+      return { type, stage: 'QUALIFIED' }
+    case 'start-ai-attendance':
+      return { type }
+    case 'handoff-to-human':
+      return { type }
+    case 'create-opportunity':
+      return { type, name: '{{trigger.record.name}}' }
+    case 'create-task':
+      return {
+        type,
+        title: '',
+        kind: 'TASK',
+        dueIn: 1,
+        dueUnit: 'days',
+      }
+    case 'notify':
+      return { type, audience: 'OWNER', title: '', body: '' }
   }
 }
 

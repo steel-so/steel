@@ -539,6 +539,7 @@ export const NotificationListDTO = dto(
           'CRM_CAMPAIGN_FINISHED',
           'CRM_WORKFLOW_FAILED',
           'CRM_WORKFLOW_WAITING',
+          'CRM_WORKFLOW_NOTICE',
           'CRM_SOCIAL_POST_FAILED',
           'CRM_COMPETITOR_SYNC_FAILED',
           'MEMBER_JOINED',

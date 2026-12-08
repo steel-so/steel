@@ -1,8 +1,10 @@
 import type { CrmWorkflow } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import {
+  crmWorkflowCanceled,
   crmWorkflowExecutionFailed,
   crmWorkflowInvalidDefinition,
+  crmWorkflowInvalidTransition,
   crmWorkflowNotFound,
   crmWorkflowVersionNotDraft,
   crmWorkflowVersionNotFound,
@@ -16,13 +18,16 @@ import {
   toCrmWorkflowVersionDTO,
   triggerTypeToPrisma,
 } from '@/src/mappers/crm-workflow.mapper'
+import { CrmWorkflowLifecycleService } from './crm-workflow-lifecycle.service'
 import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
   CrmWorkflowVersionRepository,
 } from '@/src/repositories/crm-workflow.repository'
 import {
+  type ActivateCrmWorkflowDTO,
   type CreateCrmWorkflowDTO,
+  type ListCrmWorkflowRunsQuery,
   type CrmWorkflowDefinition,
   CrmWorkflowDefinitionSchema,
   type CrmWorkflowDTO,
@@ -105,6 +110,7 @@ export const CrmWorkflowService = {
   async list(
     actorId: string,
     workspaceId: string,
+    options: { includeArchived?: boolean } = {},
   ): Promise<Result<CrmWorkflowDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'workflows',
@@ -112,9 +118,19 @@ export const CrmWorkflowService = {
     })
     if (!membership.ok) return membership
 
-    const list = await CrmWorkflowRepository.listByWorkspace(workspaceId)
+    const list = await CrmWorkflowRepository.listByWorkspace(
+      workspaceId,
+      options,
+    )
     if (!list.ok) return list
-    return ok(list.value.map(toCrmWorkflowDTO))
+    const stats = await CrmWorkflowRepository.runStats(
+      list.value.map((wf) => wf.id),
+    )
+    return ok(
+      list.value.map((wf) =>
+        toCrmWorkflowDTO(wf, stats.ok ? stats.value.get(wf.id) : undefined),
+      ),
+    )
   },
 
   async getById(
@@ -147,12 +163,12 @@ export const CrmWorkflowService = {
 
     const existing = await loadInWorkspace(workspaceId, workflowId)
     if (!existing.ok) return existing
+    if (existing.value.status === 'CANCELED') return err(crmWorkflowCanceled())
 
     const updated = await CrmWorkflowRepository.update(workflowId, {
       updatedById: actorId,
       name: dto.name,
       description: dto.description,
-      status: dto.status,
     })
     if (!updated.ok) return updated
 
@@ -247,6 +263,8 @@ export const CrmWorkflowService = {
     const existing = await loadInWorkspace(workspaceId, workflowId)
     if (!existing.ok) return existing
 
+    if (existing.value.status === 'CANCELED') return err(crmWorkflowCanceled())
+
     const draft = await CrmWorkflowVersionRepository.findDraft(workflowId)
     if (!draft.ok) return draft
     if (!draft.value) return err(crmWorkflowVersionNotDraft())
@@ -266,81 +284,30 @@ export const CrmWorkflowService = {
     return ok(toCrmWorkflowVersionDTO(updated.value))
   },
 
-  /** Activate: precisa ter trigger configurado. */
+  /** Publishes the draft (see `CrmWorkflowLifecycleService.activate`). */
   async activate(
     actorId: string,
     workspaceId: string,
     workflowId: string,
+    dto: ActivateCrmWorkflowDTO = {},
   ): Promise<Result<CrmWorkflowDTO>> {
-    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
-      resource: 'workflows',
-      action: 'EDIT',
-    })
-    if (!membership.ok) return membership
-
-    const existing = await loadInWorkspace(workspaceId, workflowId)
-    if (!existing.ok) return existing
-
-    const draft = await CrmWorkflowVersionRepository.findDraft(workflowId)
-    if (!draft.ok) return draft
-    if (!draft.value) return err(crmWorkflowVersionNotDraft())
-
-    const definition = parseCrmWorkflowDefinition(draft.value.definition)
-    if (!definition.trigger.data) {
-      return err(
-        crmWorkflowInvalidDefinition('Configure o trigger antes de ativar'),
-      )
-    }
-
-    const activated = await CrmWorkflowVersionRepository.activateDraft(
-      workflowId,
-      draft.value.id,
-    )
-    if (!activated.ok) return activated
-
-    const reloaded = await CrmWorkflowRepository.findById(workflowId)
-    if (!reloaded.ok) return reloaded
-    if (!reloaded.value) return err(crmWorkflowNotFound())
-
-    auditMutation({
-      entity: 'crm_workflow',
-      action: 'update',
+    return CrmWorkflowLifecycleService.activate(
       actorId,
-      targetId: workflowId,
-      meta: { status: 'ACTIVE' },
-    })
-    return ok(toCrmWorkflowDTO(reloaded.value))
+      workspaceId,
+      workflowId,
+      dto,
+    )
   },
 
-  /** Deactivate: só muda o status — não mexe nas versões. */
+  /** Legacy name of "pause": stops new runs, in-flight runs keep going. */
   async deactivate(
     actorId: string,
     workspaceId: string,
     workflowId: string,
   ): Promise<Result<CrmWorkflowDTO>> {
-    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
-      resource: 'workflows',
-      action: 'EDIT',
+    return CrmWorkflowLifecycleService.pause(actorId, workspaceId, workflowId, {
+      inFlight: 'KEEP',
     })
-    if (!membership.ok) return membership
-
-    const existing = await loadInWorkspace(workspaceId, workflowId)
-    if (!existing.ok) return existing
-
-    const updated = await CrmWorkflowRepository.update(workflowId, {
-      updatedById: actorId,
-      status: 'DEACTIVATED',
-    })
-    if (!updated.ok) return updated
-
-    auditMutation({
-      entity: 'crm_workflow',
-      action: 'update',
-      actorId,
-      targetId: workflowId,
-      meta: { status: 'DEACTIVATED' },
-    })
-    return ok(toCrmWorkflowDTO(updated.value))
   },
 
   /** Discard: descarta alterações no draft (volta para o ACTIVE). */
@@ -368,6 +335,7 @@ export const CrmWorkflowService = {
     actorId: string,
     workspaceId: string,
     workflowId: string,
+    filters: Partial<ListCrmWorkflowRunsQuery> = {},
   ): Promise<Result<CrmWorkflowRunDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'workflows',
@@ -378,7 +346,10 @@ export const CrmWorkflowService = {
     const existing = await loadInWorkspace(workspaceId, workflowId)
     if (!existing.ok) return existing
 
-    const list = await CrmWorkflowRunRepository.listByWorkflow(workflowId)
+    const list = await CrmWorkflowRunRepository.listByWorkflow(
+      workflowId,
+      filters,
+    )
     if (!list.ok) return list
     return ok(list.value.map((run) => toCrmWorkflowRunDTO(run)))
   },
@@ -424,6 +395,13 @@ export const CrmWorkflowService = {
 
     const existing = await loadInWorkspace(workspaceId, workflowId)
     if (!existing.ok) return existing
+
+    if (!dto.test && existing.value.status === 'CANCELED') {
+      return err(crmWorkflowCanceled())
+    }
+    if (!dto.test && existing.value.status === 'PAUSED') {
+      return err(crmWorkflowInvalidTransition('A automação está pausada'))
+    }
 
     // Em test mode usamos o DRAFT (preview); senão, a versão ACTIVE.
     const versionResult = dto.test

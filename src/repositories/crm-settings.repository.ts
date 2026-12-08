@@ -44,6 +44,7 @@ export const CrmSettingsRepository = {
       customerWinbackCampaignId?: string | null
       renewalLeadDays?: number
       renewalAutoCreateOpportunity?: boolean
+      workflowRunRetentionDays?: number
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

@@ -45,6 +45,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   email: 'E-mail',
   dashboards: 'Painéis',
   workflows: 'Workflows',
+  'workflow-status': 'Workflows · Ativar, pausar e cancelar',
   social: 'Social',
   integrations: 'Integrações',
   members: 'Membros',

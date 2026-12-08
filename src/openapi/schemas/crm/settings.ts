@@ -82,6 +82,11 @@ export const CrmSettingsDTO = dto(
       description:
         'Abrir a oportunidade de renovação automaticamente. Só OWNER/ADMIN alteram.',
     }),
+    workflowRunRetentionDays: z.number().int().meta({
+      description:
+        'Dias que o histórico de execuções das automações é mantido; uma rotina diária apaga as execuções mais antigas. Padrão 90.',
+      example: 90,
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

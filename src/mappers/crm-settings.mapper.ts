@@ -45,6 +45,7 @@ export function toCrmSettingsDTO(
     customerWinbackCampaignId: settings.customerWinbackCampaignId,
     renewalLeadDays: settings.renewalLeadDays,
     renewalAutoCreateOpportunity: settings.renewalAutoCreateOpportunity,
+    workflowRunRetentionDays: settings.workflowRunRetentionDays,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),
