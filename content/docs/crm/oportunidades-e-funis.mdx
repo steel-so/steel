@@ -19,6 +19,26 @@ ficha, os botões **WhatsApp** e **Ligar** falam com o contato da oportunidade e
 com o ServiceDesk ligado, **Criar chamado** abre um chamado ligado a ela. Os
 filtros e a ordem da tabela ficam guardados neste navegador.
 
+### Quem fica com a oportunidade
+
+Se você escolher um **Responsável** ao criar, ele vale. Se deixar em branco, o
+Steel pode escolher por você, conforme as regras que o dono ou um administrador
+definiu em **Configurações › Responsável das oportunidades**:
+
+- **Carteira de clientes**: o responsável pela conta da empresa da oportunidade
+  (ou, sem empresa, da empresa do ponto de contato).
+- **Produto**: o responsável pelo primeiro produto da oportunidade que tiver um.
+  Defina em **Produtos e Serviços**, na coluna **Responsável**.
+- **Rodízio**: quem recebeu uma oportunidade há mais tempo, entre os membros
+  escolhidos para o rodízio. Quem ainda não recebeu nenhuma vai primeiro, e
+  quem saiu do workspace é pulado.
+
+As regras ativas são tentadas na ordem da lista, e a primeira que achar alguém
+vence. Sem nenhuma regra ativa, o responsável fica em branco até alguém
+escolher. A pessoa escolhida recebe uma notificação, e a coluna **Atribuição**
+da tabela mostra "Atribuída por carteira", "por produto" ou "por rodízio". Você
+pode trocar o responsável a qualquer momento; ao trocar na mão, a indicação some.
+
 ### Buscar com uma pergunta
 
 Em **Oportunidades**, a barra acima da tabela aceita uma pergunta em português,

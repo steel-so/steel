@@ -18,6 +18,8 @@ export function createFakeCrmProduct(
     billingType: 'ONE_TIME',
     kind: 'PRODUCT',
     active: true,
+    ownerId: null,
+    teamUserIds: [],
     position: 0,
     createdById: createId(),
     updatedById: null,
@@ -43,6 +45,8 @@ export function createFakeCrmProductDTO(
     billingType: 'ONE_TIME',
     kind: 'PRODUCT',
     active: true,
+    ownerId: null,
+    teamUserIds: [],
     position: 0,
     createdById: createId(),
     updatedById: null,
@@ -58,7 +62,14 @@ export async function seedCrmProduct(
   overrides?: Partial<
     Pick<
       CrmProduct,
-      'name' | 'sku' | 'unitPrice' | 'active' | 'position' | 'deletedAt'
+      | 'name'
+      | 'sku'
+      | 'unitPrice'
+      | 'active'
+      | 'position'
+      | 'deletedAt'
+      | 'ownerId'
+      | 'teamUserIds'
     >
   >,
 ) {

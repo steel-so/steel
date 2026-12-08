@@ -1,4 +1,8 @@
-import type { CrmLeadStage, CrmSettings } from '@prisma/client'
+import type {
+  CrmLeadStage,
+  CrmOwnerStrategy,
+  CrmSettings,
+} from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -25,6 +29,8 @@ export const CrmSettingsRepository = {
       leadReopenStage?: CrmLeadStage
       proposalValidityDays?: number
       notifyProposalExpiry?: boolean
+      opportunityOwnerStrategy?: CrmOwnerStrategy[]
+      opportunityOwnerPool?: string[]
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

@@ -70,6 +70,8 @@ export const CrmProductService = {
       billingType: dto.billingType,
       kind: dto.kind,
       active: dto.active,
+      ownerId: dto.ownerId,
+      teamUserIds: dto.teamUserIds,
     })
 
     if (!result.ok) {
@@ -117,6 +119,8 @@ export const CrmProductService = {
       billingType: dto.billingType,
       kind: dto.kind,
       active: dto.active,
+      ownerId: dto.ownerId,
+      teamUserIds: dto.teamUserIds,
       updatedById: actorId,
     })
 

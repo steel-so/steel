@@ -122,6 +122,12 @@ const COLUMNS: GridColumn[] = [
   { key: 'updatedAt', header: 'Última atualização', kind: 'readonly-date' },
 ]
 
+const OWNER_STRATEGY_HINTS = {
+  PORTFOLIO: 'Atribuída por carteira',
+  PRODUCT: 'Atribuída por produto',
+  ROUND_ROBIN: 'Atribuída por rodízio',
+} as const
+
 const BRL = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
@@ -148,6 +154,21 @@ export function CrmOpportunitiesTable({
   const columns = useMemo<GridColumn[]>(
     () => [
       ...COLUMNS,
+      {
+        key: 'ownerStrategy',
+        header: 'Atribuição',
+        kind: 'custom',
+        readonly: true,
+        renderCell: (row) => {
+          const strategy =
+            row.ownerStrategy as CrmOpportunityDTO['ownerStrategy']
+          return strategy ? (
+            <span className='text-muted-foreground text-xs'>
+              {OWNER_STRATEGY_HINTS[strategy]}
+            </span>
+          ) : null
+        },
+      },
       {
         key: 'lineItems',
         header: 'Produtos e serviços',

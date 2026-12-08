@@ -87,6 +87,13 @@ const COLUMNS: GridColumn[] = [
   },
   { key: 'active', header: 'Ativo', kind: 'boolean' },
   {
+    key: 'ownerId',
+    header: 'Responsável',
+    kind: 'relation',
+    relationKind: 'users',
+    clearable: true,
+  },
+  {
     key: 'createdById',
     header: 'Criado por',
     kind: 'relation',

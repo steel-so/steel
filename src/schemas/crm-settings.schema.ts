@@ -16,11 +16,28 @@ export const CrmLeadOpenStageEnum = z.enum(CRM_LEAD_OPEN_STAGES)
 
 export type CrmLeadOpenStage = z.infer<typeof CrmLeadOpenStageEnum>
 
+/**
+ * Regras de atribuição automática do responsável de uma oportunidade nova:
+ * carteira (dono da conta), produto e rodízio.
+ */
+export const CRM_OWNER_STRATEGIES = [
+  'PORTFOLIO',
+  'PRODUCT',
+  'ROUND_ROBIN',
+] as const
+
+export const CrmOwnerStrategyEnum = z.enum(CRM_OWNER_STRATEGIES)
+
+export type CrmOwnerStrategy = z.infer<typeof CrmOwnerStrategyEnum>
+
+export const CRM_OWNER_POOL_MAX = 100
+
 export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
 
 /**
- * Valores iniciais das configurações do CRM. Uma workspace sem linha em
+ * Valores iniciais das configurações do CRM (a atribuição de responsável
+ * começa vazia: só manual). Uma workspace sem linha em
  * `crm_settings` usa exatamente estes valores (espelhados nos `@default` do
  * model `CrmSettings`).
  */
@@ -50,6 +67,20 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     notifyProposalExpiry: z.boolean().optional(),
+    opportunityOwnerStrategy: z
+      .array(CrmOwnerStrategyEnum)
+      .max(CRM_OWNER_STRATEGIES.length)
+      .refine((order) => new Set(order).size === order.length, {
+        message: 'Cada regra de atribuição só pode aparecer uma vez',
+      })
+      .optional(),
+    opportunityOwnerPool: z
+      .array(z.string().min(1))
+      .max(CRM_OWNER_POOL_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: 'O rodízio não pode repetir usuários',
+      })
+      .optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

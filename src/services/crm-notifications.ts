@@ -63,14 +63,23 @@ export function notifyCrmOpportunityAssigned(input: {
   opportunity: { id: string; name: string }
   ownerId: string | null | undefined
   actorId: string
+  /** Set when the owner came from the automatic routing rules. */
+  routedBy?: 'PORTFOLIO' | 'PRODUCT' | 'ROUND_ROBIN'
 }): Promise<number> {
+  const routedBody = {
+    PORTFOLIO: 'Ela foi atribuída a você pela carteira de clientes.',
+    PRODUCT: 'Ela foi atribuída a você como responsável pelo produto.',
+    ROUND_ROBIN: 'Ela foi atribuída a você pelo rodízio.',
+  } as const
   return emitNotification({
     workspaceId: input.workspaceId,
     recipients: [input.ownerId],
     actorId: input.actorId,
     kind: 'CRM_OPPORTUNITY_ASSIGNED',
     title: `Oportunidade atribuída a você: ${input.opportunity.name}`,
-    body: 'Você agora é o responsável por esta oportunidade.',
+    body: input.routedBy
+      ? routedBody[input.routedBy]
+      : 'Você agora é o responsável por esta oportunidade.',
     path: opportunityPath(input.opportunity.id),
   })
 }

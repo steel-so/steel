@@ -52,6 +52,8 @@ export const CrmProductRepository = {
     billingType?: CrmBillingType
     kind?: CrmCatalogItemKind
     active?: boolean
+    ownerId?: string | null
+    teamUserIds?: string[]
   }): Promise<Result<CrmProduct>> {
     try {
       const position = await prisma.crmProduct.count({
@@ -80,6 +82,8 @@ export const CrmProductRepository = {
       billingType?: CrmBillingType
       kind?: CrmCatalogItemKind
       active?: boolean
+      ownerId?: string | null
+      teamUserIds?: string[]
       updatedById?: string
     },
   ): Promise<Result<CrmProduct>> {

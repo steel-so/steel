@@ -35,6 +35,7 @@ import {
   withCustomFieldsList,
 } from './crm-custom-field-sync'
 import { notifyCrmOpportunityAssigned } from './crm-notifications'
+import { CrmOpportunityOwnerService } from './crm-opportunity-owner.service'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmPipelineService } from './crm-pipeline.service'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
@@ -252,6 +253,14 @@ export const CrmOpportunityService = {
       0,
     )
 
+    const routed = await CrmOpportunityOwnerService.routeForCreate({
+      workspaceId,
+      ownerId: dto.ownerId,
+      companyId: dto.companyId,
+      pointOfContactId: dto.pointOfContactId,
+      productIds: linkedItems.map((item) => item.productId),
+    })
+
     const result = await CrmOpportunityRepository.create({
       workspaceId,
       createdById: actorId,
@@ -267,7 +276,8 @@ export const CrmOpportunityService = {
       stageId: stageRefs.value.stageId,
       companyId: dto.companyId,
       pointOfContactId: dto.pointOfContactId,
-      ownerId: dto.ownerId,
+      ownerId: dto.ownerId ?? routed?.ownerId,
+      ownerStrategy: routed?.strategy,
       source: dto.source,
       ...(stageRefs.value.won ? { wonAt: new Date() } : {}),
     })
@@ -288,7 +298,16 @@ export const CrmOpportunityService = {
       action: 'create',
       actorId,
       targetId: result.value.id,
+      meta: routed ? { ownerStrategy: routed.strategy } : undefined,
     })
+    if (routed) {
+      CrmOpportunityOwnerService.notifyRouted({
+        workspaceId,
+        opportunity: result.value,
+        routed,
+        actorId,
+      })
+    }
 
     // Same repository used by the post-creation add, so totals stay consistent.
     for (const item of linkedItems) {
@@ -378,6 +397,9 @@ export const CrmOpportunityService = {
       companyId: dto.companyId,
       pointOfContactId: dto.pointOfContactId,
       ownerId: dto.ownerId,
+      ...(dto.ownerId !== undefined && dto.ownerId !== existing.value.ownerId
+        ? { ownerStrategy: null }
+        : {}),
       source: dto.source,
       updatedById: actorId,
       ...(wonAt !== undefined ? { wonAt } : {}),

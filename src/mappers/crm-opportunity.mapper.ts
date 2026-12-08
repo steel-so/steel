@@ -22,6 +22,7 @@ export function toCrmOpportunityDTO(
     companyId: opportunity.companyId,
     pointOfContactId: opportunity.pointOfContactId,
     ownerId: opportunity.ownerId,
+    ownerStrategy: opportunity.ownerStrategy,
     source: opportunity.source,
     workspaceId: opportunity.workspaceId,
     createdById: opportunity.createdById,

@@ -15,6 +15,12 @@ import { databaseError, notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/services/crm-notifications')
+vi.mock('@/src/services/crm-opportunity-owner.service', () => ({
+  CrmOpportunityOwnerService: {
+    routeForCreate: vi.fn(async () => null),
+    notifyRouted: vi.fn(),
+  },
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-opportunity.repository')
 vi.mock('@/src/repositories/crm-pipeline.repository')

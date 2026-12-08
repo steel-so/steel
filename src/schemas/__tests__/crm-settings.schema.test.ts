@@ -47,3 +47,37 @@ describe('UpdateCrmSettingsSchema', () => {
     ).toBe(true)
   })
 })
+
+describe('UpdateCrmSettingsSchema owner routing', () => {
+  it('should accept an ordered strategy list and a pool', () => {
+    const parsed = UpdateCrmSettingsSchema.safeParse({
+      opportunityOwnerStrategy: ['PORTFOLIO', 'PRODUCT', 'ROUND_ROBIN'],
+      opportunityOwnerPool: ['u1', 'u2'],
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('should accept an empty list (manual only)', () => {
+    expect(
+      UpdateCrmSettingsSchema.safeParse({ opportunityOwnerStrategy: [] })
+        .success,
+    ).toBe(true)
+  })
+
+  it('should reject duplicated strategies, unknown ones and repeated users', () => {
+    expect(
+      UpdateCrmSettingsSchema.safeParse({
+        opportunityOwnerStrategy: ['PORTFOLIO', 'PORTFOLIO'],
+      }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmSettingsSchema.safeParse({
+        opportunityOwnerStrategy: ['RANDOM'],
+      }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmSettingsSchema.safeParse({ opportunityOwnerPool: ['u1', 'u1'] })
+        .success,
+    ).toBe(false)
+  })
+})
