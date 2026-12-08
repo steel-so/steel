@@ -13,6 +13,11 @@ import {
   CreateCrmReportSchema,
   UpdateCrmReportSchema,
 } from '@/src/schemas/crm-report.schema'
+import {
+  CrmReportRunQuerySchema,
+  DuplicateCrmReportEntrySchema,
+  SaveCrmReportViewSchema,
+} from '@/src/schemas/crm-report-hub.schema'
 import { SalesMetricsQuerySchema } from '@/src/schemas/crm-sales-metrics.schema'
 import { flag } from '../../common'
 import type { ErrorEntry, RouteConfig } from '../../registry'
@@ -23,6 +28,10 @@ import {
   CrmDashboardTvLinkDTO,
   CrmDashboardWidgetDTO,
   CrmReportDataDTO,
+  CrmReportEntryDTO,
+  CrmReportFilterOptionsDTO,
+  CrmReportSavedViewDTO,
+  CrmStandardReportResultDTO,
   CrmReportDTO,
   CrmSalesMetricDTO,
 } from '../../schemas/crm/reports'
@@ -70,7 +79,133 @@ const RUN_NOTE =
 
 const RUN_ERRORS: ErrorEntry[] = [...CRM_ERRORS, REPORT_NOT_FOUND]
 
+const ENTRY_ID = 'ID da entrada do catálogo de relatórios.'
+const REPORT_KEY = 'Id do relatório padrão (`campaigns`, `sales-performance`).'
+
+const FILTER_NOTE =
+  'Filtros na query: `period` (`today`, `7d`, `30d`, `90d`, `month`, `last-month`, `quarter`, `year`) ou `from`/`to` (AAAA-MM-DD, até 5 anos), e listas separadas por vírgula: `campaignIds`, `origins`, `productIds`, `segments`, `channels`, `userIds`, `teamIds`, `stages`, `temperatures`, `states`, `customerStatus`. Sem período, vale `30d`.'
+
+const CATALOG_ENTRY_NOT_FOUND = notFoundError(
+  'CrmReport',
+  'Entrada inexistente no catálogo ou relatório fora do registro',
+)
+
 export const crmReportsRoutes: RouteConfig[] = [
+  /* ------------------------ relatórios padrão (hub) ------------------------ */
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/reports/catalog',
+    tags: TAGS,
+    summary: 'Listar relatórios padrão',
+    description: describe(
+      'Entradas de CRM > Relatórios, as padrão primeiro. As entradas padrão ("Campanhas" e "Desempenho comercial") são criadas na primeira leitura se faltarem.',
+      crmAccess('reports', 'VIEW'),
+    ),
+    responses: {
+      200: { description: 'Entradas.', schema: z.array(CrmReportEntryDTO) },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/reports/catalog/{entryId}/duplicate',
+    tags: TAGS,
+    summary: 'Duplicar relatório padrão',
+    description: describe(
+      'Cria uma cópia (não padrão, excluível) com os mesmos filtros.',
+      crmAccess('reports', 'CREATE'),
+    ),
+    params: { entryId: ENTRY_ID },
+    consent: true,
+    body: {
+      schema: DuplicateCrmReportEntrySchema,
+      example: { name: 'Campanhas de Black Friday' },
+    },
+    responses: {
+      201: { description: 'Cópia criada.', schema: CrmReportEntryDTO },
+    },
+    errors: [...CRM_ERRORS, CATALOG_ENTRY_NOT_FOUND],
+  },
+  {
+    method: 'delete',
+    path: '/workspaces/{id}/crm/reports/catalog/{entryId}',
+    tags: TAGS,
+    summary: 'Excluir entrada do catálogo',
+    description: describe(
+      'Entradas padrão não podem ser excluídas: respondem `409 CRM_REPORT_PROTECTED` (duplique-as).',
+      crmAccess('reports', 'DELETE'),
+    ),
+    params: { entryId: ENTRY_ID },
+    consent: true,
+    responses: { 200: { description: 'Entrada excluída.', schema: null } },
+    errors: [
+      ...CRM_ERRORS,
+      CATALOG_ENTRY_NOT_FOUND,
+      { code: 'CRM_REPORT_PROTECTED', when: 'A entrada é padrão da plataforma' },
+    ],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/reports/filter-options',
+    tags: TAGS,
+    summary: 'Opções dos filtros dos relatórios',
+    description: describe(
+      'Campanhas, usuários, equipes, produtos, segmentos, origens e etapas da barra de filtros.',
+      crmAccess('reports', 'VIEW'),
+    ),
+    responses: {
+      200: { description: 'Opções.', schema: CrmReportFilterOptionsDTO },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/reports/{reportId}/view',
+    tags: TAGS,
+    summary: 'Visão salva do relatório padrão',
+    description: describe(
+      'Os filtros que a pessoa salvou neste relatório (`null` se nunca salvou).',
+      crmAccess('reports', 'VIEW'),
+    ),
+    params: { reportId: REPORT_KEY },
+    responses: {
+      200: {
+        description: 'Visão salva ou `null`.',
+        schema: CrmReportSavedViewDTO.nullable(),
+      },
+    },
+    errors: [...CRM_ERRORS, REPORT_NOT_FOUND],
+  },
+  {
+    method: 'put',
+    path: '/workspaces/{id}/crm/reports/{reportId}/view',
+    tags: TAGS,
+    summary: 'Salvar visão do relatório padrão',
+    description: describe(
+      'Guarda, por pessoa, os filtros (mesmas chaves da query). Valores inválidos respondem `400`.',
+      crmAccess('reports', 'VIEW'),
+    ),
+    params: { reportId: REPORT_KEY },
+    consent: true,
+    body: {
+      schema: SaveCrmReportViewSchema,
+      example: { filters: { period: '7d', channels: 'EMAIL' } },
+    },
+    responses: {
+      200: { description: 'Visão salva.', schema: CrmReportSavedViewDTO },
+    },
+    errors: [...CRM_ERRORS, REPORT_NOT_FOUND],
+  },
+  {
+    method: 'delete',
+    path: '/workspaces/{id}/crm/reports/{reportId}/view',
+    tags: TAGS,
+    summary: 'Limpar visão do relatório padrão',
+    description: crmAccess('reports', 'VIEW'),
+    params: { reportId: REPORT_KEY },
+    responses: { 200: { description: 'Visão removida.', schema: null } },
+    errors: [...CRM_ERRORS, REPORT_NOT_FOUND],
+  },
   /* ------------------------------ relatórios ------------------------------ */
   {
     method: 'get',
@@ -124,14 +259,28 @@ export const crmReportsRoutes: RouteConfig[] = [
     method: 'get',
     path: '/workspaces/{id}/crm/reports/{reportId}',
     tags: TAGS,
-    summary: 'Detalhe do relatório',
+    summary: 'Detalhe do relatório (ou execução de relatório padrão)',
     description: describe(
-      'Definição do relatório (sem executar). Os dados vêm de `GET .../data`.',
+      'Relatório personalizado: a definição (sem executar; os dados vêm de `GET .../data`). Id do registro (`campaigns`, `sales-performance`): executa o relatório com os filtros da query e responde `format=json` (padrão) ou baixa `csv`, `xlsx` ou `pdf` como anexo. Downloads têm limite próprio de requisições, são auditados e acima de 50.000 linhas (CSV/Excel) ou 1.500 (PDF) respondem `413 CRM_REPORT_TOO_LARGE`.',
+      FILTER_NOTE,
       crmAccess('reports', 'VIEW'),
     ),
     params: { reportId: REPORT_ID },
-    responses: { 200: { description: 'Relatório.', schema: CrmReportDTO } },
-    errors: RUN_ERRORS,
+    query: CrmReportRunQuerySchema,
+    responses: {
+      200: {
+        description:
+          'Relatório personalizado, ou resultado do relatório padrão em JSON.',
+        schema: z.union([CrmReportDTO, CrmStandardReportResultDTO]),
+      },
+    },
+    errors: [
+      ...RUN_ERRORS,
+      {
+        code: 'CRM_REPORT_TOO_LARGE',
+        when: 'Download acima do limite de linhas do formato',
+      },
+    ],
   },
   {
     method: 'patch',

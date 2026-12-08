@@ -192,3 +192,88 @@ export const CrmDashboardTvWidgetDataDTO = dto(
     }),
   }),
 )
+
+const optionDto = z.object({ id: z.string(), name: z.string() })
+
+export const CrmReportEntryDTO = dto(
+  'CrmReportEntry',
+  z.object({
+    id: z.string(),
+    reportKey: z.string().meta({
+      description:
+        'Id do relatório no registro do código (`campaigns`, `sales-performance`).',
+      example: 'campaigns',
+    }),
+    name: z.string().meta({ example: 'Campanhas' }),
+    description: z.string(),
+    isDefault: z.boolean(),
+    isSystem: z.boolean().meta({
+      description:
+        'Criada pela plataforma: não pode ser excluída, só duplicada.',
+    }),
+    filters: z.record(z.string(), z.string()),
+    createdAt: dateTime(),
+  }),
+)
+
+export const CrmReportFilterOptionsDTO = dto(
+  'CrmReportFilterOptions',
+  z.object({
+    campaigns: z.array(optionDto),
+    users: z.array(optionDto),
+    teams: z.array(optionDto),
+    products: z.array(optionDto),
+    segments: z.array(z.string()),
+    origins: z.array(z.string()),
+    stages: z.array(z.object({ value: z.string(), label: z.string() })),
+  }),
+)
+
+export const CrmReportSavedViewDTO = dto(
+  'CrmReportSavedView',
+  z.object({
+    reportKey: z.string(),
+    filters: z.record(z.string(), z.string()),
+    updatedAt: dateTime(),
+  }),
+)
+
+export const CrmStandardReportResultDTO = dto(
+  'CrmStandardReportResult',
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    generatedAt: dateTime(),
+    filters: z.record(z.string(), z.unknown()),
+    kpis: z.array(
+      z.object({
+        key: z.string(),
+        label: z.string(),
+        value: z.number().nullable(),
+        format: z.enum([
+          'text',
+          'int',
+          'percent',
+          'currency',
+          'duration',
+          'date',
+        ]),
+        hint: z.string().optional(),
+      }),
+    ),
+    columns: z.array(
+      z.object({ key: z.string(), label: z.string(), format: z.string() }),
+    ),
+    rows: z.array(z.record(z.string(), z.unknown())),
+    series: z
+      .array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          format: z.string(),
+          points: z.array(z.object({ label: z.string(), value: z.number() })),
+        }),
+      )
+      .optional(),
+  }),
+)
