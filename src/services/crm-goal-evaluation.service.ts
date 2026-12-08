@@ -34,12 +34,12 @@ import { workspaceAdminIds } from './notification-emitter'
 /** How far back the close job looks for periods that were never snapshotted. */
 const CLOSE_LOOKBACK_PERIODS = 12
 
-export interface CloseResult {
+export type CloseResult = {
   goals: number
   closed: number
 }
 
-export interface EvaluateResult {
+export type EvaluateResult = {
   goals: number
   alerts: number
   notified: number
