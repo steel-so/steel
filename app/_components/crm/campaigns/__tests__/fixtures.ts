@@ -37,6 +37,8 @@ export function campaign(
     whatsappMediaUrl: null,
     whatsappQuickReplyId: null,
     whatsappDelayHours: 0,
+    investmentAmount: null,
+    investmentCurrency: 'BRL',
     firstChannel: 'EMAIL',
     purpose: 'SALES',
     productId: null,

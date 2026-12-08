@@ -129,6 +129,9 @@ export interface CrmCampaignDTO {
   whatsappMediaUrl: string | null
   whatsappQuickReplyId: string | null
   whatsappDelayHours: number
+  /** What the campaign cost; null = not informed. */
+  investmentAmount: number | null
+  investmentCurrency: string
   firstChannel: CrmCampaignChannelDTO
   purpose: CrmCampaignPurposeDTO
   productId: string | null

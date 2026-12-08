@@ -54,16 +54,17 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
-import type {
-  ControlCrmCampaignDTO,
-  CreateCrmCampaignDTO,
-  CrmCampaignAudience,
-  CrmCampaignAudiencePreviewInput,
-  CrmCampaignTestSendDTO,
-  CrmCampaignWhatsAppVariables,
-  ListCrmCampaignLinkClicksQuery,
-  ListCrmCampaignRecipientsQuery,
-  UpdateCrmCampaignDTO,
+import {
+  CRM_CAMPAIGN_INVESTMENT_FIELDS,
+  type ControlCrmCampaignDTO,
+  type CreateCrmCampaignDTO,
+  type CrmCampaignAudience,
+  type CrmCampaignAudiencePreviewInput,
+  type CrmCampaignTestSendDTO,
+  type CrmCampaignWhatsAppVariables,
+  type ListCrmCampaignLinkClicksQuery,
+  type ListCrmCampaignRecipientsQuery,
+  type UpdateCrmCampaignDTO,
 } from '@/src/schemas/crm-campaign.schema'
 import type {
   CrmCampaignAudiencePreviewDTO,
@@ -758,7 +759,13 @@ export const CrmCampaignService = {
       workspaceId,
     )
     if (!existing.ok) return existing
-    if (existing.value.status !== 'DRAFT') return err(crmCampaignLocked())
+    // The cost of a running campaign is still known late: investment stays editable.
+    const onlyInvestment = Object.keys(dto).every((key) =>
+      (CRM_CAMPAIGN_INVESTMENT_FIELDS as readonly string[]).includes(key),
+    )
+    if (existing.value.status !== 'DRAFT' && !onlyInvestment) {
+      return err(crmCampaignLocked())
+    }
 
     // WhatsApp is an add-on: it can only be switched on with Comunicação.
     if (dto.whatsappEnabled === true && !existing.value.whatsappEnabled) {

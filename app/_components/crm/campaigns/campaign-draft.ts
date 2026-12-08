@@ -25,6 +25,8 @@ export type CampaignDraft = Pick<
   | 'whatsappMediaUrl'
   | 'whatsappQuickReplyId'
   | 'whatsappDelayHours'
+  | 'investmentAmount'
+  | 'investmentCurrency'
   | 'firstChannel'
   | 'purpose'
   | 'productId'
@@ -65,6 +67,8 @@ export function draftFromCampaign(c: CrmCampaignDetailDTO): CampaignDraft {
     whatsappMediaUrl: c.whatsappMediaUrl,
     whatsappQuickReplyId: c.whatsappQuickReplyId,
     whatsappDelayHours: c.whatsappDelayHours,
+    investmentAmount: c.investmentAmount,
+    investmentCurrency: c.investmentCurrency,
     firstChannel: c.firstChannel,
     purpose: c.purpose,
     productId: c.productId,

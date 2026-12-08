@@ -174,6 +174,32 @@ describe('CrmCampaignTestSendSchema', () => {
   })
 })
 
+describe('UpdateCrmCampaignSchema investment', () => {
+  it('should accept an amount, zero and null', () => {
+    expect(
+      UpdateCrmCampaignSchema.parse({ investmentAmount: 1250.75 }),
+    ).toEqual({ investmentAmount: 1250.75 })
+    expect(UpdateCrmCampaignSchema.parse({ investmentAmount: 0 })).toEqual({
+      investmentAmount: 0,
+    })
+    expect(UpdateCrmCampaignSchema.parse({ investmentAmount: null })).toEqual({
+      investmentAmount: null,
+    })
+  })
+
+  it('should reject a negative amount and an unknown currency', () => {
+    expect(
+      UpdateCrmCampaignSchema.safeParse({ investmentAmount: -1 }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmCampaignSchema.safeParse({ investmentCurrency: 'USD' }).success,
+    ).toBe(false)
+    expect(
+      UpdateCrmCampaignSchema.safeParse({ investmentCurrency: 'BRL' }).success,
+    ).toBe(true)
+  })
+})
+
 describe('ListCrmCampaignRecipientsQuerySchema', () => {
   it('should coerce and default pagination', () => {
     expect(ListCrmCampaignRecipientsQuerySchema.parse({ page: '2' })).toEqual({

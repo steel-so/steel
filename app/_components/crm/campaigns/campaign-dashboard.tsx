@@ -52,6 +52,7 @@ import {
   formatCampaignDate,
   percent,
 } from './campaign-labels'
+import { CampaignInvestmentCard } from './campaign-investment-card'
 import { CampaignLinkClicks } from './campaign-link-clicks'
 import { CampaignRecoveryCard } from './campaign-recovery-card'
 import { CopyLinkRow } from './campaign-steps'
@@ -622,6 +623,8 @@ export function CrmCampaignDashboard({
       ) : (
         <Skeleton className='h-64 rounded-xl' />
       )}
+
+      <CampaignInvestmentCard workspaceId={workspaceId} campaign={campaign} />
 
       {campaign.audience.customers ? (
         <CampaignRecoveryCard

@@ -23,6 +23,7 @@ import type {
 import { emailDomainsHref } from '../newsletters/newsletter-sender-badge'
 import type { CampaignDraft } from './campaign-draft'
 import { EDITOR_LABEL } from './campaign-email-template-picker'
+import { CampaignInvestmentField } from './campaign-investment-field'
 import {
   DESTINATION_TYPE_LABEL,
   fromLocalInput,
@@ -472,6 +473,11 @@ export function ReviewStep({
               </div>
             ) : null}
           </AdvancedOptions>
+
+          <CampaignInvestmentField
+            value={draft.investmentAmount}
+            onChange={(investmentAmount) => onChange({ investmentAmount })}
+          />
 
           <AdvancedOptions label='Regras de envio'>
             <CampaignSendRules

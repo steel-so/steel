@@ -11,6 +11,15 @@ export const CRM_CAMPAIGN_LEGAL_BASES = [
 
 export const CrmCampaignLegalBasisEnum = z.enum(CRM_CAMPAIGN_LEGAL_BASES)
 
+/** Reports do the cost math in BRL only; more currencies need a rate source. */
+export const CRM_CAMPAIGN_INVESTMENT_CURRENCIES = ['BRL'] as const
+
+/** Fields that stay editable after the campaign leaves DRAFT. */
+export const CRM_CAMPAIGN_INVESTMENT_FIELDS = [
+  'investmentAmount',
+  'investmentCurrency',
+] as const
+
 export const CrmCampaignDestinationTypeEnum = z.enum([
   'FORM',
   'SITE_PAGE',
@@ -127,6 +136,12 @@ export const UpdateCrmCampaignSchema = z
     sendWindowStartHour: z.number().int().min(0).max(23).nullable(),
     sendWindowEndHour: z.number().int().min(1).max(24).nullable(),
     sendWeekdaysOnly: z.boolean(),
+    investmentAmount: z
+      .number({ error: 'Informe um valor válido' })
+      .min(0, 'O investimento não pode ser negativo')
+      .max(999_999_999_999.99)
+      .nullable(),
+    investmentCurrency: z.enum(CRM_CAMPAIGN_INVESTMENT_CURRENCIES),
   })
   .partial()
   .refine(

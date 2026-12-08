@@ -90,6 +90,11 @@ const campaignShape = {
   whatsappDelayHours: z.number().int().meta({
     description: 'Horas que o segundo canal espera depois do primeiro.',
   }),
+  investmentAmount: z.number().nullable().meta({
+    description:
+      'Quanto a campanha custou, em reais; alimenta o custo por lead, oportunidade e venda dos relatórios. Editável também depois do envio.',
+  }),
+  investmentCurrency: z.literal('BRL'),
   firstChannel: z.enum(['EMAIL', 'WHATSAPP']).meta({
     description: 'Canal que sai primeiro quando os dois estão ligados.',
   }),
