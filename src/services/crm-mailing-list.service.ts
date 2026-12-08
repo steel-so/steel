@@ -1,5 +1,10 @@
 import { auditMutation } from '@/lib/axiom/audit'
-import { ok, type Result } from '@/src/lib/result'
+import { badRequest } from '@/src/errors'
+import {
+  type MailingListCsvExportRow,
+  mailingListMembersToCsv,
+} from '@/src/lib/crm-mailing-list-csv'
+import { err, ok, type Result } from '@/src/lib/result'
 import {
   toCrmMailingListDTO,
   toCrmMailingListMemberDTO,
@@ -12,7 +17,12 @@ import {
 import type {
   AddCrmMailingListMemberDTO,
   CreateCrmMailingListDTO,
+  DuplicateCrmMailingListDTO,
+  ImportCrmMailingListMembersDTO,
+  ListCrmMailingListMembersQuery,
+  ListCrmMailingListsQuery,
   UpdateCrmMailingListDTO,
+  UpdateCrmMailingListMemberDTO,
 } from '@/src/schemas/crm-mailing-list.schema'
 import type {
   CrmMailingListDTO,
@@ -23,10 +33,23 @@ import { CrmLeadService } from './crm-lead.service'
 
 export const DISQUALIFIED_LOST_REASON = 'Desqualificado'
 
+const EMAIL_PATTERN = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/
+
+async function loadLeadSnapshot(workspaceId: string, leadId?: string) {
+  if (!leadId) return ok(undefined)
+  const snapshots = await CrmMailingListMemberRepository.findLeadSnapshots(
+    workspaceId,
+    [leadId],
+  )
+  if (!snapshots.ok) return snapshots
+  return ok(snapshots.value[0])
+}
+
 export const CrmMailingListService = {
   async list(
     actorId: string,
     workspaceId: string,
+    query: Partial<ListCrmMailingListsQuery> = {},
   ): Promise<Result<CrmMailingListDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'email',
@@ -34,7 +57,10 @@ export const CrmMailingListService = {
     })
     if (!membership.ok) return membership
 
-    const result = await CrmMailingListRepository.listByWorkspace(workspaceId)
+    const result = await CrmMailingListRepository.listByWorkspace(
+      workspaceId,
+      query,
+    )
     if (!result.ok) return result
 
     return ok(result.value.map(toCrmMailingListDTO))
@@ -56,6 +82,7 @@ export const CrmMailingListService = {
       createdById: actorId,
       name: dto.name,
       description: dto.description,
+      rating: dto.rating,
     })
 
     if (!result.ok) {
@@ -100,6 +127,13 @@ export const CrmMailingListService = {
     const result = await CrmMailingListRepository.update(listId, {
       name: dto.name,
       description: dto.description,
+      rating: dto.rating,
+      archivedAt:
+        dto.archived === undefined
+          ? undefined
+          : dto.archived
+            ? new Date()
+            : null,
     })
     if (!result.ok) return result
 
@@ -109,6 +143,39 @@ export const CrmMailingListService = {
       actorId,
       targetId: listId,
       meta: { fields: Object.keys(dto) },
+    })
+
+    return ok(toCrmMailingListDTO(result.value))
+  },
+
+  async duplicate(
+    actorId: string,
+    workspaceId: string,
+    listId: string,
+    dto: DuplicateCrmMailingListDTO,
+  ): Promise<Result<CrmMailingListDTO>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'email',
+      action: 'CREATE',
+    })
+    if (!membership.ok) return membership
+
+    const source = await CrmMailingListRepository.findById(listId, workspaceId)
+    if (!source.ok) return source
+
+    const result = await CrmMailingListRepository.duplicate(source.value, {
+      name: dto.name ?? `${source.value.name} (cópia)`,
+      createdById: actorId,
+      includeMembers: dto.includeMembers,
+    })
+    if (!result.ok) return result
+
+    auditMutation({
+      entity: 'crm_mailing_list',
+      action: 'create',
+      actorId,
+      targetId: result.value.id,
+      meta: { duplicatedFrom: listId, includeMembers: dto.includeMembers },
     })
 
     return ok(toCrmMailingListDTO(result.value))
@@ -148,6 +215,7 @@ export const CrmMailingListService = {
     actorId: string,
     workspaceId: string,
     listId: string,
+    filter: ListCrmMailingListMembersQuery = {},
   ): Promise<Result<CrmMailingListMemberDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'email',
@@ -158,7 +226,10 @@ export const CrmMailingListService = {
     const list = await CrmMailingListRepository.findById(listId, workspaceId)
     if (!list.ok) return list
 
-    const result = await CrmMailingListMemberRepository.listByList(listId)
+    const result = await CrmMailingListMemberRepository.listByList(
+      listId,
+      filter,
+    )
     if (!result.ok) return result
 
     const stats = await CrmMailingListMemberRepository.campaignStats(
@@ -200,12 +271,23 @@ export const CrmMailingListService = {
     const list = await CrmMailingListRepository.findById(listId, workspaceId)
     if (!list.ok) return list
 
+    const snapshot = await loadLeadSnapshot(workspaceId, dto.leadId)
+    if (!snapshot.ok) return snapshot
+
     const result = await CrmMailingListMemberRepository.add({
       mailingListId: listId,
       email: dto.email,
       phone: dto.phone,
-      name: dto.name,
+      name: dto.name ?? snapshot.value?.name,
       personId: dto.personId,
+      leadId: dto.leadId,
+      status: dto.status,
+      company: dto.company ?? snapshot.value?.company,
+      city: dto.city ?? snapshot.value?.city,
+      state: dto.state ?? snapshot.value?.state,
+      origin: dto.origin ?? snapshot.value?.origin,
+      temperature: dto.temperature ?? snapshot.value?.temperature,
+      leadStage: dto.leadStage ?? snapshot.value?.leadStage,
     })
     if (!result.ok) return result
 
@@ -218,6 +300,171 @@ export const CrmMailingListService = {
     })
 
     return ok(toCrmMailingListMemberDTO(result.value))
+  },
+
+  async updateMember(
+    actorId: string,
+    workspaceId: string,
+    listId: string,
+    memberId: string,
+    dto: UpdateCrmMailingListMemberDTO,
+  ): Promise<Result<CrmMailingListMemberDTO>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'email',
+      action: 'EDIT',
+    })
+    if (!membership.ok) return membership
+
+    const list = await CrmMailingListRepository.findById(listId, workspaceId)
+    if (!list.ok) return list
+
+    const member = await CrmMailingListMemberRepository.findById(
+      memberId,
+      listId,
+    )
+    if (!member.ok) return member
+
+    const result = await CrmMailingListMemberRepository.update(memberId, dto)
+    if (!result.ok) return result
+
+    auditMutation({
+      entity: 'crm_mailing_list',
+      action: 'update',
+      actorId,
+      targetId: listId,
+      meta: { memberUpdated: memberId, fields: Object.keys(dto) },
+    })
+
+    return ok(toCrmMailingListMemberDTO(result.value))
+  },
+
+  async importMembers(
+    actorId: string,
+    workspaceId: string,
+    listId: string,
+    dto: ImportCrmMailingListMembersDTO,
+  ): Promise<Result<{ added: number; skipped: number; invalid: number }>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'email',
+      action: 'EDIT',
+    })
+    if (!membership.ok) return membership
+
+    const list = await CrmMailingListRepository.findById(listId, workspaceId)
+    if (!list.ok) return list
+
+    const seen = new Set<string>()
+    const valid: typeof dto.members = []
+    let invalid = 0
+    for (const raw of dto.members) {
+      const email = raw.email?.trim().toLowerCase() || undefined
+      const phone = raw.phone?.trim() || undefined
+      if (email && !EMAIL_PATTERN.test(email)) {
+        invalid += 1
+        continue
+      }
+      const key = email ?? phone
+      if (!key) {
+        invalid += 1
+        continue
+      }
+      if (seen.has(key)) continue
+      seen.add(key)
+      valid.push({ ...raw, email, phone })
+    }
+    if (valid.length === 0) {
+      return err(badRequest('Nenhum contato válido para importar'))
+    }
+
+    const inserted = await CrmMailingListMemberRepository.addMany(listId, valid)
+    if (!inserted.ok) return inserted
+
+    auditMutation({
+      entity: 'crm_mailing_list',
+      action: 'update',
+      actorId,
+      targetId: listId,
+      meta: { imported: inserted.value, invalid },
+    })
+
+    return ok({
+      added: inserted.value,
+      skipped: dto.members.length - invalid - inserted.value,
+      invalid,
+    })
+  },
+
+  async exportMembers(
+    actorId: string,
+    workspaceId: string,
+    listId: string,
+    filter: ListCrmMailingListMembersQuery = {},
+  ): Promise<Result<{ filename: string; csv: string }>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'email',
+      action: 'VIEW',
+    })
+    if (!membership.ok) return membership
+
+    const list = await CrmMailingListRepository.findById(listId, workspaceId)
+    if (!list.ok) return list
+
+    const members = await CrmMailingListMemberRepository.listByList(
+      listId,
+      filter,
+    )
+    if (!members.ok) return members
+
+    const rows: MailingListCsvExportRow[] = members.value.map((m) => ({
+      name: m.name,
+      email: m.email,
+      phone: m.phone,
+      company: m.company,
+      city: m.city,
+      state: m.state,
+      origin: m.origin,
+      temperature: m.temperature,
+      leadStage: m.leadStage,
+      status: m.status,
+    }))
+
+    auditMutation({
+      entity: 'crm_mailing_list',
+      action: 'export',
+      actorId,
+      targetId: listId,
+      meta: { rows: rows.length },
+    })
+
+    const slug = list.value.name
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase()
+    return ok({
+      filename: `${slug || 'lista'}.csv`,
+      csv: mailingListMembersToCsv(rows),
+    })
+  },
+
+  async memberFacets(
+    actorId: string,
+    workspaceId: string,
+    listId: string,
+  ): Promise<
+    Result<{ companies: string[]; locations: string[]; origins: string[] }>
+  > {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'email',
+      action: 'VIEW',
+    })
+    if (!membership.ok) return membership
+
+    const list = await CrmMailingListRepository.findById(listId, workspaceId)
+    if (!list.ok) return list
+
+    return CrmMailingListMemberRepository.facets(listId)
   },
 
   async removeMember(

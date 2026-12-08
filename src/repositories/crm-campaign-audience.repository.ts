@@ -25,7 +25,8 @@ export const CrmCampaignAudienceRepository = {
         const members = await prisma.crmMailingListMember.findMany({
           where: {
             mailingListId: { in: audience.mailingListIds },
-            mailingList: { workspaceId, deletedAt: null },
+            status: 'ACTIVE',
+            mailingList: { workspaceId, deletedAt: null, archivedAt: null },
           },
           orderBy: { createdAt: 'asc' },
         })

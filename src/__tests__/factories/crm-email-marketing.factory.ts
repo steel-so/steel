@@ -142,6 +142,8 @@ export function createFakeCrmMailingList(
     id: createId(),
     name: 'Newsletter',
     description: null,
+    rating: null,
+    archivedAt: null,
     workspaceId: createId(),
     createdById: createId(),
     createdAt: now,
@@ -154,7 +156,9 @@ export function createFakeCrmMailingList(
 export async function seedCrmMailingList(
   workspaceId: string,
   createdById: string,
-  overrides?: Partial<Pick<CrmMailingList, 'name' | 'deletedAt'>>,
+  overrides?: Partial<
+    Pick<CrmMailingList, 'name' | 'deletedAt' | 'archivedAt' | 'rating'>
+  >,
 ) {
   return prisma.crmMailingList.create({
     data: { name: 'Seed List', workspaceId, createdById, ...overrides },
@@ -171,6 +175,14 @@ export function createFakeCrmMailingListMember(
     phone: null,
     name: 'Jane',
     personId: null,
+    leadId: null,
+    status: 'ACTIVE',
+    company: null,
+    city: null,
+    state: null,
+    origin: null,
+    temperature: null,
+    leadStage: null,
     createdAt: new Date(),
     ...overrides,
   }
@@ -178,7 +190,20 @@ export function createFakeCrmMailingListMember(
 
 export async function seedCrmMailingListMember(
   mailingListId: string,
-  overrides?: Partial<Pick<CrmMailingListMember, 'email' | 'name'>>,
+  overrides?: Partial<
+    Pick<
+      CrmMailingListMember,
+      | 'email'
+      | 'name'
+      | 'status'
+      | 'company'
+      | 'city'
+      | 'state'
+      | 'origin'
+      | 'temperature'
+      | 'leadStage'
+    >
+  >,
 ) {
   return prisma.crmMailingListMember.create({
     data: { mailingListId, email: 'seed@acme.com', ...overrides },

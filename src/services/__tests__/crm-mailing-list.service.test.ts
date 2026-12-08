@@ -136,7 +136,7 @@ describe('CrmMailingListService', () => {
       const dtos = expectOk(await CrmMailingListService.list('u1', 'ws1'))
       expect(dtos).toHaveLength(1)
       expect(dtos[0].id).toBe('l1')
-      expect(mockedListRepo.listByWorkspace).toHaveBeenCalledWith('ws1')
+      expect(mockedListRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {})
     })
 
     it('should propagate repository errors', async () => {
@@ -428,6 +428,188 @@ describe('CrmMailingListService', () => {
         await CrmMailingListService.removeMember('u1', 'ws1', 'l1', 'm1'),
         'DATABASE_ERROR',
       )
+    })
+  })
+  describe('archive, rating and duplicate', () => {
+    it('should archive a list and clear the flag on restore', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedListRepo.update.mockResolvedValue(ok(list))
+
+      expectOk(
+        await CrmMailingListService.update('u1', 'ws1', 'l1', {
+          archived: true,
+          rating: 8,
+        }),
+      )
+      expect(mockedListRepo.update).toHaveBeenLastCalledWith(
+        'l1',
+        expect.objectContaining({ archivedAt: expect.any(Date), rating: 8 }),
+      )
+
+      await CrmMailingListService.update('u1', 'ws1', 'l1', {
+        archived: false,
+      })
+      expect(mockedListRepo.update).toHaveBeenLastCalledWith(
+        'l1',
+        expect.objectContaining({ archivedAt: null }),
+      )
+    })
+
+    it('should leave archivedAt untouched when archived is omitted', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedListRepo.update.mockResolvedValue(ok(list))
+      await CrmMailingListService.update('u1', 'ws1', 'l1', { name: 'Novo' })
+      expect(mockedListRepo.update).toHaveBeenLastCalledWith(
+        'l1',
+        expect.objectContaining({ archivedAt: undefined }),
+      )
+    })
+
+    it('should duplicate with a default "(cópia)" name', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedListRepo.duplicate.mockResolvedValue(
+        ok({ ...list, id: 'l2', _count: { members: 3 } }),
+      )
+
+      const dto = expectOk(
+        await CrmMailingListService.duplicate('u1', 'ws1', 'l1', {
+          includeMembers: true,
+        }),
+      )
+      expect(dto.id).toBe('l2')
+      expect(dto.memberCount).toBe(3)
+      expect(mockedListRepo.duplicate).toHaveBeenCalledWith(list, {
+        name: `${list.name} (cópia)`,
+        createdById: 'u1',
+        includeMembers: true,
+      })
+    })
+
+    it('should forbid a VIEWER from duplicating', async () => {
+      asRole('VIEWER')
+      expectErr(
+        await CrmMailingListService.duplicate('u1', 'ws1', 'l1', {
+          includeMembers: false,
+        }),
+        'FORBIDDEN',
+      )
+    })
+  })
+
+  describe('importMembers()', () => {
+    it('should normalise, dedupe and report invalid and skipped rows', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.addMany.mockResolvedValue(ok(1))
+
+      const result = expectOk(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [
+            { email: ' A@Acme.com ' },
+            { email: 'a@acme.com' },
+            { email: 'b@acme.com' },
+            { email: 'broken' },
+          ],
+        }),
+      )
+      expect(mockedMemberRepo.addMany).toHaveBeenCalledWith('l1', [
+        { email: 'a@acme.com', phone: undefined },
+        { email: 'b@acme.com', phone: undefined },
+      ])
+      expect(result).toEqual({ added: 1, skipped: 2, invalid: 1 })
+    })
+
+    it('should reject a file with no valid contact', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      expectErr(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [{ email: 'broken' }],
+        }),
+        'BAD_REQUEST',
+      )
+      expect(mockedMemberRepo.addMany).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('members: status, lead snapshot and export', () => {
+    it('should fill segmentation fields from the lead when adding', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findLeadSnapshots.mockResolvedValue(
+        ok([
+          {
+            leadId: 'lead1',
+            name: 'Lead Um',
+            email: 'um@acme.com',
+            phone: null,
+            company: 'Acme',
+            city: 'Recife',
+            state: 'PE',
+            origin: 'Apollo',
+            temperature: 'HOT',
+            leadStage: 'QUALIFIED',
+          },
+        ]),
+      )
+      mockedMemberRepo.add.mockResolvedValue(ok(member))
+
+      expectOk(
+        await CrmMailingListService.addMember('u1', 'ws1', 'l1', {
+          email: 'um@acme.com',
+          leadId: 'lead1',
+          company: 'Outra',
+        }),
+      )
+      expect(mockedMemberRepo.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          leadId: 'lead1',
+          name: 'Lead Um',
+          company: 'Outra',
+          city: 'Recife',
+          origin: 'Apollo',
+          temperature: 'HOT',
+          leadStage: 'QUALIFIED',
+        }),
+      )
+    })
+
+    it('should update the member status', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findById.mockResolvedValue(ok(member))
+      mockedMemberRepo.update.mockResolvedValue(
+        ok({ ...member, status: 'BLOCKED' }),
+      )
+
+      const dto = expectOk(
+        await CrmMailingListService.updateMember('u1', 'ws1', 'l1', 'm1', {
+          status: 'BLOCKED',
+        }),
+      )
+      expect(dto.status).toBe('BLOCKED')
+    })
+
+    it('should export a CSV named after the list', async () => {
+      asRole('VIEWER')
+      mockedListRepo.findById.mockResolvedValue(
+        ok({ ...list, name: 'Clientes VIP — São Paulo' }),
+      )
+      mockedMemberRepo.listByList.mockResolvedValue(ok([member]))
+
+      const { filename, csv } = expectOk(
+        await CrmMailingListService.exportMembers('u1', 'ws1', 'l1', {
+          status: 'ACTIVE',
+        }),
+      )
+      expect(filename).toBe('clientes-vip-sao-paulo.csv')
+      expect(csv).toContain('jane@acme.com')
+      expect(mockedMemberRepo.listByList).toHaveBeenCalledWith('l1', {
+        status: 'ACTIVE',
+      })
     })
   })
 })

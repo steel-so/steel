@@ -166,7 +166,8 @@ async function resolveOne(
       const rows = await prisma.crmMailingListMember.findMany({
         where: {
           mailingListId: { in: condition.listIds },
-          mailingList: { workspaceId, deletedAt: null },
+          status: 'ACTIVE',
+          mailingList: { workspaceId, deletedAt: null, archivedAt: null },
         },
         select: { email: true, personId: true },
       })

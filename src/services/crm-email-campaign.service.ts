@@ -640,8 +640,10 @@ async function collectCandidates(
   }
 
   for (const mailingListId of input.mailingListIds ?? []) {
-    const members =
-      await CrmMailingListMemberRepository.listByList(mailingListId)
+    const members = await CrmMailingListMemberRepository.listByList(
+      mailingListId,
+      { status: 'ACTIVE' },
+    )
     if (!members.ok) return members
     for (const member of members.value) {
       if (!member.email) continue
