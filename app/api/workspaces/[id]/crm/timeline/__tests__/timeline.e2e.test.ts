@@ -199,7 +199,7 @@ describe('GET /api/workspaces/[id]/crm/leads/[leadId]/timeline', () => {
       `/api/workspaces/${workspace.id}/crm/leads/${lead.id}/timeline?categories=NOPE`,
       user.cookie,
     )
-    expect(res.status).toBe(400)
+    expect(res.status).toBe(422)
   })
 
   it('should paginate with a cursor without repeating entries', async () => {

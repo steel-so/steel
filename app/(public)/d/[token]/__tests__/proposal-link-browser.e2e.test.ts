@@ -15,6 +15,9 @@ import { BASE_URL } from '@/src/__tests__/setup.e2e'
  * the moment the funnel learns the proposal waits for the customer
  * (PROPOSAL_AWAITING_APPROVAL), and it must not break the page or the lead.
  */
+const HUMAN_USER_AGENT =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+
 describe('proposal link of a lead (Chromium)', () => {
   let browser: Browser
 
@@ -26,7 +29,7 @@ describe('proposal link of a lead (Chromium)', () => {
     await browser?.close()
   })
 
-  it('renders the proposal, marks it VIEWED and leaves the lead in PROPOSAL', async () => {
+  it('renders the proposal, marks it VIEWED and leaves the lead in PROPOSAL_SENT', async () => {
     const { user, workspace } = await authenticatedOwner()
     const crm = `/api/workspaces/${workspace.id}/crm`
     const leadRoot = `${crm}/leads`
@@ -89,7 +92,9 @@ describe('proposal link of a lead (Chromium)', () => {
     const url = (await sent.json()).data.recipients[0].url as string
     const token = url.split('/d/')[1]
 
-    const context = await signedInContext(browser, user.cookie)
+    const context = await signedInContext(browser, user.cookie, {
+      userAgent: HUMAN_USER_AGENT,
+    })
     try {
       const page = await context.newPage()
       const res = await page.goto(`${BASE_URL}/d/${token}`, {
@@ -117,6 +122,6 @@ describe('proposal link of a lead (Chromium)', () => {
     const after = await (
       await getJson(`${leadRoot}/${lead.id}`, user.cookie)
     ).json()
-    expect(after.data.stage).toBe('PROPOSAL')
+    expect(after.data.stage).toBe('PROPOSAL_SENT')
   }, 120_000)
 })
