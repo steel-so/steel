@@ -987,11 +987,15 @@ describe('wins-feed', () => {
   })
 })
 
+function query() {
+  return { ...config(), metrics: undefined }
+}
+
 describe('CrmSalesMetricsService.get()', () => {
   it('returns FORBIDDEN for a non-member', async () => {
     memberships.findByUserAndWorkspace.mockResolvedValue(ok(null))
     expectErr(
-      await CrmSalesMetricsService.get('u1', 'ws1', config(), NOW),
+      await CrmSalesMetricsService.get('u1', 'ws1', query(), NOW),
       'FORBIDDEN',
     )
     expect(repo.listWonBetween).not.toHaveBeenCalled()
@@ -1003,7 +1007,7 @@ describe('CrmSalesMetricsService.get()', () => {
     )
     moduleAccess.isEnabled.mockResolvedValueOnce(ok(false))
     expectErr(
-      await CrmSalesMetricsService.get('u1', 'ws1', config(), NOW),
+      await CrmSalesMetricsService.get('u1', 'ws1', query(), NOW),
       'MODULE_DISABLED',
     )
   })
@@ -1013,7 +1017,7 @@ describe('CrmSalesMetricsService.get()', () => {
       ok(createFakeMembership({ role: 'MEMBER' })),
     )
     const metric = expectOk(
-      await CrmSalesMetricsService.get('u1', 'ws1', config()),
+      await CrmSalesMetricsService.get('u1', 'ws1', query()),
     )
     expect(metric.kind).toBe('goal')
   })
