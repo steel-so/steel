@@ -363,8 +363,7 @@ export function DelayNotice({ run }: { run: CrmWorkflowRunDTO }) {
   if (step?.nodeType !== 'delay' || !resumeAt) return null
   return (
     <p className='mt-2 text-muted-foreground text-xs'>
-      Aguardando o atraso. Continua sozinha em{' '}
-      {formatDateTimeBr(resumeAt)}.
+      Aguardando o atraso. Continua sozinha em {formatDateTimeBr(resumeAt)}.
     </p>
   )
 }

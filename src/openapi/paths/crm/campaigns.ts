@@ -404,6 +404,32 @@ export const crmCampaignRoutes: RouteConfig[] = [
   },
   {
     method: 'get',
+    path: '/crm/campaigns/l/{token}',
+    tags: PUBLIC_TAGS,
+    summary: 'Link de template rastreado da campanha',
+    description:
+      'Redireciona (302) os links do modelo do e-mail da campanha depois de registrar o clique auditado do destinatário. O destino vai em `u` e o token assina destinatário e destino.',
+    auth: 'public',
+    rateLimit: 'ip',
+    params: { token: 'Token assinado do destinatário.' },
+    query: z.object({
+      u: z.string().meta({
+        description:
+          'Destino original do link (http ou https); só vale se o token o assinou.',
+      }),
+    }),
+    responses: {
+      302: { description: 'Redireciona ao destino.', envelope: false },
+    },
+    errors: [
+      {
+        code: 'CRM_CAMPAIGN_LINK_INVALID',
+        when: 'Token inválido, destino fora do e-mail enviado ou registro removido',
+      },
+    ],
+  },
+  {
+    method: 'get',
     path: '/crm/campaigns/o/{token}',
     tags: PUBLIC_TAGS,
     summary: 'Pixel de abertura',

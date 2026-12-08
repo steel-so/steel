@@ -8,8 +8,7 @@ export interface GoalAttainmentRow {
   ratio: number
 }
 
-const average = (values: number[]): number | null =>
-  mean(values, RATIO_DIGITS)
+const average = (values: number[]): number | null => mean(values, RATIO_DIGITS)
 
 function averageBy(
   rows: readonly GoalAttainmentRow[],

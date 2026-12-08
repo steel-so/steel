@@ -58,10 +58,7 @@ describe('GET /api/workspaces/[id]/crm/leads drill-down filters', () => {
   it('should keep leads created inside the window and drop the ones outside', async () => {
     const { user, base, mine, other } = await seed()
     const inside = await idsOf(
-      await getJson(
-        `${base}?from=${dayKey(-1)}&to=${dayKey(1)}`,
-        user.cookie,
-      ),
+      await getJson(`${base}?from=${dayKey(-1)}&to=${dayKey(1)}`, user.cookie),
     )
     expect([...inside].sort()).toEqual([mine, other].sort())
 

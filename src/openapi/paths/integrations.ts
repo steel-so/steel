@@ -243,7 +243,8 @@ const routes: RouteConfig[] = [
     params: { id: 'Id do workspace.' },
     query: z.object({
       view: z.enum(['status']).optional().meta({
-        description: '`status` troca a resposta pela visão unificada de status.',
+        description:
+          '`status` troca a resposta pela visão unificada de status.',
       }),
     }),
     responses: {

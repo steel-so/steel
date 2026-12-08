@@ -11,7 +11,9 @@ const formatDay = (key: string) => key.split('-').reverse().join('/')
 
 export function periodLabel(from?: string, to?: string): string | null {
   if (from && to) {
-    return from === to ? formatDay(from) : `${formatDay(from)} a ${formatDay(to)}`
+    return from === to
+      ? formatDay(from)
+      : `${formatDay(from)} a ${formatDay(to)}`
   }
   if (from) return `a partir de ${formatDay(from)}`
   if (to) return `até ${formatDay(to)}`

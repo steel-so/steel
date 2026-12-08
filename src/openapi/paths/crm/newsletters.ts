@@ -353,6 +353,32 @@ const publicRoutes: RouteConfig[] = [
   },
   {
     method: 'get',
+    path: '/newsletters/l/{token}',
+    tags: PUBLIC_TAGS,
+    summary: 'Link de template rastreado da newsletter',
+    description:
+      'Redireciona (302) os links do modelo do e-mail da newsletter depois de registrar o clique auditado do inscrito. O destino vai em `u` e o token assina destinatário e destino.',
+    auth: 'public',
+    rateLimit: 'ip',
+    params: { token: 'Token assinado do destinatário.' },
+    query: z.object({
+      u: z.string().meta({
+        description:
+          'Destino original do link (http ou https); só vale se o token o assinou.',
+      }),
+    }),
+    responses: {
+      302: { description: 'Redireciona ao destino.', envelope: false },
+    },
+    errors: [
+      {
+        code: 'CRM_CAMPAIGN_LINK_INVALID',
+        when: 'Token inválido, destino fora do e-mail enviado ou registro removido',
+      },
+    ],
+  },
+  {
+    method: 'get',
     path: '/newsletters/unsubscribe/{token}',
     tags: PUBLIC_TAGS,
     summary: 'Link de descadastro (redireciona)',

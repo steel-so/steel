@@ -14,9 +14,12 @@ import { CRM_ERRORS, crmAccess, describe, notFoundError } from './shared'
  */
 
 const TimelineQuery = z.object({
-  categories: z.string().optional().meta({
-    description: `Categorias separadas por vírgula: ${TIMELINE_CATEGORIES.join(', ')}.`,
-  }),
+  categories: z
+    .string()
+    .optional()
+    .meta({
+      description: `Categorias separadas por vírgula: ${TIMELINE_CATEGORIES.join(', ')}.`,
+    }),
   from: z.string().optional().meta({
     description:
       'Início do período (`AAAA-MM-DD` ou data e hora ISO). Sem hora, vale o dia inteiro no fuso de São Paulo.',

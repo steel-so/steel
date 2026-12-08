@@ -1,9 +1,6 @@
 import z from 'zod'
 import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
-import {
-  isDayKey,
-  MAX_OWNER_ID_LENGTH,
-} from '@/src/lib/crm-lead-list-filters'
+import { isDayKey, MAX_OWNER_ID_LENGTH } from '@/src/lib/crm-lead-list-filters'
 import { LEAD_ORIGINS, normalizeLeadOrigin } from '@/src/lib/crm-lead-origin'
 import { LEAD_SIGNAL_KINDS } from '@/src/lib/crm-lead-signals'
 import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
