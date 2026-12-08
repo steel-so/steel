@@ -1,10 +1,25 @@
+import { z } from 'zod'
 import {
   CrmCustomerFiltersSchema,
   ListCrmCustomersSchema,
 } from '@/src/schemas/crm-customer.schema'
-import type { RouteConfig } from '../../registry'
 import {
+  CreateCrmCustomerContractSchema,
+  CreateCrmCustomerFromLeadSchema,
+  CreateCrmCustomerSchema,
+  ListCrmCustomerRecordsSchema,
+  SetCrmCustomerStatusSchema,
+  UpdateCrmCustomerContractSchema,
+  UpdateCrmCustomerSchema,
+} from '@/src/schemas/crm-customer-record.schema'
+import type { ErrorEntry, RouteConfig } from '../../registry'
+import {
+  CrmCustomerContractDTO,
+  CrmCustomerDetailDTO,
+  CrmCustomerFromLeadDTO,
+  CrmCustomerLeadLinkDTO,
   CrmCustomerOptionsDTO,
+  CrmCustomerRecordListDTO,
   CrmCustomersPageDTO,
 } from '../../schemas/crm/customers'
 import { CRM_ERRORS, crmAccess, describe } from './shared'
@@ -20,6 +35,23 @@ const BASE = '/workspaces/{id}/crm/customers'
 const ACCESS = crmAccess('companies', 'VIEW')
 const ACCESS_NOTE =
   'Para empresas exige `companies` × `VIEW`; para pessoas, `people` × `VIEW`; em "todos", as duas.'
+
+const CUSTOMER_ID = 'ID do cliente.'
+const CONTRACT_ID = 'ID do contrato.'
+const RECORD_VIEW = crmAccess('companies', 'VIEW')
+
+const CUSTOMER_NOT_FOUND: ErrorEntry = {
+  code: 'CRM_CUSTOMER_NOT_FOUND',
+  when: 'Cliente inexistente no workspace',
+}
+const CUSTOMER_CONFLICT: ErrorEntry = {
+  code: 'CRM_CUSTOMER_CONFLICT',
+  when: 'O contato ou a empresa já é cliente do workspace',
+}
+const CONTRACT_NOT_FOUND: ErrorEntry = {
+  code: 'CRM_CUSTOMER_CONTRACT_NOT_FOUND',
+  when: 'Contrato inexistente neste cliente',
+}
 
 export const crmCustomerRoutes: RouteConfig[] = [
   {
@@ -67,5 +99,235 @@ export const crmCustomerRoutes: RouteConfig[] = [
       200: { description: 'Opções.', schema: CrmCustomerOptionsDTO },
     },
     errors: CRM_ERRORS,
+  },
+
+  // ─── Cliente armazenado ──────────────────────────────────────────────────
+  {
+    method: 'get',
+    path: `${BASE}/records`,
+    tags: TAGS,
+    summary: 'Listar os clientes cadastrados',
+    description: describe(
+      'Clientes da aba Relacionamento > Clientes: contato e/ou empresa que virou cliente, com status, produtos contratados, MRR, valor total, próximo vencimento, responsável da carteira e desde quando é cliente. `counts` traz o total de ativos e inativos do workspace, sem filtro.',
+      RECORD_VIEW,
+    ),
+    query: ListCrmCustomerRecordsSchema,
+    responses: {
+      200: {
+        description: 'Clientes e contadores por status.',
+        schema: CrmCustomerRecordListDTO,
+      },
+    },
+    errors: [...CRM_ERRORS, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/records`,
+    tags: TAGS,
+    summary: 'Cadastrar um cliente',
+    description: describe(
+      'Marca um contato e/ou uma empresa existentes como cliente. O responsável padrão é o da conta da empresa.',
+      crmAccess('companies', 'CREATE'),
+    ),
+    consent: true,
+    body: { schema: CreateCrmCustomerSchema },
+    responses: {
+      201: { description: 'Cliente.', schema: CrmCustomerDetailDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_CONFLICT, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/from-lead`,
+    tags: TAGS,
+    summary: 'Transformar um lead ganho em cliente',
+    description: describe(
+      'Idempotente. Acha ou cria o contato e a empresa do lead, registra o cliente uma vez e, com `opportunityId`, cria um contrato por item da oportunidade. O lead e seu histórico não mudam; o cliente guarda o vínculo em `sourceLeadId`. Um cliente inativo volta a ficar ativo. Responde `201` quando criou e `200` quando já existia.',
+      crmAccess('companies', 'CREATE'),
+    ),
+    consent: true,
+    body: { schema: CreateCrmCustomerFromLeadSchema },
+    responses: {
+      200: {
+        description: 'O lead já era cliente.',
+        schema: CrmCustomerFromLeadDTO,
+      },
+      201: { description: 'Cliente criado.', schema: CrmCustomerFromLeadDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      {
+        code: 'CRM_LEAD_STAGE_TRANSITION_INVALID',
+        when: 'O lead não foi fechado como ganho',
+      },
+      'VALIDATION_ERROR',
+    ],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/by-lead/{leadId}`,
+    tags: TAGS,
+    summary: 'Cliente de um lead',
+    description: describe(
+      'Devolve o cliente em que o lead virou (para o selo "Cliente" da página do lead) ou `null`.',
+      RECORD_VIEW,
+    ),
+    params: { leadId: 'ID do lead.' },
+    responses: {
+      200: {
+        description: 'Vínculo ou `null`.',
+        schema: CrmCustomerLeadLinkDTO,
+      },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{customerId}`,
+    tags: TAGS,
+    summary: 'Ver cliente',
+    description: describe(
+      'Cliente com os contratos e o lead de origem (somente leitura).',
+      RECORD_VIEW,
+    ),
+    params: { customerId: CUSTOMER_ID },
+    responses: {
+      200: { description: 'Cliente.', schema: CrmCustomerDetailDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND],
+  },
+  {
+    method: 'patch',
+    path: `${BASE}/{customerId}`,
+    tags: TAGS,
+    summary: 'Editar cliente',
+    description: describe(
+      'Muda o responsável da carteira e a data de início como cliente.',
+      crmAccess('companies', 'EDIT'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID },
+    body: { schema: UpdateCrmCustomerSchema },
+    responses: {
+      200: { description: 'Cliente.', schema: CrmCustomerDetailDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'delete',
+    path: `${BASE}/{customerId}`,
+    tags: TAGS,
+    summary: 'Remover cliente',
+    description: describe(
+      'Apaga o cliente e seus contratos. O contato, a empresa e o lead de origem ficam.',
+      crmAccess('companies', 'DELETE'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID },
+    responses: {
+      200: {
+        description: 'Removido.',
+        schema: z.object({ deleted: z.literal(true) }),
+      },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND],
+  },
+  {
+    method: 'patch',
+    path: `${BASE}/{customerId}/status`,
+    tags: TAGS,
+    summary: 'Ativar ou inativar o cliente',
+    description: describe(
+      'Troca manual de status. Inativar exige `reason`. Um status manual não é desfeito pelo worker diário; um contrato ativo novo reativa o cliente.',
+      crmAccess('companies', 'EDIT'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID },
+    body: {
+      schema: SetCrmCustomerStatusSchema,
+      example: { status: 'INACTIVE', reason: 'Cancelou o plano' },
+    },
+    responses: {
+      200: { description: 'Cliente.', schema: CrmCustomerDetailDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{customerId}/contracts`,
+    tags: TAGS,
+    summary: 'Listar os contratos do cliente',
+    description: describe('Produtos contratados pelo cliente.', RECORD_VIEW),
+    params: { customerId: CUSTOMER_ID },
+    responses: {
+      200: {
+        description: 'Contratos.',
+        schema: z.array(CrmCustomerContractDTO),
+      },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{customerId}/contracts`,
+    tags: TAGS,
+    summary: 'Adicionar contrato ao cliente',
+    description: describe(
+      'Um contrato ativo reativa um cliente inativo.',
+      crmAccess('companies', 'EDIT'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID },
+    body: {
+      schema: CreateCrmCustomerContractSchema,
+      example: {
+        name: 'Internet 500MB',
+        value: 120,
+        billingType: 'MONTHLY',
+        autoRenew: true,
+      },
+    },
+    responses: {
+      201: { description: 'Contrato.', schema: CrmCustomerContractDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'patch',
+    path: `${BASE}/{customerId}/contracts/{contractId}`,
+    tags: TAGS,
+    summary: 'Editar contrato do cliente',
+    description: describe(
+      'Cancelar, expirar, renovar ou ajustar valor e datas.',
+      crmAccess('companies', 'EDIT'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID, contractId: CONTRACT_ID },
+    body: { schema: UpdateCrmCustomerContractSchema },
+    responses: {
+      200: { description: 'Contrato.', schema: CrmCustomerContractDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      CUSTOMER_NOT_FOUND,
+      CONTRACT_NOT_FOUND,
+      'VALIDATION_ERROR',
+    ],
+  },
+  {
+    method: 'delete',
+    path: `${BASE}/{customerId}/contracts/{contractId}`,
+    tags: TAGS,
+    summary: 'Remover contrato do cliente',
+    description: describe('Apaga o contrato.', crmAccess('companies', 'EDIT')),
+    consent: true,
+    params: { customerId: CUSTOMER_ID, contractId: CONTRACT_ID },
+    responses: {
+      200: {
+        description: 'Removido.',
+        schema: z.object({ deleted: z.literal(true) }),
+      },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND, CONTRACT_NOT_FOUND],
   },
 ]

@@ -228,7 +228,7 @@ export const TAG_GROUPS = [
       {
         name: 'CRM · Clientes',
         description:
-          'Visão calculada das empresas e pessoas com negócio ganho: totais, ticket médio, renovação, saúde, filtros e exportação em CSV.',
+          'Clientes do CRM: a visão calculada dos negócios ganhos (totais, ticket médio, renovação, saúde, CSV) e o cadastro de clientes com status ativo/inativo, contratos, produtos contratados e vínculo com o lead de origem.',
       },
       {
         name: 'CRM · Newsletter · Engajamento',
