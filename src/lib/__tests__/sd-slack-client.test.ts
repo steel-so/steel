@@ -329,3 +329,93 @@ describe('SlackClient.authTest', () => {
     ).toContain('token_revoked')
   })
 })
+
+describe('SlackClient.lookupByEmail', () => {
+  it('returns the user id, or null when absent or refused', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ ok: true, user: { id: 'U1' } }))
+    expect(await SlackClient.lookupByEmail('xoxb', 'a@b.co')).toBe('U1')
+
+    fetchMock.mockResolvedValueOnce(reply({ ok: true }))
+    expect(await SlackClient.lookupByEmail('xoxb', 'a@b.co')).toBeNull()
+
+    fetchMock.mockResolvedValueOnce(
+      reply({ ok: false, error: 'users_not_found' }),
+    )
+    expect(await SlackClient.lookupByEmail('xoxb', 'a@b.co')).toBeNull()
+  })
+})
+
+describe('SlackClient.createChannel', () => {
+  it('returns the created channel', async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply({ ok: true, channel: { id: 'C1', name: 'swarm-1' } }),
+    )
+
+    const channel = expectOk(
+      await SlackClient.createChannel('xoxb', {
+        name: 'swarm-1',
+        isPrivate: true,
+      }),
+    )
+
+    expect(channel).toEqual({ id: 'C1', name: 'swarm-1', isPrivate: true })
+  })
+
+  it('falls back to the requested name when Slack omits it', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ ok: true, channel: { id: 'C2' } }))
+
+    const channel = expectOk(
+      await SlackClient.createChannel('xoxb', {
+        name: 'swarm-2',
+        isPrivate: false,
+      }),
+    )
+
+    expect(channel.name).toBe('swarm-2')
+  })
+
+  it('fails when Slack returns no channel id or refuses', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ ok: true }))
+    expectErr(
+      await SlackClient.createChannel('xoxb', { name: 'x', isPrivate: true }),
+    )
+
+    fetchMock.mockResolvedValueOnce(reply({ ok: false, error: 'name_taken' }))
+    expectErr(
+      await SlackClient.createChannel('xoxb', { name: 'x', isPrivate: true }),
+    )
+  })
+})
+
+describe('SlackClient.inviteToChannel and archiveChannel', () => {
+  it('returns true on success and the error on a refusal', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ ok: true }))
+    expect(
+      expectOk(
+        await SlackClient.inviteToChannel('xoxb', {
+          channel: 'C1',
+          userIds: ['U1', 'U2'],
+        }),
+      ),
+    ).toBe(true)
+    expect(String(fetchMock.mock.calls[0]?.[1]?.body)).toContain('U1,U2')
+
+    fetchMock.mockResolvedValueOnce(
+      reply({ ok: false, error: 'channel_not_found' }),
+    )
+    expectErr(
+      await SlackClient.inviteToChannel('xoxb', {
+        channel: 'C1',
+        userIds: ['U1'],
+      }),
+    )
+
+    fetchMock.mockResolvedValueOnce(reply({ ok: true }))
+    expect(expectOk(await SlackClient.archiveChannel('xoxb', 'C1'))).toBe(true)
+
+    fetchMock.mockResolvedValueOnce(
+      reply({ ok: false, error: 'already_archived' }),
+    )
+    expectErr(await SlackClient.archiveChannel('xoxb', 'C1'))
+  })
+})
