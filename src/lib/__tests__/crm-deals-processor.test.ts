@@ -4,8 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   renewalTick: vi.fn(),
+  inactivityTick: vi.fn(),
 }))
 
+vi.mock('@/src/services/crm-customer-record.service', () => ({
+  CrmCustomerRecordService: { inactivityTick: mocks.inactivityTick },
+}))
 vi.mock('@/lib/axiom/logger', () => ({ logger: mocks.loggerMock }))
 vi.mock('@/src/services/crm-contract.service', () => ({
   CrmContractService: { renewalTick: mocks.renewalTick },
@@ -13,7 +17,10 @@ vi.mock('@/src/services/crm-contract.service', () => ({
 
 import { CrmDealsJob, QueueName } from '@/src/lib/queue/jobs'
 import { processCrmDeals } from '@/src/lib/queue/processors/crm-deals'
-import { CrmDealsCron } from '@/src/lib/queue/retention'
+import {
+  CrmCustomerInactivityCron,
+  CrmDealsCron,
+} from '@/src/lib/queue/retention'
 
 function job(name: string, data: unknown = {}, id: string | null = 'job-1') {
   return { id: id ?? undefined, name, data } as unknown as Job
@@ -47,6 +54,36 @@ describe('processCrmDeals', () => {
       'queue.crm_deals.renewal_scan_completed',
       expect.objectContaining({ component: 'Worker', alerted: 3 }),
     )
+  })
+
+  it('runs the customer inactivity scan daily after the renewal scan', async () => {
+    const inactivity = {
+      workspaces: 2,
+      inactivated: 3,
+      reactivated: 1,
+      errors: 0,
+    }
+    mocks.inactivityTick.mockResolvedValue({ ok: true, value: inactivity })
+
+    expect(CrmCustomerInactivityCron).toBe('45 6 * * *')
+    expect(
+      await processCrmDeals(job(CrmDealsJob.CustomerInactivityScan)),
+    ).toEqual(inactivity)
+    expect(mocks.inactivityTick).toHaveBeenCalledWith({ workspaceId: undefined })
+    expect(mocks.loggerMock.info).toHaveBeenCalledWith(
+      'queue.crm_deals.customer_inactivity_completed',
+      expect.objectContaining({ inactivated: 3, reactivated: 1 }),
+    )
+  })
+
+  it('throws when the inactivity scan fails so BullMQ retries', async () => {
+    mocks.inactivityTick.mockResolvedValue({
+      ok: false,
+      error: { code: 'DATABASE_ERROR', message: 'down' },
+    })
+    await expect(
+      processCrmDeals(job(CrmDealsJob.CustomerInactivityScan)),
+    ).rejects.toThrow('DATABASE_ERROR')
   })
 
   it('scopes to one workspace when the payload asks', async () => {

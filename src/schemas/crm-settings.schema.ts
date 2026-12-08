@@ -34,6 +34,8 @@ export const CRM_OWNER_POOL_MAX = 100
 
 export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
+export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
+export const CRM_CUSTOMER_INACTIVE_DAYS_MAX = 730
 
 /**
  * Valores iniciais das configurações do CRM (a atribuição de responsável
@@ -45,10 +47,12 @@ export const CRM_SETTINGS_DEFAULTS = {
   leadReopenStage: 'RECEIVED',
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
+  customerInactiveAfterDays: 90,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
+  customerInactiveAfterDays: number
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -80,6 +84,18 @@ export const UpdateCrmSettingsSchema = z
       .refine((ids) => new Set(ids).size === ids.length, {
         message: 'O rodízio não pode repetir usuários',
       })
+      .optional(),
+    customerInactiveAfterDays: z
+      .number()
+      .int('Informe um número inteiro de dias')
+      .min(
+        CRM_CUSTOMER_INACTIVE_DAYS_MIN,
+        `O mínimo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MIN} dias`,
+      )
+      .max(
+        CRM_CUSTOMER_INACTIVE_DAYS_MAX,
+        `O máximo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias`,
+      )
       .optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {

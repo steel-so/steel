@@ -31,6 +31,7 @@ export const CrmSettingsRepository = {
       notifyProposalExpiry?: boolean
       opportunityOwnerStrategy?: CrmOwnerStrategy[]
       opportunityOwnerPool?: string[]
+      customerInactiveAfterDays?: number
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

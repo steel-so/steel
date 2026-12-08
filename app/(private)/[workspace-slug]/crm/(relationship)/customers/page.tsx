@@ -1,19 +1,12 @@
-import { UserGroupIcon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { CrmCustomersView } from '@/app/_components/crm/customers/crm-customers-view'
-import {
-  HeaderBreadcrumbCrumb,
-  HeaderBreadcrumbList,
-} from '@/app/_components/header/breadcrumb-page'
-import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
-import { SteelIcon } from '@/components/icon/icon'
+import { CrmCustomerWorkspace } from '@/app/_components/crm/customers/crm-customer-workspace'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { MembershipService } from '@/src/services/membership.service'
 
 export const metadata: Metadata = {
   title: 'Clientes | CRM | Steel',
-  description: 'Empresas e pessoas com negócios ganhos',
+  description: 'Clientes do workspace, com contratos e status',
 }
 
 export default async function CrmCustomersPage({
@@ -34,19 +27,8 @@ export default async function CrmCustomersPage({
 
   return (
     <div className='flex h-full w-full min-h-0 flex-col'>
-      <HeaderInternalNavigation>
-        <HeaderBreadcrumbList>
-          <HeaderBreadcrumbCrumb title='Clientes'>
-            <SteelIcon
-              icon={UserGroupIcon}
-              strokeWidth={2}
-              className='text-primary'
-            />
-          </HeaderBreadcrumbCrumb>
-        </HeaderBreadcrumbList>
-      </HeaderInternalNavigation>
       <div className='min-h-0 flex-1'>
-        <CrmCustomersView
+        <CrmCustomerWorkspace
           workspaceId={membership.value.workspaceId}
           slug={slug}
         />

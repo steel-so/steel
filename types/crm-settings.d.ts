@@ -15,6 +15,8 @@ export interface CrmSettingsDTO {
   opportunityOwnerStrategy: CrmOwnerStrategy[]
   /** Usuários elegíveis ao rodízio. */
   opportunityOwnerPool: string[]
+  /** Dias sem contrato ativo nem atividade até o cliente ficar inativo. */
+  customerInactiveAfterDays: number
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

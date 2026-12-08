@@ -717,12 +717,15 @@ export type CrmHealthJobPayload = {
  */
 export const CrmDealsJob = {
   RenewalScan: 'renewal-scan',
+  /** Daily: inactivates customers with no live contract and no activity. */
+  CustomerInactivityScan: 'customer-inactivity-scan',
 } as const
 
 export type CrmDealsJob = (typeof CrmDealsJob)[keyof typeof CrmDealsJob]
 
 export type CrmDealsJobPayload = {
   [CrmDealsJob.RenewalScan]: { workspaceId?: string }
+  [CrmDealsJob.CustomerInactivityScan]: { workspaceId?: string }
 }
 
 /**

@@ -28,6 +28,11 @@ export const CrmSettingsDTO = dto(
     opportunityOwnerPool: z.array(z.string()).meta({
       description: 'Usuários elegíveis ao rodízio (`ROUND_ROBIN`).',
     }),
+    customerInactiveAfterDays: z.number().int().meta({
+      description:
+        'Dias sem contrato ativo nem atividade até o cliente ficar inativo (7 a 730).',
+      example: 90,
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

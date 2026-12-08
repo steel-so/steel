@@ -10,6 +10,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
+import Link from 'next/link'
 import { useState } from 'react'
 import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
@@ -29,6 +30,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { useCrmCustomerOfLead } from '@/src/hooks/use-crm-customer-records'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { crmOpportunityLossReasonLabel } from '@/src/lib/crm-opportunity-loss-reason'
@@ -67,6 +69,7 @@ export function CrmLeadRecord({
 }) {
   const { record, attempts, meetings } = useCrmLeadRecord(workspaceId, leadId)
   const links = useCrmLeadLinks(workspaceId, leadId)
+  const customerOfLead = useCrmCustomerOfLead(workspaceId, leadId).data
   const base = `/${slug}/crm`
   const [newOpportunityOpen, setNewOpportunityOpen] = useState(false)
   const [reopening, setReopening] = useState<{
@@ -129,14 +132,24 @@ export function CrmLeadRecord({
         name={lead.name}
         subtitle={[lead.jobTitle, lead.company].filter(Boolean).join(' · ')}
         badge={
-          <span
-            className={cn(
-              'rounded-full px-2.5 py-0.5 font-medium text-xs',
-              STAGE_STYLES[lead.stage],
-            )}
-          >
-            {STAGE_LABELS[lead.stage]}
-          </span>
+          <div className='flex flex-wrap items-center justify-center gap-1.5'>
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.5 font-medium text-xs',
+                STAGE_STYLES[lead.stage],
+              )}
+            >
+              {STAGE_LABELS[lead.stage]}
+            </span>
+            {customerOfLead ? (
+              <Link
+                href={`${base}/customers/${customerOfLead.id}`}
+                className='rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-700 text-xs hover:bg-emerald-500/20 dark:text-emerald-400'
+              >
+                Cliente
+              </Link>
+            ) : null}
+          </div>
         }
         lastActivity={formatRecordDateTime(history[0]?.at ?? lead.updatedAt)}
         actions={[

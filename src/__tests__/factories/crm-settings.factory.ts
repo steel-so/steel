@@ -48,6 +48,7 @@ export async function seedCrmSettings(
       | 'notifyProposalExpiry'
       | 'opportunityOwnerStrategy'
       | 'opportunityOwnerPool'
+      | 'customerInactiveAfterDays'
       | 'updatedById'
     >
   >,

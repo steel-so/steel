@@ -29,6 +29,7 @@ export function toCrmSettingsDTO(
     notifyProposalExpiry: settings.notifyProposalExpiry,
     opportunityOwnerStrategy: settings.opportunityOwnerStrategy,
     opportunityOwnerPool: settings.opportunityOwnerPool,
+    customerInactiveAfterDays: settings.customerInactiveAfterDays,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

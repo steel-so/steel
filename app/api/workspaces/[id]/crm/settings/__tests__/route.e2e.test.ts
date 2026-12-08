@@ -23,6 +23,7 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       leadReopenStage: 'RECEIVED',
       proposalValidityDays: 15,
       notifyProposalExpiry: true,
+      customerInactiveAfterDays: 90,
       isDefault: true,
     })
 

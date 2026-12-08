@@ -25,6 +25,7 @@ const DEFAULTS = {
   leadReopenStage: 'RECEIVED',
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
+  customerInactiveAfterDays: 90,
   isDefault: true,
   updatedById: null,
   updatedAt: null,
@@ -78,6 +79,7 @@ describe('<CrmPipelineSettingsSection />', () => {
       leadReopenStage: 'RECEIVED',
       proposalValidityDays: 30,
       notifyProposalExpiry: true,
+      customerInactiveAfterDays: 90,
     })
   })
 

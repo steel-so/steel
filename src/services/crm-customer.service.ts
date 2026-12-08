@@ -12,11 +12,13 @@ import {
   type ListCrmCustomersQuery,
 } from '@/src/schemas/crm-customer.schema'
 import { assertModuleMember } from './authz'
+import { CrmCustomerRecordService } from './crm-customer-record.service'
 
 /**
- * Clientes: companies and people with a WON opportunity. A read-only view
- * calculated from the deals — the viewer needs `companies` and/or `people`
- * read access for the kinds they ask for.
+ * Clientes. `list`, `exportCsv` and `filterOptions` are the read-only view
+ * calculated from the WON deals (the viewer needs `companies` and/or `people`
+ * read access for the kinds they ask for). The stored customer — records,
+ * contracts, status, `ensureFromLead` — comes from `CrmCustomerRecordService`.
  */
 
 async function guard(
@@ -42,6 +44,8 @@ async function guard(
 }
 
 export const CrmCustomerService = {
+  ...CrmCustomerRecordService,
+
   async list(
     actorId: string,
     workspaceId: string,
