@@ -425,6 +425,12 @@ export function CrmLeadWorkspace({
         }
         onNew={() => setCreateOpen(true)}
         newLabel='Novo lead'
+        tourAnchors={{
+          search: { 'data-tour': 'leads-search' },
+          filter: { 'data-tour': 'leads-filter' },
+          new: { 'data-tour': 'leads-new' },
+          board: { 'data-tour': 'leads-board' },
+        }}
         checked={checked}
         onCheckedChange={setChecked}
         activeFilters={
@@ -489,6 +495,7 @@ export function CrmLeadWorkspace({
               variant='outline'
               onClick={() => setApolloOpen(true)}
               aria-label='Importar da Apollo'
+              data-tour='leads-apollo'
               title='Importar da Apollo'
             >
               <SteelIcon icon={Download01Icon} strokeWidth={2} />
