@@ -168,7 +168,7 @@ describe('CrmTimelineService.list', () => {
   it('answers not found for a record outside the workspace', async () => {
     resolveScope.mockResolvedValue(null)
     const result = await CrmTimelineService.list('u1', 'w1', { type: 'LEAD', id: 'x' })
-    expect(result).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } })
+    expect(result).toMatchObject({ ok: false, error: { code: 'RESOURCE_NOT_FOUND' } })
   })
 
   it('returns an empty page when there are no sources', async () => {
