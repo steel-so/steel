@@ -35,7 +35,7 @@ describe('proposal link of a lead (Chromium)', () => {
       await (
         await postJson(
           leadRoot,
-          { name: 'Jane Doe', emails: ['jane@acme.com'] },
+          { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Indicação' },
           user.cookie,
         )
       ).json()

@@ -50,7 +50,7 @@ async function assignNewLead(
 ) {
   const created = await postJson(
     `/api/workspaces/${workspaceId}/crm/leads`,
-    { name, emails: [`${name.toLowerCase().replace(/\s/g, '.')}@acme.com`] },
+    { name, emails: [`${name.toLowerCase().replace(/\s/g, '.')}@acme.com`], source: 'Indicação' },
     ownerCookie,
   )
   const lead = (await created.json()).data as { id: string }

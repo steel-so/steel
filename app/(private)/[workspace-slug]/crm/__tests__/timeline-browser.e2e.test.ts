@@ -95,6 +95,7 @@ describe('Record history timeline (browser)', () => {
         name: 'Carlos Lima',
         emails: ['carlos@globex.com'],
         jobTitle: 'Analista',
+        source: 'Indicação',
       },
       user.cookie,
     )

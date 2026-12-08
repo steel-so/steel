@@ -11,7 +11,7 @@ const crm = (workspaceId: string) => `/api/workspaces/${workspaceId}/crm`
 async function seedLead(workspaceId: string, cookie: string) {
   const res = await postJson(
     `${crm(workspaceId)}/leads`,
-    { name: 'Jane Doe', emails: ['jane@acme.com'] },
+    { name: 'Jane Doe', emails: ['jane@acme.com'], source: 'Indicação' },
     cookie,
   )
   expect(res.status).toBe(201)
