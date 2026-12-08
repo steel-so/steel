@@ -12,6 +12,8 @@ vi.mock('@/lib/env/server', () => ({
   BETTER_AUTH_URL: 'https://steel.test',
   PABX_CALLBACK_URL: undefined,
   REDIS_URL: undefined,
+  REDIS_TLS_ENABLED: false,
+  REDIS_TLS_CA_PATH: undefined,
 }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/user.repository')
