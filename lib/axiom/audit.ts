@@ -309,6 +309,7 @@ export type AuditEntity =
   | 'crm_newsletter_segment'
   | 'crm_segment'
   | 'crm_customer'
+  | 'crm_customer_contract'
   // Newsletter polls (CSV of voters) and the WhatsApp version (nl2-engage)
   | 'crm_newsletter_poll'
   | 'crm_newsletter_issue_whatsapp'
