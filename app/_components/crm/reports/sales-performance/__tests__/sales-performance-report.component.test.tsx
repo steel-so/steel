@@ -236,7 +236,7 @@ describe('<SalesPerformanceReport />', () => {
 
     const received = within(funnel).getByText('Lead recebido')
     expect(received.closest('li')?.textContent).toContain('10 leads')
-    expect(received.closest('li')?.textContent).toContain('60% avançam')
+    expect(received.closest('li')?.textContent).toContain('60,0% avançam')
     expect(received.getAttribute('href')).toMatch(
       /^\/acme\/crm\/leads\?stage=RECEIVED&from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/,
     )
