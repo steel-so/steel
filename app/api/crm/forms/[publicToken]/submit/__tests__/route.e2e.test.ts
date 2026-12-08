@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   authenticatedOwner,
   defaultHeaders,
@@ -102,15 +102,24 @@ describe('POST /api/crm/forms/{publicToken}/submit — server-side validation', 
       ).status,
     ).toBe(201)
 
-    const leads = await (
-      await getJson(`/api/workspaces/${workspace.id}/crm/leads`, user.cookie)
-    ).json()
+    const leads = await vi.waitFor(
+      async () => {
+        const body = await (
+          await getJson(
+            `/api/workspaces/${workspace.id}/crm/leads`,
+            user.cookie,
+          )
+        ).json()
+        expect(body.data[0].stage).toBe('QUALIFIED')
+        return body
+      },
+      { timeout: 15_000, interval: 300 },
+    )
     expect(leads.data).toHaveLength(1)
     expect(leads.data[0]).toMatchObject({
       name: 'Carlos Lima',
       emails: ['Carlos@Empresa.com.br'],
       source: 'Formulário do site',
-      stage: 'RECEIVED',
     })
     expect(leads.data[0].capturedAt).toBeTruthy()
 
