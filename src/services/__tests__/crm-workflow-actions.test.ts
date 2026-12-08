@@ -1,6 +1,7 @@
 import { createId } from '@paralleldrive/cuid2'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ok } from '@/src/lib/result'
+import { databaseError } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 import type { CrmWorkflowNode } from '@/src/schemas/crm-workflow.schema'
 
 const db = vi.hoisted(() => ({
@@ -22,19 +23,13 @@ vi.mock('@/src/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
 vi.mock('@/src/repositories/crm-lead.repository', () => ({
-  CrmLeadRepository: { findById: vi.fn(), moveStage: vi.fn() },
+  CrmLeadRepository: { findById: vi.fn() },
 }))
 vi.mock('@/src/repositories/crm-lead-signal.repository', () => ({
   CrmLeadSignalRepository: { findOpenLeadIds: vi.fn() },
 }))
-vi.mock('@/src/repositories/crm-lead-stage-event.repository', () => ({
-  CrmLeadStageEventRepository: {
-    findAutomaticByKey: vi.fn(),
-    countAutomaticSince: vi.fn(),
-  },
-}))
-vi.mock('../crm-settings.service', () => ({
-  CrmSettingsService: { resolve: vi.fn() },
+vi.mock('../crm-lead-automation.service', () => ({
+  CrmLeadAutomationService: { moveTo: vi.fn() },
 }))
 vi.mock('../crm-pipeline.service', () => ({
   CrmPipelineService: { resolveDefaultStage: vi.fn() },
@@ -50,10 +45,9 @@ vi.mock('../notification-emitter', () => ({ emitNotification: vi.fn() }))
 import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
-import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-event.repository'
+import { CrmLeadAutomationService } from '../crm-lead-automation.service'
 import { CrmOpportunityOwnerService } from '../crm-opportunity-owner.service'
 import { CrmPipelineService } from '../crm-pipeline.service'
-import { CrmSettingsService } from '../crm-settings.service'
 import {
   type ActionContext,
   executeAutomationAction,
@@ -287,31 +281,20 @@ describe('executeAutomationAction()', () => {
     const stageNode = (stage: 'QUALIFIED' | 'PROPOSAL_SENT' | 'WON') =>
       node({ type: 'change-stage', stage })
 
-    function settings(overrides: Record<string, unknown> = {}) {
-      vi.mocked(CrmSettingsService.resolve).mockResolvedValue(
-        ok({
-          funnelAutomationEnabled: true,
-          funnelAutomationMaxStage: 'PROPOSAL_SENT',
-          funnelAutomationMaxPerLeadPerDay: 5,
-          ...overrides,
-        }) as never,
+    const moveTo = vi.mocked(CrmLeadAutomationService.moveTo)
+
+    function arrange(
+      outcome: { applied: boolean; reason?: string },
+      from: Parameters<typeof lead>[0] = { stage: 'RECEIVED' },
+    ) {
+      vi.mocked(CrmLeadRepository.findById).mockResolvedValue(
+        ok(lead(from)) as never,
       )
-      vi.mocked(
-        CrmLeadStageEventRepository.findAutomaticByKey,
-      ).mockResolvedValue(ok(null) as never)
-      vi.mocked(
-        CrmLeadStageEventRepository.countAutomaticSince,
-      ).mockResolvedValue(ok(0) as never)
-      vi.mocked(CrmLeadRepository.moveStage).mockResolvedValue(
-        ok(lead()) as never,
-      )
+      moveTo.mockResolvedValue(ok(outcome))
     }
 
-    it('moves the lead forward within the limits', async () => {
-      vi.mocked(CrmLeadRepository.findById).mockResolvedValue(
-        ok(lead({ stage: 'RECEIVED' })) as never,
-      )
-      settings()
+    it('delegates the move to the lead automation service', async () => {
+      arrange({ applied: true })
 
       const result = await executeAutomationAction(
         stageNode('QUALIFIED'),
@@ -319,68 +302,86 @@ describe('executeAutomationAction()', () => {
       )
 
       expect(result?.output).toMatchObject({
+        leadId: 'lead-1',
         from: 'RECEIVED',
         to: 'QUALIFIED',
       })
-      expect(CrmLeadRepository.moveStage).toHaveBeenCalledWith(
-        'lead-1',
-        { stage: 'QUALIFIED' },
-        expect.objectContaining({
-          mode: 'AUTOMATIC',
-          source: 'workflow',
-          refId: 'run-1:n1',
-        }),
+      expect(moveTo).toHaveBeenCalledWith({
+        workspaceId: WS,
+        leadId: 'lead-1',
+        stage: 'QUALIFIED',
+        source: 'workflow',
+        refId: 'run-1:n1',
+        dryRun: false,
+      })
+    })
+
+    it('does not reimplement the move: no repository write happens here', async () => {
+      arrange({ applied: true })
+      await executeAutomationAction(stageNode('QUALIFIED'), ctx())
+      expect(db.crmLead.update).not.toHaveBeenCalled()
+    })
+
+    it('simulates in test mode, asking the service for a dry run', async () => {
+      arrange({ applied: false, reason: 'dry-run' })
+
+      const result = await executeAutomationAction(
+        stageNode('QUALIFIED'),
+        ctx({ testMode: true }),
+      )
+
+      expect(result?.output).toEqual({
+        simulated: true,
+        from: 'RECEIVED',
+        to: 'QUALIFIED',
+      })
+      expect(moveTo).toHaveBeenCalledWith(
+        expect.objectContaining({ dryRun: true }),
       )
     })
 
     it.each([
-      ['a backward move', 'IN_SERVICE', 'QUALIFIED', {}, 'not-forward'],
-      ['a closed lead', 'WON', 'QUALIFIED', {}, 'lead-closed'],
-      ['a closing stage', 'RECEIVED', 'WON', {}, 'requires-confirmation'],
-      [
-        'a stage past the manager limit',
-        'RECEIVED',
-        'PROPOSAL_SENT',
-        { funnelAutomationMaxStage: 'QUALIFIED' },
-        'beyond-max-stage',
-      ],
-      [
-        'the funnel automation switched off',
-        'RECEIVED',
-        'QUALIFIED',
-        { funnelAutomationEnabled: false },
-        'automation-disabled',
-      ],
-    ] as const)('skips %s', async (_label, from, target, overrides, reason) => {
-      vi.mocked(CrmLeadRepository.findById).mockResolvedValue(
-        ok(lead({ stage: from })) as never,
-      )
-      settings(overrides)
+      'not-forward',
+      'lead-closed',
+      'requires-confirmation',
+      'beyond-max-stage',
+      'automation-disabled',
+      'daily-limit',
+      'already-applied',
+    ])('skips with the service reason %s', async (reason) => {
+      arrange({ applied: false, reason })
 
-      const result = await executeAutomationAction(stageNode(target), ctx())
+      const result = await executeAutomationAction(
+        stageNode('QUALIFIED'),
+        ctx(),
+      )
 
       expect(result?.output).toMatchObject({ skipped: true, reason })
-      expect(CrmLeadRepository.moveStage).not.toHaveBeenCalled()
     })
 
-    it('skips when the daily limit is reached or the step already ran', async () => {
+    it('skips when the lead cannot be found', async () => {
+      vi.mocked(CrmLeadRepository.findById).mockResolvedValue({
+        ok: false,
+      } as never)
+
+      const result = await executeAutomationAction(
+        node({ type: 'change-stage', stage: 'QUALIFIED', leadId: 'gone' }),
+        ctx(),
+      )
+
+      expect(result?.output).toMatchObject({ skipped: true, reason: 'no-lead' })
+      expect(moveTo).not.toHaveBeenCalled()
+    })
+
+    it('fails the step when the service errors, so the runner can retry', async () => {
       vi.mocked(CrmLeadRepository.findById).mockResolvedValue(
         ok(lead({ stage: 'RECEIVED' })) as never,
       )
-      settings()
-      vi.mocked(
-        CrmLeadStageEventRepository.countAutomaticSince,
-      ).mockResolvedValue(ok(5) as never)
-      expect(
-        (await executeAutomationAction(stageNode('QUALIFIED'), ctx()))?.output,
-      ).toMatchObject({ reason: 'daily-limit' })
+      moveTo.mockResolvedValue(err(databaseError('boom')))
 
-      vi.mocked(
-        CrmLeadStageEventRepository.findAutomaticByKey,
-      ).mockResolvedValue(ok({ id: 'ev' }) as never)
-      expect(
-        (await executeAutomationAction(stageNode('QUALIFIED'), ctx()))?.output,
-      ).toMatchObject({ reason: 'already-applied' })
+      await expect(
+        executeAutomationAction(stageNode('QUALIFIED'), ctx()),
+      ).rejects.toThrow('boom')
     })
   })
 

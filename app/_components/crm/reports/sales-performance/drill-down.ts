@@ -5,8 +5,8 @@ export interface DrillDownRange {
 
 /**
  * Link to the lead list narrowed to a stage and/or an owner in the report
- * period. The list does not read these params yet; they are the contract the
- * list can adopt without changing the report.
+ * period. The list reads them from the URL (see `parseLeadListFilters`) and
+ * filters on the lead creation day in America/Sao_Paulo.
  */
 export function leadsHref(
   slug: string,

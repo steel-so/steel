@@ -3,7 +3,6 @@ import { databaseError, validationError } from '@/src/errors'
 import { measureGoals } from '@/src/lib/crm-goals/evaluate'
 import type { GoalDb } from '@/src/lib/crm-goals/metrics'
 import { GOAL_TIME_ZONE, goalPeriodAt } from '@/src/lib/crm-goals/period'
-import { percentOf } from '@/src/lib/crm-goals/progress'
 import { buildSalesPerformance } from '@/src/lib/crm-reports/sales-performance/build'
 import {
   FUNNEL_COLUMNS,
@@ -18,6 +17,7 @@ import {
   loadSalesData,
   type SalesReportDb,
 } from '@/src/lib/crm-reports/sales-performance/queries'
+import { ratio } from '@/src/lib/crm-reports/sales-performance/stats'
 import {
   canSeeTeamTable,
   requestedUserIds,
@@ -111,7 +111,7 @@ async function measureAttainment(
         scope: goal.scope,
         ownerUserId: goal.ownerUserId,
         teamId: goal.teamId,
-        pct: percentOf(measure.achieved, Number(goal.target)),
+        ratio: ratio(measure.achieved, Number(goal.target)) ?? 0,
       },
     ]
   })

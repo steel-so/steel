@@ -1,17 +1,15 @@
-import { mean } from './stats'
+import { mean, RATIO_DIGITS } from './stats'
 
 export interface GoalAttainmentRow {
   scope: 'USER' | 'TEAM'
   ownerUserId: string | null
   teamId: string | null
-  /** Achieved / target in the goal's own period, whole percent (may pass 100). */
-  pct: number
+  /** Achieved / target in the goal's own period as a 0-1 ratio (may pass 1). */
+  ratio: number
 }
 
-const average = (values: number[]): number | null => {
-  const value = mean(values)
-  return value === null ? null : Math.round(value)
-}
+const average = (values: number[]): number | null =>
+  mean(values, RATIO_DIGITS)
 
 function averageBy(
   rows: readonly GoalAttainmentRow[],
@@ -23,7 +21,7 @@ function averageBy(
     const key = row.scope === scope ? keyOf(row) : null
     if (!key) continue
     const list = grouped.get(key) ?? []
-    list.push(row.pct)
+    list.push(row.ratio)
     grouped.set(key, list)
   }
   const result = new Map<string, number>()
@@ -44,5 +42,5 @@ export const attainmentByTeam = (rows: readonly GoalAttainmentRow[]) =>
 export function overallAttainment(
   rows: readonly GoalAttainmentRow[],
 ): number | null {
-  return average(rows.map((row) => row.pct))
+  return average(rows.map((row) => row.ratio))
 }

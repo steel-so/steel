@@ -70,14 +70,14 @@ function report(
       revenue: 2400,
       ticket: 2400,
       responseTime: 300,
-      goalAttainment: 50,
+      goalAttainment: 0.5,
     }),
     individualRow(2, 'Ana', {
       contacts: 5,
       revenue: 1600,
       ticket: 800,
       responseTime: 60,
-      goalAttainment: 100,
+      goalAttainment: 1,
     }),
     individualRow(3, 'Carla', {}),
   ]
@@ -108,7 +108,7 @@ function report(
       ),
       kpi('totalRevenue', 'Receita total', 4000, 'currency'),
       kpi('averageTicket', 'Ticket médio', 1333.33, 'currency'),
-      kpi('conversionRate', 'Conversão geral', 33.3, 'percent'),
+      kpi('conversionRate', 'Conversão geral', 0.3333, 'percent'),
       kpi('goalAttainment', 'Cumprimento de metas', null, 'percent'),
     ],
     columns: individualColumns,
@@ -152,13 +152,13 @@ function report(
             stage: 'RECEIVED',
             label: 'Lead recebido',
             reached: 10,
-            conversion: 60,
+            conversion: 0.6,
           },
           {
             stage: 'QUALIFIED',
             label: 'Lead qualificado',
             reached: 6,
-            conversion: 50,
+            conversion: 0.5,
           },
           {
             stage: 'LOST',
@@ -409,7 +409,7 @@ describe('report formatting', () => {
     expect(formatReportValue(undefined, 'currency')).toBe('Sem dados')
     expect(formatReportValue(Number.NaN, 'percent')).toBe('Sem dados')
     expect(formatReportValue(1234, 'int')).toBe('1.234')
-    expect(formatReportValue(12.34, 'percent')).toBe('12,3%')
+    expect(formatReportValue(0.1234, 'percent')).toBe('12,3%')
     expect(formatReportValue(0, 'currency')).toMatch(/0,00/)
     expect(formatReportValue('Ana', 'text')).toBe('Ana')
   })

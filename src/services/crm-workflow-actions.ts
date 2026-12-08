@@ -1,15 +1,13 @@
 import type { CrmLead, CrmLeadTemperature } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
-import { isClosedLeadStage, isStageAfter } from '@/src/lib/crm-funnel'
 import { contactOf } from '@/src/lib/crm-workflow/subject'
 import { prisma } from '@/src/lib/prisma'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
-import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-event.repository'
 import type { CrmWorkflowNode } from '@/src/schemas/crm-workflow.schema'
+import { CrmLeadAutomationService } from './crm-lead-automation.service'
 import { CrmOpportunityOwnerService } from './crm-opportunity-owner.service'
 import { CrmPipelineService } from './crm-pipeline.service'
-import { CrmSettingsService } from './crm-settings.service'
 import { emitNotification } from './notification-emitter'
 
 /**
@@ -40,7 +38,6 @@ export interface ActionResult {
 const DAY_MS = 24 * 60 * 60 * 1000
 const UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: DAY_MS } as const
 const WORKFLOW_RULE = 'workflow'
-const STAGE_EVENT = 'WORKFLOW_ACTION'
 
 export const AUTOMATION_ACTION_TYPES = [
   'add-to-list',
@@ -243,49 +240,19 @@ async function stageAction(
   const lead = await resolveLead(ctx, data.leadId)
   if (!lead) return skip('no-lead')
   const target = data.stage
-  if (isClosedLeadStage(lead.stage)) return skip('lead-closed')
-  if (!isStageAfter(target, lead.stage)) return skip('not-forward')
-  if (isClosedLeadStage(target)) return skip('requires-confirmation')
-
-  const settings = await CrmSettingsService.resolve(ctx.workspaceId)
-  if (!settings.ok) throw new Error(settings.error.message)
-  if (!settings.value.funnelAutomationEnabled)
-    return skip('automation-disabled')
-  if (isStageAfter(target, settings.value.funnelAutomationMaxStage)) {
-    return skip('beyond-max-stage')
-  }
-  if (ctx.testMode) {
+  const outcome = await CrmLeadAutomationService.moveTo({
+    workspaceId: ctx.workspaceId,
+    leadId: lead.id,
+    stage: target,
+    source: WORKFLOW_RULE,
+    refId: runKey(ctx, node),
+    dryRun: ctx.testMode,
+  })
+  if (!outcome.ok) throw new Error(outcome.error.message)
+  if (outcome.value.reason === 'dry-run') {
     return { output: { simulated: true, from: lead.stage, to: target } }
   }
-  const refId = runKey(ctx, node)
-  const done = await CrmLeadStageEventRepository.findAutomaticByKey(
-    lead.id,
-    STAGE_EVENT,
-    refId,
-  )
-  if (done.ok && done.value) return skip('already-applied')
-  const recent = await CrmLeadStageEventRepository.countAutomaticSince(
-    lead.id,
-    new Date(Date.now() - DAY_MS),
-  )
-  if (
-    recent.ok &&
-    recent.value >= settings.value.funnelAutomationMaxPerLeadPerDay
-  ) {
-    return skip('daily-limit')
-  }
-  const moved = await CrmLeadRepository.moveStage(
-    lead.id,
-    { stage: target },
-    {
-      mode: 'AUTOMATIC',
-      event: STAGE_EVENT,
-      source: 'workflow',
-      refId,
-      actorId: null,
-    },
-  )
-  if (!moved.ok) throw new Error(moved.error.message)
+  if (!outcome.value.applied) return skip(outcome.value.reason ?? 'not-applied')
   return { output: { leadId: lead.id, from: lead.stage, to: target } }
 }
 

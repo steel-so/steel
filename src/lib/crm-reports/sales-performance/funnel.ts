@@ -2,7 +2,7 @@ import {
   CRM_LEAD_STAGE_LABELS,
   type CrmLeadStageValue,
 } from '@/src/lib/crm-funnel'
-import { percentage } from './stats'
+import { ratio } from './stats'
 
 /** The ladder a lead climbs; LOST is an exit, not a rung. */
 export const FUNNEL_PATH = [
@@ -114,14 +114,14 @@ export function computeFunnel(
       stage,
       label: CRM_LEAD_STAGE_LABELS[stage],
       reached: reachedCount[index],
-      reachedPct: percentage(reachedCount[index], total),
+      reachedPct: ratio(reachedCount[index], total),
       nextReached: next,
-      conversion: next === null ? null : percentage(next, reachedCount[index]),
+      conversion: next === null ? null : ratio(next, reachedCount[index]),
       dropOff: next === null ? null : reachedCount[index] - next,
       dropOffPct:
         next === null
           ? null
-          : percentage(reachedCount[index] - next, reachedCount[index]),
+          : ratio(reachedCount[index] - next, reachedCount[index]),
       lostHere: lostAt[index],
     }
   })
@@ -129,7 +129,7 @@ export function computeFunnel(
     stage: 'LOST',
     label: CRM_LEAD_STAGE_LABELS.LOST,
     reached: lost,
-    reachedPct: percentage(lost, total),
+    reachedPct: ratio(lost, total),
     nextReached: null,
     conversion: null,
     dropOff: null,
@@ -138,7 +138,7 @@ export function computeFunnel(
   })
 
   const won = reachedCount[FUNNEL_PATH.length - 1]
-  return { rows, total, won, lost, overallConversion: percentage(won, total) }
+  return { rows, total, won, lost, overallConversion: ratio(won, total) }
 }
 
 /** Earliest time each lead entered `stage`. */

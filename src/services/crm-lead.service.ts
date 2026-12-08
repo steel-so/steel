@@ -18,6 +18,7 @@ import {
   leadStageIndex,
 } from '@/src/lib/crm-funnel'
 import { contactKeys } from '@/src/lib/crm-lead-contacts'
+import { leadCreatedRange } from '@/src/lib/crm-lead-list-filters'
 import { crmLeadLossColumns, crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import {
   computeLeadScore,
@@ -50,6 +51,7 @@ import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scorin
 import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { CrmPersonRepository } from '@/src/repositories/crm-person.repository'
 import { CrmProposalRepository } from '@/src/repositories/crm-proposal.repository'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
   type CloseCrmLeadLostDTO,
   type CloseCrmLeadWonDTO,
@@ -334,8 +336,25 @@ export const CrmLeadService = {
     })
     if (!membership.ok) return membership
 
+    if (filters.ownerId) {
+      const owner = await MembershipRepository.findByUserAndWorkspace(
+        filters.ownerId,
+        workspaceId,
+      )
+      if (!owner.ok) return owner
+      if (!owner.value) {
+        return err(
+          validationError('O responsável não é membro deste workspace', {
+            ownerId: filters.ownerId,
+          }),
+        )
+      }
+    }
+
     const result = await CrmLeadRepository.listByWorkspace(workspaceId, {
       stage: filters.stage,
+      ownerId: filters.ownerId,
+      createdAt: leadCreatedRange(filters),
     })
     if (!result.ok) return result
 

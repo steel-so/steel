@@ -129,9 +129,9 @@ function input(
     },
     contractMonthly: [100, 83.33],
     goals: [
-      { scope: 'USER', ownerUserId: 'u1', teamId: null, pct: 100 },
-      { scope: 'USER', ownerUserId: 'u2', teamId: null, pct: 50 },
-      { scope: 'TEAM', ownerUserId: null, teamId: 't1', pct: 75 },
+      { scope: 'USER', ownerUserId: 'u1', teamId: null, ratio: 1 },
+      { scope: 'USER', ownerUserId: 'u2', teamId: null, ratio: 0.5 },
+      { scope: 'TEAM', ownerUserId: null, teamId: 't1', ratio: 0.75 },
     ],
     ...overrides,
   }
@@ -190,9 +190,9 @@ describe('buildSalesPerformance KPIs', () => {
   })
 
   it('should average the goal attainment and report the conversion', () => {
-    expect(kpiValue(output, 'goalAttainment')).toBe(75)
+    expect(kpiValue(output, 'goalAttainment')).toBe(0.75)
     expect(kpiValue(output, 'leadsCaptured')).toBe(3)
-    expect(kpiValue(output, 'conversionRate')).toBe(33.3)
+    expect(kpiValue(output, 'conversionRate')).toBe(0.3333)
   })
 
   it('should carry the pt-BR definition of every KPI in its hint', () => {
@@ -253,14 +253,14 @@ describe('buildSalesPerformance tables', () => {
       revenue: 1600,
       ticket: 800,
       responseTime: 60,
-      goalAttainment: 100,
+      goalAttainment: 1,
     })
     expect(output.userRows[0]).toMatchObject({
       sales: 1,
       revenue: 2400,
       ticket: 2400,
       responseTime: 300,
-      goalAttainment: 50,
+      goalAttainment: 0.5,
     })
   })
 
@@ -290,7 +290,7 @@ describe('buildSalesPerformance tables', () => {
       revenue: 4000,
       ticket: 1333.33,
       responseTime: 140,
-      goalAttainment: 75,
+      goalAttainment: 0.75,
     })
     expect(output.teamRows[1]).toMatchObject({
       teamId: 't2',
@@ -351,7 +351,7 @@ describe('buildSalesPerformance series', () => {
     })
     expect(series('conversionByStage')?.points[0]).toEqual({
       label: 'Lead recebido',
-      value: 100,
+      value: 1,
     })
   })
 

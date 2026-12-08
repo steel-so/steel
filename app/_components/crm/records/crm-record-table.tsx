@@ -100,6 +100,7 @@ export function CrmRecordTable<T extends RecordRow>({
   searchPlaceholder,
   filters,
   activeFilters,
+  chips,
   onNew,
   newLabel,
   options,
@@ -119,6 +120,8 @@ export function CrmRecordTable<T extends RecordRow>({
   searchPlaceholder: string
   filters?: ReactNode
   activeFilters?: number
+  /** Row of active-filter chips under the toolbar. */
+  chips?: ReactNode
   onNew?: () => void
   newLabel?: string
   options?: ReactNode
@@ -186,6 +189,7 @@ export function CrmRecordTable<T extends RecordRow>({
           </Button>
         ) : null}
       </div>
+      {chips}
       <div className='min-h-0 flex-1 overflow-auto'>
         {isLoading ? (
           <div className='space-y-2 p-4'>

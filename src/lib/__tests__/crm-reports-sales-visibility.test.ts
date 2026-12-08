@@ -133,26 +133,26 @@ describe('canSeeTeamTable', () => {
 
 describe('goal attainment', () => {
   const rows: GoalAttainmentRow[] = [
-    { scope: 'USER', ownerUserId: 'a', teamId: null, pct: 80 },
-    { scope: 'USER', ownerUserId: 'a', teamId: null, pct: 121 },
-    { scope: 'USER', ownerUserId: 'b', teamId: null, pct: 50 },
-    { scope: 'TEAM', ownerUserId: null, teamId: 't1', pct: 60 },
-    { scope: 'TEAM', ownerUserId: null, teamId: 't1', pct: 100 },
+    { scope: 'USER', ownerUserId: 'a', teamId: null, ratio: 0.8 },
+    { scope: 'USER', ownerUserId: 'a', teamId: null, ratio: 1.21 },
+    { scope: 'USER', ownerUserId: 'b', teamId: null, ratio: 0.5 },
+    { scope: 'TEAM', ownerUserId: null, teamId: 't1', ratio: 0.6 },
+    { scope: 'TEAM', ownerUserId: null, teamId: 't1', ratio: 1 },
   ]
 
   it('should average the personal goals of each user (and pass 100)', () => {
     expect([...attainmentByUser(rows)]).toEqual([
-      ['a', 101],
-      ['b', 50],
+      ['a', 1.005],
+      ['b', 0.5],
     ])
   })
 
   it('should average the goals of each team', () => {
-    expect([...attainmentByTeam(rows)]).toEqual([['t1', 80]])
+    expect([...attainmentByTeam(rows)]).toEqual([['t1', 0.8]])
   })
 
   it('should average every goal in view', () => {
-    expect(overallAttainment(rows)).toBe(82)
+    expect(overallAttainment(rows)).toBe(0.822)
   })
 
   it('should have no attainment without goals', () => {
@@ -163,7 +163,7 @@ describe('goal attainment', () => {
   it('should count a goal that was not reached as zero, not as missing', () => {
     expect(
       attainmentByUser([
-        { scope: 'USER', ownerUserId: 'a', teamId: null, pct: 0 },
+        { scope: 'USER', ownerUserId: 'a', teamId: null, ratio: 0 },
       ]).get('a'),
     ).toBe(0)
   })

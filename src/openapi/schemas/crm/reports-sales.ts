@@ -71,7 +71,7 @@ export const SalesPerformanceDTO = dto(
           label: z.string(),
           value: z.number().nullable().meta({
             description:
-              'Durações em segundos; moeda em BRL; percentuais de 0 a 100; `null` = sem dados.',
+              'Durações em segundos; moeda em BRL; percentuais como razão de 0 a 1 (0,25 = 25%); `null` = sem dados.',
           }),
           format: Format,
           hint: z.string().optional().meta({

@@ -60,6 +60,26 @@ export interface LeadAutomationInput {
   lossResumeAt?: Date | null
 }
 
+/** Event recorded in the history when a workflow node moves the stage. */
+export const WORKFLOW_ACTION_EVENT = 'WORKFLOW_ACTION'
+
+/** One forward move under the manager limits: a funnel event or an explicit workflow move. */
+interface StageMoveRequest extends Omit<LeadAutomationInput, 'event'> {
+  event: LeadAutomationEvent | typeof WORKFLOW_ACTION_EVENT
+  target: CrmLeadStage
+  /** Runs every gate and stops before writing, answering `dry-run`. */
+  dryRun?: boolean
+}
+
+export interface WorkflowStageMoveInput {
+  workspaceId: string
+  leadId: string
+  stage: CrmLeadStage
+  source: string
+  refId: string
+  dryRun?: boolean
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Automations that only know the lead went silent: their loss reason is implied. */
@@ -82,7 +102,7 @@ type Outcome = Result<{ applied: boolean; reason?: string }>
 
 const skipped = (reason: string): Outcome => ok({ applied: false, reason })
 
-function lossFor(input: LeadAutomationInput): CrmLeadLossInput | null {
+function lossFor(input: StageMoveRequest): CrmLeadLossInput | null {
   if (input.lossReason) {
     return {
       lossReason: input.lossReason,
@@ -127,8 +147,8 @@ async function createOpportunityFor(
   return ok({ id: created.value.id })
 }
 
-async function apply(input: LeadAutomationInput): Promise<Outcome> {
-  const { workspaceId, leadId, event } = input
+async function apply(input: StageMoveRequest): Promise<Outcome> {
+  const { workspaceId, leadId, event, target } = input
 
   const settings = await CrmSettingsService.resolve(workspaceId)
   if (!settings.ok) return settings
@@ -148,7 +168,6 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
 
   if (isClosedLeadStage(lead.stage)) return skipped('lead-closed')
 
-  const target = TARGET_STAGE[event]
   const createsOpportunity = event === 'COMMERCIAL_INTEREST'
   const advances = isStageAfter(target, lead.stage)
   if (!advances && !createsOpportunity) return skipped('not-forward')
@@ -189,6 +208,7 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
   if (recent.value >= settings.value.funnelAutomationMaxPerLeadPerDay) {
     return skipped('daily-limit')
   }
+  if (input.dryRun) return skipped('dry-run')
 
   const data: Prisma.CrmLeadUncheckedUpdateInput = {}
   const snapshot: Record<string, unknown> = {}
@@ -298,6 +318,20 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
   return ok({ applied: true })
 }
 
+async function applySafely(input: StageMoveRequest): Promise<Outcome> {
+  try {
+    return await apply(input)
+  } catch (error) {
+    logger.error('crm.lead_automation.failed', {
+      workspaceId: input.workspaceId,
+      leadId: input.leadId,
+      event: input.event,
+      cause: error instanceof Error ? error.message : String(error),
+    })
+    return err(databaseError('Failed to apply the lead automation'))
+  }
+}
+
 export const CrmLeadAutomationService = {
   /**
    * Reports a funnel event for a lead and, when the workspace's limits allow
@@ -306,17 +340,20 @@ export const CrmLeadAutomationService = {
    * fire-and-forget.
    */
   async trigger(input: LeadAutomationInput): Promise<Outcome> {
-    try {
-      return await apply(input)
-    } catch (error) {
-      logger.error('crm.lead_automation.failed', {
-        workspaceId: input.workspaceId,
-        leadId: input.leadId,
-        event: input.event,
-        cause: error instanceof Error ? error.message : String(error),
-      })
-      return err(databaseError('Failed to apply the lead automation'))
-    }
+    return applySafely({ ...input, target: TARGET_STAGE[input.event] })
+  },
+
+  /**
+   * Moves a lead to an open stage the manager chose in a workflow node. Same
+   * rules as `trigger` (forward only, automation on, stage ceiling, daily
+   * limit, idempotent per `refId`), recorded as a `WORKFLOW_ACTION` history
+   * entry and announced once through `STAGE_AUTO_CHANGED`. Closing stages are
+   * never moved here: they need a person's confirmation.
+   */
+  async moveTo(input: WorkflowStageMoveInput): Promise<Outcome> {
+    if (isClosedLeadStage(input.stage)) return skipped('requires-confirmation')
+    const { stage, ...rest } = input
+    return applySafely({ ...rest, event: WORKFLOW_ACTION_EVENT, target: stage })
   },
 
   /**

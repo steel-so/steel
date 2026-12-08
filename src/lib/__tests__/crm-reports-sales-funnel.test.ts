@@ -112,19 +112,19 @@ describe('computeFunnel', () => {
   it('should give the step-to-step conversion and the drop-off', () => {
     expect(row(result, 'RECEIVED')).toMatchObject({
       nextReached: 4,
-      conversion: 80,
+      conversion: 0.8,
       dropOff: 1,
-      dropOffPct: 20,
-      reachedPct: 100,
+      dropOffPct: 0.2,
+      reachedPct: 1,
     })
     expect(row(result, 'PROPOSAL_SENT')).toMatchObject({
       nextReached: 2,
-      conversion: 66.7,
+      conversion: 0.6667,
       dropOff: 1,
-      dropOffPct: 33.3,
+      dropOffPct: 0.3333,
     })
     expect(row(result, 'NEGOTIATION')).toMatchObject({
-      conversion: 50,
+      conversion: 0.5,
       dropOff: 1,
     })
   })
@@ -137,7 +137,7 @@ describe('computeFunnel', () => {
     })
     expect(row(result, 'LOST')).toMatchObject({
       reached: 1,
-      reachedPct: 20,
+      reachedPct: 0.2,
       conversion: null,
     })
   })
@@ -152,7 +152,7 @@ describe('computeFunnel', () => {
       total: 5,
       won: 1,
       lost: 1,
-      overallConversion: 20,
+      overallConversion: 0.2,
     })
   })
 
