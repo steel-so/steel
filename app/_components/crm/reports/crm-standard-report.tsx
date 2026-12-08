@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef } from 'react'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   reportDownloadUrl,
   useClearCrmReportView,
@@ -98,17 +98,17 @@ export function CrmStandardReport({
         onChange={setFilters}
         onSaveView={() =>
           saveView.mutate(filters, {
-            onSuccess: () => toast.success('Visão salva'),
-            onError: (error) => toast.error(error.message),
+            onSuccess: () => notify.success('Visão salva'),
+            onError: (error) => notify.error(error.message),
           })
         }
         onClearView={() =>
           clearView.mutate(undefined, {
             onSuccess: () => {
-              toast.success('Visão restaurada')
+              notify.success('Visão restaurada')
               router.replace(pathname)
             },
-            onError: (error) => toast.error(error.message),
+            onError: (error) => notify.error(error.message),
           })
         }
       />

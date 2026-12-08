@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { notify } from '@/lib/notify'
 import {
   useCrmReportCatalog,
   useDeleteCrmReportEntry,
@@ -68,8 +68,8 @@ export function CrmReportHub({
                 disabled={duplicate.isPending}
                 onClick={() =>
                   duplicate.mutate(entry.id, {
-                    onSuccess: () => toast.success('Relatório duplicado'),
-                    onError: (error) => toast.error(error.message),
+                    onSuccess: () => notify.success('Relatório duplicado'),
+                    onError: (error) => notify.error(error.message),
                   })
                 }
               >
@@ -83,8 +83,8 @@ export function CrmReportHub({
                   disabled={remove.isPending}
                   onClick={() =>
                     remove.mutate(entry.id, {
-                      onSuccess: () => toast.success('Relatório excluído'),
-                      onError: (error) => toast.error(error.message),
+                      onSuccess: () => notify.success('Relatório excluído'),
+                      onError: (error) => notify.error(error.message),
                     })
                   }
                 >
