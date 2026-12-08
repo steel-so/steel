@@ -251,7 +251,7 @@ describe('lead sources', () => {
     ])
     expect(entries[2]).toMatchObject({
       actorId: 'u3',
-      before: { stage: 'CLOSED', lostReason: 'Sem orçamento' },
+      before: { stage: 'LOST', lostReason: 'Sem orçamento' },
       after: { stage: 'IN_CONTACT' },
     })
   })
