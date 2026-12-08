@@ -155,4 +155,133 @@ describe('CrmPriceListService', () => {
       expect(expectOk(result)[0]?.source).toBe('CATALOG')
     })
   })
+
+  describe('crud and failure paths', () => {
+    const boom = err(notFound('CrmPriceList'))
+
+    it('lists the workspace price lists', async () => {
+      asRole('MEMBER')
+      listRepo.listByWorkspace.mockResolvedValue(ok([fakeList() as never]))
+      expect(
+        expectOk(await CrmPriceListService.list('u1', 'ws1')),
+      ).toHaveLength(1)
+    })
+
+    it('propagates a list failure and a forbidden list', async () => {
+      asRole('MEMBER')
+      listRepo.listByWorkspace.mockResolvedValue(boom)
+      expectErr(await CrmPriceListService.list('u1', 'ws1'))
+      membershipRepo.findByUserAndWorkspace.mockResolvedValue(ok(null as never))
+      expectErr(await CrmPriceListService.list('u1', 'ws1'))
+    })
+
+    it('gets a list by id', async () => {
+      asRole('MEMBER')
+      listRepo.findById.mockResolvedValue(ok(fakeList() as never))
+      expect(
+        expectOk(await CrmPriceListService.getById('u1', 'ws1', 'pl1')).id,
+      ).toBe('pl1')
+    })
+
+    it('creates a list and propagates a create failure', async () => {
+      asRole('OWNER')
+      const dto = { name: 'X', currency: 'BRL', active: true }
+      listRepo.create.mockResolvedValue(ok(fakeList() as never))
+      expectOk(await CrmPriceListService.create('u1', 'ws1', dto))
+      listRepo.create.mockResolvedValue(boom)
+      expectErr(await CrmPriceListService.create('u1', 'ws1', dto))
+    })
+
+    it('updates a list and propagates each failure', async () => {
+      asRole('OWNER')
+      listRepo.findById.mockResolvedValue(ok(fakeList() as never))
+      listRepo.update.mockResolvedValue(ok(fakeList() as never))
+      expectOk(
+        await CrmPriceListService.update('u1', 'ws1', 'pl1', { name: 'Y' }),
+      )
+
+      listRepo.update.mockResolvedValue(boom)
+      expectErr(
+        await CrmPriceListService.update('u1', 'ws1', 'pl1', { name: 'Y' }),
+      )
+
+      listRepo.findById.mockResolvedValue(boom)
+      expectErr(
+        await CrmPriceListService.update('u1', 'ws1', 'pl1', { name: 'Y' }),
+      )
+
+      asRole('VIEWER')
+      expectErr(
+        await CrmPriceListService.update('u1', 'ws1', 'pl1', { name: 'Y' }),
+        'FORBIDDEN',
+      )
+    })
+
+    it('removes a list and propagates each failure', async () => {
+      asRole('OWNER')
+      listRepo.findById.mockResolvedValue(ok(fakeList() as never))
+      listRepo.softDelete.mockResolvedValue(ok(undefined as never))
+      expectOk(await CrmPriceListService.remove('u1', 'ws1', 'pl1'))
+
+      listRepo.softDelete.mockResolvedValue(boom)
+      expectErr(await CrmPriceListService.remove('u1', 'ws1', 'pl1'))
+
+      listRepo.findById.mockResolvedValue(boom)
+      expectErr(await CrmPriceListService.remove('u1', 'ws1', 'pl1'))
+
+      asRole('VIEWER')
+      expectErr(
+        await CrmPriceListService.remove('u1', 'ws1', 'pl1'),
+        'FORBIDDEN',
+      )
+    })
+
+    it('replaces the items and propagates each failure', async () => {
+      asRole('OWNER')
+      const items = [{ productId: 'p1', price: 10 }]
+      listRepo.findById.mockResolvedValue(ok(fakeList() as never))
+      productRepo.listByWorkspace.mockResolvedValue(
+        ok([createFakeCrmProduct({ id: 'p1' })]),
+      )
+      listRepo.replaceItems.mockResolvedValue(ok(fakeList() as never))
+      expectOk(
+        await CrmPriceListService.replaceItems('u1', 'ws1', 'pl1', { items }),
+      )
+
+      listRepo.replaceItems.mockResolvedValue(boom)
+      expectErr(
+        await CrmPriceListService.replaceItems('u1', 'ws1', 'pl1', { items }),
+      )
+
+      productRepo.listByWorkspace.mockResolvedValue(boom as never)
+      expectErr(
+        await CrmPriceListService.replaceItems('u1', 'ws1', 'pl1', { items }),
+      )
+
+      listRepo.findById.mockResolvedValue(boom)
+      expectErr(
+        await CrmPriceListService.replaceItems('u1', 'ws1', 'pl1', { items }),
+      )
+
+      asRole('VIEWER')
+      expectErr(
+        await CrmPriceListService.replaceItems('u1', 'ws1', 'pl1', { items }),
+        'FORBIDDEN',
+      )
+    })
+
+    it('fails resolvePrices on forbidden, product and list failures', async () => {
+      const input = { priceListId: 'pl1', productIds: ['p1'] }
+      membershipRepo.findByUserAndWorkspace.mockResolvedValue(ok(null as never))
+      expectErr(await CrmPriceListService.resolvePrices('u1', 'ws1', input))
+
+      asRole('MEMBER')
+      productRepo.listByWorkspace.mockResolvedValue(boom as never)
+      expectErr(await CrmPriceListService.resolvePrices('u1', 'ws1', input))
+
+      productRepo.listByWorkspace.mockResolvedValue(ok([]))
+      listRepo.findById.mockResolvedValue(boom)
+      expectErr(await CrmPriceListService.resolvePrices('u1', 'ws1', input))
+    })
+  })
 })

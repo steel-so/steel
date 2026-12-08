@@ -177,4 +177,195 @@ describe('CrmSegmentService', () => {
     expect(expectOk(await Service.allExist('ws1', ['s1', 's2']))).toBe(false)
     expect(expectOk(await Service.allExist('ws1', []))).toBe(true)
   })
+
+  describe('remaining branches', () => {
+    const boom = err(crmSegmentNameTaken())
+
+    it('lists and gets segments, propagating repository failures', async () => {
+      repo.list.mockResolvedValue(ok([row()]))
+      expect(expectOk(await Service.list('u1', 'ws1'))).toHaveLength(1)
+      repo.list.mockResolvedValue(boom)
+      expectErr(await Service.list('u1', 'ws1'))
+
+      repo.findById.mockResolvedValue(ok(row()))
+      expect(expectOk(await Service.get('u1', 'ws1', 's1')).id).toBe('s1')
+      repo.findById.mockResolvedValue(boom)
+      expectErr(await Service.get('u1', 'ws1', 's1'))
+    })
+
+    it('returns the options from the repository', async () => {
+      repo.options.mockResolvedValue(ok({} as never))
+      expectOk(await Service.options('u1', 'ws1'))
+      authz.mockResolvedValue(err(forbidden()))
+      expectErr(await Service.options('u1', 'ws1'), 'FORBIDDEN')
+    })
+
+    it('propagates count and create failures and trims the description', async () => {
+      repo.count.mockResolvedValue(boom)
+      expectErr(await Service.create('u1', 'ws1', CREATE))
+
+      repo.count.mockResolvedValue(ok(0))
+      repo.create.mockResolvedValue(boom)
+      expectErr(await Service.create('u1', 'ws1', CREATE))
+
+      repo.create.mockResolvedValue(ok(row()))
+      await Service.create('u1', 'ws1', { ...CREATE, description: '  oi  ' })
+      expect(repo.create.mock.calls.at(-1)?.[0].description).toBe('oi')
+    })
+
+    it('updates only the given fields', async () => {
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.update.mockResolvedValue(ok(row()))
+      expectOk(await Service.update('u1', 'ws1', 's1', {}))
+      expect(repo.update).toHaveBeenLastCalledWith('s1', { updatedById: 'u1' })
+
+      expectOk(
+        await Service.update('u1', 'ws1', 's1', {
+          name: 'Novo',
+          description: '  desc ',
+          target: 'LEAD',
+          definition: CREATE.definition,
+        }),
+      )
+      expect(repo.update.mock.calls.at(-1)?.[1]).toMatchObject({
+        name: 'Novo',
+        description: 'desc',
+        target: 'LEAD',
+      })
+
+      await Service.update('u1', 'ws1', 's1', { description: null })
+      expect(repo.update.mock.calls.at(-1)?.[1]).toMatchObject({
+        description: null,
+      })
+    })
+
+    it('update propagates not found, lookup and update failures', async () => {
+      repo.findById.mockResolvedValue(ok(null))
+      expectErr(
+        await Service.update('u1', 'ws1', 's1', {}),
+        'CRM_SEGMENT_NOT_FOUND',
+      )
+      repo.findById.mockResolvedValue(boom)
+      expectErr(await Service.update('u1', 'ws1', 's1', {}))
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.update.mockResolvedValue(boom)
+      expectErr(await Service.update('u1', 'ws1', 's1', {}))
+      authz.mockResolvedValue(err(forbidden()))
+      expectErr(await Service.update('u1', 'ws1', 's1', {}), 'FORBIDDEN')
+    })
+
+    it('duplicate fails on forbidden, lookup, count, limit and other errors', async () => {
+      authz.mockResolvedValue(err(forbidden()))
+      expectErr(await Service.duplicate('u1', 'ws1', 's1'), 'FORBIDDEN')
+      authz.mockResolvedValue(
+        ok({ role: 'OWNER', isPrivileged: true, permissions: null }),
+      )
+
+      repo.findById.mockResolvedValue(boom)
+      expectErr(await Service.duplicate('u1', 'ws1', 's1'))
+      repo.findById.mockResolvedValue(ok(null))
+      expectErr(
+        await Service.duplicate('u1', 'ws1', 's1'),
+        'CRM_SEGMENT_NOT_FOUND',
+      )
+
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.count.mockResolvedValue(boom)
+      expectErr(await Service.duplicate('u1', 'ws1', 's1'))
+      repo.count.mockResolvedValue(ok(CRM_SEGMENTS_PER_WORKSPACE))
+      expectErr(
+        await Service.duplicate('u1', 'ws1', 's1'),
+        'CRM_SEGMENT_LIMIT_REACHED',
+      )
+
+      repo.count.mockResolvedValue(ok(0))
+      repo.create.mockResolvedValue(err(forbidden()))
+      expectErr(await Service.duplicate('u1', 'ws1', 's1'), 'FORBIDDEN')
+    })
+
+    it('duplicate gives up after twenty taken names', async () => {
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.create.mockResolvedValue(boom)
+      expectErr(
+        await Service.duplicate('u1', 'ws1', 's1'),
+        'CRM_SEGMENT_NAME_TAKEN',
+      )
+      expect(repo.create).toHaveBeenCalledTimes(20)
+    })
+
+    it('removes a segment and propagates failures', async () => {
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.delete.mockResolvedValue(ok(undefined as never))
+      expectOk(await Service.remove('u1', 'ws1', 's1'))
+      repo.delete.mockResolvedValue(boom)
+      expectErr(await Service.remove('u1', 'ws1', 's1'))
+      repo.findById.mockResolvedValue(boom)
+      expectErr(await Service.remove('u1', 'ws1', 's1'))
+    })
+
+    it('previews the live rules', async () => {
+      repo.contacts.mockResolvedValue(ok({ total: 2, items: [] } as never))
+      const preview = expectOk(
+        await Service.preview('u1', 'ws1', {
+          target: 'LEAD',
+          definition: CREATE.definition,
+        }),
+      )
+      expect(preview.total).toBe(2)
+
+      repo.contacts.mockResolvedValue(boom)
+      expectErr(
+        await Service.preview('u1', 'ws1', {
+          target: 'LEAD',
+          definition: CREATE.definition,
+        }),
+      )
+      authz.mockResolvedValue(err(forbidden()))
+      expectErr(
+        await Service.preview('u1', 'ws1', {
+          target: 'LEAD',
+          definition: CREATE.definition,
+        }),
+        'FORBIDDEN',
+      )
+    })
+
+    it('pages the members of a saved segment', async () => {
+      repo.findById.mockResolvedValue(ok(row()))
+      repo.contacts.mockResolvedValue(ok({ total: 5, items: [] } as never))
+      const page = expectOk(await Service.contacts('u1', 'ws1', 's1', 2, 10))
+      expect(page).toMatchObject({ total: 5, page: 2, pageSize: 10 })
+      expect(repo.contacts.mock.calls[0][3]).toBe(10)
+
+      repo.contacts.mockResolvedValue(boom)
+      expectErr(await Service.contacts('u1', 'ws1', 's1', 1, 10))
+
+      repo.findById.mockResolvedValue(
+        ok(row({ definition: { conditions: [{ type: 'removed' }] } })),
+      )
+      expectErr(
+        await Service.contacts('u1', 'ws1', 's1', 1, 10),
+        'CRM_SEGMENT_INVALID',
+      )
+      repo.findById.mockResolvedValue(ok(null))
+      expectErr(
+        await Service.contacts('u1', 'ws1', 's1', 1, 10),
+        'CRM_SEGMENT_NOT_FOUND',
+      )
+      repo.findById.mockResolvedValue(boom)
+      expectErr(await Service.contacts('u1', 'ws1', 's1', 1, 10))
+      authz.mockResolvedValue(err(forbidden()))
+      expectErr(await Service.contacts('u1', 'ws1', 's1', 1, 10), 'FORBIDDEN')
+    })
+
+    it('resolveCandidates and allExist propagate repository failures', async () => {
+      repo.findManyByIds.mockResolvedValue(boom)
+      expectErr(await Service.resolveCandidates('ws1', ['s1']))
+      expectErr(await Service.allExist('ws1', ['s1']))
+
+      repo.findManyByIds.mockResolvedValue(ok([row()]))
+      repo.candidates.mockResolvedValue(boom)
+      expectErr(await Service.resolveCandidates('ws1', ['s1']))
+    })
+  })
 })
