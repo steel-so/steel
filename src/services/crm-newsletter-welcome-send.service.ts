@@ -32,6 +32,7 @@ import {
   personalizeIssue,
   renderIssueBase,
 } from './crm-newsletter-render'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { CrmNewsletterUsageService } from './crm-newsletter-usage.service'
 
 /**
@@ -251,6 +252,15 @@ export const CrmNewsletterWelcomeSendService = {
       await R.release(rows.map((row) => row.id))
       return optedOut
     }
+    const blocked = await CrmCommunicationBlockService.filterBlocked(
+      newsletter.workspaceId,
+      rows.map((row) => ({ key: row.email.toLowerCase(), email: row.email })),
+      { channel: 'EMAIL', legacyOptOut: false },
+    )
+    if (!blocked.ok) {
+      await R.release(rows.map((row) => row.id))
+      return blocked
+    }
     const steps = await R.findStepsByIds([
       ...new Set(rows.map((row) => row.stepId)),
     ])
@@ -265,7 +275,7 @@ export const CrmNewsletterWelcomeSendService = {
     for (const row of rows) {
       const step = stepById.get(row.stepId)
       const reason = step?.enabled
-        ? automationSkipReason(row, optedOut.value)
+        ? automationSkipReason(row, optedOut.value, new Set(blocked.value.keys()))
         : 'STEP_DISABLED'
       if (reason) {
         skips.set(reason, [...(skips.get(reason) ?? []), row.id])

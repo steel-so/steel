@@ -6,6 +6,7 @@ import { crmBioLinksRoutes } from './crm/bio-links'
 import { crmCadenceRoutes } from './crm/cadences'
 import { crmCampaignRoutes } from './crm/campaigns'
 import { crmCnpjRoutes } from './crm/cnpj'
+import { crmCommunicationBlockRoutes } from './crm/communication-blocks'
 import { crmCustomer360Routes } from './crm/customer-360'
 import { crmCustomerLinkRoutes } from './crm/customer-links'
 import { crmCustomerRoutes } from './crm/customers'
@@ -66,6 +67,7 @@ const routes: RouteConfig[] = [
   ...crmBioLinksRoutes,
   ...crmCampaignRoutes,
   ...crmCnpjRoutes,
+  ...crmCommunicationBlockRoutes,
   ...crmCadenceRoutes,
   ...crmDuplicateRoutes,
   ...crmCustomerLinkRoutes,

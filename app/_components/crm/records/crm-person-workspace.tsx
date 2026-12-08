@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  BlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
+import {
   Calendar01Icon,
   Mail01Icon,
   TelephoneIcon,
@@ -77,6 +81,15 @@ export function CrmPersonWorkspace({
     })
   }, [people, search, companyId, lookups.maps.companies])
 
+  const blocked = useBlockedRows(
+    workspaceId,
+    visible.map((person) => ({
+      key: person.id,
+      email: person.emails[0],
+      phone: person.phones[0],
+    })),
+  )
+
   const columns: RecordColumn<CrmPersonDTO>[] = useMemo(
     () => [
       {
@@ -84,7 +97,10 @@ export function CrmPersonWorkspace({
         header: 'Nome',
         className: 'min-w-48',
         cell: (person) => (
-          <RecordNameCell name={person.name} avatarUrl={person.avatar} />
+          <div className='flex items-center gap-2'>
+            <RecordNameCell name={person.name} avatarUrl={person.avatar} />
+            <BlockedBadge check={blocked[person.id]} />
+          </div>
         ),
       },
       {
@@ -135,7 +151,7 @@ export function CrmPersonWorkspace({
         cell: (person) => formatRecordDate(person.createdAt) ?? '—',
       },
     ],
-    [lookups.maps.companies, lookups.maps.users],
+    [lookups.maps.companies, lookups.maps.users, blocked],
   )
 
   const selected = people.find((person) => person.id === selectedId) ?? null

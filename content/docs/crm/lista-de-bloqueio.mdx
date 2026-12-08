@@ -1,0 +1,84 @@
+---
+title: Lista de bloqueio
+description: Como impedir que e-mails, telefones e domínios recebam qualquer envio do CRM e do WhatsApp, importar uma lista, desbloquear e ver o selo Bloqueado.
+section: crm
+order: 20
+---
+
+<Callout type='admin'>
+  O dono e os administradores adicionam, importam e desbloqueiam. Os demais
+  membros com acesso ao CRM só consultam a lista e veem o selo **Bloqueado**.
+</Callout>
+
+A **lista de bloqueio** reúne os contatos que a empresa não quer procurar:
+quem pediu para não ser contatado, quem reclamou, um concorrente, um
+endereço que devolve o e-mail. Ela fica em **CRM › Configurações › Lista de
+bloqueio**.
+
+Bloquear **não apaga nada**: o lead, a pessoa, o histórico e as conversas
+continuam onde estão. O que muda é que o Steel deixa de enviar.
+
+## O que se bloqueia
+
+| Tipo | Exemplo | O que acontece |
+| --- | --- | --- |
+| **E-mail** | `fulano@empresa.com` | Só esse endereço. Maiúsculas não importam. |
+| **Telefone** | `+55 11 99999-0000` | O número com ou sem `55`, com ou sem o nono dígito. |
+| **Domínio** | `empresa.com` | Qualquer endereço do domínio, `www.` e `@` são ignorados. |
+
+Cada bloqueio vale para **todos os canais** ou só para um: e-mail, no caso de
+e-mail e domínio, ou WhatsApp, no caso de telefone. Você também escolhe o
+**motivo** (Manual, Reclamação, Pedido jurídico, Descadastro, E-mail inválido,
+Concorrente, Não contatar ou Outro), uma observação e, se quiser, uma data de
+**expiração**: passada a data, o contato volta a receber sozinho.
+
+## Onde o bloqueio vale
+
+O Steel consulta a lista antes de enviar, em todos estes caminhos:
+
+- **Campanhas**: o contato aparece como _bloqueado_ na prévia do público, fora
+  dos alcançáveis, e é pulado de novo na hora do envio.
+- **Newsletters**, incluindo as mensagens de boas-vindas e de reengajamento, e
+  as **campanhas de e-mail avulsas**.
+- **Cadências**: o passo é pulado e registra "Contato na lista de bloqueio".
+- **Workflows**: a ação de enviar e-mail e as de WhatsApp.
+- **Transmissões** e **campanhas com IA** do WhatsApp.
+- **Documentos e propostas** enviados por e-mail ou WhatsApp.
+- **Mensagens manuais** de um atendente: o envio é recusado com a mensagem
+  **Contato na lista de bloqueio**.
+- **Respostas automáticas**: chatbot e IA não respondem a um número bloqueado.
+  As mensagens que ele mandar continuam chegando e ficam guardadas na conversa.
+
+Quem se descadastrou pelo link do e-mail ou respondeu SAIR numa transmissão já
+conta como bloqueado, sem precisar importar nada. **Reclamações de spam** e
+**e-mails inválidos** (bounce definitivo) entram sozinhos na lista, com origem
+_Automático_.
+
+## Adicionar, importar e exportar
+
+- **Bloquear contato**: escolha o tipo, digite o valor, o canal e o motivo.
+  Se o alvo já está bloqueado para o mesmo canal, o Steel avisa e não duplica.
+- **Importar CSV**: cole o conteúdo ou escolha o arquivo e clique em
+  **Pré-visualizar**. O Steel mostra quantos são novos, quantas linhas são
+  inválidas, quantas se repetem no arquivo e quantas já estavam bloqueadas;
+  só então **Importar** grava. As colunas aceitas são `valor`, `tipo`, `canal`,
+  `motivo` e `observacao`. Sem cabeçalho, a primeira coluna é o valor e o tipo
+  é descoberto sozinho. Vale vírgula ou ponto e vírgula.
+- **Exportar**: baixa os bloqueios ativos em CSV.
+
+Use a busca e os filtros por **tipo**, **motivo** e **origem** (Usuário,
+Importação ou Automático). **Mostrar removidos** inclui o histórico.
+
+## Desbloquear
+
+Em **Desbloquear**, informe o motivo e confirme. O contato volta a receber
+envios, mas a linha continua na lista como removida, com quem desbloqueou, quando
+e por quê.
+
+## O selo Bloqueado
+
+Nas listas e nas páginas de **Leads** e **Pessoas**, quem está na lista de
+bloqueio mostra o selo **Bloqueado**. Passe o mouse para ver o motivo.
+
+Toda alteração (bloquear, importar, exportar, desbloquear) fica registrada em
+**Auditoria**.

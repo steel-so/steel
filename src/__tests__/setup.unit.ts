@@ -51,6 +51,37 @@ vi.mock('@/src/lib/ai/knowledge/index-hooks', () => ({
   onWorkspaceAiSwitch: vi.fn(async () => undefined),
 }))
 
+// Communication blocklist guard: every send path asks it before sending.
+// Unit default = nobody is blocked and no cache; `crm-communication-block*.test.ts`
+// drive the repository mocks to exercise the guard, and the send-path tests
+// override `CrmCommunicationBlockService` to assert the skip.
+vi.mock('@/src/cache/crm-communication-block.cache', () => ({
+  CrmCommunicationBlockAnswerCache: {
+    get: vi.fn(async () => null),
+    set: vi.fn(async () => undefined),
+    invalidate: vi.fn(async () => undefined),
+  },
+  CrmCommunicationBlockVersion: {
+    current: vi.fn(async () => 0),
+    bump: vi.fn(async () => undefined),
+  },
+}))
+vi.mock('@/src/repositories/crm-communication-block.repository', () => ({
+  CrmCommunicationBlockRepository: {
+    findActiveMatches: vi.fn(async () => ok([])),
+    findLegacyEmailOptOuts: vi.fn(async () => ok([])),
+    findLegacyWhatsAppOptOuts: vi.fn(async () => ok([])),
+    list: vi.fn(async () => ok({ rows: [], total: 0 })),
+    listAllActive: vi.fn(async () => ok([])),
+    findById: vi.fn(async () => ok(null)),
+    closeExpired: vi.fn(async () => ok(0)),
+    create: vi.fn(async () => ok(null)),
+    createMany: vi.fn(async () => ok(0)),
+    findActiveByTargets: vi.fn(async () => ok([])),
+    remove: vi.fn(),
+  },
+}))
+
 // Equipes (Comunicação): the conversation visibility reads the team snapshot
 // through Redis. Unit default = cache miss + a workspace without teams;
 // `whatsapp-team*.test.ts` drive these mocks to exercise the rule.

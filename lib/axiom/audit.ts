@@ -101,6 +101,7 @@ export type AuditEntity =
   | 'crm_email_campaign'
   | 'crm_campaign'
   | 'crm_email_opt_out'
+  | 'crm_communication_block'
   | 'crm_email_brand'
   | 'crm_mailing_list'
   | 'crm_workflow'

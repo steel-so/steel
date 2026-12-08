@@ -1112,6 +1112,22 @@ export const whatsappContactBlocked = (): AppError =>
     'Este contato está bloqueado neste número do WhatsApp, então nenhuma mensagem é enviada a ele. Para voltar a falar com ele, um administrador ou líder de equipe precisa desbloqueá-lo.',
   )
 
+/** CRM communication blocklist: send refused, the target is blocked. */
+export const crmCommunicationBlocked = (): AppError =>
+  appError('CRM_COMMUNICATION_BLOCKED', 'Contato na lista de bloqueio')
+
+export const crmCommunicationBlockNotFound = (): AppError =>
+  appError(
+    'CRM_COMMUNICATION_BLOCK_NOT_FOUND',
+    'Bloqueio não encontrado ou já removido',
+  )
+
+export const crmCommunicationBlockExists = (): AppError =>
+  appError(
+    'CRM_COMMUNICATION_BLOCK_EXISTS',
+    'Este contato já está na lista de bloqueio',
+  )
+
 export const aiModelNotEnabled = (): AppError =>
   appError(
     'AI_MODEL_NOT_ENABLED',

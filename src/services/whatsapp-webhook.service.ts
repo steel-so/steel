@@ -57,6 +57,7 @@ import { emitWebhookEvent } from './webhook-emitter'
 import { WhatsAppAdAttributionService } from './whatsapp-ad-attribution.service'
 import { WhatsAppButtonActionService } from './whatsapp-button-action.service'
 import { WhatsAppChatbotRuntimeService } from './whatsapp-chatbot-runtime.service'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { WhatsAppContactBlockService } from './whatsapp-contact-block.service'
 import { reopenWhatsAppConversation } from './whatsapp-conversation.service'
 import { whatsAppTeamMemberIds } from './whatsapp-conversation-scope.service'
@@ -646,9 +647,24 @@ export const WhatsAppWebhookService = {
       })
     }
 
+    // Communication blocklist: the message above is stored, but a blocked
+    // number gets no automatic answer (chatbot or AI).
+    const listed = await CrmCommunicationBlockService.isBlocked(workspaceId, {
+      phone: input.waId,
+      channel: 'WHATSAPP',
+      legacyOptOut: false,
+    })
+    const autoAnswerBlocked = listed.ok && listed.value !== null
+
     // Visual chatbot (Z2): when a flow owns the message the AI stays quiet.
     let chatbotEngaged = false
-    if (!serviceDesk && !isOptOut && !buttonHandled && !flowHandled) {
+    if (
+      !serviceDesk &&
+      !isOptOut &&
+      !buttonHandled &&
+      !flowHandled &&
+      !autoAnswerBlocked
+    ) {
       const claim = await WhatsAppChatbotRuntimeService.claimInbound({
         workspaceId,
         connection,
@@ -715,6 +731,7 @@ export const WhatsAppWebhookService = {
     // A confirmação do descadastro já é a resposta — a IA não responde.
     if (
       aiActive &&
+      !autoAnswerBlocked &&
       !isOptOut &&
       !buttonHandled &&
       !flowHandled &&

@@ -56,6 +56,7 @@ import type {
   CrmEmailCampaignRecipientDTO,
 } from '@/types/crm-email-marketing'
 import { assertModuleMember } from './authz'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { renderTemplateForCampaign } from './crm-email-builder.service'
 import { snapshotTemplateVersion } from './crm-email-template-history'
 import { notifyCrmCampaignFinished } from './crm-notifications'
@@ -326,6 +327,12 @@ export const CrmEmailCampaignService = {
     // criação (ou o agendamento) e o disparo.
     const optOuts = await CrmEmailOptOutRepository.indexByWorkspace(workspaceId)
     if (!optOuts.ok) return optOuts
+    const blocked = await CrmCommunicationBlockService.filterBlocked(
+      workspaceId,
+      recipients.value.map((row) => ({ key: row.id, email: row.email })),
+      { channel: 'EMAIL', legacyOptOut: false },
+    )
+    if (!blocked.ok) return blocked
 
     await CrmEmailCampaignRepository.setStatus(campaignId, 'SENDING')
 
@@ -343,7 +350,10 @@ export const CrmEmailCampaignService = {
     let failures = 0
     let skipped = 0
     for (const recipient of recipients.value) {
-      if (isOptedOut(optOuts.value, recipient)) {
+      if (
+        isOptedOut(optOuts.value, recipient) ||
+        blocked.value.has(recipient.id)
+      ) {
         skipped += 1
         await CrmEmailCampaignRecipientRepository.markSkipped(recipient.id)
         continue
@@ -577,9 +587,18 @@ async function resolveRecipients(
   const optOuts = await CrmEmailOptOutRepository.indexByWorkspace(workspaceId)
   if (!optOuts.ok) return optOuts
 
+  const blocked = await CrmCommunicationBlockService.filterBlocked(
+    workspaceId,
+    candidates.value.map((row) => ({ key: row.email, email: row.email })),
+    { channel: 'EMAIL', legacyOptOut: false },
+  )
+  if (!blocked.ok) return blocked
+
   return ok(
     candidates.value.filter(
-      (recipient) => !isOptedOut(optOuts.value, recipient),
+      (recipient) =>
+        !isOptedOut(optOuts.value, recipient) &&
+        !blocked.value.has(recipient.email),
     ),
   )
 }

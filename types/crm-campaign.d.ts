@@ -287,6 +287,8 @@ export interface CrmCampaignChannelReachDTO {
   reachable: number
   optedOut: number
   missing: number
+  /** On the communication blocklist (CRM > Configurações). */
+  blocked?: number
 }
 
 export interface CrmCampaignAudiencePreviewDTO {

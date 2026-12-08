@@ -11,8 +11,10 @@ import {
   forbidden,
   sendingDomainNotVerified,
 } from '@/src/errors'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createBlankEmailDocument } from '@/src/lib/canvas-email/presets'
 import { err, ok } from '@/src/lib/result'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import type { ClaimedRecipient } from '@/src/repositories/crm-newsletter-delivery.repository'
 
 vi.mock('@/lib/axiom/audit')
@@ -552,6 +554,27 @@ describe('CrmNewsletterSendService', () => {
         UNSUBSCRIBED: ['u'],
         LIMIT_REACHED: ['q'],
       })
+    })
+
+    it('skips a subscriber on the communication blocklist with the BLOCKED reason', async () => {
+      sendingIssue()
+      deliveries.claimBatch.mockResolvedValue(ok(claimed(2)))
+      vi.mocked(
+        CrmCommunicationBlockRepository.findActiveMatches,
+      ).mockResolvedValueOnce(
+        ok([
+          createFakeCrmCommunicationBlock({
+            value: 'p1@acme.com.br',
+            reason: 'COMPLAINT',
+          }),
+        ]),
+      )
+      const outcome = expectOk(await Service.dispatch('is1', NOW))
+      expect(outcome).toMatchObject({ sent: 1, skipped: 1 })
+      const reasons = Object.fromEntries(
+        deliveries.markSkipped.mock.calls.map(([ids, reason]) => [reason, ids]),
+      )
+      expect(reasons).toEqual({ BLOCKED: ['r1'] })
     })
 
     it('skips everything without calling Resend when nothing is eligible', async () => {

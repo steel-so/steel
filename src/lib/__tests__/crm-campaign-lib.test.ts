@@ -196,8 +196,8 @@ describe('audience snapshot', () => {
     })
     expect(counts).toEqual({
       total: 4,
-      email: { reachable: 4, optedOut: 0, missing: 0 },
-      whatsapp: { reachable: 1, optedOut: 0, missing: 3 },
+      email: { reachable: 4, optedOut: 0, missing: 0, blocked: 0 },
+      whatsapp: { reachable: 1, optedOut: 0, missing: 3, blocked: 0 },
     })
   })
 
@@ -224,8 +224,18 @@ describe('audience snapshot', () => {
       status: 'SKIPPED',
       skipReason: 'opted_out',
     })
-    expect(counts.email).toEqual({ reachable: 0, optedOut: 2, missing: 1 })
-    expect(counts.whatsapp).toEqual({ reachable: 2, optedOut: 1, missing: 0 })
+    expect(counts.email).toEqual({
+      reachable: 0,
+      optedOut: 2,
+      missing: 1,
+      blocked: 0,
+    })
+    expect(counts.whatsapp).toEqual({
+      reachable: 2,
+      optedOut: 1,
+      missing: 0,
+      blocked: 0,
+    })
   })
 
   it('should treat Apollo-imported leads like any other on WhatsApp', () => {
@@ -266,7 +276,12 @@ describe('audience snapshot', () => {
       emailState: { status: 'NONE', skipReason: 'missing' },
       whatsappState: { status: 'PENDING', skipReason: null },
     })
-    expect(counts.whatsapp).toEqual({ reachable: 1, optedOut: 0, missing: 0 })
+    expect(counts.whatsapp).toEqual({
+      reachable: 1,
+      optedOut: 0,
+      missing: 0,
+      blocked: 0,
+    })
   })
 
   it('should leave WhatsApp off when disabled', () => {
@@ -591,5 +606,65 @@ describe('WhatsApp template blocking and quick replies', () => {
         linkCode: 'c',
       }),
     ).toBe('https://x.test/?to=https://l')
+  })
+})
+
+describe('audience snapshot with the communication blocklist', () => {
+  const noOptOuts = {
+    emails: new Set<string>(),
+    personIds: new Set<string>(),
+    waIds: new Set<string>(),
+  }
+
+  it('skips blocked e-mails and numbers with the blocked reason', () => {
+    const { rows, counts } = buildCampaignAudience(
+      [
+        { personId: 'p1', name: 'A', email: 'a@x.com', phone: '11999990001' },
+        { personId: 'p2', name: 'B', email: 'b@x.com', phone: '11999990002' },
+      ],
+      {
+        ...noOptOuts,
+        blocked: {
+          emails: new Set(['a@x.com']),
+          waIds: new Set(['5511999990002']),
+        },
+      },
+      { whatsappEnabled: true },
+    )
+    expect(rows[0].emailState).toEqual({
+      status: 'SKIPPED',
+      skipReason: 'blocked',
+    })
+    expect(rows[0].whatsappState.status).toBe('PENDING')
+    expect(rows[1].emailState.status).toBe('PENDING')
+    expect(rows[1].whatsappState).toEqual({
+      status: 'SKIPPED',
+      skipReason: 'blocked',
+    })
+    expect(counts.email).toMatchObject({ reachable: 1, blocked: 1 })
+    expect(counts.whatsapp).toMatchObject({ reachable: 1, blocked: 1 })
+  })
+
+  it('keeps the opt-out reason when a contact is both', () => {
+    const { rows, counts } = buildCampaignAudience(
+      [{ personId: 'p1', name: 'A', email: 'a@x.com' }],
+      {
+        ...noOptOuts,
+        emails: new Set(['a@x.com']),
+        blocked: { emails: new Set(['a@x.com']), waIds: new Set() },
+      },
+      { whatsappEnabled: false },
+    )
+    expect(rows[0].emailState.skipReason).toBe('opted_out')
+    expect(counts.email).toMatchObject({ optedOut: 1, blocked: 0 })
+  })
+
+  it('counts nobody as blocked without an index', () => {
+    const { counts } = buildCampaignAudience(
+      [{ personId: 'p1', name: 'A', email: 'a@x.com' }],
+      noOptOuts,
+      { whatsappEnabled: false },
+    )
+    expect(counts.email.blocked).toBe(0)
   })
 })

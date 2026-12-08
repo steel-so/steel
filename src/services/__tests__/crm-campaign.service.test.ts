@@ -1158,8 +1158,8 @@ describe('CrmCampaignService.audiencePreview()', () => {
     )
     expect(counts).toEqual({
       total: 2,
-      email: { reachable: 1, optedOut: 1, missing: 0 },
-      whatsapp: { reachable: 1, optedOut: 0, missing: 1 },
+      email: { reachable: 1, optedOut: 1, missing: 0, blocked: 0 },
+      whatsapp: { reachable: 1, optedOut: 0, missing: 1, blocked: 0 },
     })
     expect(audience.collectCandidates).toHaveBeenCalledWith(WS, {
       mailingListIds: [],

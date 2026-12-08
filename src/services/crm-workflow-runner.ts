@@ -3,6 +3,7 @@ import { sendEmail } from '@/src/lib/mail/send'
 import { prisma } from '@/src/lib/prisma'
 import { enqueueCrmWorkflowResume } from '@/src/lib/queue/crm-workflow-delay'
 import { parseCrmWorkflowDefinition } from '@/src/mappers/crm-workflow.mapper'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   CrmWorkflowRunRepository,
   CrmWorkflowVersionRepository,
@@ -344,6 +345,20 @@ async function executeNode(
       const body = String(resolveExpression(data.body, scope) ?? '')
       if (ctx.testMode) return { output: { simulated: true, to, subject } }
       if (!to) return { output: { skipped: true, reason: 'no recipient' } }
+      const blocked = await CrmCommunicationBlockService.isBlocked(
+        ctx.workspaceId,
+        { email: to, channel: 'EMAIL', legacyOptOut: false },
+      )
+      if (blocked.ok && blocked.value) {
+        return {
+          output: {
+            skipped: true,
+            reason: 'blocked',
+            to,
+            block: blocked.value.reason,
+          },
+        }
+      }
       try {
         const res = await sendEmail({ to, subject, html: body || '<p></p>' })
         return { output: { messageId: res.id ?? null, to, subject } }

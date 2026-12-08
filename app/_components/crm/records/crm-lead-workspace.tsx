@@ -8,6 +8,10 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useCallback, useMemo, useState } from 'react'
+import {
+  BlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import {
   CreateLeadDialog,
@@ -168,13 +172,27 @@ export function CrmLeadWorkspace({
     })
   }, [leads, search, stage, source, company, owner, temperature])
 
+  const blocked = useBlockedRows(
+    workspaceId,
+    visible.map((lead) => ({
+      key: lead.id,
+      email: lead.emails[0],
+      phone: lead.phones[0],
+    })),
+  )
+
   const columns: RecordColumn<CrmLeadDTO>[] = useMemo(
     () => [
       {
         key: 'name',
         header: 'Nome',
         className: 'min-w-48',
-        cell: (lead) => <RecordNameCell name={lead.name} />,
+        cell: (lead) => (
+          <div className='flex items-center gap-2'>
+            <RecordNameCell name={lead.name} />
+            <BlockedBadge check={blocked[lead.id]} />
+          </div>
+        ),
       },
       {
         key: 'phone',
@@ -272,7 +290,7 @@ export function CrmLeadWorkspace({
         ),
       },
     ],
-    [lookups.maps.users, handleStageMove],
+    [lookups.maps.users, handleStageMove, blocked],
   )
 
   const selected = leads.find((lead) => lead.id === selectedId) ?? null

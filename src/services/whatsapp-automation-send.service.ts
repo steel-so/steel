@@ -5,6 +5,7 @@ import type {
   WhatsAppTemplate,
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   whatsappConnectionNotFound,
   whatsappTemplateNotFound,
@@ -120,6 +121,14 @@ export async function sendAutomationTemplate(input: {
       reason: 'O template não está aprovado nesta conexão',
     })
   }
+
+  // The blocklist is the manager's call: it holds even for `ignoreOptOut`.
+  const listed = await CrmCommunicationBlockService.isBlocked(
+    input.workspaceId,
+    { phone: input.waId, channel: 'WHATSAPP', legacyOptOut: false },
+  )
+  if (!listed.ok) return listed
+  if (listed.value) return ok({ kind: 'opted_out' })
 
   const contact = await WhatsAppContactRepository.upsertByWaId({
     workspaceId: input.workspaceId,

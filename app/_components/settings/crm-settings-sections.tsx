@@ -1,4 +1,5 @@
 import {
+  BlockedIcon,
   ChartHistogramIcon,
   FilterIcon,
   Route01Icon,
@@ -9,6 +10,7 @@ import {
   ViewIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { ReactNode } from 'react'
+import { CommunicationBlockPanel } from '@/app/_components/crm/communication-block/communication-block-panel'
 import { CrmCustomFieldsPanel } from '@/app/_components/crm/crm-custom-fields-panel'
 import { CrmPipelinesPanel } from '@/app/_components/crm/crm-pipelines-panel'
 import { CrmAuditLogSection } from '@/app/_components/settings/crm-audit-log-section'
@@ -139,6 +141,19 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: SecurityLockIcon,
     description: 'Tratamento de dados pessoais no CRM.',
     render: () => <CrmPrivacySection />,
+  },
+  {
+    id: 'communication-block',
+    label: 'Lista de bloqueio',
+    group: 'Governança',
+    icon: BlockedIcon,
+    description:
+      'E-mails, telefones e domínios que a empresa não quer contatar.',
+    render: (id) => (
+      <Titled title='Lista de bloqueio'>
+        <CommunicationBlockPanel workspaceId={id} />
+      </Titled>
+    ),
   },
   {
     id: 'audit',

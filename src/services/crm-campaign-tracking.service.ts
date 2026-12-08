@@ -29,12 +29,14 @@ import {
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
+import { isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import type {
   CrmCampaignRefDTO,
   ResendWebhookEvent,
 } from '@/src/schemas/crm-campaign.schema'
 import { resolveCampaignDestination } from './crm-campaign-destination'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 
 /**
  * Funnel tracking of multichannel campaigns (ADR 0025): e-mail open pixel
@@ -414,8 +416,20 @@ export const CrmCampaignTrackingService = {
         await R.markFirst(where, 'emailOpenedAt', now)
         return R.markFirst(where, 'emailClickedAt', now)
       case 'email.bounced':
+        if (recipient.value.email && isPermanentBounce(event.data)) {
+          await CrmCommunicationBlockService.autoBlock(
+            recipient.value.workspaceId,
+            { email: recipient.value.email, reason: 'HARD_BOUNCE' },
+          )
+        }
         return R.markFirst(where, 'emailBouncedAt', now)
       case 'email.complained':
+        if (recipient.value.email) {
+          await CrmCommunicationBlockService.autoBlock(
+            recipient.value.workspaceId,
+            { email: recipient.value.email, reason: 'COMPLAINT' },
+          )
+        }
         return R.markFirst(where, 'unsubscribedAt', now)
       default:
         return ok(false)

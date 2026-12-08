@@ -1,5 +1,7 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   whatsappBroadcastLocked,
   whatsappBroadcastMediaInvalid,
@@ -466,16 +468,29 @@ export const WhatsAppBroadcastService = {
     const optedOut = existing.value.recipients.filter(
       (recipient) => recipient.contact.broadcastOptedOutAt !== null,
     )
+    const listed = await CrmCommunicationBlockService.filterBlocked(
+      workspaceId,
+      existing.value.recipients.map((recipient) => ({
+        key: recipient.id,
+        phone: recipient.contact.waId,
+      })),
+      { channel: 'WHATSAPP', legacyOptOut: false },
+    )
+    if (!listed.ok) return listed
     const sendable = existing.value.recipients.filter(
       (recipient) =>
         recipient.contact.broadcastOptedOutAt === null &&
+        !listed.value.has(recipient.id) &&
         // Already skipped (e.g. no WhatsApp, marked by a "tem zap?" check).
         recipient.status === 'PENDING',
     )
-    if (optedOut.length > 0) {
-      const skipped = await WhatsAppBroadcastRepository.markRecipientsSkipped(
-        optedOut.map((recipient) => recipient.id),
-      )
+    const toSkip = [
+      ...optedOut.map((recipient) => recipient.id),
+      ...listed.value.keys(),
+    ]
+    if (toSkip.length > 0) {
+      const skipped =
+        await WhatsAppBroadcastRepository.markRecipientsSkipped(toSkip)
       if (!skipped.ok) return skipped
     }
 
@@ -516,7 +531,7 @@ export const WhatsAppBroadcastService = {
       targetId: id,
       meta: {
         recipients: toSend.length,
-        skipped: optedOut.length,
+        skipped: toSkip.length,
         skippedNoWhatsapp: noWhatsapp.length,
       },
     })
@@ -827,6 +842,25 @@ export const WhatsAppBroadcastService = {
       const skipped = await WhatsAppBroadcastRepository.updateRecipientStatus(
         recipientId,
         { status: 'SKIPPED', errorMessage: CONTACT_BLOCKED_SKIP },
+      )
+      if (!skipped.ok) return skipped
+      await completeIfDrained(broadcastListId)
+      return ok({ status: 'skipped', reason: 'blocked' })
+    }
+
+    const listed = await CrmCommunicationBlockService.isBlocked(
+      list.workspaceId,
+      {
+        phone: recipient.contact.waId,
+        channel: 'WHATSAPP',
+        legacyOptOut: false,
+      },
+    )
+    if (!listed.ok) return listed
+    if (listed.value) {
+      const skipped = await WhatsAppBroadcastRepository.updateRecipientStatus(
+        recipientId,
+        { status: 'SKIPPED', errorMessage: BLOCKED_MESSAGE },
       )
       if (!skipped.ok) return skipped
       await completeIfDrained(broadcastListId)

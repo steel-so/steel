@@ -3,6 +3,7 @@ import {
   createFakeCrmCadenceStep,
   createFakeEnrollmentForRun,
 } from '@/src/__tests__/factories/nov-c1-sales-cadences.factory'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createFakeCrmCadenceRun } from '@/src/__tests__/factories/nov-cadence-followups.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
@@ -33,6 +34,7 @@ import {
 } from '@/src/repositories/crm-cadence.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'
 import {
   CADENCE_CONNECTION_RETRY_MS,
@@ -286,6 +288,41 @@ describe('e-mail steps', () => {
     expect(lastCompletion()?.detail).toBe('O e-mail está descadastrado')
   })
 
+  it('should skip an address on the communication blocklist', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'DOMAIN',
+          value: 'empresa.com.br',
+        }),
+      ]),
+    )
+    const enrollment = createFakeEnrollmentForRun({
+      cadence: { steps: [step({ position: 0 }), step({ position: 1 })] },
+    })
+    expect(
+      expectOk(await CrmCadenceRunService.processEnrollment(enrollment, now)),
+    ).toBe('skipped')
+    expect(lastCompletion()).toMatchObject({
+      status: 'SKIPPED',
+      detail: 'Contato na lista de bloqueio',
+    })
+    expect(mail).not.toHaveBeenCalled()
+  })
+
+  it('should retry later when the blocklist lookup fails', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(err(databaseError()))
+    const enrollment = createFakeEnrollmentForRun()
+    expect(
+      expectOk(await CrmCadenceRunService.processEnrollment(enrollment, now)),
+    ).toBe('rescheduled')
+    expect(mail).not.toHaveBeenCalled()
+  })
+
   it('should retry later when the opt-out lookup fails', async () => {
     lookup.emailOptedOut.mockResolvedValue(err(databaseError()))
     const enrollment = createFakeEnrollmentForRun()
@@ -435,6 +472,25 @@ describe('WhatsApp steps', () => {
     expect(
       expectOk(await CrmCadenceRunService.processEnrollment(build(), now)),
     ).toBe('skipped')
+    expect(send.text).not.toHaveBeenCalled()
+  })
+
+  it('should skip a number on the communication blocklist', async () => {
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'PHONE',
+          value: '5511999990000',
+          reason: 'DO_NOT_CONTACT',
+        }),
+      ]),
+    )
+    expect(
+      expectOk(await CrmCadenceRunService.processEnrollment(build(), now)),
+    ).toBe('skipped')
+    expect(lastCompletion()?.detail).toBe('Contato na lista de bloqueio')
     expect(send.text).not.toHaveBeenCalled()
   })
 

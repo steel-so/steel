@@ -188,6 +188,11 @@ export const TAG_GROUPS = [
           'Notas adesivas compartilhadas por todo o workspace do CRM.',
       },
       {
+        name: 'CRM · Lista de bloqueio',
+        description:
+          'Lista de bloqueio de comunicação do workspace: e-mails, telefones e domínios que não recebem nenhum envio.',
+      },
+      {
         name: 'CRM · IA',
         description:
           'Hook Vault, análise de concorrentes e o mini chat de IA dos campos de texto.',

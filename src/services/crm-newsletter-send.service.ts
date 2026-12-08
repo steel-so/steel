@@ -51,6 +51,7 @@ import {
   type CrmNewsletterIssueDTO,
   type SendCrmNewsletterIssueDTO,
 } from '@/src/schemas/crm-newsletter-issue.schema'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { issueAudienceWhere } from './crm-newsletter-audience'
 import {
   issueWebUrl,
@@ -490,10 +491,18 @@ export const CrmNewsletterSendService = {
       rows.map((row) => row.email),
     )
     if (!optedOut.ok) return giveBack(optedOut.error)
+    const blocked = await CrmCommunicationBlockService.filterBlocked(
+      issue.workspaceId,
+      rows.map((row) => ({ key: row.id, email: row.email })),
+      { channel: 'EMAIL', legacyOptOut: false },
+    )
+    if (!blocked.ok) return giveBack(blocked.error)
     const skips = new Map<string, string[]>()
     const eligible: ClaimedRecipient[] = []
     for (const row of rows) {
-      const reason = skipReasonOf(row, optedOut.value)
+      const reason =
+        skipReasonOf(row, optedOut.value) ??
+        (blocked.value.has(row.id) ? 'BLOCKED' : null)
       if (reason) skips.set(reason, [...(skips.get(reason) ?? []), row.id])
       else eligible.push(row)
     }
