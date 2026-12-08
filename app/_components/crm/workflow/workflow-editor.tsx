@@ -61,6 +61,10 @@ import {
   WORKFLOW_TRIGGER_LABELS,
 } from '@/app/_components/crm/workflow/workflow-labels'
 import { WorkflowRunsDrawer } from '@/app/_components/crm/workflow/workflow-runs-drawer'
+import {
+  systemTriggerMeta,
+  WorkflowTriggerPickerGroups,
+} from '@/app/_components/crm/workflow/workflow-trigger-picker'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { ConfirmAction } from '@/components/ui/confirm-action'
@@ -90,7 +94,7 @@ import type {
   CrmWorkflowNodeData,
   CrmWorkflowNodeType,
   CrmWorkflowTriggerData,
-  CrmWorkflowTriggerType,
+  CrmWorkflowBaseTriggerType,
   CrmWorkflowEdge as WfEdge,
   CrmWorkflowNode as WfNode,
 } from '@/src/schemas/crm-workflow.schema'
@@ -100,7 +104,7 @@ import type {
 type IconType = typeof PlayIcon
 
 const TRIGGER_META: Record<
-  CrmWorkflowTriggerType,
+  CrmWorkflowBaseTriggerType,
   { label: string; description: string; icon: IconType }
 > = {
   'record-is-created': {
@@ -160,7 +164,7 @@ const TRIGGER_META: Record<
   },
 }
 
-const isNewsletterTrigger = (type: CrmWorkflowTriggerType) =>
+const isNewsletterTrigger = (type: CrmWorkflowBaseTriggerType) =>
   type.startsWith('newsletter-')
 
 const NODE_META: Record<
@@ -264,7 +268,10 @@ type ActionXyNode = Node<{ node: WfNode; onClick: () => void }>
 
 function TriggerNodeView({ data, selected }: NodeProps<TriggerXyNode>) {
   const trigger = data.trigger
-  const meta = trigger ? TRIGGER_META[trigger.type] : null
+  const meta = trigger
+    ? (TRIGGER_META[trigger.type as CrmWorkflowBaseTriggerType] ??
+      systemTriggerMeta(trigger.type))
+    : null
   return (
     // biome-ignore lint/a11y/useSemanticElements: precisa ser <div> para hospedar o <Handle> do xyflow (drag/connect) sem quebrar a semântica de botão
     <div
@@ -868,7 +875,7 @@ function AddMenu({
         {!triggerConfigured && (
           <DropdownMenuGroup>
             <DropdownMenuLabel>Gatilhos</DropdownMenuLabel>
-            {(Object.keys(TRIGGER_META) as CrmWorkflowTriggerType[])
+            {(Object.keys(TRIGGER_META) as CrmWorkflowBaseTriggerType[])
               .filter((type) => !isNewsletterTrigger(type))
               .map((type) => {
                 const meta = TRIGGER_META[type]
@@ -888,7 +895,7 @@ function AddMenu({
         {!triggerConfigured && (
           <DropdownMenuGroup>
             <DropdownMenuLabel>Gatilhos de newsletter</DropdownMenuLabel>
-            {(Object.keys(TRIGGER_META) as CrmWorkflowTriggerType[])
+            {(Object.keys(TRIGGER_META) as CrmWorkflowBaseTriggerType[])
               .filter(isNewsletterTrigger)
               .map((type) => {
                 const meta = TRIGGER_META[type]
@@ -904,6 +911,9 @@ function AddMenu({
               })}
             <DropdownMenuSeparator />
           </DropdownMenuGroup>
+        )}
+        {!triggerConfigured && (
+          <WorkflowTriggerPickerGroups onPick={onPickTrigger} />
         )}
         {!triggerConfigured && (
           <DropdownMenuGroup>
@@ -1046,7 +1056,7 @@ function triggerSubtitle(trigger: CrmWorkflowTriggerData): string | null {
 }
 
 function defaultTriggerData(
-  type: CrmWorkflowTriggerType,
+  type: CrmWorkflowBaseTriggerType,
 ): CrmWorkflowTriggerData {
   switch (type) {
     case 'record-is-created':

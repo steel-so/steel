@@ -43,6 +43,10 @@ import {
   isNewsletterTriggerData,
   WorkflowNewsletterTriggerFields,
 } from './workflow-newsletter-trigger-fields'
+import {
+  isSystemTriggerData,
+  WorkflowSystemTriggerFields,
+} from './workflow-trigger-picker'
 
 export function WorkflowConfigPanel({
   selectedId,
@@ -278,6 +282,9 @@ function TriggerForm({
             />
           </Field>
         </>
+      )}
+      {isSystemTriggerData(data) && (
+        <WorkflowSystemTriggerFields data={data} onChange={onChange} />
       )}
       {isNewsletterTriggerData(data) && (
         <WorkflowNewsletterTriggerFields

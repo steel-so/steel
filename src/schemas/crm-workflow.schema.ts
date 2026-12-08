@@ -1,4 +1,8 @@
 import z from 'zod'
+import {
+  CRM_WORKFLOW_SYSTEM_TRIGGER_TYPES,
+  SYSTEM_TRIGGER_DATA_SCHEMAS,
+} from '@/src/lib/crm-workflow/triggers'
 import { SD_TICKET_TYPES } from '@/src/schemas/sd-rule.schema'
 
 /**
@@ -88,8 +92,14 @@ export const CRM_WORKFLOW_TRIGGER_TYPES = [
   'newsletter-unsubscribed',
   'newsletter-link-clicked',
   'newsletter-issue-opened',
+  ...CRM_WORKFLOW_SYSTEM_TRIGGER_TYPES,
 ] as const
 export type CrmWorkflowTriggerType = (typeof CRM_WORKFLOW_TRIGGER_TYPES)[number]
+/** Trigger types of the workflow editor menu; the system ones come from the trigger registry. */
+export type CrmWorkflowBaseTriggerType = Exclude<
+  CrmWorkflowTriggerType,
+  (typeof CRM_WORKFLOW_SYSTEM_TRIGGER_TYPES)[number]
+>
 
 export const CRM_WORKFLOW_NODE_TYPES = [
   'create-record',
@@ -291,6 +301,7 @@ export const CrmWorkflowTriggerDataSchema = z.discriminatedUnion('type', [
   TriggerNewsletterUnsubscribedSchema,
   TriggerNewsletterLinkClickedSchema,
   TriggerNewsletterIssueOpenedSchema,
+  ...SYSTEM_TRIGGER_DATA_SCHEMAS,
 ])
 
 export const CrmWorkflowTriggerSchema = z.object({
