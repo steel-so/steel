@@ -8,6 +8,8 @@ import {
 import HeaderInternalNavigation from '@/app/_components/header/header-internal-navigation'
 import { NotificationBrowserSettingCard } from '@/app/_components/notifications/notification-browser-toggle'
 import { AiDigestSettingsCard } from '@/app/_components/settings/ai-digest-settings-card'
+import { CrmNotificationLimitsSection } from '@/app/_components/settings/crm-notification-limits-section'
+import { CrmNotificationPreferencesSection } from '@/app/_components/settings/crm-notification-preferences-section'
 import { NotificationPreferencesSection } from '@/app/_components/settings/notification-preferences-section'
 import { NotificationWhatsappCard } from '@/app/_components/settings/notification-whatsapp-card'
 import { SteelIcon } from '@/components/icon/icon'
@@ -64,6 +66,16 @@ export default async function SettingsNotificationsPage({
         />
         <NotificationWhatsappCard workspaceId={membership.value.workspaceId} />
         <AiDigestSettingsCard workspaceId={membership.value.workspaceId} />
+        <CrmNotificationPreferencesSection
+          workspaceId={membership.value.workspaceId}
+        />
+        <CrmNotificationLimitsSection
+          workspaceId={membership.value.workspaceId}
+          isPrivileged={
+            membership.value.role === 'OWNER' ||
+            membership.value.role === 'ADMIN'
+          }
+        />
         <NotificationPreferencesSection
           workspaceId={membership.value.workspaceId}
         />

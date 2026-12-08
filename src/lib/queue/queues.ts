@@ -30,6 +30,8 @@ import {
   type CrmDuplicatesJob,
   type CrmDuplicatesJobPayload,
   type CrmGoogleSyncJob,
+  type CrmNotificationsJob,
+  type CrmNotificationsJobPayload,
   type CrmGoogleSyncJobPayload,
   type CrmHealthJob,
   type CrmHealthJobPayload,
@@ -170,6 +172,7 @@ let crmWorkflowScheduleQueue: Queue | null = null
 let crmCompetitorSyncQueue: Queue | null = null
 let integrationStatusScanQueue: Queue | null = null
 let crmGoogleSyncQueue: Queue | null = null
+let crmNotificationsQueue: Queue | null = null
 let crmApolloImportQueue: Queue | null = null
 let crmCnpjEnrichmentQueue: Queue | null = null
 let crmProposalExpiryQueue: Queue | null = null
@@ -518,6 +521,24 @@ export function getCrmCompetitorSyncQueue(): Queue<
     CrmCompetitorSyncJobPayload[CrmCompetitorSyncJob],
     unknown,
     CrmCompetitorSyncJob
+  >
+}
+
+export function getCrmNotificationsQueue(): Queue<
+  CrmNotificationsJobPayload[CrmNotificationsJob],
+  unknown,
+  CrmNotificationsJob
+> {
+  if (!crmNotificationsQueue) {
+    crmNotificationsQueue = new Queue(QueueName.CrmNotifications, {
+      connection: getQueueConnection(),
+      defaultJobOptions,
+    })
+  }
+  return crmNotificationsQueue as Queue<
+    CrmNotificationsJobPayload[CrmNotificationsJob],
+    unknown,
+    CrmNotificationsJob
   >
 }
 
@@ -997,6 +1018,7 @@ export async function closeQueues(): Promise<void> {
     crmCompetitorSyncQueue?.close(),
     integrationStatusScanQueue?.close(),
     crmGoogleSyncQueue?.close(),
+    crmNotificationsQueue?.close(),
     crmApolloImportQueue?.close(),
     crmCnpjEnrichmentQueue?.close(),
     crmProposalExpiryQueue?.close(),
@@ -1053,6 +1075,7 @@ export async function closeQueues(): Promise<void> {
   crmCompetitorSyncQueue = null
   integrationStatusScanQueue = null
   crmGoogleSyncQueue = null
+  crmNotificationsQueue = null
   crmApolloImportQueue = null
   crmCnpjEnrichmentQueue = null
   crmProposalExpiryQueue = null
@@ -1439,6 +1462,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.CrmCompetitorSync]: getCrmCompetitorSyncQueue,
   [QueueName.IntegrationStatusScan]: getIntegrationStatusScanQueue,
   [QueueName.CrmGoogleSync]: getCrmGoogleSyncQueue,
+  [QueueName.CrmNotifications]: getCrmNotificationsQueue,
   [QueueName.CrmApolloImport]: getCrmApolloImportQueue,
   [QueueName.CrmCnpjEnrichment]: getCrmCnpjEnrichmentQueue,
   [QueueName.CrmSocialPostsTick]: getCrmSocialPostsTickQueue,

@@ -441,6 +441,7 @@ Registra um `Worker` por fila e agenda os jobs repetíveis no boot
 | `crm-competitor-sync` | métricas e posts públicos de concorrentes (e da conta própria) para a análise comparativa | cron 04:00 |
 | `crm-apollo-import` | importação de leads da Apollo.io sob demanda: enriquece em lotes de 10 (`bulk_match`), cria leads em modo silencioso e avisa o criador ao final; `attempts: 1` (nunca repete lote que gastou créditos) e, em 429, se reagenda com atraso e fica `PAUSED_RATE_LIMIT` | sob demanda |
 | `crm-proposal-expiry` | expira propostas com validade vencida e avisa o responsável | cron 00:05 |
+| `crm-notifications` | catálogo de avisos do CRM: varredura de propostas pendentes (`proposal-pending-scan`) e liberação dos avisos retidos pelo horário de silêncio (`release-deferred`) | cron 09:00 e a cada 5 min |
 | `crm-task-reminders` | avisa na caixa de entrada o responsável por tarefas do CRM que vencem em até 1 h ou acabaram de atrasar (uma vez cada, por `dedupeKey`) | cron a cada 15 min |
 | `crm-cadences` | executa os passos vencidos das cadências de vendas (e-mail, WhatsApp, tarefa) e encerra a inscrição do lead que respondeu; ver `docs/crm-cadencias.md` | cron a cada 1 min |
 | `crm-health` | recalcula a saúde do cliente (risco de churn) e do negócio em andamento e avisa o responsável de quem entrou na faixa de risco alto; ver [`docs/crm-saude.md`](../crm-saude.md) e a [ADR 0057](../adr/0057-saude-do-cliente-e-do-negocio-pela-mesma-heuristica-do-risco-preditivo.md) | cron de hora em hora (minuto 20) |

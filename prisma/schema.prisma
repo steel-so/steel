@@ -86,6 +86,8 @@ model User {
   voiceAgentRunAs                     VoiceAgentSettings[]
   notifications                       Notification[]
   notificationPreferences             NotificationPreference[]
+  crmNotificationPreferences          CrmNotificationPreference[]
+  crmNotificationEvents               CrmNotificationEvent[]
   notificationDeliverySettings        NotificationDeliverySetting[]
 
   crmCompaniesCreated                CrmCompany[]                  @relation("CrmCompanyCreatedBy")
@@ -544,6 +546,8 @@ model Workspace {
   whatsappAgentPresence        WhatsAppAgentPresence[]
   notifications                Notification[]
   notificationPreferences      NotificationPreference[]
+  crmNotificationPreferences   CrmNotificationPreference[]
+  crmNotificationEvents        CrmNotificationEvent[]
   notificationDeliverySettings NotificationDeliverySetting[]
   whatsappGroups               WhatsAppGroup[]
   whatsappGroupMessages        WhatsAppGroupMessage[]
@@ -3416,6 +3420,22 @@ model CrmSettings {
   funnelAutomationMaxPerLeadPerDay Int          @default(5) @map("funnel_automation_max_per_lead_per_day")
   /// Avisar o responsável (e gestores) quando a automação move um lead.
   funnelNotifyOwner                Boolean      @default(true) @map("funnel_notify_owner")
+  /// Notification limits (crm-notifications-catalog). Master switch of the
+  /// unified CRM notices.
+  crmNotificationsEnabled        Boolean  @default(true) @map("crm_notifications_enabled")
+  /// Catalog kinds the manager turned off for the whole workspace.
+  disabledNotificationKinds      String[] @default([]) @map("disabled_notification_kinds")
+  /// Catalog kinds users cannot mute.
+  mandatoryNotificationKinds     String[] @default([]) @map("mandatory_notification_kinds")
+  /// Per user and day; the extra notices are grouped into one digest.
+  crmNotificationDailyCapPerUser Int      @default(50) @map("crm_notification_daily_cap_per_user")
+  /// Quiet hours (HH:mm, America/Sao_Paulo); both null = off.
+  crmNotificationQuietStart      String?  @map("crm_notification_quiet_start")
+  crmNotificationQuietEnd        String?  @map("crm_notification_quiet_end")
+  /// Also tell the managers about automatic stage changes.
+  notifyManagersOnStageAuto      Boolean  @default(false) @map("notify_managers_on_stage_auto")
+  /// A sent/viewed proposal with no answer after this many days is "pending".
+  proposalPendingDays            Int      @default(3) @map("proposal_pending_days")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -6230,6 +6250,26 @@ enum NotificationKind {
   CRM_GOOGLE_REVIEW_NEGATIVE
   /// Integrations: a connection dropped to ERROR or its token is about to expire.
   INTEGRATION_ALERT
+  /// CRM catalog: lead qualified (owner + managers).
+  CRM_LEAD_QUALIFIED
+  /// CRM catalog: opportunity created (owner).
+  CRM_OPPORTUNITY_CREATED
+  /// CRM catalog: the AI found commercial interest in a message.
+  CRM_COMMERCIAL_INTEREST_AI
+  /// CRM catalog: a lead changed stage automatically (with a revert link).
+  CRM_STAGE_AUTO_CHANGED
+  /// CRM catalog: the lead answered on WhatsApp or e-mail.
+  CRM_LEAD_REPLIED
+  /// CRM catalog: proposal sent/viewed without an answer, or awaiting approval.
+  CRM_PROPOSAL_PENDING
+  /// CRM catalog: sale won (owner + managers).
+  CRM_SALE_WON
+  /// CRM catalog: a sales goal is close to its deadline.
+  CRM_GOAL_DEADLINE_NEAR
+  /// CRM catalog: a sales goal was reached.
+  CRM_GOAL_REACHED
+  /// CRM catalog: the day's overflow of CRM notices, grouped in one.
+  CRM_NOTIFICATION_DIGEST
 }
 
 /// Notificação no app (caixa de entrada do usuário no workspace).
@@ -6284,6 +6324,66 @@ model NotificationPreference {
   @@unique([userId, workspaceId, kind])
   @@index([workspaceId, kind])
   @@map("notification_preferences")
+}
+
+/// Per-user, per-catalog-kind channel choice for the unified CRM notices
+/// (`src/lib/crm-notification-catalog.ts`). No row = the catalog defaults.
+model CrmNotificationPreference {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  workspaceId String   @map("workspace_id")
+  /// Catalog id (e.g. `LEAD_ASSIGNED`), not the `NotificationKind` value.
+  kind        String
+  inApp       Boolean  @default(true) @map("in_app")
+  /// null = the catalog default for the kind.
+  email       Boolean?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId, kind])
+  @@index([workspaceId, kind])
+  @@map("crm_notification_preferences")
+}
+
+enum CrmNotificationEventStatus {
+  DELIVERED
+  /// Over the daily cap: grouped into the day's digest.
+  DIGESTED
+  /// Quiet hours: delivered by the worker at `deliverAt`.
+  DEFERRED
+}
+
+/// One CRM notice per (kind, entity, recipient, window): the dedupe ledger,
+/// the daily-cap counter and the queue of notices delayed by quiet hours.
+model CrmNotificationEvent {
+  id          String                     @id @default(cuid())
+  workspaceId String                     @map("workspace_id")
+  userId      String                     @map("user_id")
+  kind        String
+  entityId    String                     @map("entity_id")
+  /// Time bucket (+ optional suffix) of the dedupe window.
+  windowKey   String                     @map("window_key")
+  status      CrmNotificationEventStatus
+  inApp       Boolean                    @default(true) @map("in_app")
+  email       Boolean                    @default(false)
+  title       String
+  body        String
+  href        String?
+  /// Quiet hours only: when the worker sends it.
+  deliverAt   DateTime?                  @map("deliver_at")
+  deliveredAt DateTime?                  @map("delivered_at")
+  createdAt   DateTime                   @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, entityId, windowKey])
+  @@index([userId, workspaceId, status, createdAt])
+  @@index([status, deliverAt])
+  @@map("crm_notification_events")
 }
 
 /// Per-user delivery channels of the inbox in a workspace (kind-agnostic).

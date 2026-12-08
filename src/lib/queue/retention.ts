@@ -42,6 +42,12 @@ export const IntegrationStatusScanCron = '30 6 * * *' as const
 /** Sync of Google reviews (and, twice a day, metrics) of connected workspaces. */
 export const CrmGoogleSyncCron = '*/30 * * * *' as const
 
+/** Pending-proposal scan of the CRM notification catalog (09:00 São Paulo). */
+export const CrmProposalPendingScanCron = '0 9 * * *' as const
+
+/** Release of the CRM notices held by the quiet hours. */
+export const CrmNotificationsReleaseCron = '*/5 * * * *' as const
+
 /**
  * Expiração diária de propostas: logo após a meia-noite (São Paulo), quando
  * termina o último dia de validade.

@@ -143,6 +143,26 @@ describe('configurable notification kinds', () => {
     expect(isConfigurableNotificationKind('SD_TICKET_ASSIGNED')).toBe(false)
   })
 
+  it('should leave the CRM catalog kinds to their own preferences card', () => {
+    for (const kind of [
+      'CRM_LEAD_QUALIFIED',
+      'CRM_OPPORTUNITY_CREATED',
+      'CRM_COMMERCIAL_INTEREST_AI',
+      'CRM_STAGE_AUTO_CHANGED',
+      'CRM_LEAD_REPLIED',
+      'CRM_PROPOSAL_PENDING',
+      'CRM_SALE_WON',
+      'CRM_GOAL_DEADLINE_NEAR',
+      'CRM_GOAL_REACHED',
+      'CRM_NOTIFICATION_DIGEST',
+    ]) {
+      expect(isConfigurableNotificationKind(kind)).toBe(false)
+      expect(notificationModuleOf(kind)).toBe('CRM')
+    }
+    // The two older kinds keep their generic switch as well.
+    expect(isConfigurableNotificationKind('CRM_LEAD_ASSIGNED')).toBe(true)
+  })
+
   it('should keep the daily AI digest out of the generic list (own card)', () => {
     expect(isConfigurableNotificationKind('AI_DAILY_DIGEST')).toBe(false)
     expect(
