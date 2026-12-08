@@ -166,6 +166,7 @@ model User {
   crmEmailAccounts                   CrmEmailAccount[]             @relation("CrmEmailAccountUser")
   crmEmailMessagesCreated            CrmEmailMessage[]             @relation("CrmEmailMessageCreatedBy")
   crmCalendarEventsCreated           CrmCalendarEvent[]            @relation("CrmCalendarEventCreatedBy")
+  crmCustomersOwned                  CrmCustomer[]                 @relation("CrmCustomerAccountOwner")
 
   sdDepartmentMemberships   SdDepartmentMember[]       @relation("SdDepartmentMemberUser")
   sdCustomersCreated        SdCustomer[]               @relation("SdCustomerCreatedBy")
@@ -702,6 +703,7 @@ model Workspace {
   crmRetentionSettings      CrmRetentionSettings?
   crmRetentionActions       CrmRetentionAction[]
   crmContracts              CrmContract[]
+  crmCustomers              CrmCustomer[]
   crmDealRooms              CrmDealRoom[]
   aiProcedures              AiProcedure[]
   satisfactionSurveyConfigs SatisfactionSurveyConfig[]
@@ -2673,6 +2675,7 @@ model CrmCompany {
   enrichment    CrmCompanyEnrichment?
   health        CrmCustomerHealth?
   contracts     CrmContract[]
+  customers     CrmCustomer[]
   // cadastro-unico (ADR 0066): ServiceDesk customers linked to this company
   sdCustomers   SdCustomer[]  @relation("SdCustomerCrmCompany")
 
@@ -2724,6 +2727,7 @@ model CrmPerson {
   // cadastro-unico (ADR 0066)
   sdContacts                    SdContact[]         @relation("SdContactCrmPerson")
   whatsappContacts              WhatsAppContact[]   @relation("WhatsAppContactCrmPerson")
+  customers                     CrmCustomer[]
 
   @@index([workspaceId])
   @@index([companyId])
@@ -2822,6 +2826,7 @@ model CrmProduct {
 
   lineItems     CrmOpportunityLineItem[]
   leadInterests CrmLeadInterestProduct[]
+  customerContracts CrmCustomerContract[]
 
   @@unique([workspaceId, sku])
   @@index([workspaceId])
@@ -2887,6 +2892,7 @@ model CrmOpportunity {
   dealRoom          CrmDealRoom?
   originContracts   CrmContract[] @relation("CrmContractOrigin")
   renewalContracts  CrmContract[] @relation("CrmContractRenewal")
+  customerContracts CrmCustomerContract[]
 
   @@index([workspaceId])
   @@index([pipelineId])
@@ -3063,6 +3069,7 @@ model CrmLead {
   notes                 CrmNote[]
   scoreEvents           CrmLeadScoreEvent[]
   cadenceEnrollments    CrmCadenceEnrollment[]
+  customers             CrmCustomer[]
 
   @@unique([workspaceId, externalSource, externalId])
   @@index([workspaceId])
@@ -3221,6 +3228,9 @@ model CrmSettings {
   proposalValidityDays Int          @default(15) @map("proposal_validity_days")
   /// Avisar o responsável por e-mail quando a proposta expira.
   notifyProposalExpiry Boolean      @default(true) @map("notify_proposal_expiry")
+  /// Days without an active contract or any activity before a customer is
+  /// marked inactive by the daily worker.
+  customerInactiveAfterDays Int     @default(90) @map("customer_inactive_after_days")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -14413,4 +14423,85 @@ model WhatsAppCrmOutbound {
 
   @@index([workspaceId, waId, importedAt])
   @@map("whatsapp_crm_outbound")
+}
+
+enum CrmCustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CrmCustomerContractStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+  RENEWED
+}
+
+/// A person and/or company that became a customer. The lead it came from
+/// stays untouched; `sourceLeadId` only links back to it.
+model CrmCustomer {
+  id              String            @id @default(cuid())
+  workspaceId     String            @map("workspace_id")
+  personId        String?           @map("person_id")
+  companyId       String?           @map("company_id")
+  status          CrmCustomerStatus @default(ACTIVE)
+  statusReason    String?           @map("status_reason")
+  statusChangedAt DateTime          @default(now()) @map("status_changed_at")
+  /// The worker set INACTIVE on its own (it may undo that; a manual one stays).
+  statusAuto      Boolean           @default(false) @map("status_auto")
+  customerSince   DateTime          @default(now()) @map("customer_since")
+  sourceLeadId    String?           @map("source_lead_id")
+  accountOwnerId  String?           @map("account_owner_id")
+  /// Last time the customer did something (won deal, contract change).
+  lastActivityAt  DateTime          @default(now()) @map("last_activity_at")
+  createdById     String?           @map("created_by_id")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  workspace    Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  person       CrmPerson?  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  company      CrmCompany? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sourceLead   CrmLead?    @relation(fields: [sourceLeadId], references: [id], onDelete: SetNull)
+  accountOwner User?       @relation("CrmCustomerAccountOwner", fields: [accountOwnerId], references: [id], onDelete: SetNull)
+
+  contracts CrmCustomerContract[]
+
+  @@unique([workspaceId, personId])
+  @@unique([workspaceId, companyId])
+  @@index([workspaceId, status])
+  @@index([accountOwnerId])
+  @@index([sourceLeadId])
+  @@map("crm_customers")
+}
+
+/// What a customer bought: one row per product/plan, from the line items of
+/// the won deal or added by hand.
+model CrmCustomerContract {
+  id            String                    @id @default(cuid())
+  workspaceId   String                    @map("workspace_id")
+  customerId    String                    @map("customer_id")
+  productId     String?                   @map("product_id")
+  /// Line item of the won deal this row came from (idempotency key).
+  lineItemId    String?                   @map("line_item_id")
+  opportunityId String?                   @map("opportunity_id")
+  /// Product name at the time of the sale.
+  name          String
+  value         Decimal                   @default(0) @db.Decimal(14, 2)
+  billingType   CrmBillingType            @default(ONE_TIME) @map("billing_type")
+  startDate     DateTime                  @map("start_date")
+  endDate       DateTime?                 @map("end_date")
+  renewalDate   DateTime?                 @map("renewal_date")
+  status        CrmCustomerContractStatus @default(ACTIVE)
+  autoRenew     Boolean                   @default(false) @map("auto_renew")
+  createdAt     DateTime                  @default(now()) @map("created_at")
+  updatedAt     DateTime                  @updatedAt @map("updated_at")
+
+  customer    CrmCustomer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product     CrmProduct?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  opportunity CrmOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+
+  @@unique([customerId, lineItemId])
+  @@index([workspaceId, status])
+  @@index([customerId, status])
+  @@map("crm_customer_contracts")
 }

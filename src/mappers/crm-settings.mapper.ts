@@ -25,6 +25,7 @@ export function toCrmSettingsDTO(
     leadReopenStage: settings.leadReopenStage as CrmLeadOpenStage,
     proposalValidityDays: settings.proposalValidityDays,
     notifyProposalExpiry: settings.notifyProposalExpiry,
+    customerInactiveAfterDays: settings.customerInactiveAfterDays,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

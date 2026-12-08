@@ -18,6 +18,8 @@ export type CrmLeadOpenStage = z.infer<typeof CrmLeadOpenStageEnum>
 
 export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
+export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
+export const CRM_CUSTOMER_INACTIVE_DAYS_MAX = 730
 
 /**
  * Valores iniciais das configurações do CRM. Uma workspace sem linha em
@@ -28,10 +30,12 @@ export const CRM_SETTINGS_DEFAULTS = {
   leadReopenStage: 'RECEIVED',
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
+  customerInactiveAfterDays: 90,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
+  customerInactiveAfterDays: number
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -50,6 +54,18 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     notifyProposalExpiry: z.boolean().optional(),
+    customerInactiveAfterDays: z
+      .number()
+      .int('Informe um número inteiro de dias')
+      .min(
+        CRM_CUSTOMER_INACTIVE_DAYS_MIN,
+        `O mínimo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MIN} dias`,
+      )
+      .max(
+        CRM_CUSTOMER_INACTIVE_DAYS_MAX,
+        `O máximo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias`,
+      )
+      .optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

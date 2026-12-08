@@ -460,6 +460,16 @@ export const crmCompanyConflict = (
   message = 'Já existe uma empresa com este domínio ou CNPJ neste workspace',
 ): AppError => appError('CRM_COMPANY_CONFLICT', message)
 
+export const crmCustomerNotFound = (): AppError =>
+  appError('CRM_CUSTOMER_NOT_FOUND', 'Cliente não encontrado')
+
+export const crmCustomerConflict = (
+  message = 'Este contato ou empresa já é cliente deste workspace',
+): AppError => appError('CRM_CUSTOMER_CONFLICT', message)
+
+export const crmCustomerContractNotFound = (): AppError =>
+  appError('CRM_CUSTOMER_CONTRACT_NOT_FOUND', 'Contrato não encontrado')
+
 export const crmPersonNotFound = (): AppError =>
   appError('CRM_PERSON_NOT_FOUND', 'Pessoa não encontrada')
 

@@ -10,6 +10,7 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       leadReopenStage: 'RECEIVED',
       proposalValidityDays: 15,
       notifyProposalExpiry: true,
+      customerInactiveAfterDays: 90,
     })
   })
 })

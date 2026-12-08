@@ -35,6 +35,7 @@ describe('CrmSettingsService', () => {
         leadReopenStage: 'RECEIVED',
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
+        customerInactiveAfterDays: 90,
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -142,6 +143,7 @@ describe('CrmSettingsService', () => {
         leadReopenStage: 'RECEIVED',
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
+        customerInactiveAfterDays: 90,
       })
     })
 

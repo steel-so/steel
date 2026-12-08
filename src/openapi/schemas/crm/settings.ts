@@ -18,6 +18,11 @@ export const CrmSettingsDTO = dto(
     notifyProposalExpiry: z.boolean().meta({
       description: 'Avisar o responsável por e-mail quando a proposta expira.',
     }),
+    customerInactiveAfterDays: z.number().int().meta({
+      description:
+        'Dias sem contrato ativo nem atividade até o cliente ficar inativo (7 a 730).',
+      example: 90,
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

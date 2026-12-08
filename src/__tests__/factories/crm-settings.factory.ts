@@ -40,6 +40,7 @@ export async function seedCrmSettings(
       | 'leadReopenStage'
       | 'proposalValidityDays'
       | 'notifyProposalExpiry'
+      | 'customerInactiveAfterDays'
       | 'updatedById'
     >
   >,

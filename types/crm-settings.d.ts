@@ -8,6 +8,8 @@ export interface CrmSettingsDTO {
   proposalValidityDays: number
   /** Avisar o responsável por e-mail quando a proposta expira. */
   notifyProposalExpiry: boolean
+  /** Dias sem contrato ativo nem atividade até o cliente ficar inativo. */
+  customerInactiveAfterDays: number
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

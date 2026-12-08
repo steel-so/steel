@@ -28,6 +28,8 @@ import {
   useUpdateCrmSettings,
 } from '@/src/hooks/use-crm-settings'
 import {
+  CRM_CUSTOMER_INACTIVE_DAYS_MAX,
+  CRM_CUSTOMER_INACTIVE_DAYS_MIN,
   CRM_LEAD_OPEN_STAGES,
   CRM_PROPOSAL_VALIDITY_DAYS_MAX,
   CRM_PROPOSAL_VALIDITY_DAYS_MIN,
@@ -50,12 +52,14 @@ export function CrmPipelineSettingsSection({
   const [reopenStage, setReopenStage] = useState<CrmLeadOpenStage>('RECEIVED')
   const [validityDays, setValidityDays] = useState('15')
   const [notifyExpiry, setNotifyExpiry] = useState(true)
+  const [inactiveDays, setInactiveDays] = useState('90')
 
   useEffect(() => {
     if (!settings) return
     setReopenStage(settings.leadReopenStage)
     setValidityDays(String(settings.proposalValidityDays))
     setNotifyExpiry(settings.notifyProposalExpiry)
+    setInactiveDays(String(settings.customerInactiveAfterDays))
   }, [settings])
 
   const days = Number(validityDays)
@@ -63,10 +67,16 @@ export function CrmPipelineSettingsSection({
     Number.isInteger(days) &&
     days >= CRM_PROPOSAL_VALIDITY_DAYS_MIN &&
     days <= CRM_PROPOSAL_VALIDITY_DAYS_MAX
+  const inactive = Number(inactiveDays)
+  const inactiveValid =
+    Number.isInteger(inactive) &&
+    inactive >= CRM_CUSTOMER_INACTIVE_DAYS_MIN &&
+    inactive <= CRM_CUSTOMER_INACTIVE_DAYS_MAX
   const dirty =
     !!settings &&
     (reopenStage !== settings.leadReopenStage ||
       days !== settings.proposalValidityDays ||
+      inactive !== settings.customerInactiveAfterDays ||
       notifyExpiry !== settings.notifyProposalExpiry)
 
   async function handleSave() {
@@ -76,11 +86,18 @@ export function CrmPipelineSettingsSection({
       )
       return
     }
+    if (!inactiveValid) {
+      notify.error(
+        `Informe entre ${CRM_CUSTOMER_INACTIVE_DAYS_MIN} e ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias para a inatividade do cliente.`,
+      )
+      return
+    }
     try {
       await update.mutateAsync({
         leadReopenStage: reopenStage,
         proposalValidityDays: days,
         notifyProposalExpiry: notifyExpiry,
+        customerInactiveAfterDays: inactive,
       })
       notify.success('Configurações salvas')
     } catch (err) {
@@ -163,6 +180,28 @@ export function CrmPipelineSettingsSection({
                 <FieldLabel htmlFor='crm-proposal-expiry-notify'>
                   Avisar o responsável por e-mail quando a proposta expirar
                 </FieldLabel>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor='crm-customer-inactive-days'>
+                  Cliente sem atividade vira inativo após (dias)
+                </FieldLabel>
+                <Input
+                  id='crm-customer-inactive-days'
+                  type='number'
+                  min={CRM_CUSTOMER_INACTIVE_DAYS_MIN}
+                  max={CRM_CUSTOMER_INACTIVE_DAYS_MAX}
+                  value={inactiveDays}
+                  onChange={(e) => setInactiveDays(e.target.value)}
+                  disabled={!isPrivileged}
+                  aria-invalid={!inactiveValid}
+                  className='max-w-40'
+                />
+                <FieldDescription>
+                  Um cliente sem contrato ativo e sem nenhuma movimentação nesse
+                  prazo passa a inativo. Um contrato ativo ou um novo negócio
+                  ganho o reativa.
+                </FieldDescription>
               </Field>
             </FieldGroup>
 
