@@ -167,6 +167,7 @@ describe('CrmWorkflowService', () => {
             versionId: 'v1',
           }),
           steps: [],
+          version: { version: 1 },
         }),
       )
 
@@ -203,6 +204,7 @@ describe('CrmWorkflowService', () => {
             status: 'RUNNING',
           }),
           steps: [],
+          version: { version: 1 },
         }),
       )
 
@@ -252,6 +254,7 @@ describe('CrmWorkflowService', () => {
             versionId: 'v1',
           }),
           steps: [],
+          version: { version: 1 },
         }),
       )
 

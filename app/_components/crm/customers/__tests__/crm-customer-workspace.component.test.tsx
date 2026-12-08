@@ -204,7 +204,7 @@ describe('<CrmCustomerWorkspace />', () => {
     expect(screen.getAllByText('Produtos contratados')).toHaveLength(2)
     expect(screen.getByText('3 contratos ativos')).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Ver detalhes' }).getAttribute('href'),
+      screen.getByText('Ver detalhes').closest('a')?.getAttribute('href'),
     ).toBe('/demo/crm/customers/cu1')
   })
 

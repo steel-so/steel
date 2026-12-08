@@ -225,7 +225,7 @@ describe('CampaignCustomersAudience', () => {
       onChange.mock.lastCall?.[0].audience.customers.contractExpiringInDays,
     ).toBe(30)
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Ativos em risco' }))
+    fireEvent.click(screen.getByRole('switch', { name: /^Ativos em risco/ }))
     expect(onChange.mock.lastCall?.[0].audience.customers.atRisk).toBe(true)
 
     fireEvent.click(screen.getByRole('switch', { name: /^Falar com clientes/ }))
