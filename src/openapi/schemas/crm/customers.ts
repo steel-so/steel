@@ -60,6 +60,22 @@ export const CrmCustomerOptionsDTO = dto(
 
 const CustomerStatus = z.enum(['ACTIVE', 'INACTIVE'])
 
+const RenewalStatusEnum = z
+  .enum(['PENDING', 'IN_NEGOTIATION', 'RENEWED', 'NOT_RENEWED', 'CHURNED'])
+  .meta({ description: 'Situação da renovação do contrato.' })
+
+const OpportunityKindEnum = z
+  .enum(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL', 'RENEWAL'])
+  .meta({ description: 'Tipo da oportunidade do cliente.' })
+
+const RenewalBucketEnum = z.enum([
+  'OVERDUE',
+  'D0_30',
+  'D31_60',
+  'D61_90',
+  'LATER',
+])
+
 export const CrmCustomerContractDTO = dto(
   'CrmCustomerContractDTO',
   z.object({
@@ -78,6 +94,9 @@ export const CrmCustomerContractDTO = dto(
     }),
     status: z.enum(['ACTIVE', 'EXPIRED', 'CANCELED', 'RENEWED']),
     autoRenew: z.boolean(),
+    renewalStatus: RenewalStatusEnum,
+    churnReason: z.string().nullable(),
+    renewalResolvedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   }),
@@ -165,4 +184,96 @@ export const CrmCustomerLeadLinkDTO = dto(
     .object({ id: z.string(), status: CustomerStatus })
     .nullable()
     .meta({ description: 'O cliente em que o lead virou, ou `null`.' }),
+)
+
+export const CrmCustomerOpportunitiesDTO = dto(
+  'CrmCustomerOpportunities',
+  z.object({
+    items: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: OpportunityKindEnum,
+        amount: z.number().nullable(),
+        productId: z.string().nullable(),
+        productName: z.string().nullable(),
+        stageId: z.string(),
+        stageName: z.string(),
+        stageCategory: z.enum(['OPEN', 'WON', 'LOST']),
+        ownerId: z.string().nullable(),
+        ownerName: z.string().nullable(),
+        closeDate: z.iso.datetime().nullable(),
+        wonAt: z.iso.datetime().nullable(),
+        createdAt: z.iso.datetime(),
+      }),
+    ),
+    totals: z.object({
+      count: z.number().int(),
+      openValue: z.number(),
+      wonValue: z.number(),
+      lostValue: z.number(),
+    }),
+  }),
+)
+
+export const CrmRecommendationsDTO = dto(
+  'CrmRecommendations',
+  z.array(
+    z.object({
+      productId: z.string(),
+      name: z.string(),
+      relation: z.enum(['COMPLEMENT', 'UPGRADE', 'CROSS_SELL']),
+      kind: z.enum(['UPSELL', 'CROSS_SELL']),
+      source: z.enum(['RULE', 'ALSO_BOUGHT']),
+      basedOnProductId: z.string(),
+      reason: z.string(),
+      note: z.string().nullable(),
+      unitPrice: z.number(),
+      billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']),
+      priceSource: z.enum(['PRICE_LIST', 'CATALOG']),
+    }),
+  ),
+)
+
+export const CrmRenewalBoardDTO = dto(
+  'CrmRenewalBoard',
+  z.object({
+    rows: z.array(
+      z.object({
+        contractId: z.string(),
+        customerId: z.string(),
+        customerName: z.string(),
+        contractName: z.string(),
+        productId: z.string().nullable(),
+        value: z.number(),
+        billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']),
+        dueAt: z.iso.datetime(),
+        daysUntilDue: z.number().int(),
+        bucket: RenewalBucketEnum,
+        autoRenew: z.boolean(),
+        contractStatus: z.enum(['ACTIVE', 'EXPIRED', 'CANCELED', 'RENEWED']),
+        renewalStatus: RenewalStatusEnum,
+        churnReason: z.string().nullable(),
+        ownerId: z.string().nullable(),
+        ownerName: z.string().nullable(),
+        opportunityId: z.string().nullable(),
+      }),
+    ),
+    buckets: z.array(
+      z.object({
+        bucket: RenewalBucketEnum,
+        count: z.number().int(),
+        value: z.number(),
+      }),
+    ),
+    kpis: z.object({
+      renewedCount: z.number().int(),
+      lostCount: z.number().int(),
+      renewalRate: z.number().nullable(),
+      renewedValue: z.number(),
+      churnedValue: z.number(),
+      valueAtRisk: z.number(),
+      periodDays: z.number().int(),
+    }),
+  }),
 )

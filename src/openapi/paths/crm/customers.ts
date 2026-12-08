@@ -12,9 +12,17 @@ import {
   UpdateCrmCustomerContractSchema,
   UpdateCrmCustomerSchema,
 } from '@/src/schemas/crm-customer-record.schema'
+import {
+  CreateCrmCustomerOpportunitySchema,
+  ListCrmRenewalsSchema,
+  UpdateCrmRenewalStatusSchema,
+} from '@/src/schemas/crm-customer-growth.schema'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
   CrmCustomerContractDTO,
+  CrmCustomerOpportunitiesDTO,
+  CrmRecommendationsDTO,
+  CrmRenewalBoardDTO,
   CrmCustomerDetailDTO,
   CrmCustomerFromLeadDTO,
   CrmCustomerLeadLinkDTO,
@@ -329,5 +337,103 @@ export const crmCustomerRoutes: RouteConfig[] = [
       },
     },
     errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND, CONTRACT_NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{customerId}/opportunities`,
+    tags: TAGS,
+    summary: 'Listar oportunidades do cliente',
+    description: describe(
+      'Todas as oportunidades do cliente (novo negócio, upsell, cross-sell e renovação) com totais em aberto, ganho e perdido.',
+      RECORD_VIEW,
+    ),
+    params: { customerId: CUSTOMER_ID },
+    responses: {
+      200: {
+        description: 'Oportunidades e totais.',
+        schema: CrmCustomerOpportunitiesDTO,
+      },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{customerId}/opportunities`,
+    tags: TAGS,
+    summary: 'Criar oportunidade para o cliente',
+    description: describe(
+      'Cria uma oportunidade de `kind` NEW_BUSINESS, UPSELL, CROSS_SELL ou RENEWAL já com empresa, contato e responsável da carteira do cliente. Com `productId` entra o item de linha com o preço da lista vigente. Uma RENEWAL liga ao contrato (`contractId`) e o coloca em negociação. Não bloqueia por duplicidade de outro tipo; repetir o mesmo tipo e produto em aberto devolve `CRM_OPPORTUNITY_DUPLICATE_PRODUCT`.',
+      crmAccess('opportunities', 'CREATE'),
+    ),
+    params: { customerId: CUSTOMER_ID },
+    body: { schema: CreateCrmCustomerOpportunitySchema },
+    responses: {
+      201: {
+        description: 'Oportunidade criada.',
+        schema: z.object({ id: z.string() }),
+      },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      CUSTOMER_NOT_FOUND,
+      CONTRACT_NOT_FOUND,
+      'VALIDATION_ERROR',
+      {
+        code: 'CRM_OPPORTUNITY_DUPLICATE_PRODUCT',
+        when: 'Já há oportunidade aberta do mesmo tipo e produto para o cliente',
+      },
+    ],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{customerId}/recommendations`,
+    tags: TAGS,
+    summary: 'Sugestões de expansão do cliente',
+    description: describe(
+      'Produtos complementares e upgrades que o cliente ainda não contratou, pelas regras de CRM > Produtos e, na falta delas, por "quem comprou X também comprou Y". Exclui o que já está em negociação.',
+      RECORD_VIEW,
+    ),
+    params: { customerId: CUSTOMER_ID },
+    responses: {
+      200: { description: 'Sugestões.', schema: CrmRecommendationsDTO },
+    },
+    errors: [...CRM_ERRORS, CUSTOMER_NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/renewals`,
+    tags: TAGS,
+    summary: 'Painel de renovações',
+    description: describe(
+      'Contratos a renovar em faixas (vencidos, 0-30, 31-60, 61-90 dias), valor em risco e indicadores de taxa de renovação, valor renovado e churn no período.',
+      RECORD_VIEW,
+    ),
+    query: ListCrmRenewalsSchema,
+    responses: {
+      200: { description: 'Linhas, faixas e KPIs.', schema: CrmRenewalBoardDTO },
+    },
+    errors: [...CRM_ERRORS, 'VALIDATION_ERROR'],
+  },
+  {
+    method: 'patch',
+    path: `${BASE}/{customerId}/contracts/{contractId}/renewal`,
+    tags: TAGS,
+    summary: 'Atualizar a situação da renovação',
+    description: describe(
+      'Muda o status da renovação. NOT_RENEWED e CHURNED exigem `churnReason`. Marcar RENEWED estende a vigência pelo período de cobrança.',
+      crmAccess('companies', 'EDIT'),
+    ),
+    consent: true,
+    params: { customerId: CUSTOMER_ID, contractId: CONTRACT_ID },
+    body: { schema: UpdateCrmRenewalStatusSchema },
+    responses: {
+      200: { description: 'Contrato.', schema: CrmCustomerContractDTO },
+    },
+    errors: [
+      ...CRM_ERRORS,
+      CUSTOMER_NOT_FOUND,
+      CONTRACT_NOT_FOUND,
+      'VALIDATION_ERROR',
+    ],
   },
 ]
