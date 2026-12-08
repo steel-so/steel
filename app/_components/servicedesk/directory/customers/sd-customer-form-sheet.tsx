@@ -309,7 +309,6 @@ export function SdCustomerFormSheet({
                 id='sd-customer-whatsapp'
                 value={form.whatsapp}
                 onChange={(v) => set('whatsapp', v)}
-                whatsapp
               />
             </SdField>
           </SdFormSection>

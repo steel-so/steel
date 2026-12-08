@@ -1,6 +1,7 @@
 'use client'
 
 import { Call02Icon, WhatsappIcon } from '@hugeicons-pro/core-stroke-rounded'
+import type { MouseEvent } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import {
@@ -100,6 +101,7 @@ export function WhatsAppButton({
     title,
     'aria-label': variant === 'icon' ? label : undefined,
     className,
+    onClick: (event: MouseEvent) => event.stopPropagation(),
   }
 
   if (availability.enabled && connections.length > 1) {
@@ -131,7 +133,13 @@ export function WhatsAppButton({
   }
 
   return (
-    <Button {...buttonProps} onClick={() => chat.start(target, { phone })}>
+    <Button
+      {...buttonProps}
+      onClick={(event) => {
+        event.stopPropagation()
+        chat.start(target, { phone })
+      }}
+    >
       {face}
     </Button>
   )
@@ -174,7 +182,10 @@ export function CallButton({
       title={title}
       aria-label={variant === 'icon' ? label : undefined}
       className={className}
-      onClick={() => void startCall.call(target, { phone })}
+      onClick={(event) => {
+        event.stopPropagation()
+        void startCall.call(target, { phone })
+      }}
     >
       <Face icon={Call02Icon} label={label} variant={variant} />
     </Button>

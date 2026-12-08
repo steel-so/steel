@@ -26,6 +26,7 @@ import {
   SdWarrantyBadge,
 } from '@/app/_components/servicedesk/directory/shared/sd-directory-widgets'
 import { SdInfoRow } from '@/app/_components/servicedesk/directory/shared/sd-form-bits'
+import { SdPhoneActions } from '@/app/_components/servicedesk/directory/shared/sd-phone-actions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import {
@@ -181,18 +182,24 @@ export function SdCustomerDetailSheet({
                     ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='Telefone'>
-                    {formatPhone(customer.phone)}
+                    {customer.phone ? (
+                      <SdPhoneActions
+                        workspaceId={workspaceId}
+                        slug={slug}
+                        phone={customer.phone}
+                        name={customer.name}
+                        whatsapp={false}
+                      />
+                    ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='WhatsApp'>
                     {customer.whatsapp ? (
-                      <a
-                        href={`https://wa.me/${customer.whatsapp}`}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='font-medium hover:underline'
-                      >
-                        {formatPhone(customer.whatsapp)}
-                      </a>
+                      <SdPhoneActions
+                        workspaceId={workspaceId}
+                        slug={slug}
+                        phone={customer.whatsapp}
+                        name={customer.name}
+                      />
                     ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='Endereço'>{address}</SdInfoRow>

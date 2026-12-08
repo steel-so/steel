@@ -18,6 +18,7 @@ import {
   SdPill,
 } from '@/app/_components/servicedesk/directory/shared/sd-directory-widgets'
 import { SdInfoRow } from '@/app/_components/servicedesk/directory/shared/sd-form-bits'
+import { SdPhoneActions } from '@/app/_components/servicedesk/directory/shared/sd-phone-actions'
 import { SdPortalAccessButton } from '@/app/_components/servicedesk/external-portal'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/lib/notify'
 import { useDeleteSdContact, useSdContact } from '@/src/hooks/use-sd-contacts'
-import { formatPhone } from '@/src/lib/servicedesk/document'
 import type { SdContactDTO } from '@/types/sd-contact'
 
 /** Detalhe do contato: Dados, Clientes/empresas e Chamados. */
@@ -140,18 +140,24 @@ export function SdContactDetailSheet({
                     ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='Telefone'>
-                    {formatPhone(contact.phone)}
+                    {contact.phone ? (
+                      <SdPhoneActions
+                        workspaceId={workspaceId}
+                        slug={slug}
+                        phone={contact.phone}
+                        name={contact.name}
+                        whatsapp={false}
+                      />
+                    ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='WhatsApp'>
                     {contact.whatsapp ? (
-                      <a
-                        href={`https://wa.me/${contact.whatsapp}`}
-                        target='_blank'
-                        rel='noreferrer'
-                        className='font-medium hover:underline'
-                      >
-                        {formatPhone(contact.whatsapp)}
-                      </a>
+                      <SdPhoneActions
+                        workspaceId={workspaceId}
+                        slug={slug}
+                        phone={contact.whatsapp}
+                        name={contact.name}
+                      />
                     ) : null}
                   </SdInfoRow>
                   <SdInfoRow label='Usuário'>

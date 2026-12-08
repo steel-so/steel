@@ -8,6 +8,10 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { CrmPeopleTable } from '@/app/_components/crm/crm-people-table'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
@@ -39,7 +43,6 @@ import {
   formatRecordDate,
   isRecent,
   shortAgo,
-  whatsappHref,
 } from './crm-record-format'
 import {
   CrmRecordList,
@@ -295,13 +298,29 @@ function PersonDetail({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: person.phones[0] ? `tel:${person.phones[0]}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: person.id }}
+              hasPhone={person.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(person.phones[0]),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: person.id }}
+              hasPhone={person.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'E-mail',

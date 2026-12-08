@@ -10,6 +10,10 @@ import {
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useEffect, useMemo, useState } from 'react'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import { LEAD_STAGES, STAGE_LABELS } from '@/app/_components/crm/crm-lead-stage'
 import {
@@ -45,7 +49,6 @@ import {
   formatRecordDateTime,
   isRecent,
   shortAgo,
-  whatsappHref,
 } from './crm-record-format'
 import {
   type ChipTone,
@@ -372,13 +375,29 @@ function LeadDetail({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: lead.phones[0] ? `tel:${lead.phones[0]}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(lead.phones[0]),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'E-mail',

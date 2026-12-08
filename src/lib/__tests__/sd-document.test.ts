@@ -10,7 +10,6 @@ import {
   normalizePhone,
   validateDocument,
   whatsappCandidates,
-  whatsappLink,
 } from '@/src/lib/servicedesk/document'
 
 describe('servicedesk/document', () => {
@@ -161,13 +160,6 @@ describe('servicedesk/document', () => {
       expect(whatsappCandidates('551133334444')).toEqual(['551133334444'])
       expect(whatsappCandidates('442079460958')).toEqual(['442079460958'])
       expect(whatsappCandidates('')).toEqual([])
-    })
-
-    it('builds the wa.me link', () => {
-      expect(whatsappLink('(11) 98765-4321')).toBe(
-        'https://wa.me/5511987654321',
-      )
-      expect(whatsappLink('')).toBeNull()
     })
   })
 })

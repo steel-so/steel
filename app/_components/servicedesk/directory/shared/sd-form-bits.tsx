@@ -3,11 +3,9 @@
 import {
   AlertCircleIcon,
   CheckmarkCircle02Icon,
-  WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { ReactNode } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
-import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -15,7 +13,6 @@ import {
   detectDocumentKind,
   formatDocument,
   validateDocument,
-  whatsappLink,
 } from '@/src/lib/servicedesk/document'
 import { SD_STATE_TONE } from './sd-directory-labels'
 import { maskPhone } from './sd-masks'
@@ -126,47 +123,25 @@ export function SdDocumentInput({
   )
 }
 
-/** Telefone com máscara BR; `whatsapp` mostra o atalho para abrir a conversa. */
+/** Telefone com máscara BR. */
 export function SdPhoneInput({
   id,
   value,
   onChange,
-  whatsapp,
 }: {
   id?: string
   value: string
   onChange: (value: string) => void
-  whatsapp?: boolean
 }) {
-  const link = whatsapp ? whatsappLink(value) : null
   return (
-    <div className='flex gap-1.5'>
-      <Input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(maskPhone(e.target.value))}
-        placeholder='(11) 98765-4321'
-        inputMode='tel'
-        autoComplete='off'
-      />
-      {whatsapp && link ? (
-        <a
-          href={link}
-          target='_blank'
-          rel='noreferrer'
-          title='Abrir no WhatsApp'
-          className={buttonVariants({ variant: 'outline', size: 'icon' })}
-        >
-          <SteelIcon icon={WhatsappIcon} strokeWidth={2} />
-          <span className='sr-only'>Abrir no WhatsApp</span>
-        </a>
-      ) : whatsapp ? (
-        <Button variant='outline' size='icon' disabled>
-          <SteelIcon icon={WhatsappIcon} strokeWidth={2} />
-          <span className='sr-only'>Abrir no WhatsApp</span>
-        </Button>
-      ) : null}
-    </div>
+    <Input
+      id={id}
+      value={value}
+      onChange={(e) => onChange(maskPhone(e.target.value))}
+      placeholder='(11) 98765-4321'
+      inputMode='tel'
+      autoComplete='off'
+    />
   )
 }
 
