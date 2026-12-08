@@ -31,12 +31,11 @@ describe('Campaigns for customers (browser)', () => {
       const page = await context.newPage()
       page.setDefaultTimeout(30_000)
       await page.goto(
-        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}`,
+        `${BASE_URL}/${workspace.slug}/crm/campaigns/${campaign.id}?passo=2`,
         { waitUntil: 'load' },
       )
 
-      await page.getByText('Público', { exact: true }).first().click()
-      await page.getByRole('switch', { name: 'Falar com clientes' }).click()
+      await page.getByRole('switch', { name: /^Falar com clientes/ }).click()
       await page
         .getByRole('group', { name: 'Situação' })
         .getByText('Inativos', { exact: true })
