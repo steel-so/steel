@@ -130,11 +130,22 @@ describe('CRM notification preferences (browser)', () => {
 
     // 2. A muted kind does not reach the bell.
     await assignNewLead(workspace.id, owner.cookie, member.id, 'Muted Lead')
-    await postJson(
-      `/api/workspaces/${workspace.id}/crm/opportunities`,
+    const base = `/api/workspaces/${workspace.id}/crm`
+    const pipeline = await (
+      await postJson(`${base}/pipelines`, { name: 'Vendas' }, owner.cookie)
+    ).json()
+    const stage = await postJson(
+      `${base}/pipelines/${pipeline.data.id}/stages`,
+      { name: 'Prospecção', category: 'OPEN' },
+      owner.cookie,
+    )
+    expect(stage.status).toBe(201)
+    const marker = await postJson(
+      `${base}/opportunities`,
       { name: 'Marker', ownerId: member.id },
       owner.cookie,
     )
+    expect(marker.status).toBe(201)
     await vi.waitFor(
       async () =>
         expect(await unreadCount(workspace.id, member.cookie)).toBe(1),
