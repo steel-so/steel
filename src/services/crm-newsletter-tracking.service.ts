@@ -3,6 +3,7 @@ import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import type { ResendWebhookEvent } from '@/src/schemas/crm-campaign.schema'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { CrmNewsletterBridge } from './crm-newsletter-bridge.service'
 
 /**
@@ -110,6 +111,10 @@ export const CrmNewsletterTrackingService = {
             at,
           )
           if (!bounced.ok) return bounced
+          await CrmCommunicationBlockService.autoBlock(
+            recipient.issue.workspaceId,
+            { email: recipient.email, reason: 'HARD_BOUNCE' },
+          )
           logger.info('crm.newsletter.hard_bounce', {
             component: 'CrmNewsletterTrackingService',
             workspaceId: recipient.issue.workspaceId,
@@ -124,6 +129,10 @@ export const CrmNewsletterTrackingService = {
         if (!marked.ok) return marked
         const complained = await R.complain(recipient.subscriberId, at)
         if (!complained.ok) return complained
+        await CrmCommunicationBlockService.autoBlock(
+          recipient.issue.workspaceId,
+          { email: recipient.email, reason: 'COMPLAINT' },
+        )
         logger.info('crm.newsletter.complaint', {
           component: 'CrmNewsletterTrackingService',
           workspaceId: recipient.issue.workspaceId,

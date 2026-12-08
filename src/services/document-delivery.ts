@@ -14,6 +14,8 @@ import { DocumentLookupRepository } from '@/src/repositories/document-lookup.rep
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import type { DocumentDeliveryDTO } from '@/types/document'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   ensureConversation,
   recordOutboundMessage,
@@ -95,6 +97,13 @@ async function sendEmail(
 ): Promise<Attempt> {
   if (!recipient.email) {
     return { channel: 'LINK', delivered: false, message: EMAIL_FAILED }
+  }
+  const blocked = await CrmCommunicationBlockService.isBlocked(
+    ctx.workspaceId,
+    { email: recipient.email, channel: 'EMAIL', legacyOptOut: false },
+  )
+  if (blocked.ok && blocked.value) {
+    return { channel: 'LINK', delivered: false, message: BLOCKED_MESSAGE }
   }
   try {
     await sendDocumentSharedEmail({

@@ -43,6 +43,7 @@ import type {
   WhatsAppMessageTypeDTO,
 } from '@/types/whatsapp-message'
 import { assertModuleMember } from './authz'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
 import {
   loadVisibleConversation,
@@ -91,6 +92,14 @@ async function loadSendableConversation(
   )
   if (!connection.ok) return connection
   if (!connection.value) return err(whatsappConnectionNotFound())
+
+  // Communication blocklist: refuses every manual send to a blocked number.
+  // Inbound stays visible; only the outbound is cut.
+  const allowed = await CrmCommunicationBlockService.assertNotBlocked(
+    workspaceId,
+    { phone: conversation.value.contact.waId, channel: 'WHATSAPP' },
+  )
+  if (!allowed.ok) return allowed
 
   return ok({
     conversation: conversation.value as WhatsAppConversationWithPreview,

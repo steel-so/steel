@@ -59,6 +59,7 @@ import {
 } from './ai-guardrails.service'
 import { AiProcedureRuntime } from './ai-procedure-runtime.service'
 import { AiUsageService } from './ai-usage.service'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
 import { WhatsAppAiCampaignService } from './whatsapp-ai-campaign.service'
 import { WhatsAppAiCampaignActionService } from './whatsapp-ai-campaign-action.service'
@@ -129,6 +130,7 @@ export type WhatsAppAiReplyOutcome =
         | 'outside_business_hours'
         | 'campaign_unavailable'
         | 'ai_loop_detected'
+        | 'contact_blocked'
     }
   | {
       /** Outside the WhatsApp business hours: answer at `retryAt`. */
@@ -554,6 +556,26 @@ export const WhatsAppAiReplyService = {
       return ok({ status: 'skipped', reason: 'conversation_closed' })
     }
     const workspaceId = conversation.workspaceId
+
+    // Communication blocklist: a blocked number is never auto-answered, but
+    // its inbound messages were already stored by the webhook.
+    const listedContact = await WhatsAppContactRepository.findById(
+      conversation.contactId,
+      workspaceId,
+    )
+    if (listedContact.ok && listedContact.value) {
+      const listed = await CrmCommunicationBlockService.isBlocked(
+        workspaceId,
+        {
+          phone: listedContact.value.waId,
+          channel: 'WHATSAPP',
+          legacyOptOut: false,
+        },
+      )
+      if (listed.ok && listed.value) {
+        return ok({ status: 'skipped', reason: 'contact_blocked' })
+      }
+    }
 
     const aiConfig =
       await WhatsAppAiConfigRepository.findByWorkspace(workspaceId)
