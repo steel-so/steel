@@ -25,6 +25,9 @@ export const CrmSettingsRepository = {
       leadReopenStage?: CrmLeadStage
       proposalValidityDays?: number
       notifyProposalExpiry?: boolean
+      goalNotificationsEnabled?: boolean
+      goalAlertThresholds?: number[]
+      goalNotifyManagers?: boolean
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

@@ -40,6 +40,9 @@ export async function seedCrmSettings(
       | 'leadReopenStage'
       | 'proposalValidityDays'
       | 'notifyProposalExpiry'
+      | 'goalNotificationsEnabled'
+      | 'goalAlertThresholds'
+      | 'goalNotifyManagers'
       | 'updatedById'
     >
   >,

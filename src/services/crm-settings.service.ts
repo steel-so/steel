@@ -9,7 +9,12 @@ import { assertModuleMember, assertModulePrivileged } from './authz'
 /** Valores efetivos usados pelas regras de negócio (salvos ou padrão). */
 export type ResolvedCrmSettings = Pick<
   CrmSettingsDTO,
-  'leadReopenStage' | 'proposalValidityDays' | 'notifyProposalExpiry'
+  | 'leadReopenStage'
+  | 'proposalValidityDays'
+  | 'notifyProposalExpiry'
+  | 'goalNotificationsEnabled'
+  | 'goalAlertThresholds'
+  | 'goalNotifyManagers'
 >
 
 export const CrmSettingsService = {
@@ -71,8 +76,14 @@ export const CrmSettingsService = {
     const result = await CrmSettingsRepository.findByWorkspace(workspaceId)
     if (!result.ok) return result
 
-    const { leadReopenStage, proposalValidityDays, notifyProposalExpiry } =
-      toCrmSettingsDTO(workspaceId, result.value)
-    return ok({ leadReopenStage, proposalValidityDays, notifyProposalExpiry })
+    const dto = toCrmSettingsDTO(workspaceId, result.value)
+    return ok({
+      leadReopenStage: dto.leadReopenStage,
+      proposalValidityDays: dto.proposalValidityDays,
+      notifyProposalExpiry: dto.notifyProposalExpiry,
+      goalNotificationsEnabled: dto.goalNotificationsEnabled,
+      goalAlertThresholds: dto.goalAlertThresholds,
+      goalNotifyManagers: dto.goalNotifyManagers,
+    })
   },
 }

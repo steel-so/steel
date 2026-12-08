@@ -1,4 +1,5 @@
 import z from 'zod'
+import { GoalAlertThresholdsSchema } from './crm-goal.schema'
 
 /**
  * Etapas abertas do painel de leads — destinos válidos para reabrir um lead
@@ -28,10 +29,16 @@ export const CRM_SETTINGS_DEFAULTS = {
   leadReopenStage: 'RECEIVED',
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
+  goalNotificationsEnabled: true,
+  goalAlertThresholds: [50, 80, 100] as number[],
+  goalNotifyManagers: false,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
+  goalNotificationsEnabled: boolean
+  goalAlertThresholds: number[]
+  goalNotifyManagers: boolean
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -50,6 +57,9 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     notifyProposalExpiry: z.boolean().optional(),
+    goalNotificationsEnabled: z.boolean().optional(),
+    goalAlertThresholds: GoalAlertThresholdsSchema.optional(),
+    goalNotifyManagers: z.boolean().optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

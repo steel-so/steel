@@ -18,6 +18,17 @@ export const CrmSettingsDTO = dto(
     notifyProposalExpiry: z.boolean().meta({
       description: 'Avisar o responsável por e-mail quando a proposta expira.',
     }),
+    goalNotificationsEnabled: z.boolean().meta({
+      description: 'Liga/desliga todos os avisos de metas comerciais.',
+    }),
+    goalAlertThresholds: z.array(z.number().int()).meta({
+      description:
+        'Percentuais de atingimento que disparam aviso, uma vez por meta e período. O 100% (meta concluída) sempre avisa.',
+      example: [50, 80, 100],
+    }),
+    goalNotifyManagers: z.boolean().meta({
+      description: 'Copia OWNER/ADMIN nos avisos de meta dos vendedores.',
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

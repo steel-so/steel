@@ -35,6 +35,9 @@ describe('CrmSettingsService', () => {
         leadReopenStage: 'RECEIVED',
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
+        goalNotificationsEnabled: true,
+        goalAlertThresholds: [50, 80, 100],
+        goalNotifyManagers: false,
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -142,6 +145,9 @@ describe('CrmSettingsService', () => {
         leadReopenStage: 'RECEIVED',
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
+        goalNotificationsEnabled: true,
+        goalAlertThresholds: [50, 80, 100],
+        goalNotifyManagers: false,
       })
     })
 

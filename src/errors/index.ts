@@ -154,6 +154,7 @@ export {
   crmProposalSignatureNotFound,
   crmProposalSignatureRequired,
   crmProposalTemplateNotFound,
+  crmGoalNotFound,
   crmQuotaConflict,
   crmQuotaNotFound,
   crmReportInvalidSource,

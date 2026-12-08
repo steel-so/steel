@@ -553,6 +553,9 @@ export const crmTaskNotFound = (): AppError =>
 export const crmNoteNotFound = (): AppError =>
   appError('CRM_NOTE_NOT_FOUND', 'Nota não encontrada')
 
+export const crmGoalNotFound = (): AppError =>
+  appError('CRM_GOAL_NOT_FOUND', 'Meta não encontrada')
+
 export const crmQuotaNotFound = (): AppError =>
   appError('CRM_QUOTA_NOT_FOUND', 'Meta não encontrada')
 

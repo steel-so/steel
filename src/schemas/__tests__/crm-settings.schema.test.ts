@@ -46,4 +46,22 @@ describe('UpdateCrmSettingsSchema', () => {
       UpdateCrmSettingsSchema.safeParse({ proposalValidityDays: 365 }).success,
     ).toBe(true)
   })
+
+  it('should accept goal alert settings and normalise the thresholds', () => {
+    const parsed = UpdateCrmSettingsSchema.safeParse({
+      goalNotificationsEnabled: false,
+      goalNotifyManagers: true,
+      goalAlertThresholds: [100, 25, 25, 70],
+    })
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.goalAlertThresholds).toEqual([25, 70, 100])
+  })
+
+  it('should reject goal thresholds out of range, fractional or empty', () => {
+    for (const goalAlertThresholds of [[], [0], [101], [10.5]]) {
+      expect(
+        UpdateCrmSettingsSchema.safeParse({ goalAlertThresholds }).success,
+      ).toBe(false)
+    }
+  })
 })

@@ -9,11 +9,18 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-quota.repository')
+vi.mock('../crm-goal.service', () => ({
+  CrmGoalService: {
+    syncFromQuota: vi.fn().mockResolvedValue(undefined),
+    removeForQuota: vi.fn().mockResolvedValue(undefined),
+  },
+}))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { CrmQuotaRepository } from '@/src/repositories/crm-quota.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
+import { CrmGoalService } from '../crm-goal.service'
 import { CrmQuotaService } from '../crm-quota.service'
 
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
@@ -113,6 +120,15 @@ describe('CrmQuotaService', () => {
           targetId: 'q1',
         }),
       )
+    })
+
+    it('should mirror the quota into its goal', async () => {
+      asRole('ADMIN')
+      const quota = createFakeCrmQuota({ id: 'q9', ownerId: 'owner1' })
+      mockedQuotaRepo.create.mockResolvedValue(ok(quota))
+
+      expectOk(await CrmQuotaService.create('u1', 'ws1', createDto))
+      expect(CrmGoalService.syncFromQuota).toHaveBeenCalledWith('u1', quota)
     })
 
     it('should audit a failure on a duplicate owner+period', async () => {

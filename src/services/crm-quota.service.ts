@@ -9,6 +9,7 @@ import type {
 } from '@/src/schemas/crm-quota.schema'
 import type { CrmQuotaDTO } from '@/types/crm-quota'
 import { assertModulePrivileged } from './authz'
+import { CrmGoalService } from './crm-goal.service'
 
 export const CrmQuotaService = {
   async list(
@@ -62,6 +63,7 @@ export const CrmQuotaService = {
       actorId,
       targetId: result.value.id,
     })
+    await CrmGoalService.syncFromQuota(actorId, result.value)
 
     return ok(toCrmQuotaDTO(result.value))
   },
@@ -91,6 +93,7 @@ export const CrmQuotaService = {
       targetId: quotaId,
       meta: { fields: Object.keys(dto) },
     })
+    await CrmGoalService.syncFromQuota(actorId, result.value)
 
     return ok(toCrmQuotaDTO(result.value))
   },
@@ -115,6 +118,7 @@ export const CrmQuotaService = {
       actorId,
       targetId: quotaId,
     })
+    await CrmGoalService.removeForQuota(quotaId)
 
     return ok(undefined)
   },
