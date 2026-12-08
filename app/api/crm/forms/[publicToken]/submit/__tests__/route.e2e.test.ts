@@ -87,4 +87,24 @@ describe('POST /api/crm/forms/{publicToken}/submit — server-side validation', 
 
     expect(res.status).toBe(201)
   })
+
+  it('should keep answering 201 and store the lead of a form CTA (learn-more hook)', async () => {
+    const { user, workspace, form } = await publishedForm()
+
+    const res = await submit(form.publicToken, {
+      nome: 'Marina Souza',
+      email: 'marina@empresa.com.br',
+    })
+
+    expect(res.status).toBe(201)
+    const body = await res.json()
+    expect(body.data.createdLeadId).toBeTruthy()
+    const leads = await getJson(
+      `/api/workspaces/${workspace.id}/crm/leads`,
+      user.cookie,
+    )
+    expect(JSON.stringify((await leads.json()).data)).toContain(
+      'marina@empresa.com.br',
+    )
+  })
 })
