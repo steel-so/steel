@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 
 export const MAILING_LIST_MEMBER_STATUSES = [
   'ACTIVE',
@@ -6,14 +7,7 @@ export const MAILING_LIST_MEMBER_STATUSES = [
   'BLOCKED',
 ] as const
 export const MAILING_LIST_TEMPERATURES = ['COLD', 'WARM', 'HOT'] as const
-export const MAILING_LIST_LEAD_STAGES = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-  'CLOSED',
-] as const
+export const MAILING_LIST_LEAD_STAGES = CRM_LEAD_STAGES
 
 const RatingSchema = z.number().int().min(0).max(10)
 

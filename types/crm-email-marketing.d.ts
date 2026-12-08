@@ -1,3 +1,4 @@
+import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
 import type {
   EmailBuilderDocument,
   EmailCanvasDocument,
@@ -111,14 +112,7 @@ export interface CrmMailingListMemberDTO {
   state: string | null
   origin: string | null
   temperature: 'COLD' | 'WARM' | 'HOT' | null
-  leadStage:
-    | 'RECEIVED'
-    | 'IN_CONTACT'
-    | 'QUALIFIED'
-    | 'OPPORTUNITY'
-    | 'PROPOSAL'
-    | 'CLOSED'
-    | null
+  leadStage: CrmLeadStageValue | null
   createdAt: string
   /** Campaigns (any kind) sent to this address. */
   campaignsSent: number
