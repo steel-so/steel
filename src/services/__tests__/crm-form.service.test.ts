@@ -7,6 +7,7 @@ import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, notFound } from '@/src/errors'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/services/crm-notifications')
@@ -19,6 +20,7 @@ vi.mock('@/src/repositories/crm-company.repository')
 vi.mock('@/src/repositories/crm-person.repository')
 vi.mock('@/src/services/crm-workflow-dispatcher')
 vi.mock('@/src/services/crm-campaign-tracking.service')
+vi.mock('@/src/lib/crm-lead-automation-link')
 // CrmLeadService.intake fires crm.lead.created without awaiting it; a real
 // emitter outlives the test and logs during worker teardown.
 vi.mock('@/src/services/webhook-emitter')
@@ -142,6 +144,91 @@ describe('CrmFormService', () => {
         phases: [{ id: 'p1', title: 'Fase 1' }],
       })
       expectOk(result)
+    })
+  })
+
+  describe('submit() learn-more click', () => {
+    const emailField = (target: 'lead' | 'person') => ({
+      key: 'email',
+      label: 'E-mail',
+      type: 'email' as const,
+      required: true,
+      mapping: { target, attribute: 'email' },
+    })
+
+    function publish(action: 'LEAD' | 'PERSON') {
+      mockedFormRepo.findPublishedByPublicToken.mockResolvedValue(
+        ok(
+          createFakeCrmForm({
+            id: 'f1',
+            action,
+            workspaceId: 'ws1',
+            createdById: 'owner1',
+            fields: [emailField(action === 'LEAD' ? 'lead' : 'person')],
+          }),
+        ),
+      )
+      mockedSubmissionRepo.create.mockResolvedValue(
+        ok(
+          createFakeCrmFormSubmission({
+            id: 's1',
+            formId: 'f1',
+            action,
+            createdLeadId: action === 'LEAD' ? 'lead1' : null,
+          }),
+        ),
+      )
+    }
+
+    it('should fire with the created lead of a LEAD-action form', async () => {
+      publish('LEAD')
+      mockLeadIntake()
+      mockedLeadRepo.create.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'lead1' })),
+      )
+      expectOk(
+        await CrmFormService.submit('tok', '1.2.3.4', undefined, {
+          values: { email: 'jane@acme.com' },
+        }),
+      )
+      expect(triggerLearnMoreClick).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws1',
+          source: 'form_cta',
+          refId: 's1',
+          leadId: 'lead1',
+          emails: ['jane@acme.com'],
+        }),
+      )
+    })
+
+    it('should fire by e-mail for a PERSON-action form (no lead created)', async () => {
+      publish('PERSON')
+      mockedPersonRepo.create.mockResolvedValue(ok({ id: 'p1' } as never))
+      expectOk(
+        await CrmFormService.submit('tok', '1.2.3.4', undefined, {
+          values: { email: 'jane@acme.com' },
+        }),
+      )
+      expect(triggerLearnMoreClick).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: 'form_cta',
+          refId: 's1',
+          leadId: undefined,
+          emails: ['jane@acme.com'],
+        }),
+      )
+    })
+
+    it('should not fire when the submission is invalid', async () => {
+      publish('LEAD')
+      expectErr(
+        await CrmFormService.submit('tok', '1.2.3.4', undefined, {
+          values: { email: 'nao-e-email' },
+        }),
+        'VALIDATION_ERROR',
+      )
+      expect(triggerLearnMoreClick).not.toHaveBeenCalled()
     })
   })
 

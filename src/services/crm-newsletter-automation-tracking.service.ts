@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
@@ -128,6 +129,12 @@ async function onWelcome(
     await CrmNewsletterBridge.emit({ type: 'welcome_opened', ...base })
   }
   if (event.type === 'email.clicked') {
+    triggerLearnMoreClick({
+      workspaceId: row.workspaceId,
+      source: 'newsletter_click',
+      refId: row.id,
+      emails: [row.email],
+    })
     await CrmNewsletterBridge.emit({
       type: 'welcome_link_clicked',
       ...base,
@@ -154,6 +161,12 @@ async function onReengagement(
   if (event.type === 'email.clicked') {
     const clicked = await R.markFirst(row.id, 'clickedAt', at)
     if (!clicked.ok) return clicked
+    triggerLearnMoreClick({
+      workspaceId: row.workspaceId,
+      source: 'newsletter_click',
+      refId: row.id,
+      emails: [row.email],
+    })
   }
   const effects = await subscriberSideEffects('reengagement', row, event, at)
   if (!effects.ok) return effects

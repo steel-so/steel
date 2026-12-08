@@ -2,6 +2,7 @@ import type { WhatsAppContact } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { badRequest, whatsappTeamNotFound } from '@/src/errors'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import {
   WhatsappButtonActionsJob,
   type WhatsappButtonActionsJobPayload,
@@ -466,6 +467,42 @@ async function runAction(
   }
 }
 
+/**
+ * A click on one of our reply buttons is a "learn more" call to action: the
+ * contact's number resolves the lead. Best-effort, never fails the click.
+ */
+async function triggerLearnMoreFromButton(input: {
+  workspaceId: string
+  conversationId: string
+  messageId: string
+}): Promise<void> {
+  try {
+    const conversation =
+      await WhatsAppConversationRepository.findByIdWithConnection(
+        input.conversationId,
+      )
+    if (!conversation.ok || !conversation.value) return
+    if (conversation.value.workspaceId !== input.workspaceId) return
+    const contact = await WhatsAppContactRepository.findById(
+      conversation.value.contactId,
+      input.workspaceId,
+    )
+    if (!contact.ok || !contact.value) return
+    triggerLearnMoreClick({
+      workspaceId: input.workspaceId,
+      source: 'whatsapp_button',
+      refId: input.messageId,
+      phones: [contact.value.waId],
+    })
+  } catch (error) {
+    logger.warn('whatsapp.button.learn_more_failed', {
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      reason: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
 export const WhatsAppButtonActionService = {
   /**
    * Inbound click (Meta `button`/`interactive`, Z-API buttons response),
@@ -513,6 +550,8 @@ export const WhatsAppButtonActionService = {
         { jobId: `button-${input.messageId}` },
       )
     }
+
+    await triggerLearnMoreFromButton(input)
 
     logger.info('whatsapp.button.clicked', {
       workspaceId: input.workspaceId,

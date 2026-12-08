@@ -5,6 +5,7 @@ import {
   verifyCadenceClickToken,
   verifyCadenceOpenToken,
 } from '@/src/lib/crm-cadence/tracking'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   CrmCadenceEnrollmentRepository,
@@ -63,6 +64,14 @@ export const CrmCadenceTrackingService = {
       enrollment.status === 'ACTIVE' || enrollment.status === 'PAUSED'
     const scanner =
       now.getTime() - run.value.createdAt.getTime() < CADENCE_SCANNER_WINDOW_MS
+    if (!scanner) {
+      triggerLearnMoreClick({
+        workspaceId: run.value.workspaceId,
+        source: 'cadence_click',
+        refId: runId,
+        leadId: enrollment.leadId,
+      })
+    }
     if (cadence.stopOnClick && open && !scanner) {
       const stopped = await CrmCadenceEnrollmentRepository.finish(
         [run.value.enrollmentId],

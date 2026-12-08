@@ -11,6 +11,7 @@ import {
   withCampaignParams,
 } from '@/src/lib/crm-campaign/campaign-url'
 import { verifyCampaignLinkToken } from '@/src/lib/crm-campaign/tokens'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
@@ -32,6 +33,12 @@ import { resolveCampaignDestination } from './crm-campaign-destination'
  * public entry point is best-effort — tracking never breaks the visitor's
  * page, the webhook or the form submission that triggered it.
  */
+
+/**
+ * Security gateways open every e-mail link seconds after delivery; a click
+ * this soon after the send never counts as a real "learn more" click.
+ */
+export const CAMPAIGN_SCANNER_WINDOW_MS = 10_000
 
 /** A reply counts for campaign messages sent in the last 30 days. */
 const REPLY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
@@ -151,6 +158,24 @@ export const CrmCampaignTrackingService = {
         'whatsappClickedAt',
         now,
       )
+    }
+
+    const sentAt =
+      verified.channel === 'EMAIL'
+        ? recipient.value.emailSentAt
+        : recipient.value.whatsappSentAt
+    const scanner =
+      sentAt !== null &&
+      now.getTime() - sentAt.getTime() < CAMPAIGN_SCANNER_WINDOW_MS
+    if (!scanner) {
+      triggerLearnMoreClick({
+        workspaceId: campaign.workspaceId,
+        source: 'campaign_click',
+        refId: recipient.value.id,
+        leadId: recipient.value.leadId,
+        emails: [recipient.value.email],
+        phones: [recipient.value.waId],
+      })
     }
 
     return ok(

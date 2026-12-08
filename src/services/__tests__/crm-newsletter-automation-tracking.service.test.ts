@@ -31,6 +31,9 @@ vi.mock('@/src/services/crm-newsletter-bridge.service', () => ({
   CrmNewsletterBridge: { emit: vi.fn() },
 }))
 
+vi.mock('@/src/lib/crm-lead-automation-link')
+
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import { CrmNewsletterReengagementRepository } from '@/src/repositories/crm-newsletter-reengagement.repository'
 import { CrmNewsletterWelcomeRepository } from '@/src/repositories/crm-newsletter-welcome.repository'
@@ -307,5 +310,60 @@ describe('CrmNewsletterAutomationTrackingService', () => {
         'DATABASE_ERROR',
       )
     })
+  })
+})
+
+describe('CrmNewsletterAutomationTrackingService learn-more click', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    welcome.findByProviderMessageId.mockResolvedValue(ok(null))
+    reengagement.findByProviderMessageId.mockResolvedValue(ok(null))
+    welcome.markFirst.mockResolvedValue(ok(true))
+    welcome.recordClick.mockResolvedValue(ok(undefined))
+    reengagement.markFirst.mockResolvedValue(ok(true))
+    bridge.emit.mockResolvedValue(undefined)
+    deliveries.touchSubscriber.mockResolvedValue(ok(undefined))
+  })
+
+  it('should fire on a welcome e-mail click', async () => {
+    welcome.findByProviderMessageId.mockResolvedValue(
+      ok({
+        ...createFakeWelcomeDelivery(),
+        workspaceId: 'ws1',
+        email: 'Ana@Exemplo.com',
+      }),
+    )
+    await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'newsletter_click',
+      refId: 'wd1',
+      emails: ['Ana@Exemplo.com'],
+    })
+  })
+
+  it('should fire on a re-engagement e-mail click', async () => {
+    const row = {
+      ...createFakeReengagement(),
+      workspaceId: 'ws1',
+      email: 'ana@exemplo.com',
+    }
+    reengagement.findByProviderMessageId.mockResolvedValue(ok(row))
+    await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'newsletter_click',
+      refId: row.id,
+      emails: ['ana@exemplo.com'],
+    })
+  })
+
+  it('should not fire on opens or for non-automation messages', async () => {
+    welcome.findByProviderMessageId.mockResolvedValueOnce(
+      ok(createFakeWelcomeDelivery()),
+    )
+    await Service.onEmailEvent(event('email.opened'), NOW)
+    await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })

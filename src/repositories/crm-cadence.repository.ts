@@ -747,7 +747,7 @@ export const CrmCadenceEnrollmentRepository = {
 /** Open/click tracking of the cadence e-mail runs. */
 export type CrmCadenceRunForTracking = CrmCadenceRun & {
   cadence: { stopOnClick: boolean }
-  enrollment: { status: CrmCadenceEnrollmentStatus }
+  enrollment: { status: CrmCadenceEnrollmentStatus; leadId: string }
 }
 
 export const CrmCadenceRunRepository = {
@@ -759,7 +759,7 @@ export const CrmCadenceRunRepository = {
         where: { id: runId, type: 'EMAIL' },
         include: {
           cadence: { select: { stopOnClick: true } },
-          enrollment: { select: { status: true } },
+          enrollment: { select: { status: true, leadId: true } },
         },
       })
       return ok(row)
