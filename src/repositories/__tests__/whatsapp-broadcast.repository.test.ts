@@ -798,3 +798,219 @@ describe('WhatsAppBroadcastRepository', () => {
     })
   })
 })
+
+describe('WhatsAppBroadcastRepository skip, pause and marketing lite', () => {
+  async function seedList(contactCount = 2) {
+    const fx = await seedFixtures()
+    const extra = await Promise.all(
+      Array.from({ length: contactCount - 1 }, () =>
+        prisma.whatsAppContact.create({
+          data: { workspaceId: fx.workspace.id, waId: `5511955554${suffix()}` },
+        }),
+      ),
+    )
+    const contacts = [fx.contact, ...extra]
+    const list = expectOk(
+      await WhatsAppBroadcastRepository.create(
+        {
+          workspaceId: fx.workspace.id,
+          connectionId: fx.connection.id,
+          name: 'Campanha',
+          messageBody: 'Oi',
+          createdById: fx.user.id,
+        },
+        contacts.map((c) => c.id),
+      ),
+    )
+    const recipients = await prisma.whatsAppBroadcastRecipient.findMany({
+      where: { broadcastListId: list.id },
+      orderBy: { id: 'asc' },
+    })
+    return { ...fx, contacts, list, recipients }
+  }
+
+  it('should summarize the sent marketing lite messages', async () => {
+    const { list, recipients } = await seedList(3)
+    const first = new Date('2026-10-01T10:00:00.000Z')
+    const last = new Date('2026-10-03T10:00:00.000Z')
+    await prisma.whatsAppBroadcastRecipient.update({
+      where: { id: recipients[0].id },
+      data: { status: 'SENT', viaMarketingLite: true, sentAt: first },
+    })
+    await prisma.whatsAppBroadcastRecipient.update({
+      where: { id: recipients[1].id },
+      data: { status: 'SENT', viaMarketingLite: true, sentAt: last },
+    })
+    await prisma.whatsAppBroadcastRecipient.update({
+      where: { id: recipients[2].id },
+      data: { status: 'SENT', viaMarketingLite: false, sentAt: new Date() },
+    })
+
+    const summary = expectOk(
+      await WhatsAppBroadcastRepository.marketingLiteSummary(list.id),
+    )
+
+    expect(summary).toEqual({ count: 2, first, last })
+  })
+
+  it('should summarize a list without marketing lite sends as empty', async () => {
+    const { list } = await seedList()
+
+    const summary = expectOk(
+      await WhatsAppBroadcastRepository.marketingLiteSummary(list.id),
+    )
+
+    expect(summary).toEqual({ count: 0, first: null, last: null })
+  })
+
+  it('should skip a single pending recipient without WhatsApp and leave others alone', async () => {
+    const { recipients } = await seedList()
+    await prisma.whatsAppBroadcastRecipient.update({
+      where: { id: recipients[1].id },
+      data: { status: 'SENT' },
+    })
+
+    const skipped = expectOk(
+      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp(
+        recipients[0].id,
+      ),
+    )
+    const notPending = expectOk(
+      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp(
+        recipients[1].id,
+      ),
+    )
+
+    const stored = await prisma.whatsAppBroadcastRecipient.findUniqueOrThrow({
+      where: { id: recipients[0].id },
+    })
+    expect(skipped).toBe(1)
+    expect(notPending).toBe(0)
+    expect(stored.status).toBe('SKIPPED_NO_WHATSAPP')
+    expect(stored.errorMessage).toBe('Número sem WhatsApp')
+  })
+
+  it('should skip only pending recipients whose contact has no WhatsApp', async () => {
+    const { list, contacts } = await seedList(3)
+    await prisma.whatsAppContact.update({
+      where: { id: contacts[0].id },
+      data: { hasWhatsapp: false },
+    })
+    await prisma.whatsAppContact.update({
+      where: { id: contacts[1].id },
+      data: { hasWhatsapp: true },
+    })
+
+    const skipped = expectOk(
+      await WhatsAppBroadcastRepository.skipPendingWithoutWhatsapp(list.id),
+    )
+    const counts = expectOk(
+      await WhatsAppBroadcastRepository.countRecipientsByStatus(list.id),
+    )
+
+    expect(skipped).toBe(1)
+    expect(counts.SKIPPED_NO_WHATSAPP).toBe(1)
+    expect(counts.PENDING).toBe(2)
+  })
+
+  it('should list the contacts of the recipients', async () => {
+    const { list, contacts } = await seedList()
+
+    const ids = expectOk(
+      await WhatsAppBroadcastRepository.listRecipientContactIds(list.id),
+    )
+
+    expect([...ids].sort()).toEqual(contacts.map((c) => c.id).sort())
+  })
+
+  it('should toggle skipNoWhatsapp on the list', async () => {
+    const { list } = await seedList()
+
+    expectOk(await WhatsAppBroadcastRepository.setSkipNoWhatsapp(list.id, true))
+
+    const stored = await prisma.whatsAppBroadcastList.findUniqueOrThrow({
+      where: { id: list.id },
+    })
+    expect(stored.skipNoWhatsapp).toBe(true)
+  })
+
+  it('should pause only an active list and resume only a paused one', async () => {
+    const { list } = await seedList()
+    await prisma.whatsAppBroadcastList.update({
+      where: { id: list.id },
+      data: { status: 'DRAFT' },
+    })
+
+    const notActive = expectOk(
+      await WhatsAppBroadcastRepository.pauseIfActive(list.id, 'sem saldo'),
+    )
+    const resumeWhileDraft = expectOk(
+      await WhatsAppBroadcastRepository.resumePaused(list.id, 'RUNNING'),
+    )
+    await prisma.whatsAppBroadcastList.update({
+      where: { id: list.id },
+      data: { status: 'RUNNING' },
+    })
+    const paused = expectOk(
+      await WhatsAppBroadcastRepository.pauseIfActive(list.id, 'sem saldo'),
+    )
+    const resumed = expectOk(
+      await WhatsAppBroadcastRepository.resumePaused(list.id, 'QUEUED'),
+    )
+
+    expect(notActive).toBeNull()
+    expect(resumeWhileDraft).toBeNull()
+    expect(paused?.status).toBe('PAUSED')
+    expect(paused?.pausedReason).toBe('sem saldo')
+    expect(resumed?.status).toBe('QUEUED')
+    expect(resumed?.pausedReason).toBeNull()
+  })
+
+  it('should return DATABASE_ERROR when the database fails', async () => {
+    const fail = new Error('db down')
+    vi.spyOn(
+      prisma.whatsAppBroadcastRecipient,
+      'aggregate',
+    ).mockRejectedValueOnce(fail)
+    vi.spyOn(prisma.whatsAppBroadcastRecipient, 'updateMany')
+      .mockRejectedValueOnce(fail)
+      .mockRejectedValueOnce(fail)
+    vi.spyOn(
+      prisma.whatsAppBroadcastRecipient,
+      'findMany',
+    ).mockRejectedValueOnce(fail)
+    vi.spyOn(prisma.whatsAppBroadcastList, 'update').mockRejectedValueOnce(fail)
+    vi.spyOn(prisma.whatsAppBroadcastList, 'updateManyAndReturn')
+      .mockRejectedValueOnce(fail)
+      .mockRejectedValueOnce(fail)
+
+    expectErr(
+      await WhatsAppBroadcastRepository.marketingLiteSummary('b'),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp('r'),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.skipPendingWithoutWhatsapp('b'),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.listRecipientContactIds('b'),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.setSkipNoWhatsapp('b', true),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.pauseIfActive('b', 'x'),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await WhatsAppBroadcastRepository.resumePaused('b', 'QUEUED'),
+      'DATABASE_ERROR',
+    )
+  })
+})
