@@ -85,14 +85,3 @@ ALTER TABLE "crm_notification_events" ADD CONSTRAINT "crm_notification_events_wo
 
 -- AddForeignKey
 ALTER TABLE "crm_notification_events" ADD CONSTRAINT "crm_notification_events_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- The two catalog kinds that already existed as CRM_* (lead assigned and the
--- overdue task reminder) used to be muted on the generic preferences; carry
--- those mutes over so a muted user stays muted.
-INSERT INTO "crm_notification_preferences" ("id", "user_id", "workspace_id", "kind", "in_app", "updated_at")
-SELECT gen_random_uuid()::text, "user_id", "workspace_id",
-       CASE "kind"::text WHEN 'CRM_LEAD_ASSIGNED' THEN 'LEAD_ASSIGNED' ELSE 'FOLLOWUP_OVERDUE' END,
-       false, CURRENT_TIMESTAMP
-FROM "notification_preferences"
-WHERE "in_app" = false AND "kind"::text IN ('CRM_LEAD_ASSIGNED', 'CRM_TASK_DUE')
-ON CONFLICT DO NOTHING;

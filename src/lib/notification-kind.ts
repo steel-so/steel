@@ -668,6 +668,67 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'star',
     color: 'rose',
   },
+  // Unified CRM notification catalog (src/lib/crm-notification-catalog.ts).
+  CRM_LEAD_QUALIFIED: {
+    module: 'CRM',
+    label: 'Lead qualificado',
+    icon: 'assign',
+    color: 'emerald',
+  },
+  CRM_OPPORTUNITY_CREATED: {
+    module: 'CRM',
+    label: 'Oportunidade criada',
+    icon: 'deal',
+    color: 'violet',
+  },
+  CRM_COMMERCIAL_INTEREST_AI: {
+    module: 'CRM',
+    label: 'Interesse comercial (IA)',
+    icon: 'sparkles',
+    color: 'amber',
+  },
+  CRM_STAGE_AUTO_CHANGED: {
+    module: 'CRM',
+    label: 'Etapa alterada automaticamente',
+    icon: 'workflow',
+    color: 'sky',
+  },
+  CRM_LEAD_REPLIED: {
+    module: 'CRM',
+    label: 'Lead respondeu',
+    icon: 'chat',
+    color: 'indigo',
+  },
+  CRM_PROPOSAL_PENDING: {
+    module: 'CRM',
+    label: 'Proposta pendente',
+    icon: 'hourglass',
+    color: 'amber',
+  },
+  CRM_SALE_WON: {
+    module: 'CRM',
+    label: 'Venda realizada',
+    icon: 'deal',
+    color: 'emerald',
+  },
+  CRM_GOAL_DEADLINE_NEAR: {
+    module: 'CRM',
+    label: 'Prazo de meta próximo',
+    icon: 'alarm',
+    color: 'amber',
+  },
+  CRM_GOAL_REACHED: {
+    module: 'CRM',
+    label: 'Meta atingida',
+    icon: 'star',
+    color: 'emerald',
+  },
+  CRM_NOTIFICATION_DIGEST: {
+    module: 'CRM',
+    label: 'Resumo de avisos do CRM',
+    icon: 'digest',
+    color: 'slate',
+  },
 }
 
 const MODULE_BY_PREFIX: [string, NotificationModule][] = [
@@ -757,10 +818,23 @@ export function notificationTicketRef(
 /**
  * Kinds with their own preference card (channels of their own), kept out of
  * the generic per-kind list so there are never two switches for one thing:
- * the daily AI digest (`AiDigestSetting`, ADR 0040).
+ * the daily AI digest (`AiDigestSetting`, ADR 0040) and the CRM catalog.
  */
 export const SELF_MANAGED_NOTIFICATION_KINDS: readonly string[] = [
   'AI_DAILY_DIGEST',
+  // The CRM catalog (`CrmNotificationPreference`, with e-mail and the
+  // manager's limits) owns the kinds below. Its two older kinds, lead
+  // assigned and the task reminder, keep their generic switch too.
+  'CRM_LEAD_QUALIFIED',
+  'CRM_OPPORTUNITY_CREATED',
+  'CRM_COMMERCIAL_INTEREST_AI',
+  'CRM_STAGE_AUTO_CHANGED',
+  'CRM_LEAD_REPLIED',
+  'CRM_PROPOSAL_PENDING',
+  'CRM_SALE_WON',
+  'CRM_GOAL_DEADLINE_NEAR',
+  'CRM_GOAL_REACHED',
+  'CRM_NOTIFICATION_DIGEST',
 ]
 
 /**
