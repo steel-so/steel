@@ -63,6 +63,7 @@ export async function seedCrmSettings(
       | 'customerWinbackCampaignId'
       | 'renewalLeadDays'
       | 'renewalAutoCreateOpportunity'
+      | 'reportsMemberVisibility'
       | 'updatedById'
     >
   >,

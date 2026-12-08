@@ -2,6 +2,7 @@ import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
 import type {
   CrmLeadOpenStage,
   CrmOwnerStrategy,
+  CrmReportsMemberVisibility,
 } from '@/src/schemas/crm-settings.schema'
 
 export interface CrmSettingsDTO {
@@ -42,6 +43,8 @@ export interface CrmSettingsDTO {
   renewalLeadDays: number
   /** Abrir a oportunidade de renovação automaticamente. */
   renewalAutoCreateOpportunity: boolean
+  /** O que um membro vê nos relatórios comerciais: só a própria linha ou a de todos. */
+  reportsMemberVisibility: CrmReportsMemberVisibility
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

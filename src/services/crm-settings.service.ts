@@ -27,6 +27,7 @@ export type ResolvedCrmSettings = Pick<
   | 'customerWinbackCampaignId'
   | 'renewalLeadDays'
   | 'renewalAutoCreateOpportunity'
+  | 'reportsMemberVisibility'
 >
 
 export const CrmSettingsService = {
@@ -112,6 +113,7 @@ export const CrmSettingsService = {
       customerWinbackCampaignId: dto.customerWinbackCampaignId,
       renewalLeadDays: dto.renewalLeadDays,
       renewalAutoCreateOpportunity: dto.renewalAutoCreateOpportunity,
+      reportsMemberVisibility: dto.reportsMemberVisibility,
     })
   },
 }

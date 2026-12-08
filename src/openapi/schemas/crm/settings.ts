@@ -4,6 +4,7 @@ import {
   CrmFunnelAutomationEventEnum,
   CrmLeadOpenStageEnum,
   CrmOwnerStrategyEnum,
+  CrmReportsMemberVisibilityEnum,
 } from '@/src/schemas/crm-settings.schema'
 import { dto } from '../../common'
 
@@ -81,6 +82,10 @@ export const CrmSettingsDTO = dto(
     renewalAutoCreateOpportunity: z.boolean().meta({
       description:
         'Abrir a oportunidade de renovação automaticamente. Só OWNER/ADMIN alteram.',
+    }),
+    reportsMemberVisibility: CrmReportsMemberVisibilityEnum.meta({
+      description:
+        'O que um MEMBER vê nos relatórios comerciais (Desempenho comercial): `OWN` só a própria linha (padrão) ou `ALL` a de toda a equipe. OWNER/ADMIN sempre veem todos. Só OWNER/ADMIN alteram.',
     }),
     isDefault: z.boolean().meta({
       description:

@@ -37,6 +37,16 @@ export const CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX = 100
 
 export const CrmFunnelAutomationEventEnum = z.enum(CRM_LEAD_AUTOMATION_EVENTS)
 
+export const CRM_REPORTS_MEMBER_VISIBILITIES = ['ALL', 'OWN'] as const
+
+export const CrmReportsMemberVisibilityEnum = z.enum(
+  CRM_REPORTS_MEMBER_VISIBILITIES,
+)
+
+export type CrmReportsMemberVisibility = z.infer<
+  typeof CrmReportsMemberVisibilityEnum
+>
+
 export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
 export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
@@ -67,6 +77,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   customerWinbackCampaignId: null,
   renewalLeadDays: 60,
   renewalAutoCreateOpportunity: true,
+  reportsMemberVisibility: 'OWN',
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
@@ -84,6 +95,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   customerWinbackCampaignId: string | null
   renewalLeadDays: number
   renewalAutoCreateOpportunity: boolean
+  reportsMemberVisibility: CrmReportsMemberVisibility
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -167,6 +179,8 @@ export const UpdateCrmSettingsSchema = z
       )
       .optional(),
     renewalAutoCreateOpportunity: z.boolean().optional(),
+    /** Members see only their own row (`OWN`) or the whole team's (`ALL`). */
+    reportsMemberVisibility: CrmReportsMemberVisibilityEnum.optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

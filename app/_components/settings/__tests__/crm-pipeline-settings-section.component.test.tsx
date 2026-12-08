@@ -28,6 +28,7 @@ const DEFAULTS = {
   customerInactiveAfterDays: 90,
   renewalLeadDays: 60,
   renewalAutoCreateOpportunity: true,
+  reportsMemberVisibility: 'OWN',
   isDefault: true,
   updatedById: null,
   updatedAt: null,
@@ -84,6 +85,25 @@ describe('<CrmPipelineSettingsSection />', () => {
       customerInactiveAfterDays: 90,
       renewalLeadDays: 60,
       renewalAutoCreateOpportunity: true,
+      reportsMemberVisibility: 'OWN',
+    })
+  })
+
+  it('lets an admin show the commercial reports of the whole team to members', async () => {
+    const spy = setup(true)
+    const toggle = await screen.findByRole('switch', {
+      name: /membros veem o desempenho comercial/i,
+    })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('Configurações salvas'),
+    )
+    expect(fetchBody(spy, URL, 'PATCH')).toMatchObject({
+      reportsMemberVisibility: 'ALL',
     })
   })
 
