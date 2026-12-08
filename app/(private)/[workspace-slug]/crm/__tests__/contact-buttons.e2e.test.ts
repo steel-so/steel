@@ -41,7 +41,7 @@ async function seedLeadWithWhatsApp() {
   })
   const res = await postJson(
     `/api/workspaces/${workspace.id}/crm/leads`,
-    { name: 'Jane Doe', phones: ['+5511988887777'], source: 'ads' },
+    { name: 'Jane Doe', phones: ['+5511988887777'], source: 'Google Ads' },
     user.cookie,
   )
   expect(res.status).toBe(201)

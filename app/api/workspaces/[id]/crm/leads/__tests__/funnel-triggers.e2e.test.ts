@@ -15,7 +15,7 @@ async function leadInOpportunity(owner: Owner, name = 'Jane Doe') {
   const { user, workspace } = owner
   const root = `/api/workspaces/${workspace.id}/crm/leads`
   const created = await (
-    await postJson(root, { name, emails: ['jane@acme.com'] }, user.cookie)
+    await postJson(root, { name, emails: ['jane@acme.com'], source: 'Indicação' }, user.cookie)
   ).json()
   const leadId = created.data.id as string
   await postJson(
@@ -59,7 +59,7 @@ describe('lead funnel triggers: contact attempts keep the lead consistent', () =
     const created = await (
       await postJson(
         root,
-        { name: 'Ana', emails: ['ana@acme.com'] },
+        { name: 'Ana', emails: ['ana@acme.com'], source: 'Indicação' },
         user.cookie,
       )
     ).json()
@@ -192,7 +192,7 @@ describe('lead close keeps working with the funnel triggers', () => {
     const created = await (
       await postJson(
         root,
-        { name: 'Bia', emails: ['bia@acme.com'] },
+        { name: 'Bia', emails: ['bia@acme.com'], source: 'Indicação' },
         user.cookie,
       )
     ).json()

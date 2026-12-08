@@ -34,7 +34,7 @@ async function createLead(
     {
       name: 'Jane Doe',
       emails: ['jane@acme.com'],
-      source: 'ads',
+      source: 'Google Ads',
       jobTitle: 'Gerente',
       ...body,
     },
