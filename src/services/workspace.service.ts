@@ -24,6 +24,7 @@ import {
   WorkspaceSlugSchema,
 } from '../schemas/workspace.schema'
 import { assertMember } from './authz'
+import { provisionCrmReportsIfCrmEnabled } from './crm-report-provision.service'
 import { queueWorkspaceDeletion } from './workspace-deletion'
 
 /** Reason stored on the deletion operation (shown in the admin panel). */
@@ -101,6 +102,7 @@ export const WorkspaceService = {
     })
 
     void indexSearchDocument('member', result.value.id, actorId)
+    await provisionCrmReportsIfCrmEnabled(result.value.id)
     return ok(toWorkspaceDTO(result.value))
   },
 

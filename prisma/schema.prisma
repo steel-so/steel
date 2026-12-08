@@ -133,6 +133,7 @@ model User {
   crmGoalsCreated                    CrmGoal[]                     @relation("CrmGoalCreatedBy")
   crmReportsCreated                  CrmReport[]                   @relation("CrmReportCreatedBy")
   crmReportsUpdated                  CrmReport[]                   @relation("CrmReportUpdatedBy")
+  crmReportSavedViews                CrmReportSavedView[]
   crmDashboardsCreated               CrmDashboard[]                @relation("CrmDashboardCreatedBy")
   crmDashboardsUpdated               CrmDashboard[]                @relation("CrmDashboardUpdatedBy")
   crmProposalsCreated                CrmProposal[]                 @relation("CrmProposalCreatedBy")
@@ -582,6 +583,8 @@ model Workspace {
   crmGoalPeriodResults      CrmGoalPeriodResult[]
   crmGoalAlerts             CrmGoalAlert[]
   crmReports                CrmReport[]
+  crmReportEntries          CrmReportEntry[]
+  crmReportSavedViews       CrmReportSavedView[]
   crmDashboards             CrmDashboard[]
   crmProposals              CrmProposal[]
   crmProposalTemplates      CrmProposalTemplate[]
@@ -3954,6 +3957,50 @@ model CrmReport {
   @@map("crm_reports")
 }
 
+/// Entry of a code-defined report (src/lib/crm-reports/registry.ts) in a
+/// workspace's CRM > Relatórios hub. System entries are provisioned by
+/// `provisionCrmReports`: default, never deleted, only duplicated.
+model CrmReportEntry {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  /// Registry id of the report ("campaigns", "sales-performance").
+  reportKey   String    @map("report_key")
+  name        String
+  isDefault   Boolean   @default(false) @map("is_default")
+  /// Created by the platform (undeletable); at most one live per workspace and key.
+  isSystem    Boolean   @default(false) @map("is_system")
+  position    Int       @default(0)
+  /// Filters the entry opens with (serialized ReportFilters without dates).
+  filters     Json      @default("{}")
+  /// Null for system entries.
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, deletedAt])
+  @@map("crm_report_entries")
+}
+
+/// Last filters a user applied to a report (one per user and report).
+model CrmReportSavedView {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  userId      String   @map("user_id")
+  reportKey   String   @map("report_key")
+  filters     Json
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId, reportKey])
+  @@map("crm_report_saved_views")
+}
+
 enum CrmWidgetType {
   CHART
   VIEW
@@ -5526,6 +5573,9 @@ model CrmCampaign {
   /// only WhatsApp could be second).
   whatsappDelayHours   Int                         @default(0) @map("whatsapp_delay_hours")
   /// Channel that goes first when both are on.
+  /// What the campaign cost (media, tools, labour); feeds the cost-per-lead/sale metrics of CRM > Relatórios.
+  investmentAmount     Decimal?                    @map("investment_amount") @db.Decimal(14, 2)
+  investmentCurrency   String                      @default("BRL") @map("investment_currency")
   firstChannel         CrmCampaignChannel          @default(EMAIL) @map("first_channel")
   purpose              CrmCampaignPurpose          @default(SALES)
   /// Product a SALES campaign sells (negotiation guard).

@@ -112,6 +112,11 @@ export function toCrmCampaignDTO(
     whatsappMediaUrl: campaign.whatsappMediaUrl,
     whatsappQuickReplyId: campaign.whatsappQuickReplyId,
     whatsappDelayHours: campaign.whatsappDelayHours,
+    investmentAmount:
+      campaign.investmentAmount === null
+        ? null
+        : Number(campaign.investmentAmount),
+    investmentCurrency: campaign.investmentCurrency,
     firstChannel: campaign.firstChannel,
     purpose: campaign.purpose,
     productId: campaign.productId,

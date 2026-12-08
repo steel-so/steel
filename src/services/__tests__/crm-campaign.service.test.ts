@@ -722,6 +722,28 @@ describe('CrmCampaignService.update()', () => {
     )
   })
 
+  it('should keep the investment editable after launch', async () => {
+    campaigns.findById.mockResolvedValue(
+      ok(readyCampaign({ status: 'SENDING' })),
+    )
+    expectOk(
+      await CrmCampaignService.update(ACTOR, WS, 'c1', {
+        investmentAmount: 1500.5,
+      }),
+    )
+    expect(campaigns.update).toHaveBeenLastCalledWith(
+      'c1',
+      expect.objectContaining({ investmentAmount: 1500.5, updatedById: ACTOR }),
+    )
+    expectErr(
+      await CrmCampaignService.update(ACTOR, WS, 'c1', {
+        investmentAmount: 10,
+        name: 'x',
+      }),
+      'CRM_CAMPAIGN_LOCKED',
+    )
+  })
+
   it('should refuse WhatsApp without Comunicação', async () => {
     moduleAccess.isEnabled.mockImplementation(async (_ws, module) =>
       ok(module !== 'COMMUNICATION'),
