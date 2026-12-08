@@ -13,6 +13,7 @@ import {
   apiScopeRequiredError,
   resolveApiSession,
 } from '@/src/lib/api/session'
+import { runWithTimelineContext } from '@/src/lib/crm-timeline/context'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import type { Result } from '@/src/lib/result'
@@ -154,9 +155,17 @@ export function apiV1Route<B = undefined, Q = undefined>(
         body = parsed.data
       }
 
-      const result = await runWithAuditContext(
-        { source: 'api', apiTokenId: session.tokenId },
-        () => options.handler({ session, params, body, query, text: raw }),
+      const result = await runWithTimelineContext(
+        {
+          origin: 'API',
+          actorUserId: session.userId,
+          source: `api:v1:${session.tokenId}`,
+        },
+        () =>
+          runWithAuditContext(
+            { source: 'api', apiTokenId: session.tokenId },
+            () => options.handler({ session, params, body, query, text: raw }),
+          ),
       )
       if (!result.ok) return handleError(result.error)
       return successResponse(result.value ?? null, options.status ?? 200)

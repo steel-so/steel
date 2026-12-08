@@ -6,6 +6,8 @@ import {
   AXIOM_TRACES_TOKEN,
   TRACES_SAMPLE_RATE,
 } from '../lib/env/server'
+import { runWithTimelineContext } from '../src/lib/crm-timeline/context'
+import { timelineContextFromJob } from '../src/lib/crm-timeline/request-origin'
 import { createJobTracing, installJobContext } from '../lib/otel/job-tracing'
 import { getQueueConnection } from '../src/lib/queue/connection'
 import { scheduleDocumentsPdfJobs } from '../src/lib/queue/documents-pdf'
@@ -159,7 +161,13 @@ function registerWorker(
   processor: Processor,
   options: { concurrency?: number } = {},
 ): Worker {
-  const worker = new Worker(name, tracing.wrap(name, processor), {
+  const traced = tracing.wrap(name, processor)
+  // Every write of a job is attributed to an automation named after its queue.
+  const inTimelineScope: Processor = (job) =>
+    runWithTimelineContext(timelineContextFromJob(name, job.id), () =>
+      traced(job),
+    )
+  const worker = new Worker(name, inTimelineScope, {
     connection: getQueueConnection(),
     ...(options.concurrency ? { concurrency: options.concurrency } : {}),
   })
