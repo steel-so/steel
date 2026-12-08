@@ -13,6 +13,9 @@ export interface CrmProductDTO {
   billingType: CrmBillingTypeDTO
   kind: CrmCatalogItemKindDTO
   active: boolean
+  /** Responsável pelo produto: recebe as oportunidades dele (regra PRODUCT). */
+  ownerId: string | null
+  teamUserIds: string[]
   position: number
   createdById: string
   updatedById: string | null

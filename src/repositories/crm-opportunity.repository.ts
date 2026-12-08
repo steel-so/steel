@@ -2,6 +2,7 @@ import type {
   CrmBillingType,
   CrmOpportunity,
   CrmOpportunityLineItem,
+  CrmOwnerStrategy,
   Prisma,
 } from '@prisma/client'
 import { notFound } from '@/src/errors'
@@ -107,6 +108,7 @@ export const CrmOpportunityRepository = {
     companyId?: string
     pointOfContactId?: string
     ownerId?: string
+    ownerStrategy?: CrmOwnerStrategy
     source?: string
     wonAt?: Date
   }): Promise<Result<CrmOpportunity>> {
@@ -135,6 +137,7 @@ export const CrmOpportunityRepository = {
       companyId?: string | null
       pointOfContactId?: string | null
       ownerId?: string | null
+      ownerStrategy?: CrmOwnerStrategy | null
       source?: string | null
       updatedById?: string
       wonAt?: Date | null

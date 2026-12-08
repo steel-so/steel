@@ -13,6 +13,8 @@ export function toCrmProductDTO(product: CrmProduct): CrmProductDTO {
     billingType: product.billingType,
     kind: product.kind,
     active: product.active,
+    ownerId: product.ownerId,
+    teamUserIds: product.teamUserIds,
     position: product.position,
     createdById: product.createdById,
     updatedById: product.updatedById,

@@ -27,6 +27,13 @@ export const CrmProductDTO = dto(
     billingType: CrmBillingTypeEnum,
     kind: CrmCatalogItemKindEnum,
     active: z.boolean(),
+    ownerId: z.string().nullable().meta({
+      description:
+        'Responsável pelo produto: recebe as oportunidades cujo primeiro produto é este, quando a regra `PRODUCT` está ativa.',
+    }),
+    teamUserIds: z.array(z.string()).meta({
+      description: 'Equipe do produto (ids de usuários).',
+    }),
     position: z.number(),
     createdById: z.string(),
     updatedById: z.string().nullable(),

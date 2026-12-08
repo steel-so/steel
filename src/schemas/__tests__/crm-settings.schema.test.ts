@@ -71,8 +71,9 @@ describe('UpdateCrmSettingsSchema owner routing', () => {
       }).success,
     ).toBe(false)
     expect(
-      UpdateCrmSettingsSchema.safeParse({ opportunityOwnerStrategy: ['RANDOM'] })
-        .success,
+      UpdateCrmSettingsSchema.safeParse({
+        opportunityOwnerStrategy: ['RANDOM'],
+      }).success,
     ).toBe(false)
     expect(
       UpdateCrmSettingsSchema.safeParse({ opportunityOwnerPool: ['u1', 'u1'] })

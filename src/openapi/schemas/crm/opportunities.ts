@@ -31,6 +31,13 @@ export const CrmOpportunityDTO = dto(
       .nullable()
       .meta({ description: 'Pessoa de contato (id de `CrmPerson`).' }),
     ownerId: z.string().nullable().meta({ description: 'Responsável.' }),
+    ownerStrategy: z
+      .enum(['PORTFOLIO', 'PRODUCT', 'ROUND_ROBIN'])
+      .nullable()
+      .meta({
+        description:
+          'Regra de atribuição automática que escolheu o responsável na criação (carteira, produto ou rodízio); `null` quando foi manual.',
+      }),
     source: z.string().nullable(),
     workspaceId: z.string(),
     createdById: z.string(),

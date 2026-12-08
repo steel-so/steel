@@ -11,6 +11,8 @@ export interface CrmOpportunityDTO {
   companyId: string | null
   pointOfContactId: string | null
   ownerId: string | null
+  /** Regra que atribuiu o responsável na criação; limpa em troca manual. */
+  ownerStrategy: 'PORTFOLIO' | 'PRODUCT' | 'ROUND_ROBIN' | null
   source: string | null
   workspaceId: string
   createdById: string

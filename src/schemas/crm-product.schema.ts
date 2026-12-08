@@ -12,6 +12,8 @@ export const CreateCrmProductSchema = z.object({
   billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).default('ONE_TIME'),
   kind: CatalogItemKindSchema.default('PRODUCT'),
   active: z.boolean().default(true),
+  ownerId: z.string().min(1).nullish(),
+  teamUserIds: z.array(z.string().min(1)).max(50).optional(),
 })
 
 export type CreateCrmProductDTO = z.infer<typeof CreateCrmProductSchema>
@@ -26,6 +28,8 @@ export const UpdateCrmProductSchema = z.object({
   billingType: z.enum(['ONE_TIME', 'MONTHLY', 'YEARLY']).optional(),
   kind: CatalogItemKindSchema.optional(),
   active: z.boolean().optional(),
+  ownerId: z.string().min(1).nullable().optional(),
+  teamUserIds: z.array(z.string().min(1)).max(50).optional(),
 })
 
 export type UpdateCrmProductDTO = z.infer<typeof UpdateCrmProductSchema>
