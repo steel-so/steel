@@ -18,6 +18,7 @@ export const UNTRUSTED_TAG = 'untrusted_content'
 /** Where a piece of third-party text came from (logged, never the text). */
 export type UntrustedSource =
   | 'whatsapp_message'
+  | 'whatsapp_conversation'
   | 'email'
   | 'ticket'
   | 'knowledge_document'
