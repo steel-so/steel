@@ -38,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PhoneInput } from '@/components/ui/phone-input'
+import { Switch } from '@/components/ui/switch'
 import {
   NEXT_PUBLIC_META_APP_ID,
   NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID,
@@ -49,6 +50,7 @@ import {
   useCreateWhatsAppConnection,
   useDeleteWhatsAppConnection,
   useRefreshWhatsAppConnectionStatus,
+  useUpdateWhatsAppConnection,
   useWhatsAppConnectionQrCode,
   useWhatsAppConnections,
 } from '@/src/hooks/use-whatsapp-connections'
@@ -440,6 +442,43 @@ function CreateConnectionDialog({
 }
 
 /** "Conectar com a Meta": Embedded Signup. Hidden when not configured. */
+function CaptureLeadsToggle({
+  workspaceId,
+  connection,
+  canManage,
+}: {
+  workspaceId: string
+  connection: WhatsAppConnectionDTO
+  canManage: boolean
+}) {
+  const update = useUpdateWhatsAppConnection(workspaceId, connection.id)
+  const id = `capture-leads-${connection.id}`
+  return (
+    <div className='flex w-full items-center justify-between gap-3 border-t pt-3'>
+      <label htmlFor={id} className='text-xs'>
+        <span className='font-medium'>Captar contatos como leads</span>
+        <span className='block text-muted-foreground'>
+          Quem chamar por este número vira lead (origem WhatsApp).
+        </span>
+      </label>
+      <Switch
+        id={id}
+        checked={connection.captureLeads}
+        disabled={!canManage || update.isPending}
+        onCheckedChange={(captureLeads) =>
+          update.mutate(
+            { captureLeads },
+            {
+              onError: (error) =>
+                notify.error(error, 'Não foi possível salvar'),
+            },
+          )
+        }
+      />
+    </div>
+  )
+}
+
 function MetaSignupButton({ workspaceId }: { workspaceId: string }) {
   const [pending, setPending] = useState(false)
   const connect = useConnectWhatsAppViaMeta(workspaceId)
@@ -653,6 +692,11 @@ export function WhatsappSettingsConnections({
               )}
             </CardContent>
             <CardFooter className='flex flex-wrap gap-2'>
+              <CaptureLeadsToggle
+                workspaceId={workspaceId}
+                connection={connection}
+                canManage={canManage}
+              />
               {canManage && connection.provider === 'ZAPI' && (
                 <ZapiQrCodeDialog
                   workspaceId={workspaceId}

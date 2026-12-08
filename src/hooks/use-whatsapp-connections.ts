@@ -24,6 +24,7 @@ type CreateWhatsAppConnectionInput =
     }
 
 interface UpdateWhatsAppConnectionInput {
+  captureLeads?: boolean
   label?: string
   zapiToken?: string
   zapiClientToken?: string

@@ -49,6 +49,7 @@ const connections = [
     phoneNumber: '5511999999999',
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: null,
     metaPhoneNumberId: null,
     metaWabaId: null,

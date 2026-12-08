@@ -1642,6 +1642,7 @@ describe('<WhatsappConversationView /> · usability guards', () => {
     phoneNumber: '+55 11 99999-0000',
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: null,
     metaPhoneNumberId: 'pn_1',
     metaWabaId: 'waba_1',

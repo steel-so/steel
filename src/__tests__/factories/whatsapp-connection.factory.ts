@@ -24,6 +24,7 @@ export function createFakeWhatsAppConnection(
     encryptedMetaPin: null,
     monthlyFee: null,
     coexistence: false,
+    captureLeads: false,
     createdById: createId(),
     createdAt: now,
     updatedAt: now,

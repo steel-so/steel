@@ -1327,6 +1327,8 @@ model WhatsAppConnection {
   monthlyFee               Decimal?                 @map("monthly_fee") @db.Decimal(12, 2)
   /// WhatsApp number connected through Coexistence (number stays in the app).
   coexistence              Boolean                  @default(false)
+  /// Quem chama por esta linha vira lead no CRM (origem WhatsApp).
+  captureLeads             Boolean                  @default(false) @map("capture_leads")
   createdById              String                   @map("created_by_id")
   createdAt                DateTime                 @default(now()) @map("created_at")
   updatedAt                DateTime                 @updatedAt @map("updated_at")

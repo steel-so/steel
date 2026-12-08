@@ -56,6 +56,7 @@ function connection(provider: 'ZAPI' | 'META') {
     phoneNumber: '5511999990000',
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: null,
     metaPhoneNumberId: null,
     metaWabaId: null,

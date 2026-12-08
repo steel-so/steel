@@ -94,6 +94,7 @@ export type CrmLeadIntakeActor =
         | 'form'
         | 'apollo'
         | 'whatsapp_ad'
+        | 'whatsapp_capture'
         | 'whatsapp_flow'
         | 'meeting'
         | 'crm_workflow'

@@ -69,6 +69,7 @@ function connection(id: string, label: string): WhatsAppConnectionDTO {
     phoneNumber: `55119${id}`,
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: null,
     metaPhoneNumberId: null,
     metaWabaId: null,

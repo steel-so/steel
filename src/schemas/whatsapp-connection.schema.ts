@@ -35,6 +35,7 @@ export type CreateWhatsAppConnectionDTO = z.infer<
 
 export const UpdateWhatsAppConnectionSchema = z.object({
   label: LabelField.optional(),
+  captureLeads: z.boolean().optional(),
   zapiToken: z.string().min(1).max(255).optional(),
   zapiClientToken: z.string().max(255).optional(),
   metaAccessToken: z.string().min(1).max(4000).optional(),

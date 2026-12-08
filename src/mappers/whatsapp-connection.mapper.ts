@@ -31,6 +31,7 @@ export function toWhatsAppConnectionDTO(
     phoneNumber: connection.phoneNumber,
     status: connection.status,
     statusError: connection.statusError,
+    captureLeads: connection.captureLeads,
     zapiInstanceId: connection.zapiInstanceId,
     metaPhoneNumberId: connection.metaPhoneNumberId,
     metaWabaId: connection.metaWabaId,
