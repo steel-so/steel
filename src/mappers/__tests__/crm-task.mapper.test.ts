@@ -21,4 +21,12 @@ describe('toCrmTaskDTO()', () => {
     const dto = toCrmTaskDTO(task)
     expect(dto.dueDate).toBe('2026-08-01T00:00:00.000Z')
   })
+
+  it('should expose the kind and the lead link', () => {
+    const dto = toCrmTaskDTO(
+      createFakeCrmTask({ kind: 'FOLLOW_UP', leadId: 'l1' }),
+    )
+    expect(dto.kind).toBe('FOLLOW_UP')
+    expect(dto.leadId).toBe('l1')
+  })
 })

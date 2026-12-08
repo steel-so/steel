@@ -12,6 +12,8 @@ export function createFakeCrmSettings(
     id: createId(),
     workspaceId: createId(),
     ...CRM_SETTINGS_DEFAULTS,
+    closeDateWarningEnabled: true,
+    closeDateLateStageProbability: 50,
     updatedById: null,
     createdAt: now,
     updatedAt: now,

@@ -8,7 +8,9 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-opportunity.repository')
 vi.mock('@/src/repositories/crm-quota.repository')
+vi.mock('@/src/repositories/crm-close-forecast.repository')
 
+import { CrmCloseForecastRepository } from '@/src/repositories/crm-close-forecast.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { CrmQuotaRepository } from '@/src/repositories/crm-quota.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
@@ -18,6 +20,7 @@ import { CrmForecastService } from '../crm-forecast.service'
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
 const mockedOppRepo = vi.mocked(CrmOpportunityRepository)
 const mockedQuotaRepo = vi.mocked(CrmQuotaRepository)
+const mockedCloseRepo = vi.mocked(CrmCloseForecastRepository)
 
 function member(id: string, name: string) {
   return {
@@ -53,6 +56,7 @@ beforeEach(() => {
     ok([member('u_1', 'Ana'), member('u_2', 'Beto')] as never),
   )
   mockedQuotaRepo.listByWorkspace.mockResolvedValue(ok([]))
+  mockedCloseRepo.listOpenWithoutCloseDate.mockResolvedValue(ok([]))
 })
 
 describe('CrmForecastService.getForecast', () => {
@@ -170,7 +174,11 @@ describe('CrmForecastService.getForecast — gates and edge cases', () => {
     const result = expectOk(
       await CrmForecastService.getForecast('u1', 'ws1', 'MONTH'),
     )
-    expect(result).toEqual({ period: 'MONTH', rows: [] })
+    expect(result).toEqual({
+      period: 'MONTH',
+      rows: [],
+      noCloseDate: { count: 0, amount: 0, weightedAmount: 0, items: [] },
+    })
   })
 
   it('should deny a custom profile without VIEW on opportunities', async () => {
@@ -295,6 +303,57 @@ describe('CrmForecastService.getForecast — gates and edge cases', () => {
     ])
     expect(result.rows.find((r) => r.ownerId === null)?.ownerName).toBe(
       'Sem responsável',
+    )
+  })
+})
+
+describe('CrmForecastService.getForecast — deals without a close date', () => {
+  it('buckets open deals with no close date outside every period', async () => {
+    mockedOppRepo.listOpenAndWonWithStage.mockResolvedValue(ok([]))
+    mockedCloseRepo.listOpenWithoutCloseDate.mockResolvedValue(
+      ok([
+        {
+          id: 'o1',
+          name: 'Acme',
+          ownerId: 'u_1',
+          amount: 1000,
+          probability: 50,
+          stageName: 'Proposta',
+        },
+        {
+          id: 'o2',
+          name: 'Sem dono',
+          ownerId: null,
+          amount: null,
+          probability: 20,
+          stageName: 'Qualificação',
+        },
+      ]),
+    )
+
+    const forecast = expectOk(
+      await CrmForecastService.getForecast('u1', 'ws1', 'MONTH'),
+    )
+
+    expect(forecast.rows).toEqual([])
+    expect(forecast.noCloseDate.count).toBe(2)
+    expect(forecast.noCloseDate.amount).toBe(1000)
+    expect(forecast.noCloseDate.weightedAmount).toBe(500)
+    expect(forecast.noCloseDate.items[0]).toMatchObject({
+      id: 'o1',
+      ownerName: 'Ana',
+    })
+    expect(forecast.noCloseDate.items[1]?.ownerName).toBe('Sem responsável')
+  })
+
+  it('propagates a failure of the undated listing', async () => {
+    mockedOppRepo.listOpenAndWonWithStage.mockResolvedValue(ok([]))
+    mockedCloseRepo.listOpenWithoutCloseDate.mockResolvedValue(
+      err(databaseError()),
+    )
+    expectErr(
+      await CrmForecastService.getForecast('u1', 'ws1', 'MONTH'),
+      'DATABASE_ERROR',
     )
   })
 })

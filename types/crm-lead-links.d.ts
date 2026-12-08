@@ -7,6 +7,12 @@ export interface CrmLeadLinkOpportunityDTO extends CrmLeadLinkRefDTO {
   amount: number | null
   stageName: string
   pipelineName: string
+  /** Expected close date (ISO), when set. */
+  closeDate: string | null
+  /** Effective probability: the deal override, else the stage default. */
+  probability: number
+  /** amount x probability / 100. */
+  weightedAmount: number
 }
 
 export interface CrmLeadLinkProposalDTO extends CrmLeadLinkRefDTO {

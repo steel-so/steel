@@ -1,4 +1,4 @@
-import type { CrmTask, CrmTaskStatus } from '@prisma/client'
+import type { CrmTask, CrmTaskKind, CrmTaskStatus } from '@prisma/client'
 import { notFound } from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -11,8 +11,12 @@ export const CrmTaskRepository = {
       companyId?: string
       personId?: string
       opportunityId?: string
+      leadId?: string
       status?: CrmTaskStatus
+      kind?: CrmTaskKind
+      overdue?: boolean
     },
+    now: Date = new Date(),
   ): Promise<Result<CrmTask[]>> {
     try {
       const tasks = await prisma.crmTask.findMany({
@@ -24,9 +28,15 @@ export const CrmTaskRepository = {
           ...(filters?.opportunityId
             ? { opportunityId: filters.opportunityId }
             : {}),
-          ...(filters?.status ? { status: filters.status } : {}),
+          ...(filters?.leadId ? { leadId: filters.leadId } : {}),
+          ...(filters?.kind ? { kind: filters.kind } : {}),
+          ...(filters?.overdue
+            ? { dueDate: { lt: now }, status: { not: 'DONE' as const } }
+            : filters?.status
+              ? { status: filters.status }
+              : {}),
         },
-        orderBy: { position: 'asc' },
+        orderBy: filters?.overdue ? { dueDate: 'asc' } : { position: 'asc' },
       })
       return ok(tasks)
     } catch (error) {
@@ -57,6 +67,8 @@ export const CrmTaskRepository = {
     companyId?: string
     personId?: string
     opportunityId?: string
+    leadId?: string
+    kind?: CrmTaskKind
   }): Promise<Result<CrmTask>> {
     try {
       const position = await prisma.crmTask.count({
@@ -80,6 +92,8 @@ export const CrmTaskRepository = {
       companyId?: string | null
       personId?: string | null
       opportunityId?: string | null
+      leadId?: string | null
+      kind?: CrmTaskKind
       updatedById?: string
     },
   ): Promise<Result<CrmTask>> {

@@ -6,8 +6,15 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import {
+  updateCrmCloseDatePolicy,
+  useCrmCloseDatePolicy,
+} from '@/src/hooks/use-crm-close-forecast'
 import { setCrmQuota, useCrmForecast } from '@/src/hooks/use-crm-forecast'
-import type { ForecastRow } from '@/src/schemas/crm-forecast.schema'
+import type {
+  ForecastNoCloseDate,
+  ForecastRow,
+} from '@/src/schemas/crm-forecast.schema'
 
 const moneyFmt = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -84,7 +91,91 @@ export function CrmForecastBoard({ workspaceId }: { workspaceId: string }) {
           </table>
         </div>
       )}
+
+      <NoCloseDateBucket workspaceId={workspaceId} bucket={data?.noCloseDate} />
     </div>
+  )
+}
+
+/**
+ * Data-quality bucket: open deals with no close date never land in a period,
+ * so they are listed here instead of silently missing from the forecast.
+ */
+function NoCloseDateBucket({
+  workspaceId,
+  bucket,
+}: {
+  workspaceId: string
+  bucket: ForecastNoCloseDate | undefined
+}) {
+  const { policy, refetch } = useCrmCloseDatePolicy(workspaceId)
+
+  async function toggleWarning() {
+    if (!policy) return
+    const result = await updateCrmCloseDatePolicy(workspaceId, {
+      warningEnabled: !policy.warningEnabled,
+    })
+    if (!result.ok) {
+      notify.error(result.message ?? 'Não foi possível salvar o aviso.')
+      return
+    }
+    await refetch()
+  }
+
+  return (
+    <section className='mt-6 flex flex-col gap-2' data-testid='no-close-date'>
+      <div className='flex items-center justify-between gap-3'>
+        <h3 className='font-medium text-sm'>
+          Sem data de fechamento
+          {bucket && bucket.count > 0 ? (
+            <span className='ml-2 rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-700 text-xs'>
+              {bucket.count}
+            </span>
+          ) : null}
+        </h3>
+        {policy ? (
+          <label className='flex items-center gap-2 text-muted-foreground text-xs'>
+            <input
+              type='checkbox'
+              checked={policy.warningEnabled}
+              onChange={() => void toggleWarning()}
+            />
+            Avisar em etapa avançada (≥ {policy.lateStageProbability}%)
+          </label>
+        ) : null}
+      </div>
+      {!bucket || bucket.count === 0 ? (
+        <p className='text-muted-foreground text-sm'>
+          Todas as oportunidades abertas têm data de fechamento.
+        </p>
+      ) : (
+        <>
+          <p className='text-muted-foreground text-xs'>
+            {moneyFmt.format(bucket.amount)} em aberto (
+            {moneyFmt.format(bucket.weightedAmount)} ponderado) fora da
+            previsão. Defina a data para cada negócio entrar no período certo.
+          </p>
+          <ul className='divide-y rounded-lg border text-sm'>
+            {bucket.items.map((deal) => (
+              <li
+                key={deal.id}
+                className='flex items-center justify-between gap-3 px-3 py-2'
+              >
+                <span className='min-w-0 flex-1 truncate font-medium'>
+                  {deal.name}
+                </span>
+                <span className='text-muted-foreground text-xs'>
+                  {deal.ownerName} · {deal.stageName}
+                </span>
+                <span className='tabular-nums'>
+                  {moneyFmt.format(deal.amount ?? 0)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   )
 }
 

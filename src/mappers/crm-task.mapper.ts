@@ -12,6 +12,8 @@ export function toCrmTaskDTO(task: CrmTask): CrmTaskDTO {
     companyId: task.companyId,
     personId: task.personId,
     opportunityId: task.opportunityId,
+    leadId: task.leadId,
+    kind: task.kind,
     workspaceId: task.workspaceId,
     createdById: task.createdById,
     updatedById: task.updatedById,

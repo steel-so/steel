@@ -1,14 +1,20 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { Button } from '@/components/ui/button'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import {
   type LookupKind,
   useCrmWorkspaceLookups,
 } from '@/src/hooks/use-crm-workspace-lookups'
-import type { CrmTaskDTO, CrmTaskStatusDTO } from '@/types/crm-task'
+import { isOverdueFollowUp } from '@/src/lib/crm-follow-up'
+import type {
+  CrmTaskDTO,
+  CrmTaskKindDTO,
+  CrmTaskStatusDTO,
+} from '@/types/crm-task'
 
 const LOOKUP_KINDS: LookupKind[] = [
   'companies',
@@ -31,6 +37,14 @@ const STATUS_LABEL: Record<CrmTaskStatusDTO, string> = {
   DONE: 'Concluído',
 }
 
+const TASK_KINDS: CrmTaskKindDTO[] = ['TASK', 'FOLLOW_UP', 'MEETING']
+
+const KIND_LABEL: Record<CrmTaskKindDTO, string> = {
+  TASK: 'Tarefa',
+  FOLLOW_UP: 'Follow-up',
+  MEETING: 'Reunião',
+}
+
 const COLUMNS: GridColumn[] = [
   {
     key: 'title',
@@ -47,6 +61,13 @@ const COLUMNS: GridColumn[] = [
     defaultValue: 'TODO',
     options: TASK_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
     optionStyles: STATUS_STYLES,
+  },
+  {
+    key: 'kind',
+    header: 'Tipo',
+    kind: 'select',
+    defaultValue: 'TASK',
+    options: TASK_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] })),
   },
   { key: 'dueDate', header: 'Prazo', kind: 'date' },
   {
@@ -112,38 +133,58 @@ export function CrmTasksTable({
   const { items, isLoading, error, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
+  const [onlyOverdue, setOnlyOverdue] = useState(false)
+  const visible = useMemo(() => {
+    if (!onlyOverdue) return items
+    const now = new Date()
+    return items.filter((task) => isOverdueFollowUp(task, now))
+  }, [items, onlyOverdue])
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
-      workspaceId={workspaceId}
-      slug={slug}
-      resource='tasks'
-      createTitle='tarefa'
-      lookups={lookups}
-      isLoading={isLoading}
-      error={error}
-      searchPlaceholder='Buscar tarefas…'
-      refetch={refetch}
-      kanban={{
-        groupByKey: 'status',
-        columns: TASK_STATUSES.map((s) => ({
-          value: s,
-          label: STATUS_LABEL[s],
-          className: STATUS_STYLES[s],
-        })),
-        renderCard: (record) => (
-          <div className='flex flex-col gap-1'>
-            <span className='truncate font-medium'>{record.title}</span>
-            {record.dueDate ? (
-              <span className='truncate text-muted-foreground text-xs'>
-                {new Date(record.dueDate).toLocaleDateString('pt-BR')}
-              </span>
-            ) : null}
-          </div>
-        ),
-      }}
-    />
+    <div className='flex h-full min-h-0 flex-col'>
+      <div className='flex items-center gap-2 px-4 py-2'>
+        <Button
+          size='xs'
+          variant={onlyOverdue ? 'default' : 'outline'}
+          aria-pressed={onlyOverdue}
+          onClick={() => setOnlyOverdue((cur) => !cur)}
+        >
+          Follow-ups atrasados
+        </Button>
+      </div>
+      <div className='min-h-0 flex-1'>
+        <DataTable
+          columns={columns}
+          data={visible}
+          workspaceId={workspaceId}
+          slug={slug}
+          resource='tasks'
+          createTitle='tarefa'
+          lookups={lookups}
+          isLoading={isLoading}
+          error={error}
+          searchPlaceholder='Buscar tarefas…'
+          refetch={refetch}
+          kanban={{
+            groupByKey: 'status',
+            columns: TASK_STATUSES.map((s) => ({
+              value: s,
+              label: STATUS_LABEL[s],
+              className: STATUS_STYLES[s],
+            })),
+            renderCard: (record) => (
+              <div className='flex flex-col gap-1'>
+                <span className='truncate font-medium'>{record.title}</span>
+                {record.dueDate ? (
+                  <span className='truncate text-muted-foreground text-xs'>
+                    {new Date(record.dueDate).toLocaleDateString('pt-BR')}
+                  </span>
+                ) : null}
+              </div>
+            ),
+          }}
+        />
+      </div>
+    </div>
   )
 }

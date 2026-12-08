@@ -1,11 +1,14 @@
 import type { CrmQuotaPeriod } from '@prisma/client'
+import { weightedAmount } from '@/src/lib/crm-close-forecast'
 import { periodKeyOf } from '@/src/lib/crm-forecast-period'
 import { ok, type Result } from '@/src/lib/result'
+import { CrmCloseForecastRepository } from '@/src/repositories/crm-close-forecast.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { CrmQuotaRepository } from '@/src/repositories/crm-quota.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import type {
   ForecastDTO,
+  ForecastNoCloseDate,
   ForecastRow,
 } from '@/src/schemas/crm-forecast.schema'
 import { assertModuleMember } from './authz'
@@ -34,14 +37,16 @@ export const CrmForecastService = {
     })
     if (!membership.ok) return membership
 
-    const [members, opps, quotas] = await Promise.all([
+    const [members, opps, quotas, undated] = await Promise.all([
       MembershipRepository.listWithUserByWorkspace(workspaceId),
       CrmOpportunityRepository.listOpenAndWonWithStage(workspaceId),
       CrmQuotaRepository.listByWorkspace(workspaceId, { period }),
+      CrmCloseForecastRepository.listOpenWithoutCloseDate(workspaceId),
     ])
     if (!members.ok) return members
     if (!opps.ok) return opps
     if (!quotas.ok) return quotas
+    if (!undated.ok) return undated
 
     const ownerName = new Map<string, string>()
     for (const m of members.value) {
@@ -111,6 +116,33 @@ export const CrmForecastService = {
       return a.ownerName.localeCompare(b.ownerName)
     })
 
-    return ok({ period, rows: sorted })
+    const noCloseDate: ForecastNoCloseDate = {
+      count: undated.value.length,
+      amount: 0,
+      weightedAmount: 0,
+      items: undated.value.map((deal) => ({
+        id: deal.id,
+        name: deal.name,
+        ownerId: deal.ownerId,
+        ownerName: deal.ownerId
+          ? (ownerName.get(deal.ownerId) ?? 'Desconhecido')
+          : 'Sem responsável',
+        amount: deal.amount,
+        probability: deal.probability,
+        stageName: deal.stageName,
+      })),
+    }
+    for (const deal of undated.value) {
+      noCloseDate.amount += deal.amount ?? 0
+      noCloseDate.weightedAmount += weightedAmount(
+        deal.amount,
+        deal.probability,
+      )
+    }
+    noCloseDate.amount = Math.round(noCloseDate.amount * 100) / 100
+    noCloseDate.weightedAmount =
+      Math.round(noCloseDate.weightedAmount * 100) / 100
+
+    return ok({ period, rows: sorted, noCloseDate })
   },
 }

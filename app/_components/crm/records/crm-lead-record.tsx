@@ -9,6 +9,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
+import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import {
   STAGE_LABELS,
   STAGE_STYLES,
@@ -225,13 +226,20 @@ export function CrmLeadRecord({
                   <CrmRecordRow
                     key={item.id}
                     title={item.name}
-                    description={`${item.pipelineName} · ${item.stageName}`}
-                    trailing={formatBrl(item.amount)}
+                    description={`${item.pipelineName} · ${item.stageName} · fecha em ${item.closeDate ? formatRecordDate(item.closeDate) : 'sem data'}`}
+                    trailing={`${formatBrl(item.amount)} · pond. ${formatBrl(item.weightedAmount)}`}
                     href={`${base}/opportunities`}
                   />
                 ))}
               </div>
             ),
+        },
+        {
+          id: 'follow-ups',
+          label: 'Follow-ups',
+          content: (
+            <CrmFollowUpsSection workspaceId={workspaceId} leadId={leadId} />
+          ),
         },
         {
           id: 'proposals',

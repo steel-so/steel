@@ -1,5 +1,6 @@
 import { auditMutation } from '@/lib/axiom/audit'
-import { ok, type Result } from '@/src/lib/result'
+import { validationError } from '@/src/errors'
+import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmTaskDTO } from '@/src/mappers/crm-task.mapper'
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'
@@ -13,6 +14,34 @@ import { assertModuleMember } from './authz'
 import { recordCrmActivity } from './crm-activity-recorder'
 import { notifyCrmTaskAssigned } from './crm-notifications'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
+
+type FollowUpShape = {
+  kind?: string | null
+  dueDate?: Date | null
+  leadId?: string | null
+  opportunityId?: string | null
+  personId?: string | null
+  companyId?: string | null
+}
+
+/** A follow-up is a dated reminder about someone: it needs both. */
+function validateFollowUp(task: FollowUpShape) {
+  if (task.kind !== 'FOLLOW_UP') return null
+  if (!task.dueDate) {
+    return validationError('Um follow-up precisa de data e hora')
+  }
+  if (
+    !task.leadId &&
+    !task.opportunityId &&
+    !task.personId &&
+    !task.companyId
+  ) {
+    return validationError(
+      'Vincule o follow-up a um lead, oportunidade, pessoa ou empresa',
+    )
+  }
+  return null
+}
 
 export const CrmTaskService = {
   async list(
@@ -43,6 +72,9 @@ export const CrmTaskService = {
     })
     if (!membership.ok) return membership
 
+    const invalid = validateFollowUp(dto)
+    if (invalid) return err(invalid)
+
     const result = await CrmTaskRepository.create({
       workspaceId,
       createdById: actorId,
@@ -50,10 +82,14 @@ export const CrmTaskService = {
       status: dto.status,
       body: dto.body,
       dueDate: dto.dueDate,
-      assigneeId: dto.assigneeId,
+      // A follow-up with no assignee would never reach the reminder tick.
+      assigneeId:
+        dto.assigneeId ?? (dto.kind === 'FOLLOW_UP' ? actorId : undefined),
       companyId: dto.companyId,
       personId: dto.personId,
       opportunityId: dto.opportunityId,
+      leadId: dto.leadId,
+      kind: dto.kind,
     })
 
     if (!result.ok) {
@@ -117,6 +153,21 @@ export const CrmTaskService = {
     const existing = await CrmTaskRepository.findById(taskId, workspaceId)
     if (!existing.ok) return existing
 
+    const invalid = validateFollowUp({
+      kind: dto.kind ?? existing.value.kind,
+      dueDate: dto.dueDate === undefined ? existing.value.dueDate : dto.dueDate,
+      leadId: dto.leadId === undefined ? existing.value.leadId : dto.leadId,
+      opportunityId:
+        dto.opportunityId === undefined
+          ? existing.value.opportunityId
+          : dto.opportunityId,
+      personId:
+        dto.personId === undefined ? existing.value.personId : dto.personId,
+      companyId:
+        dto.companyId === undefined ? existing.value.companyId : dto.companyId,
+    })
+    if (invalid) return err(invalid)
+
     const result = await CrmTaskRepository.update(taskId, {
       title: dto.title,
       status: dto.status,
@@ -126,6 +177,8 @@ export const CrmTaskService = {
       companyId: dto.companyId,
       personId: dto.personId,
       opportunityId: dto.opportunityId,
+      leadId: dto.leadId,
+      kind: dto.kind,
       updatedById: actorId,
     })
     if (!result.ok) return result
