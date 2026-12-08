@@ -149,7 +149,7 @@ describe('CrmLeadService — authorization gates', () => {
         CrmLeadService.create('u1', 'ws1', {
           name: 'Jane',
           emails: ['a@b.com'],
-          source: 'ads',
+          source: 'Google Ads',
         }),
     ],
     ['update', () => CrmLeadService.update('u1', 'ws1', 'l1', { name: 'X' })],
@@ -595,7 +595,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
         name: 'Jane',
         emails: ['JANE@acme.com', 'jane@acme.com'],
         phones: ['(81) 9999-0000', '81 9999 0000'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
     )
     expect(result).toMatchObject({ created: false, lead: { id: 'l0' } })
@@ -627,7 +627,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake(
         'ws1',
         { kind: 'user', userId: 'u1' },
-        { name: 'Jane', emails: ['jane@acme.com'], source: 'ads' },
+        { name: 'Jane', emails: ['jane@acme.com'], source: 'Google Ads' },
       ),
     )
     expect(result.created).toBe(false)
@@ -645,7 +645,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
       'DATABASE_ERROR',
     )
@@ -660,7 +660,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
       'DATABASE_ERROR',
     )
@@ -674,7 +674,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
       'DATABASE_ERROR',
     )
@@ -689,7 +689,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
       'DATABASE_ERROR',
     )
@@ -705,7 +705,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
       }),
       'DATABASE_ERROR',
     )
@@ -731,7 +731,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.intake('ws1', integration, {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'api',
+        source: 'Cadastro manual',
         company: 'Acme',
         jobTitle: 'CTO',
         city: 'Recife',
@@ -760,7 +760,7 @@ describe('CrmLeadService.intake() — channels and failures', () => {
       await CrmLeadService.create('u1', 'ws1', {
         name: 'Jane',
         emails: ['a@b.com'],
-        source: 'ads',
+        source: 'Google Ads',
       }),
       'DATABASE_ERROR',
     )
@@ -835,7 +835,7 @@ describe('CrmLeadService.update()', () => {
     ['emails', { emails: ['x@y.com'] }],
     ['phones', { phones: ['1234'] }],
     ['jobTitle', { jobTitle: 'CEO' }],
-    ['source', { source: 'ads' }],
+    ['source', { source: 'Google Ads' }],
     ['city', { city: 'Olinda' }],
   ])('should rescore when %s changes', async (_, dto) => {
     mockRole()
@@ -1696,7 +1696,7 @@ describe('CrmLeadService notifications', () => {
     workspaceId: 'ws1',
     field: 'source' as const,
     operator: 'equals' as const,
-    value: 'form',
+    value: 'Formulário do site',
     ownerId: 'seller1',
     active: true,
     position: 0,
@@ -1720,7 +1720,11 @@ describe('CrmLeadService notifications', () => {
       await CrmLeadService.intake(
         'ws1',
         { kind: 'system', createdById: 'owner1', via: 'form', refId: 'f1' },
-        { name: 'Jane', phones: ['81 99999-0000'], source: 'form' },
+        {
+          name: 'Jane',
+          phones: ['81 99999-0000'],
+          source: 'Formulário do site',
+        },
       ),
     )
 
@@ -1746,7 +1750,7 @@ describe('CrmLeadService notifications', () => {
       await CrmLeadService.create('u1', 'ws1', {
         name: 'Jane',
         phones: ['81 99999-0000'],
-        source: 'form',
+        source: 'Formulário do site',
       }),
     )
 
@@ -1765,7 +1769,11 @@ describe('CrmLeadService notifications', () => {
       await CrmLeadService.intake(
         'ws1',
         { kind: 'system', createdById: 'owner1', via: 'form', refId: 'f1' },
-        { name: 'Jane', phones: ['81 99999-0000'], source: 'site' },
+        {
+          name: 'Jane',
+          phones: ['81 99999-0000'],
+          source: 'Formulário do site',
+        },
       ),
     )
 

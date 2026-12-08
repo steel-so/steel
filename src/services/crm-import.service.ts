@@ -17,7 +17,7 @@ import { CrmCompanyService } from './crm-company.service'
 import { CrmLeadService } from './crm-lead.service'
 import { CrmPersonService } from './crm-person.service'
 
-const DEFAULT_LEAD_SOURCE = 'Importação CSV'
+const DEFAULT_LEAD_SOURCE = 'Importação de arquivo'
 
 const RESOURCE = {
   leads: 'leads',

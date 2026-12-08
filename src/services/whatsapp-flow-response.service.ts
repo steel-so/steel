@@ -7,6 +7,7 @@ import type {
 } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
+import { leadOriginOr } from '@/src/lib/crm-lead-origin'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   flowIdFromToken,
@@ -119,8 +120,7 @@ async function applyCrmMapping(
         phones: phone ? [phone] : [],
         company: attrs.company,
         jobTitle: attrs.jobTitle,
-        source:
-          attrs.source ?? `Formulário WhatsApp: ${flow.name}`.slice(0, 100),
+        source: leadOriginOr(attrs.source, 'WhatsApp'),
         channel: 'WhatsApp',
       },
     )

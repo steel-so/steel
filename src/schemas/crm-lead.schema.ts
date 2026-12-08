@@ -1,5 +1,11 @@
 import z from 'zod'
+import { LEAD_ORIGINS, normalizeLeadOrigin } from '@/src/lib/crm-lead-origin'
 import { PhoneField } from '@/src/schemas/phone.schema'
+
+export const CrmLeadOriginSchema = z.preprocess(
+  normalizeLeadOrigin,
+  z.enum(LEAD_ORIGINS, { error: 'Selecione uma origem válida' }),
+)
 
 export const CrmLeadStageEnum = z.enum([
   'RECEIVED',
@@ -19,7 +25,7 @@ export const CreateCrmLeadSchema = z
     jobTitle: z.string().max(150).optional(),
     city: z.string().max(100).optional(),
     linkedin: z.string().max(300).optional(),
-    source: z.string().min(1, 'Origem é obrigatória').max(100),
+    source: CrmLeadOriginSchema,
     channel: z.string().max(100).optional(),
     companyId: z.string().min(1).optional(),
     newCompany: z
@@ -54,7 +60,7 @@ export const UpdateCrmLeadSchema = z.object({
   jobTitle: z.string().max(150).optional(),
   city: z.string().max(100).optional(),
   linkedin: z.string().max(300).optional(),
-  source: z.string().max(100).optional(),
+  source: CrmLeadOriginSchema.optional(),
   channel: z.string().max(100).optional(),
   // Nullable: a coluna é limpável na grade (envia null para desvincular).
   ownerId: z.string().nullable().optional(),

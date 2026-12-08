@@ -218,7 +218,7 @@ describe('ApiV1Service.importLeads', () => {
     ].join('\n')
 
     const result = expectOk(
-      await ApiV1Service.importLeads('u1', 'ws1', csv, 'Feira'),
+      await ApiV1Service.importLeads('u1', 'ws1', csv, 'Indicação'),
     )
 
     expect(result).toEqual({
@@ -259,7 +259,7 @@ describe('ApiV1Service.importLeads', () => {
       name: 'Bia',
       emails: ['bia@x.com'],
       phones: [],
-      source: 'Feira',
+      source: 'Indicação',
       company: undefined,
     })
     expect(logger.info).toHaveBeenCalledWith(
@@ -268,10 +268,12 @@ describe('ApiV1Service.importLeads', () => {
     )
   })
 
-  it('uses "API" as the source when neither the row nor the call has one', async () => {
+  it('uses the file import as the source when neither the row nor the call has one', async () => {
     intake.mockResolvedValue(ok({ lead, created: true }))
     await ApiV1Service.importLeads('u1', 'ws1', 'name,phone\nAna,11999990000')
-    expect(intake.mock.calls[0][2]).toMatchObject({ source: 'API' })
+    expect(intake.mock.calls[0][2]).toMatchObject({
+      source: 'Importação de arquivo',
+    })
   })
 
   it('reports a refused row without Zod issues by its message', async () => {

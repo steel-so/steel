@@ -2,6 +2,7 @@ import type { SdTicketType } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { validationError, whatsappConnectionNotFound } from '@/src/errors'
+import { leadOriginOr } from '@/src/lib/crm-lead-origin'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   normalizeSdWhatsappNumber,
@@ -425,7 +426,10 @@ export const CrossEngineActions = {
         phones: phone ? [phone] : [],
         emails: email ? [email] : [],
         company: input.company?.trim() || undefined,
-        source: input.origin.slice(0, 100),
+        source: leadOriginOr(
+          input.origin,
+          input.source === 'chatbot' ? 'WhatsApp' : 'Cadastro manual',
+        ),
         channel: input.source === 'chatbot' ? 'WhatsApp' : undefined,
       },
     )

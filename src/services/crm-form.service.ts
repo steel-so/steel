@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { validationError } from '@/src/errors'
+import { leadOriginOr } from '@/src/lib/crm-lead-origin'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   toCrmFormDTO,
@@ -14,7 +15,6 @@ import {
   CrmFormRepository,
   CrmFormSubmissionRepository,
 } from '@/src/repositories/crm-form.repository'
-
 import { CrmNewsletterRepository } from '@/src/repositories/crm-newsletter.repository'
 import { CrmPersonRepository } from '@/src/repositories/crm-person.repository'
 import type {
@@ -461,7 +461,7 @@ export const CrmFormService = {
           phones: attrs.phone ? [String(attrs.phone)] : [],
           company: attrs.company ? String(attrs.company) : undefined,
           jobTitle: attrs.jobTitle ? String(attrs.jobTitle) : undefined,
-          source: attrs.source ? String(attrs.source) : 'form',
+          source: leadOriginOr(attrs.source, 'Formulário do site'),
           channel: 'Formulário',
         },
       )

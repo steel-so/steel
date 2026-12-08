@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
 import { unauthorized } from '@/src/errors'
+import { leadOriginOr } from '@/src/lib/crm-lead-origin'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { IngestCrmLeadSchema } from '@/src/schemas/crm-integration-key.schema'
 import { CrmIntegrationKeyService } from '@/src/services/crm-integration-key.service'
@@ -50,7 +51,7 @@ export const POST = withAxiom(async (request: NextRequest) => {
     },
     {
       ...parsed.data,
-      source: parsed.data.source ?? 'integration',
+      source: leadOriginOr(parsed.data.source, 'Cadastro manual'),
       channel: parsed.data.channel ?? 'API',
     },
   )

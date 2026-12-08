@@ -142,7 +142,7 @@ describe('CrmLeadService', () => {
           name: 'Jane',
           emails: ['Jane@Acme.com'],
           phones: [],
-          source: 'ads',
+          source: 'Google Ads',
         }),
         'CRM_LEAD_DUPLICATE',
       )
@@ -159,7 +159,7 @@ describe('CrmLeadService', () => {
         await CrmLeadService.create('u1', 'ws1', {
           name: 'Jane',
           emails: ['a@b.com'],
-          source: 'ads',
+          source: 'Google Ads',
         }),
         'FORBIDDEN',
       )
@@ -177,7 +177,7 @@ describe('CrmLeadService', () => {
         await CrmLeadService.create('u1', 'ws1', {
           name: 'Jane',
           emails: ['a@b.com'],
-          source: 'ads',
+          source: 'Google Ads',
         }),
       )
       expect(mockedDispatch).toHaveBeenCalledWith(
@@ -208,7 +208,7 @@ describe('CrmLeadService', () => {
         await CrmLeadService.intake('ws1', system, {
           name: 'Jane',
           phones: ['81 99999-0000'],
-          source: 'form',
+          source: 'Formulário do site',
         }),
         'MODULE_DISABLED',
       )
@@ -226,7 +226,7 @@ describe('CrmLeadService', () => {
             workspaceId: 'ws1',
             field: 'source',
             operator: 'equals',
-            value: 'form',
+            value: 'Formulário do site',
             ownerId: 'seller1',
             active: true,
             position: 0,
@@ -243,7 +243,7 @@ describe('CrmLeadService', () => {
         await CrmLeadService.intake('ws1', system, {
           name: 'Jane',
           phones: ['81 99999-0000'],
-          source: 'form',
+          source: 'Formulário do site',
         }),
       )
       expect(result.created).toBe(true)
@@ -289,7 +289,7 @@ describe('CrmLeadService', () => {
         await CrmLeadService.intake('ws1', system, {
           name: 'Jane',
           emails: ['jane@acme.com'],
-          source: 'form',
+          source: 'Formulário do site',
         }),
       )
       expect(result).toMatchObject({ created: false, lead: { id: 'l0' } })
@@ -301,7 +301,7 @@ describe('CrmLeadService', () => {
       expectErr(
         await CrmLeadService.intake('ws1', system, {
           name: 'Jane',
-          source: 'form',
+          source: 'Formulário do site',
         }),
         'VALIDATION_ERROR',
       )

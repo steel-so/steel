@@ -106,6 +106,7 @@ import {
   normalizeCnpj,
 } from '@/src/lib/crm-cnpj'
 import { lookupCnpj } from '@/src/lib/crm-cnpj-lookup'
+import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { toDisplayPhone } from '@/src/lib/phone-br'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
 import type {
@@ -2090,19 +2091,6 @@ function CloseLostAction({
   )
 }
 
-const LEAD_SOURCE_SUGGESTIONS = [
-  'Site',
-  'Indicação',
-  'WhatsApp',
-  'Instagram',
-  'Facebook',
-  'Google Ads',
-  'Evento',
-  'Ligação',
-  'E-mail',
-  'Apollo',
-]
-
 function LeadCompanyField({
   workspaceId,
   mode,
@@ -2379,29 +2367,34 @@ export function CreateLeadDialog({
           />
           <div className='grid gap-1.5'>
             <Label className='text-muted-foreground text-xs'>Origem *</Label>
-            <Input
-              list='crm-lead-source-options'
+            <Select
               value={source}
-              placeholder='De onde veio este lead?'
-              aria-invalid={errors.source ? true : undefined}
-              onChange={(e) => {
-                setSource(e.target.value)
+              onValueChange={(v) => {
+                setSource(v ?? '')
                 setErrors((prev) => ({ ...prev, source: undefined }))
               }}
-            />
+            >
+              <SelectTrigger
+                className='w-full'
+                aria-invalid={errors.source ? true : undefined}
+              >
+                <SelectValue placeholder='De onde veio este lead?' />
+              </SelectTrigger>
+              <SelectContent>
+                {LEAD_ORIGINS.map((origin) => (
+                  <SelectItem key={origin} value={origin}>
+                    {origin}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {errors.source ? (
               <p role='alert' className='text-destructive text-xs'>
                 {errors.source}
               </p>
             ) : null}
-            <datalist id='crm-lead-source-options'>
-              {LEAD_SOURCE_SUGGESTIONS.map((option) => (
-                <option key={option} value={option} />
-              ))}
-            </datalist>
             <p className='text-muted-foreground text-[11px]'>
-              Escolha uma sugestão ou escreva a sua. Serve para saber quais
-              canais trazem mais clientes.
+              Serve para saber quais canais trazem mais clientes.
             </p>
           </div>
         </div>
