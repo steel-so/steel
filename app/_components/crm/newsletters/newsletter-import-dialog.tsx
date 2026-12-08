@@ -100,6 +100,7 @@ export function NewsletterImportDialog({
       {
         rows: step.parsed.rows,
         consentConfirmed: true,
+        sendConfirmation: false,
       },
       {
         onSuccess: (result) => setStep({ kind: 'done', result }),

@@ -5,10 +5,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useCrmMembers } from '@/src/hooks/use-crm-members'
-import type {
-  CrmCampaignCustomerFiltersDTO,
-  CrmCampaignOptionsDTO,
-} from '@/types/crm-campaign'
+import type { CrmCampaignOptionsDTO } from '@/types/crm-campaign'
+import type { CrmCampaignCustomerFiltersDTO } from '@/types/crm-customer-campaign'
 import type { CampaignDraft, DraftChange } from './campaign-draft'
 
 const EMPTY_FILTERS: CrmCampaignCustomerFiltersDTO = {
