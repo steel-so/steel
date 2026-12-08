@@ -1650,8 +1650,14 @@ export function CreateLeadDialog({
         <DialogTitle>Novo lead</DialogTitle>
         <div className='flex flex-col gap-4'>
           <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>Nome *</Label>
+            <Label
+              htmlFor='new-lead-name'
+              className='text-muted-foreground text-xs'
+            >
+              Nome *
+            </Label>
             <Input
+              id='new-lead-name'
               autoFocus
               value={name}
               aria-invalid={errors.name ? true : undefined}
@@ -1671,8 +1677,14 @@ export function CreateLeadDialog({
           </p>
           <div className='grid grid-cols-2 gap-3'>
             <div className='grid gap-1.5'>
-              <Label className='text-muted-foreground text-xs'>E-mail</Label>
+              <Label
+                htmlFor='new-lead-email'
+                className='text-muted-foreground text-xs'
+              >
+                E-mail
+              </Label>
               <Input
+                id='new-lead-email'
                 type='email'
                 value={email}
                 aria-invalid={errors.contact ? true : undefined}
@@ -1715,7 +1727,12 @@ export function CreateLeadDialog({
             onNewCompanyNameChange={setNewCompanyName}
           />
           <div className='grid gap-1.5'>
-            <Label className='text-muted-foreground text-xs'>Origem *</Label>
+            <Label
+              htmlFor='new-lead-source'
+              className='text-muted-foreground text-xs'
+            >
+              Origem *
+            </Label>
             <Select
               value={source}
               onValueChange={(v) => {
@@ -1724,6 +1741,7 @@ export function CreateLeadDialog({
               }}
             >
               <SelectTrigger
+                id='new-lead-source'
                 className='w-full'
                 aria-invalid={errors.source ? true : undefined}
               >

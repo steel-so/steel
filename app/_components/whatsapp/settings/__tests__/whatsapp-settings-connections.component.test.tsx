@@ -314,4 +314,27 @@ describe('<WhatsappSettingsConnections />', () => {
       fetchSpy.mock.calls.some(([, init]) => init?.method === 'DELETE'),
     ).toBe(true)
   })
+  it('switches lead capture on for a connection', async () => {
+    const spy = mockFetch([
+      { match: BASE, data: [connection()] },
+      {
+        method: 'PATCH',
+        match: `${BASE}/conn_1`,
+        data: connection({ captureLeads: true }),
+      },
+    ])
+    renderWithQuery(<WhatsappSettingsConnections workspaceId='ws_1' />)
+
+    const toggle = await screen.findByRole('switch', {
+      name: /Captar contatos como leads/,
+    })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(toggle)
+
+    await waitFor(() =>
+      expect(fetchBody(spy, `${BASE}/conn_1`, 'PATCH')).toEqual({
+        captureLeads: true,
+      }),
+    )
+  })
 })
