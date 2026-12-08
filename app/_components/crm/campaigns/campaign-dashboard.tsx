@@ -52,6 +52,7 @@ import {
   formatCampaignDate,
   percent,
 } from './campaign-labels'
+import { CampaignLinkClicks } from './campaign-link-clicks'
 import { CopyLinkRow } from './campaign-steps'
 
 type FunnelStep = { label: string; value: number }
@@ -626,6 +627,13 @@ export function CrmCampaignDashboard({
         campaignId={campaign.id}
         whatsappEnabled={campaign.whatsappEnabled}
       />
+
+      {campaign.emailEnabled ? (
+        <CampaignLinkClicks
+          workspaceId={workspaceId}
+          campaignId={campaign.id}
+        />
+      ) : null}
 
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>

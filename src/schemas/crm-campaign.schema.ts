@@ -185,6 +185,16 @@ export type ListCrmCampaignRecipientsQuery = z.infer<
   typeof ListCrmCampaignRecipientsQuerySchema
 >
 
+export const ListCrmCampaignLinkClicksQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  url: z.string().trim().max(2000).optional(),
+})
+
+export type ListCrmCampaignLinkClicksQuery = z.infer<
+  typeof ListCrmCampaignLinkClicksQuerySchema
+>
+
 /**
  * Campaign parameters a public site page / form forwards with the visit
  * or the submission (read from its own URL).

@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  CursorPointer01Icon,
   Mail01Icon,
   Megaphone01Icon,
   NewsIcon,
@@ -13,6 +14,7 @@ import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useCrmCampaigns } from '@/src/hooks/use-crm-campaigns'
+import { useCrmEmailClickRate } from '@/src/hooks/use-crm-email-click-rate'
 import { useCrmNewsletters } from '@/src/hooks/use-crm-newsletters'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import type { CrmCampaignStatusDTO } from '@/types/crm-campaign'
@@ -41,6 +43,9 @@ const STATUS_TONE: Record<CrmCampaignStatusDTO, string> = {
 const percent = (part: number, whole: number) =>
   whole > 0 ? `${((part / whole) * 100).toFixed(1).replace('.', ',')}%` : '—'
 
+const formatRate = (value: number | null | undefined) =>
+  value == null ? '—' : `${value.toFixed(1).replace('.', ',')}%`
+
 /** Mini dashboard for Campanhas: delivery funnel, status mix and top sends. */
 export function CrmCampaignsOverview({
   workspaceId,
@@ -51,6 +56,7 @@ export function CrmCampaignsOverview({
 }) {
   const campaigns = useCrmCampaigns(workspaceId)
   const newsletters = useCrmNewsletters(workspaceId)
+  const clickRate = useCrmEmailClickRate(workspaceId).data
   const lists = useCrmResourceList<CrmMailingListDTO>(
     workspaceId,
     'mailing-lists',
@@ -104,7 +110,7 @@ export function CrmCampaignsOverview({
 
   return (
     <div className='mx-auto w-full max-w-6xl space-y-6 p-6'>
-      <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+      <div className='grid grid-cols-2 gap-3 lg:grid-cols-5'>
         <CrmMetricCard
           icon={Megaphone01Icon}
           label='Campanhas'
@@ -115,7 +121,13 @@ export function CrmCampaignsOverview({
           icon={Mail01Icon}
           label='Taxa de abertura'
           value={percent(totals.opened, totals.delivered)}
-          hint={`CTR ${percent(totals.clicked, totals.delivered)}`}
+          hint={`${totals.delivered} entregues`}
+        />
+        <CrmMetricCard
+          icon={CursorPointer01Icon}
+          label='Taxa de clique'
+          value={formatRate(clickRate?.total.ratePercent)}
+          hint={`Campanhas ${formatRate(clickRate?.campaigns.ratePercent)} · Newsletters ${formatRate(clickRate?.newsletters.ratePercent)}`}
         />
         <CrmMetricCard
           icon={NewsIcon}

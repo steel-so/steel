@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { createFakeNewsletterRecipient } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError } from '@/src/errors'
+import {
+  createNewsletterTrackedLinkToken,
+  newsletterTrackedLinkUrl,
+} from '@/src/lib/crm-newsletter/tracked-links'
 import { err, ok } from '@/src/lib/result'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 
 vi.mock('@/src/repositories/crm-newsletter-delivery.repository')
 vi.mock('@/src/services/crm-newsletter-bridge.service')
@@ -286,6 +292,82 @@ describe('CrmNewsletterTrackingService learn-more click', () => {
   it('should not fire for a message that is not a newsletter e-mail', async () => {
     repo.findByProviderMessageId.mockResolvedValueOnce(ok(null))
     await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+})
+
+describe('CrmNewsletterTrackingService.resolveLinkClick', () => {
+  const URL_A = 'https://site.com/post'
+  const origin = { ipAddress: '1.2.3.4', userAgent: 'UA' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    repo.findById.mockResolvedValue(ok(recipient))
+    repo.recordClick.mockResolvedValue(ok(undefined))
+    repo.markFirst.mockResolvedValue(ok(true))
+    repo.touchSubscriber.mockResolvedValue(ok(undefined))
+  })
+
+  it('audits the click, marks the funnel and fires the bridge', async () => {
+    const token = createNewsletterTrackedLinkToken('r1', URL_A)
+    const url = expectOk(
+      await Service.resolveLinkClick(token, URL_A, NOW, origin),
+    )
+    expect(url).toBe(URL_A)
+    expect(repo.recordClick).toHaveBeenCalledWith({
+      issueId: recipient.issueId,
+      recipientId: 'r1',
+      url: URL_A,
+      clickedAt: NOW,
+      ...origin,
+    })
+    expect(repo.markFirst).toHaveBeenCalledWith('r1', 'clickedAt', NOW)
+    expect(bridge.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'link_clicked', url: URL_A }),
+    )
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'newsletter_click',
+      refId: 'r1',
+      emails: [recipient.email],
+    })
+  })
+
+  it('rejects a tampered destination', async () => {
+    const token = createNewsletterTrackedLinkToken('r1', URL_A)
+    expectErr(
+      await Service.resolveLinkClick(token, 'https://evil.com', NOW, origin),
+    )
+    expect(repo.recordClick).not.toHaveBeenCalled()
+  })
+
+  it('rejects a signed non-web destination', async () => {
+    const bad = 'javascript:alert(1)'
+    const token = createNewsletterTrackedLinkToken('r1', bad)
+    expectErr(await Service.resolveLinkClick(token, bad, NOW, origin))
+    expect(repo.recordClick).not.toHaveBeenCalled()
+  })
+
+  it('only redirects (no audit row) on test-send links', async () => {
+    const token = createNewsletterTrackedLinkToken(testLinkId('u1'), URL_A)
+    expect(
+      expectOk(await Service.resolveLinkClick(token, URL_A, NOW, origin)),
+    ).toBe(URL_A)
+    expect(repo.findById).not.toHaveBeenCalled()
+    expect(repo.recordClick).not.toHaveBeenCalled()
+  })
+
+  it('skips the webhook click already audited by our redirect', async () => {
+    repo.findByProviderMessageId.mockResolvedValue(ok(recipient))
+    const tracked = newsletterTrackedLinkUrl(BETTER_AUTH_URL, 'r1', URL_A)
+    await Service.onEmailEvent(
+      event('email.clicked', { click: { link: tracked } }),
+      NOW,
+    )
+    expect(repo.recordClick).not.toHaveBeenCalled()
+    expect(bridge.emit).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'link_clicked' }),
+    )
     expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })

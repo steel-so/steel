@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { consume, emailLimiter } from '@/src/lib/rate-limit'
-import { RenderCrmEmailTemplateSchema } from '@/src/schemas/crm-email-builder.schema'
+import { TestSendCrmEmailTemplateSchema } from '@/src/schemas/crm-email-builder.schema'
 import { CrmEmailBuilderService } from '@/src/services/crm-email-builder.service'
 import { readJsonBody } from '@/utils/http-request'
 import {
@@ -13,7 +13,7 @@ import {
 
 type Params = { params: Promise<{ id: string; templateId: string }> }
 
-/** "Enviar teste": sends the rendered template to the caller's e-mail. */
+/** "Enviar teste": sends the rendered template to a typed e-mail, a lead or the caller. */
 export const POST = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
@@ -26,7 +26,7 @@ export const POST = withAxiom(async (request: NextRequest, ctx: Params) => {
     readJsonBody(request, { allowEmpty: true }),
   ])
   if (!json.ok) return handleError(json.error)
-  const parsed = RenderCrmEmailTemplateSchema.safeParse(json.value ?? {})
+  const parsed = TestSendCrmEmailTemplateSchema.safeParse(json.value ?? {})
   if (!parsed.success) {
     return standardError(
       'VALIDATION_ERROR',

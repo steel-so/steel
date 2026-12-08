@@ -1,9 +1,14 @@
 import type { CrmNewsletterWelcomeStep } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
+import { BETTER_AUTH_URL } from '@/lib/env/server'
 import {
   isTransientSendError,
   newsletterFromHeader,
 } from '@/src/lib/crm-newsletter/email'
+import {
+  trackNewsletterEmail,
+  welcomeLinkId,
+} from '@/src/lib/crm-newsletter/tracked-links'
 import { type BatchEmail, sendEmailBatch } from '@/src/lib/mail/send-batch'
 import { newsletterUnsubscribeHeaders } from '@/src/lib/newsletter/urls'
 import { ok, type Result } from '@/src/lib/result'
@@ -129,12 +134,17 @@ async function sendStep(
         },
         listIds: facts.value.lists.get(row.email.toLowerCase()) ?? [],
       })
+      const tracked = trackNewsletterEmail(
+        email,
+        welcomeLinkId(row.id),
+        BETTER_AUTH_URL,
+      )
       return {
         from,
         to: row.email,
         subject: email.subject,
-        html: email.html,
-        text: email.text,
+        html: tracked.html,
+        text: tracked.text,
         headers: newsletterUnsubscribeHeaders(links),
         tags: automationTags('welcome', step.id),
         ...(newsletter.replyTo ? { replyTo: newsletter.replyTo } : {}),

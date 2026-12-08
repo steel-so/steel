@@ -5433,6 +5433,7 @@ model CrmCampaign {
   workspace   Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   recipients  CrmCampaignRecipient[]
   conversions CrmCampaignConversion[]
+  linkClicks  CrmCampaignLinkClick[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId, deletedAt])
@@ -5481,6 +5482,7 @@ model CrmCampaignRecipient {
 
   campaign    CrmCampaign             @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   conversions CrmCampaignConversion[]
+  linkClicks  CrmCampaignLinkClick[]
 
   @@index([campaignId, emailStatus])
   @@index([campaignId, whatsappStatus])
@@ -5488,6 +5490,28 @@ model CrmCampaignRecipient {
   @@index([workspaceId, personId])
   @@index([workspaceId, leadId])
   @@map("crm_campaign_recipients")
+}
+
+/// Audit trail of the e-mail links: one row per click of any link of the
+/// template (who = recipient, when = clickedAt), unlike `emailClickedAt`
+/// which keeps only the first click of the recipient.
+model CrmCampaignLinkClick {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  campaignId  String   @map("campaign_id")
+  recipientId String   @map("recipient_id")
+  url         String
+  clickedAt   DateTime @map("clicked_at")
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+
+  campaign  CrmCampaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  recipient CrmCampaignRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, clickedAt])
+  @@index([campaignId, url])
+  @@index([recipientId, clickedAt])
+  @@map("crm_campaign_link_clicks")
 }
 
 /// A visit or submission on the campaign destination, attributed through
@@ -11168,6 +11192,9 @@ model CrmNewsletterLinkClick {
   recipientId String   @map("recipient_id")
   url         String
   clickedAt   DateTime @map("clicked_at")
+  /// Audit of clicks on our own redirect (null on clicks the Resend webhook reported).
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
   createdAt   DateTime @default(now()) @map("created_at")
 
   issue     CrmNewsletterIssue          @relation(fields: [issueId], references: [id], onDelete: Cascade)
@@ -11610,6 +11637,9 @@ model CrmNewsletterWelcomeLinkClick {
   stepId     String   @map("step_id")
   url        String
   clickedAt  DateTime @map("clicked_at")
+  /// Audit of clicks on our own redirect (null on clicks the Resend webhook reported).
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
   createdAt  DateTime @default(now()) @map("created_at")
 
   delivery CrmNewsletterWelcomeDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)

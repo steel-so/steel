@@ -9,6 +9,7 @@ import {
   crmEmailCanvasInvalid,
   mailError,
   notFound,
+  validationError,
 } from '@/src/errors'
 import type { CanvasDocument } from '@/src/lib/canvas/types'
 import {
@@ -27,6 +28,7 @@ import {
   productIdsOf,
   validateEmailDocument,
 } from '@/src/lib/canvas-email/validate'
+import { trackCampaignEmail } from '@/src/lib/crm-campaign/tracked-links'
 import {
   type EmailBrand,
   resolveEmailBrand,
@@ -53,6 +55,7 @@ import {
 import { defaultFrom } from '@/src/lib/mail/client'
 import { sendEmail } from '@/src/lib/mail/send'
 import { err, ok, type Result } from '@/src/lib/result'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 import {
   toCrmEmailBrandDTO,
   toCrmEmailLinkTargetsDTO,
@@ -71,6 +74,7 @@ import {
   EmailBuilderDocumentSchema,
   type EmailCanvasDocument,
   type RenderCrmEmailTemplateDTO,
+  type TestSendCrmEmailTemplateDTO,
 } from '@/src/schemas/crm-email-builder.schema'
 import type {
   CrmEmailBrandDTO,
@@ -506,12 +510,15 @@ export const CrmEmailBuilderService = {
     })
   },
 
-  /** "Enviar teste": the rendered e-mail to the actor's own address. */
+  /**
+   * "Enviar teste": the rendered e-mail to a typed address, to a lead, or to
+   * the actor's own address.
+   */
   async testSend(
     actorId: string,
     workspaceId: string,
     templateId: string,
-    dto: RenderCrmEmailTemplateDTO,
+    dto: TestSendCrmEmailTemplateDTO,
   ): Promise<Result<CrmEmailTestSendDTO>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'email',
@@ -522,8 +529,26 @@ export const CrmEmailBuilderService = {
     const actor = await CrmEmailBuilderRepository.findUserIdentity(actorId)
     if (!actor.ok) return actor
 
-    const contact = await resolveContact(workspaceId, dto)
+    let contact: Result<EmailBuilderContact>
+    let leadEmail: string | undefined
+    if (dto.leadId && !dto.personId) {
+      const lead = await CrmEmailBuilderRepository.findLeadContact(
+        workspaceId,
+        dto.leadId,
+      )
+      if (!lead.ok) return lead
+      if (!lead.value) return err(notFound('CrmLead'))
+      leadEmail = lead.value.emails[0]
+      contact = ok(personToContact(lead.value))
+    } else {
+      contact = await resolveContact(workspaceId, dto)
+    }
     if (!contact.ok) return contact
+
+    if (dto.leadId && !dto.personId && !dto.to && !leadEmail) {
+      return err(validationError('O lead não tem e-mail cadastrado'))
+    }
+    const recipient = dto.to ?? leadEmail ?? actor.value.email
 
     const email = await renderCampaignEmail(templateId, contact.value, {
       workspaceId,
@@ -535,10 +560,13 @@ export const CrmEmailBuilderService = {
     try {
       await sendEmail({
         from: defaultFrom,
-        to: actor.value.email,
+        to: recipient,
         subject: `[Teste] ${email.value.subject}`,
-        html: email.value.html,
-        text: email.value.text,
+        ...trackCampaignEmail(
+          email.value,
+          testLinkId(actorId),
+          BETTER_AUTH_URL,
+        ),
       })
     } catch (error) {
       logger.error('crm_email_builder.test_send_failed', {
@@ -559,7 +587,7 @@ export const CrmEmailBuilderService = {
     // Version history (v2): what was tested is kept.
     await snapshotTemplateVersion(templateId, workspaceId, actorId, 'TEST_SEND')
 
-    return ok({ to: actor.value.email })
+    return ok({ to: recipient })
   },
 
   /** Published forms for the link picker. */

@@ -1,6 +1,10 @@
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { BETTER_AUTH_SECRET } from '@/lib/env/server'
+import {
+  createTrackedLinkToken,
+  verifyTrackedLinkToken,
+} from '@/src/lib/tracked-link-token'
 
 /**
  * Signed, stateless tokens of the campaign links (ADR 0025). Each one names
@@ -17,6 +21,7 @@ export type CampaignLinkChannel = 'EMAIL' | 'WHATSAPP'
 
 const LINK_DOMAIN = 'crm-campaign-link:v1'
 const UNSUBSCRIBE_DOMAIN = 'crm-campaign-unsubscribe:v1'
+const TRACKED_LINK_DOMAIN = 'crm-campaign-tracked-link:v1'
 const CHANNEL_CODE: Record<CampaignLinkChannel, string> = {
   EMAIL: 'e',
   WHATSAPP: 'w',
@@ -81,4 +86,28 @@ export function campaignClickUrl(baseUrl: string, token: string): string {
 
 export function campaignOpenPixelUrl(baseUrl: string, token: string): string {
   return `${baseUrl.replace(/\/$/, '')}/api/crm/campaigns/o/${token}`
+}
+
+/** Token of a template link (see `tracked-link-token`). */
+export function createCampaignTrackedLinkToken(
+  recipientId: string,
+  url: string,
+): string {
+  return createTrackedLinkToken(TRACKED_LINK_DOMAIN, recipientId, url)
+}
+
+/** Recipient id when the signature covers exactly this destination. */
+export function verifyCampaignTrackedLinkToken(
+  token: string,
+  url: string,
+): string | null {
+  return verifyTrackedLinkToken(TRACKED_LINK_DOMAIN, token, url)
+}
+
+export function campaignTrackedLinkUrl(
+  baseUrl: string,
+  recipientId: string,
+  url: string,
+): string {
+  return `${baseUrl.replace(/\/$/, '')}/api/crm/campaigns/l/${createCampaignTrackedLinkToken(recipientId, url)}?u=${encodeURIComponent(url)}`
 }

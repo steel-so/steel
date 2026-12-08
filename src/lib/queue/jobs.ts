@@ -91,6 +91,7 @@ export const DataRetentionJob = {
   CleanupWorkspaceAccessLogs: 'cleanup-workspace-access-logs',
   CleanupChatbotNodeStats: 'cleanup-chatbot-node-stats',
   CleanupCrmOutbound: 'cleanup-crm-outbound',
+  AnonymizeLinkClickOrigin: 'anonymize-link-click-origin',
 } as const
 
 export type DataRetentionJob =
@@ -107,6 +108,7 @@ export type DataRetentionJobPayload = {
   [DataRetentionJob.CleanupWorkspaceAccessLogs]: Record<string, never>
   [DataRetentionJob.CleanupChatbotNodeStats]: Record<string, never>
   [DataRetentionJob.CleanupCrmOutbound]: Record<string, never>
+  [DataRetentionJob.AnonymizeLinkClickOrigin]: Record<string, never>
 }
 
 export const AccountLifecycleJob = {

@@ -41,6 +41,28 @@ async function expireStaleInvitations(): Promise<CleanupResult> {
   return { deleted: count, cutoff: cutoff.toISOString() }
 }
 
+/**
+ * Audited e-mail link clicks keep who/link/when forever; the IP and the
+ * user-agent are erased after `linkClickOrigin`.
+ */
+async function anonymizeLinkClickOrigin(): Promise<CleanupResult> {
+  const cutoff = new Date(Date.now() - RetentionWindowMs.linkClickOrigin)
+  const where = {
+    clickedAt: { lt: cutoff },
+    OR: [{ ipAddress: { not: null } }, { userAgent: { not: null } }],
+  }
+  const data = { ipAddress: null, userAgent: null }
+  const [campaign, newsletter, welcome] = await Promise.all([
+    prisma.crmCampaignLinkClick.updateMany({ where, data }),
+    prisma.crmNewsletterLinkClick.updateMany({ where, data }),
+    prisma.crmNewsletterWelcomeLinkClick.updateMany({ where, data }),
+  ])
+  return {
+    deleted: campaign.count + newsletter.count + welcome.count,
+    cutoff: cutoff.toISOString(),
+  }
+}
+
 /** Outbound webhook delivery log: 30 days (ADR 0036). */
 async function cleanupWebhookDeliveries(): Promise<CleanupResult> {
   const cutoff = new Date(Date.now() - RetentionWindowMs.webhookDeliveries)
@@ -162,6 +184,16 @@ export async function processDataRetention(job: Job): Promise<CleanupResult> {
         component: 'Worker',
         jobId: job.id,
         deleted: result.deleted,
+        cutoff: result.cutoff,
+      })
+      return result
+    }
+    case DataRetentionJob.AnonymizeLinkClickOrigin: {
+      const result = await anonymizeLinkClickOrigin()
+      logger.info('queue.data_retention.link_click_origin_anonymized', {
+        component: 'Worker',
+        jobId: job.id,
+        anonymized: result.deleted,
         cutoff: result.cutoff,
       })
       return result

@@ -26,6 +26,7 @@ import {
   createCampaignLinkToken,
   createCampaignUnsubscribeToken,
 } from '@/src/lib/crm-campaign/tokens'
+import { trackCampaignEmail } from '@/src/lib/crm-campaign/tracked-links'
 import {
   type CampaignMessageContext,
   META_DAILY_CONVERSATION_LIMIT,
@@ -477,8 +478,7 @@ async function sendEmailTo(
       from: campaign.emailFrom as string,
       to: recipient.email as string,
       subject: email.value.subject,
-      html: email.value.html,
-      text: email.value.text,
+      ...trackCampaignEmail(email.value, recipient.id, BETTER_AUTH_URL),
       headers: buildCrmUnsubscribeHeaders(unsubscribe),
     })
     return ok(sent.id)

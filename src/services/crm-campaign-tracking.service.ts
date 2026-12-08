@@ -3,6 +3,7 @@ import type {
   CrmCampaignChannel,
   CrmCampaignConversionKind,
 } from '@prisma/client'
+import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmCampaignLinkInvalid } from '@/src/errors'
@@ -10,12 +11,21 @@ import {
   campaignDestinationUrl,
   withCampaignParams,
 } from '@/src/lib/crm-campaign/campaign-url'
-import { verifyCampaignLinkToken } from '@/src/lib/crm-campaign/tokens'
+import {
+  verifyCampaignLinkToken,
+  verifyCampaignTrackedLinkToken,
+} from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
+import {
+  isHttpUrl,
+  isTestLinkId,
+  TEST_LINK_PREFIX,
+} from '@/src/lib/tracked-link-token'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
+  CrmCampaignLinkClickRepository,
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
@@ -114,6 +124,71 @@ export const CrmCampaignTrackingService = {
       'emailOpenedAt',
       now,
     )
+  },
+
+  /**
+   * Click on any link of the e-mail template: records the audit row (who,
+   * which link, when), marks the funnel click/open and returns the signed
+   * destination.
+   */
+  async resolveLinkClick(
+    token: string,
+    url: string,
+    now: Date,
+    origin: { ipAddress: string | null; userAgent: string | null },
+  ): Promise<Result<string>> {
+    const recipientId = verifyCampaignTrackedLinkToken(token, url)
+    if (!recipientId || !isHttpUrl(url)) return err(crmCampaignLinkInvalid())
+    if (isTestLinkId(recipientId)) {
+      auditMutation({
+        entity: 'crm_email_link',
+        action: 'test_click',
+        actorId: recipientId.slice(TEST_LINK_PREFIX.length),
+        targetId: url,
+        meta: { channel: 'campaign' },
+      })
+      return ok(url)
+    }
+
+    const recipient = await CrmCampaignRecipientRepository.findById(recipientId)
+    if (!recipient.ok) return recipient
+    if (!recipient.value) return err(crmCampaignLinkInvalid())
+
+    const recorded = await CrmCampaignLinkClickRepository.record({
+      workspaceId: recipient.value.workspaceId,
+      campaignId: recipient.value.campaignId,
+      recipientId,
+      url,
+      clickedAt: now,
+      ipAddress: origin.ipAddress,
+      userAgent: origin.userAgent,
+    })
+    if (!recorded.ok) {
+      logger.warn('crm.campaign.link_click_not_recorded', {
+        component: 'CrmCampaignTrackingService',
+        recipientId,
+      })
+    }
+
+    const where = { id: recipientId }
+    await CrmCampaignRecipientRepository.markFirst(where, 'emailClickedAt', now)
+    await CrmCampaignRecipientRepository.markFirst(where, 'emailOpenedAt', now)
+    // Security gateways open every link right after the send: not a real click.
+    const { emailSentAt } = recipient.value
+    const scanner =
+      emailSentAt !== null &&
+      now.getTime() - emailSentAt.getTime() < CAMPAIGN_SCANNER_WINDOW_MS
+    if (!scanner) {
+      triggerLearnMoreClick({
+        workspaceId: recipient.value.workspaceId,
+        source: 'campaign_click',
+        refId: recipientId,
+        leadId: recipient.value.leadId,
+        emails: [recipient.value.email],
+        phones: [recipient.value.waId],
+      })
+    }
+    return ok(url)
   },
 
   /**

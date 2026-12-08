@@ -1,6 +1,8 @@
 import { logger } from '@/lib/axiom/logger'
+import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
+import { isNewsletterTrackedUrl } from '@/src/lib/crm-newsletter/tracked-links'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import { CrmNewsletterReengagementRepository } from '@/src/repositories/crm-newsletter-reengagement.repository'
@@ -109,7 +111,9 @@ async function onWelcome(
     if (marked.value) first.add(field)
   }
   const url = event.type === 'email.clicked' ? clickedLink(event.data) : null
-  if (url) {
+  // Our own redirect already audited this click and fired the bridge.
+  const audited = Boolean(url && isNewsletterTrackedUrl(url, BETTER_AUTH_URL))
+  if (url && !audited) {
     const recorded = await R.recordClick({
       deliveryId: row.id,
       stepId: row.stepId,
@@ -128,7 +132,7 @@ async function onWelcome(
   if (first.has('openedAt')) {
     await CrmNewsletterBridge.emit({ type: 'welcome_opened', ...base })
   }
-  if (event.type === 'email.clicked') {
+  if (event.type === 'email.clicked' && !audited) {
     triggerLearnMoreClick({
       workspaceId: row.workspaceId,
       source: 'newsletter_click',

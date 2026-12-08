@@ -13,10 +13,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { notify } from '@/lib/notify'
 import { useSendCrmEmailTest } from '@/src/hooks/use-crm-email-builder'
+import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { SAMPLE_CONTACT } from '@/src/lib/crm-email-builder/variables'
+import type { CrmLeadDTO } from '@/types/crm-lead'
 import { ContactSelect } from './contact-select'
 import { useEmailEditorData } from './editor-data'
 import { ChecklistList, useEmailChecklist } from './email-checklist'
@@ -25,6 +35,20 @@ import {
   SAMPLE_KEY,
   usePreviewContacts,
 } from './use-preview-contacts'
+
+const SELF_KEY = 'self'
+const LEAD_OPTION_LIMIT = 100
+
+/** Test recipient: the typed address wins over the lead's, then your own. */
+function recipientHint(toEmail: string, lead: CrmLeadDTO | undefined) {
+  if (toEmail.trim()) return `O teste vai para ${toEmail.trim()}.`
+  if (lead) {
+    return lead.emails[0]
+      ? `O teste vai para ${lead.emails[0]}, com os dados do lead.`
+      : 'Este lead não tem e-mail: digite um endereço acima.'
+  }
+  return 'Sem endereço nem lead, o teste vai para o seu e-mail.'
+}
 
 /** Retries once when a save was already running (the shell queues it). */
 async function saveNow(
@@ -43,9 +67,19 @@ function SendTestBody({ onDone }: { onDone: () => void }) {
   const summary = useEmailChecklist({ withSize: true })
   const contacts = usePreviewContacts(workspaceId)
   const [contactKey, setContactKey] = useState(SAMPLE_KEY)
+  const [toEmail, setToEmail] = useState('')
+  const [leadKey, setLeadKey] = useState(SELF_KEY)
+  const { items: leads } = useCrmResourceList<CrmLeadDTO>(workspaceId, 'leads')
+  const leadOptions = leads.slice(0, LEAD_OPTION_LIMIT)
+  const lead = leadOptions.find((item) => item.id === leadKey)
+  const emailId = useId()
+  const leadSelectId = useId()
+  const typed = toEmail.trim()
+  const invalidEmail = typed !== '' && !/^\S+@\S+\.\S+$/.test(typed)
+  const leadWithoutEmail = Boolean(lead) && !lead?.emails[0] && typed === ''
   const sendTest = useSendCrmEmailTest(workspaceId, templateId)
   const selectId = useId()
-  const blocked = summary.errors.length > 0
+  const blocked = summary.errors.length > 0 || invalidEmail || leadWithoutEmail
 
   async function handleSend() {
     const saved =
@@ -56,9 +90,14 @@ function SendTestBody({ onDone }: { onDone: () => void }) {
     }
     try {
       const personId = personIdOf(contactKey)
-      const result = await sendTest.mutateAsync(
-        personId ? { personId } : { sample: SAMPLE_CONTACT },
-      )
+      const result = await sendTest.mutateAsync({
+        ...(lead
+          ? { leadId: lead.id }
+          : personId
+            ? { personId }
+            : { sample: SAMPLE_CONTACT }),
+        ...(typed ? { to: typed } : {}),
+      })
       notify.success(`Teste enviado para ${result.to}`)
       onDone()
     } catch (error) {
@@ -71,11 +110,67 @@ function SendTestBody({ onDone }: { onDone: () => void }) {
       <DialogHeader>
         <DialogTitle>Enviar teste</DialogTitle>
         <DialogDescription>
-          O e-mail vai para o seu endereço, com as variáveis do contato
-          escolhido. O template é salvo antes do envio.
+          Digite um e-mail ou escolha um lead para receber o teste. O template é
+          salvo antes do envio.
         </DialogDescription>
       </DialogHeader>
       <div className='grid gap-4'>
+        <div className='grid gap-1.5'>
+          <Label htmlFor={emailId}>Enviar para o e-mail</Label>
+          <Input
+            id={emailId}
+            type='email'
+            value={toEmail}
+            onChange={(event) => setToEmail(event.target.value)}
+            placeholder='nome@empresa.com.br'
+            aria-invalid={invalidEmail}
+            data-testid='send-test-email'
+          />
+          {invalidEmail ? (
+            <p className='text-destructive text-xs' role='alert'>
+              Informe um e-mail válido.
+            </p>
+          ) : null}
+        </div>
+        <div className='grid gap-1.5'>
+          <Label htmlFor={leadSelectId}>Ou escolha um lead</Label>
+          <Select
+            value={leadKey}
+            onValueChange={(next) => next && setLeadKey(next)}
+          >
+            <SelectTrigger
+              id={leadSelectId}
+              size='sm'
+              className='w-full'
+              data-testid='send-test-lead'
+            >
+              <SelectValue>
+                <span className='truncate'>
+                  {lead
+                    ? lead.emails[0]
+                      ? `${lead.name} · ${lead.emails[0]}`
+                      : lead.name
+                    : 'Nenhum (usar os dados abaixo)'}
+                </span>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SELF_KEY}>
+                Nenhum (usar os dados abaixo)
+              </SelectItem>
+              {leadOptions.map((item) => (
+                <SelectItem key={item.id} value={item.id}>
+                  {item.emails[0]
+                    ? `${item.name} · ${item.emails[0]}`
+                    : item.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className='text-muted-foreground text-xs'>
+            {recipientHint(toEmail, lead)}
+          </p>
+        </div>
         <div className='grid gap-1.5'>
           <Label htmlFor={selectId}>Usar os dados de</Label>
           <ContactSelect
@@ -85,6 +180,11 @@ function SendTestBody({ onDone }: { onDone: () => void }) {
             options={contacts.options}
             className='w-full'
           />
+          {lead ? (
+            <p className='text-muted-foreground text-xs'>
+              Com um lead escolhido, as variáveis vêm dele.
+            </p>
+          ) : null}
         </div>
         <div className='grid gap-1.5'>
           <p className='font-medium text-sm'>Checklist</p>

@@ -19,6 +19,7 @@ import {
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import { toCampaignWaId } from '@/src/lib/crm-campaign/phone'
 import { publishedSitePages } from '@/src/lib/crm-campaign/site-destination'
+import { trackCampaignEmail } from '@/src/lib/crm-campaign/tracked-links'
 import {
   campaignWhatsAppUsesLink,
   templateBlockedReason,
@@ -30,6 +31,7 @@ import { err, ok, type Result } from '@/src/lib/result'
 import { checkCampaignSender } from '@/src/lib/sending-domain/campaign-sender'
 import { publicSiteUrl } from '@/src/lib/sites/public-url'
 import { parseSiteSnapshot } from '@/src/lib/sites/snapshot'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 import { parseStoredButtons } from '@/src/lib/whatsapp/buttons'
 import {
   templateButtons,
@@ -39,12 +41,14 @@ import {
   toCrmCampaignAudienceDTO,
   toCrmCampaignDTO,
   toCrmCampaignKpisDTO,
+  toCrmCampaignLinkClickDTO,
   toCrmCampaignLinks,
   toCrmCampaignRecipientDTO,
   toCrmCampaignStatsDTO,
 } from '@/src/mappers/crm-campaign.mapper'
 import {
   CrmCampaignConversionRepository,
+  CrmCampaignLinkClickRepository,
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
@@ -57,6 +61,7 @@ import type {
   CrmCampaignAudiencePreviewInput,
   CrmCampaignTestSendDTO,
   CrmCampaignWhatsAppVariables,
+  ListCrmCampaignLinkClicksQuery,
   ListCrmCampaignRecipientsQuery,
   UpdateCrmCampaignDTO,
 } from '@/src/schemas/crm-campaign.schema'
@@ -68,6 +73,7 @@ import type {
   CrmCampaignEmailPreviewDTO,
   CrmCampaignFormEmbedDTO,
   CrmCampaignIssueDTO,
+  CrmCampaignLinkClickPageDTO,
   CrmCampaignListItemDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignRecipientPageDTO,
@@ -1057,8 +1063,11 @@ export const CrmCampaignService = {
               from: campaign.value.emailFrom,
               to: dto.email,
               subject: `[Teste] ${email.value.subject}`,
-              html: email.value.html,
-              text: email.value.text,
+              ...trackCampaignEmail(
+                email.value,
+                testLinkId(actorId),
+                BETTER_AUTH_URL,
+              ),
             })
             result.email = 'sent'
           } catch (error) {
@@ -1359,6 +1368,35 @@ export const CrmCampaignService = {
     if (!page.ok) return page
     return ok({
       items: page.value.items.map(toCrmCampaignRecipientDTO),
+      total: page.value.total,
+      page: query.page,
+      pageSize: query.pageSize,
+    })
+  },
+
+  /** Audit of the template links: who clicked what, and when. */
+  async listLinkClicks(
+    actorId: string,
+    workspaceId: string,
+    campaignId: string,
+    query: ListCrmCampaignLinkClicksQuery,
+  ): Promise<Result<CrmCampaignLinkClickPageDTO>> {
+    const membership = await authorize(actorId, workspaceId, 'VIEW')
+    if (!membership.ok) return membership
+
+    const campaign = await CrmCampaignRepository.findById(
+      campaignId,
+      workspaceId,
+    )
+    if (!campaign.ok) return campaign
+
+    const page = await CrmCampaignLinkClickRepository.listPage(
+      campaignId,
+      query,
+    )
+    if (!page.ok) return page
+    return ok({
+      items: page.value.items.map(toCrmCampaignLinkClickDTO),
       total: page.value.total,
       page: query.page,
       pageSize: query.pageSize,

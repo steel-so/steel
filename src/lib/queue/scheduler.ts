@@ -235,6 +235,12 @@ export async function scheduleDataRetentionJobs(): Promise<void> {
     data: {},
   })
 
+  await queue.upsertJobScheduler(
+    DataRetentionJob.AnonymizeLinkClickOrigin,
+    repeat,
+    { name: DataRetentionJob.AnonymizeLinkClickOrigin, data: {} },
+  )
+
   logger.info('queue.scheduler.data_retention_registered', {
     component: 'Worker',
     pattern: RetentionCron.dataRetention,
@@ -250,6 +256,7 @@ export async function scheduleDataRetentionJobs(): Promise<void> {
       DataRetentionJob.CleanupWorkspaceAccessLogs,
       DataRetentionJob.CleanupChatbotNodeStats,
       DataRetentionJob.CleanupCrmOutbound,
+      DataRetentionJob.AnonymizeLinkClickOrigin,
     ],
   })
 }

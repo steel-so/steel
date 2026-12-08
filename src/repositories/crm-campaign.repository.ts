@@ -4,6 +4,7 @@ import {
   type CrmCampaignConversion,
   type CrmCampaignConversionKind,
   type CrmCampaignDeliveryStatus,
+  type CrmCampaignLinkClick,
   type CrmCampaignRecipient,
   type CrmCampaignRunStatus,
   Prisma,
@@ -862,6 +863,56 @@ export const CrmCampaignConversionRepository = {
       )
     } catch (error) {
       return err(dbError('Failed to count site campaign conversions', error))
+    }
+  },
+}
+
+export type CampaignLinkClickWithRecipient = CrmCampaignLinkClick & {
+  recipient: { name: string; email: string | null }
+}
+
+export const CrmCampaignLinkClickRepository = {
+  async record(input: {
+    workspaceId: string
+    campaignId: string
+    recipientId: string
+    url: string
+    clickedAt: Date
+    ipAddress: string | null
+    userAgent: string | null
+  }): Promise<Result<CrmCampaignLinkClick>> {
+    try {
+      return ok(await prisma.crmCampaignLinkClick.create({ data: input }))
+    } catch (error) {
+      return err(dbError('Failed to record CRM campaign link click', error))
+    }
+  },
+
+  /** Newest first: who clicked which link and when. */
+  async listPage(
+    campaignId: string,
+    query: { page: number; pageSize: number; url?: string },
+  ): Promise<
+    Result<{ items: CampaignLinkClickWithRecipient[]; total: number }>
+  > {
+    const where: Prisma.CrmCampaignLinkClickWhereInput = {
+      campaignId,
+      ...(query.url ? { url: query.url } : {}),
+    }
+    try {
+      const [items, total] = await Promise.all([
+        prisma.crmCampaignLinkClick.findMany({
+          where,
+          orderBy: { clickedAt: 'desc' },
+          skip: (query.page - 1) * query.pageSize,
+          take: query.pageSize,
+          include: { recipient: { select: { name: true, email: true } } },
+        }),
+        prisma.crmCampaignLinkClick.count({ where }),
+      ])
+      return ok({ items, total })
+    } catch (error) {
+      return err(dbError('Failed to list CRM campaign link clicks', error))
     }
   },
 }

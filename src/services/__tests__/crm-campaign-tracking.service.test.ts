@@ -7,8 +7,12 @@ import {
 } from '@/src/__tests__/factories/crm-campaign.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError } from '@/src/errors'
-import { createCampaignLinkToken } from '@/src/lib/crm-campaign/tokens'
+import {
+  createCampaignLinkToken,
+  createCampaignTrackedLinkToken,
+} from '@/src/lib/crm-campaign/tokens'
 import { err, ok } from '@/src/lib/result'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-lookup.repository')
@@ -19,6 +23,7 @@ import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
+  CrmCampaignLinkClickRepository,
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
@@ -33,6 +38,7 @@ const campaigns = vi.mocked(CrmCampaignRepository)
 const recipients = vi.mocked(CrmCampaignRecipientRepository)
 const conversions = vi.mocked(CrmCampaignConversionRepository)
 const lookup = vi.mocked(CrmCampaignLookupRepository)
+const linkClicks = vi.mocked(CrmCampaignLinkClickRepository)
 
 const NOW = new Date('2026-10-09T13:00:00.000Z')
 const T = CrmCampaignTrackingService
@@ -712,5 +718,112 @@ describe('matchesDestination() / convertsRecipient()', () => {
         { kind: 'SITE_FORM_SUBMISSION' },
       ),
     ).toBe(true)
+  })
+})
+
+describe('resolveLinkClick()', () => {
+  const URL_A = 'https://site.com/oferta'
+  const origin = { ipAddress: '1.2.3.4', userAgent: 'UA' }
+  const token = (id = 'r1', url = URL_A) =>
+    createCampaignTrackedLinkToken(id, url)
+
+  function recipientSentAt(emailSentAt: Date | null) {
+    recipients.findById.mockResolvedValue(
+      ok(
+        createFakeCrmCampaignRecipient({
+          id: 'r1',
+          campaignId: 'c1',
+          workspaceId: 'ws1',
+          leadId: 'lead1',
+          email: 'ana@exemplo.com',
+          emailSentAt,
+        }),
+      ),
+    )
+  }
+
+  beforeEach(() => {
+    linkClicks.record.mockResolvedValue(ok({} as never))
+    recipients.markFirst.mockResolvedValue(ok(true))
+  })
+
+  it('audits the click, marks the funnel and fires learn-more', async () => {
+    recipientSentAt(new Date(NOW.getTime() - 60_000))
+    expect(
+      expectOk(await T.resolveLinkClick(token(), URL_A, NOW, origin)),
+    ).toBe(URL_A)
+    expect(linkClicks.record).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      campaignId: 'c1',
+      recipientId: 'r1',
+      url: URL_A,
+      clickedAt: NOW,
+      ...origin,
+    })
+    expect(recipients.markFirst).toHaveBeenCalledWith(
+      { id: 'r1' },
+      'emailClickedAt',
+      NOW,
+    )
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'campaign_click', refId: 'r1' }),
+    )
+  })
+
+  it('still audits but never fires learn-more for a security scanner', async () => {
+    recipientSentAt(new Date(NOW.getTime() - 2_000))
+    expectOk(await T.resolveLinkClick(token(), URL_A, NOW, origin))
+    expect(linkClicks.record).toHaveBeenCalled()
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('does not break the redirect when the audit row fails', async () => {
+    recipientSentAt(new Date(NOW.getTime() - 60_000))
+    linkClicks.record.mockResolvedValueOnce(err(databaseError('x')))
+    expect(
+      expectOk(await T.resolveLinkClick(token(), URL_A, NOW, origin)),
+    ).toBe(URL_A)
+  })
+
+  it('rejects a tampered destination, an unknown recipient and a lookup error', async () => {
+    expectErr(
+      await T.resolveLinkClick(token(), 'https://evil.com', NOW, origin),
+      'CRM_CAMPAIGN_LINK_INVALID',
+    )
+    recipients.findById.mockResolvedValueOnce(ok(null))
+    expectErr(
+      await T.resolveLinkClick(token(), URL_A, NOW, origin),
+      'CRM_CAMPAIGN_LINK_INVALID',
+    )
+    recipients.findById.mockResolvedValueOnce(err(databaseError('x')))
+    expectErr(
+      await T.resolveLinkClick(token(), URL_A, NOW, origin),
+      'DATABASE_ERROR',
+    )
+    expect(linkClicks.record).not.toHaveBeenCalled()
+  })
+
+  it('rejects a signed non-web destination', async () => {
+    recipientSentAt(new Date(NOW.getTime() - 60_000))
+    expectErr(
+      await T.resolveLinkClick(
+        token('r1', 'javascript:alert(1)'),
+        'javascript:alert(1)',
+        NOW,
+        origin,
+      ),
+      'CRM_CAMPAIGN_LINK_INVALID',
+    )
+    expect(linkClicks.record).not.toHaveBeenCalled()
+  })
+
+  it('only redirects on test-send links', async () => {
+    expect(
+      expectOk(
+        await T.resolveLinkClick(token(testLinkId('u1')), URL_A, NOW, origin),
+      ),
+    ).toBe(URL_A)
+    expect(recipients.findById).not.toHaveBeenCalled()
+    expect(linkClicks.record).not.toHaveBeenCalled()
   })
 })

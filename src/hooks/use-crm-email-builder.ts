@@ -139,7 +139,12 @@ export function useCrmEmailLinkTargets(workspaceId: string) {
 
 export function useSendCrmEmailTest(workspaceId: string, templateId: string) {
   return useMutation({
-    mutationFn: (data: { personId?: string; sample?: EmailBuilderContact }) =>
+    mutationFn: (data: {
+      personId?: string
+      sample?: EmailBuilderContact
+      to?: string
+      leadId?: string
+    }) =>
       apiFetch<CrmEmailTestSendDTO>(
         `/api/workspaces/${workspaceId}/crm/email-templates/${templateId}/test-send`,
         json('POST', data),

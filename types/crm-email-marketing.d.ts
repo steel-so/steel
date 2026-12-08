@@ -142,3 +142,17 @@ export interface CrmEmailLinkTargetsDTO {
 export interface CrmEmailTestSendDTO {
   to: string
 }
+
+export interface CrmEmailClickRateItemDTO {
+  delivered: number
+  /** Recipients who clicked at least once. */
+  clicked: number
+  /** clicked ÷ delivered in %, one decimal; null when nothing was delivered. */
+  ratePercent: number | null
+}
+
+export interface CrmEmailClickRateDTO {
+  total: CrmEmailClickRateItemDTO
+  campaigns: CrmEmailClickRateItemDTO
+  newsletters: CrmEmailClickRateItemDTO
+}
