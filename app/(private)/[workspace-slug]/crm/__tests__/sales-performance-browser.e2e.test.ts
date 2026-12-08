@@ -81,8 +81,16 @@ describe('Sales performance report (browser)', () => {
         await table.waitFor()
 
         expect(
-          await page.locator('[data-kpi="totalRevenue"]').textContent(),
+          await page
+            .getByLabel('Resumo')
+            .locator('[data-kpi="totalRevenue"]')
+            .textContent(),
         ).toContain('2.000,00')
+        expect(
+          await page
+            .getByRole('link', { name: 'Abrir painel' })
+            .getAttribute('href'),
+        ).toBe(`/${workspace.slug}/crm/dashboards`)
         expect(await names(page)).toEqual(['Bia', 'Ana', 'Zélia'])
 
         await table.getByRole('button', { name: 'Vendedor' }).click()

@@ -9,14 +9,19 @@ import {
   type SalesReportFilterState,
   useCrmSalesReport,
 } from '@/src/hooks/use-crm-sales-report'
+import { ReportDataTable } from '../report-data-table'
+import { ReportPageHeader, ReportSummaryStrip } from '../report-page-parts'
 import { leadsHref } from './drill-down'
-import { SalesFunnelChart } from './sales-funnel-chart'
-import { SalesKpiCards } from './sales-kpi-cards'
-import { SalesReportControls } from './sales-report-controls'
-import { SalesTrendCharts } from './sales-trend-charts'
-import { SortableReportTable } from './sortable-report-table'
+import { SalesReportControls, SalesReportExport } from './sales-report-controls'
 
 type TableView = 'individual' | 'team'
+
+const SUMMARY_KEYS = [
+  'leadsCaptured',
+  'salesCount',
+  'totalRevenue',
+  'conversionRate',
+]
 
 const TRUNCATION_LABELS: Record<string, string> = {
   leads: 'leads captados',
@@ -38,12 +43,9 @@ function Section({
   actions?: React.ReactNode
 }) {
   return (
-    <section
-      aria-label={title}
-      className='space-y-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs'
-    >
+    <section aria-label={title} className='space-y-2'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h2 className='font-heading font-semibold text-base'>{title}</h2>
+        <h2 className='font-heading font-semibold text-sm'>{title}</h2>
         {actions}
       </div>
       {children}
@@ -69,16 +71,19 @@ export function SalesPerformanceReport({
   const activeView: TableView = data?.scope.seesTeams ? view : 'individual'
 
   return (
-    <div className='mx-auto w-full max-w-7xl space-y-5 p-6'>
-      <header className='space-y-1'>
-        <h1 className='font-heading font-semibold text-xl'>
-          Desempenho comercial
-        </h1>
-        <p className='text-muted-foreground text-sm'>
-          Tempos de resposta e de ciclo, conversão por etapa, receita, metas e
-          ranking. Passe o mouse sobre um indicador para ver como é calculado.
-        </p>
-      </header>
+    <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 p-6'>
+      <ReportPageHeader
+        title='Desempenho comercial'
+        description='Ranking de vendedores e equipes e conversão por etapa do funil, com receita, metas e tempos de resposta.'
+        slug={slug}
+        actions={
+          <SalesReportExport
+            workspaceId={workspaceId}
+            filters={filters}
+            disabled={!data}
+          />
+        }
+      />
 
       <SalesReportControls
         workspaceId={workspaceId}
@@ -99,7 +104,7 @@ export function SalesPerformanceReport({
 
       {!data && report.isLoading ? (
         <div className='space-y-3' aria-busy='true'>
-          <Skeleton className='h-24 w-full' />
+          <Skeleton className='h-16 w-full' />
           <Skeleton className='h-64 w-full' />
         </div>
       ) : null}
@@ -126,28 +131,11 @@ export function SalesPerformanceReport({
             </p>
           ) : null}
 
-          <SalesKpiCards kpis={data.kpis} />
-
-          <Section title='Conversão por etapa do funil'>
-            <div className='grid gap-6 lg:grid-cols-2'>
-              <SalesFunnelChart
-                rows={data.tables.funnel.rows}
-                slug={slug}
-                range={range}
-              />
-              <SortableReportTable
-                label='Conversão por etapa'
-                columns={data.tables.funnel.columns}
-                rows={data.tables.funnel.rows}
-                initialSort={{ key: '', direction: 'asc' }}
-                emptyMessage='Nenhum lead captado no período.'
-              />
-            </div>
-          </Section>
-
-          <Section title='Tendência'>
-            <SalesTrendCharts series={data.series ?? []} />
-          </Section>
+          <ReportSummaryStrip
+            kpis={SUMMARY_KEYS.flatMap((key) =>
+              data.kpis.filter((kpi) => kpi.key === key),
+            )}
+          />
 
           <Section
             title='Desempenho'
@@ -168,25 +156,46 @@ export function SalesPerformanceReport({
             }
           >
             {activeView === 'individual' ? (
-              <SortableReportTable
+              <ReportDataTable
                 key='individual'
                 label='Desempenho individual'
                 columns={data.tables.individual.columns}
                 rows={data.tables.individual.rows}
-                rowHref={(row) =>
-                  leadsHref(slug, range, { ownerId: String(row.userId) })
-                }
+                initialSort={{ key: 'rank', direction: 'asc' }}
+                link={{
+                  columnKey: 'name',
+                  href: (row) =>
+                    leadsHref(slug, range, { ownerId: String(row.userId) }),
+                }}
+                itemLabel={{ one: 'vendedor', other: 'vendedores' }}
                 emptyMessage='Nenhum vendedor para os filtros escolhidos.'
               />
             ) : (
-              <SortableReportTable
+              <ReportDataTable
                 key='team'
                 label='Desempenho por equipe'
                 columns={data.tables.team.columns}
                 rows={data.tables.team.rows}
+                initialSort={{ key: 'rank', direction: 'asc' }}
+                itemLabel={{ one: 'equipe', other: 'equipes' }}
                 emptyMessage='Nenhuma equipe com membros para os filtros escolhidos.'
               />
             )}
+          </Section>
+
+          <Section title='Conversão por etapa do funil'>
+            <ReportDataTable
+              label='Conversão por etapa'
+              columns={data.tables.funnel.columns}
+              rows={data.tables.funnel.rows}
+              link={{
+                columnKey: 'label',
+                href: (row) =>
+                  leadsHref(slug, range, { stage: String(row.stage) }),
+              }}
+              itemLabel={{ one: 'etapa', other: 'etapas' }}
+              emptyMessage='Nenhum lead captado no período.'
+            />
           </Section>
         </>
       ) : null}

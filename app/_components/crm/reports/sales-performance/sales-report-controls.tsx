@@ -79,7 +79,7 @@ function fromBarValue(
   }
 }
 
-/** Filter bar and export menu of the report, the shared ones of the report hub. */
+/** The shared report filter bar, driven by the page's filter state. */
 export function SalesReportControls({
   workspaceId,
   filters,
@@ -88,24 +88,36 @@ export function SalesReportControls({
   const options = useCrmReportFilterOptions(workspaceId)
 
   return (
-    <div className='flex flex-wrap items-start justify-between gap-3'>
-      <ReportFilterBar
-        value={toBarValue(filters)}
-        options={options.data}
-        onChange={(next) => onChange(fromBarValue(next, filters))}
-      />
-      <ReportExportMenu
-        onExport={(format) =>
-          window.location.assign(
-            reportDownloadUrl(
-              workspaceId,
-              SALES_REPORT_ID,
-              format,
-              salesReportQuery(filters),
-            ),
-          )
-        }
-      />
-    </div>
+    <ReportFilterBar
+      value={toBarValue(filters)}
+      options={options.data}
+      onChange={(next) => onChange(fromBarValue(next, filters))}
+    />
+  )
+}
+
+export function SalesReportExport({
+  workspaceId,
+  filters,
+  disabled,
+}: {
+  workspaceId: string
+  filters: SalesReportFilterState
+  disabled?: boolean
+}) {
+  return (
+    <ReportExportMenu
+      disabled={disabled}
+      onExport={(format) =>
+        window.location.assign(
+          reportDownloadUrl(
+            workspaceId,
+            SALES_REPORT_ID,
+            format,
+            salesReportQuery(filters),
+          ),
+        )
+      }
+    />
   )
 }
