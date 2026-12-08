@@ -25,6 +25,13 @@ export type CampaignDraft = Pick<
   | 'whatsappMediaUrl'
   | 'whatsappQuickReplyId'
   | 'whatsappDelayHours'
+  | 'firstChannel'
+  | 'purpose'
+  | 'productId'
+  | 'maxAttemptsPerLead'
+  | 'stopOnReply'
+  | 'fallbackCampaignId'
+  | 'fallbackAfterDays'
   | 'whatsappLegalBasis'
   | 'scheduledAt'
   | 'sendWindowStartHour'
@@ -58,6 +65,13 @@ export function draftFromCampaign(c: CrmCampaignDetailDTO): CampaignDraft {
     whatsappMediaUrl: c.whatsappMediaUrl,
     whatsappQuickReplyId: c.whatsappQuickReplyId,
     whatsappDelayHours: c.whatsappDelayHours,
+    firstChannel: c.firstChannel,
+    purpose: c.purpose,
+    productId: c.productId,
+    maxAttemptsPerLead: c.maxAttemptsPerLead,
+    stopOnReply: c.stopOnReply,
+    fallbackCampaignId: c.fallbackCampaignId,
+    fallbackAfterDays: c.fallbackAfterDays,
     whatsappLegalBasis: c.whatsappLegalBasis,
     scheduledAt: c.scheduledAt,
     sendWindowStartHour: c.sendWindowStartHour,

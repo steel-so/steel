@@ -77,7 +77,27 @@ const campaignShape = {
     description:
       'Z-API: resposta rápida cujos botões vão com o texto (ações mantidas).',
   }),
-  whatsappDelayHours: z.number().int(),
+  whatsappDelayHours: z.number().int().meta({
+    description: 'Horas que o segundo canal espera depois do primeiro.',
+  }),
+  firstChannel: z.enum(['EMAIL', 'WHATSAPP']).meta({
+    description: 'Canal que sai primeiro quando os dois estão ligados.',
+  }),
+  purpose: z.enum(['SALES', 'RELATIONSHIP']).meta({
+    description:
+      'SALES é bloqueada enquanto o lead negocia o mesmo produto; RELATIONSHIP não.',
+  }),
+  productId: z.string().nullable(),
+  maxAttemptsPerLead: z.number().int().nullable().meta({
+    description:
+      'Máximo de envios (qualquer canal) que um contato recebe de campanhas do mesmo tipo em 30 dias.',
+  }),
+  stopOnReply: z.boolean(),
+  fallbackCampaignId: z.string().nullable().meta({
+    description:
+      'Campanha de relacionamento que recebe quem não respondeu depois de `fallbackAfterDays`.',
+  }),
+  fallbackAfterDays: z.number().int().nullable(),
   whatsappLegalBasis: legalBasis.nullable(),
   scheduledAt: nullableDateTime(),
   sendWindowStartHour: z.number().int().nullable(),

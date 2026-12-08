@@ -4920,6 +4920,13 @@ enum CrmCampaignChannel {
   WHATSAPP
 }
 
+/// SALES campaigns are blocked while the lead negotiates the same product;
+/// RELATIONSHIP (nurture) campaigns are not.
+enum CrmCampaignPurpose {
+  SALES
+  RELATIONSHIP
+}
+
 enum CrmCampaignConversionKind {
   /// Legacy: page view of the removed landing page builder (old rows only).
   LANDING_VIEW
@@ -4963,7 +4970,22 @@ model CrmCampaign {
   whatsappMediaUrl     String?                     @map("whatsapp_media_url")
   /// Z-API: quick reply whose buttons (and media) go with the text.
   whatsappQuickReplyId String?                     @map("whatsapp_quick_reply_id")
+  /// Hours the SECOND channel waits after the first one (name kept from when
+  /// only WhatsApp could be second).
   whatsappDelayHours   Int                         @default(0) @map("whatsapp_delay_hours")
+  /// Channel that goes first when both are on.
+  firstChannel         CrmCampaignChannel          @default(EMAIL) @map("first_channel")
+  purpose              CrmCampaignPurpose          @default(SALES)
+  /// Product a SALES campaign sells (negotiation guard).
+  productId            String?                     @map("product_id")
+  /// Cap on sends (any channel, any campaign of the same purpose) one contact
+  /// may receive in the last 30 days; null = no cap.
+  maxAttemptsPerLead   Int?                        @map("max_attempts_per_lead")
+  /// Stop the sequence for a contact once they reply.
+  stopOnReply          Boolean                     @default(true) @map("stop_on_reply")
+  /// RELATIONSHIP campaign that receives the contacts who did not answer.
+  fallbackCampaignId   String?                     @map("fallback_campaign_id")
+  fallbackAfterDays    Int?                        @map("fallback_after_days")
   whatsappLegalBasis   CrmCampaignLegalBasis?      @map("whatsapp_legal_basis")
   scheduledAt          DateTime?                   @map("scheduled_at")
   /// Send window in America/Sao_Paulo hours [start, end); null = any time.
@@ -5030,6 +5052,8 @@ model CrmCampaignRecipient {
   /// Comunicação conversation opened by the contact's reply.
   conversationId            String?                   @map("conversation_id")
   convertedAt               DateTime?                 @map("converted_at")
+  /// When the contact was moved to the campaign's relationship fallback.
+  handoffAt                 DateTime?                 @map("handoff_at")
   createdAt                 DateTime                  @default(now()) @map("created_at")
   updatedAt                 DateTime                  @updatedAt @map("updated_at")
 

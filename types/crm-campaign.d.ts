@@ -31,6 +31,8 @@ export type CrmCampaignDeliveryStatusDTO =
 
 export type CrmCampaignChannelDTO = 'EMAIL' | 'WHATSAPP'
 
+export type CrmCampaignPurposeDTO = 'SALES' | 'RELATIONSHIP'
+
 export type CrmCampaignWizardStep = 'destination' | 'content' | 'audience'
 
 export interface CrmCampaignAudienceDTO {
@@ -121,6 +123,13 @@ export interface CrmCampaignDTO {
   whatsappMediaUrl: string | null
   whatsappQuickReplyId: string | null
   whatsappDelayHours: number
+  firstChannel: CrmCampaignChannelDTO
+  purpose: CrmCampaignPurposeDTO
+  productId: string | null
+  maxAttemptsPerLead: number | null
+  stopOnReply: boolean
+  fallbackCampaignId: string | null
+  fallbackAfterDays: number | null
   whatsappLegalBasis: CrmCampaignLegalBasisDTO | null
   scheduledAt: string | null
   sendWindowStartHour: number | null

@@ -18,6 +18,8 @@ export const CrmCampaignDestinationTypeEnum = z.enum([
 
 export const CrmCampaignChannelEnum = z.enum(['EMAIL', 'WHATSAPP'])
 
+export const CrmCampaignPurposeEnum = z.enum(['SALES', 'RELATIONSHIP'])
+
 /** Who receives the campaign. Sources are unioned and deduplicated. */
 export const CrmCampaignAudienceSchema = z.object({
   mailingListIds: z.array(z.string().min(1)).max(50).default([]),
@@ -108,6 +110,13 @@ export const UpdateCrmCampaignSchema = z
     whatsappMediaUrl: z.url('Link de mídia inválido').max(1000).nullable(),
     whatsappQuickReplyId: nullableId,
     whatsappDelayHours: z.number().int().min(0).max(720),
+    firstChannel: CrmCampaignChannelEnum,
+    purpose: CrmCampaignPurposeEnum,
+    productId: nullableId,
+    maxAttemptsPerLead: z.number().int().min(1).max(50).nullable(),
+    stopOnReply: z.boolean(),
+    fallbackCampaignId: nullableId,
+    fallbackAfterDays: z.number().int().min(1).max(365).nullable(),
     whatsappLegalBasis: CrmCampaignLegalBasisEnum.nullable(),
     scheduledAt: z.coerce.date().nullable(),
     sendWindowStartHour: z.number().int().min(0).max(23).nullable(),
