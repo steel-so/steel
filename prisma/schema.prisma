@@ -97,6 +97,8 @@ model User {
   crmPipelinesUpdated                CrmPipeline[]                 @relation("CrmPipelineUpdatedBy")
   crmProductsCreated                 CrmProduct[]                  @relation("CrmProductCreatedBy")
   crmProductsUpdated                 CrmProduct[]                  @relation("CrmProductUpdatedBy")
+  crmProductsOwned                   CrmProduct[]                  @relation("CrmProductOwner")
+  crmOwnerRotations                  CrmOwnerRotation[]
   crmOpportunitiesCreated            CrmOpportunity[]              @relation("CrmOpportunityCreatedBy")
   crmOpportunitiesUpdated            CrmOpportunity[]              @relation("CrmOpportunityUpdatedBy")
   crmOpportunitiesOwned              CrmOpportunity[]              @relation("CrmOpportunityOwner")
@@ -553,6 +555,7 @@ model Workspace {
   crmLeadRoutingRules       CrmLeadRoutingRule[]
   crmLeadReopenings         CrmLeadReopening[]
   crmSettings               CrmSettings?
+  crmOwnerRotations         CrmOwnerRotation[]
   crmCustomFieldDefinitions CrmCustomFieldDefinition[]
   crmTasks                  CrmTask[]
   crmNotes                  CrmNote[]
@@ -2815,8 +2818,13 @@ model CrmProduct {
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   deletedAt   DateTime?      @map("deleted_at")
+  /// Opportunity owner routing (PRODUCT strategy): who receives opportunities
+  /// whose first product is this one, and the team around it.
+  ownerId     String?        @map("owner_id")
+  teamUserIds String[]       @default([]) @map("team_user_ids")
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User?     @relation("CrmProductOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   createdBy User      @relation("CrmProductCreatedBy", fields: [createdById], references: [id])
   updatedBy User?     @relation("CrmProductUpdatedBy", fields: [updatedById], references: [id])
 
@@ -2827,6 +2835,7 @@ model CrmProduct {
   @@index([workspaceId])
   @@index([workspaceId, position])
   @@index([deletedAt])
+  @@index([ownerId])
   @@map("crm_products")
 }
 
@@ -2846,6 +2855,9 @@ model CrmOpportunity {
   leadId           String?   @map("lead_id")
   pointOfContactId String?   @map("point_of_contact_id")
   ownerId          String?   @map("owner_id")
+  /// Routing strategy that picked `ownerId` on creation; cleared when a person
+  /// reassigns the owner by hand.
+  ownerStrategy    CrmOwnerStrategy? @map("owner_strategy")
   source           String?
   workspaceId      String    @map("workspace_id")
   createdById      String    @map("created_by_id")
@@ -3221,6 +3233,11 @@ model CrmSettings {
   proposalValidityDays Int          @default(15) @map("proposal_validity_days")
   /// Avisar o responsável por e-mail quando a proposta expira.
   notifyProposalExpiry Boolean      @default(true) @map("notify_proposal_expiry")
+  /// Ordered owner routing rules for new opportunities; the first that yields
+  /// an owner wins. Empty = manual only.
+  opportunityOwnerStrategy CrmOwnerStrategy[] @default([]) @map("opportunity_owner_strategy")
+  /// Users eligible for the ROUND_ROBIN strategy.
+  opportunityOwnerPool String[]     @default([]) @map("opportunity_owner_pool")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -3229,6 +3246,33 @@ model CrmSettings {
   updatedBy User?     @relation("CrmSettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("crm_settings")
+}
+
+/// How a new opportunity gets its owner when none was given.
+enum CrmOwnerStrategy {
+  PORTFOLIO
+  PRODUCT
+  ROUND_ROBIN
+}
+
+/// Round-robin state: one row per eligible user and scope, so the next owner is
+/// the one assigned the longest ago (never-assigned first).
+model CrmOwnerRotation {
+  id             String    @id @default(cuid())
+  workspaceId    String    @map("workspace_id")
+  scope          String
+  userId         String    @map("user_id")
+  lastAssignedAt DateTime? @map("last_assigned_at")
+  assignedCount  Int       @default(0) @map("assigned_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, scope, userId])
+  @@index([workspaceId, scope])
+  @@map("crm_owner_rotations")
 }
 
 /// Regra de pontuação de leads: condição → pontos somados ao score.
