@@ -1458,6 +1458,7 @@ export function DataTable<TData extends WithId>({
         <div
           ref={tableScrollRef}
           className='@container no-scrollbar min-h-0 flex-1 overflow-auto rounded-xl border bg-card/40 shadow-xs'
+          style={{ scrollPaddingLeft: DRAG_COL_SIZE + SELECT_COL_SIZE }}
         >
           <DndContext
             id={sortableId}
@@ -1468,7 +1469,7 @@ export function DataTable<TData extends WithId>({
           >
             <Table
               containerClassName={cn('overflow-x-visible', isEmpty && 'h-full')}
-              className={cn('min-w-full', isEmpty && 'h-full')}
+              className={cn('table-fixed', isEmpty && 'h-full min-w-full')}
               style={{ width: table.getTotalSize() }}
             >
               <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md [&_th]:h-11 [&_th]:font-medium [&_th]:text-muted-foreground [&_th]:text-xs [&_th]:uppercase [&_th]:tracking-wider'>
