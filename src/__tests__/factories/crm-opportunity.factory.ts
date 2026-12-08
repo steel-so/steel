@@ -42,6 +42,10 @@ export function createFakeCrmOpportunity(
     lossReason: null,
     lossDetail: null,
     lossResumeAt: null,
+    kind: 'NEW_BUSINESS',
+    customerId: null,
+    renewalContractId: null,
+    renewalTermEnd: null,
     ...overrides,
   }
 }
@@ -76,6 +80,9 @@ export function createFakeCrmOpportunityDTO(
     lossReason: null,
     lossDetail: null,
     lossResumeAt: null,
+    kind: 'NEW_BUSINESS',
+    customerId: null,
+    renewalContractId: null,
     ...overrides,
   }
 }

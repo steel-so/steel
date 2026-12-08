@@ -604,3 +604,26 @@ export function notifyCrmRetentionTask(input: {
     dedupeKey: `crm-retention-task:${input.dedupeKey}`,
   })
 }
+
+// ─── customer growth: renewals ──────────────────────────────────────────────
+
+/** A customer contract is close to (or past) its due date; once per term and stage. */
+export function notifyCrmCustomerRenewal(input: {
+  workspaceId: string
+  contractName: string
+  customerName: string
+  recipientId: string | null | undefined
+  body: string
+  dedupeKey: string
+}): Promise<number> {
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: [input.recipientId],
+    actorId: null,
+    kind: 'CRM_CONTRACT_EXPIRING',
+    title: `Renovação: ${input.contractName} · ${input.customerName}`,
+    body: input.body,
+    path: '/crm/customers/renewals',
+    dedupeKey: input.dedupeKey,
+  })
+}

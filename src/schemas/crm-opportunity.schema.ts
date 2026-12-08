@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_OPPORTUNITY_KINDS } from '@/src/lib/crm-opportunity-kind'
 import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { clearableText } from '@/src/schemas/clearable.schema'
 import { CustomFieldsInputSchema } from '@/src/schemas/crm-custom-field.schema'
@@ -56,6 +57,11 @@ export const CreateCrmOpportunitySchema = z.object({
   source: z.string().max(100).optional(),
   customFields: CustomFieldsInputSchema.optional(),
   ...lossFields,
+  // Customer growth: why the deal exists and the customer/contract it is for.
+  kind: z.enum(CRM_OPPORTUNITY_KINDS).optional(),
+  customerId: z.string().min(1).optional(),
+  renewalContractId: z.string().min(1).optional(),
+  renewalTermEnd: z.coerce.date().optional(),
   // Products/services linked at creation; each becomes a line item. When
   // `amount` is omitted it defaults to the sum of the line item totals.
   lineItems: z.array(CreateCrmOpportunityLinkedItemSchema).max(100).optional(),

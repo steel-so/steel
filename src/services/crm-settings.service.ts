@@ -13,6 +13,8 @@ export type ResolvedCrmSettings = Pick<
   | 'proposalValidityDays'
   | 'notifyProposalExpiry'
   | 'customerInactiveAfterDays'
+  | 'renewalLeadDays'
+  | 'renewalAutoCreateOpportunity'
 >
 
 export const CrmSettingsService = {
@@ -79,12 +81,16 @@ export const CrmSettingsService = {
       proposalValidityDays,
       notifyProposalExpiry,
       customerInactiveAfterDays,
+      renewalLeadDays,
+      renewalAutoCreateOpportunity,
     } = toCrmSettingsDTO(workspaceId, result.value)
     return ok({
       leadReopenStage,
       proposalValidityDays,
       notifyProposalExpiry,
       customerInactiveAfterDays,
+      renewalLeadDays,
+      renewalAutoCreateOpportunity,
     })
   },
 }

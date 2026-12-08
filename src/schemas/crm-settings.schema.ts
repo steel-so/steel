@@ -36,6 +36,8 @@ export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
 export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
 export const CRM_CUSTOMER_INACTIVE_DAYS_MAX = 730
+export const CRM_RENEWAL_LEAD_DAYS_MIN = 7
+export const CRM_RENEWAL_LEAD_DAYS_MAX = 365
 
 /**
  * Valores iniciais das configurações do CRM (a atribuição de responsável
@@ -48,11 +50,15 @@ export const CRM_SETTINGS_DEFAULTS = {
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
   customerInactiveAfterDays: 90,
+  renewalLeadDays: 60,
+  renewalAutoCreateOpportunity: true,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
   customerInactiveAfterDays: number
+  renewalLeadDays: number
+  renewalAutoCreateOpportunity: boolean
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -97,6 +103,19 @@ export const UpdateCrmSettingsSchema = z
         `O máximo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias`,
       )
       .optional(),
+    renewalLeadDays: z
+      .number()
+      .int('Informe um número inteiro de dias')
+      .min(
+        CRM_RENEWAL_LEAD_DAYS_MIN,
+        `O mínimo é de ${CRM_RENEWAL_LEAD_DAYS_MIN} dias`,
+      )
+      .max(
+        CRM_RENEWAL_LEAD_DAYS_MAX,
+        `O máximo é de ${CRM_RENEWAL_LEAD_DAYS_MAX} dias`,
+      )
+      .optional(),
+    renewalAutoCreateOpportunity: z.boolean().optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

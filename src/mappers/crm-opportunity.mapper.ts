@@ -46,6 +46,9 @@ export function toCrmOpportunityDTO(
     lossResumeAt: opportunity.lossResumeAt
       ? opportunity.lossResumeAt.toISOString()
       : null,
+    kind: opportunity.kind,
+    customerId: opportunity.customerId,
+    renewalContractId: opportunity.renewalContractId,
     ...(opportunity.lineItems
       ? {
           lineItems: opportunity.lineItems.map(({ id, productId, name }) => ({

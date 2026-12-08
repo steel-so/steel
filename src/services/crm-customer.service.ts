@@ -12,7 +12,11 @@ import {
   type ListCrmCustomersQuery,
 } from '@/src/schemas/crm-customer.schema'
 import { assertModuleMember } from './authz'
+import { CrmCustomerGrowthHooks } from './crm-customer-growth-hooks.service'
+import { CrmCustomerOpportunityService } from './crm-customer-opportunity.service'
+import { CrmCustomerRecommendationService } from './crm-customer-recommendation.service'
 import { CrmCustomerRecordService } from './crm-customer-record.service'
+import { CrmCustomerRenewalService } from './crm-customer-renewal.service'
 
 /**
  * Clientes. `list`, `exportCsv` and `filterOptions` are the read-only view
@@ -45,6 +49,15 @@ async function guard(
 
 export const CrmCustomerService = {
   ...CrmCustomerRecordService,
+
+  // Customer growth: deals, expansion suggestions and renewals.
+  listOpportunities: CrmCustomerOpportunityService.listForCustomer,
+  createOpportunity: CrmCustomerOpportunityService.createForCustomer,
+  listRecommendations: CrmCustomerRecommendationService.listForCustomer,
+  listRenewals: CrmCustomerRenewalService.list,
+  setRenewalStatus: CrmCustomerRenewalService.setRenewalStatus,
+  renewalTick: CrmCustomerRenewalService.renewalTick,
+  onOpportunityStageChange: CrmCustomerGrowthHooks.onOpportunityStageChange,
 
   async list(
     actorId: string,

@@ -44,6 +44,9 @@ export function toCrmCustomerContractDTO(
     dueAt: iso(contractDueAt(toContractLike(row))),
     status: row.status,
     autoRenew: row.autoRenew,
+    renewalStatus: row.renewalStatus,
+    churnReason: row.churnReason,
+    renewalResolvedAt: iso(row.renewalResolvedAt),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

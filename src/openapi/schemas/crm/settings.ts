@@ -33,6 +33,15 @@ export const CrmSettingsDTO = dto(
         'Dias sem contrato ativo nem atividade até o cliente ficar inativo (7 a 730).',
       example: 90,
     }),
+    renewalLeadDays: z.number().int().meta({
+      description:
+        'Dias antes do vencimento em que o worker abre a oportunidade de renovação do contrato (7 a 365).',
+      example: 60,
+    }),
+    renewalAutoCreateOpportunity: z.boolean().meta({
+      description:
+        'Abrir a oportunidade de renovação automaticamente. Só OWNER/ADMIN alteram.',
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

@@ -32,6 +32,8 @@ export const CrmSettingsRepository = {
       opportunityOwnerStrategy?: CrmOwnerStrategy[]
       opportunityOwnerPool?: string[]
       customerInactiveAfterDays?: number
+      renewalLeadDays?: number
+      renewalAutoCreateOpportunity?: boolean
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {
