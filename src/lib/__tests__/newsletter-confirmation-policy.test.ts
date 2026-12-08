@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isTrustedNewsletterEmail,
   requiresNewsletterConfirmation,
-} from '../confirmation-policy'
+} from '@/src/lib/newsletter/confirmation-policy'
 
 describe('newsletter confirmation policy', () => {
   it.each(['ana@stratustelecom.com.br', ' Ana@StratusTelecom.com.br '])(

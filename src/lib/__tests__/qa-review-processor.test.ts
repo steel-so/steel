@@ -2,9 +2,9 @@ import type { Job } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { logger } from '@/lib/axiom/logger'
 import { databaseError } from '@/src/errors'
+import { processQaReview } from '@/src/lib/queue/processors/qa-review'
 import { err, ok } from '@/src/lib/result'
 import { QaReviewService } from '@/src/services/qa-review.service'
-import { processQaReview } from '../qa-review'
 
 vi.mock('@/src/services/qa-review.service', () => ({
   QaReviewService: { run: vi.fn() },
