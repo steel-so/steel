@@ -132,7 +132,8 @@ describe('SdTicketSignatureService', () => {
   })
 
   describe('create', () => {
-    const dto = { image: dataUrl(PNG), signerName: 'Ana' } as never
+    const base = { image: dataUrl(PNG), signerName: 'Ana' }
+    const dto = base as never
 
     beforeEach(() => {
       vi.mocked(SdTicketRepository.findById).mockResolvedValue(
@@ -149,9 +150,9 @@ describe('SdTicketSignatureService', () => {
     it('rejects an invalid image', async () => {
       expectErr(
         await Service.create('u', 'ws1', 't1', {
-          ...dto,
+          ...base,
           image: dataUrl(Buffer.from('nope nope nope')),
-        }),
+        } as never),
         'VALIDATION_ERROR',
       )
     })
@@ -204,11 +205,11 @@ describe('SdTicketSignatureService', () => {
 
     it('uses the provided purpose, document and e-mail', async () => {
       await Service.create('u', 'ws1', 't1', {
-        ...dto,
+        ...base,
         purpose: 'Entrega',
         signerDocument: '123',
         signerEmail: 'a@b.c',
-      })
+      } as never)
       expect(Repo.create).toHaveBeenCalledWith(
         expect.objectContaining({
           purpose: 'Entrega',

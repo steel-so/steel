@@ -62,7 +62,8 @@ describe('CrmProductRelationService', () => {
   })
 
   describe('create', () => {
-    const dto = { relatedProductId: 'p2', relation: 'UPSELL' } as never
+    const base = { relatedProductId: 'p2', relation: 'UPSELL' }
+    const dto = base as never
 
     it('rejects unauthorized actors', async () => {
       vi.mocked(assertModuleMember).mockResolvedValue(err(forbidden('no')))
@@ -118,10 +119,10 @@ describe('CrmProductRelationService', () => {
     it('passes the optional fields through', async () => {
       vi.mocked(Repo.create).mockResolvedValue(ok(row))
       await Service.create('u', 'w', 'p1', {
-        ...dto,
+        ...base,
         minContractAgeDays: 30,
         note: 'n',
-      })
+      } as never)
       expect(Repo.create).toHaveBeenCalledWith(
         expect.objectContaining({ minContractAgeDays: 30, note: 'n' }),
       )

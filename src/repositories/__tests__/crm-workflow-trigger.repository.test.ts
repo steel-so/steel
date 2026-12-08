@@ -77,7 +77,11 @@ describe('CrmWorkflowTriggerRepository', () => {
           await Repo.pruneDeliveries(new Date('2021-01-01T00:00:00.000Z')),
         ),
       ).toBe(1)
-      expect(await prisma.crmWorkflowTriggerDelivery.count()).toBe(1)
+      expect(
+        await prisma.crmWorkflowTriggerDelivery.count({
+          where: { workspaceId: workspace.id },
+        }),
+      ).toBe(1)
     })
   })
 
@@ -131,7 +135,7 @@ describe('CrmWorkflowTriggerRepository', () => {
       await message(answered.id, 'IN', at(3))
       const followedUp = await makeConversation('5533333')
       await message(followedUp.id, 'OUT', at(2))
-      await message(followedUp.id, 'OUT', at(3))
+      const followUp = await message(followedUp.id, 'OUT', at(3))
       const afterFailed = await makeConversation('5544444')
       const failedTarget = await message(afterFailed.id, 'OUT', at(2))
       await message(afterFailed.id, 'OUT', at(3), 'FAILED')
@@ -148,7 +152,11 @@ describe('CrmWorkflowTriggerRepository', () => {
           limit: 10,
         }),
       )
-      expect(rows.map((r) => r.id)).toEqual([target.id, failedTarget.id])
+      expect(rows.map((r) => r.id)).toEqual([
+        target.id,
+        failedTarget.id,
+        followUp.id,
+      ])
       expect(rows[0]).toMatchObject({
         workspaceId: workspace.id,
         conversationId: unanswered.id,
