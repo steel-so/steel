@@ -14,6 +14,10 @@ import {
   CrmWorkflowVersionRepository,
 } from '../crm-workflow.repository'
 
+function publishAs(actorId: string) {
+  return { actorId, settings: { name: 'Automation', description: null } }
+}
+
 describe('CrmWorkflowRepository', () => {
   describe('listByWorkspace()', () => {
     it('should exclude soft-deleted workflows', async () => {
@@ -83,6 +87,7 @@ describe('CrmWorkflowRepository', () => {
         await CrmWorkflowVersionRepository.activateDraft(
           workflow.id,
           workflow.versions[0].id,
+          publishAs(user.id),
         ),
       )
       expect(activated.activated.status).toBe('ACTIVE')
@@ -105,6 +110,7 @@ describe('CrmWorkflowVersionRepository', () => {
         await CrmWorkflowVersionRepository.activateDraft(
           workflow.id,
           workflow.versions[0].id,
+          publishAs(user.id),
         ),
       )
       expect(result.activated.status).toBe('ACTIVE')
@@ -125,6 +131,7 @@ describe('CrmWorkflowVersionRepository', () => {
         await CrmWorkflowVersionRepository.activateDraft(
           workflow.id,
           workflow.versions[0].id,
+          publishAs(user.id),
         ),
       )
 
@@ -273,6 +280,7 @@ async function seedActiveWorkflow(
     await CrmWorkflowVersionRepository.activateDraft(
       workflow.id,
       workflow.versions[0].id,
+      publishAs(userId),
     ),
   )
   return { workflow, activated, newDraft }
@@ -406,6 +414,7 @@ describe('CrmWorkflowVersionRepository — lookups and transitions', () => {
       await CrmWorkflowVersionRepository.activateDraft(
         workflow.id,
         newDraft.id,
+        publishAs(user.id),
       ),
     )
     expect(second.activated.version).toBe(2)
@@ -424,13 +433,18 @@ describe('CrmWorkflowVersionRepository — lookups and transitions', () => {
     const other = await seedCrmWorkflow(workspace.id, user.id)
 
     expectErr(
-      await CrmWorkflowVersionRepository.activateDraft(workflow.id, 'missing'),
+      await CrmWorkflowVersionRepository.activateDraft(
+        workflow.id,
+        'missing',
+        publishAs(user.id),
+      ),
       'DATABASE_ERROR',
     )
     expectErr(
       await CrmWorkflowVersionRepository.activateDraft(
         workflow.id,
         other.versions[0].id,
+        publishAs(user.id),
       ),
       'DATABASE_ERROR',
     )
@@ -438,6 +452,7 @@ describe('CrmWorkflowVersionRepository — lookups and transitions', () => {
       await CrmWorkflowVersionRepository.activateDraft(
         workflow.id,
         activated.id,
+        publishAs(user.id),
       ),
       'DATABASE_ERROR',
     )
@@ -525,7 +540,9 @@ describe('CrmWorkflowRunRepository — runs and steps', () => {
     ).toEqual([second.id, first.id])
     expect(
       expectOk(
-        await CrmWorkflowRunRepository.listByWorkflow(workflow.id, 1),
+        await CrmWorkflowRunRepository.listByWorkflow(workflow.id, {
+          limit: 1,
+        }),
       ).map((r) => r.id),
     ).toEqual([second.id])
   })
