@@ -1,7 +1,14 @@
 import { logger } from '@/lib/axiom/logger'
+import { BETTER_AUTH_URL } from '@/lib/env/server'
+import { crmCampaignLinkInvalid } from '@/src/errors'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
-import { ok, type Result } from '@/src/lib/result'
+import {
+  isNewsletterTrackedUrl,
+  verifyNewsletterTrackedLinkToken,
+} from '@/src/lib/crm-newsletter/tracked-links'
+import { err, ok, type Result } from '@/src/lib/result'
+import { isTestLinkId, TEST_LINK_PREFIX } from '@/src/lib/tracked-link-token'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import type { ResendWebhookEvent } from '@/src/schemas/crm-campaign.schema'
 import { CrmNewsletterBridge } from './crm-newsletter-bridge.service'
@@ -20,6 +27,70 @@ import { CrmNewsletterBridge } from './crm-newsletter-bridge.service'
  * - complained: the subscriber leaves that newsletter (COMPLAINED).
  */
 export const CrmNewsletterTrackingService = {
+  /**
+   * Click on a template link of an issue: stores the audited click (who,
+   * which link, when, from where), marks the recipient and the subscriber
+   * and fires the bridge, then returns the signed destination. Links of a
+   * test send have no recipient: only logged.
+   */
+  async resolveLinkClick(
+    token: string,
+    url: string,
+    now: Date,
+    origin: { ipAddress: string | null; userAgent: string | null },
+  ): Promise<Result<string>> {
+    const recipientId = verifyNewsletterTrackedLinkToken(token, url)
+    if (!recipientId) return err(crmCampaignLinkInvalid())
+    if (isTestLinkId(recipientId)) {
+      logger.info('crm.newsletter.test_link_clicked', {
+        component: 'CrmNewsletterTrackingService',
+        actorId: recipientId.slice(TEST_LINK_PREFIX.length),
+        url,
+      })
+      return ok(url)
+    }
+
+    const R = CrmNewsletterDeliveryRepository
+    const found = await R.findById(recipientId)
+    if (!found.ok) return found
+    if (!found.value) return err(crmCampaignLinkInvalid())
+    const recipient = found.value
+
+    const recorded = await R.recordClick({
+      issueId: recipient.issueId,
+      recipientId,
+      url,
+      clickedAt: now,
+      ipAddress: origin.ipAddress,
+      userAgent: origin.userAgent,
+    })
+    if (!recorded.ok) {
+      logger.warn('crm.newsletter.link_click_not_recorded', {
+        component: 'CrmNewsletterTrackingService',
+        recipientId,
+      })
+      return ok(url)
+    }
+    const opened = await R.markFirst(recipientId, 'openedAt', now)
+    await R.markFirst(recipientId, 'clickedAt', now)
+    await R.touchSubscriber(recipient.subscriberId, 'lastClickedAt', now)
+    if (opened.ok && opened.value) {
+      await CrmNewsletterBridge.emit({
+        type: 'issue_opened',
+        subscriberId: recipient.subscriberId,
+        issueId: recipient.issueId,
+      })
+    }
+    await CrmNewsletterBridge.emit({
+      type: 'link_clicked',
+      subscriberId: recipient.subscriberId,
+      issueId: recipient.issueId,
+      recipientId,
+      url,
+    })
+    return ok(url)
+  },
+
   async onEmailEvent(
     event: ResendWebhookEvent,
     now: Date,
@@ -70,6 +141,16 @@ export const CrmNewsletterTrackingService = {
         const clicked = await R.markFirst(recipient.id, 'clickedAt', at)
         if (!clicked.ok) return clicked
         const url = clickedLink(event.data)
+        // Our own redirect already audited this click (and fired the bridge).
+        if (url && isNewsletterTrackedUrl(url, BETTER_AUTH_URL)) {
+          const touched = await R.touchSubscriber(
+            recipient.subscriberId,
+            'lastClickedAt',
+            at,
+          )
+          if (!touched.ok) return touched
+          break
+        }
         if (url) {
           const recorded = await R.recordClick({
             issueId: recipient.issueId,

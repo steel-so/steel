@@ -20,6 +20,7 @@ import {
   newsletterFromHeader,
   newsletterTags,
 } from '@/src/lib/crm-newsletter/email'
+import { addNewsletterLinkTracking } from '@/src/lib/crm-newsletter/tracked-links'
 import { type BatchEmail, sendEmailBatch } from '@/src/lib/mail/send-batch'
 import {
   createPreferencesToken,
@@ -610,7 +611,7 @@ export const CrmNewsletterSendService = {
         from,
         to: row.email,
         subject: email.subject,
-        html: email.html,
+        html: addNewsletterLinkTracking(email.html, row.id, BETTER_AUTH_URL),
         text: email.text,
         headers: newsletterUnsubscribeHeaders(links),
         tags: newsletterTags(issue.id),

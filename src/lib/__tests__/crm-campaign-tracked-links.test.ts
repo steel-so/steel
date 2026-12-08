@@ -72,3 +72,10 @@ describe('addCampaignLinkTracking', () => {
     expect(addCampaignLinkTracking(html, 'rec_1', BASE)).toBe(html)
   })
 })
+
+describe('unsubscribe page', () => {
+  it('should stay untouched in campaign e-mails', () => {
+    const html = '<a href="https://app.example.com/unsubscribe/tok">sair</a>'
+    expect(addCampaignLinkTracking(html, 'rec_1', BASE)).toBe(html)
+  })
+})

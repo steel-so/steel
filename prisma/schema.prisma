@@ -11043,6 +11043,9 @@ model CrmNewsletterLinkClick {
   recipientId String   @map("recipient_id")
   url         String
   clickedAt   DateTime @map("clicked_at")
+  /// Audit of clicks on our own redirect (null on clicks the Resend webhook reported).
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
   createdAt   DateTime @default(now()) @map("created_at")
 
   issue     CrmNewsletterIssue          @relation(fields: [issueId], references: [id], onDelete: Cascade)

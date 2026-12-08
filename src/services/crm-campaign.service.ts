@@ -19,6 +19,7 @@ import {
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import { toCampaignWaId } from '@/src/lib/crm-campaign/phone'
 import { publishedSitePages } from '@/src/lib/crm-campaign/site-destination'
+import { addCampaignLinkTracking } from '@/src/lib/crm-campaign/tracked-links'
 import {
   campaignWhatsAppUsesLink,
   templateBlockedReason,
@@ -30,6 +31,7 @@ import { err, ok, type Result } from '@/src/lib/result'
 import { checkCampaignSender } from '@/src/lib/sending-domain/campaign-sender'
 import { publicSiteUrl } from '@/src/lib/sites/public-url'
 import { parseSiteSnapshot } from '@/src/lib/sites/snapshot'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 import { parseStoredButtons } from '@/src/lib/whatsapp/buttons'
 import {
   templateButtons,
@@ -1061,7 +1063,11 @@ export const CrmCampaignService = {
               from: campaign.value.emailFrom,
               to: dto.email,
               subject: `[Teste] ${email.value.subject}`,
-              html: email.value.html,
+              html: addCampaignLinkTracking(
+                email.value.html,
+                testLinkId(actorId),
+                BETTER_AUTH_URL,
+              ),
               text: email.value.text,
             })
             result.email = 'sent'

@@ -16,6 +16,7 @@ import {
 } from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
+import { isTestLinkId, TEST_LINK_PREFIX } from '@/src/lib/tracked-link-token'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
@@ -133,6 +134,14 @@ export const CrmCampaignTrackingService = {
   ): Promise<Result<string>> {
     const recipientId = verifyCampaignTrackedLinkToken(token, url)
     if (!recipientId) return err(crmCampaignLinkInvalid())
+    if (isTestLinkId(recipientId)) {
+      logger.info('crm.campaign.test_link_clicked', {
+        component: 'CrmCampaignTrackingService',
+        actorId: recipientId.slice(TEST_LINK_PREFIX.length),
+        url,
+      })
+      return ok(url)
+    }
 
     const recipient = await CrmCampaignRecipientRepository.findById(recipientId)
     if (!recipient.ok) return recipient

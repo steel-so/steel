@@ -21,6 +21,7 @@ import {
 } from '@/src/lib/crm-newsletter/email'
 import { createNewsletterStarterDocument } from '@/src/lib/crm-newsletter/starter'
 import { newsletterTestSendLimiter } from '@/src/lib/crm-newsletter/test-send-limiter'
+import { addNewsletterLinkTracking } from '@/src/lib/crm-newsletter/tracked-links'
 import { defaultFrom } from '@/src/lib/mail/client'
 import { sendEmail } from '@/src/lib/mail/send'
 import { newsletterIssueUrl } from '@/src/lib/newsletter/urls'
@@ -28,6 +29,7 @@ import type { PermissionAction } from '@/src/lib/permissions'
 import { consume } from '@/src/lib/rate-limit'
 import { err, ok, type Result } from '@/src/lib/result'
 import { resolveVerifiedSender } from '@/src/lib/sending-domain/resolve-sender'
+import { testLinkId } from '@/src/lib/tracked-link-token'
 import {
   toCrmNewsletterIssueDTO,
   toCrmNewsletterIssueRecipientDTO,
@@ -502,7 +504,11 @@ export const CrmNewsletterIssueService = {
           from,
           to: recipient,
           subject: `[Teste] ${email.subject}`,
-          html: email.html,
+          html: addNewsletterLinkTracking(
+            email.html,
+            testLinkId(actorId),
+            BETTER_AUTH_URL,
+          ),
           text: email.text,
           ...(newsletter.replyTo ? { replyTo: newsletter.replyTo } : {}),
           tags: [{ name: 'kind', value: 'newsletter-test' }],
