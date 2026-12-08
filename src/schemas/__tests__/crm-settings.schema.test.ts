@@ -16,10 +16,14 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       funnelAutomationDisabledEvents: [],
       funnelAutomationMaxPerLeadPerDay: 5,
       funnelNotifyOwner: true,
+      goalNotificationsEnabled: true,
+      goalAlertThresholds: [50, 80, 100],
+      goalNotifyManagers: false,
       customerWinbackEnabled: false,
       customerWinbackCampaignId: null,
       renewalLeadDays: 60,
       renewalAutoCreateOpportunity: true,
+      workflowRunRetentionDays: 90,
       reportsMemberVisibility: 'OWN',
     })
   })

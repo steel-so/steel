@@ -88,6 +88,9 @@ export function RecordContactCell({
   )
 }
 
+type TourPart = 'search' | 'filter' | 'new' | 'board'
+type TourAnchor = { 'data-tour': string }
+
 export function CrmRecordTable<T extends RecordRow>({
   title,
   total,
@@ -108,6 +111,7 @@ export function CrmRecordTable<T extends RecordRow>({
   emptyLabel,
   checked,
   onCheckedChange,
+  tourAnchors,
 }: {
   title: string
   total: number
@@ -129,6 +133,8 @@ export function CrmRecordTable<T extends RecordRow>({
   emptyLabel: string
   checked: Set<string>
   onCheckedChange: (next: Set<string>) => void
+  /** Guided-tour anchors for the toolbar parts and the table body. */
+  tourAnchors?: Partial<Record<TourPart, TourAnchor>>
 }) {
   const allChecked = rows.length > 0 && rows.every((row) => checked.has(row.id))
   const toggle = (id: string, on: boolean) => {
@@ -145,7 +151,10 @@ export function CrmRecordTable<T extends RecordRow>({
         <span className='rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] text-primary'>
           {total}
         </span>
-        <div className='relative ml-2 min-w-48 flex-1'>
+        <div
+          {...tourAnchors?.search}
+          className='relative ml-2 min-w-48 flex-1'
+        >
           <SteelIcon
             icon={Search01Icon}
             strokeWidth={2}
@@ -167,6 +176,7 @@ export function CrmRecordTable<T extends RecordRow>({
                   variant='outline'
                   size='sm'
                   aria-label='Filtrar'
+                  {...tourAnchors?.filter}
                   className='relative gap-1.5'
                 >
                   <SteelIcon icon={FilterIcon} strokeWidth={2} />
@@ -183,14 +193,14 @@ export function CrmRecordTable<T extends RecordRow>({
         ) : null}
         {options}
         {onNew ? (
-          <Button size='sm' onClick={onNew}>
+          <Button size='sm' onClick={onNew} {...tourAnchors?.new}>
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
             {newLabel}
           </Button>
         ) : null}
       </div>
       {chips}
-      <div className='min-h-0 flex-1 overflow-auto'>
+      <div {...tourAnchors?.board} className='min-h-0 flex-1 overflow-auto'>
         {isLoading ? (
           <div className='space-y-2 p-4'>
             {['a', 'b', 'c', 'd', 'e', 'f'].map((key) => (

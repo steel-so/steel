@@ -132,18 +132,18 @@ describe('capture extension — field changes', () => {
     expect(ctx.createMany).not.toHaveBeenCalled()
   })
 
-  it('splits a stage move and a cadastral edit into their categories', async () => {
+  it('splits an owner move and a cadastral edit into their categories', async () => {
     ctx.client.crmLead.findUnique.mockResolvedValue(
-      leadRow({ stage: 'RECEIVED', city: 'Recife' }),
+      leadRow({ ownerId: 'u1', city: 'Recife' }),
     )
     const hooks = buildCaptureHooks(ctx.client as never)
     await asUser(() =>
       hooks.crmLead.update({
         args: {
           where: { id: 'l1' },
-          data: { stage: 'IN_CONTACT', city: 'Rio' },
+          data: { ownerId: 'u2', city: 'Rio' },
         },
-        query: vi.fn(async () => leadRow({ stage: 'IN_CONTACT', city: 'Rio' })),
+        query: vi.fn(async () => leadRow({ ownerId: 'u2', city: 'Rio' })),
       }),
     )
     expect(ctx.created.map((e) => e.category).sort()).toEqual([

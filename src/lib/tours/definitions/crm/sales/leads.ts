@@ -2,7 +2,7 @@ import type { TourDefinition } from '../../../types'
 
 export const crmLeadsTour: TourDefinition = {
   key: 'crm.leads',
-  version: 1,
+  version: 2,
   module: 'crm',
   title: 'Leads e menu do CRM',
   description: 'Acompanhe cada lead por etapa, até virar uma oportunidade.',
@@ -10,8 +10,8 @@ export const crmLeadsTour: TourDefinition = {
   docsHref: '/docs/crm/leads',
   steps: [
     {
-      title: 'Seus leads em um quadro',
-      body: 'Lead é uma pessoa ou empresa que demonstrou interesse. Aqui você vê todos organizados por etapa e acompanha cada um até o fechamento.',
+      title: 'Seus leads em uma tabela',
+      body: 'Lead é uma pessoa ou empresa que demonstrou interesse. Aqui você vê todos em uma tabela, com a etapa de cada um, e acompanha cada lead até o fechamento.',
     },
     {
       target: 'crm-home-leads',
@@ -21,26 +21,26 @@ export const crmLeadsTour: TourDefinition = {
     },
     {
       target: 'leads-board',
-      title: 'Etapas do funil',
-      body: 'Cada coluna é uma etapa, de "Lead recebido" a "Fechado/Encerrado". Clique em um card para abrir o lead e ver o que falta para ele avançar.',
+      title: 'Tabela de leads',
+      body: 'Cada linha é um lead, com a etapa do funil, de "Lead recebido" a "Fechado/Encerrado". Clique em uma linha para abrir o lead e ver o que falta para ele avançar.',
       placement: 'top',
     },
     {
       target: 'leads-search',
       title: 'Buscar leads',
-      body: 'Digite um nome, empresa ou e-mail para achar um lead rapidamente. A busca filtra o quadro enquanto você escreve.',
+      body: 'Digite um nome, empresa ou e-mail para achar um lead rapidamente. A busca filtra a tabela enquanto você escreve.',
       placement: 'bottom',
     },
     {
       target: 'leads-filter',
-      title: 'Filtrar e ordenar',
-      body: 'Em "Filtrar" você refina por campo, como empresa, cidade ou origem. Em "Ordenar" pode listar por Pontuação para atender primeiro os leads mais quentes.',
+      title: 'Filtrar',
+      body: 'Em "Filtrar" você refina por estágio, temperatura, origem, empresa ou vendedor, e atende primeiro os leads mais quentes.',
       placement: 'bottom',
     },
     {
       target: 'leads-apollo',
       title: 'Trazer leads prontos',
-      body: 'Use "Importar da Apollo" para buscar contatos por filtros, ou "Importar CSV" para subir uma planilha sua. Os contatos importados passam a aparecer no quadro.',
+      body: 'Use "Importar da Apollo" para buscar contatos por filtros, ou "Importar CSV" para subir uma planilha sua. Os contatos importados passam a aparecer na tabela.',
       placement: 'bottom',
     },
     {

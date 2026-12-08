@@ -32,6 +32,7 @@ export const WORKSPACE_CHILD_MODELS: Record<string, (ws: string) => Where> = {
   }),
   crmPipelineStage: (ws) => ({ pipeline: { workspaceId: ws } }),
   crmOpportunityLineItem: (ws) => ({ opportunity: { workspaceId: ws } }),
+  crmPriceListItem: (ws) => ({ priceList: { workspaceId: ws } }),
   crmLeadInterestProduct: (ws) => ({ lead: { workspaceId: ws } }),
   crmLeadQualification: (ws) => ({ lead: { workspaceId: ws } }),
   crmLeadProposalPresentation: (ws) => ({ lead: { workspaceId: ws } }),
