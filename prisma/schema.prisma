@@ -15236,9 +15236,8 @@ model CrmCustomer {
   sourceLead   CrmLead?    @relation(fields: [sourceLeadId], references: [id], onDelete: SetNull)
   accountOwner User?       @relation("CrmCustomerAccountOwner", fields: [accountOwnerId], references: [id], onDelete: SetNull)
 
-  contracts   CrmCustomerContract[]
-  enrollments CrmCustomerCampaignEnrollment[]
   contracts     CrmCustomerContract[]
+  enrollments   CrmCustomerCampaignEnrollment[]
   opportunities CrmOpportunity[]
 
   @@unique([workspaceId, personId])
