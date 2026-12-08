@@ -36,7 +36,7 @@ describe('POST /api/newsletters/subscribe', () => {
     const body = {
       workspaceSlug: workspace.slug,
       newsletterSlug: 'novidades',
-      email: 'Leitor@Example.com',
+      email: 'Leitor@StratusTelecom.com.br',
       consent: true,
     }
     const first = await postJson('/api/newsletters/subscribe', body)
@@ -54,7 +54,7 @@ describe('POST /api/newsletters/subscribe', () => {
     })
 
     const row = await prisma.crmNewsletterSubscriber.findFirstOrThrow({
-      where: { email: 'leitor@example.com' },
+      where: { email: 'leitor@stratustelecom.com.br' },
     })
     expect(row).toMatchObject({ status: 'ACTIVE', source: 'PUBLIC_PAGE' })
     expect(row.consentText).toBeTruthy()
