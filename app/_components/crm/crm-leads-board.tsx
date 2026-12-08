@@ -23,6 +23,7 @@ import {
   STAGE_LABELS,
   STAGE_STYLES,
 } from '@/app/_components/crm/crm-lead-stage'
+import { LeadStageMovePanel } from '@/app/_components/crm/crm-lead-stage-panel'
 import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
 import {
   applyNlResult,
@@ -89,6 +90,7 @@ import {
   useSetCrmLeadInterestProducts,
   useUpsertCrmLeadQualification,
 } from '@/src/hooks/use-crm-lead-pipeline'
+import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import {
   createCrmResource,
   useCrmResourceList,
@@ -138,14 +140,40 @@ function LeadCardBody({ lead }: { lead: CrmLeadDTO }) {
 
 export const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
   RECEIVED: 'Para avançar: registre a primeira tentativa de contato.',
-  IN_CONTACT:
-    'Para avançar: registre um contato efetivo (uma conversa realizada).',
   QUALIFIED:
-    'Para avançar: informe a previsão de fechamento e o decisor (nome e cargo).',
-  OPPORTUNITY: 'Para avançar: registre a reunião e crie a proposta comercial.',
-  PROPOSAL:
-    'Para avançar: registre o resultado da proposta (ganho ou perdido).',
-  CLOSED: 'Negócio encerrado.',
+    'Para avançar: registre o contato com o lead e os produtos de interesse.',
+  IN_SERVICE:
+    'Para avançar: informe a previsão de fechamento e o decisor (nome e cargo) e agende a demonstração.',
+  DEMO_SCHEDULED: 'Para avançar: realize a demonstração e crie a proposta.',
+  DEMO_DONE: 'Para avançar: crie e envie a proposta comercial.',
+  PROPOSAL_SENT:
+    'Para avançar: registre a apresentação da proposta e negocie com o lead.',
+  NEGOTIATION: 'Para avançar: envie a proposta final para aprovação.',
+  AWAITING_APPROVAL:
+    'Para avançar: registre o resultado (venda realizada ou perdida).',
+  WON: 'Venda realizada.',
+  LOST: 'Venda perdida.',
+}
+
+/** Etapas em que o painel mostra o formulário de contato. */
+const CONTACT_STAGES: CrmLeadStageDTO[] = [
+  'RECEIVED',
+  'QUALIFIED',
+  'IN_SERVICE',
+]
+const DEMO_STAGES: CrmLeadStageDTO[] = [
+  'IN_SERVICE',
+  'DEMO_SCHEDULED',
+  'DEMO_DONE',
+]
+const PROPOSAL_STAGES: CrmLeadStageDTO[] = [
+  'PROPOSAL_SENT',
+  'NEGOTIATION',
+  'AWAITING_APPROVAL',
+]
+
+function isClosedStage(stage: CrmLeadStageDTO) {
+  return stage === 'WON' || stage === 'LOST'
 }
 
 const INTEREST_LEVELS: { value: CrmLeadInterestLevelDTO; label: string }[] = [
@@ -301,6 +329,7 @@ export function CrmLeadsBoard({
     error,
     refetch,
   } = useCrmResourceList<CrmLeadDTO>(workspaceId, 'leads')
+  const moveStage = useMoveCrmLeadStage(workspaceId)
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
   // Deep link (`?record=<id>`, e.g. from Steel AI): opens that lead once loaded.
   useEffect(() => {
@@ -681,17 +710,16 @@ export function CrmLeadsBoard({
           const to = meta.overContainer as CrmLeadStageDTO
           setBoard(meta.previousValue)
 
-          if (!canDragLeadTo(from, to)) {
-            notify.error(
-              `Não dá para ir de "${STAGE_LABELS[from]}" para "${STAGE_LABELS[to]}" arrastando. Avance uma etapa por vez.`,
-            )
-            return
-          }
+          if (!canDragLeadTo(from, to)) return
 
-          setSelectedLeadId(String(meta.event.active.id))
-          notify.info(
-            `Preencha os dados do lead para avançar para "${STAGE_LABELS[to]}".`,
-          )
+          const leadId = String(meta.event.active.id)
+          moveStage
+            .mutateAsync({ leadId, stage: to })
+            .then(() => {
+              notify.success(`Lead movido para "${STAGE_LABELS[to]}"`)
+              void refetch()
+            })
+            .catch((err) => notify.error(err))
         }}
         className='flex min-h-0 flex-1 flex-col'
       >
@@ -982,10 +1010,10 @@ export function LeadStagePanel({
         <LeadCadencePanel
           workspaceId={workspaceId}
           leadId={lead.id}
-          canEnroll={lead.stage !== 'CLOSED'}
+          canEnroll={!isClosedStage(lead.stage)}
         />
 
-        {lead.stage === 'RECEIVED' || lead.stage === 'IN_CONTACT' ? (
+        {CONTACT_STAGES.includes(lead.stage) ? (
           <ContactAttemptForm
             workspaceId={workspaceId}
             lead={lead}
@@ -993,7 +1021,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'QUALIFIED' ? (
+        {lead.stage === 'QUALIFIED' || lead.stage === 'IN_SERVICE' ? (
           <QualificationForm
             workspaceId={workspaceId}
             lead={lead}
@@ -1001,7 +1029,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'OPPORTUNITY' ? (
+        {DEMO_STAGES.includes(lead.stage) ? (
           <OpportunityForms
             workspaceId={workspaceId}
             lead={lead}
@@ -1009,7 +1037,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'PROPOSAL' ? (
+        {PROPOSAL_STAGES.includes(lead.stage) ? (
           <ProposalStageForms
             workspaceId={workspaceId}
             lead={lead}
@@ -1017,7 +1045,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'CLOSED' ? (
+        {isClosedStage(lead.stage) ? (
           <ClosedSummary
             workspaceId={workspaceId}
             lead={lead}
@@ -1034,10 +1062,16 @@ export function LeadStagePanel({
           defaultTitle={`Proposta — ${lead.name}`}
         />
 
+        <LeadStageMovePanel
+          workspaceId={workspaceId}
+          lead={lead}
+          onChanged={onChanged}
+        />
+
         <ReopeningHistory workspaceId={workspaceId} leadId={lead.id} />
       </div>
 
-      {lead.stage !== 'CLOSED' ? (
+      {!isClosedStage(lead.stage) ? (
         <SheetFooter>
           <CloseLostAction
             workspaceId={workspaceId}
@@ -1245,7 +1279,7 @@ function ContactAttemptForm({
         </div>
       ) : null}
 
-      {lead.stage === 'IN_CONTACT' ? (
+      {lead.stage === 'IN_SERVICE' ? (
         <InterestProductsPicker workspaceId={workspaceId} lead={lead} />
       ) : null}
     </div>

@@ -60,11 +60,15 @@ import { useSelectedRecord } from './use-selected-record'
 
 const STAGE_TONE: Record<CrmLeadStageDTO, ChipTone> = {
   RECEIVED: 'blue',
-  IN_CONTACT: 'amber',
   QUALIFIED: 'emerald',
-  OPPORTUNITY: 'violet',
-  PROPOSAL: 'orange',
-  CLOSED: 'rose',
+  IN_SERVICE: 'amber',
+  DEMO_SCHEDULED: 'violet',
+  DEMO_DONE: 'violet',
+  PROPOSAL_SENT: 'orange',
+  NEGOTIATION: 'orange',
+  AWAITING_APPROVAL: 'amber',
+  WON: 'emerald',
+  LOST: 'rose',
 }
 
 const scoreTone = (score: number): ChipTone =>

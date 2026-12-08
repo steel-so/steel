@@ -28,11 +28,33 @@ import {
   useUpdateCrmSettings,
 } from '@/src/hooks/use-crm-settings'
 import {
+  CRM_LEAD_AUTOMATION_EVENTS,
+  CRM_LEAD_STAGES,
+  type CrmLeadStageValue,
+} from '@/src/lib/crm-funnel'
+import {
+  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX,
+  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN,
   CRM_LEAD_OPEN_STAGES,
   CRM_PROPOSAL_VALIDITY_DAYS_MAX,
   CRM_PROPOSAL_VALIDITY_DAYS_MIN,
   type CrmLeadOpenStage,
 } from '@/src/schemas/crm-settings.schema'
+
+const AUTOMATION_EVENT_LABELS: Record<
+  (typeof CRM_LEAD_AUTOMATION_EVENTS)[number],
+  string
+> = {
+  LEARN_MORE_CLICK: 'Clique em "Saiba mais" (lead qualificado)',
+  COMMERCIAL_INTEREST: 'Interesse comercial (cria uma oportunidade)',
+  SERVICE_STARTED: 'Atendimento iniciado',
+  DEMO_SCHEDULED: 'Demonstração agendada',
+  DEMO_DONE: 'Demonstração realizada',
+  PROPOSAL_SENT: 'Proposta enviada',
+  PROPOSAL_AWAITING_APPROVAL: 'Proposta aguardando aprovação',
+  SALE_CONFIRMED: 'Venda confirmada',
+  SALE_LOST: 'Recusa ou encerramento',
+}
 
 /**
  * Regras do funil e das propostas: valores iniciais sensatos que OWNER/ADMIN
@@ -50,13 +72,29 @@ export function CrmPipelineSettingsSection({
   const [reopenStage, setReopenStage] = useState<CrmLeadOpenStage>('RECEIVED')
   const [validityDays, setValidityDays] = useState('15')
   const [notifyExpiry, setNotifyExpiry] = useState(true)
+  const [automationEnabled, setAutomationEnabled] = useState(true)
+  const [maxStage, setMaxStage] = useState<CrmLeadStageValue>('NEGOTIATION')
+  const [disabledEvents, setDisabledEvents] = useState<string[]>([])
+  const [maxPerDay, setMaxPerDay] = useState('5')
+  const [notifyOwner, setNotifyOwner] = useState(true)
 
   useEffect(() => {
     if (!settings) return
     setReopenStage(settings.leadReopenStage)
     setValidityDays(String(settings.proposalValidityDays))
     setNotifyExpiry(settings.notifyProposalExpiry)
+    setAutomationEnabled(settings.funnelAutomationEnabled)
+    setMaxStage(settings.funnelAutomationMaxStage)
+    setDisabledEvents(settings.funnelAutomationDisabledEvents)
+    setMaxPerDay(String(settings.funnelAutomationMaxPerLeadPerDay))
+    setNotifyOwner(settings.funnelNotifyOwner)
   }, [settings])
+
+  const perDay = Number(maxPerDay)
+  const perDayValid =
+    Number.isInteger(perDay) &&
+    perDay >= CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN &&
+    perDay <= CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX
 
   const days = Number(validityDays)
   const daysValid =
@@ -67,7 +105,13 @@ export function CrmPipelineSettingsSection({
     !!settings &&
     (reopenStage !== settings.leadReopenStage ||
       days !== settings.proposalValidityDays ||
-      notifyExpiry !== settings.notifyProposalExpiry)
+      notifyExpiry !== settings.notifyProposalExpiry ||
+      automationEnabled !== settings.funnelAutomationEnabled ||
+      maxStage !== settings.funnelAutomationMaxStage ||
+      perDay !== settings.funnelAutomationMaxPerLeadPerDay ||
+      notifyOwner !== settings.funnelNotifyOwner ||
+      [...disabledEvents].sort().join() !==
+        [...settings.funnelAutomationDisabledEvents].sort().join())
 
   async function handleSave() {
     if (!daysValid) {
@@ -76,11 +120,23 @@ export function CrmPipelineSettingsSection({
       )
       return
     }
+    if (!perDayValid) {
+      notify.error(
+        `Informe de ${CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN} a ${CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX} movimentos automáticos por dia.`,
+      )
+      return
+    }
     try {
       await update.mutateAsync({
         leadReopenStage: reopenStage,
         proposalValidityDays: days,
         notifyProposalExpiry: notifyExpiry,
+        funnelAutomationEnabled: automationEnabled,
+        funnelAutomationMaxStage: maxStage,
+        funnelAutomationDisabledEvents:
+          disabledEvents as (typeof CRM_LEAD_AUTOMATION_EVENTS)[number][],
+        funnelAutomationMaxPerLeadPerDay: perDay,
+        funnelNotifyOwner: notifyOwner,
       })
       notify.success('Configurações salvas')
     } catch (err) {
@@ -124,9 +180,8 @@ export function CrmPipelineSettingsSection({
                   </SelectContent>
                 </Select>
                 <FieldDescription>
-                  O lead nunca pula uma etapa: se ainda não tiver os registros
-                  exigidos por ela, volta para a etapa mais avançada que eles
-                  permitem.
+                  Se o lead ainda não tiver os registros que sustentam essa
+                  etapa, volta para a etapa mais avançada que eles permitem.
                 </FieldDescription>
               </Field>
 
@@ -164,6 +219,113 @@ export function CrmPipelineSettingsSection({
                   Avisar o responsável por e-mail quando a proposta expirar
                 </FieldLabel>
               </Field>
+
+              <Field orientation='horizontal'>
+                <Switch
+                  id='crm-funnel-automation'
+                  checked={automationEnabled}
+                  onCheckedChange={(checked) =>
+                    setAutomationEnabled(checked === true)
+                  }
+                  disabled={!isPrivileged}
+                />
+                <FieldLabel htmlFor='crm-funnel-automation'>
+                  Funil automático: mover o lead de etapa pelos eventos
+                </FieldLabel>
+              </Field>
+
+              {automationEnabled ? (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor='crm-funnel-max-stage'>
+                      Etapa mais avançada que a automação alcança
+                    </FieldLabel>
+                    <Select
+                      value={maxStage}
+                      onValueChange={(v) =>
+                        setMaxStage((v as CrmLeadStageValue) ?? maxStage)
+                      }
+                      disabled={!isPrivileged}
+                    >
+                      <SelectTrigger
+                        id='crm-funnel-max-stage'
+                        className='w-full'
+                      >
+                        <SelectValue>{STAGE_LABELS[maxStage]}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent alignItemWithTrigger={false}>
+                        <SelectGroup>
+                          {CRM_LEAD_STAGES.map((stage) => (
+                            <SelectItem key={stage} value={stage}>
+                              {STAGE_LABELS[stage]}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>
+                      Venda realizada e Venda perdida só são movidas pela
+                      automação se você subir o limite até elas; do contrário,
+                      precisam de confirmação manual.
+                    </FieldDescription>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor='crm-funnel-per-day'>
+                      Movimentos automáticos por lead em 24 horas
+                    </FieldLabel>
+                    <Input
+                      id='crm-funnel-per-day'
+                      type='number'
+                      min={CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN}
+                      max={CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX}
+                      value={maxPerDay}
+                      onChange={(e) => setMaxPerDay(e.target.value)}
+                      disabled={!isPrivileged}
+                      aria-invalid={!perDayValid}
+                      className='max-w-40'
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>Eventos que movem o lead</FieldLabel>
+                    {CRM_LEAD_AUTOMATION_EVENTS.map((event) => (
+                      <Field key={event} orientation='horizontal'>
+                        <Switch
+                          id={`crm-funnel-event-${event}`}
+                          checked={!disabledEvents.includes(event)}
+                          onCheckedChange={(checked) =>
+                            setDisabledEvents((current) =>
+                              checked === true
+                                ? current.filter((e) => e !== event)
+                                : [...current, event],
+                            )
+                          }
+                          disabled={!isPrivileged}
+                        />
+                        <FieldLabel htmlFor={`crm-funnel-event-${event}`}>
+                          {AUTOMATION_EVENT_LABELS[event]}
+                        </FieldLabel>
+                      </Field>
+                    ))}
+                  </Field>
+
+                  <Field orientation='horizontal'>
+                    <Switch
+                      id='crm-funnel-notify'
+                      checked={notifyOwner}
+                      onCheckedChange={(checked) =>
+                        setNotifyOwner(checked === true)
+                      }
+                      disabled={!isPrivileged}
+                    />
+                    <FieldLabel htmlFor='crm-funnel-notify'>
+                      Avisar o responsável e os gestores quando a automação
+                      mover um lead
+                    </FieldLabel>
+                  </Field>
+                </>
+              ) : null}
             </FieldGroup>
 
             {isPrivileged ? (
