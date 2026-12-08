@@ -41,19 +41,27 @@ beforeEach(() => {
   mockedDispatch.mockResolvedValue(undefined)
 })
 
+const NO_FILTERS = { overdue: undefined }
+
 describe('CrmTaskService', () => {
   describe('authorization gates', () => {
     it('should propagate a membership lookup database error', async () => {
       mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
         err(databaseError()),
       )
-      expectErr(await CrmTaskService.list('u1', 'ws1', {}), 'DATABASE_ERROR')
+      expectErr(
+        await CrmTaskService.list('u1', 'ws1', NO_FILTERS),
+        'DATABASE_ERROR',
+      )
     })
 
     it('should return MODULE_DISABLED when the CRM module is off', async () => {
       asRole('OWNER')
       mockedModuleAccess.isEnabled.mockResolvedValue(ok(false))
-      expectErr(await CrmTaskService.list('u1', 'ws1', {}), 'MODULE_DISABLED')
+      expectErr(
+        await CrmTaskService.list('u1', 'ws1', NO_FILTERS),
+        'MODULE_DISABLED',
+      )
       expect(mockedTaskRepo.listByWorkspace).not.toHaveBeenCalled()
     })
 
@@ -98,7 +106,7 @@ describe('CrmTaskService', () => {
   describe('list()', () => {
     it('should return FORBIDDEN for a non-member', async () => {
       mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(ok(null))
-      expectErr(await CrmTaskService.list('u1', 'ws1', {}), 'FORBIDDEN')
+      expectErr(await CrmTaskService.list('u1', 'ws1', NO_FILTERS), 'FORBIDDEN')
     })
 
     it('should return tasks for a viewer', async () => {
@@ -108,7 +116,7 @@ describe('CrmTaskService', () => {
       )
 
       const dtos = expectOk(
-        await CrmTaskService.list('u1', 'ws1', { status: 'TODO' }),
+        await CrmTaskService.list('u1', 'ws1', { ...NO_FILTERS, status: 'TODO' }),
       )
       expect(dtos).toHaveLength(1)
       expect(mockedTaskRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {
@@ -119,7 +127,10 @@ describe('CrmTaskService', () => {
     it('should propagate repository errors', async () => {
       asRole('MEMBER')
       mockedTaskRepo.listByWorkspace.mockResolvedValue(err(databaseError()))
-      expectErr(await CrmTaskService.list('u1', 'ws1', {}), 'DATABASE_ERROR')
+      expectErr(
+        await CrmTaskService.list('u1', 'ws1', NO_FILTERS),
+        'DATABASE_ERROR',
+      )
     })
   })
 
