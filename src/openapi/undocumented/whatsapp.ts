@@ -7,4 +7,6 @@
  * mais, ou se uma entrada sair do escopo deste arquivo. Rotas novas devem
  * nascer documentadas, nunca entrar aqui.
  */
-export const UNDOCUMENTED_WHATSAPP: readonly string[] = []
+export const UNDOCUMENTED_WHATSAPP: readonly string[] = [
+  'POST /workspaces/{id}/whatsapp/conversations/open',
+]

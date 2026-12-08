@@ -2,6 +2,7 @@
 
 import {
   Activity01Icon,
+  Call02Icon,
   Cursor01Icon,
   Delete02Icon,
   Mail01Icon,
@@ -22,6 +23,17 @@ import type { CrmActivityDTO } from '@/types/crm-activity'
 type ActionMeta = { icon: typeof Activity01Icon; color: string; verb: string }
 
 const ACTION_META: Record<CrmActivityDTO['action'], ActionMeta> = {
+  // Started from the "Ligar" and "WhatsApp" buttons (platform phone and chat).
+  CALL_STARTED: {
+    icon: Call02Icon,
+    color: 'text-emerald-600',
+    verb: 'iniciou uma ligação',
+  },
+  WHATSAPP_STARTED: {
+    icon: WhatsappIcon,
+    color: 'text-emerald-600',
+    verb: 'iniciou uma conversa no WhatsApp',
+  },
   CREATED: { icon: PlusSignIcon, color: 'text-emerald-600', verb: 'criou' },
   UPDATED: {
     icon: PencilEdit02Icon,

@@ -42,6 +42,10 @@ export const OpenCustomerWhatsappSchema = z
     opportunityId: id.optional(),
     /** Which phone of the record; defaults to the first usable one. */
     phone: z.string().min(1).max(40).optional(),
+    /** WhatsApp number to use; defaults to the best connected one. */
+    connectionId: id.optional(),
+    /** A chat button or a call button; calls skip the block check. */
+    intent: z.enum(['whatsapp', 'call']).optional(),
   })
   .refine(
     (value) =>

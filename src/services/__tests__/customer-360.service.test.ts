@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeWhatsAppConnection } from '@/src/__tests__/factories/whatsapp-connection.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
   databaseError,
@@ -25,26 +24,24 @@ vi.mock('@/src/services/whatsapp-conversation-scope.service', () => ({
   loadVisibleConversation: vi.fn(),
   resolveConversationScope: vi.fn(),
 }))
-vi.mock('@/src/services/whatsapp-conversation.service', () => ({
-  WhatsAppConversationService: { start: vi.fn() },
-}))
 vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   ensureLeadContact: vi.fn(),
 }))
-vi.mock('@/src/services/crm-lead-whatsapp.service', () => ({
-  pickLeadConnection: vi.fn(),
+vi.mock('@/src/services/contact-conversation.service', () => ({
+  ContactConversationService: { open: vi.fn() },
+}))
+vi.mock('@/src/services/crm-timeline.service', () => ({
+  CrmTimelineService: { record: vi.fn() },
 }))
 vi.mock('@/src/repositories/customer-360.repository')
-vi.mock('@/src/repositories/whatsapp-connection.repository')
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { Customer360Repository } from '@/src/repositories/customer-360.repository'
-import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { assertModuleEnabled, assertModuleMember } from '@/src/services/authz'
 import { ensureLeadContact } from '@/src/services/crm-lead-contact-sync'
-import { pickLeadConnection } from '@/src/services/crm-lead-whatsapp.service'
+import { ContactConversationService } from '@/src/services/contact-conversation.service'
+import { CrmTimelineService } from '@/src/services/crm-timeline.service'
 import { SdAccess } from '@/src/services/sd-access'
-import { WhatsAppConversationService } from '@/src/services/whatsapp-conversation.service'
 import {
   loadVisibleConversation,
   resolveConversationScope,
@@ -58,9 +55,8 @@ const agent = vi.mocked(SdAccess.requireAgent)
 const scopeOf = vi.mocked(resolveConversationScope)
 const visible = vi.mocked(loadVisibleConversation)
 const ensure = vi.mocked(ensureLeadContact)
-const pick = vi.mocked(pickLeadConnection)
-const connections = vi.mocked(WhatsAppConnectionRepository)
-const start = vi.mocked(WhatsAppConversationService.start)
+const openConversation = vi.mocked(ContactConversationService.open)
+const timeline = vi.mocked(CrmTimelineService.record)
 
 const WS = 'ws1'
 const ACTOR = 'u1'
@@ -480,8 +476,6 @@ describe('Customer360Service.get', () => {
 })
 
 describe('Customer360Service.openWhatsapp', () => {
-  const connection = createFakeWhatsAppConnection({ id: 'conn1' })
-
   function ready() {
     member.mockResolvedValue(ok(privileged))
     enabled.mockResolvedValue(ok(true))
@@ -489,9 +483,15 @@ describe('Customer360Service.openWhatsapp', () => {
       ok({ name: 'Ana', phones: ['(11) 98888-7777', '(11) 97777-6666'] }),
     )
     ensure.mockResolvedValue(ok({ id: 'wc1' } as never))
-    connections.listByWorkspace.mockResolvedValue(ok([connection]))
-    pick.mockReturnValue(connection)
-    start.mockResolvedValue(ok({ id: 'cv1' } as never))
+    openConversation.mockResolvedValue(
+      ok({
+        conversationId: 'cv1',
+        contactId: 'wc1',
+        connectionId: 'conn1',
+        phone: '5511988887777',
+        optedOut: false,
+      }),
+    )
   }
 
   it('opens the conversation of the first phone', async () => {
@@ -502,15 +502,24 @@ describe('Customer360Service.openWhatsapp', () => {
     expect(result).toEqual({
       conversationId: 'cv1',
       contactId: 'wc1',
+      connectionId: 'conn1',
       phone: '(11) 98888-7777',
+      optedOut: false,
     })
     expect(member).toHaveBeenCalledWith(ACTOR, WS, 'CRM', {
       resource: 'people',
       action: 'VIEW',
     })
-    expect(start).toHaveBeenCalledWith(ACTOR, WS, {
-      contactId: 'wc1',
-      connectionId: 'conn1',
+    expect(openConversation).toHaveBeenCalledWith(ACTOR, WS, {
+      contact: { id: 'wc1' },
+      connectionId: undefined,
+      intent: undefined,
+    })
+    expect(timeline).toHaveBeenCalledWith(WS, ACTOR, {
+      kind: 'WHATSAPP',
+      subject: { personId: 'p1' },
+      phone: '(11) 98888-7777',
+      conversationId: 'cv1',
     })
     expect(auditMutation).toHaveBeenCalledWith(
       expect.objectContaining({ entity: 'crm_person', targetId: 'p1' }),
@@ -534,6 +543,42 @@ describe('Customer360Service.openWhatsapp', () => {
       )
     },
   )
+
+  it('passes the chosen connection and logs a call as a call', async () => {
+    ready()
+    expectOk(
+      await Customer360Service.openWhatsapp(ACTOR, WS, {
+        opportunityId: 'o1',
+        connectionId: 'conn2',
+        intent: 'call',
+      }),
+    )
+    expect(openConversation).toHaveBeenCalledWith(
+      ACTOR,
+      WS,
+      expect.objectContaining({ connectionId: 'conn2', intent: 'call' }),
+    )
+    expect(timeline).toHaveBeenCalledWith(
+      WS,
+      ACTOR,
+      expect.objectContaining({
+        kind: 'CALL',
+        subject: { opportunityId: 'o1' },
+      }),
+    )
+  })
+
+  it('does not log when the conversation is refused', async () => {
+    ready()
+    openConversation.mockResolvedValue(
+      err({ code: 'WHATSAPP_CONTACT_BLOCKED', message: 'x' } as never),
+    )
+    expectErr(
+      await Customer360Service.openWhatsapp(ACTOR, WS, { personId: 'p1' }),
+      'WHATSAPP_CONTACT_BLOCKED',
+    )
+    expect(timeline).not.toHaveBeenCalled()
+  })
 
   it('opens the chosen phone', async () => {
     ready()
@@ -600,7 +645,9 @@ describe('Customer360Service.openWhatsapp', () => {
 
   it('needs a WhatsApp line', async () => {
     ready()
-    pick.mockReturnValue(null)
+    openConversation.mockResolvedValue(
+      err({ code: 'WHATSAPP_CONNECTION_NOT_FOUND', message: 'x' } as never),
+    )
     expectErr(
       await Customer360Service.openWhatsapp(ACTOR, WS, { personId: 'p1' }),
       'WHATSAPP_CONNECTION_NOT_FOUND',
@@ -616,11 +663,9 @@ describe('Customer360Service.openWhatsapp', () => {
     ],
     ['contact', () => ensure.mockResolvedValue(err(databaseError('x')))],
     [
-      'connections',
-      () =>
-        connections.listByWorkspace.mockResolvedValue(err(databaseError('x'))),
+      'open',
+      () => openConversation.mockResolvedValue(err(databaseError('x'))),
     ],
-    ['start', () => start.mockResolvedValue(err(databaseError('x')))],
   ] as const)('propagates a %s failure', async (_name, fail) => {
     ready()
     fail()

@@ -1,43 +1,37 @@
 import 'server-only'
-import type { WhatsAppConnection } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
-import { validationError, whatsappConnectionNotFound } from '@/src/errors'
+import { validationError } from '@/src/errors'
 import { toStoredPhone } from '@/src/lib/phone-br'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
-import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { assertModuleEnabled, assertModuleMember } from './authz'
+import {
+  ContactConversationService,
+  type ContactIntent,
+  type OpenedContactConversation,
+} from './contact-conversation.service'
 import { ensureLeadContact } from './crm-lead-contact-sync'
-import { WhatsAppConversationService } from './whatsapp-conversation.service'
+import { CrmTimelineService } from './crm-timeline.service'
 
-/**
- * With no better hint, a new conversation goes out through a connected
- * Z-API line (free text) before a Meta one (template outside the 24h window).
- */
-export function pickLeadConnection(
-  connections: WhatsAppConnection[],
-): WhatsAppConnection | null {
-  const connected = connections.filter((c) => c.status === 'CONNECTED')
-  return (
-    connected.find((c) => c.provider === 'ZAPI') ??
-    connected[0] ??
-    connections[0] ??
-    null
-  )
-}
+export { pickLeadConnection } from './contact-conversation.service'
 
 export const CrmLeadWhatsappService = {
   /**
    * Opens the WhatsApp conversation of a lead phone: the open one when there
    * is one, else a new one. The contact is created as "Lead do CRM" when the
-   * number is not a contact yet.
+   * number is not a contact yet. Backs the "WhatsApp" and "Ligar" buttons of
+   * the lead; the attempt lands on the lead's activities either way.
    */
   async open(
     actorId: string,
     workspaceId: string,
     leadId: string,
-    input: { phone?: string; connectionId?: string } = {},
-  ): Promise<Result<{ conversationId: string; contactId: string }>> {
+    input: {
+      phone?: string
+      connectionId?: string
+      intent?: ContactIntent
+    } = {},
+  ): Promise<Result<OpenedContactConversation>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'leads',
       action: 'VIEW',
@@ -64,31 +58,26 @@ export const CrmLeadWhatsappService = {
       return err(validationError('Telefone inválido para o WhatsApp'))
     }
 
-    const connections =
-      await WhatsAppConnectionRepository.listByWorkspace(workspaceId)
-    if (!connections.ok) return connections
-    const connection = input.connectionId
-      ? connections.value.find((c) => c.id === input.connectionId)
-      : pickLeadConnection(connections.value)
-    if (!connection) return err(whatsappConnectionNotFound())
-
-    const conversation = await WhatsAppConversationService.start(
-      actorId,
-      workspaceId,
-      { contactId: contact.value.id, connectionId: connection.id },
-    )
-    if (!conversation.ok) return conversation
+    const opened = await ContactConversationService.open(actorId, workspaceId, {
+      contact: contact.value,
+      connectionId: input.connectionId,
+      intent: input.intent,
+    })
+    if (!opened.ok) return opened
 
     auditMutation({
       entity: 'crm_lead',
       action: 'update',
       actorId,
       targetId: leadId,
-      meta: { whatsappConversationId: conversation.value.id },
+      meta: { whatsappConversationId: opened.value.conversationId },
     })
-    return ok({
-      conversationId: conversation.value.id,
-      contactId: contact.value.id,
+    await CrmTimelineService.record(workspaceId, actorId, {
+      kind: input.intent === 'call' ? 'CALL' : 'WHATSAPP',
+      subject: { leadId },
+      phone,
+      conversationId: opened.value.conversationId,
     })
+    return ok({ ...opened.value, phone })
   },
 }
