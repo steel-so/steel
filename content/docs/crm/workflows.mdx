@@ -36,6 +36,35 @@ montar as etapas à mão.
 - **Webhook**: outro sistema dispara o workflow chamando o endereço mostrado no
   gatilho, com o token do webhook.
 
+### Gatilhos de automação
+
+No menu **Adicionar etapa**, os grupos "Automação: ..." trazem gatilhos que
+reagem ao que acontece com o contato. Cada um entrega ao fluxo dados do evento
+(por exemplo `{{trigger.payload.data.url}}`), listados no painel do gatilho.
+
+- **Mensagens**: mensagem entregue, mensagem visualizada, mensagem respondida
+  (WhatsApp e e-mail) e botão acionado (resposta a um botão do WhatsApp).
+- **Engajamento**: e-mail aberto, link clicado (cliques de scanners de
+  segurança logo após o envio são ignorados) e interesse comercial
+  identificado em uma conversa.
+- **Vendas**: proposta enviada, proposta aceita ou recusada pelo link público,
+  alteração de pontuação do lead e meta atingida.
+- **Prazos e acompanhamento**: ausência de resposta no prazo e contrato próximo
+  do vencimento.
+
+Filtros:
+
+- **Ausência de resposta**: informe o prazo (minutos, horas ou dias) e, se
+  quiser, o canal. A verificação roda a cada 15 minutos e dispara uma vez por
+  mensagem, só para mensagens enviadas depois de o workflow ser ativado.
+- **Alteração de pontuação**: escolha o operador (mudou, cruzou para cima,
+  cruzou para baixo, maior ou igual, menor ou igual) e o valor.
+- **Contrato próximo do vencimento**: informe quantos dias antes. A verificação
+  roda uma vez por dia e dispara uma vez por contrato e data de término.
+
+Cada evento inicia o workflow uma única vez por workflow, mesmo que o provedor
+reenvie o aviso.
+
 ## Ações
 
 | Grupo | Ações |
