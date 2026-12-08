@@ -194,7 +194,7 @@ beforeEach(() => {
 
 describe('channelStartAt()', () => {
   it('should delay WhatsApp by the configured hours', () => {
-    const c = campaign({ whatsappDelayHours: 2 })
+    const c = campaign({ whatsappEnabled: true, whatsappDelayHours: 2 })
     expect(channelStartAt(c, 'EMAIL')).toEqual(NOW)
     expect(channelStartAt(c, 'WHATSAPP')).toEqual(
       new Date(NOW.getTime() + 7_200_000),
@@ -203,6 +203,20 @@ describe('channelStartAt()', () => {
       channelStartAt(campaign({ startAt: null, launchedAt: null }), 'EMAIL'),
     ).toEqual(new Date(0))
     expect(channelStartAt(campaign({ startAt: null }), 'EMAIL')).toEqual(NOW)
+  })
+})
+
+describe('channelStartAt() with WhatsApp first', () => {
+  it('should delay the e-mail instead', () => {
+    const c = campaign({
+      whatsappEnabled: true,
+      firstChannel: 'WHATSAPP',
+      whatsappDelayHours: 2,
+    })
+    expect(channelStartAt(c, 'WHATSAPP')).toEqual(NOW)
+    expect(channelStartAt(c, 'EMAIL')).toEqual(
+      new Date(NOW.getTime() + 7_200_000),
+    )
   })
 })
 

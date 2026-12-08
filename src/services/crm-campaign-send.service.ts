@@ -9,6 +9,12 @@ import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmCampaignWhatsappUnavailable } from '@/src/errors'
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
+import type { RuleSkipReason } from '@/src/lib/crm-campaign/send-rules'
+import {
+  ATTEMPTS_WINDOW_DAYS,
+  channelDelayMs,
+  firstBlockingRule,
+} from '@/src/lib/crm-campaign/send-rules'
 import {
   isWithinSendWindow,
   nextSendWindowOpen,
@@ -54,8 +60,10 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
+import { CrmCampaignRulesRepository } from '@/src/repositories/crm-campaign-rules.repository'
 import type { CrmCampaignWhatsAppVariables } from '@/src/schemas/crm-campaign.schema'
 import { templatePreview } from '@/src/services/whatsapp-automation-send.service'
+import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import {
   recordCrmOutbound,
   type SentCapture,
@@ -104,6 +112,10 @@ export type CampaignSendOutcome =
         | 'outside_window'
         | 'not_pending'
         | 'opted_out'
+        | 'contact_blocked'
+        | 'active_negotiation'
+        | 'max_attempts'
+        | 'replied'
         | 'tier_limit'
         // WhatsApp quality gate: the campaign was paused, row left PENDING.
         | 'quality_blocked'
@@ -126,10 +138,8 @@ export function channelStartAt(
   channel: CrmCampaignChannel,
 ): Date {
   const start = campaign.startAt ?? campaign.launchedAt ?? new Date(0)
-  // The WhatsApp delay is relative to the e-mail: without one, it starts now.
-  return channel === 'EMAIL' || !campaign.emailEnabled
-    ? start
-    : new Date(start.getTime() + campaign.whatsappDelayHours * HOUR_MS)
+  // The delay is relative to the first channel; with one channel it is 0.
+  return new Date(start.getTime() + channelDelayMs(campaign, channel))
 }
 
 function channelsOf(campaign: CrmCampaign): CrmCampaignChannel[] {
@@ -568,6 +578,66 @@ async function warnBlockedSender(campaign: CrmCampaign): Promise<void> {
   })
 }
 
+async function blockingRuleFor(
+  campaign: CrmCampaign,
+  recipient: CrmCampaignRecipient,
+  channel: CrmCampaignChannel,
+  now: Date,
+): Promise<Result<RuleSkipReason | null>> {
+  let contactBlocked = false
+  if (
+    channel === 'WHATSAPP' &&
+    recipient.waId &&
+    campaign.whatsappConnectionId
+  ) {
+    const connection = await CrmCampaignLookupRepository.findConnection(
+      campaign.workspaceId,
+      campaign.whatsappConnectionId,
+    )
+    if (!connection.ok) return connection
+    if (connection.value) {
+      const blocked = await WhatsAppContactBlockService.isBlocked(
+        connection.value,
+        recipient.waId,
+      )
+      if (!blocked.ok) return blocked
+      contactBlocked = blocked.value
+    }
+  }
+
+  let activeNegotiation = false
+  if (campaign.purpose === 'SALES' && campaign.productId && recipient.leadId) {
+    const negotiating = await CrmCampaignRulesRepository.hasActiveNegotiation(
+      campaign.workspaceId,
+      recipient.leadId,
+      campaign.productId,
+    )
+    if (!negotiating.ok) return negotiating
+    activeNegotiation = negotiating.value
+  }
+
+  let attempts = 0
+  if (campaign.maxAttemptsPerLead !== null) {
+    const counted = await CrmCampaignRulesRepository.countAttempts(
+      campaign.workspaceId,
+      recipient,
+      campaign.purpose,
+      new Date(now.getTime() - ATTEMPTS_WINDOW_DAYS * 24 * HOUR_MS),
+    )
+    if (!counted.ok) return counted
+    attempts = counted.value
+  }
+
+  return ok(
+    firstBlockingRule(campaign, {
+      contactBlocked,
+      activeNegotiation,
+      attempts,
+      replied: recipient.whatsappRepliedAt !== null,
+    }),
+  )
+}
+
 export const CrmCampaignSendService = {
   /** Queues the first dispatch of every channel of a launched campaign. */
   async enqueueDispatch(campaign: CrmCampaign, now: Date): Promise<void> {
@@ -767,6 +837,22 @@ export const CrmCampaignSendService = {
       if (!skipped.ok) return skipped
       await CrmCampaignSendService.completeIfDrained(campaignId, now)
       return ok({ status: 'skipped', reason: 'opted_out' })
+    }
+
+    const blocking = await blockingRuleFor(campaign, recipient, channel, now)
+    if (!blocking.ok) {
+      await CrmCampaignRecipientRepository.release(recipientId, channel)
+      return blocking
+    }
+    if (blocking.value) {
+      const skipped = await CrmCampaignRecipientRepository.markSkipped(
+        recipientId,
+        channel,
+        blocking.value,
+      )
+      if (!skipped.ok) return skipped
+      await CrmCampaignSendService.completeIfDrained(campaignId, now)
+      return ok({ status: 'skipped', reason: blocking.value })
     }
 
     const sent =
