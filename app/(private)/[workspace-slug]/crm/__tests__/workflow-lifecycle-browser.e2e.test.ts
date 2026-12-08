@@ -28,7 +28,7 @@ describe('Automation lifecycle (browser)', () => {
       ).json()
     ).data
     await patchJson(
-      `${base}/${created.id}`,
+      `${base}/${created.id}/draft`,
       {
         definition: {
           trigger: {
