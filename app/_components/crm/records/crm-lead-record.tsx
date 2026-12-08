@@ -20,6 +20,7 @@ import {
   CrmRecordRow,
   CrmRecordShell,
 } from '@/app/_components/crm/section/crm-record-shell'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
@@ -293,6 +294,17 @@ export function CrmLeadRecord({
                 ))}
               </div>
             ),
+        },
+        {
+          id: 'history',
+          label: 'Histórico',
+          content: (
+            <CrmTimeline
+              workspaceId={workspaceId}
+              workspaceSlug={slug}
+              entity={{ type: 'LEAD', id: leadId }}
+            />
+          ),
         },
       ]}
     />

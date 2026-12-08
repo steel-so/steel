@@ -30,6 +30,7 @@ import {
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { CrmOnboardingChecklist } from '@/app/_components/onboarding-checklist/crm-onboarding-checklist'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
@@ -1035,6 +1036,12 @@ export function LeadStagePanel({
         />
 
         <ReopeningHistory workspaceId={workspaceId} leadId={lead.id} />
+
+        <CrmTimeline
+          workspaceId={workspaceId}
+          workspaceSlug={slug}
+          entity={{ type: 'LEAD', id: lead.id }}
+        />
       </div>
 
       {lead.stage !== 'CLOSED' ? (
