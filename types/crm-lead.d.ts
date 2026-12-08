@@ -56,6 +56,7 @@ export interface CrmLeadDTO {
   emails: string[]
   phones: string[]
   company: string | null
+  companyId: string | null
   jobTitle: string | null
   city: string | null
   linkedin: string | null

@@ -83,6 +83,12 @@ const VIEWS = [
   { value: 'board', label: 'Kanban', icon: KanbanIcon },
 ]
 
+function companyKey(lead: CrmLeadDTO): string {
+  if (lead.companyId) return lead.companyId
+  const name = lead.company?.trim().toLowerCase()
+  return name ? `name:${name}` : ''
+}
+
 export function CrmLeadWorkspace({
   workspaceId,
   slug,
@@ -134,6 +140,7 @@ function CrmLeadSplit({
   const [search, setSearch] = useState('')
   const [stage, setStage] = useState('')
   const [source, setSource] = useState('')
+  const [company, setCompany] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [apolloOpen, setApolloOpen] = useState(false)
   const [stageSheetOpen, setStageSheetOpen] = useState(false)
@@ -153,11 +160,23 @@ function CrmLeadSplit({
     [leads],
   )
 
+  const companies = useMemo(() => {
+    const byKey = new Map<string, string>()
+    for (const lead of leads) {
+      const key = companyKey(lead)
+      if (key && lead.company) byKey.set(key, byKey.get(key) ?? lead.company)
+    }
+    return [...byKey]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+  }, [leads])
+
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
     return leads.filter((lead) => {
       if (stage && lead.stage !== stage) return false
       if (source && lead.source !== source) return false
+      if (company && companyKey(lead) !== company) return false
       if (!term) return true
       return [
         lead.name,
@@ -171,7 +190,7 @@ function CrmLeadSplit({
         .toLowerCase()
         .includes(term)
     })
-  }, [leads, search, stage, source])
+  }, [leads, search, stage, source, company])
 
   const items: RecordListItem[] = useMemo(
     () =>
@@ -249,6 +268,12 @@ function CrmLeadSplit({
                   value={source}
                   onChange={setSource}
                   options={sources}
+                />
+                <RecordFilter
+                  label='Empresa'
+                  value={company}
+                  onChange={setCompany}
+                  options={companies}
                 />
               </>
             }

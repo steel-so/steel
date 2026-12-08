@@ -68,6 +68,7 @@ export function createFakeCrmLeadDTO(
     emails: [],
     phones: [],
     company: null,
+    companyId: null,
     jobTitle: null,
     city: null,
     linkedin: null,

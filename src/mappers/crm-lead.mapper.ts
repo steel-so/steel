@@ -27,6 +27,7 @@ export function toCrmLeadDTO(lead: CrmLead): CrmLeadDTO {
     emails: lead.emails,
     phones: lead.phones,
     company: lead.company,
+    companyId: lead.companyId,
     jobTitle: lead.jobTitle,
     city: lead.city,
     linkedin: lead.linkedin,
