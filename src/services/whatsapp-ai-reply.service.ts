@@ -36,6 +36,7 @@ import {
   ZAP_TOOL_ROUNDS,
   ZAP_TOOLS_SYSTEM_SECTION,
 } from '@/src/lib/whatsapp/ai-reply-tools'
+import { formatInsightsForNotification } from '@/src/lib/whatsapp/conversation-insights'
 import { queueEntry } from '@/src/lib/whatsapp/queue-entry'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import {
@@ -64,8 +65,10 @@ import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
 import { WhatsAppAiCampaignService } from './whatsapp-ai-campaign.service'
 import { WhatsAppAiCampaignActionService } from './whatsapp-ai-campaign-action.service'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
+import { WhatsAppConversationLinkService } from './whatsapp-conversation-link.service'
 import { whatsAppTeamMemberIds } from './whatsapp-conversation-scope.service'
 import { WhatsAppDistributionService } from './whatsapp-distribution.service'
+import { WhatsAppInsightsService } from './whatsapp-insights.service'
 import {
   notifyWhatsAppUsers,
   whatsAppAdminIds,
@@ -326,6 +329,19 @@ const UNAVAILABLE_AI_TEXT: Record<
  * tells the admins once a day per reason. Best effort: a failure here is
  * logged and never fails the job.
  */
+/** Links the conversation to its lead/campaign and reads the attendance; never throws. */
+async function readAttendanceInsights(conversationId: string): Promise<string> {
+  try {
+    await WhatsAppConversationLinkService.link(conversationId)
+    const result = await WhatsAppInsightsService.analyze(conversationId)
+    return result.ok && result.value
+      ? formatInsightsForNotification(result.value)
+      : ''
+  } catch {
+    return ''
+  }
+}
+
 async function handOffUnavailableAi(input: {
   workspaceId: string
   conversationId: string
@@ -1025,6 +1041,8 @@ export const WhatsAppAiReplyService = {
           actor: 'system',
         },
       })
+      // Read first so the distribution notice carries it too.
+      const insights = await readAttendanceInsights(conversationId)
       // The AI handed off: with the automatic distribution on, the next
       // agent takes it (and hears about it from the distribution).
       let distributedTo: string | null = null
@@ -1052,9 +1070,14 @@ export const WhatsAppAiReplyService = {
               ? await whatsAppTeamMemberIds(workspaceId, conversation.teamId)
               : await whatsAppAdminIds(workspaceId),
           title: 'A IA transferiu uma conversa para você',
-          body: guardrail
-            ? `${label} precisa de um atendente. ${guardrail.note}`
-            : `${label} precisa de um atendente.`,
+          body: [
+            guardrail
+              ? `${label} precisa de um atendente. ${guardrail.note}`
+              : `${label} precisa de um atendente.`,
+            insights,
+          ]
+            .filter(Boolean)
+            .join('\n'),
           path: whatsAppConversationPath(conversationId),
           meta: { conversationId },
         })

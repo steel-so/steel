@@ -140,6 +140,31 @@ export const WhatsAppConversationDTO = dto(
     avgSentimentScore: z.number().nullable().meta({
       description: 'Média de sentimento das mensagens (-1 a 1).',
     }),
+    lead: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .meta({ description: 'Lead do CRM vinculado à conversa, ou `null`.' }),
+    crmCampaign: z
+      .object({ id: z.string(), name: z.string() })
+      .nullable()
+      .meta({
+        description: 'Campanha do CRM de origem da conversa, ou `null`.',
+      }),
+    aiInsights: z
+      .object({
+        needs: z.array(z.string()),
+        questions: z.array(z.string()),
+        objections: z.array(z.string()),
+        buyIntent: z.enum(['HIGH', 'MEDIUM', 'LOW', 'NONE']),
+        interestProduct: z.string().nullable(),
+        interestProductId: z.string().nullable(),
+      })
+      .nullable()
+      .meta({
+        description:
+          'Leitura da IA: necessidades, dúvidas, objeções, intenção de compra e produto de interesse.',
+      }),
+    aiInsightsAt: nullableDateTime(),
     lastMessageAt: nullableDateTime(),
     lastInboundAt: nullableDateTime().meta({
       description:

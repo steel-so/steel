@@ -60,6 +60,7 @@ import { WhatsAppChatbotRuntimeService } from './whatsapp-chatbot-runtime.servic
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { WhatsAppContactBlockService } from './whatsapp-contact-block.service'
 import { reopenWhatsAppConversation } from './whatsapp-conversation.service'
+import { WhatsAppConversationLinkService } from './whatsapp-conversation-link.service'
 import { whatsAppTeamMemberIds } from './whatsapp-conversation-scope.service'
 import { emitWhatsAppConversationWaiting } from './whatsapp-conversation-waiting'
 import { WhatsAppFlowResponseService } from './whatsapp-flow-response.service'
@@ -450,8 +451,10 @@ export const WhatsAppWebhookService = {
     })
     if (!message.ok) return message
     if (brandNewConversation && !serviceDesk) {
-      void WhatsAppLeadCaptureService.capture(connection, contact.value)
       const opened: WhatsAppConversation = brandNewConversation
+      void WhatsAppLeadCaptureService.capture(connection, contact.value)
+        .then(() => WhatsAppConversationLinkService.link(opened.id))
+        .catch(() => undefined)
       void (async () => {
         await notifyNewWhatsAppConversation({
           workspaceId,

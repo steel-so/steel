@@ -1,3 +1,4 @@
+import type { ConversationInsights } from '@/src/lib/whatsapp/conversation-insights'
 import { isWhatsAppPhone } from '@/src/lib/whatsapp/phone'
 import type { WhatsAppConversationWithPreview } from '@/src/repositories/whatsapp-conversation.repository'
 import type { WhatsAppConversationDTO } from '@/types/whatsapp-conversation'
@@ -50,6 +51,18 @@ export function toWhatsAppConversationDTO(
     aiHandoff: conversation.aiHandoff,
     unreadCount: conversation.unreadCount,
     avgSentimentScore: conversation.avgSentimentScore,
+    lead: conversation.lead
+      ? { id: conversation.lead.id, name: conversation.lead.name }
+      : null,
+    crmCampaign: conversation.crmCampaign
+      ? { id: conversation.crmCampaign.id, name: conversation.crmCampaign.name }
+      : null,
+    aiInsights: conversation.aiInsights
+      ? (conversation.aiInsights as unknown as ConversationInsights)
+      : null,
+    aiInsightsAt: conversation.aiInsightsAt
+      ? conversation.aiInsightsAt.toISOString()
+      : null,
     lastMessageAt: conversation.lastMessageAt
       ? conversation.lastMessageAt.toISOString()
       : null,

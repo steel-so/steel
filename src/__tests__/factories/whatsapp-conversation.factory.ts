@@ -33,6 +33,10 @@ export function createFakeWhatsAppConversation(
     closeStatusLabels: [],
     sentimentAlertedAt: null,
     aiCampaignId: null,
+    leadId: null,
+    crmCampaignId: null,
+    aiInsights: null,
+    aiInsightsAt: null,
     queuedAt: null,
     unassignedReminderAt: null,
     firstInboundAt: null,
@@ -48,9 +52,18 @@ export function createFakeWhatsAppConversationWithPreview(
     contact?: ReturnType<typeof createFakeWhatsAppContact>
     messages?: ReturnType<typeof createFakeWhatsAppMessage>[]
     team?: { id: string; name: string } | null
+    lead?: { id: string; name: string } | null
+    crmCampaign?: { id: string; name: string } | null
   },
 ): WhatsAppConversationWithPreview {
-  const { contact, messages, team, ...conversationOverrides } = overrides ?? {}
+  const {
+    contact,
+    messages,
+    team,
+    lead,
+    crmCampaign,
+    ...conversationOverrides
+  } = overrides ?? {}
   const conversation = createFakeWhatsAppConversation(conversationOverrides)
 
   return {
@@ -58,6 +71,8 @@ export function createFakeWhatsAppConversationWithPreview(
     contact:
       contact ?? createFakeWhatsAppContact({ id: conversation.contactId }),
     messages: messages ?? [],
+    lead: lead ?? null,
+    crmCampaign: crmCampaign ?? null,
     team:
       team !== undefined
         ? team

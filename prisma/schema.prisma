@@ -1483,6 +1483,14 @@ model WhatsAppConversation {
   /// Campanha de IA que abriu (ou reenviou para) esta conversa: a IA segue
   /// as instruções e ações dela ao responder.
   aiCampaignId       String?                    @map("ai_campaign_id")
+  /// Lead do CRM (por telefone ou e-mail) e campanha de e-mail/WhatsApp do CRM
+  /// que originaram a conversa. Preenchidos ao abrir e antes do handoff.
+  leadId             String?                    @map("lead_id")
+  crmCampaignId      String?                    @map("crm_campaign_id")
+  /// Leitura da IA sobre o atendimento (`ConversationInsights`): necessidades,
+  /// dúvidas, objeções, intenção de compra e produto de interesse.
+  aiInsights         Json?                      @map("ai_insights")
+  aiInsightsAt       DateTime?                  @map("ai_insights_at")
   /// Quando a conversa entrou na fila sem responsável (início da sequência
   /// sem atendente) e quando o lembrete "ainda sem atendimento" foi enviado.
   /// Um lembrete por sequência: vale só se `unassignedReminderAt >= queuedAt`.
@@ -1501,6 +1509,8 @@ model WhatsAppConversation {
   assignedUser User?                       @relation("WhatsAppConversationAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
   team         WhatsAppTeam?               @relation(fields: [teamId], references: [id], onDelete: SetNull)
   aiCampaign   WhatsAppAiCampaign?         @relation(fields: [aiCampaignId], references: [id], onDelete: SetNull)
+  lead         CrmLead?                    @relation("CrmLeadWhatsAppConversations", fields: [leadId], references: [id], onDelete: SetNull)
+  crmCampaign  CrmCampaign?                @relation("CrmCampaignWhatsAppConversations", fields: [crmCampaignId], references: [id], onDelete: SetNull)
   messages     WhatsAppMessage[]
   events       WhatsAppConversationEvent[]
   phoneCalls   WhatsAppPhoneCall[]
@@ -1518,6 +1528,8 @@ model WhatsAppConversation {
   @@index([teamId])
   @@index([workspaceId, closeOutcome])
   @@index([aiCampaignId])
+  @@index([leadId])
+  @@index([crmCampaignId])
   @@map("whatsapp_conversations")
 }
 
@@ -3247,6 +3259,7 @@ model CrmLead {
 
   contactAttempts       CrmLeadContactAttempt[]
   interestProducts      CrmLeadInterestProduct[]
+  whatsappConversations WhatsAppConversation[] @relation("CrmLeadWhatsAppConversations")
   qualification         CrmLeadQualification?
   meetings              CrmLeadMeeting[]
   proposals             CrmProposal[]
@@ -5469,6 +5482,7 @@ model CrmCampaign {
   conversions CrmCampaignConversion[]
   linkClicks  CrmCampaignLinkClick[]
   customerEnrollments CrmCustomerCampaignEnrollment[]
+  whatsappConversations WhatsAppConversation[] @relation("CrmCampaignWhatsAppConversations")
 
   @@unique([workspaceId, slug])
   @@index([workspaceId, deletedAt])
