@@ -185,11 +185,6 @@ describe('<CrmPersonNewslettersCard />', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Inscrever' }))
     expect(await screen.findByText('Inscrever em uma newsletter')).toBeTruthy()
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Pedir confirmação por e-mail antes de ativar',
-      }),
-    )
     const dialogButtons = screen.getAllByRole('button', { name: 'Inscrever' })
     fireEvent.click(dialogButtons[dialogButtons.length - 1])
 
@@ -202,7 +197,6 @@ describe('<CrmPersonNewslettersCard />', () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
       newsletterId: 'd',
       email: 'ana@x.com',
-      sendConfirmation: true,
     })
     expect(await screen.findByText('Dicas')).toBeTruthy()
   })

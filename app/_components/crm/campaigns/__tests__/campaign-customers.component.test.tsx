@@ -197,7 +197,7 @@ describe('CampaignCustomersAudience', () => {
 
   it('should turn the source on and make the campaign a relationship one', () => {
     const onChange = setup(draftFromCampaign(campaign()))
-    fireEvent.click(screen.getByRole('switch', { name: 'Falar com clientes' }))
+    fireEvent.click(screen.getByRole('switch', { name: /^Falar com clientes/ }))
     const patch = onChange.mock.lastCall?.[0]
     expect(patch.purpose).toBe('RELATIONSHIP')
     expect(patch.audience.customers).toBeDefined()
@@ -205,13 +205,13 @@ describe('CampaignCustomersAudience', () => {
 
   it('should keep the purpose when a sales product was chosen', () => {
     const onChange = setup(draftFromCampaign(campaign({ productId: 'prod1' })))
-    fireEvent.click(screen.getByRole('switch', { name: 'Falar com clientes' }))
+    fireEvent.click(screen.getByRole('switch', { name: /^Falar com clientes/ }))
     expect(onChange.mock.lastCall?.[0]).not.toHaveProperty('purpose')
   })
 
   it('should edit the filters and drop the source when turned off', () => {
     const onChange = setup(draftFromCampaign(campaign()))
-    fireEvent.click(screen.getByRole('switch', { name: 'Falar com clientes' }))
+    fireEvent.click(screen.getByRole('switch', { name: /^Falar com clientes/ }))
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Inativos' }))
     expect(onChange.mock.lastCall?.[0].audience.customers.statuses).toEqual([
@@ -228,7 +228,7 @@ describe('CampaignCustomersAudience', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Ativos em risco' }))
     expect(onChange.mock.lastCall?.[0].audience.customers.atRisk).toBe(true)
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Falar com clientes' }))
+    fireEvent.click(screen.getByRole('switch', { name: /^Falar com clientes/ }))
     expect(onChange.mock.lastCall?.[0].audience).not.toHaveProperty('customers')
   })
 })

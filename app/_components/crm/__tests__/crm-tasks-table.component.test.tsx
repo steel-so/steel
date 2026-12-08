@@ -121,6 +121,7 @@ describe('<CrmTasksTable />', { timeout: 15_000 }, () => {
       expect(fetchBody(fetchSpy, /\/crm\/tasks$/)).toEqual({
         title: 'Ligar amanhã',
         status: 'TODO',
+        kind: 'TASK',
       }),
     )
   })
