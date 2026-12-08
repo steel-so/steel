@@ -7,6 +7,7 @@ import {
   CrmCadencesJob,
   CrmCampaignsJob,
   CrmCompetitorSyncJob,
+  IntegrationStatusScanJob,
   CrmDealsJob,
   CrmDuplicatesJob,
   CrmGoogleSyncJob,
@@ -57,6 +58,7 @@ import {
   getCrmCadencesQueue,
   getCrmCampaignsQueue,
   getCrmCompetitorSyncQueue,
+  getIntegrationStatusScanQueue,
   getCrmDealsQueue,
   getCrmDuplicatesQueue,
   getCrmGoogleSyncQueue,
@@ -108,6 +110,7 @@ import {
   CrmCadencesCron,
   CrmCampaignsTickCron,
   CrmCompetitorSyncCron,
+  IntegrationStatusScanCron,
   CrmDealsCron,
   CrmDuplicatesCron,
   CrmGoogleSyncCron,
@@ -342,6 +345,21 @@ export async function scheduleCrmCompetitorSyncJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_competitor_sync_registered', {
     component: 'Worker',
     pattern: CrmCompetitorSyncCron,
+    timezone: RetentionTimezone,
+  })
+}
+
+export async function scheduleIntegrationStatusScanJobs(): Promise<void> {
+  const queue = getIntegrationStatusScanQueue()
+  await queue.upsertJobScheduler(
+    IntegrationStatusScanJob.RunTick,
+    { pattern: IntegrationStatusScanCron, tz: RetentionTimezone },
+    { name: IntegrationStatusScanJob.RunTick, data: {} },
+  )
+
+  logger.info('queue.scheduler.integration_status_scan_registered', {
+    component: 'Worker',
+    pattern: IntegrationStatusScanCron,
     timezone: RetentionTimezone,
   })
 }

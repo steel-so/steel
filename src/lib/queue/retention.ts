@@ -36,6 +36,9 @@ export const CrmWorkflowScheduleCron = '*/1 * * * *' as const
 /** Frequência do sync de métricas de concorrentes (Instagram/YouTube). */
 export const CrmCompetitorSyncCron = '0 4 * * *' as const
 
+/** Daily scan of integration health (errors and expiring tokens). */
+export const IntegrationStatusScanCron = '30 6 * * *' as const
+
 /** Sync of Google reviews (and, twice a day, metrics) of connected workspaces. */
 export const CrmGoogleSyncCron = '*/30 * * * *' as const
 
