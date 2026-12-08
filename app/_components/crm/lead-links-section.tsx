@@ -3,8 +3,11 @@
 import { Cancel01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
+import { LeadNewOpportunityDialog } from '@/app/_components/crm/lead-new-opportunity-dialog'
+import { OpportunityReopenDialog } from '@/app/_components/crm/opportunity-reopen-dialog'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -18,6 +21,7 @@ import {
   useCrmLeadLinks,
   useUpdateCrmLeadLinks,
 } from '@/src/hooks/use-crm-lead-links'
+import { crmOpportunityLossReasonLabel } from '@/src/lib/crm-opportunity-loss-reason'
 
 const PROPOSAL_STATUS: Record<string, string> = {
   DRAFT: 'Rascunho',
@@ -64,11 +68,13 @@ function Row({
   children,
   onRemove,
   removeLabel,
+  extra,
 }: {
   href?: string
   children: ReactNode
   onRemove?: () => void
   removeLabel?: string
+  extra?: ReactNode
 }) {
   return (
     <li className='flex min-w-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-sm'>
@@ -79,6 +85,7 @@ function Row({
       ) : (
         <span className='min-w-0 flex-1'>{children}</span>
       )}
+      {extra}
       {onRemove ? (
         <button
           type='button'
@@ -192,6 +199,11 @@ export function LeadLinksSection({
   const links = useCrmLeadLinks(workspaceId, leadId)
   const update = useUpdateCrmLeadLinks(workspaceId, leadId)
   const crm = `/${slug}/crm`
+  const [newOpportunityOpen, setNewOpportunityOpen] = useState(false)
+  const [reopening, setReopening] = useState<{
+    id: string
+    name: string
+  } | null>(null)
 
   function run(change: Parameters<typeof update.mutate>[0], success: string) {
     update.mutate(change, {
@@ -267,16 +279,25 @@ export function LeadLinksSection({
         title={`Oportunidades (${data.opportunities.length})`}
         action={
           readOnly ? null : (
-            <Picker
-              workspaceId={workspaceId}
-              leadId={leadId}
-              kind='opportunity'
-              label='Vincular'
-              disabled={busy}
-              onPick={(id) =>
-                run({ addOpportunityId: id }, 'Oportunidade vinculada')
-              }
-            />
+            <span className='flex items-center gap-1'>
+              <Button
+                size='xs'
+                variant='outline'
+                onClick={() => setNewOpportunityOpen(true)}
+              >
+                Nova oportunidade
+              </Button>
+              <Picker
+                workspaceId={workspaceId}
+                leadId={leadId}
+                kind='opportunity'
+                label='Vincular'
+                disabled={busy}
+                onPick={(id) =>
+                  run({ addOpportunityId: id }, 'Oportunidade vinculada')
+                }
+              />
+            </span>
           )
         }
       >
@@ -298,10 +319,34 @@ export function LeadLinksSection({
                         )
                 }
                 removeLabel={`Desvincular ${opportunity.name}`}
+                extra={
+                  !readOnly && opportunity.stageCategory === 'LOST' ? (
+                    <Button
+                      size='xs'
+                      variant='outline'
+                      aria-label={`Reabrir ${opportunity.name}`}
+                      onClick={() =>
+                        setReopening({
+                          id: opportunity.id,
+                          name: opportunity.name,
+                        })
+                      }
+                    >
+                      Reabrir
+                    </Button>
+                  ) : null
+                }
               >
                 <span className='block truncate'>{opportunity.name}</span>
                 <span className='block truncate text-muted-foreground text-xs'>
+                  {opportunity.productName
+                    ? `${opportunity.productName} · `
+                    : ''}
                   {opportunity.pipelineName} · {opportunity.stageName}
+                  {opportunity.stageCategory === 'LOST' &&
+                  opportunity.lossReason
+                    ? ` · ${crmOpportunityLossReasonLabel(opportunity.lossReason)}`
+                    : ''}
                   {opportunity.amount === null
                     ? ''
                     : ` · ${brl.format(opportunity.amount)}`}
@@ -423,6 +468,24 @@ export function LeadLinksSection({
           ) : null}
         </dl>
       </Group>
+      <LeadNewOpportunityDialog
+        key={`new-${newOpportunityOpen}`}
+        workspaceId={workspaceId}
+        leadId={leadId}
+        open={newOpportunityOpen}
+        onOpenChange={setNewOpportunityOpen}
+      />
+      {reopening ? (
+        <OpportunityReopenDialog
+          workspaceId={workspaceId}
+          opportunityId={reopening.id}
+          opportunityName={reopening.name}
+          open
+          onOpenChange={(open) => {
+            if (!open) setReopening(null)
+          }}
+        />
+      ) : null}
     </section>
   )
 }

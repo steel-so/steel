@@ -12,6 +12,8 @@ export type CrmRecordAction = {
   label: string
   icon: IconType
   href?: string
+  /** Runs instead of navigating (e.g. opens a dialog). */
+  onClick?: () => void
   tone?: 'blue' | 'green' | 'neutral'
 }
 
@@ -112,7 +114,9 @@ export function CrmRecordShell({
                     className={cn(
                       'flex size-10 items-center justify-center rounded-xl transition-colors',
                       ACTION_TONE[action.tone ?? 'neutral'],
-                      !action.href && 'pointer-events-none opacity-40',
+                      !action.href &&
+                        !action.onClick &&
+                        'pointer-events-none opacity-40',
                     )}
                   >
                     <SteelIcon icon={action.icon} size={18} strokeWidth={2} />
@@ -122,6 +126,18 @@ export function CrmRecordShell({
                   </span>
                 </>
               )
+              if (action.onClick) {
+                return (
+                  <button
+                    key={action.label}
+                    type='button'
+                    onClick={action.onClick}
+                    className='flex flex-col items-center gap-1'
+                  >
+                    {body}
+                  </button>
+                )
+              }
               return action.href ? (
                 <a
                   key={action.label}
@@ -280,11 +296,14 @@ export function CrmRecordRow({
   description,
   trailing,
   href,
+  action,
 }: {
   title: ReactNode
   description?: ReactNode
   trailing?: ReactNode
   href?: string
+  /** Control rendered beside the row (outside the link). */
+  action?: ReactNode
 }) {
   const body = (
     <div className='flex items-center justify-between gap-4 rounded-xl border border-border/70 bg-card px-4 py-3 transition-colors hover:bg-muted/40'>
@@ -301,11 +320,18 @@ export function CrmRecordRow({
       ) : null}
     </div>
   )
-  return href ? (
+  const row = href ? (
     <Link href={href} className='block'>
       {body}
     </Link>
   ) : (
     body
+  )
+  if (!action) return row
+  return (
+    <div className='flex items-center gap-2'>
+      <div className='min-w-0 flex-1'>{row}</div>
+      {action}
+    </div>
   )
 }
