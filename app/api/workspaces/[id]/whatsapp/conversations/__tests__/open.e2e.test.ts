@@ -198,7 +198,7 @@ describe('lead buttons: POST /api/workspaces/[id]/crm/leads/[leadId]/whatsapp', 
   async function seedLead(workspaceId: string, cookie: string) {
     const res = await postJson(
       `/api/workspaces/${workspaceId}/crm/leads`,
-      { name: 'Jane Doe', phones: ['+5511988887777'], source: 'ads' },
+      { name: 'Jane Doe', phones: ['+5511988887777'], source: 'Google Ads' },
       cookie,
     )
     expect(res.status).toBe(201)

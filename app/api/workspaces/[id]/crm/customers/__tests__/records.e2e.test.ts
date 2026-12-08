@@ -33,7 +33,7 @@ async function wonLead(
           emails: ['jane@acme.com'],
           phones: ['81999990000'],
           company: 'Acme',
-          source: 'ads',
+          source: 'Google Ads',
           ...body,
         },
         user.cookie,
@@ -585,7 +585,7 @@ describe('lead to customer', () => {
       await (
         await postJson(
           `/api/workspaces/${workspace.id}/crm/leads`,
-          { name: 'Frio', emails: ['frio@acme.com'], source: 'ads' },
+          { name: 'Frio', emails: ['frio@acme.com'], source: 'Google Ads' },
           user.cookie,
         )
       ).json()
