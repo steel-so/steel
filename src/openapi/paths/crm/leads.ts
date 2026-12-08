@@ -103,7 +103,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Criar lead',
     description: describe(
-      'Todo lead nasce em `RECEIVED`. Exige ao menos um e-mail ou telefone. Antes de criar, procura um lead **em aberto** do workspace com o mesmo e-mail (sem caixa/espaços) ou telefone (só dígitos) — se houver, responde `409 CRM_LEAD_DUPLICATE`. Na criação calcula o `score` pelas regras de pontuação ativas e define o `ownerId` pela primeira regra de roteamento ativa que casar; dispara os workflows de "lead criado".',
+      'Todo lead nasce em `RECEIVED`. Exige ao menos um e-mail ou telefone. Antes de criar, procura um lead (em qualquer etapa) do workspace com o mesmo e-mail (sem caixa/espaços) ou telefone (só dígitos) — se houver, responde `409 CRM_LEAD_DUPLICATE`. Na criação calcula o `score` pelas regras de pontuação ativas e define o `ownerId` pela primeira regra de roteamento ativa que casar; dispara os workflows de "lead criado".',
       crmAccess('leads', 'CREATE'),
     ),
     consent: true,

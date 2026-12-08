@@ -118,6 +118,7 @@ export function connection(
     phoneNumber: '+55 11 4000-0000',
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: 'z1',
     metaPhoneNumberId: null,
     metaWabaId: null,

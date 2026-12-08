@@ -353,6 +353,7 @@ export const ERROR_CODES = {
     status: 404,
   },
   CRM_LEAD_DUPLICATE: { code: 'CRM_LEAD_DUPLICATE', status: 409 },
+  CRM_LEAD_ORIGIN_LOCKED: { code: 'CRM_LEAD_ORIGIN_LOCKED', status: 409 },
   CRM_LEAD_REOPEN_NOT_ALLOWED: {
     code: 'CRM_LEAD_REOPEN_NOT_ALLOWED',
     status: 409,

@@ -29,6 +29,7 @@ function connection(overrides: Record<string, unknown> = {}) {
     phoneNumber: '5511999999999',
     status: 'CONNECTED',
     statusError: null,
+    captureLeads: false,
     zapiInstanceId: 'inst',
     metaPhoneNumberId: null,
     metaWabaId: null,

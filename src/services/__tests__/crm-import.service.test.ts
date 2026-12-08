@@ -69,7 +69,7 @@ describe('CrmImportService.import', () => {
             phone: '(11) 91234-5678',
             company: 'Acme',
           },
-          { name: 'Bia', phone: '11999990000', source: 'Feira' },
+          { name: 'Bia', phone: '11999990000', source: 'Indicação' },
         ]),
       )
 
@@ -82,12 +82,12 @@ describe('CrmImportService.import', () => {
           name: 'Ana',
           emails: ['ana@x.com', 'ana2@x.com'],
           phones: ['5511912345678'],
-          source: 'Importação CSV',
+          source: 'Importação de arquivo',
           company: 'Acme',
         }),
         { quiet: true },
       )
-      expect(intake.mock.calls[1][2]).toMatchObject({ source: 'Feira' })
+      expect(intake.mock.calls[1][2]).toMatchObject({ source: 'Indicação' })
       expect(audit).toHaveBeenCalledWith(
         expect.objectContaining({
           entity: 'crm_lead',

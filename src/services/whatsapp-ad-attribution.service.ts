@@ -11,7 +11,6 @@ import { forbidden, whatsappAdSpendNotFound } from '@/src/errors'
 import { csvDocument } from '@/src/lib/csv-writer'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
-  adLeadSource,
   type InboundAdReferral,
   leadPhoneFromWaId,
 } from '@/src/lib/whatsapp/ad-referral'
@@ -436,7 +435,7 @@ async function openLead(input: {
   referral: InboundAdReferral
   contact: Pick<WhatsAppContact, 'id' | 'name' | 'waId'>
 }): Promise<void> {
-  const { settings, referralRow, referral, contact } = input
+  const { settings, referralRow, contact } = input
   const workspaceId = settings.workspaceId
   const logContext = { component: 'WhatsAppAdAttributionService', workspaceId }
 
@@ -470,7 +469,7 @@ async function openLead(input: {
     {
       name: contact.name?.trim() || phone,
       phones: [phone],
-      source: adLeadSource(settings.leadSource, referral.headline),
+      source: 'Meta Ads',
       channel: 'WhatsApp',
     },
   )

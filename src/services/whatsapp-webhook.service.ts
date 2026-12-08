@@ -62,6 +62,7 @@ import { reopenWhatsAppConversation } from './whatsapp-conversation.service'
 import { whatsAppTeamMemberIds } from './whatsapp-conversation-scope.service'
 import { emitWhatsAppConversationWaiting } from './whatsapp-conversation-waiting'
 import { WhatsAppFlowResponseService } from './whatsapp-flow-response.service'
+import { WhatsAppLeadCaptureService } from './whatsapp-lead-capture.service'
 import {
   notifyNewWhatsAppConversation,
   notifyWhatsAppUsers,
@@ -448,6 +449,7 @@ export const WhatsAppWebhookService = {
     })
     if (!message.ok) return message
     if (brandNewConversation && !serviceDesk) {
+      void WhatsAppLeadCaptureService.capture(connection, contact.value)
       const opened: WhatsAppConversation = brandNewConversation
       void (async () => {
         await notifyNewWhatsAppConversation({

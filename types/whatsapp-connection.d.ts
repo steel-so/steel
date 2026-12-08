@@ -14,6 +14,7 @@ export interface WhatsAppConnectionDTO {
   phoneNumber: string
   status: WhatsAppConnectionStatusDTO
   statusError: string | null
+  captureLeads: boolean
   zapiInstanceId: string | null
   metaPhoneNumberId: string | null
   metaWabaId: string | null

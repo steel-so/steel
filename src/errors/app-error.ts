@@ -530,8 +530,14 @@ export const crmLeadProposalNotFound = (): AppError =>
   appError('CRM_LEAD_PROPOSAL_NOT_FOUND', 'Proposta do lead não encontrada')
 
 export const crmLeadDuplicate = (
-  message = 'Já existe um lead em aberto com este e-mail ou telefone',
+  message = 'Já existe um lead com este e-mail ou telefone',
 ): AppError => appError('CRM_LEAD_DUPLICATE', message)
+
+export const crmLeadOriginLocked = (): AppError =>
+  appError(
+    'CRM_LEAD_ORIGIN_LOCKED',
+    'A origem do lead não pode ser alterada depois de preenchida',
+  )
 
 export const crmLeadReopenNotAllowed = (
   message = 'Apenas leads perdidos podem ser reabertos',

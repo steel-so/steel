@@ -413,6 +413,7 @@ export const WhatsAppConnectionService = {
 
     const data: Record<string, unknown> = {}
     if (dto.label !== undefined) data.label = dto.label
+    if (dto.captureLeads !== undefined) data.captureLeads = dto.captureLeads
     if (dto.zapiToken !== undefined) {
       data.encryptedZapiToken = await encryptConnectionSecret(dto.zapiToken)
     }

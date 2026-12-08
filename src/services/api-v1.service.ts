@@ -61,7 +61,7 @@ const LEAD_COLUMNS = {
   channel: ['channel', 'canal'],
 } as const
 
-export const V1_LEAD_IMPORT_DEFAULT_SOURCE = 'API'
+export const V1_LEAD_IMPORT_DEFAULT_SOURCE = 'Importação de arquivo'
 
 /** Several e-mails or phones in one cell: `a@x.com; b@x.com`, `11 9999 | 11 8888`. */
 function splitCell(value: string | undefined, separator: RegExp): string[] {

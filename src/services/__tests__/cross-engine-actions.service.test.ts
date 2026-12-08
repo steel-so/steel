@@ -412,7 +412,7 @@ describe('CrossEngineActions.createLead', () => {
         phones: ['5511912345678'],
         emails: ['ana@acme.com.br'],
         company: 'Acme',
-        source: 'ServiceDesk',
+        source: 'Cadastro manual',
       }),
     )
   })

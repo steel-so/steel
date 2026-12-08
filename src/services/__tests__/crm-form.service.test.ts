@@ -267,7 +267,10 @@ describe('CrmFormService', () => {
         }),
       )
       expect(mockedLeadRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Sem nome', source: 'form' }),
+        expect.objectContaining({
+          name: 'Sem nome',
+          source: 'Formulário do site',
+        }),
       )
     })
 
@@ -356,7 +359,7 @@ describe('CrmFormService', () => {
             workspaceId: 'ws1',
             field: 'source',
             operator: 'equals',
-            value: 'form',
+            value: 'Formulário do site',
             ownerId: 'seller1',
             active: true,
             position: 0,
@@ -1032,7 +1035,7 @@ describe('CrmFormService (extended)', () => {
             email: 'jane@acme.com',
             company: 'Acme',
             jobTitle: 'CTO',
-            source: 'site',
+            source: 'Formulário do site',
           },
         }),
       )
@@ -1042,7 +1045,7 @@ describe('CrmFormService (extended)', () => {
           name: 'jane@acme.com',
           company: 'Acme',
           jobTitle: 'CTO',
-          source: 'site',
+          source: 'Formulário do site',
         }),
       )
     })
@@ -1082,7 +1085,7 @@ describe('CrmFormService.submit() notifications', () => {
           workspaceId: 'ws1',
           field: 'source',
           operator: 'equals',
-          value: 'form',
+          value: 'Formulário do site',
           ownerId,
           active: true,
           position: 0,

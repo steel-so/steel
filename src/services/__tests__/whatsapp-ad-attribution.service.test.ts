@@ -325,7 +325,7 @@ describe('onInboundReferral', () => {
       {
         name: 'Maria',
         phones: ['5511988887777'],
-        source: 'Meta Ads · Promoção de verão',
+        source: 'Meta Ads',
         channel: 'WhatsApp',
       },
     )

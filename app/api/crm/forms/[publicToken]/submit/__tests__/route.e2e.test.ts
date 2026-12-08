@@ -87,4 +87,39 @@ describe('POST /api/crm/forms/{publicToken}/submit — server-side validation', 
 
     expect(res.status).toBe(201)
   })
+
+  it('should capture the submission as a single lead with the form origin', async () => {
+    const { user, workspace, form } = await publishedForm()
+    const values = { nome: 'Carlos Lima', email: 'Carlos@Empresa.com.br' }
+
+    expect((await submit(form.publicToken, values)).status).toBe(201)
+    expect(
+      (
+        await submit(form.publicToken, {
+          ...values,
+          email: 'carlos@empresa.com.br',
+        })
+      ).status,
+    ).toBe(201)
+
+    const leads = await (
+      await getJson(`/api/workspaces/${workspace.id}/crm/leads`, user.cookie)
+    ).json()
+    expect(leads.data).toHaveLength(1)
+    expect(leads.data[0]).toMatchObject({
+      name: 'Carlos Lima',
+      emails: ['Carlos@Empresa.com.br'],
+      source: 'Formulário do site',
+      stage: 'RECEIVED',
+    })
+    expect(leads.data[0].capturedAt).toBeTruthy()
+
+    const submissions = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/forms/${form.id}/submissions`,
+        user.cookie,
+      )
+    ).json()
+    expect(submissions.data).toHaveLength(2)
+  })
 })

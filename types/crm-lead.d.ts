@@ -56,8 +56,14 @@ export interface CrmLeadDTO {
   emails: string[]
   phones: string[]
   company: string | null
+  companyId: string | null
   jobTitle: string | null
   city: string | null
+  state: string | null
+  segment: string | null
+  website: string | null
+  /** Data de captação (automática, igual a `createdAt`). */
+  capturedAt: string
   linkedin: string | null
   source: string | null
   channel: string | null

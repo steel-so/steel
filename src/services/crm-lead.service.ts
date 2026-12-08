@@ -3,6 +3,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import {
   crmLeadAlreadyClosed,
   crmLeadDuplicate,
+  crmLeadOriginLocked,
   crmLeadProposalNotFound,
   crmLeadReopenNotAllowed,
   crmLeadStageRequirementsNotMet,
@@ -93,6 +94,7 @@ export type CrmLeadIntakeActor =
         | 'form'
         | 'apollo'
         | 'whatsapp_ad'
+        | 'whatsapp_capture'
         | 'whatsapp_flow'
         | 'meeting'
         | 'crm_workflow'
@@ -438,6 +440,9 @@ export const CrmLeadService = {
       company: dto.company,
       jobTitle: dto.jobTitle,
       city: dto.city,
+      state: dto.state,
+      segment: dto.segment,
+      website: dto.website,
       linkedin: dto.linkedin,
       source: dto.source,
       channel: dto.channel,
@@ -542,6 +547,14 @@ export const CrmLeadService = {
     const existing = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!existing.ok) return existing
 
+    if (
+      dto.source !== undefined &&
+      existing.value.source &&
+      dto.source !== existing.value.source
+    ) {
+      return err(crmLeadOriginLocked())
+    }
+
     let score: number | undefined
     const scoreRelevantFields =
       dto.name !== undefined ||
@@ -578,6 +591,9 @@ export const CrmLeadService = {
       company: dto.company,
       jobTitle: dto.jobTitle,
       city: dto.city,
+      state: dto.state,
+      segment: dto.segment,
+      website: dto.website,
       linkedin: dto.linkedin,
       source: dto.source,
       channel: dto.channel,
