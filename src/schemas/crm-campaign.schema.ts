@@ -43,16 +43,34 @@ export const CRM_CAMPAIGN_VARIABLE_SOURCES = [
   'contracted_product',
   'contract_due_date',
   'static',
+  'custom_field',
 ] as const
 
+/** CRM records a custom field can be read from, per recipient. */
+export const CRM_CAMPAIGN_CUSTOM_FIELD_ENTITIES = [
+  'PERSON',
+  'COMPANY',
+  'OPPORTUNITY',
+] as const
+
+/**
+ * `value` is the fixed text of `static` and the fallback of `custom_field`
+ * (used when the recipient has no value in the chosen field).
+ */
 export const CrmCampaignVariableSourceSchema = z
   .object({
     source: z.enum(CRM_CAMPAIGN_VARIABLE_SOURCES),
     value: z.string().max(500).optional(),
+    entity: z.enum(CRM_CAMPAIGN_CUSTOM_FIELD_ENTITIES).optional(),
+    key: z.string().min(1).max(80).optional(),
   })
   .refine((v) => v.source !== 'static' || Boolean(v.value?.trim()), {
     message: 'Informe o texto fixo da variável',
     path: ['value'],
+  })
+  .refine((v) => v.source !== 'custom_field' || Boolean(v.entity && v.key), {
+    message: 'Escolha o campo customizado da variável',
+    path: ['key'],
   })
 
 export type CrmCampaignVariableSource = z.infer<

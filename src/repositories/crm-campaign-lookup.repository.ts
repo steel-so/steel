@@ -5,6 +5,11 @@ import type {
   WhatsAppTemplate,
 } from '@prisma/client'
 import { EMAIL_CATALOG_ID } from '@/src/lib/canvas-email/catalog'
+import {
+  type CampaignCustomFieldValues,
+  customFieldContextKey,
+  formatCustomFieldValue,
+} from '@/src/lib/crm-campaign/custom-field-values'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -79,6 +84,65 @@ function toSiteRecord(site: SiteRow): CampaignSiteRecord {
 const MAX_PICKER_SITES = 100
 
 export const CrmCampaignLookupRepository = {
+  /**
+   * Custom field values of a recipient: the person, their company and the
+   * deal they are the point of contact of (the latest, else the company's).
+   */
+  async customFieldValuesForPerson(
+    workspaceId: string,
+    personId: string,
+  ): Promise<Result<CampaignCustomFieldValues>> {
+    try {
+      const person = await prisma.crmPerson.findFirst({
+        where: { id: personId, workspaceId, deletedAt: null },
+        select: { companyId: true },
+      })
+      if (!person) return ok({})
+      const opportunity = await prisma.crmOpportunity.findFirst({
+        where: {
+          workspaceId,
+          deletedAt: null,
+          OR: [
+            { pointOfContactId: personId },
+            ...(person.companyId ? [{ companyId: person.companyId }] : []),
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true },
+      })
+      const recordEntities = new Map<
+        string,
+        'PERSON' | 'COMPANY' | 'OPPORTUNITY'
+      >([[personId, 'PERSON']])
+      if (person.companyId) recordEntities.set(person.companyId, 'COMPANY')
+      if (opportunity) recordEntities.set(opportunity.id, 'OPPORTUNITY')
+
+      const rows = await prisma.crmCustomFieldValue.findMany({
+        where: {
+          recordId: { in: [...recordEntities.keys()] },
+          definition: { workspaceId, deletedAt: null },
+        },
+        select: {
+          recordId: true,
+          value: true,
+          definition: { select: { entity: true, key: true, type: true } },
+        },
+      })
+      const values: CampaignCustomFieldValues = {}
+      for (const row of rows) {
+        if (recordEntities.get(row.recordId) !== row.definition.entity) continue
+        const text = formatCustomFieldValue(row.definition.type, row.value)
+        if (text === null) continue
+        values[
+          customFieldContextKey(row.definition.entity, row.definition.key)
+        ] = text
+      }
+      return ok(values)
+    } catch (error) {
+      return err(dbError('Failed to load recipient custom fields', error))
+    }
+  },
+
   async findSite(
     workspaceId: string,
     id: string,

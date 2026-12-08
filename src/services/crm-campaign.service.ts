@@ -54,6 +54,7 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
+import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import type {
   ControlCrmCampaignDTO,
   CreateCrmCampaignDTO,
@@ -68,6 +69,7 @@ import type {
 import type {
   CrmCampaignAudiencePreviewDTO,
   CrmCampaignChecklistItemDTO,
+  CrmCampaignCustomFieldEntity,
   CrmCampaignDetailDTO,
   CrmCampaignDTO,
   CrmCampaignEmailPreviewDTO,
@@ -880,6 +882,9 @@ export const CrmCampaignService = {
     if (!options.ok) return options
     const availability = await whatsappAvailability(workspaceId)
     if (!availability.ok) return availability
+    const fieldDefinitions =
+      await CrmCustomFieldDefinitionRepository.listByWorkspace(workspaceId)
+    if (!fieldDefinitions.ok) return fieldDefinitions
 
     const connections = availability.value.available
       ? options.value.connections
@@ -953,6 +958,11 @@ export const CrmCampaignService = {
       segments: options.value.segments ?? [],
       products: options.value.products,
       relationshipCampaigns: options.value.relationshipCampaigns,
+      customFields: fieldDefinitions.value.map((definition) => ({
+        entity: definition.entity as CrmCampaignCustomFieldEntity,
+        key: definition.key,
+        label: definition.label,
+      })),
       whatsapp: {
         available: reason === null,
         reason,

@@ -64,6 +64,33 @@ describe('CrmCampaignVariableSourceSchema', () => {
   })
 })
 
+describe('CrmCampaignVariableSourceSchema custom_field', () => {
+  it('should require the entity and the field key', () => {
+    expect(
+      CrmCampaignVariableSourceSchema.safeParse({ source: 'custom_field' })
+        .success,
+    ).toBe(false)
+    expect(
+      CrmCampaignVariableSourceSchema.safeParse({
+        source: 'custom_field',
+        entity: 'COMPANY',
+        key: 'segmento',
+        value: 'sua empresa',
+      }).success,
+    ).toBe(true)
+  })
+
+  it('should reject entities without campaign recipients data', () => {
+    expect(
+      CrmCampaignVariableSourceSchema.safeParse({
+        source: 'custom_field',
+        entity: 'WHATSAPP_CONTACT',
+        key: 'x',
+      }).success,
+    ).toBe(false)
+  })
+})
+
 describe('CrmCampaignWhatsAppVariablesSchema', () => {
   it('should default the three maps and reject non-numeric keys', () => {
     expect(CrmCampaignWhatsAppVariablesSchema.parse({})).toEqual({

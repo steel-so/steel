@@ -21,6 +21,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { TEMPLATE_QUALITY } from '@/src/lib/whatsapp/button-editor'
 import type {
+  CrmCampaignCustomFieldEntity,
+  CrmCampaignCustomFieldOptionDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignQuickReplyOptionDTO,
   CrmCampaignVariableSourceDTO,
@@ -30,7 +32,10 @@ import type {
 } from '@/types/crm-campaign'
 import { CreateCallout, CreateLinkButton } from './campaign-create-callout'
 import type { CampaignDraft, DraftChange } from './campaign-draft'
-import { VARIABLE_SOURCE_LABEL } from './campaign-labels'
+import {
+  CUSTOM_FIELD_ENTITY_LABEL,
+  VARIABLE_SOURCE_LABEL,
+} from './campaign-labels'
 import {
   fillTemplateText,
   fillZapiText,
@@ -80,9 +85,41 @@ export function defaultTemplateVariables(
   return { header: {}, body: {}, buttons }
 }
 
-const SOURCE_ITEMS = (
+const CUSTOM_FIELD_PREFIX = 'custom_field:'
+
+const BASE_SOURCE_ITEMS = (
   Object.keys(VARIABLE_SOURCE_LABEL) as CrmCampaignVariableSourceKind[]
-).map((value) => ({ value, label: VARIABLE_SOURCE_LABEL[value] }))
+)
+  .filter((value) => value !== 'custom_field')
+  .map((value) => ({
+    value: value as string,
+    label: VARIABLE_SOURCE_LABEL[value],
+  }))
+
+function customFieldItems(fields: CrmCampaignCustomFieldOptionDTO[]) {
+  return fields.map((field) => ({
+    value: `${CUSTOM_FIELD_PREFIX}${field.entity}:${field.key}`,
+    label: `${CUSTOM_FIELD_ENTITY_LABEL[field.entity]} › ${field.label}`,
+  }))
+}
+
+function sourceSelectValue(current: CrmCampaignVariableSourceDTO | undefined) {
+  if (!current) return null
+  if (current.source !== 'custom_field') return current.source
+  return `${CUSTOM_FIELD_PREFIX}${current.entity}:${current.key}`
+}
+
+function sourceFromSelectValue(value: string): CrmCampaignVariableSourceDTO {
+  if (!value.startsWith(CUSTOM_FIELD_PREFIX)) {
+    return { source: value as CrmCampaignVariableSourceKind }
+  }
+  const [entity, ...key] = value.slice(CUSTOM_FIELD_PREFIX.length).split(':')
+  return {
+    source: 'custom_field',
+    entity: entity as CrmCampaignCustomFieldEntity,
+    key: key.join(':'),
+  }
+}
 
 const HEADER_LABEL: Record<string, string> = {
   IMAGE: 'Imagem',
@@ -186,10 +223,12 @@ function MetaContent({
   baseUrl,
   sampleLink,
   workspaceSlug,
+  customFields,
 }: {
   draft: CampaignDraft
   onChange: DraftChange
   connection: CrmCampaignOptionsDTO['whatsapp']['connections'][number]
+  customFields: CrmCampaignCustomFieldOptionDTO[]
   baseUrl: string
   sampleLink: string
   workspaceSlug?: string
@@ -200,6 +239,7 @@ function MetaContent({
   )
   const variables = draft.whatsappVariables ?? EMPTY_VARIABLES
   const sample = { name: SAMPLE_NAME, link: sampleLink }
+  const sourceItems = [...BASE_SOURCE_ITEMS, ...customFieldItems(customFields)]
 
   function setVariable(
     group: VariableGroup,
@@ -270,12 +310,14 @@ function MetaContent({
                   <span className='text-sm'>{slot.label}</span>
                   <div className='flex min-w-0 flex-col gap-2 sm:flex-row'>
                     <Select
-                      items={SOURCE_ITEMS}
-                      value={current?.source ?? null}
+                      items={sourceItems}
+                      value={sourceSelectValue(current)}
                       onValueChange={(value) =>
-                        setVariable(slot.group, slot.key, {
-                          source: value as CrmCampaignVariableSourceKind,
-                        })
+                        setVariable(
+                          slot.group,
+                          slot.key,
+                          sourceFromSelectValue(value as string),
+                        )
                       }
                     >
                       <SelectTrigger
@@ -285,7 +327,7 @@ function MetaContent({
                         <SelectValue placeholder='Preencher com…' />
                       </SelectTrigger>
                       <SelectContent>
-                        {SOURCE_ITEMS.map((item) => (
+                        {sourceItems.map((item) => (
                           <SelectItem key={item.value} value={item.value}>
                             {item.label}
                           </SelectItem>
@@ -299,6 +341,19 @@ function MetaContent({
                         onChange={(e) =>
                           setVariable(slot.group, slot.key, {
                             source: 'static',
+                            value: e.target.value,
+                          })
+                        }
+                      />
+                    ) : null}
+                    {current?.source === 'custom_field' ? (
+                      <Input
+                        aria-label={`Valor padrão de ${slot.label}`}
+                        placeholder='Se o campo estiver vazio, usar…'
+                        value={current.value ?? ''}
+                        onChange={(e) =>
+                          setVariable(slot.group, slot.key, {
+                            ...current,
                             value: e.target.value,
                           })
                         }
@@ -564,6 +619,7 @@ export function CampaignWhatsAppPanel({
               draft={draft}
               onChange={onChange}
               connection={connection}
+              customFields={options.customFields}
               baseUrl={options.baseUrl}
               sampleLink={link}
               workspaceSlug={workspaceSlug}

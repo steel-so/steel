@@ -341,3 +341,75 @@ describe('/api/crm/campaigns — public tracking', () => {
     expect([401, 503]).toContain(res.status)
   })
 })
+
+describe('/api/workspaces/[id]/crm/campaigns — custom field variables', () => {
+  it('should list the workspace custom fields in the options', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/campaigns`
+    await prisma.crmCustomFieldDefinition.createMany({
+      data: [
+        {
+          workspaceId: workspace.id,
+          createdById: user.id,
+          entity: 'OPPORTUNITY',
+          key: 'plano',
+          label: 'Plano',
+        },
+        {
+          workspaceId: workspace.id,
+          createdById: user.id,
+          entity: 'WHATSAPP_CONTACT',
+          key: 'apelido',
+          label: 'Apelido',
+        },
+      ],
+    })
+    const options = (
+      await (await getJson(`${base}/options`, user.cookie)).json()
+    ).data
+    expect(options.customFields).toEqual([
+      { entity: 'OPPORTUNITY', key: 'plano', label: 'Plano' },
+    ])
+  })
+
+  it('should accept a custom field source and reject one without a key', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/campaigns`
+    const draft = (
+      await (await postJson(base, { name: 'Campos' }, user.cookie)).json()
+    ).data
+
+    const invalid = await patchJson(
+      `${base}/${draft.id}`,
+      {
+        whatsappVariables: {
+          header: {},
+          body: { '1': { source: 'custom_field', entity: 'PERSON' } },
+          buttons: {},
+        },
+      },
+      user.cookie,
+    )
+    expect(invalid.status).toBe(422)
+
+    const variables = {
+      header: {},
+      body: {
+        '1': {
+          source: 'custom_field',
+          entity: 'PERSON',
+          key: 'cargo',
+          value: 'cliente',
+        },
+      },
+      buttons: {},
+    }
+    const saved = await patchJson(
+      `${base}/${draft.id}`,
+      { whatsappVariables: variables },
+      user.cookie,
+    )
+    expect(saved.status).toBe(200)
+    expect((await saved.json()).data.whatsappVariables).toEqual(variables)
+  })
+})

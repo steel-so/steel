@@ -1,6 +1,7 @@
 import { CAMPAIGN_TIMEZONE } from '@/src/lib/crm-campaign/send-window'
 import type {
   CrmCampaignConversionKindDTO,
+  CrmCampaignCustomFieldEntity,
   CrmCampaignDeliveryStatusDTO,
   CrmCampaignDestinationTypeDTO,
   CrmCampaignLegalBasisDTO,
@@ -83,6 +84,16 @@ export const VARIABLE_SOURCE_LABEL: Record<
   contracted_product: 'Produto contratado (clientes)',
   contract_due_date: 'Vencimento do contrato (clientes)',
   static: 'Texto fixo',
+  custom_field: 'Campo customizado',
+}
+
+export const CUSTOM_FIELD_ENTITY_LABEL: Record<
+  CrmCampaignCustomFieldEntity,
+  string
+> = {
+  PERSON: 'Pessoa',
+  COMPANY: 'Empresa',
+  OPPORTUNITY: 'Oportunidade',
 }
 
 /** What to send comes first; the link is optional, so it comes last. */

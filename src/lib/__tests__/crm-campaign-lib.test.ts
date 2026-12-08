@@ -24,6 +24,7 @@ import {
   verifyCampaignUnsubscribeToken,
 } from '../crm-campaign/tokens'
 import {
+  campaignUsesCustomFields,
   campaignWhatsAppUsesLink,
   firstName,
   quickReplyCarriesLink,
@@ -518,6 +519,43 @@ describe('WhatsApp provider rules', () => {
       body: { 1: 'cliente', 2: '' },
       buttons: { 1: '' },
     })
+  })
+
+  it('should fill a variable from a custom field with a fallback', () => {
+    const fields = templateFields(metaTemplate.components)
+    const ctx = {
+      name: 'Ana Souza',
+      link: 'https://l',
+      linkCode: 'tok',
+      customFields: { 'OPPORTUNITY:plano': 'Premium' },
+    }
+    const variables = {
+      header: {},
+      body: {
+        '1': {
+          source: 'custom_field' as const,
+          entity: 'OPPORTUNITY' as const,
+          key: 'plano',
+        },
+        '2': {
+          source: 'custom_field' as const,
+          entity: 'COMPANY' as const,
+          key: 'segmento',
+          value: 'sua empresa',
+        },
+      },
+      buttons: {},
+    }
+    expect(resolveTemplateValues(fields, variables, ctx).body).toEqual({
+      1: 'Premium',
+      2: 'sua empresa',
+    })
+    expect(
+      resolveTemplateValues(fields, variables, { ...ctx, customFields: {} })
+        .body,
+    ).toEqual({ 1: '', 2: 'sua empresa' })
+    expect(campaignUsesCustomFields(variables)).toBe(true)
+    expect(campaignUsesCustomFields(null)).toBe(false)
   })
 
   it('should read fields of non-array components as empty', () => {

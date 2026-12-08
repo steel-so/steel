@@ -54,10 +54,22 @@ export type CrmCampaignVariableSourceKind =
   | 'contracted_product'
   | 'contract_due_date'
   | 'static'
+  | 'custom_field'
+
+export type CrmCampaignCustomFieldEntity = 'PERSON' | 'COMPANY' | 'OPPORTUNITY'
 
 export interface CrmCampaignVariableSourceDTO {
   source: CrmCampaignVariableSourceKind
+  /** Texto fixo (`static`) or fallback (`custom_field`). */
   value?: string
+  entity?: CrmCampaignCustomFieldEntity
+  key?: string
+}
+
+export interface CrmCampaignCustomFieldOptionDTO {
+  entity: CrmCampaignCustomFieldEntity
+  key: string
+  label: string
 }
 
 export interface CrmCampaignWhatsAppVariablesDTO {
@@ -418,6 +430,7 @@ export interface CrmCampaignOptionsDTO {
   products: { id: string; name: string }[]
   relationshipCampaigns: { id: string; name: string }[]
   segments?: { id: string; name: string; target: 'PERSON' | 'LEAD' | 'COMPANY' }[]
+  customFields: CrmCampaignCustomFieldOptionDTO[]
   whatsapp: {
     available: boolean
     /** pt-BR reason when unavailable. */
