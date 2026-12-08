@@ -1,5 +1,9 @@
 import { createId } from '@paralleldrive/cuid2'
 import type { CrmSettings } from '@prisma/client'
+import {
+  CRM_NOTIFICATION_DAILY_CAP_DEFAULT,
+  CRM_PROPOSAL_PENDING_DAYS_DEFAULT,
+} from '@/src/lib/crm-notification-catalog'
 import { prisma } from '@/src/lib/prisma'
 import { CRM_SETTINGS_DEFAULTS } from '@/src/schemas/crm-settings.schema'
 import type { CrmSettingsDTO } from '@/types/crm-settings'
@@ -17,6 +21,14 @@ export function createFakeCrmSettings(
     closeDateWarningEnabled: true,
     closeDateLateStageProbability: 50,
     funnelAutomationDisabledEvents: [],
+    crmNotificationsEnabled: true,
+    disabledNotificationKinds: [],
+    mandatoryNotificationKinds: [],
+    crmNotificationDailyCapPerUser: CRM_NOTIFICATION_DAILY_CAP_DEFAULT,
+    crmNotificationQuietStart: null,
+    crmNotificationQuietEnd: null,
+    notifyManagersOnStageAuto: false,
+    proposalPendingDays: CRM_PROPOSAL_PENDING_DAYS_DEFAULT,
     updatedById: null,
     createdAt: now,
     updatedAt: now,
