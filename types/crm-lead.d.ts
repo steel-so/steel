@@ -37,6 +37,18 @@ export type CrmLeadRuleFieldDTO =
   | 'newsletter_subscribed'
   | 'newsletter_opened'
   | 'newsletter_clicked'
+  | 'lead_viewed'
+  | 'lead_clicked'
+  | 'lead_replied'
+  | 'product_interest'
+  | 'info_requested'
+  | 'price_requested'
+  | 'demo_requested'
+  | 'proposal_requested'
+  | 'no_interaction'
+  | 'commercial_refusal'
+
+export type CrmLeadTemperatureDTO = 'COLD' | 'WARM' | 'HOT' | 'QUALIFIED'
 
 export type CrmLeadRuleOperatorDTO =
   | 'equals'
@@ -65,6 +77,10 @@ export interface CrmLeadDTO {
   channel: string | null
   stage: CrmLeadStageDTO
   score: number
+  temperature: CrmLeadTemperatureDTO
+  temperatureManual: boolean
+  scoreManual: boolean
+  lastInteractionAt: string | null
   ownerId: string | null
   convertedPersonId: string | null
   closeResult: CrmLeadCloseResultDTO | null

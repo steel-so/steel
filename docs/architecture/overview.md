@@ -443,6 +443,7 @@ Registra um `Worker` por fila e agenda os jobs repetíveis no boot
 | `crm-proposal-expiry` | expira propostas com validade vencida e avisa o responsável | cron 00:05 |
 | `crm-notifications` | catálogo de avisos do CRM: varredura de propostas pendentes (`proposal-pending-scan`) e liberação dos avisos retidos pelo horário de silêncio (`release-deferred`) | cron 09:00 e a cada 5 min |
 | `crm-goals` | avisa progresso/conclusão/risco das metas comerciais (`*/15 * * * *`) e fecha períodos no histórico (`7 * * * *`) | cron |
+| `crm-lead-inactivity` | marca como `no_interaction` os leads abertos sem interação há 30 dias (pontos negativos e um nível a menos de temperatura), uma vez por período de silêncio; ver [`docs/crm-classificacao-leads.md`](../crm-classificacao-leads.md) | cron 00:20 |
 | `crm-task-reminders` | avisa na caixa de entrada o responsável por tarefas do CRM que vencem em até 1 h ou acabaram de atrasar (uma vez cada, por `dedupeKey`) | cron a cada 15 min |
 | `crm-cadences` | executa os passos vencidos das cadências de vendas (e-mail, WhatsApp, tarefa) e encerra a inscrição do lead que respondeu; ver `docs/crm-cadencias.md` | cron a cada 1 min |
 | `crm-health` | recalcula a saúde do cliente (risco de churn) e do negócio em andamento e avisa o responsável de quem entrou na faixa de risco alto; ver [`docs/crm-saude.md`](../crm-saude.md) e a [ADR 0057](../adr/0057-saude-do-cliente-e-do-negocio-pela-mesma-heuristica-do-risco-preditivo.md) | cron de hora em hora (minuto 20) |

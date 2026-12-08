@@ -37,6 +37,8 @@ import {
   type CrmGoalsJobPayload,
   type CrmHealthJob,
   type CrmHealthJobPayload,
+  type CrmLeadInactivityJob,
+  type CrmLeadInactivityJobPayload,
   type CrmNewsletterAutomationJob,
   type CrmNewsletterAutomationJobPayload,
   type CrmNewsletterJob,
@@ -1025,6 +1027,7 @@ export async function closeQueues(): Promise<void> {
     crmApolloImportQueue?.close(),
     crmCnpjEnrichmentQueue?.close(),
     crmProposalExpiryQueue?.close(),
+    crmLeadInactivityQueue?.close(),
     crmSocialPostsTickQueue?.close(),
     crmSocialPublishQueue?.close(),
     changelogQueue?.close(),
@@ -1083,6 +1086,7 @@ export async function closeQueues(): Promise<void> {
   crmApolloImportQueue = null
   crmCnpjEnrichmentQueue = null
   crmProposalExpiryQueue = null
+  crmLeadInactivityQueue = null
   crmTaskRemindersQueue = null
   crmCadencesQueue = null
   whatsappAutomationsQueue = null
@@ -1540,6 +1544,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.DocumentsPdf]: getDocumentsPdfQueue,
   [QueueName.DocumentsAi]: getDocumentsAiQueue,
   [QueueName.DocumentsExpiry]: getDocumentsExpiryQueue,
+  [QueueName.CrmLeadInactivity]: getCrmLeadInactivityQueue,
   [QueueName.DocumentsAnalytics]: getDocumentsAnalyticsQueue,
   [QueueName.DocumentsLegacyImport]: getDocumentsLegacyImportQueue,
   [QueueName.SiteReferenceCapture]: getSiteReferenceCaptureQueue,
@@ -1789,6 +1794,26 @@ export function getDocumentsAiQueue(): Queue<
     DocumentsAiJobPayload[DocumentsAiJob],
     unknown,
     DocumentsAiJob
+  >
+}
+
+let crmLeadInactivityQueue: Queue | null = null
+
+export function getCrmLeadInactivityQueue(): Queue<
+  CrmLeadInactivityJobPayload[CrmLeadInactivityJob],
+  unknown,
+  CrmLeadInactivityJob
+> {
+  if (!crmLeadInactivityQueue) {
+    crmLeadInactivityQueue = new Queue(QueueName.CrmLeadInactivity, {
+      connection: getQueueConnection(),
+      defaultJobOptions,
+    })
+  }
+  return crmLeadInactivityQueue as Queue<
+    CrmLeadInactivityJobPayload[CrmLeadInactivityJob],
+    unknown,
+    CrmLeadInactivityJob
   >
 }
 

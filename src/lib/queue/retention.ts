@@ -281,5 +281,8 @@ export const DocumentExportRetentionMs = 7 * DAY_MS
  */
 export const DocumentsExpiryCron = '10 0 * * *' as const
 
+/** Marks leads without interaction for the idle window, daily at 00:20. */
+export const CrmLeadInactivityCron = '20 0 * * *' as const
+
 /** documents analytics: flush of the reading buffer, every minute. */
 export const DocumentsAnalyticsFlushCron = '* * * * *' as const

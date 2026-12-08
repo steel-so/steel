@@ -22,6 +22,7 @@ vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-lead-scoring-rule.repository')
 vi.mock('@/src/repositories/crm-lead-routing-rule.repository')
+vi.mock('@/src/repositories/crm-lead-signal.repository')
 vi.mock('@/src/repositories/crm-person.repository')
 vi.mock('@/src/repositories/crm-proposal.repository')
 vi.mock('@/src/repositories/crm-settings.repository')
@@ -46,6 +47,7 @@ import {
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadRoutingRuleRepository } from '@/src/repositories/crm-lead-routing-rule.repository'
 import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scoring-rule.repository'
+import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { CrmPersonRepository } from '@/src/repositories/crm-person.repository'
 import { CrmProposalRepository } from '@/src/repositories/crm-proposal.repository'
 import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repository'
@@ -60,6 +62,7 @@ const mockedMembershipRepo = vi.mocked(MembershipRepository)
 const mockedLeadRepo = vi.mocked(CrmLeadRepository)
 const mockedScoringRepo = vi.mocked(CrmLeadScoringRuleRepository)
 const mockedRoutingRepo = vi.mocked(CrmLeadRoutingRuleRepository)
+const mockedSignalRepo = vi.mocked(CrmLeadSignalRepository)
 const mockedPersonRepo = vi.mocked(CrmPersonRepository)
 const mockedProposalRepo = vi.mocked(CrmProposalRepository)
 const mockedDispatch = vi.mocked(dispatchCrmWorkflowRecordEvent)
@@ -91,6 +94,78 @@ function mockMember() {
 }
 
 describe('CrmLeadService', () => {
+  describe('update() — manual classification', () => {
+    function arrange(overrides?: Parameters<typeof createFakeCrmLead>[0]) {
+      mockMember()
+      mockedLeadRepo.findById.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1', ...overrides })),
+      )
+      mockedLeadRepo.update.mockResolvedValue(
+        ok(createFakeCrmLead({ id: 'l1' })),
+      )
+      mockedScoringRepo.listActiveByWorkspace.mockResolvedValue(ok([]))
+    }
+
+    it('locks a hand-edited score and temperature against automation', async () => {
+      arrange()
+      expectOk(
+        await CrmLeadService.update('u1', 'ws1', 'l1', {
+          score: 80,
+          temperature: 'HOT',
+        }),
+      )
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({
+          manualScore: 80,
+          scoreManual: true,
+          temperature: 'HOT',
+          temperatureManual: true,
+        }),
+      )
+    })
+
+    it('keeps a manual score when a score-relevant field changes', async () => {
+      arrange({ scoreManual: true, score: 50 })
+      expectOk(
+        await CrmLeadService.update('u1', 'ws1', 'l1', { company: 'Acme' }),
+      )
+      expect(mockedScoringRepo.listActiveByWorkspace).not.toHaveBeenCalled()
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({ score: undefined, manualScore: undefined }),
+      )
+    })
+
+    it('recomputes from the rules when the score goes back to automatic', async () => {
+      arrange({ scoreManual: true, score: 50 })
+      expectOk(
+        await CrmLeadService.update('u1', 'ws1', 'l1', { scoreAuto: true }),
+      )
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({ score: 0, scoreManual: false }),
+      )
+    })
+
+    it('takes the temperature from the signals when it goes back to automatic', async () => {
+      arrange({ temperature: 'HOT', temperatureManual: true })
+      mockedSignalRepo.automaticTemperature.mockResolvedValue(ok('QUALIFIED'))
+      expectOk(
+        await CrmLeadService.update('u1', 'ws1', 'l1', {
+          temperatureAuto: true,
+        }),
+      )
+      expect(mockedLeadRepo.update).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({
+          temperature: 'QUALIFIED',
+          temperatureManual: false,
+        }),
+      )
+    })
+  })
+
   describe('create()', () => {
     it('should compute score and owner from active rules', async () => {
       mockMember()
@@ -735,9 +810,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       const dto = expectOk(
@@ -770,9 +843,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p9' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       const dto = expectOk(
@@ -799,9 +870,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmPerson({ id: 'p1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       expectOk(await CrmLeadService.closeWon('u1', 'ws1', 'l1', wonDto))
@@ -880,9 +949,7 @@ describe('CrmLeadService', () => {
         ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'LOST', closeResult: 'LOST' })),
       )
 
       expectOk(
@@ -1075,9 +1142,7 @@ describe('CrmLeadService', () => {
     it('should refuse to reopen a won lead', async () => {
       mockMember()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(
-          createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' }),
-        ),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'WON', closeResult: 'WON' })),
       )
 
       expectErr(

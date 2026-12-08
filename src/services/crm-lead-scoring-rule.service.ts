@@ -15,6 +15,7 @@ import type {
 } from '@/src/schemas/crm-lead.schema'
 import type { CrmLeadScoringRuleDTO } from '@/types/crm-lead'
 import { assertModuleMember } from './authz'
+import { CrmLeadSignalService } from './crm-lead-signal.service'
 
 type RuleShape = Pick<CreateCrmLeadScoringRuleDTO, 'field' | 'operator'> & {
   value?: string
@@ -184,6 +185,24 @@ export const CrmLeadScoringRuleService = {
   async applyEngagementEvent(
     event: LeadEngagementEvent,
   ): Promise<Result<number>> {
+    // Classification does not depend on a rule: opens and clicks warm the lead
+    // up even in a workspace that awards no points for them.
+    const classified = await CrmLeadSignalService.record({
+      workspaceId: event.workspaceId,
+      contact: { personId: event.personId, email: event.email },
+      kind: event.field,
+      eventKey: event.eventKey,
+      source: 'newsletter',
+      awardPoints: false,
+    })
+    if (!classified.ok) {
+      logger.warn('crm.lead.engagement_classification_failed', {
+        component: 'CrmLeadScoringRuleService',
+        workspaceId: event.workspaceId,
+        reason: classified.error.code,
+      })
+    }
+
     const rules = await CrmLeadScoringRuleRepository.listActiveByWorkspace(
       event.workspaceId,
     )

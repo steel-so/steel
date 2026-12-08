@@ -3122,6 +3122,25 @@ enum CrmLeadRuleField {
   newsletter_subscribed
   newsletter_opened
   newsletter_clicked
+  lead_viewed
+  lead_clicked
+  lead_replied
+  product_interest
+  info_requested
+  price_requested
+  demo_requested
+  proposal_requested
+  no_interaction
+  commercial_refusal
+}
+
+/// Temperatura comercial do lead, derivada dos sinais de interesse
+/// (CrmLeadSignal) ou definida manualmente.
+enum CrmLeadTemperature {
+  COLD
+  WARM
+  HOT
+  QUALIFIED
 }
 
 enum CrmLeadRuleOperator {
@@ -3157,6 +3176,13 @@ model CrmLead {
   /// CrmLeadAutomationService.
   stage             CrmLeadStage @default(RECEIVED)
   score             Int          @default(0)
+  /// Classificação comercial (Frio/Morno/Quente/Qualificado). Automática a
+  /// partir dos sinais, até alguém editar: aí `temperatureManual` trava.
+  temperature       CrmLeadTemperature @default(COLD)
+  temperatureManual Boolean      @default(false) @map("temperature_manual")
+  /// Score editado à mão: sinais deixam de somar pontos até voltar ao automático.
+  scoreManual       Boolean      @default(false) @map("score_manual")
+  lastInteractionAt DateTime?    @map("last_interaction_at")
   ownerId           String?      @map("owner_id")
   convertedPersonId String?      @map("converted_person_id")
   /// Empresa do CRM ligada ao lead (o `company` texto continua como veio da origem).
@@ -3203,6 +3229,7 @@ model CrmLead {
   stageEvents           CrmLeadStageEvent[]
   notes                 CrmNote[]
   scoreEvents           CrmLeadScoreEvent[]
+  signals               CrmLeadSignal[]
   cadenceEnrollments    CrmCadenceEnrollment[]
   tasks                 CrmTask[]
   calendarEvents        CrmCalendarEvent[]
@@ -11202,6 +11229,28 @@ model CrmLeadScoreEvent {
   @@index([leadId])
   @@index([workspaceId])
   @@map("crm_lead_score_events")
+}
+
+/// Sinal de interesse comercial observado num lead (WhatsApp, e-mail, IA ou
+/// rotina de inatividade). A temperatura é a dobra cronológica destas linhas.
+model CrmLeadSignal {
+  id          String           @id @default(cuid())
+  workspaceId String           @map("workspace_id")
+  leadId      String           @map("lead_id")
+  kind        CrmLeadRuleField
+  /// Idempotência: `whatsapp:<messageId>`, `newsletter:<id>`, `idle:<yyyy-MM>`…
+  eventKey    String           @map("event_key")
+  /// `whatsapp` | `newsletter` | `ai` | `system`
+  source      String
+  excerpt     String?
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, kind, eventKey])
+  @@index([leadId, createdAt])
+  @@index([workspaceId])
+  @@map("crm_lead_signals")
 }
 
 // ─── newsletter2 · nl2-segments ─────────────────────────────────────────────

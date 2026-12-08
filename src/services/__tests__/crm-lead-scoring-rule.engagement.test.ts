@@ -10,6 +10,9 @@ vi.mock('@/lib/axiom/logger')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-lead-scoring-rule.repository')
 vi.mock('@/src/repositories/crm-newsletter-bridge.repository')
+vi.mock('../crm-lead-signal.service', () => ({
+  CrmLeadSignalService: { record: vi.fn(async () => ({ ok: true, value: 0 })) },
+}))
 
 import { logger } from '@/lib/axiom/logger'
 import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scoring-rule.repository'

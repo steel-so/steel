@@ -214,10 +214,20 @@ export const CrmLeadScoringRuleDTO = dto(
         'newsletter_subscribed',
         'newsletter_opened',
         'newsletter_clicked',
+        'lead_viewed',
+        'lead_clicked',
+        'lead_replied',
+        'product_interest',
+        'info_requested',
+        'price_requested',
+        'demo_requested',
+        'proposal_requested',
+        'no_interaction',
+        'commercial_refusal',
       ])
       .meta({
         description:
-          'Campo do lead, ou evento de engajamento da newsletter (`newsletter_*`), que pontua uma vez por evento. Em `newsletter_clicked`, `value` é o filtro opcional "URL contém".',
+          'Campo do lead, ou sinal de interesse (`newsletter_*`, `lead_*`, `*_requested`, `product_interest`, `no_interaction`, `commercial_refusal`), que pontua uma vez por evento. Em `newsletter_clicked`, `value` é o filtro opcional "URL contém".',
       }),
     operator: z.enum(RULE_OPERATORS),
     value: z.string().nullable(),

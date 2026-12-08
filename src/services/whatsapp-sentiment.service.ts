@@ -1,11 +1,17 @@
 import type { WhatsAppSentiment } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
+import {
+  AI_COMMERCIAL_SIGNALS,
+  type LeadSignalKind,
+  parseAiCommercialSignals,
+} from '@/src/lib/crm-lead-signals'
 import { ok, type Result } from '@/src/lib/result'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
 import { AiUsageService } from './ai-usage.service'
+import { WhatsAppLeadIntentService } from './whatsapp-lead-intent.service'
 import {
   type WhatsAppSentimentAlertOutcome,
   WhatsAppSentimentAlertService,
@@ -17,12 +23,18 @@ const SENTIMENT_JSON_SCHEMA = {
   properties: {
     sentiment: { type: 'string', enum: ['NEGATIVE', 'NEUTRAL', 'POSITIVE'] },
     score: { type: 'number' },
+    commercialSignals: {
+      type: 'array',
+      items: { type: 'string', enum: [...AI_COMMERCIAL_SIGNALS] },
+    },
   },
-  required: ['sentiment', 'score'],
+  required: ['sentiment', 'score', 'commercialSignals'],
   additionalProperties: false,
 }
 
-const SYSTEM_PROMPT = `Classifique o sentimento da mensagem de um cliente em uma conversa de atendimento via WhatsApp. Responda só com um JSON no formato {"sentiment": "NEGATIVE"|"NEUTRAL"|"POSITIVE", "score": number}, onde score vai de -1 (muito negativo) a 1 (muito positivo).`
+const LEAD_CONTEXT_MESSAGES = 6
+
+const SYSTEM_PROMPT = `Classifique o sentimento da mensagem de um cliente em uma conversa de atendimento via WhatsApp e identifique interesse comercial. Responda só com um JSON no formato {"sentiment": "NEGATIVE"|"NEUTRAL"|"POSITIVE", "score": number, "commercialSignals": string[]}, onde score vai de -1 (muito negativo) a 1 (muito positivo). Em commercialSignals liste, a partir da ÚLTIMA mensagem do cliente lida com o contexto da conversa (um "sim" responde a uma pergunta anterior), só o que ela expressa: "product_interest" (demonstrou interesse no produto), "info_requested" (pediu informações comerciais), "price_requested" (pediu preço ou valores), "demo_requested" (pediu demonstração ou teste), "proposal_requested" (pediu proposta ou orçamento), "commercial_refusal" (recusou: sem interesse, pediu para parar). Use [] quando não houver nenhum.`
 
 interface SentimentResult {
   sentiment: WhatsAppSentiment
@@ -83,6 +95,14 @@ export function parseSentimentResponse(
   }
 }
 
+function parseCommercialSignals(content: string): LeadSignalKind[] {
+  try {
+    return parseAiCommercialSignals(JSON.parse(content).commercialSignals)
+  } catch {
+    return []
+  }
+}
+
 function prepareFailureReason(
   code: string,
 ): 'ai_quota_exceeded' | 'ai_provider_unavailable' | 'ai_prepare_failed' {
@@ -137,6 +157,7 @@ export const WhatsAppSentimentService = {
     )
     if (!aiConfig.ok) return aiConfig
     if (!aiConfig.value) {
+      await WhatsAppLeadIntentService.apply(message, null)
       return ok({ status: 'skipped', reason: 'no_ai_config' })
     }
 
@@ -145,6 +166,7 @@ export const WhatsAppSentimentService = {
       'WHATSAPP_SENTIMENT',
     )
     if (!prepared.ok) {
+      await WhatsAppLeadIntentService.apply(message, null)
       return ok({
         status: 'skipped',
         reason: prepareFailureReason(prepared.error.code),
@@ -152,18 +174,32 @@ export const WhatsAppSentimentService = {
     }
     const call = prepared.value
 
+    const history = await WhatsAppMessageRepository.listLatestByConversation(
+      message.conversationId,
+      LEAD_CONTEXT_MESSAGES + 1,
+    )
+    const transcript = history.ok
+      ? history.value
+          .filter((previous) => previous.id !== message.id && previous.text)
+          .reverse()
+          .map(
+            (previous) =>
+              `${previous.direction === 'IN' ? 'Cliente' : 'Atendente'}: ${previous.text}`,
+          )
+          .join('\n')
+      : ''
+    const content = transcript
+      ? `Conversa até aqui:\n${wrapUntrusted(transcript, 'whatsapp_message')}\n\nÚltima mensagem do cliente:\n${wrapUntrusted(message.text, 'whatsapp_message')}`
+      : wrapUntrusted(message.text, 'whatsapp_message')
+
     let result: SentimentResult | null
+    let commercialSignals: LeadSignalKind[] = []
     try {
       const response = await call.provider.chat({
         model: call.model.model,
         system: SYSTEM_PROMPT,
         // Customer text is third-party content (ADR 0041): fenced as data.
-        messages: [
-          {
-            role: 'user',
-            content: wrapUntrusted(message.text, 'whatsapp_message'),
-          },
-        ],
+        messages: [{ role: 'user', content }],
         jsonSchema: { name: 'sentiment', schema: SENTIMENT_JSON_SCHEMA },
       })
       await AiUsageService.record(call, {
@@ -172,7 +208,9 @@ export const WhatsAppSentimentService = {
         usage: response.usage,
       })
       result = parseSentimentResponse(response.text)
+      commercialSignals = parseCommercialSignals(response.text)
     } catch (error) {
+      await WhatsAppLeadIntentService.apply(message, null)
       return ok({
         status: 'failed',
         reason: 'provider_failed',
@@ -183,8 +221,11 @@ export const WhatsAppSentimentService = {
     }
 
     if (!result) {
+      await WhatsAppLeadIntentService.apply(message, null)
       return ok({ status: 'skipped', reason: 'unparseable_response' })
     }
+
+    await WhatsAppLeadIntentService.apply(message, commercialSignals)
 
     const updated = await WhatsAppMessageRepository.update(messageId, {
       sentiment: result.sentiment,

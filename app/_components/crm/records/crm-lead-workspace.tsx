@@ -34,27 +34,31 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
-import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
+import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
-  leadTemperature,
   TEMPERATURE_BAR,
+  TEMPERATURE_LABELS,
+  TEMPERATURES,
 } from './crm-lead-temperature'
 import { whatsappHref } from './crm-record-format'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
 import { CrmRecordSheet } from './crm-record-sheet'
 import {
   CrmRecordTable,
-  LeadTemperatureCell,
   type RecordColumn,
   RecordContactCell,
   RecordNameCell,
   RecordProgressBar,
 } from './crm-record-table'
+import {
+  LeadClassificationPanel,
+  LeadTemperatureSelect,
+} from './lead-classification'
 import { useSelectedRecord } from './use-selected-record'
 
 const CHANNEL_LABELS = {
@@ -91,6 +95,7 @@ export function CrmLeadWorkspace({
   const [source, setSource] = useState('')
   const [company, setCompany] = useState('')
   const [owner, setOwner] = useState('')
+  const [temperature, setTemperature] = useState('')
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [createOpen, setCreateOpen] = useState(false)
   const [apolloOpen, setApolloOpen] = useState(false)
@@ -137,7 +142,7 @@ export function CrmLeadWorkspace({
       Object.entries(lookups.maps.users)
         .map(([value, label]) => ({ value, label: String(label) }))
         .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
-    [lookups.maps.users],
+    [lookups.maps.users, workspaceId, refetch],
   )
 
   const visible = useMemo(() => {
@@ -147,6 +152,7 @@ export function CrmLeadWorkspace({
       if (source && lead.source !== source) return false
       if (company && companyKey(lead) !== company) return false
       if (owner && lead.ownerId !== owner) return false
+      if (temperature && lead.temperature !== temperature) return false
       if (!term) return true
       return [
         lead.name,
@@ -160,7 +166,7 @@ export function CrmLeadWorkspace({
         .toLowerCase()
         .includes(term)
     })
-  }, [leads, search, stage, source, company, owner])
+  }, [leads, search, stage, source, company, owner, temperature])
 
   const columns: RecordColumn<CrmLeadDTO>[] = useMemo(
     () => [
@@ -221,7 +227,13 @@ export function CrmLeadWorkspace({
       {
         key: 'temperature',
         header: 'Temperatura',
-        cell: (lead) => <LeadTemperatureCell score={lead.score} />,
+        cell: (lead) => (
+          <LeadTemperatureSelect
+            workspaceId={workspaceId}
+            lead={lead}
+            onChanged={refetch}
+          />
+        ),
       },
       {
         key: 'stage',
@@ -309,7 +321,8 @@ export function CrmLeadWorkspace({
           (stage ? 1 : 0) +
           (source ? 1 : 0) +
           (company ? 1 : 0) +
-          (owner ? 1 : 0)
+          (owner ? 1 : 0) +
+          (temperature ? 1 : 0)
         }
         filters={
           <>
@@ -320,6 +333,15 @@ export function CrmLeadWorkspace({
               options={LEAD_STAGES.map((value) => ({
                 value,
                 label: STAGE_LABELS[value],
+              }))}
+            />
+            <RecordFilter
+              label='Temperatura'
+              value={temperature}
+              onChange={setTemperature}
+              options={TEMPERATURES.map((value) => ({
+                value,
+                label: TEMPERATURE_LABELS[value],
               }))}
             />
             <RecordFilter
@@ -370,6 +392,7 @@ export function CrmLeadWorkspace({
           ownerName={
             selected.ownerId ? lookups.maps.users[selected.ownerId] : null
           }
+          onChanged={refetch}
           onClose={() => select(null)}
         />
       ) : null}
@@ -403,12 +426,14 @@ function LeadSheet({
   slug,
   lead,
   ownerName,
+  onChanged,
   onClose,
 }: {
   workspaceId: string
   slug: string
   lead: CrmLeadDTO
   ownerName?: string | null
+  onChanged: () => void
   onClose: () => void
 }) {
   const { attempts, meetings } = useCrmLeadRecord(workspaceId, lead.id)
@@ -481,10 +506,18 @@ function LeadSheet({
         { label: 'Empresa', value: links.data?.company?.name ?? lead.company },
       ]}
       progress={{
-        label: `Temperatura: ${leadTemperature(score) === 'hot' ? 'quente' : leadTemperature(score) === 'warm' ? 'morno' : 'frio'}`,
+        label: `Temperatura: ${TEMPERATURE_LABELS[lead.temperature].toLowerCase()}`,
         value: Math.min(100, Math.max(0, Math.round(score))),
-        barClassName: TEMPERATURE_BAR[leadTemperature(score)],
+        barClassName: TEMPERATURE_BAR[lead.temperature],
       }}
+      extra={
+        <LeadClassificationPanel
+          key={`${lead.score}-${lead.temperature}`}
+          workspaceId={workspaceId}
+          lead={lead}
+          onChanged={onChanged}
+        />
+      }
       activities={activities}
       notes={links.data?.notes.latest ?? []}
       noteTotal={links.data?.notes.total ?? 0}

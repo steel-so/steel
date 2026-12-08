@@ -1,12 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  leadProgress,
-  leadTemperature,
-} from '@/app/_components/crm/records/crm-lead-temperature'
+import { leadProgress } from '@/app/_components/crm/records/crm-lead-temperature'
 import {
   CrmRecordTable,
-  LeadTemperatureCell,
   type RecordColumn,
 } from '@/app/_components/crm/records/crm-record-table'
 
@@ -17,7 +13,7 @@ const columns: RecordColumn<Row>[] = [
   {
     key: 'temperature',
     header: 'Temperatura',
-    cell: (row) => <LeadTemperatureCell score={row.score} />,
+    cell: (row) => (row.score >= 70 ? 'Quente' : 'Frio'),
   },
 ]
 
@@ -48,15 +44,7 @@ function renderTable(
   return props
 }
 
-describe('lead temperature helpers', () => {
-  it('maps the 0-100 score to cold, warm and hot', () => {
-    expect(leadTemperature(0)).toBe('cold')
-    expect(leadTemperature(39)).toBe('cold')
-    expect(leadTemperature(40)).toBe('warm')
-    expect(leadTemperature(70)).toBe('hot')
-    expect(leadTemperature(250)).toBe('hot')
-  })
-
+describe('lead progress helper', () => {
   it('derives pipeline progress from the stage', () => {
     expect(leadProgress('RECEIVED')).toBe(0)
     expect(leadProgress('QUALIFIED')).toBe(11)

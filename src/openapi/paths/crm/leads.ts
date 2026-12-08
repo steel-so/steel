@@ -153,7 +153,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Atualizar lead',
     description: describe(
-      'Atualização parcial dos dados cadastrais e do responsável (`ownerId: null` remove o dono). A etapa não muda por aqui. Alterar nome, contatos, empresa, cargo, origem ou cidade recalcula o `score`.',
+      'Atualização parcial dos dados cadastrais e do responsável (`ownerId: null` remove o dono). A etapa não muda por aqui. Alterar nome, contatos, empresa, cargo, origem ou cidade recalcula o `score` (salvo se ele foi editado à mão). `score` e `temperature` (`COLD`, `WARM`, `HOT`, `QUALIFIED`) podem ser definidos manualmente: o valor passa a ficar travado contra a automação; `scoreAuto: true` e `temperatureAuto: true` devolvem ao automático.',
       crmAccess('leads', 'EDIT'),
     ),
     consent: true,

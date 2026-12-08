@@ -44,6 +44,7 @@ import {
 } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadRoutingRuleRepository } from '@/src/repositories/crm-lead-routing-rule.repository'
 import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scoring-rule.repository'
+import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { CrmPersonRepository } from '@/src/repositories/crm-person.repository'
 import { CrmProposalRepository } from '@/src/repositories/crm-proposal.repository'
 import {
@@ -579,6 +580,7 @@ export const CrmLeadService = {
     }
 
     let score: number | undefined
+    const resetScore = dto.scoreAuto === true && dto.score === undefined
     const scoreRelevantFields =
       dto.name !== undefined ||
       dto.emails !== undefined ||
@@ -588,7 +590,13 @@ export const CrmLeadService = {
       dto.source !== undefined ||
       dto.city !== undefined
 
-    if (scoreRelevantFields) {
+    const recomputeScore =
+      resetScore ||
+      (scoreRelevantFields &&
+        !existing.value.scoreManual &&
+        dto.score === undefined)
+
+    if (recomputeScore) {
       const scoringRules =
         await CrmLeadScoringRuleRepository.listActiveByWorkspace(workspaceId)
       if (!scoringRules.ok) return scoringRules
@@ -607,6 +615,14 @@ export const CrmLeadService = {
       )
     }
 
+    let temperature = dto.temperature
+    if (temperature === undefined && dto.temperatureAuto) {
+      const automatic =
+        await CrmLeadSignalRepository.automaticTemperature(leadId)
+      if (!automatic.ok) return automatic
+      temperature = automatic.value
+    }
+
     const result = await CrmLeadRepository.update(leadId, {
       name: dto.name,
       emails: dto.emails,
@@ -622,6 +638,16 @@ export const CrmLeadService = {
       channel: dto.channel,
       ownerId: dto.ownerId,
       score,
+      manualScore: dto.score,
+      scoreManual:
+        dto.score !== undefined ? true : resetScore ? false : undefined,
+      temperature,
+      temperatureManual:
+        dto.temperature !== undefined
+          ? true
+          : dto.temperatureAuto
+            ? false
+            : undefined,
       updatedById: actorId,
     })
     if (!result.ok) return result

@@ -51,6 +51,10 @@ import {
   type LookupKind,
   useCrmWorkspaceLookups,
 } from '@/src/hooks/use-crm-workspace-lookups'
+import {
+  LEAD_SIGNAL_KINDS,
+  LEAD_SIGNAL_LABELS,
+} from '@/src/lib/crm-lead-signals'
 import type {
   CrmLeadRoutingRuleDTO,
   CrmLeadScoringRuleDTO,
@@ -77,13 +81,10 @@ const FIELD_LABEL: Record<string, string> = {
 }
 
 /** Engagement events (newsletter bridge): scoring only, never routing. */
-const EVENT_FIELD_OPTIONS = [
-  'newsletter_subscribed',
-  'newsletter_opened',
-  'newsletter_clicked',
-] as const
+const EVENT_FIELD_OPTIONS = LEAD_SIGNAL_KINDS
 
 const EVENT_FIELD_LABEL: Record<string, string> = {
+  ...LEAD_SIGNAL_LABELS,
   newsletter_subscribed: 'Assinou newsletter',
   newsletter_opened: 'Abriu newsletter',
   newsletter_clicked: 'Clicou em link da newsletter',

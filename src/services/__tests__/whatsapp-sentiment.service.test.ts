@@ -10,6 +10,9 @@ vi.mock('@/src/repositories/whatsapp-conversation.repository')
 vi.mock('@/src/repositories/whatsapp-message.repository')
 vi.mock('@/src/services/ai-usage.service')
 vi.mock('@/src/services/whatsapp-sentiment-alert.service')
+vi.mock('../whatsapp-lead-intent.service', () => ({
+  WhatsAppLeadIntentService: { apply: vi.fn(async () => undefined) },
+}))
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }))
@@ -67,6 +70,7 @@ function response(text: string): AiChatResponse {
 function arrangeMessage(
   overrides?: Parameters<typeof createFakeWhatsAppMessage>[0],
 ) {
+  mockedMessageRepo.listLatestByConversation.mockResolvedValue(ok([]))
   mockedMessageRepo.findById.mockResolvedValue(
     ok(
       createFakeWhatsAppMessage({

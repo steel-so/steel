@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SIGNAL_POINTS,
+  detectCommercialSignals,
+  parseAiCommercialSignals,
+  signalPoints,
+  temperatureFromSignals,
+} from '../crm-lead-signals'
+
+const kinds = (...list: string[]) =>
+  list.map((kind) => ({ kind })) as Parameters<typeof temperatureFromSignals>[0]
+
+describe('temperatureFromSignals', () => {
+  it('is cold without signals', () => {
+    expect(temperatureFromSignals([])).toBe('COLD')
+  })
+
+  it('warms up with content interaction', () => {
+    expect(temperatureFromSignals(kinds('newsletter_opened'))).toBe('WARM')
+    expect(temperatureFromSignals(kinds('lead_replied'))).toBe('WARM')
+  })
+
+  it('heats up with product interest', () => {
+    expect(
+      temperatureFromSignals(kinds('lead_replied', 'product_interest')),
+    ).toBe('HOT')
+  })
+
+  it('qualifies on any commercial request and never steps down on a lesser signal', () => {
+    for (const kind of [
+      'info_requested',
+      'price_requested',
+      'demo_requested',
+      'proposal_requested',
+    ]) {
+      expect(temperatureFromSignals(kinds(kind, 'newsletter_opened'))).toBe(
+        'QUALIFIED',
+      )
+    }
+  })
+
+  it('steps down one level per idle mark', () => {
+    expect(
+      temperatureFromSignals(kinds('price_requested', 'no_interaction')),
+    ).toBe('HOT')
+    expect(
+      temperatureFromSignals(
+        kinds('lead_replied', 'no_interaction', 'no_interaction'),
+      ),
+    ).toBe('COLD')
+  })
+
+  it('resets to cold on a refusal and recovers with later interest', () => {
+    expect(
+      temperatureFromSignals(kinds('price_requested', 'commercial_refusal')),
+    ).toBe('COLD')
+    expect(
+      temperatureFromSignals(
+        kinds('price_requested', 'commercial_refusal', 'lead_replied'),
+      ),
+    ).toBe('WARM')
+  })
+})
+
+describe('signalPoints', () => {
+  it('uses the default weight without a rule', () => {
+    expect(signalPoints('price_requested', [])).toBe(
+      DEFAULT_SIGNAL_POINTS.price_requested,
+    )
+  })
+
+  it('uses the rule points, and zero when the rule is off', () => {
+    expect(
+      signalPoints('price_requested', [
+        { field: 'price_requested', points: 7, active: true },
+      ]),
+    ).toBe(7)
+    expect(
+      signalPoints('price_requested', [
+        { field: 'price_requested', points: 7, active: false },
+      ]),
+    ).toBe(0)
+  })
+
+  it('penalises absence and refusal by default', () => {
+    expect(DEFAULT_SIGNAL_POINTS.no_interaction).toBeLessThan(0)
+    expect(DEFAULT_SIGNAL_POINTS.commercial_refusal).toBeLessThan(0)
+  })
+})
+
+describe('detectCommercialSignals', () => {
+  it.each([
+    ['Quanto custa o plano?', ['price_requested']],
+    ['Podem me enviar uma proposta?', ['proposal_requested']],
+    ['Gostaria de agendar uma demonstração', ['demo_requested']],
+    ['Quero saber como funciona', ['info_requested']],
+    ['Tenho interesse no produto', ['product_interest']],
+    ['Bom dia', []],
+  ])('reads %s', (text, expected) => {
+    expect(detectCommercialSignals(text)).toEqual(expected)
+  })
+
+  it('lets a refusal override the rest of the message', () => {
+    expect(
+      detectCommercialSignals('Não tenho interesse, não me mande proposta'),
+    ).toEqual(['commercial_refusal'])
+  })
+})
+
+describe('parseAiCommercialSignals', () => {
+  it('keeps only known signals, once each', () => {
+    expect(
+      parseAiCommercialSignals([
+        'price_requested',
+        'price_requested',
+        'newsletter_opened',
+        'bogus',
+      ]),
+    ).toEqual(['price_requested'])
+  })
+
+  it('collapses to a refusal and tolerates garbage', () => {
+    expect(
+      parseAiCommercialSignals(['demo_requested', 'commercial_refusal']),
+    ).toEqual(['commercial_refusal'])
+    expect(parseAiCommercialSignals('x')).toEqual([])
+  })
+})
