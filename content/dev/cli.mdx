@@ -260,8 +260,9 @@ steel crm opportunity move <id> --stage Proposta --pipeline Vendas
 steel crm pipelines                                        # funis e etapas, com os ids
 ```
 
-- `--stage` em `lead list` aceita `recebido`, `em-contato`, `qualificado`,
-  `oportunidade`, `proposta` e `fechado`.
+- `--stage` em `lead list` aceita `recebido`, `qualificado`, `em-atendimento`,
+  `demo-agendada`, `demo-realizada`, `proposta-enviada`, `negociacao`,
+  `aguardando-aprovacao`, `ganho` e `perdido`.
 - `lead create` grava a origem `CLI` quando você não passa `--source`. Um lead
   em aberto com o mesmo e-mail ou telefone responde `409 CRM_LEAD_DUPLICATE`.
 - `lead import` lê um CSV de até 5.000 linhas (ou `-` para o stdin) e sai com
