@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { dto } from '../../common'
+import { CrmCampaignCustomerFiltersDTO } from './customer-campaigns'
 
 /**
  * DTOs das campanhas multicanal do CRM (`types/crm-campaign.d.ts`, ADR
@@ -27,7 +28,15 @@ const delivery = z.enum([
 ])
 const legalBasis = z.enum(['CONSENT', 'LEGITIMATE_INTEREST', 'CONTRACT'])
 const variable = z.object({
-  source: z.enum(['name', 'first_name', 'link', 'link_code', 'static']),
+  source: z.enum([
+    'name',
+    'first_name',
+    'link',
+    'link_code',
+    'contracted_product',
+    'contract_due_date',
+    'static',
+  ]),
   value: z.string().optional(),
 })
 const variableMap = z.record(z.string(), variable)
@@ -64,6 +73,7 @@ const campaignShape = {
     segmentIds: z.array(z.string()).optional(),
     allPeople: z.boolean(),
     leadStages: z.array(z.string()),
+    customers: CrmCampaignCustomerFiltersDTO.optional(),
   }),
   whatsappEnabled: z.boolean(),
   whatsappConnectionId: z.string().nullable(),

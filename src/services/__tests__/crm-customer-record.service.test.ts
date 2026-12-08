@@ -15,6 +15,7 @@ vi.mock('@/src/repositories/crm-company.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-health.repository')
 vi.mock('../crm-settings.service')
+vi.mock('../crm-customer-winback.service')
 vi.mock('@/lib/axiom/audit')
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -505,6 +506,8 @@ describe('inactivityTick', () => {
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
         customerInactiveAfterDays: 90,
+        customerWinbackEnabled: false,
+        customerWinbackCampaignId: null,
       }),
     )
     repo.latestActivity.mockResolvedValue(
@@ -605,6 +608,8 @@ describe('inactivityTick', () => {
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
         customerInactiveAfterDays: 365,
+        customerWinbackEnabled: false,
+        customerWinbackCampaignId: null,
       }),
     )
     repo.listForInactivityScan.mockResolvedValue(ok([scanRow()]))
@@ -622,6 +627,8 @@ describe('inactivityTick', () => {
           proposalValidityDays: 15,
           notifyProposalExpiry: true,
           customerInactiveAfterDays: 90,
+          customerWinbackEnabled: false,
+          customerWinbackCampaignId: null,
         }),
       )
     repo.listForInactivityScan.mockResolvedValue(ok([scanRow()]))

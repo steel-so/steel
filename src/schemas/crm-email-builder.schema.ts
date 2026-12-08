@@ -257,6 +257,9 @@ export const EmailBuilderContactSchema = z.object({
   jobTitle: z.string().max(200).optional(),
   phone: z.string().max(60).optional(),
   city: z.string().max(120).optional(),
+  /** Customer data (`{{produto_contratado}}`, `{{vencimento_contrato}}`). */
+  contractedProduct: z.string().max(300).optional(),
+  contractDueDate: z.string().max(40).optional(),
 })
 
 export type EmailBuilderContact = z.infer<typeof EmailBuilderContactSchema>

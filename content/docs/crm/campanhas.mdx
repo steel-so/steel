@@ -54,6 +54,53 @@ etapa**. Cada contato entra uma vez só. O quadro ao lado mostra quantos são
 alcançáveis por e-mail e por WhatsApp, quantos se **descadastraram** e quantos
 não têm o canal.
 
+### Clientes
+
+Ligue **Falar com clientes** para incluir os clientes do CRM (**CRM > Clientes**),
+alcançados pelos contatos da pessoa ou da empresa. Os filtros se combinam:
+
+- **Situação**: ativos, inativos ou os dois.
+- **Produto contratado**, **contrato que vence em até N dias** e **contrato
+  vencido**.
+- **Sem atividade há N dias** e **Ativos em risco** (ativo sem atividade por 60
+  dias, ou sem nenhum contrato vigente).
+- **Cliente desde** (de/até) e **responsável pela conta**.
+
+A campanha passa a ser de **relacionamento** (a de vendas com produto continua
+como está). Quem se descadastrou ou está na lista de bloqueio não recebe, e o
+contato que também vem de outra fonte do público entra uma vez só. Para ver ou
+usar esse público você precisa poder ver pessoas e empresas. Na lista de
+campanhas, o filtro e a etiqueta **Clientes** mostram as campanhas desse tipo.
+
+Nas mensagens, use `{{produto_contratado}}` e `{{vencimento_contrato}}` no
+e-mail e `{produto_contratado}` e `{vencimento_contrato}` no WhatsApp. Sem
+contrato, saem "seu produto" e "em breve".
+
+### Campanhas prontas de recuperação
+
+Em **Campanhas para clientes**, escolha um modelo e o CRM cria o **rascunho**,
+sem enviar nada:
+
+- **Recuperação de clientes inativos**
+- **Reativação por contrato vencido**
+- **Ativos em risco**
+
+Cada um traz o público, o assunto e o texto sugeridos, e a sequência: e-mail
+primeiro e, se não houver resposta, WhatsApp depois do intervalo, parando ao
+responder e com limite de tentativas. O WhatsApp só vem ligado se houver uma
+conexão Z-API. Revise tudo antes de lançar.
+
+### Recuperação automática
+
+Em **Configurações > Recuperação de clientes** (proprietário e administradores),
+escolha uma campanha de relacionamento já lançada e ligue a opção. Todo cliente
+que ficar inativo, à mão ou pela rotina diária, entra nela uma única vez (e a
+campanha concluída volta a enviar). Em rascunho, ninguém entra.
+
+Na campanha de clientes, o cartão **Clientes recuperados** mostra quantos
+voltaram a ser ativos ou tiveram um novo negócio ganho depois de entrar, e a
+taxa de recuperação.
+
 Informe a **base legal (LGPD)**: consentimento, legítimo interesse ou execução
 de contrato. Ela vale para todos os canais da campanha e fica registrada, com
 quem confirmou o envio e quando. Uma campanha nova já vem com a base legal da

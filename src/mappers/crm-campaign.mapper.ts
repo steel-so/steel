@@ -12,6 +12,7 @@ import type {
   CampaignFunnelCounts,
   CampaignLinkClickWithRecipient,
 } from '@/src/repositories/crm-campaign.repository'
+import { CrmCampaignCustomerFiltersSchema } from '@/src/schemas/crm-customer-campaign.schema'
 import type {
   CrmCampaignAudienceDTO,
   CrmCampaignConvertedContactDTO,
@@ -34,11 +35,13 @@ export function toCrmCampaignAudienceDTO(raw: unknown): CrmCampaignAudienceDTO {
   const strings = (v: unknown) =>
     Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
   const segmentIds = strings((value as { segmentIds?: unknown }).segmentIds)
+  const customers = CrmCampaignCustomerFiltersSchema.safeParse(value.customers)
   return {
     mailingListIds: strings(value.mailingListIds),
     ...(segmentIds.length > 0 ? { segmentIds } : {}),
     allPeople: value.allPeople === true,
     leadStages: strings(value.leadStages),
+    ...(customers.success ? { customers: customers.data } : {}),
   }
 }
 

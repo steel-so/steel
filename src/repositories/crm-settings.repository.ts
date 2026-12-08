@@ -40,6 +40,8 @@ export const CrmSettingsRepository = {
       goalNotificationsEnabled?: boolean
       goalAlertThresholds?: number[]
       goalNotifyManagers?: boolean
+      customerWinbackEnabled?: boolean
+      customerWinbackCampaignId?: string | null
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

@@ -44,6 +44,7 @@ import {
   useDeleteCrmCampaign,
 } from '@/src/hooks/use-crm-campaigns'
 import type { CrmCampaignListItemDTO } from '@/types/crm-campaign'
+import { CustomerCampaignPresetsDialog } from './customer-campaign-presets-dialog'
 import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_VARIANT,
@@ -88,23 +89,26 @@ function Kpi({ label, value }: { label: string; value: string }) {
   )
 }
 
-type Filter = 'all' | 'sent' | 'archived'
+type Filter = 'all' | 'sent' | 'customers' | 'archived'
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Todas' },
   { value: 'sent', label: 'Enviadas' },
+  { value: 'customers', label: 'Clientes' },
   { value: 'archived', label: 'Arquivadas' },
 ]
 
 const EMPTY_FILTER_MESSAGE: Record<Filter, string> = {
   all: 'Nenhuma campanha ativa.',
   sent: 'Nenhuma campanha enviada ainda.',
+  customers: 'Nenhuma campanha para clientes ainda.',
   archived: 'Nenhuma campanha arquivada.',
 }
 
 function matchesFilter(campaign: CrmCampaignListItemDTO, filter: Filter) {
   if (filter === 'archived') return campaign.archivedAt !== null
   if (campaign.archivedAt !== null) return false
+  if (filter === 'customers') return Boolean(campaign.audience.customers)
   return filter === 'all' || campaign.status !== 'DRAFT'
 }
 
@@ -142,9 +146,14 @@ function CampaignCard({
             <p className='truncate font-medium'>{campaign.name}</p>
             <p className='truncate text-muted-foreground text-xs'>{when}</p>
           </div>
-          <Badge variant={CAMPAIGN_STATUS_VARIANT[campaign.status]}>
-            {CAMPAIGN_STATUS_LABEL[campaign.status]}
-          </Badge>
+          <div className='flex shrink-0 items-center gap-1'>
+            {campaign.audience.customers ? (
+              <Badge variant='outline'>Clientes</Badge>
+            ) : null}
+            <Badge variant={CAMPAIGN_STATUS_VARIANT[campaign.status]}>
+              {CAMPAIGN_STATUS_LABEL[campaign.status]}
+            </Badge>
+          </div>
         </div>
         {campaign.emailEnabled ? (
           <ChannelMetrics
@@ -221,6 +230,7 @@ export function CrmCampaignsList({
   const [filter, setFilter] = useState<Filter>('all')
   const [toDelete, setToDelete] = useState<CrmCampaignListItemDTO | null>(null)
   const [open, setOpen] = useState(false)
+  const [presetsOpen, setPresetsOpen] = useState(false)
   const [name, setName] = useState('')
 
   function handleCreate(event: React.FormEvent) {
@@ -272,9 +282,14 @@ export function CrmCampaignsList({
             acompanhe as conversões.
           </p>
         </div>
-        <Button onClick={() => setOpen(true)} data-tour='campaigns-new'>
-          <SteelIcon icon={Add01Icon} /> Nova campanha
-        </Button>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Button variant='outline' onClick={() => setPresetsOpen(true)}>
+            Campanhas para clientes
+          </Button>
+          <Button onClick={() => setOpen(true)} data-tour='campaigns-new'>
+            <SteelIcon icon={Add01Icon} /> Nova campanha
+          </Button>
+        </div>
       </div>
 
       <div
@@ -363,6 +378,13 @@ export function CrmCampaignsList({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CustomerCampaignPresetsDialog
+        workspaceId={workspaceId}
+        slug={slug}
+        open={presetsOpen}
+        onOpenChange={setPresetsOpen}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

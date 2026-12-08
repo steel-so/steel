@@ -26,6 +26,8 @@ const STATUS_FIELD = {
 } as const
 
 export type CampaignRecipientInput = {
+  /** Customer behind the contact (customers source / win-back). */
+  customerId?: string | null
   personId: string | null
   leadId: string | null
   name: string

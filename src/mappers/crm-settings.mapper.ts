@@ -41,6 +41,8 @@ export function toCrmSettingsDTO(
     goalNotificationsEnabled: settings.goalNotificationsEnabled,
     goalAlertThresholds: settings.goalAlertThresholds,
     goalNotifyManagers: settings.goalNotifyManagers,
+    customerWinbackEnabled: settings.customerWinbackEnabled,
+    customerWinbackCampaignId: settings.customerWinbackCampaignId,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

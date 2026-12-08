@@ -6,6 +6,7 @@ import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repositor
 import type { UpdateCrmSettingsDTO } from '@/src/schemas/crm-settings.schema'
 import type { CrmSettingsDTO } from '@/types/crm-settings'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { validateWinbackSettings } from './crm-customer-winback-settings'
 
 /** Valores efetivos usados pelas regras de negócio (salvos ou padrão). */
 export type ResolvedCrmSettings = Pick<
@@ -22,6 +23,8 @@ export type ResolvedCrmSettings = Pick<
   | 'goalNotificationsEnabled'
   | 'goalAlertThresholds'
   | 'goalNotifyManagers'
+  | 'customerWinbackEnabled'
+  | 'customerWinbackCampaignId'
 >
 
 export const CrmSettingsService = {
@@ -47,6 +50,9 @@ export const CrmSettingsService = {
   ): Promise<Result<CrmSettingsDTO>> {
     const membership = await assertModulePrivileged(actorId, workspaceId, 'CRM')
     if (!membership.ok) return membership
+
+    const winback = await validateWinbackSettings(workspaceId, dto)
+    if (!winback.ok) return winback
 
     const result = await CrmSettingsRepository.upsert(workspaceId, {
       ...dto,
@@ -100,6 +106,8 @@ export const CrmSettingsService = {
       goalNotificationsEnabled: dto.goalNotificationsEnabled,
       goalAlertThresholds: dto.goalAlertThresholds,
       goalNotifyManagers: dto.goalNotifyManagers,
+      customerWinbackEnabled: dto.customerWinbackEnabled,
+      customerWinbackCampaignId: dto.customerWinbackCampaignId,
     })
   },
 }

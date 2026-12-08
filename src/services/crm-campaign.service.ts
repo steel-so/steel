@@ -94,6 +94,7 @@ import {
   sendCampaignWhatsApp,
 } from './crm-campaign-send.service'
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
+import { CrmCustomerCampaignService } from './crm-customer-campaign.service'
 import { CrmSegmentService } from './crm-segment.service'
 
 type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'DELETE'
@@ -296,7 +297,8 @@ export async function computeCampaignIssues(
     audience.mailingListIds.length === 0 &&
     (audience.segmentIds ?? []).length === 0 &&
     !audience.allPeople &&
-    audience.leadStages.length === 0
+    audience.leadStages.length === 0 &&
+    !audience.customers
   ) {
     issues.push({ step: 'audience', message: 'Escolha quem recebe a campanha' })
   }
@@ -430,6 +432,13 @@ async function resolveAudience(
   )
   if (!segmentCandidates.ok) return segmentCandidates
   candidates.value.push(...segmentCandidates.value)
+  // Customers carry their id, so they go first and win the dedupe.
+  const customerCandidates = await CrmCustomerCampaignService.resolveCandidates(
+    workspaceId,
+    audience.customers,
+  )
+  if (!customerCandidates.ok) return customerCandidates
+  candidates.value.unshift(...customerCandidates.value)
   const emailOptOuts =
     await CrmCampaignAudienceRepository.emailOptOuts(workspaceId)
   if (!emailOptOuts.ok) return emailOptOuts
@@ -523,6 +532,11 @@ async function validateReferences(
     )
     if (!segments.ok) return segments
     if (!segments.value) return invalid('Segmento não encontrado')
+    const customers = await CrmCustomerCampaignService.validateFilters(
+      workspaceId,
+      dto.audience.customers,
+    )
+    if (!customers.ok) return customers
   }
   const connectionId =
     dto.whatsappConnectionId === undefined
@@ -757,6 +771,14 @@ export const CrmCampaignService = {
       }
     }
 
+    if (dto.audience?.customers) {
+      const customers = await CrmCustomerCampaignService.assertAudienceAccess(
+        actorId,
+        workspaceId,
+      )
+      if (!customers.ok) return customers
+    }
+
     const references = await validateReferences(
       workspaceId,
       dto,
@@ -764,10 +786,19 @@ export const CrmCampaignService = {
     )
     if (!references.ok) return references
 
-    const updated = await CrmCampaignRepository.update(
-      campaignId,
-      toUpdateData(dto, actorId),
-    )
+    const data = toUpdateData(dto, actorId)
+    // A campaign for customers is relationship by default (no sales guard).
+    if (
+      dto.audience?.customers &&
+      dto.purpose === undefined &&
+      !toCrmCampaignAudienceDTO(existing.value.audience).customers &&
+      existing.value.purpose === 'SALES' &&
+      !existing.value.productId
+    ) {
+      data.purpose = 'RELATIONSHIP'
+    }
+
+    const updated = await CrmCampaignRepository.update(campaignId, data)
     if (!updated.ok) return updated
 
     auditMutation({
@@ -979,6 +1010,13 @@ export const CrmCampaignService = {
   ): Promise<Result<CrmCampaignAudiencePreviewDTO>> {
     const membership = await authorize(actorId, workspaceId, 'VIEW')
     if (!membership.ok) return membership
+    if (input.audience.customers) {
+      const customers = await CrmCustomerCampaignService.assertAudienceAccess(
+        actorId,
+        workspaceId,
+      )
+      if (!customers.ok) return customers
+    }
 
     const audience = await resolveAudience(
       workspaceId,
@@ -1154,9 +1192,19 @@ export const CrmCampaignService = {
       return err(crmCampaignIncomplete(issues.value))
     }
 
+    const launchAudience = toCrmCampaignAudienceDTO(
+      campaign.value.audience,
+    ) as CrmCampaignAudience
+    if (launchAudience.customers) {
+      const customers = await CrmCustomerCampaignService.assertAudienceAccess(
+        actorId,
+        workspaceId,
+      )
+      if (!customers.ok) return customers
+    }
     const audience = await resolveAudience(
       workspaceId,
-      toCrmCampaignAudienceDTO(campaign.value.audience) as CrmCampaignAudience,
+      launchAudience,
       campaign.value.whatsappEnabled,
       campaign.value.emailEnabled,
     )
@@ -1197,6 +1245,7 @@ export const CrmCampaignService = {
       campaignId,
       workspaceId,
       rows.map((row) => ({
+        ...(row.customerId ? { customerId: row.customerId } : {}),
         personId: row.personId,
         leadId: row.leadId,
         name: row.name,
@@ -1218,6 +1267,12 @@ export const CrmCampaignService = {
       return created
     }
 
+    await CrmCustomerCampaignService.recordLaunch(
+      workspaceId,
+      campaignId,
+      rows,
+      now,
+    )
     await CrmCampaignSendService.enqueueDispatch(launched.value, now)
 
     auditMutation({

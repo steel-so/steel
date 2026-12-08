@@ -65,6 +65,7 @@ import { CrmCampaignRulesRepository } from '@/src/repositories/crm-campaign-rule
 import type { CrmCampaignWhatsAppVariables } from '@/src/schemas/crm-campaign.schema'
 import { CrmCampaignHandoffService } from '@/src/services/crm-campaign-handoff.service'
 import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
+import { CrmCustomerCampaignService } from '@/src/services/crm-customer-campaign.service'
 import { templatePreview } from '@/src/services/whatsapp-automation-send.service'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import {
@@ -205,6 +206,8 @@ export async function buildCampaignEmail(
     unsubscribePageUrl: string | null
     /** CRM person of the recipient (profile variables, "Mostrar se"). */
     personId?: string | null
+    /** Customer of the recipient (contract variables). */
+    customerId?: string | null
   },
 ): Promise<Result<{ subject: string; html: string; text: string }>> {
   // The builder renders the template, `{{campaign_link}}` and the LGPD
@@ -218,6 +221,7 @@ export async function buildCampaignEmail(
       campaignLink: contact.link,
       unsubscribeUrl: contact.unsubscribePageUrl ?? undefined,
       personId: contact.personId,
+      customerId: contact.customerId,
     },
   )
   if (!rendered.ok) return rendered
@@ -473,6 +477,7 @@ async function sendEmailTo(
     openPixelUrl: campaignOpenPixelUrl(BETTER_AUTH_URL, token),
     unsubscribePageUrl: unsubscribe.pageUrl,
     personId: recipient.personId,
+    customerId: recipient.customerId,
   })
   if (!email.ok) return err({ retry: false, message: email.error.message })
   try {
@@ -537,11 +542,18 @@ async function sendWhatsAppTo(
   recipient: CrmCampaignRecipient,
 ): Promise<Result<string, { retry: boolean; message: string }>> {
   const token = createCampaignLinkToken(recipient.id, 'WHATSAPP')
+  const customer = recipient.customerId
+    ? await CrmCustomerCampaignService.contractVariables(
+        campaign.workspaceId,
+        recipient.customerId,
+      )
+    : null
   const sent = await sendCampaignWhatsApp(campaign, {
     waId: recipient.waId as string,
     name: recipient.name,
     link: campaignClickUrl(BETTER_AUTH_URL, token),
     linkCode: token,
+    ...(customer?.ok ? customer.value : {}),
   })
   if (!sent.ok) {
     return err({

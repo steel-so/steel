@@ -14,6 +14,7 @@ import { CommunicationBlockPanel } from '@/app/_components/crm/communication-blo
 import { CrmCustomFieldsPanel } from '@/app/_components/crm/crm-custom-fields-panel'
 import { CrmPipelinesPanel } from '@/app/_components/crm/crm-pipelines-panel'
 import { CrmAuditLogSection } from '@/app/_components/settings/crm-audit-log-section'
+import { CrmCustomerWinbackSection } from '@/app/_components/settings/crm-customer-winback-section'
 import { CrmDealsSettingsSection } from '@/app/_components/settings/crm-deals-settings-section'
 import { CrmGoalsSettingsSection } from '@/app/_components/settings/crm-goals-settings-section'
 import { CrmLeadRulesSection } from '@/app/_components/settings/crm-lead-rules-section'
@@ -113,6 +114,15 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: UserMultipleIcon,
     description: 'Tarefa automática quando um cliente dá nota baixa ou esfria.',
     render: (id) => <CrmRetentionSettingsSection workspaceId={id} />,
+  },
+  {
+    id: 'customer-winback',
+    label: 'Recuperação de clientes',
+    group: 'Funil de vendas',
+    icon: UserMultipleIcon,
+    description:
+      'Inscreve na campanha de recuperação o cliente que ficar inativo.',
+    render: (id) => <CrmCustomerWinbackSection workspaceId={id} />,
   },
   {
     id: 'custom-fields',

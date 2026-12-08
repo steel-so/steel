@@ -41,6 +41,8 @@ describe('CrmSettingsService', () => {
         goalNotificationsEnabled: true,
         goalAlertThresholds: [50, 80, 100],
         goalNotifyManagers: false,
+        customerWinbackEnabled: false,
+        customerWinbackCampaignId: null,
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -170,6 +172,8 @@ describe('CrmSettingsService', () => {
         goalNotificationsEnabled: true,
         goalAlertThresholds: [50, 80, 100],
         goalNotifyManagers: false,
+        customerWinbackEnabled: false,
+        customerWinbackCampaignId: null,
       })
     })
 

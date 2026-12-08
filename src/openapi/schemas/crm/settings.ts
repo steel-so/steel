@@ -64,6 +64,14 @@ export const CrmSettingsDTO = dto(
     goalNotifyManagers: z.boolean().meta({
       description: 'Copia OWNER/ADMIN nos avisos de meta dos vendedores.',
     }),
+    customerWinbackEnabled: z.boolean().meta({
+      description:
+        'Quando ligado, o cliente que vira inativo (manualmente ou pela rotina diária) entra na campanha de recuperação `customerWinbackCampaignId`, uma vez por cliente e campanha.',
+    }),
+    customerWinbackCampaignId: z.string().nullable().meta({
+      description:
+        'Campanha de relacionamento que recebe os clientes inativados. Precisa estar em andamento (agendada, enviando, pausada ou concluída) para receber.',
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

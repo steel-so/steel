@@ -1,3 +1,5 @@
+import type { CrmCampaignCustomerFiltersDTO } from './crm-customer-campaign'
+
 export type CrmCampaignStatusDTO =
   | 'DRAFT'
   | 'SCHEDULED'
@@ -40,6 +42,8 @@ export interface CrmCampaignAudienceDTO {
   segmentIds?: string[]
   allPeople: boolean
   leadStages: string[]
+  /** Customers source (CRM > Clientes); absent = not a source. */
+  customers?: CrmCampaignCustomerFiltersDTO
 }
 
 export type CrmCampaignVariableSourceKind =
@@ -47,6 +51,8 @@ export type CrmCampaignVariableSourceKind =
   | 'first_name'
   | 'link'
   | 'link_code'
+  | 'contracted_product'
+  | 'contract_due_date'
   | 'static'
 
 export interface CrmCampaignVariableSourceDTO {

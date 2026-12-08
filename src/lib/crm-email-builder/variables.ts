@@ -14,6 +14,8 @@ export type EmailVariableKey =
   | 'cargo'
   | 'telefone'
   | 'cidade'
+  | 'produto_contratado'
+  | 'vencimento_contrato'
   | 'campaign_link'
   | 'unsubscribe_url'
 
@@ -34,6 +36,18 @@ export const EMAIL_VARIABLES: readonly EmailVariable[] = [
   { key: 'cargo', label: 'Cargo', pickable: true, link: false },
   { key: 'telefone', label: 'Telefone', pickable: true, link: false },
   { key: 'cidade', label: 'Cidade', pickable: true, link: false },
+  {
+    key: 'produto_contratado',
+    label: 'Produto contratado (clientes)',
+    pickable: true,
+    link: false,
+  },
+  {
+    key: 'vencimento_contrato',
+    label: 'Vencimento do contrato (clientes)',
+    pickable: true,
+    link: false,
+  },
   {
     key: 'campaign_link',
     label: 'Link da campanha',
@@ -59,6 +73,8 @@ export const SAMPLE_CONTACT: EmailBuilderContact = {
   jobTitle: 'Gerente de compras',
   phone: '(11) 98765-4321',
   city: 'São Paulo',
+  contractedProduct: 'Plano Pro',
+  contractDueDate: '31/12/2026',
 }
 
 export type EmailVariableValues = Partial<Record<EmailVariableKey, string>>
@@ -76,6 +92,8 @@ export function contactToVariables(
     cargo: contact.jobTitle ?? '',
     telefone: contact.phone ?? '',
     cidade: contact.city ?? '',
+    produto_contratado: contact.contractedProduct ?? '',
+    vencimento_contrato: contact.contractDueDate ?? '',
     campaign_link: extra.campaignLink ?? '',
     unsubscribe_url: extra.unsubscribeUrl ?? '',
   }

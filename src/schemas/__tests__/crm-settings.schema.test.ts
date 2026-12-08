@@ -16,6 +16,8 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       funnelAutomationDisabledEvents: [],
       funnelAutomationMaxPerLeadPerDay: 5,
       funnelNotifyOwner: true,
+      customerWinbackEnabled: false,
+      customerWinbackCampaignId: null,
     })
   })
 })

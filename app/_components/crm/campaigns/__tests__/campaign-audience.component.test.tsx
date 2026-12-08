@@ -121,7 +121,9 @@ describe('CampaignAudienceStep', () => {
         leadStages: ['QUALIFIED'],
       },
     })
-    fireEvent.click(screen.getByRole('switch'))
+    fireEvent.click(
+      screen.getByRole('switch', { name: /Todas as pessoas do CRM/ }),
+    )
     expect(onChange.mock.lastCall?.[0].audience.allPeople).toBe(true)
     // Unchecking removes the source again.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Clientes VIP' }))

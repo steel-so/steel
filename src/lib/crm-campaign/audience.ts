@@ -7,6 +7,8 @@ import { toCampaignWaId } from './phone'
  */
 
 export interface CampaignCandidate {
+  /** Customer (CRM > Clientes) the contact stands for, when the source is one. */
+  customerId?: string | null
   personId?: string | null
   leadId?: string | null
   name: string
@@ -35,6 +37,8 @@ export type ChannelState = {
 }
 
 export interface CampaignAudienceRow {
+  /** Present only on rows that come from the customers source. */
+  customerId?: string | null
   personId: string | null
   leadId: string | null
   name: string
@@ -105,6 +109,7 @@ export function buildCampaignAudience(
       (candidate.personId ? optOuts.personIds.has(candidate.personId) : false)
 
     rows.push({
+      ...(candidate.customerId ? { customerId: candidate.customerId } : {}),
       personId: candidate.personId ?? null,
       leadId: candidate.leadId ?? null,
       name: candidate.name.trim() || email || 'Contato',

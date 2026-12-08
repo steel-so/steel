@@ -61,6 +61,8 @@ export const CRM_SETTINGS_DEFAULTS = {
   goalNotificationsEnabled: true,
   goalAlertThresholds: [50, 80, 100] as number[],
   goalNotifyManagers: false,
+  customerWinbackEnabled: false,
+  customerWinbackCampaignId: null,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
@@ -74,6 +76,8 @@ export const CRM_SETTINGS_DEFAULTS = {
   goalNotificationsEnabled: boolean
   goalAlertThresholds: number[]
   goalNotifyManagers: boolean
+  customerWinbackEnabled: boolean
+  customerWinbackCampaignId: string | null
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -140,6 +144,10 @@ export const UpdateCrmSettingsSchema = z
     goalNotificationsEnabled: z.boolean().optional(),
     goalAlertThresholds: GoalAlertThresholdsSchema.optional(),
     goalNotifyManagers: z.boolean().optional(),
+    /** Enroll customers that turn INACTIVE in `customerWinbackCampaignId`. */
+    customerWinbackEnabled: z.boolean().optional(),
+    /** RELATIONSHIP campaign of the win-back; `null` clears it. */
+    customerWinbackCampaignId: z.string().min(1).nullable().optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

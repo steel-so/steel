@@ -436,6 +436,12 @@ function ZapiContent({
               ? 'Use {nome}, {primeiro_nome} e {link} (o link rastreado da campanha — obrigatório, no texto ou num botão).'
               : 'Use {nome} e {primeiro_nome}. Para mandar um link rastreado com {link}, escolha o destino no passo Link.'}
           </p>
+          {draft.audience.customers ? (
+            <p className='text-muted-foreground text-xs'>
+              Para clientes, use também {'{produto_contratado}'} e{' '}
+              {'{vencimento_contrato}'}.
+            </p>
+          ) : null}
         </div>
         <div className='flex flex-col gap-2'>
           <Label htmlFor='wa-media'>Imagem, vídeo ou PDF (opcional)</Label>

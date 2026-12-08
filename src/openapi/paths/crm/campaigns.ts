@@ -20,6 +20,14 @@ import {
   CrmCampaignStatsDTO,
   CrmCampaignTestSendResultDTO,
 } from '../../schemas/crm/campaigns'
+import {
+  CreateCrmCampaignFromPresetSchema,
+} from '@/src/schemas/crm-customer-campaign.schema'
+import {
+  CrmCampaignRecoveryDTO,
+  CrmCustomerCampaignCreatedDTO,
+  CrmCustomerCampaignPresetDTO,
+} from '../../schemas/crm/customer-campaigns'
 import { CRM_ERRORS, crmAccess, describe } from './shared'
 
 /**
@@ -298,6 +306,60 @@ export const crmCampaignRoutes: RouteConfig[] = [
     params: { campaignId: CAMPAIGN_ID },
     responses: {
       200: { description: 'Resultados.', schema: CrmCampaignStatsDTO },
+    },
+    errors: [...CRM_ERRORS, NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/presets`,
+    tags: TAGS,
+    summary: 'Presets de campanhas para clientes',
+    description: describe(
+      'Campanhas prontas: recuperação de clientes inativos, reativação por contrato vencido e ativos em risco. Cada uma traz os filtros do público, o assunto sugerido e a regra de envio (e-mail e depois WhatsApp, parar ao responder, máximo de tentativas).',
+      crmAccess('email', 'VIEW'),
+    ),
+    responses: {
+      200: {
+        description: 'Presets.',
+        schema: z.array(CrmCustomerCampaignPresetDTO),
+      },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'post',
+    path: `${BASE}/presets`,
+    tags: TAGS,
+    summary: 'Criar campanha de clientes a partir de um preset',
+    description: describe(
+      'Cria um rascunho com o público de clientes do preset, finalidade `RELATIONSHIP`, o e-mail sugerido (um visual de HTML livre é criado) e, se houver conexão Z-API conectada, o WhatsApp com a mensagem sugerida. Nada é enviado: revise e lance como qualquer campanha. Exige também ver pessoas e empresas.',
+      crmAccess('email', 'CREATE'),
+    ),
+    consent: true,
+    body: {
+      schema: CreateCrmCampaignFromPresetSchema,
+      example: { presetId: 'winback-inactive' },
+    },
+    responses: {
+      201: {
+        description: 'Rascunho criado.',
+        schema: CrmCustomerCampaignCreatedDTO,
+      },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{campaignId}/recovery`,
+    tags: TAGS,
+    summary: 'Clientes recuperados pela campanha',
+    description: describe(
+      'Dos clientes que estão na campanha, quantos voltaram a ativos depois de entrar (se estavam inativos) ou tiveram um negócio ganho depois de entrar.',
+      crmAccess('email', 'VIEW'),
+    ),
+    params: { campaignId: CAMPAIGN_ID },
+    responses: {
+      200: { description: 'Recuperação.', schema: CrmCampaignRecoveryDTO },
     },
     errors: [...CRM_ERRORS, NOT_FOUND],
   },

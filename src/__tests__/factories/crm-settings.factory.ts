@@ -59,6 +59,8 @@ export async function seedCrmSettings(
       | 'goalNotificationsEnabled'
       | 'goalAlertThresholds'
       | 'goalNotifyManagers'
+      | 'customerWinbackEnabled'
+      | 'customerWinbackCampaignId'
       | 'updatedById'
     >
   >,

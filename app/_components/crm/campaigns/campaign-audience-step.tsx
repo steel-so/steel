@@ -21,6 +21,7 @@ import type {
   CrmCampaignOptionsDTO,
 } from '@/types/crm-campaign'
 import type { CampaignDraft, DraftChange } from './campaign-draft'
+import { CampaignCustomersAudience } from './campaign-customers-audience'
 import { LEGAL_BASIS_LABEL } from './campaign-labels'
 
 const STAGES = LEAD_STAGES
@@ -232,6 +233,13 @@ export function CampaignAudienceStep({
             ))}
           </div>
         </fieldset>
+
+        <CampaignCustomersAudience
+          workspaceId={workspaceId}
+          draft={draft}
+          onChange={onChange}
+          options={options}
+        />
 
         <div className='flex flex-col gap-2'>
           <Label htmlFor='legal-basis'>Base legal (LGPD)</Label>
