@@ -392,7 +392,7 @@ describe('CRM', () => {
       expect.objectContaining({
         name: 'Carlos',
         emails: ['c@x.com'],
-        source: 'Site',
+        source: 'Formulário do site',
       }),
     )
   })

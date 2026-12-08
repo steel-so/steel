@@ -193,7 +193,7 @@ describe('crm_create_lead', () => {
   const args = {
     name: 'Novo Lead',
     emails: ['novo@x.com'],
-    source: 'Site',
+    source: 'Formulário do site',
     company: 'X',
   }
 
@@ -216,7 +216,7 @@ describe('crm_create_lead', () => {
       expect.arrayContaining([
         { label: 'Nome', after: 'Novo Lead' },
         { label: 'E-mails', after: 'novo@x.com' },
-        { label: 'Origem', after: 'Site' },
+        { label: 'Origem', after: 'Formulário do site' },
       ]),
     )
     expect(preview.fields?.some((f) => f.label === 'Telefones')).toBe(false)
