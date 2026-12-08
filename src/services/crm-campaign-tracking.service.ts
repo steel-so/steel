@@ -17,7 +17,11 @@ import {
 } from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
-import { isTestLinkId, TEST_LINK_PREFIX } from '@/src/lib/tracked-link-token'
+import {
+  isHttpUrl,
+  isTestLinkId,
+  TEST_LINK_PREFIX,
+} from '@/src/lib/tracked-link-token'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
@@ -134,7 +138,7 @@ export const CrmCampaignTrackingService = {
     origin: { ipAddress: string | null; userAgent: string | null },
   ): Promise<Result<string>> {
     const recipientId = verifyCampaignTrackedLinkToken(token, url)
-    if (!recipientId) return err(crmCampaignLinkInvalid())
+    if (!recipientId || !isHttpUrl(url)) return err(crmCampaignLinkInvalid())
     if (isTestLinkId(recipientId)) {
       auditMutation({
         entity: 'crm_email_link',

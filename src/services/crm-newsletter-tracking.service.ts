@@ -10,7 +10,11 @@ import {
   WELCOME_LINK_PREFIX,
 } from '@/src/lib/crm-newsletter/tracked-links'
 import { err, ok, type Result } from '@/src/lib/result'
-import { isTestLinkId, TEST_LINK_PREFIX } from '@/src/lib/tracked-link-token'
+import {
+  isHttpUrl,
+  isTestLinkId,
+  TEST_LINK_PREFIX,
+} from '@/src/lib/tracked-link-token'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import { CrmNewsletterWelcomeRepository } from '@/src/repositories/crm-newsletter-welcome.repository'
 import type { ResendWebhookEvent } from '@/src/schemas/crm-campaign.schema'
@@ -96,7 +100,7 @@ export const CrmNewsletterTrackingService = {
     origin: { ipAddress: string | null; userAgent: string | null },
   ): Promise<Result<string>> {
     const recipientId = verifyNewsletterTrackedLinkToken(token, url)
-    if (!recipientId) return err(crmCampaignLinkInvalid())
+    if (!recipientId || !isHttpUrl(url)) return err(crmCampaignLinkInvalid())
     if (isTestLinkId(recipientId)) {
       auditMutation({
         entity: 'crm_email_link',

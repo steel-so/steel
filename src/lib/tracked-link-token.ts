@@ -48,6 +48,9 @@ export function verifyTrackedLinkToken(
   return id
 }
 
+/** Only web links are ever followed by the redirects (never `javascript:`). */
+export const isHttpUrl = (url: string) => /^https?:\/\/[^\s]+$/i.test(url)
+
 const HREF = /(<a\b[^>]*?\shref=)(["'])(https?:\/\/[^"']+)\2/gi
 
 /**

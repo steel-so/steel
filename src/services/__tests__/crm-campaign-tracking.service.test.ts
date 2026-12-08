@@ -803,6 +803,20 @@ describe('resolveLinkClick()', () => {
     expect(linkClicks.record).not.toHaveBeenCalled()
   })
 
+  it('rejects a signed non-web destination', async () => {
+    recipientSentAt(new Date(NOW.getTime() - 60_000))
+    expectErr(
+      await T.resolveLinkClick(
+        token('r1', 'javascript:alert(1)'),
+        'javascript:alert(1)',
+        NOW,
+        origin,
+      ),
+      'CRM_CAMPAIGN_LINK_INVALID',
+    )
+    expect(linkClicks.record).not.toHaveBeenCalled()
+  })
+
   it('only redirects on test-send links', async () => {
     expect(
       expectOk(

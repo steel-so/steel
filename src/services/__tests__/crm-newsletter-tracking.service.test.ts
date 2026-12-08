@@ -341,6 +341,13 @@ describe('CrmNewsletterTrackingService.resolveLinkClick', () => {
     expect(repo.recordClick).not.toHaveBeenCalled()
   })
 
+  it('rejects a signed non-web destination', async () => {
+    const bad = 'javascript:alert(1)'
+    const token = createNewsletterTrackedLinkToken('r1', bad)
+    expectErr(await Service.resolveLinkClick(token, bad, NOW, origin))
+    expect(repo.recordClick).not.toHaveBeenCalled()
+  })
+
   it('only redirects (no audit row) on test-send links', async () => {
     const token = createNewsletterTrackedLinkToken(testLinkId('u1'), URL_A)
     expect(
