@@ -85,6 +85,9 @@ export const CrmLeadMeetingDTO = dto(
     interestDetails: z.string(),
     identifiedNeed: z.string(),
     createdById: z.string(),
+    completedAt: dateTime().nullable().meta({
+      description: 'Quando a reunião aconteceu (null = ainda não realizada).',
+    }),
     createdAt: dateTime(),
   }),
 )

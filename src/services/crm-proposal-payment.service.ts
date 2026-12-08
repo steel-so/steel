@@ -74,6 +74,7 @@ import {
   assertModulePrivileged,
 } from './authz'
 import { CrmDealsSettingsService } from './crm-deals-settings.service'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { notifyCrmProposalPaid } from './crm-notifications'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmProposalService } from './crm-proposal.service'
@@ -140,6 +141,16 @@ async function winDeal(
         after: moved.value,
         actorId: null,
       })
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId: charge.workspaceId,
+          leadId: opportunity.value.leadId,
+          opportunityId: opportunity.value.id,
+        },
+        'SALE_CONFIRMED',
+        'opportunity_stage',
+        opportunity.value.id,
+      )
     } else {
       logger.warn('crm.proposal_payment.win_failed', {
         chargeId: charge.id,

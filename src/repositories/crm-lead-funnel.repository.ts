@@ -45,7 +45,7 @@ export const CrmLeadFunnelRepository = {
 
       if (ref.documentId) {
         const row = await prisma.document.findFirst({
-          where: { id: ref.documentId, workspaceId },
+          where: { id: ref.documentId, workspaceId, kind: 'PROPOSAL' },
           select: { leadId: true, opportunity: { select: { leadId: true } } },
         })
         const viaDocument = row?.leadId ?? row?.opportunity?.leadId

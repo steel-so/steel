@@ -133,6 +133,7 @@ export function toCrmLeadMeetingDTO(
     interestDetails: meeting.interestDetails,
     identifiedNeed: meeting.identifiedNeed,
     createdById: meeting.createdById,
+    completedAt: meeting.completedAt?.toISOString() ?? null,
     createdAt: meeting.createdAt.toISOString(),
   }
 }

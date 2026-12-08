@@ -39,6 +39,7 @@ import { CrmProposalRepository } from '@/src/repositories/crm-proposal.repositor
 import {
   type CloseCrmLeadLostDTO,
   type CloseCrmLeadWonDTO,
+  type CompleteCrmLeadMeetingDTO,
   type CreateCrmLeadDTO,
   type CreateCrmLeadProposalDTO,
   CreateCrmLeadSchema,
@@ -65,6 +66,7 @@ import type {
 import type { CrmPersonDTO } from '@/types/crm-person'
 import { assertModuleEnabled, assertModuleMember } from './authz'
 import { syncLeadContacts } from './crm-lead-contact-sync'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   notifyCrmDealClosed,
   notifyCrmLeadAssigned,
@@ -836,6 +838,13 @@ export const CrmLeadService = {
       emitLeadUpdated(workspaceId, actorId, lead.value, updatedLead, ['stage'])
     }
 
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'SERVICE_STARTED',
+      'contact_attempt',
+      attempt.value.id,
+    )
+
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({
       lead: toCrmLeadDTO(updatedLead),
@@ -1030,11 +1039,59 @@ export const CrmLeadService = {
       meta: { meeting: true },
     })
 
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'DEMO_SCHEDULED',
+      'meeting',
+      meeting.value.id,
+    )
+
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({
       lead: toCrmLeadDTO(lead.value),
       meeting: toCrmLeadMeetingDTO(meeting.value),
     })
+  },
+
+  async completeMeeting(
+    actorId: string,
+    workspaceId: string,
+    leadId: string,
+    meetingId: string,
+    dto: CompleteCrmLeadMeetingDTO,
+  ): Promise<Result<CrmLeadMeetingDTO>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'leads',
+      action: 'EDIT',
+    })
+    if (!membership.ok) return membership
+
+    const lead = await CrmLeadRepository.findById(leadId, workspaceId)
+    if (!lead.ok) return lead
+
+    const meeting = await CrmLeadRepository.completeMeeting(
+      meetingId,
+      leadId,
+      dto.completedAt ?? new Date(),
+    )
+    if (!meeting.ok) return meeting
+
+    auditMutation({
+      entity: 'crm_lead',
+      action: 'update',
+      actorId,
+      targetId: leadId,
+      meta: { meetingCompleted: meetingId },
+    })
+
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'DEMO_DONE',
+      'meeting',
+      meetingId,
+    )
+
+    return ok(toCrmLeadMeetingDTO(meeting.value))
   },
 
   async listMeetings(
@@ -1118,6 +1175,13 @@ export const CrmLeadService = {
     })
 
     emitLeadUpdated(workspaceId, actorId, lead.value, advanced.value, ['stage'])
+
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'PROPOSAL_AWAITING_APPROVAL',
+      'proposal_created',
+      proposal.value.id,
+    )
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({ lead: toCrmLeadDTO(advanced.value), proposal: proposal.value })
@@ -1289,6 +1353,12 @@ export const CrmLeadService = {
     void emitWebhookEvent(workspaceId, 'crm.deal.won', () =>
       crmLeadDealData({ lead: updated.value, actorId }),
     )
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'SALE_CONFIRMED',
+      'lead_closed',
+      leadId,
+    )
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     void indexSearchDocument('crm-person', workspaceId, person.id)
@@ -1356,6 +1426,12 @@ export const CrmLeadService = {
     })
     void emitWebhookEvent(workspaceId, 'crm.deal.lost', () =>
       crmLeadDealData({ lead: updated.value, actorId }),
+    )
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, leadId },
+      'SALE_LOST',
+      'lead_closed',
+      leadId,
     )
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)

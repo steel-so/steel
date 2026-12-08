@@ -3,6 +3,7 @@ import { formatDocumentMoney } from '@/src/lib/documents/format'
 import { CrmNoteRepository } from '@/src/repositories/crm-note.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { CrmPipelineStageRepository } from '@/src/repositories/crm-pipeline.repository'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 
 /**
@@ -51,6 +52,16 @@ export async function advanceOpportunityOnAccept(input: {
           after: moved.value,
           actorId: null,
         })
+        void CrmLeadFunnelTrigger.fire(
+          {
+            workspaceId: input.workspaceId,
+            leadId: deal.leadId,
+            opportunityId: deal.id,
+          },
+          'SALE_CONFIRMED',
+          'opportunity_stage',
+          deal.id,
+        )
       } else {
         logger.warn('documents.accept.win_failed', {
           opportunityId: deal.id,

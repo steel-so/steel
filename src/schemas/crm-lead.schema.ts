@@ -152,6 +152,14 @@ export type RegisterCrmLeadMeetingDTO = z.infer<
   typeof RegisterCrmLeadMeetingSchema
 >
 
+export const CompleteCrmLeadMeetingSchema = z.object({
+  completedAt: z.coerce.date().optional(),
+})
+
+export type CompleteCrmLeadMeetingDTO = z.infer<
+  typeof CompleteCrmLeadMeetingSchema
+>
+
 // OPPORTUNITY -> PROPOSAL: a criação da proposta em si é a transição.
 export const CreateCrmLeadProposalSchema = z.object({
   name: z.string().min(1, 'Nome da proposta é obrigatório').max(200),

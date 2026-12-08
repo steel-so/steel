@@ -26,6 +26,9 @@ vi.mock('@/src/repositories/crm-note.repository')
 vi.mock('../crm-deals-settings.service')
 vi.mock('../crm-proposal.service')
 vi.mock('../crm-notifications')
+vi.mock('../crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('../crm-opportunity-webhooks')
 vi.mock('@/lib/axiom/audit')
 vi.mock('@/lib/axiom/logger', () => ({
@@ -69,6 +72,7 @@ import {
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { CrmDealsSettingsService } from '../crm-deals-settings.service'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { notifyCrmProposalPaid } from '../crm-notifications'
 import { emitCrmOpportunityStageWebhooks } from '../crm-opportunity-webhooks'
 import { CrmProposalService } from '../crm-proposal.service'
@@ -605,6 +609,12 @@ describe('handlePayment', () => {
       expect.objectContaining({ stageId: 's-won', wonAt: expect.any(Date) }),
     )
     expect(emitCrmOpportunityStageWebhooks).toHaveBeenCalled()
+    expect(CrmLeadFunnelTrigger.fire).toHaveBeenCalledWith(
+      expect.objectContaining({ opportunityId: 'o1' }),
+      'SALE_CONFIRMED',
+      'opportunity_stage',
+      'o1',
+    )
     expect(notes.create).toHaveBeenCalledWith(
       expect.objectContaining({ opportunityId: 'o1' }),
     )

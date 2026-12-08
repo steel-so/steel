@@ -34,13 +34,19 @@ import {
   withCustomFields,
   withCustomFieldsList,
 } from './crm-custom-field-sync'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { notifyCrmOpportunityAssigned } from './crm-notifications'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmPipelineService } from './crm-pipeline.service'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 
 /** `won`: the stage is of category WON (stamps `wonAt`, ADR 0031). */
-type StageRefs = { pipelineId: string; stageId: string; won?: boolean }
+type StageRefs = {
+  pipelineId: string
+  stageId: string
+  won?: boolean
+  lost?: boolean
+}
 
 /** Primeira etapa (categoria OPEN, ou a primeira por posição) do pipeline. */
 async function firstStageOf(
@@ -67,14 +73,17 @@ async function assertStage(
   workspaceId: string,
   pipelineId: string,
   stageId: string,
-): Promise<Result<{ won: boolean }>> {
+): Promise<Result<{ won: boolean; lost: boolean }>> {
   const pipeline = await CrmPipelineRepository.findById(pipelineId, workspaceId)
   if (!pipeline.ok) return pipeline
 
   const stage = await CrmPipelineStageRepository.findById(stageId, pipelineId)
   if (!stage.ok) return stage
 
-  return ok({ won: stage.value.category === 'WON' })
+  return ok({
+    won: stage.value.category === 'WON',
+    lost: stage.value.category === 'LOST',
+  })
 }
 
 /** Resolve pipeline+etapa para a criação, aplicando os defaults da workspace. */
@@ -96,6 +105,7 @@ async function resolveStageForCreate(
       pipelineId: input.pipelineId,
       stageId: input.stageId,
       won: valid.value.won,
+      lost: valid.value.lost,
     })
   }
   if (input.pipelineId) {
@@ -135,6 +145,7 @@ async function resolveStageForUpdate(
       pipelineId: targetPipelineId,
       stageId: input.stageId,
       won: valid.value.won,
+      lost: valid.value.lost,
     })
   }
   const stage = await firstStageOf(workspaceId, targetPipelineId)
@@ -399,6 +410,21 @@ export const CrmOpportunityService = {
       after: result.value,
       actorId,
     })
+    if (stageChanged && stageRefs.value?.won) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId: result.value.leadId, opportunityId },
+        'SALE_CONFIRMED',
+        'opportunity_stage',
+        opportunityId,
+      )
+    } else if (stageChanged && stageRefs.value?.lost) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId: result.value.leadId, opportunityId },
+        'SALE_LOST',
+        'opportunity_stage',
+        opportunityId,
+      )
+    }
 
     if (dto.customFields) {
       const applied = await applyCustomFieldValues(
