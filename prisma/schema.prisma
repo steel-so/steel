@@ -4155,6 +4155,10 @@ model CrmMailingList {
   id          String    @id @default(cuid())
   name        String
   description String?
+  /// Nota da lista, de 0 a 10 (null = sem nota).
+  rating      Int?
+  /// Lista arquivada: sai da listagem padrão e das campanhas, mas pode voltar.
+  archivedAt  DateTime? @map("archived_at")
   workspaceId String    @map("workspace_id")
   createdById String    @map("created_by_id")
   createdAt   DateTime  @default(now()) @map("created_at")
@@ -4167,7 +4171,20 @@ model CrmMailingList {
 
   @@index([workspaceId])
   @@index([deletedAt])
+  @@index([workspaceId, archivedAt])
   @@map("crm_mailing_lists")
+}
+
+enum CrmMailingListMemberStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum CrmMailingListTemperature {
+  COLD
+  WARM
+  HOT
 }
 
 model CrmMailingListMember {
@@ -4178,6 +4195,17 @@ model CrmMailingListMember {
   phone         String?
   name          String?
   personId      String?  @map("person_id")
+  /// Lead de origem: o mesmo lead pode estar em várias listas.
+  leadId        String?  @map("lead_id")
+  /// ACTIVE recebe campanhas; INACTIVE e BLOCKED ficam na lista sem receber.
+  status        CrmMailingListMemberStatus @default(ACTIVE)
+  /// Dados de segmentação copiados do lead quando o membro entra na lista.
+  company       String?
+  city          String?
+  state         String?
+  origin        String?
+  temperature   CrmMailingListTemperature?
+  leadStage     CrmLeadStage? @map("lead_stage")
   createdAt     DateTime @default(now()) @map("created_at")
 
   mailingList CrmMailingList @relation(fields: [mailingListId], references: [id], onDelete: Cascade)
@@ -4185,7 +4213,9 @@ model CrmMailingListMember {
   @@unique([mailingListId, email])
   @@unique([mailingListId, phone])
   @@index([mailingListId])
+  @@index([mailingListId, status])
   @@index([personId])
+  @@index([leadId])
   @@map("crm_mailing_list_members")
 }
 
