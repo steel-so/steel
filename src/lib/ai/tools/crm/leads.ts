@@ -4,7 +4,11 @@ import {
   crmLeadReopenNotAllowed,
   crmLeadStageTransitionInvalid,
 } from '@/src/errors'
-import { canCloseLeadWonFrom, isClosedLeadStage } from '@/src/lib/crm-funnel'
+import {
+  CRM_LEAD_STAGE_LABELS,
+  canCloseLeadWonFrom,
+  isClosedLeadStage,
+} from '@/src/lib/crm-funnel'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import {
@@ -457,7 +461,7 @@ export const crmCloseLeadWonTool: SteelAiTool<z.output<typeof CloseWonArgs>> = {
       fields: [
         ...changeFields([
           ['Etapa', LEAD_STAGE_LABELS[lead.value.stage], LEAD_STAGE_LABELS.WON],
-          ['Resultado', null, 'Ganho'],
+          ['Resultado', null, CRM_LEAD_STAGE_LABELS.WON],
         ]),
         ...afterFields([
           ['Valor fechado', formatMoney(args.closedAmount)],
@@ -566,7 +570,7 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
               LEAD_STAGE_LABELS[lead.value.stage],
               LEAD_STAGE_LABELS.LOST,
             ],
-            ['Resultado', null, 'Perdido'],
+            ['Resultado', null, CRM_LEAD_STAGE_LABELS.LOST],
           ]),
           ...afterFields([
             ['Motivo', CRM_OPPORTUNITY_LOSS_REASON_LABELS[args.lossReason]],
@@ -643,7 +647,7 @@ export const crmReopenLeadTool: SteelAiTool<z.output<typeof ReopenArgs>> = {
       title: `Reabrir o lead “${lead.value.name}”`,
       summary: `Motivo: ${args.reason}`,
       fields: changeFields([
-        ['Resultado', 'Perdido', 'Em aberto'],
+        ['Resultado', CRM_LEAD_STAGE_LABELS.LOST, 'Em aberto'],
         ['Motivo da perda', lead.value.lostReason, null],
       ]),
       target: leadTarget(lead.value, base),

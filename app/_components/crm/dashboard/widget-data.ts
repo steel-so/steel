@@ -64,8 +64,8 @@ export function refLabelsOf(
     updatedById: users,
     stage: new Map(LEAD_STAGE_LABELS),
     closeResult: new Map([
-      ['WON', 'Ganho'],
-      ['LOST', 'Perdido'],
+      ['WON', CRM_LEAD_STAGE_LABELS.WON],
+      ['LOST', CRM_LEAD_STAGE_LABELS.LOST],
     ]),
   }
 }
