@@ -1688,7 +1688,18 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+              "enum": [
+                "RECEIVED",
+                "QUALIFIED",
+                "IN_SERVICE",
+                "DEMO_SCHEDULED",
+                "DEMO_DONE",
+                "PROPOSAL_SENT",
+                "NEGOTIATION",
+                "AWAITING_APPROVAL",
+                "WON",
+                "LOST"
+              ]
             }
           }
         ],
@@ -2021,6 +2032,34 @@
               "minLength": 1,
               "maxLength": 64
             }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "lossReason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRICE",
+                "COMPETITOR_HIRED",
+                "NO_BUDGET",
+                "NO_INTEREST",
+                "NO_RESPONSE",
+                "PRODUCT_MISMATCH",
+                "PROJECT_CANCELED",
+                "PROJECT_POSTPONED"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2101,6 +2140,29 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "lossReason": {
+                    "description": "Motivo da perda. Obrigatório ao mover para uma etapa perdida.",
+                    "type": "string",
+                    "enum": [
+                      "PRICE",
+                      "COMPETITOR_HIRED",
+                      "NO_BUDGET",
+                      "NO_INTEREST",
+                      "NO_RESPONSE",
+                      "PRODUCT_MISMATCH",
+                      "PROJECT_CANCELED",
+                      "PROJECT_POSTPONED"
+                    ]
+                  },
+                  "lossDetail": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "lossResumeAt": {
+                    "description": "Data de retomada, só para o motivo PROJECT_POSTPONED.",
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": ["stageId"]
@@ -10639,7 +10701,18 @@
           },
           "stage": {
             "type": "string",
-            "enum": ["RECEIVED", "IN_CONTACT", "QUALIFIED", "OPPORTUNITY", "PROPOSAL", "CLOSED"]
+            "enum": [
+              "RECEIVED",
+              "QUALIFIED",
+              "IN_SERVICE",
+              "DEMO_SCHEDULED",
+              "DEMO_DONE",
+              "PROPOSAL_SENT",
+              "NEGOTIATION",
+              "AWAITING_APPROVAL",
+              "WON",
+              "LOST"
+            ]
           },
           "score": {
             "type": "integer",
@@ -10753,6 +10826,48 @@
               }
             ]
           },
+          "lossReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "PRICE",
+                  "COMPETITOR_HIRED",
+                  "NO_BUDGET",
+                  "NO_INTEREST",
+                  "NO_RESPONSE",
+                  "PRODUCT_MISMATCH",
+                  "PROJECT_CANCELED",
+                  "PROJECT_POSTPONED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Motivo estruturado da perda, um dos oito das oportunidades (`null` em leads abertos, ganhos ou perdidos antes do motivo estruturado)."
+          },
+          "lossDetail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lossResumeAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdById": {
             "type": "string"
           },
@@ -10802,6 +10917,9 @@
           "lostReason",
           "lostNote",
           "retryAt",
+          "lossReason",
+          "lossDetail",
+          "lossResumeAt",
           "createdById",
           "updatedById",
           "position",
@@ -10819,6 +10937,33 @@
           "name": {
             "type": "string",
             "example": "Implantação ServiceDesk — ACME"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["NEW_BUSINESS", "UPSELL", "CROSS_SELL", "RENEWAL"],
+            "description": "Tipo: novo negócio, upsell, cross-sell ou renovação."
+          },
+          "customerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cliente a quem a oportunidade pertence."
+          },
+          "renewalContractId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contrato que a renovação estende."
           },
           "amount": {
             "anyOf": [
@@ -10975,6 +11120,9 @@
         "required": [
           "id",
           "name",
+          "kind",
+          "customerId",
+          "renewalContractId",
           "amount",
           "probability",
           "closeDate",
@@ -16599,6 +16747,120 @@
             ],
             "description": "Média de sentimento das mensagens (-1 a 1)."
           },
+          "lead": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lead do CRM vinculado à conversa, ou `null`."
+          },
+          "crmCampaign": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": ["id", "name"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Campanha do CRM de origem da conversa, ou `null`."
+          },
+          "aiInsights": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "needs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "questions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "objections": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "buyIntent": {
+                    "type": "string",
+                    "enum": ["HIGH", "MEDIUM", "LOW", "NONE"]
+                  },
+                  "interestProduct": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "interestProductId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "needs",
+                  "questions",
+                  "objections",
+                  "buyIntent",
+                  "interestProduct",
+                  "interestProductId"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leitura da IA: necessidades, dúvidas, objeções, intenção de compra e produto de interesse."
+          },
+          "aiInsightsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lastMessageAt": {
             "anyOf": [
               {
@@ -16716,6 +16978,10 @@
           "aiHandoff",
           "unreadCount",
           "avgSentimentScore",
+          "lead",
+          "crmCampaign",
+          "aiInsights",
+          "aiInsightsAt",
           "lastMessageAt",
           "lastInboundAt",
           "lastMessagePreview",
