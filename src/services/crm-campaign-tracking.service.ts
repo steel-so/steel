@@ -3,6 +3,7 @@ import type {
   CrmCampaignChannel,
   CrmCampaignConversionKind,
 } from '@prisma/client'
+import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmCampaignLinkInvalid } from '@/src/errors'
@@ -135,10 +136,12 @@ export const CrmCampaignTrackingService = {
     const recipientId = verifyCampaignTrackedLinkToken(token, url)
     if (!recipientId) return err(crmCampaignLinkInvalid())
     if (isTestLinkId(recipientId)) {
-      logger.info('crm.campaign.test_link_clicked', {
-        component: 'CrmCampaignTrackingService',
+      auditMutation({
+        entity: 'crm_email_link',
+        action: 'test_click',
         actorId: recipientId.slice(TEST_LINK_PREFIX.length),
-        url,
+        targetId: url,
+        meta: { channel: 'campaign' },
       })
       return ok(url)
     }

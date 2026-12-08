@@ -1,3 +1,4 @@
+import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmCampaignLinkInvalid } from '@/src/errors'
@@ -91,10 +92,12 @@ export const CrmNewsletterTrackingService = {
     const recipientId = verifyNewsletterTrackedLinkToken(token, url)
     if (!recipientId) return err(crmCampaignLinkInvalid())
     if (isTestLinkId(recipientId)) {
-      logger.info('crm.newsletter.test_link_clicked', {
-        component: 'CrmNewsletterTrackingService',
+      auditMutation({
+        entity: 'crm_email_link',
+        action: 'test_click',
         actorId: recipientId.slice(TEST_LINK_PREFIX.length),
-        url,
+        targetId: url,
+        meta: { channel: 'newsletter' },
       })
       return ok(url)
     }
