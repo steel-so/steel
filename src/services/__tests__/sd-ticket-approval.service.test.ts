@@ -14,7 +14,11 @@ vi.mock('@/lib/axiom/audit')
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
-vi.mock('@/lib/env/env', () => ({ NEXT_PUBLIC_URL: 'https://steel.test' }))
+vi.mock('@/lib/env/env', () => ({
+  NEXT_PUBLIC_URL: 'https://steel.test',
+  NODE_ENV: 'test',
+}))
+vi.mock('@/src/lib/mail/send', () => ({ sendEmail: vi.fn() }))
 vi.mock('@/src/repositories/sd-ticket-approval.repository')
 vi.mock('@/src/repositories/sd-ticket-context.repository')
 vi.mock('@/src/lib/servicedesk/realtime', () => ({

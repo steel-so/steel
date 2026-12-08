@@ -94,7 +94,11 @@ describe('ContactConversationService.open', () => {
         connectionId: 'meta',
       }),
     )
-    expect(gate).toHaveBeenCalledWith('meta', contact)
+    expect(lineGate).toHaveBeenCalledWith(meta, contact.waId)
+    expect(gate).toHaveBeenCalledWith('ws1', {
+      phone: contact.waId,
+      channel: 'WHATSAPP',
+    })
     expect(start).toHaveBeenCalledWith('u1', 'ws1', {
       contactId: 'c1',
       connectionId: 'meta',

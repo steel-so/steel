@@ -39,7 +39,7 @@ describe('entity filter schemas', () => {
   })
 
   it('reject values outside the contract', () => {
-    expect(CrmNlLeadFilterSchema.safeParse({ stage: 'WON' }).success).toBe(
+    expect(CrmNlLeadFilterSchema.safeParse({ stage: 'ARCHIVED' }).success).toBe(
       false,
     )
     expect(CrmNlLeadFilterSchema.safeParse({ scoreMin: -1 }).success).toBe(

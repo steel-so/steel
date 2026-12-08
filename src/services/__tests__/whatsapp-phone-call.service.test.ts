@@ -13,6 +13,9 @@ vi.mock('@/lib/env/server', () => ({
   BETTER_AUTH_URL: 'https://steel.test',
   PABX_CALLBACK_URL: undefined,
 }))
+vi.mock('../crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/user.repository')
 vi.mock('@/src/repositories/whatsapp-conversation.repository')

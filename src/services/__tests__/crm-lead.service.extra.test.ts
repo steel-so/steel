@@ -296,6 +296,32 @@ describe('CrmLeadService — reads', () => {
     expect(list.map((l) => l.id)).toEqual(['l1', 'l2'])
     expect(mockedLeadRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {
       stage: 'QUALIFIED',
+      ownerId: undefined,
+      createdAt: {},
+    })
+  })
+
+  it('list() should pass the owner and the creation window to the repository', async () => {
+    mockRole()
+    mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
+      ok({ userId: 'u2' } as never),
+    )
+    mockedLeadRepo.listByWorkspace.mockResolvedValue(ok([]))
+
+    expectOk(
+      await CrmLeadService.list('u1', 'ws1', {
+        ownerId: 'u2',
+        from: '2026-10-01',
+        to: '2026-10-31',
+      }),
+    )
+    expect(mockedLeadRepo.listByWorkspace).toHaveBeenCalledWith('ws1', {
+      stage: undefined,
+      ownerId: 'u2',
+      createdAt: {
+        gte: expect.any(Date),
+        lte: expect.any(Date),
+      },
     })
   })
 
