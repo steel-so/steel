@@ -10,6 +10,7 @@ import type {
   CrmLeadQualification,
   CrmLeadReopening,
   CrmLeadStage,
+  CrmLeadTemperature,
   Prisma,
 } from '@prisma/client'
 import { crmLeadReopenNotAllowed, notFound } from '@/src/errors'
@@ -260,6 +261,11 @@ export const CrmLeadRepository = {
        * (`crm_lead_score_events`) are added on top, so a recompute never
        * drops them. */
       score?: number
+      /** Hand-edited score, stored as is (no event points added on top). */
+      manualScore?: number
+      scoreManual?: boolean
+      temperature?: CrmLeadTemperature
+      temperatureManual?: boolean
       ownerId?: string | null
       convertedPersonId?: string
       closeResult?: 'WON' | 'LOST'
@@ -284,12 +290,17 @@ export const CrmLeadRepository = {
         })
         score += earned._sum.points ?? 0
       }
+      const { manualScore, ...rest } = data
       if (stageEvent) {
-        return CrmLeadRepository.moveStage(id, { ...data, score }, stageEvent)
+        return CrmLeadRepository.moveStage(
+          id,
+          { ...rest, score: manualScore ?? score },
+          stageEvent,
+        )
       }
       const lead = await prisma.crmLead.update({
         where: { id },
-        data: { ...data, score },
+        data: { ...rest, score: manualScore ?? score },
       })
       return ok(lead)
     } catch (error) {

@@ -1,4 +1,5 @@
 import type { CrmLeadRuleField, CrmLeadRuleOperator } from '@prisma/client'
+import { isLeadSignalKind } from './crm-lead-signals'
 
 export interface LeadRuleSubject {
   name: string
@@ -33,22 +34,14 @@ function fieldValue(subject: LeadRuleSubject, field: CrmLeadRuleField): string {
     case 'city':
       return subject.city ?? ''
     // Engagement events are not lead fields (see `isLeadEventRuleField`).
-    case 'newsletter_subscribed':
-    case 'newsletter_opened':
-    case 'newsletter_clicked':
+    default:
       return ''
   }
 }
 
-const EVENT_RULE_FIELDS: ReadonlySet<CrmLeadRuleField> = new Set([
-  'newsletter_subscribed',
-  'newsletter_opened',
-  'newsletter_clicked',
-])
-
-/** Event rules score engagement (newsletter bridge), not lead fields. */
+/** Event rules score engagement signals (see `LEAD_SIGNAL_KINDS`), not lead fields. */
 export function isLeadEventRuleField(field: CrmLeadRuleField): boolean {
-  return EVENT_RULE_FIELDS.has(field)
+  return isLeadSignalKind(field)
 }
 
 /**
