@@ -77,3 +77,60 @@ cadastrar), `{customerId}` (ver, editar, remover), `{customerId}/status`,
 `{customerId}/contracts`, `from-lead` e `by-lead/{leadId}`. Veja a referência em
 [/dev/api](/dev/api). Os negócios ganhos agrupados por empresa e por pessoa, com
 ticket médio e exportação em CSV, seguem em `GET /crm/customers`.
+
+## Oportunidades do cliente
+
+Na página do cliente, **Nova oportunidade** abre um negócio já com a empresa, o
+contato e o responsável da carteira preenchidos. Escolha o tipo:
+
+| Tipo | Quando usar |
+| --- | --- |
+| **Novo negócio** | Uma venda sem relação com o que ele já tem |
+| **Upsell** | Um plano ou produto maior que o contratado |
+| **Cross-sell** | Um produto complementar |
+| **Renovação** | Estender um contrato que está perto de vencer |
+
+A aba **Oportunidades** lista todas as oportunidades do cliente, com o valor em
+aberto, ganho e perdido. Um upsell ou cross-sell não é barrado pela regra de uma
+oportunidade por produto: ela só vale entre negócios do mesmo tipo.
+
+Ao **ganhar** uma oportunidade do cliente, o contrato é atualizado sozinho:
+
+- **Renovação**: o fim do contrato avança um período de cobrança (um mês ou um
+  ano) e o contrato antigo fica como **Renovado**.
+- **Upsell e cross-sell**: cada item vira um contrato novo.
+- **Renovação perdida**: o contrato fica como **Não renovado**, com o motivo da
+  perda.
+
+## Oportunidades de expansão
+
+O painel **Oportunidades de expansão**, na visão geral do cliente, sugere
+produtos que ele ainda não contratou:
+
+1. As **regras** que o gestor cria em **CRM > Produtos > Relações entre
+   produtos** (complemento, upgrade ou cross-sell, com tempo mínimo de contrato
+   e observação).
+2. Na falta de regra, "quem comprou X também comprou Y", calculado pelos
+   contratos dos outros clientes.
+
+Produtos que o cliente já tem ou que já estão em negociação não aparecem.
+**Criar oportunidade** abre o negócio já com o produto e o preço da lista
+vigente.
+
+## Renovações
+
+**Clientes > Renovações** mostra os contratos por faixa de vencimento
+(**Vencidos**, **0 a 30**, **31 a 60** e **61 a 90 dias**), com o valor em
+risco, se renova sozinho, o responsável e a situação: **Pendente**, **Em
+negociação**, **Renovado**, **Não renovado** ou **Churn**. Marcar como não
+renovado ou churn pede o motivo.
+
+No topo ficam a **taxa de renovação**, o **valor renovado**, o **churn** e o
+valor em risco.
+
+Todo dia de manhã o CRM abre uma oportunidade de **Renovação** para o
+responsável, com uma tarefa de acompanhamento, quando faltam os dias definidos em
+**Configurações > Funil e propostas** (60 por padrão). Ela é criada uma vez por
+contrato e vigência. O responsável também é avisado a 90, 60, 30 e 7 dias do
+vencimento e quando o contrato vence. Um contrato vencido sem renovação passa a
+**Expirado**; o cliente só fica inativo pelas regras de inatividade.
