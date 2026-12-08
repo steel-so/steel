@@ -4,6 +4,10 @@ import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { CreateCrmOpportunitySchema } from '@/src/schemas/crm-opportunity.schema'
+import {
+  formatBrl,
+  notifyCrmOpportunityCreated,
+} from '@/src/services/crm-notification-helpers'
 import { CrmOpportunityService } from '@/src/services/crm-opportunity.service'
 import { readJsonBody } from '@/utils/http-request'
 import {
@@ -66,6 +70,15 @@ export const POST = withAxiom(async (request: NextRequest, ctx: Params) => {
     parsed.data,
   )
   if (!result.ok) return handleError(result.error)
+
+  void notifyCrmOpportunityCreated({
+    workspaceId: id,
+    opportunityId: result.value.id,
+    name: result.value.name,
+    ownerId: result.value.ownerId,
+    amountLabel: formatBrl(result.value.amount),
+    actorId: auth.value.user.id,
+  })
 
   return successResponse(result.value, 201)
 })

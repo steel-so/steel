@@ -1,3 +1,8 @@
+import {
+  notifyCrmFollowupOverdue,
+  notifyCrmLeadAssignedKind,
+  notifyCrmSaleWon,
+} from './crm-notification-helpers'
 import { emitNotification } from './notification-emitter'
 import { notifyWorkspaceSlack } from './workspace-slack-notifier'
 
@@ -31,16 +36,13 @@ export function notifyCrmLeadAssigned(input: {
   /** `true` when the owner came from the routing rules on intake. */
   routed?: boolean
 }): Promise<number> {
-  return emitNotification({
+  return notifyCrmLeadAssignedKind({
     workspaceId: input.workspaceId,
-    recipients: [input.ownerId],
+    leadId: input.lead.id,
+    leadName: input.lead.name,
+    ownerId: input.ownerId,
     actorId: input.actorId,
-    kind: 'CRM_LEAD_ASSIGNED',
-    title: `Lead atribuído a você: ${input.lead.name}`,
-    body: input.routed
-      ? 'Um novo lead entrou e foi distribuído para você pelas regras de roteamento.'
-      : 'Você agora é o responsável por este lead.',
-    path: leadPath(input.lead.id),
+    routed: input.routed,
   })
 }
 
@@ -94,6 +96,15 @@ export function notifyCrmDealClosed(input: {
       : 'O lead foi fechado como perdido no CRM.',
     path: leadPath(input.lead.id),
   })
+  if (won) {
+    return notifyCrmSaleWon({
+      workspaceId: input.workspaceId,
+      leadId: input.lead.id,
+      name: input.lead.name,
+      ownerId: input.lead.ownerId,
+      actorId: input.actorId,
+    })
+  }
   return emitNotification({
     workspaceId: input.workspaceId,
     recipients: [input.lead.ownerId],
@@ -135,6 +146,15 @@ export function notifyCrmTaskDue(input: {
   task: { id: string; title: string; assigneeId: string; dueDate: Date }
   overdue: boolean
 }): Promise<number> {
+  if (input.overdue) {
+    return notifyCrmFollowupOverdue({
+      workspaceId: input.workspaceId,
+      taskId: input.task.id,
+      title: input.task.title,
+      assigneeId: input.task.assigneeId,
+      dueDate: input.task.dueDate,
+    })
+  }
   const due = input.task.dueDate.toISOString()
   return emitNotification({
     workspaceId: input.workspaceId,

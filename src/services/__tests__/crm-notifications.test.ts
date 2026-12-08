@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../notification-emitter', () => ({
   emitNotification: vi.fn(),
 }))
+vi.mock('../crm-notification-helpers', () => ({
+  notifyCrmLeadAssignedKind: vi.fn(),
+  notifyCrmSaleWon: vi.fn(),
+  notifyCrmFollowupOverdue: vi.fn(),
+}))
 
 import {
   notifyCrmCampaignFinished,
@@ -22,9 +27,17 @@ import {
   notifyCrmWorkflowFailed,
   notifyCrmWorkflowWaiting,
 } from '../crm-notifications'
+import {
+  notifyCrmFollowupOverdue,
+  notifyCrmLeadAssignedKind,
+  notifyCrmSaleWon,
+} from '../crm-notification-helpers'
 import { emitNotification } from '../notification-emitter'
 
 const mockedEmit = vi.mocked(emitNotification)
+const mockedLeadAssigned = vi.mocked(notifyCrmLeadAssignedKind)
+const mockedSaleWon = vi.mocked(notifyCrmSaleWon)
+const mockedFollowupOverdue = vi.mocked(notifyCrmFollowupOverdue)
 
 function lastCall() {
   return mockedEmit.mock.calls.at(-1)?.[0]
@@ -33,34 +46,31 @@ function lastCall() {
 beforeEach(() => {
   vi.clearAllMocks()
   mockedEmit.mockResolvedValue(1)
+  mockedLeadAssigned.mockResolvedValue(1)
+  mockedSaleWon.mockResolvedValue(1)
+  mockedFollowupOverdue.mockResolvedValue(1)
 })
 
 describe('CRM notifications', () => {
-  it('lead assigned: owner, actor, link to the record, routed copy', async () => {
-    await notifyCrmLeadAssigned({
+  it('lead assigned: delegates to the catalog kind with owner, actor and routing', async () => {
+    await expect(
+      notifyCrmLeadAssigned({
+        workspaceId: 'ws1',
+        lead: { id: 'l1', name: 'Jane' },
+        ownerId: 'u2',
+        actorId: null,
+        routed: true,
+      }),
+    ).resolves.toBe(1)
+    expect(mockedLeadAssigned).toHaveBeenCalledWith({
       workspaceId: 'ws1',
-      lead: { id: 'l1', name: 'Jane' },
+      leadId: 'l1',
+      leadName: 'Jane',
       ownerId: 'u2',
       actorId: null,
       routed: true,
     })
-    expect(lastCall()).toEqual({
-      workspaceId: 'ws1',
-      recipients: ['u2'],
-      actorId: null,
-      kind: 'CRM_LEAD_ASSIGNED',
-      title: 'Lead atribuído a você: Jane',
-      body: expect.stringContaining('roteamento'),
-      path: '/crm/leads?record=l1',
-    })
-
-    await notifyCrmLeadAssigned({
-      workspaceId: 'ws1',
-      lead: { id: 'l1', name: 'Jane' },
-      ownerId: 'u2',
-      actorId: 'u1',
-    })
-    expect(lastCall()?.body).toBe('Você agora é o responsável por este lead.')
+    expect(mockedEmit).not.toHaveBeenCalled()
   })
 
   it('opportunity assigned', async () => {
@@ -88,7 +98,14 @@ describe('CRM notifications', () => {
       result: 'WON',
       actorId: 'u1',
     })
-    expect(lastCall()?.title).toBe('Negócio ganho: Jane')
+    expect(mockedSaleWon).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      leadId: 'l1',
+      name: 'Jane',
+      ownerId: 'u2',
+      actorId: 'u1',
+    })
+    expect(mockedEmit).not.toHaveBeenCalled()
     await notifyCrmDealClosed({
       workspaceId: 'ws1',
       lead,
@@ -132,13 +149,16 @@ describe('CRM notifications', () => {
         dedupeKey: 'crm-task-due:t1:2026-10-06T15:00:00.000Z:soon',
       }),
     )
+    mockedEmit.mockClear()
     await notifyCrmTaskDue({ workspaceId: 'ws1', task, overdue: true })
-    expect(lastCall()).toEqual(
-      expect.objectContaining({
-        title: 'Tarefa atrasada: Ligar',
-        dedupeKey: 'crm-task-due:t1:2026-10-06T15:00:00.000Z:overdue',
-      }),
-    )
+    expect(mockedFollowupOverdue).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      taskId: 't1',
+      title: 'Ligar',
+      assigneeId: 'u2',
+      dueDate: task.dueDate,
+    })
+    expect(mockedEmit).not.toHaveBeenCalled()
   })
 
   it('proposal viewed / accepted / expired go to the responsible, once each', async () => {
