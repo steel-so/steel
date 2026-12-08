@@ -145,7 +145,7 @@ export function CrmLeadRecord({
           href: whatsappHref(lead.phones[0]),
         },
       ]}
-      meta={`Recebido em ${formatRecordDate(lead.createdAt)}`}
+      meta={`Captado em ${formatRecordDate(lead.capturedAt)}`}
       info={
         <CrmRecordFields
           fields={[
@@ -153,7 +153,12 @@ export function CrmLeadRecord({
             { label: 'Cargo', value: lead.jobTitle },
             { label: 'E-mails', value: lead.emails.join(', ') },
             { label: 'Telefones', value: lead.phones.join(', ') },
-            { label: 'Cidade', value: lead.city },
+            { label: 'Segmento', value: lead.segment },
+            {
+              label: 'Cidade/UF',
+              value: [lead.city, lead.state].filter(Boolean).join(' / '),
+            },
+            { label: 'Site', value: lead.website },
             { label: 'LinkedIn', value: lead.linkedin },
             { label: 'Origem', value: lead.source },
             { label: 'Canal', value: lead.channel },

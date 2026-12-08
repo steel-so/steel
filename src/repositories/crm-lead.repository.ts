@@ -178,6 +178,9 @@ export const CrmLeadRepository = {
     company?: string
     jobTitle?: string
     city?: string
+    state?: string
+    segment?: string
+    website?: string
     linkedin?: string
     source?: string
     channel?: string
@@ -207,6 +210,9 @@ export const CrmLeadRepository = {
       company?: string
       jobTitle?: string
       city?: string
+      state?: string
+      segment?: string
+      website?: string
       linkedin?: string
       source?: string
       channel?: string

@@ -143,9 +143,7 @@ async function importLead(
   )
   if (!result.ok) return rejectedRow(reasonOf(result.error))
   if (!result.value.created) {
-    return rejectedRow(
-      'Já existe um lead com este e-mail ou telefone',
-    )
+    return rejectedRow('Já existe um lead com este e-mail ou telefone')
   }
   return { created: true }
 }

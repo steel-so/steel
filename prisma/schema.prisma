@@ -3002,6 +3002,10 @@ model CrmLead {
   company           String?
   jobTitle          String?      @map("job_title")
   city              String?
+  /// UF (sigla) do lead.
+  state             String?
+  segment           String?
+  website           String?
   linkedin          String?
   source            String?
   /// Canal de entrada (WhatsApp, Instagram, Site, Indicação etc.) — separado
