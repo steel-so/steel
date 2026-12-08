@@ -588,6 +588,7 @@ model Workspace {
   crmEmailCampaigns         CrmEmailCampaign[]
   crmMailingLists           CrmMailingList[]
   crmEmailOptOuts           CrmEmailOptOut[]
+  crmCommunicationBlocks    CrmCommunicationBlock[]
   crmEmailBrand             CrmEmailBrand?
   crmWorkflows              CrmWorkflow[]
   crmSocialConnections      CrmSocialConnection[]
@@ -14383,4 +14384,63 @@ model WhatsAppCrmOutbound {
 
   @@index([workspaceId, waId, importedAt])
   @@map("whatsapp_crm_outbound")
+}
+
+// ─── crm: communication blocklist ──────────────────────────────────────────
+
+enum CrmCommunicationBlockKind {
+  EMAIL
+  PHONE
+  DOMAIN
+}
+
+enum CrmCommunicationBlockScope {
+  ALL
+  EMAIL
+  WHATSAPP
+}
+
+enum CrmCommunicationBlockReason {
+  MANUAL
+  COMPLAINT
+  LEGAL_REQUEST
+  OPT_OUT
+  HARD_BOUNCE
+  COMPETITOR
+  DO_NOT_CONTACT
+  OTHER
+}
+
+enum CrmCommunicationBlockSource {
+  USER
+  IMPORT
+  AUTO
+}
+
+/// Workspace-level "do not contact" list. `value` is normalized (lower-case
+/// e-mail, E.164 digits with country code, bare domain). A block is never
+/// deleted: unblocking sets `removedAt`, so the history stays. The migration
+/// adds a partial unique index on (workspace_id, kind, value, scope) WHERE
+/// removed_at IS NULL: one active block per target.
+model CrmCommunicationBlock {
+  id            String                      @id @default(cuid())
+  workspaceId   String                      @map("workspace_id")
+  kind          CrmCommunicationBlockKind
+  value         String
+  channelScope  CrmCommunicationBlockScope  @default(ALL) @map("channel_scope")
+  reason        CrmCommunicationBlockReason @default(MANUAL)
+  note          String?                     @db.VarChar(500)
+  source        CrmCommunicationBlockSource @default(USER)
+  createdById   String?                     @map("created_by_id")
+  createdAt     DateTime                    @default(now()) @map("created_at")
+  expiresAt     DateTime?                   @map("expires_at")
+  removedAt     DateTime?                   @map("removed_at")
+  removedById   String?                     @map("removed_by_id")
+  removedReason String?                     @map("removed_reason") @db.VarChar(500)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, kind, value])
+  @@index([workspaceId, removedAt, createdAt])
+  @@map("crm_communication_blocks")
 }
