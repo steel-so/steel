@@ -38,6 +38,8 @@ describe('CrmSettingsService', () => {
         opportunityOwnerStrategy: [],
         opportunityOwnerPool: [],
         customerInactiveAfterDays: 90,
+        renewalLeadDays: 60,
+        renewalAutoCreateOpportunity: true,
         isDefault: true,
         updatedById: null,
         updatedAt: null,
@@ -146,6 +148,8 @@ describe('CrmSettingsService', () => {
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
         customerInactiveAfterDays: 90,
+        renewalLeadDays: 60,
+        renewalAutoCreateOpportunity: true,
       })
     })
 

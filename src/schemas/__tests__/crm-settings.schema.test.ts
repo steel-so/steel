@@ -11,6 +11,8 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       proposalValidityDays: 15,
       notifyProposalExpiry: true,
       customerInactiveAfterDays: 90,
+      renewalLeadDays: 60,
+      renewalAutoCreateOpportunity: true,
     })
   })
 })

@@ -24,6 +24,8 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       proposalValidityDays: 15,
       notifyProposalExpiry: true,
       customerInactiveAfterDays: 90,
+      renewalLeadDays: 60,
+      renewalAutoCreateOpportunity: true,
       isDefault: true,
     })
 
