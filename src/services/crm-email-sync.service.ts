@@ -1,4 +1,8 @@
 import { auditMutation } from '@/lib/axiom/audit'
+import {
+  hasCommercialIntent,
+  isDemoMeetingTitle,
+} from '@/src/lib/crm-commercial-intent'
 import { ok, type Result } from '@/src/lib/result'
 import {
   toCrmCalendarEventDTO,
@@ -23,6 +27,7 @@ import type {
 } from '@/types/crm-email-sync'
 import { assertModuleMember } from './authz'
 import { CrmCadenceReplyService } from './crm-cadence-reply.service'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 
 export const CrmEmailAccountService = {
   async list(
@@ -178,6 +183,31 @@ export const CrmEmailMessageService = {
     // An answer from the lead ends the sales cadences it is running.
     if (dto.direction === 'INBOUND') {
       await CrmCadenceReplyService.onEmailReply(workspaceId, dto.fromEmail)
+      if (hasCommercialIntent(`${dto.subject ?? ''} ${dto.snippet ?? ''}`)) {
+        void CrmLeadFunnelTrigger.fire(
+          {
+            workspaceId,
+            personId: dto.personId,
+            opportunityId: dto.opportunityId,
+            email: dto.fromEmail,
+          },
+          'COMMERCIAL_INTEREST',
+          'email_reply',
+          result.value.id,
+        )
+      }
+    } else {
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId,
+          personId: dto.personId,
+          opportunityId: dto.opportunityId,
+          email: dto.toEmails[0],
+        },
+        'SERVICE_STARTED',
+        'email_activity',
+        result.value.id,
+      )
     }
 
     return ok(toCrmEmailMessageDTO(result.value))
@@ -276,6 +306,20 @@ export const CrmCalendarEventService = {
       actorId,
       targetId: result.value.id,
     })
+
+    if (isDemoMeetingTitle(dto.title)) {
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId,
+          personId: dto.personId,
+          opportunityId: dto.opportunityId,
+          email: dto.attendees?.[0],
+        },
+        'DEMO_SCHEDULED',
+        'calendar_event',
+        result.value.id,
+      )
+    }
 
     return ok(toCrmCalendarEventDTO(result.value))
   },

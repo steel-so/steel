@@ -18,6 +18,9 @@ import type { DocumentDeliveryDTO } from '@/types/document'
 
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/src/repositories/membership.repository')
+vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/repositories/document.repository')
 vi.mock('@/src/repositories/document-event.repository')
 vi.mock('@/src/repositories/document-recipient.repository')
@@ -36,6 +39,7 @@ import { DocumentEventRepository } from '@/src/repositories/document-event.repos
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { DocumentVersionRepository } from '@/src/repositories/document-version.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { deliverDocument } from '../document-delivery'
 import { DocumentSendService } from '../document-send.service'
 
@@ -45,6 +49,7 @@ const eventRepo = vi.mocked(DocumentEventRepository)
 const recipientRepo = vi.mocked(DocumentRecipientRepository)
 const versionRepo = vi.mocked(DocumentVersionRepository)
 const deliver = vi.mocked(deliverDocument)
+const funnel = vi.mocked(CrmLeadFunnelTrigger.fire)
 const validate = vi.mocked(validateDocumentContent)
 const audit = vi.mocked(auditMutation)
 
@@ -205,6 +210,36 @@ describe('DocumentSendService.send()', () => {
         data: { versionNumber: 2 },
       }),
     ])
+  })
+
+  it('fires PROPOSAL_SENT for the document after a successful send', async () => {
+    documentRepo.findById
+      .mockResolvedValueOnce(ok(createFakeDocumentFull({ id: 'd1' })))
+      .mockResolvedValueOnce(ok(sentDocument()))
+    versionRepo.freeze.mockResolvedValue(
+      ok({ version: createFakeDocumentVersion({ number: 2 }), recipients: [] }),
+    )
+    expectOk(
+      await DocumentSendService.send('u1', 'ws1', 'd1', { recipients: [] }),
+    )
+    expect(funnel).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', documentId: 'd1' },
+      'PROPOSAL_SENT',
+      'proposal_status',
+      'd1',
+    )
+  })
+
+  it('does not fire PROPOSAL_SENT when the freeze fails', async () => {
+    documentRepo.findById.mockResolvedValueOnce(
+      ok(createFakeDocumentFull({ id: 'd1' })),
+    )
+    versionRepo.freeze.mockResolvedValue(err(databaseError()))
+    expectErr(
+      await DocumentSendService.send('u1', 'ws1', 'd1', { recipients: [] }),
+      'DATABASE_ERROR',
+    )
+    expect(funnel).not.toHaveBeenCalled()
   })
 
   it('refuses outsiders, VIEWERs and missing documents', async () => {

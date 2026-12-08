@@ -38,6 +38,7 @@ import type {
   DocumentSendResultDTO,
 } from '@/types/document'
 import { assertModuleMember } from './authz'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   type DocumentDeliveryOutcome,
   deliverDocument,
@@ -231,6 +232,12 @@ export const DocumentSendService = {
       record: sent,
       recipients: outcomes.length,
     })
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId, documentId },
+      'PROPOSAL_SENT',
+      'proposal_status',
+      documentId,
+    )
     return ok({
       ...sent,
       deliveries: outcomes.map((outcome) => outcome.delivery),

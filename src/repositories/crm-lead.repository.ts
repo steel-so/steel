@@ -466,6 +466,26 @@ export const CrmLeadRepository = {
     }
   },
 
+  async completeMeeting(
+    meetingId: string,
+    leadId: string,
+    completedAt: Date,
+  ): Promise<Result<CrmLeadMeeting>> {
+    try {
+      const existing = await prisma.crmLeadMeeting.findFirst({
+        where: { id: meetingId, leadId },
+      })
+      if (!existing) return err(notFound('CrmLeadMeeting'))
+      const meeting = await prisma.crmLeadMeeting.update({
+        where: { id: meetingId },
+        data: { completedAt: existing.completedAt ?? completedAt },
+      })
+      return ok(meeting)
+    } catch (error) {
+      return err(dbError('Failed to complete CRM lead meeting', error))
+    }
+  },
+
   async listMeetings(leadId: string): Promise<Result<CrmLeadMeeting[]>> {
     try {
       const meetings = await prisma.crmLeadMeeting.findMany({

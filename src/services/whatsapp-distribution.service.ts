@@ -19,6 +19,7 @@ import { WhatsAppDistributionRepository } from '@/src/repositories/whatsapp-dist
 import { WhatsAppSettingsRepository } from '@/src/repositories/whatsapp-settings.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import type { WhatsAppSettingsDTO } from '@/types/whatsapp-settings'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { loadWhatsAppTeamSnapshot } from './whatsapp-conversation-scope.service'
 import {
   notifyWhatsAppUsers,
@@ -384,6 +385,15 @@ async function afterAssigned(input: {
       actor: 'system',
     },
   })
+  void CrmLeadFunnelTrigger.fire(
+    {
+      workspaceId,
+      phone: conversation.contact.waId,
+    },
+    'SERVICE_STARTED',
+    'conversation_assigned',
+    conversation.id,
+  )
 
   const fresh = await WhatsAppConversationRepository.findById(
     conversation.id,

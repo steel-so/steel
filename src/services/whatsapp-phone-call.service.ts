@@ -20,6 +20,7 @@ import { WhatsAppSettingsRepository } from '@/src/repositories/whatsapp-settings
 import type { PabxCallWebhookDTO } from '@/src/schemas/whatsapp-phone-call.schema'
 import type { WhatsAppPhoneCallDTO } from '@/types/whatsapp-phone-call'
 import { assertModuleMember } from './authz'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { loadConversationForViewer } from './whatsapp-conversation-scope.service'
 
 const FINAL_STATUSES: ReadonlySet<WhatsAppPhoneCallStatus> = new Set([
@@ -193,6 +194,16 @@ export const WhatsAppPhoneCallService = {
       job: queued.value.job,
     })
     await publishCall(updated.value)
+    void CrmLeadFunnelTrigger.fire(
+      {
+        workspaceId,
+        personId: contact.crmPersonId,
+        phone: contact.waId,
+      },
+      'SERVICE_STARTED',
+      'phone_call',
+      updated.value.id,
+    )
     return ok(toWhatsAppPhoneCallDTO(updated.value))
   },
 

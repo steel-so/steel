@@ -346,6 +346,7 @@ export function createFakeCrmLeadMeeting(
     interestDetails: 'Quer automatizar o funil de vendas',
     identifiedNeed: 'Falta de visibilidade do pipeline',
     createdById: createId(),
+    completedAt: null,
     createdAt: now,
     ...overrides,
   }

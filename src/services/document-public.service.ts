@@ -49,6 +49,7 @@ import type {
   DocumentIdentifyResultDTO,
   DocumentPublicDTO,
 } from '@/types/document'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   type DocumentTokenAccess,
   resolveDocumentToken,
@@ -118,6 +119,14 @@ async function markOpened(
   const now = new Date()
   const viewed = await DocumentRepository.markViewed(access.documentId, now)
   if (!viewed.ok) return viewed
+  if (viewed.value.firstView) {
+    void CrmLeadFunnelTrigger.fire(
+      { workspaceId: access.workspaceId, documentId: access.documentId },
+      'PROPOSAL_AWAITING_APPROVAL',
+      'proposal_status',
+      access.documentId,
+    )
+  }
   if (access.recipientId) {
     const marked = await DocumentRecipientRepository.markViewed(
       access.recipientId,
@@ -306,6 +315,12 @@ function afterAnswer(
     readerName: input.readerName,
   })
   void emailOwner(context, input)
+  void CrmLeadFunnelTrigger.fire(
+    { workspaceId: context.workspaceId, documentId: context.id },
+    input.action === 'ACCEPT' ? 'SALE_CONFIRMED' : 'SALE_LOST',
+    'proposal_status',
+    context.id,
+  )
   void dispatchSteelAgentEvent(
     context.workspaceId,
     input.action === 'ACCEPT'

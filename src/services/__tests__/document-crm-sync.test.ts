@@ -8,6 +8,9 @@ vi.mock('@/lib/axiom/logger', () => ({
 vi.mock('@/src/repositories/crm-opportunity.repository')
 vi.mock('@/src/repositories/crm-pipeline.repository')
 vi.mock('@/src/repositories/crm-note.repository')
+vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/services/crm-opportunity-webhooks', () => ({
   emitCrmOpportunityStageWebhooks: vi.fn(async () => undefined),
 }))
@@ -16,6 +19,7 @@ import { logger } from '@/lib/axiom/logger'
 import { CrmNoteRepository } from '@/src/repositories/crm-note.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { CrmPipelineStageRepository } from '@/src/repositories/crm-pipeline.repository'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { emitCrmOpportunityStageWebhooks } from '../crm-opportunity-webhooks'
 import { advanceOpportunityOnAccept } from '../document-crm-sync'
 
@@ -62,6 +66,12 @@ describe('advanceOpportunityOnAccept()', () => {
       expect.objectContaining({ stageId: 'won', wonAt: expect.any(Date) }),
     )
     expect(webhooks).toHaveBeenCalled()
+    expect(CrmLeadFunnelTrigger.fire).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: 'ws1', opportunityId: 'opp1' }),
+      'SALE_CONFIRMED',
+      'opportunity_stage',
+      'opp1',
+    )
     expect(noteRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         opportunityId: 'opp1',
@@ -78,6 +88,7 @@ describe('advanceOpportunityOnAccept()', () => {
       await advanceOpportunityOnAccept({ ...INPUT, totalValue: null }),
     ).toEqual({ won: true })
     expect(opportunityRepo.update).not.toHaveBeenCalled()
+    expect(CrmLeadFunnelTrigger.fire).not.toHaveBeenCalled()
     expect(noteRepo.create.mock.calls[0][0].body).not.toContain('Total')
   })
 

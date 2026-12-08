@@ -43,6 +43,7 @@ import type {
   WhatsAppMessageTypeDTO,
 } from '@/types/whatsapp-message'
 import { assertModuleMember } from './authz'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
 import {
   loadVisibleConversation,
@@ -144,6 +145,8 @@ async function finalizeOutboundMessage(input: {
     status: 'IN_PROGRESS',
   })
 
+  const answeredFrom = new Date()
+
   // First human answer closes the SLA first-response clock (ADR 0048).
   await WhatsAppSlaService.onOutbound({
     workspaceId: input.workspaceId,
@@ -168,6 +171,19 @@ async function finalizeOutboundMessage(input: {
       type: 'conversation.updated',
       conversation: toWhatsAppConversationDTO(freshConversation.value),
     })
+    const firstResponseAt = freshConversation.value.firstResponseAt
+    if (firstResponseAt && firstResponseAt >= answeredFrom) {
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId: input.workspaceId,
+          personId: freshConversation.value.contact.crmPersonId,
+          phone: freshConversation.value.contact.waId,
+        },
+        'SERVICE_STARTED',
+        'agent_reply',
+        input.conversationId,
+      )
+    }
   }
 
   auditMutation({

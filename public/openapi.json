@@ -55293,6 +55293,97 @@
         ]
       }
     },
+    "/workspaces/{id}/crm/leads/{leadId}/meetings/{meetingId}": {
+      "patch": {
+        "tags": ["CRM · Leads"],
+        "summary": "Concluir reunião",
+        "operationId": "patchWorkspacesByIdCrmLeadsByLeadIdMeetingsByMeetingId",
+        "description": "Marca a reunião como realizada (`completedAt`) e dispara o evento de funil `DEMO_DONE`. Idempotente: concluir de novo mantém a data original.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "leadId",
+            "in": "path",
+            "required": true,
+            "description": "ID do lead.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "meetingId",
+            "in": "path",
+            "required": true,
+            "description": "ID da reunião.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reunião concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmLeadMeeting"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_2"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/workspaces/{id}/crm/leads/{leadId}/proposal": {
       "get": {
         "tags": ["CRM · Leads"],
@@ -234985,6 +235076,18 @@
           "createdById": {
             "type": "string"
           },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quando a reunião aconteceu (null = ainda não realizada)."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -235001,6 +235104,7 @@
           "interestDetails",
           "identifiedNeed",
           "createdById",
+          "completedAt",
           "createdAt"
         ]
       },

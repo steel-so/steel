@@ -9,6 +9,7 @@ import type {
   CrmLeadLinksDTO,
 } from '@/types/crm-lead-links'
 import { assertModuleMember } from './authz'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 
 async function authorize(
   actorId: string,
@@ -90,6 +91,14 @@ export const CrmLeadLinksService = {
       outcome: 'success',
       meta: { workspaceId, ...dto },
     })
+    if (dto.addOpportunityId) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId },
+        'COMMERCIAL_INTEREST',
+        'opportunity_linked',
+        dto.addOpportunityId,
+      )
+    }
     return read(workspaceId, leadId)
   },
 

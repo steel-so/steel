@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   CloseCrmLeadLostSchema,
   CloseCrmLeadWonSchema,
+  CompleteCrmLeadMeetingSchema,
   CreateCrmLeadProposalSchema,
   CreateCrmLeadRoutingRuleSchema,
   CreateCrmLeadSchema,
@@ -362,6 +363,23 @@ export const crmLeadsRoutes: RouteConfig[] = [
         'Lead fora da etapa `OPPORTUNITY`',
       ),
     ],
+  },
+  {
+    method: 'patch',
+    path: '/workspaces/{id}/crm/leads/{leadId}/meetings/{meetingId}',
+    tags: [TAG],
+    summary: 'Concluir reunião',
+    description: describe(
+      'Marca a reunião como realizada (`completedAt`) e dispara o evento de funil `DEMO_DONE`. Idempotente: concluir de novo mantém a data original.',
+      crmAccess('leads', 'EDIT'),
+    ),
+    consent: true,
+    params: { ...LEAD_ID, meetingId: 'ID da reunião.' },
+    body: CompleteCrmLeadMeetingSchema,
+    responses: {
+      200: { description: 'Reunião concluída.', schema: CrmLeadMeetingDTO },
+    },
+    errors: [...CRM_ERRORS, LEAD_NOT_FOUND],
   },
   {
     method: 'get',

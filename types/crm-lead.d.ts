@@ -117,6 +117,7 @@ export interface CrmLeadMeetingDTO {
   interestDetails: string
   identifiedNeed: string
   createdById: string
+  completedAt: string | null
   createdAt: string
 }
 

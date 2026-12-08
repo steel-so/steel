@@ -1,5 +1,6 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { validationError } from '@/src/errors'
+import { isDemoMeetingTitle } from '@/src/lib/crm-commercial-intent'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmTaskDTO } from '@/src/mappers/crm-task.mapper'
@@ -12,6 +13,7 @@ import type {
 import type { CrmTaskDTO } from '@/types/crm-task'
 import { assertModuleMember } from './authz'
 import { recordCrmActivity } from './crm-activity-recorder'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { notifyCrmTaskAssigned } from './crm-notifications'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 
@@ -134,6 +136,20 @@ export const CrmTaskService = {
       actorId,
     })
 
+    if (isDemoMeetingTitle(result.value.title)) {
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId,
+          opportunityId: result.value.opportunityId,
+          personId: result.value.personId,
+          companyId: result.value.companyId,
+        },
+        result.value.status === 'DONE' ? 'DEMO_DONE' : 'DEMO_SCHEDULED',
+        'task',
+        result.value.id,
+      )
+    }
+
     void indexSearchDocument('crm-task', workspaceId, createdDto.id)
     return ok(createdDto)
   },
@@ -218,6 +234,24 @@ export const CrmTaskService = {
         assigneeId: result.value.assigneeId,
         actorId,
       })
+    }
+
+    if (
+      result.value.status === 'DONE' &&
+      existing.value.status !== 'DONE' &&
+      isDemoMeetingTitle(result.value.title)
+    ) {
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId,
+          opportunityId: result.value.opportunityId,
+          personId: result.value.personId,
+          companyId: result.value.companyId,
+        },
+        'DEMO_DONE',
+        'task',
+        taskId,
+      )
     }
 
     void indexSearchDocument('crm-task', workspaceId, taskId)

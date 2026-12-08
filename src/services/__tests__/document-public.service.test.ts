@@ -32,6 +32,9 @@ vi.mock('@/src/services/steel-agent-dispatcher', () => ({
 vi.mock('@/src/lib/mail/documents/send-document-emails', () => ({
   sendDocumentAnsweredEmail: vi.fn(),
 }))
+vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/repositories/document.repository')
 vi.mock('@/src/repositories/document-recipient.repository')
 vi.mock('@/src/repositories/document-response.repository')
@@ -42,6 +45,7 @@ import { sendDocumentAnsweredEmail } from '@/src/lib/mail/documents/send-documen
 import { DocumentRepository } from '@/src/repositories/document.repository'
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { DocumentResponseRepository } from '@/src/repositories/document-response.repository'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { resolveDocumentToken } from '../document-access'
 import { advanceOpportunityOnAccept } from '../document-crm-sync'
 import { notifyDocumentAnswered } from '../document-notifications'
@@ -50,6 +54,7 @@ import { DocumentVariablesService } from '../document-variables.service'
 import { dispatchSteelAgentEvent } from '../steel-agent-dispatcher'
 
 const resolve = vi.mocked(resolveDocumentToken)
+const funnel = vi.mocked(CrmLeadFunnelTrigger.fire)
 const variables = vi.mocked(DocumentVariablesService)
 const documentRepo = vi.mocked(DocumentRepository)
 const recipientRepo = vi.mocked(DocumentRecipientRepository)
@@ -123,6 +128,18 @@ describe('DocumentPublicService.getByToken()', () => {
     )
     expect(dto.canAccept).toBe(false)
     expect(variables.forDocument).toHaveBeenCalledWith('d1', 'r1')
+    expect(funnel).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', documentId: 'd1' },
+      'PROPOSAL_AWAITING_APPROVAL',
+      'proposal_status',
+      'd1',
+    )
+  })
+
+  it('fires PROPOSAL_AWAITING_APPROVAL only on the first read', async () => {
+    documentRepo.markViewed.mockResolvedValue(ok({ firstView: false }))
+    expectOk(await DocumentPublicService.recordOpen('tok', CHROME))
+    expect(funnel).not.toHaveBeenCalled()
   })
 
   it('skips link previews', async () => {
@@ -335,6 +352,12 @@ describe('DocumentPublicService.accept()', () => {
         authorId: 'owner',
       }),
     )
+    expect(funnel).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', documentId: 'd1' },
+      'SALE_CONFIRMED',
+      'proposal_status',
+      'd1',
+    )
     await vi.waitFor(() =>
       expect(ownerEmail).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -530,6 +553,12 @@ describe('DocumentPublicService.decline()', () => {
       expect.any(Object),
     )
     expect(advance).not.toHaveBeenCalled()
+    expect(funnel).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', documentId: 'd1' },
+      'SALE_LOST',
+      'proposal_status',
+      'd1',
+    )
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'reject' }),
     )

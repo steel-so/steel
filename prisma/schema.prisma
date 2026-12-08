@@ -3277,6 +3277,8 @@ model CrmLeadMeeting {
   interestDetails   String               @map("interest_details")
   identifiedNeed    String               @map("identified_need")
   createdById       String               @map("created_by_id")
+  /// Set when the meeting (demo) happened; fires the DEMO_DONE funnel event.
+  completedAt       DateTime?            @map("completed_at")
   createdAt         DateTime             @default(now()) @map("created_at")
 
   lead          CrmLead    @relation(fields: [leadId], references: [id], onDelete: Cascade)

@@ -24,6 +24,9 @@ vi.mock('@/src/services/whatsapp-usage.service', () => ({
     record: vi.fn(async () => undefined),
   },
 }))
+vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/whatsapp-connection.repository')
 vi.mock('@/src/repositories/whatsapp-contact.repository')
@@ -55,6 +58,7 @@ import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
+import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { WhatsAppConversationService } from '../whatsapp-conversation.service'
 import { emitWhatsAppConversationWaiting } from '../whatsapp-conversation-waiting'
 import { notifyWhatsAppUsers } from '../whatsapp-notify'
@@ -893,6 +897,33 @@ describe('WhatsAppConversationService.assign() · notice', () => {
       await WhatsAppConversationService.assign('u1', 'ws1', 'conv1', null),
     )
     expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('fires SERVICE_STARTED for the lead of the contact when assigned', async () => {
+    const conversation = arrange(null)
+    vi.mocked(CrmLeadFunnelTrigger.fire).mockClear()
+    expectOk(
+      await WhatsAppConversationService.assign('u1', 'ws1', 'conv1', 'u2'),
+    )
+    expect(CrmLeadFunnelTrigger.fire).toHaveBeenCalledWith(
+      {
+        workspaceId: 'ws1',
+        personId: conversation.contact.crmPersonId,
+        phone: conversation.contact.waId,
+      },
+      'SERVICE_STARTED',
+      'conversation_assigned',
+      'conv1',
+    )
+  })
+
+  it('does not fire SERVICE_STARTED when unassigning', async () => {
+    arrange('u2')
+    vi.mocked(CrmLeadFunnelTrigger.fire).mockClear()
+    expectOk(
+      await WhatsAppConversationService.assign('u1', 'ws1', 'conv1', null),
+    )
+    expect(CrmLeadFunnelTrigger.fire).not.toHaveBeenCalled()
   })
 
   it('passes the actor along so a self-assign is filtered out', async () => {

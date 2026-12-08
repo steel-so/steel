@@ -45,6 +45,7 @@ import {
   withCustomFields,
   withCustomFieldsList,
 } from './crm-custom-field-sync'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   notifyCrmOpportunityAssigned,
   notifyCrmOpportunityReopened,
@@ -642,6 +643,21 @@ export const CrmOpportunityService = {
       after: result.value,
       actorId,
     })
+    if (stageChanged && stageRefs.value?.won) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId: result.value.leadId, opportunityId },
+        'SALE_CONFIRMED',
+        'opportunity_stage',
+        opportunityId,
+      )
+    } else if (stageChanged && stageRefs.value?.lost) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId: result.value.leadId, opportunityId },
+        'SALE_LOST',
+        'opportunity_stage',
+        opportunityId,
+      )
+    }
 
     if (dto.customFields) {
       const applied = await applyCustomFieldValues(
