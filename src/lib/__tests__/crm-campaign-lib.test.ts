@@ -292,7 +292,12 @@ describe('audience snapshot', () => {
       { whatsappEnabled: false },
     )
     expect(rows[0].whatsappState).toEqual({ status: 'NONE', skipReason: null })
-    expect(counts.whatsapp).toEqual({ reachable: 0, optedOut: 0, missing: 0 })
+    expect(counts.whatsapp).toEqual({
+      reachable: 0,
+      optedOut: 0,
+      missing: 0,
+      blocked: 0,
+    })
   })
 
   it('should fall back to a generic name', () => {

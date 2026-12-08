@@ -351,7 +351,7 @@ describe('buildSalesPerformance series', () => {
     })
     expect(series('conversionByStage')?.points[0]).toEqual({
       label: 'Lead recebido',
-      value: 1,
+      value: 0.6667,
     })
   })
 

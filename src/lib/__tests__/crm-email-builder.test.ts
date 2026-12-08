@@ -79,6 +79,8 @@ describe('crm-email-builder variables', () => {
       cargo: 'Gerente de compras',
       telefone: '(11) 98765-4321',
       cidade: 'São Paulo',
+      produto_contratado: 'Plano Pro',
+      vencimento_contrato: '31/12/2026',
       campaign_link: 'https://c',
       unsubscribe_url: 'https://u',
     })
