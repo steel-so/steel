@@ -81,7 +81,7 @@ async function workspaceWithLeads() {
   })
   await patchJson(
     `/api/workspaces/${workspace.id}/crm/leads/${jane.id}`,
-    { ownerId: user.id },
+    { ownerId: user.id, temperature: 'HOT' },
     user.cookie,
   )
   return { user, workspace, jane, carlos }
