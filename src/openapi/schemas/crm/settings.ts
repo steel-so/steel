@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { CrmLeadOpenStageEnum } from '@/src/schemas/crm-settings.schema'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
+import {
+  CrmFunnelAutomationEventEnum,
+  CrmLeadOpenStageEnum,
+} from '@/src/schemas/crm-settings.schema'
 import { dto } from '../../common'
 
 /** DTOs de configurações e membros do CRM (`types/crm-settings.d.ts`, `types/crm-member.d.ts`). */
@@ -17,6 +21,25 @@ export const CrmSettingsDTO = dto(
     }),
     notifyProposalExpiry: z.boolean().meta({
       description: 'Avisar o responsável por e-mail quando a proposta expira.',
+    }),
+    funnelAutomationEnabled: z.boolean().meta({
+      description:
+        'Funil automático ligado: eventos (clique, agendamento, proposta…) movem o lead de etapa.',
+    }),
+    funnelAutomationMaxStage: z.enum(CRM_LEAD_STAGES).meta({
+      description:
+        'Etapa mais adiante que a automação alcança sozinha. `WON` e `LOST` só são alcançadas se o gestor subir o limite até elas.',
+    }),
+    funnelAutomationDisabledEvents: z.array(CrmFunnelAutomationEventEnum).meta({
+      description: 'Eventos de automação desligados pelo gestor.',
+    }),
+    funnelAutomationMaxPerLeadPerDay: z.number().int().meta({
+      description: 'Teto de movimentos automáticos por lead em 24 horas.',
+      example: 5,
+    }),
+    funnelNotifyOwner: z.boolean().meta({
+      description:
+        'Avisar o responsável (e os gestores) quando a automação move um lead.',
     }),
     isDefault: z.boolean().meta({
       description:

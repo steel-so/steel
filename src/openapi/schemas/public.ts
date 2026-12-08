@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 import {
   CrmFormFieldSchema,
   CrmFormPhaseSchema,
@@ -112,14 +113,7 @@ export const CrmLeadDTO = dto(
     linkedin: z.string().nullable(),
     source: z.string().nullable().meta({ example: 'site' }),
     channel: z.string().nullable().meta({ example: 'API' }),
-    stage: z.enum([
-      'RECEIVED',
-      'IN_CONTACT',
-      'QUALIFIED',
-      'OPPORTUNITY',
-      'PROPOSAL',
-      'CLOSED',
-    ]),
+    stage: z.enum(CRM_LEAD_STAGES),
     score: z
       .number()
       .int()

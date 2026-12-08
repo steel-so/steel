@@ -7,6 +7,7 @@ import {
   CreateCrmLeadSchema,
   CreateCrmLeadScoringRuleSchema,
   ListCrmLeadsSchema,
+  MoveCrmLeadStageSchema,
   OpenCrmLeadWhatsappSchema,
   RegisterCrmLeadContactAttemptSchema,
   RegisterCrmLeadMeetingSchema,
@@ -38,6 +39,7 @@ import {
   CrmLeadReopeningDTO,
   CrmLeadRoutingRuleDTO,
   CrmLeadScoringRuleDTO,
+  CrmLeadStageEventDTO,
   CrmLeadWithContactAttemptDTO,
   CrmLeadWithMeetingDTO,
   CrmLeadWithPresentationDTO,
@@ -48,7 +50,7 @@ import { CrmLeadDTO } from '../../schemas/public'
 import { CRM_ERRORS, crmAccess, describe, notFoundError } from './shared'
 
 /**
- * CRM · Leads — painel de leads (funil fixo de 6 etapas), ações de cada
+ * CRM · Leads — painel de leads (funil de vendas de 10 etapas), ações de cada
  * etapa e regras de score/roteamento.
  */
 
@@ -61,7 +63,7 @@ const LEAD_NOT_FOUND = notFoundError('CrmLead', 'Lead inexistente no workspace')
 
 const ALREADY_CLOSED: ErrorSpec = {
   code: 'CRM_LEAD_ALREADY_CLOSED',
-  when: 'Lead já está na etapa `CLOSED`',
+  when: 'Lead já está em `WON` ou `LOST`',
 }
 
 function transition(message: string, when: string): ErrorSpec {
@@ -73,7 +75,7 @@ function requirements(message: string, when: string): ErrorSpec {
 }
 
 const FUNNEL = [
-  'Funil fixo: `RECEIVED` → `IN_CONTACT` → `QUALIFIED` → `OPPORTUNITY` → `PROPOSAL` → `CLOSED`. A etapa nunca é definida diretamente: cada uma avança pela ação da etapa (tentativa de contato, qualificação, proposta, fechamento).',
+  'Funil: `RECEIVED` → `QUALIFIED` → `IN_SERVICE` → `DEMO_SCHEDULED` → `DEMO_DONE` → `PROPOSAL_SENT` → `NEGOTIATION` → `AWAITING_APPROVAL` → `WON` ou `LOST`. As ações da etapa (tentativa de contato, qualificação, reunião, proposta, fechamento) avançam o lead e nunca o fazem recuar; `PATCH .../stage` move para qualquer etapa. Toda mudança, manual ou automática, vira um registro em `stage-events`.',
 ].join('')
 
 const RULE_SEMANTICS =
@@ -233,7 +235,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Registrar tentativa de contato',
     description: describe(
-      'Avança o funil: em `RECEIVED` qualquer registro leva a `IN_CONTACT`; em `IN_CONTACT`, um registro com `outcome: REACHED` leva a `QUALIFIED`. Nas demais etapas abertas só registra. Devolve o lead (já com a etapa nova) e a tentativa.',
+      'Avança o funil: em `RECEIVED` ou `QUALIFIED` qualquer registro leva a `IN_SERVICE`. Nas demais etapas abertas só registra. Devolve o lead (já com a etapa nova) e a tentativa.',
       crmAccess('leads', 'EDIT'),
     ),
     consent: true,
@@ -494,8 +496,8 @@ export const crmLeadsRoutes: RouteConfig[] = [
       LEAD_NOT_FOUND,
       ALREADY_CLOSED,
       transition(
-        'Só é possível fechar como ganho a partir da etapa "Proposta"',
-        'Lead fora da etapa `PROPOSAL`',
+        'Só é possível fechar como ganho a partir da etapa "Proposta enviada"',
+        'Lead antes de `PROPOSAL_SENT`',
       ),
       requirements(
         'Registre a apresentação da proposta antes de fechar como ganho',
@@ -509,7 +511,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Fechar lead como perdido',
     description: describe(
-      'Aceito em qualquer etapa aberta (em `PROPOSAL`, só depois de registrar a apresentação). Move para `CLOSED` com `closeResult: LOST`, motivo e, opcionalmente, a data para tentar de novo (`retryAt`).',
+      'Aceito em qualquer etapa aberta (em `PROPOSAL_SENT`, só depois de registrar a apresentação). Move para `LOST` com `closeResult: LOST`, motivo e, opcionalmente, a data para tentar de novo (`retryAt`).',
       crmAccess('leads', 'EDIT'),
     ),
     consent: true,
@@ -524,7 +526,7 @@ export const crmLeadsRoutes: RouteConfig[] = [
       ALREADY_CLOSED,
       requirements(
         'Registre a apresentação da proposta antes de registrar o resultado',
-        'Em `PROPOSAL` sem apresentação registrada',
+        'Em `PROPOSAL_SENT` sem apresentação registrada',
       ),
     ],
   },
@@ -570,6 +572,71 @@ export const crmLeadsRoutes: RouteConfig[] = [
       },
     },
     errors: [...CRM_ERRORS, LEAD_NOT_FOUND],
+  },
+  {
+    method: 'patch',
+    path: '/workspaces/{id}/crm/leads/{leadId}/stage',
+    tags: [TAG],
+    summary: 'Mover lead de etapa',
+    description: describe(
+      'Movimento manual para qualquer etapa, sem os gates das ações da etapa. Em `WON` converte o lead em pessoa (como `close-won`); em `LOST` grava `reason` como motivo da perda; numa etapa aberta limpa os campos de fechamento. Grava um registro `MANUAL` em `stage-events`, de onde o movimento pode ser desfeito.',
+      crmAccess('leads', 'EDIT'),
+    ),
+    consent: true,
+    params: LEAD_ID,
+    body: MoveCrmLeadStageSchema,
+    responses: { 200: { description: 'Lead movido.', schema: CrmLeadDTO } },
+    errors: [
+      ...CRM_ERRORS,
+      LEAD_NOT_FOUND,
+      transition(
+        'O lead já está nesta etapa',
+        'Etapa de destino igual à atual',
+      ),
+    ],
+  },
+  {
+    method: 'get',
+    path: '/workspaces/{id}/crm/leads/{leadId}/stage-events',
+    tags: [TAG],
+    summary: 'Histórico de etapas do lead',
+    description: describe(
+      'Todas as mudanças de etapa, manuais e automáticas, mais recentes primeiro. `revertedAt` marca as que foram desfeitas.',
+      crmAccess('leads', 'VIEW'),
+    ),
+    params: LEAD_ID,
+    responses: {
+      200: {
+        description: 'Mudanças de etapa.',
+        schema: z.array(CrmLeadStageEventDTO),
+      },
+    },
+    errors: [...CRM_ERRORS, LEAD_NOT_FOUND],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/leads/{leadId}/stage-events/{eventId}/revert',
+    tags: [TAG],
+    summary: 'Desfazer mudança de etapa',
+    description: describe(
+      'Devolve o lead ao estado que a mudança guardou e arquiva a oportunidade ou pessoa que ela criou. Mudanças automáticas podem ser desfeitas por qualquer editor do CRM; as manuais, por quem as fez ou por um gestor (OWNER/ADMIN). Só a mudança mais recente ainda ativa pode ser desfeita, e uma mudança desfeita não é reaplicada pela automação.',
+      crmAccess('leads', 'EDIT'),
+    ),
+    consent: true,
+    params: { ...LEAD_ID, eventId: 'ID da mudança de etapa.' },
+    responses: { 200: { description: 'Lead restaurado.', schema: CrmLeadDTO } },
+    errors: [
+      ...CRM_ERRORS,
+      LEAD_NOT_FOUND,
+      {
+        code: 'CRM_LEAD_STAGE_EVENT_NOT_FOUND',
+        when: 'Mudança inexistente neste lead',
+      },
+      {
+        code: 'CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE',
+        when: 'Já desfeita, sucedida por outra mudança ou feita por outra pessoa',
+      },
+    ],
   },
   {
     method: 'get',

@@ -521,6 +521,7 @@ export const NotificationListDTO = dto(
           'CRM_LEAD_ASSIGNED',
           'CRM_OPPORTUNITY_ASSIGNED',
           'CRM_DEAL_CLOSED',
+          'CRM_LEAD_STAGE_AUTOMATED',
           'CRM_TASK_ASSIGNED',
           'CRM_TASK_DUE',
           'QA_LOW_SCORE',
