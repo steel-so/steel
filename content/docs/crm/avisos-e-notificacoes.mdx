@@ -1,0 +1,80 @@
+---
+title: Avisos e notificações do CRM
+description: Os avisos do CRM na sua caixa de entrada e por e-mail, como escolher os seus e os limites que o administrador pode definir para o workspace.
+section: crm
+order: 20
+---
+
+O CRM avisa você quando algo pede atenção, sem que seja preciso abrir cada
+tela. Os avisos chegam na **caixa de entrada** (o ícone no topo da tela) e,
+nos tipos em que você ligar, também **por e-mail**. Cada aviso traz um link que
+abre direto o registro.
+
+## Os tipos de aviso
+
+| Aviso | Quando chega | Para quem |
+| --- | --- | --- |
+| Novo lead atribuído | Um lead passa a ser seu | Novo responsável |
+| Lead qualificado | O lead chega à etapa Qualificado | Responsável e gestores |
+| Oportunidade criada | Uma oportunidade é aberta em seu nome | Responsável |
+| Interesse comercial identificado pela IA | A IA vê sinal de compra numa mensagem, com o trecho dela | Responsável |
+| Etapa alterada automaticamente | O lead muda de etapa sem ação humana, com o link **Reverter** | Responsável (gestores, se o administrador ligar) |
+| Lead respondeu | O lead responde por WhatsApp ou e-mail | Responsável |
+| Proposta pendente | Proposta enviada ou vista sem resposta há alguns dias | Responsável |
+| Follow-up atrasado | Uma tarefa de follow-up passou do prazo | Quem recebeu a tarefa |
+| Venda realizada | Um negócio é fechado como ganho | Responsável e gestores |
+| Prazo de meta próximo do fim | Uma meta de vendas está perto de encerrar | Responsável pela meta |
+| Meta atingida | Uma meta de vendas foi batida | Responsável pela meta |
+
+Você nunca recebe aviso de uma ação que você mesmo fez. E o mesmo evento não
+avisa duas vezes: o Steel guarda o que já avisou e ignora a repetição.
+
+### Proposta pendente
+
+Todo dia, às 9h (horário de Brasília), o Steel procura propostas **enviadas ou
+vistas pelo cliente que continuam sem resposta** há mais de _N_ dias (3 dias,
+até o administrador mudar) e avisa o responsável. Se a proposta continuar em
+aberto, o lembrete se repete depois de uma semana.
+
+## Escolher os seus avisos
+
+Em **Configurações › Notificações**, o cartão **Avisos do CRM** lista cada tipo
+com duas chaves:
+
+- **No app**: o aviso aparece na caixa de entrada;
+- **E-mail**: uma cópia vai para o seu e-mail.
+
+A escolha vale só para você. Um tipo marcado como **Obrigatório** não pode ser
+silenciado no app, e um **Desativado pelo gestor** não é enviado a ninguém.
+
+Na caixa de entrada, use o filtro por módulo **CRM** e o filtro por tipo para
+ver só, por exemplo, os leads atribuídos ou as vendas realizadas.
+
+## Limites do workspace (proprietários e administradores)
+
+Quem é proprietário ou administrador vê, na mesma página, o cartão **Limites
+dos avisos do CRM**:
+
+| Limite | O que faz |
+| --- | --- |
+| Avisos do CRM ligados | Desliga todos os avisos do catálogo para o workspace inteiro |
+| Ativo | Desliga um tipo para todos |
+| Obrigatório | Impede que os usuários silenciem o tipo no app |
+| Limite diário por usuário | Padrão de 50. Passou disso, os avisos do dia viram **um único resumo** ("N avisos do CRM agrupados hoje") |
+| Horário de silêncio | Início e fim no horário de Brasília (ex.: 22h às 7h). Os avisos desse período chegam quando ele termina |
+| Avisar gestores quando a etapa muda sozinha | Inclui os gestores no aviso de etapa automática |
+| Proposta pendente após (dias) | Quantos dias sem resposta tornam a proposta pendente |
+
+Respostas de lead e o interesse comercial da IA são **urgentes**: ignoram o
+horário de silêncio, porque esperar até de manhã custa a conversa.
+
+Um tipo não pode ser, ao mesmo tempo, desativado e obrigatório.
+
+## Para quem integra e desenvolve
+
+- `GET`/`PUT /api/workspaces/{id}/crm/notification-preferences` leem e gravam as
+  escolhas do usuário. Silenciar no app um tipo obrigatório devolve `422`.
+- `GET`/`PATCH /api/workspaces/{id}/crm/notification-settings` leem (qualquer
+  membro do CRM) e gravam (proprietário e administrador) os limites.
+- A lista `GET /api/workspaces/{id}/notifications` aceita `module=CRM` e
+  `kind=<tipo>` (por exemplo `CRM_LEAD_ASSIGNED`).
