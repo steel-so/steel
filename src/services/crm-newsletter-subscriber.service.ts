@@ -14,6 +14,7 @@ import {
   validationError,
 } from '@/src/errors'
 import { csvDocument } from '@/src/lib/csv-writer'
+import { requiresNewsletterConfirmation } from '@/src/lib/newsletter/confirmation-policy'
 import { err, ok, type Result } from '@/src/lib/result'
 import { toCrmNewsletterSubscriberDTO } from '@/src/mappers/crm-newsletter.mapper'
 import { CrmEmailOptOutRepository } from '@/src/repositories/crm-email-opt-out.repository'
@@ -212,7 +213,7 @@ export const CrmNewsletterSubscriberService = {
     if (!people.ok) return people
 
     // Unsubscribed before: only their own confirmation brings them back.
-    const confirm = dto.sendConfirmation || current !== null
+    const confirm = requiresNewsletterConfirmation(email) || current !== null
     const consent = {
       name: dto.name ?? current?.name ?? null,
       personId: people.value.get(email) ?? null,
@@ -303,10 +304,10 @@ export const CrmNewsletterSubscriberService = {
       }
     })
 
-    if (
-      dto.sendConfirmation &&
-      valid.length > CRM_NEWSLETTER_IMPORT_CONFIRM_MAX_ROWS
-    ) {
+    const toConfirm = valid.filter((v) =>
+      requiresNewsletterConfirmation(v.email),
+    )
+    if (toConfirm.length > CRM_NEWSLETTER_IMPORT_CONFIRM_MAX_ROWS) {
       return err(
         crmNewsletterImportInvalid(
           `Com o e-mail de confirmação, importe até ${CRM_NEWSLETTER_IMPORT_CONFIRM_MAX_ROWS.toLocaleString('pt-BR')} contatos por vez.`,
@@ -338,18 +339,19 @@ export const CrmNewsletterSubscriberService = {
           reason: 'Pediu para não receber e-mails deste workspace',
         })
       } else if (!current) {
+        const confirm = requiresNewsletterConfirmation(item.email)
         toCreate.push({
           newsletterId,
           workspaceId,
           email: item.email,
           name: item.name,
           personId: people.value.get(item.email) ?? null,
-          status: dto.sendConfirmation ? 'PENDING' : 'ACTIVE',
+          status: confirm ? 'PENDING' : 'ACTIVE',
           source: 'IMPORT',
           sourceRef: importId,
           consentAt: now,
           consentText: IMPORT_CONSENT_TEXT,
-          confirmedAt: dto.sendConfirmation ? null : now,
+          confirmedAt: confirm ? null : now,
         })
       } else if (current.status === 'ACTIVE' || current.status === 'PENDING') {
         unchanged++
@@ -416,7 +418,7 @@ export const CrmNewsletterSubscriberService = {
     // again), the new ones when asked.
     const pending = [
       ...toReactivate,
-      ...(dto.sendConfirmation ? toCreate : []),
+      ...toCreate.filter((s) => s.status === 'PENDING'),
     ].map((s) => s.email)
     if (pending.length === 0) return ok(result)
 

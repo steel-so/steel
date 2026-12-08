@@ -123,8 +123,9 @@ export const AddCrmNewsletterSubscriberSchema = z.object({
   name: z.string().trim().max(200).optional(),
   /**
    * Manual add by a member: ACTIVE right away (the member vouches for the
-   * consent, recorded in `consentText`), unless `sendConfirmation` asks for
-   * the double opt-in e-mail.
+   * consent, recorded in `consentText`). Only addresses of a trusted domain
+   * (see `confirmation-policy.ts`) skip the confirmation e-mail; every other
+   * address always confirms, whatever `sendConfirmation` says.
    */
   sendConfirmation: z.boolean().default(false),
   consentNote: z.string().trim().max(500).optional(),

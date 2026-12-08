@@ -5,6 +5,7 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmNewsletterNotFound, crmNewsletterTokenInvalid } from '@/src/errors'
+import { requiresNewsletterConfirmation } from '@/src/lib/newsletter/confirmation-policy'
 import {
   createPreferencesToken,
   readConfirmTokenSubject,
@@ -87,7 +88,8 @@ async function subscribeCore(input: SubscribeInput): Promise<Result<void>> {
   if (!existing.ok) return existing
   const current = existing.value
 
-  if (current?.status === 'PENDING' && newsletter.doubleOptIn) {
+  const pending = requiresNewsletterConfirmation(email)
+  if (current?.status === 'PENDING' && pending) {
     // Repeated subscribe: resend, at most once per 10 minutes.
     if (confirmResendWaitSeconds(current, context.now) > 0) return ok(undefined)
     const sent = await sendNewsletterConfirmation({
@@ -112,7 +114,6 @@ async function subscribeCore(input: SubscribeInput): Promise<Result<void>> {
   )
   if (!people.ok) return people
 
-  const pending = newsletter.doubleOptIn
   const data = {
     name: input.name ?? current?.name ?? null,
     personId: people.value.get(email) ?? current?.personId ?? null,
@@ -288,10 +289,10 @@ export const CrmNewsletterPublicService = {
       context,
     })
     if (!done.ok) return done
-    const { doubleOptIn } = newsletter.value
+    const requiresConfirmation = requiresNewsletterConfirmation(dto.email)
     return ok({
-      requiresConfirmation: doubleOptIn,
-      status: doubleOptIn ? 'PENDING' : 'ACTIVE',
+      requiresConfirmation,
+      status: requiresConfirmation ? 'PENDING' : 'ACTIVE',
     })
   },
 

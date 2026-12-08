@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -83,7 +82,6 @@ function SubscribeDialog({
   const subscribe = useSubscribeCrmPerson(workspaceId, personId)
   const [newsletterId, setNewsletterId] = useState('')
   const [email, setEmail] = useState('')
-  const [sendConfirmation, setSendConfirmation] = useState(false)
   const chosenNewsletter = newsletterId || data.available[0]?.id || ''
   const chosenEmail = email || data.emails[0] || ''
   const names = new Map(data.available.map((n) => [n.id, n.name]))
@@ -91,7 +89,7 @@ function SubscribeDialog({
   function submit(event: React.FormEvent) {
     event.preventDefault()
     subscribe.mutate(
-      { newsletterId: chosenNewsletter, email: chosenEmail, sendConfirmation },
+      { newsletterId: chosenNewsletter, email: chosenEmail },
       {
         onSuccess: (next) => {
           const row = next.subscriptions.find(
@@ -103,7 +101,6 @@ function SubscribeDialog({
               : 'Pessoa inscrita na newsletter',
           )
           setNewsletterId('')
-          setSendConfirmation(false)
           onOpenChange(false)
         },
         onError: (error) => notify.error(error, 'Erro ao inscrever'),
@@ -166,21 +163,10 @@ function SubscribeDialog({
               E-mail: <span className='text-foreground'>{chosenEmail}</span>
             </p>
           )}
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='person-newsletter-confirm'
-              checked={sendConfirmation}
-              onCheckedChange={(checked) =>
-                setSendConfirmation(checked === true)
-              }
-            />
-            <Label
-              htmlFor='person-newsletter-confirm'
-              className='font-normal leading-snug'
-            >
-              Pedir confirmação por e-mail antes de ativar
-            </Label>
-          </div>
+          <p className='text-muted-foreground text-xs'>
+            E-mails @stratustelecom.com.br entram ativos direto. Os demais
+            recebem o e-mail de confirmação e só ativam depois de confirmar.
+          </p>
           <DialogFooter>
             <Button
               type='button'

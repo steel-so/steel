@@ -116,11 +116,28 @@ describe('list', () => {
 })
 
 describe('add', () => {
-  const dto = { email: ' Ana@Empresa.com.br ', sendConfirmation: false }
+  const dto = { email: ' Ana@Stratustelecom.com.br ', sendConfirmation: false }
+
+  it('asks an address outside the trusted domain to confirm, whatever the flag says', async () => {
+    const created = expectOk(
+      await Service.add(
+        'u1',
+        WS,
+        NL,
+        { email: 'ana@empresa.com.br', sendConfirmation: false },
+        now,
+      ),
+    )
+    expect(created.status).toBe('PENDING')
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'PENDING', confirmedAt: null }),
+    )
+    expect(sendConfirmation).toHaveBeenCalledTimes(1)
+  })
 
   it('creates an ACTIVE subscriber linked to the CRM person', async () => {
     repo.personIdsByEmails.mockResolvedValue(
-      ok(new Map([['ana@empresa.com.br', 'p1']])),
+      ok(new Map([['ana@stratustelecom.com.br', 'p1']])),
     )
     const created = expectOk(
       await Service.add('u1', WS, NL, { ...dto, consentNote: 'Evento X' }, now),
@@ -128,7 +145,7 @@ describe('add', () => {
     expect(created.status).toBe('ACTIVE')
     expect(repo.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        email: 'ana@empresa.com.br',
+        email: 'ana@stratustelecom.com.br',
         personId: 'p1',
         status: 'ACTIVE',
         source: 'MANUAL',
@@ -156,7 +173,7 @@ describe('add', () => {
         'u1',
         WS,
         NL,
-        { ...dto, name: 'Ana', sendConfirmation: true },
+        { ...dto, email: 'ana@empresa.com.br', name: 'Ana' },
         now,
       ),
     )
@@ -251,12 +268,24 @@ describe('add', () => {
   it('propagates confirmation failures', async () => {
     workspaceRepo.findById.mockResolvedValueOnce(err(databaseError()))
     expectErr(
-      await Service.add('u1', WS, NL, { ...dto, sendConfirmation: true }, now),
+      await Service.add(
+        'u1',
+        WS,
+        NL,
+        { ...dto, email: 'ana@empresa.com.br' },
+        now,
+      ),
       'DATABASE_ERROR',
     )
     sendConfirmation.mockResolvedValueOnce(err(databaseError()))
     expectErr(
-      await Service.add('u1', WS, NL, { ...dto, sendConfirmation: true }, now),
+      await Service.add(
+        'u1',
+        WS,
+        NL,
+        { ...dto, email: 'ana@empresa.com.br' },
+        now,
+      ),
       'DATABASE_ERROR',
     )
   })
@@ -286,15 +315,15 @@ describe('import', () => {
     }),
   ]
   const rows = [
-    { email: 'Novo@X.com', name: ' Novo ' },
+    { email: 'Novo@Stratustelecom.com.br', name: ' Novo ' },
     { email: 'invalido' },
-    { email: 'novo@x.com' },
+    { email: 'novo@stratustelecom.com.br' },
     { email: 'ativo@x.com' },
     { email: 'saiu@x.com' },
     { email: 'bounce@x.com' },
     { email: 'spam@x.com' },
     { email: 'optout@x.com' },
-    { email: 'outro@x.com', name: '' },
+    { email: 'outro@stratustelecom.com.br', name: '' },
   ]
 
   beforeEach(() => {
@@ -303,7 +332,7 @@ describe('import', () => {
     )
     repo.findByEmails.mockResolvedValue(ok(existing))
     repo.personIdsByEmails.mockResolvedValue(
-      ok(new Map([['novo@x.com', 'p1']])),
+      ok(new Map([['novo@stratustelecom.com.br', 'p1']])),
     )
     repo.createMany.mockImplementation(async (list) => ok(list.length - 1))
     repo.updateMany.mockResolvedValue(ok(1))
@@ -333,8 +362,8 @@ describe('import', () => {
     const created = repo.createMany.mock.calls[0][0]
     expect(created.map((r) => [r.email, r.name, r.personId, r.status])).toEqual(
       [
-        ['novo@x.com', 'Novo', 'p1', 'ACTIVE'],
-        ['outro@x.com', null, null, 'ACTIVE'],
+        ['novo@stratustelecom.com.br', 'Novo', 'p1', 'ACTIVE'],
+        ['outro@stratustelecom.com.br', null, null, 'ACTIVE'],
       ],
     )
     expect(created[0]).toMatchObject({
@@ -398,7 +427,7 @@ describe('import', () => {
         WS,
         NL,
         {
-          rows: [{ email: 'a@b.com' }],
+          rows: [{ email: 'a@stratustelecom.com.br' }],
           consentConfirmed: true,
           sendConfirmation: false,
         },
@@ -468,7 +497,7 @@ describe('import', () => {
         WS,
         NL,
         {
-          rows: [{ email: 'a@b.com' }],
+          rows: [{ email: 'a@stratustelecom.com.br' }],
           consentConfirmed: true,
           sendConfirmation: false,
         },

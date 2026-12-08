@@ -15,7 +15,7 @@ export const SubscribeCrmPersonNewsletterSchema = z.object({
   newsletterId: z.string().trim().min(1, 'Escolha uma newsletter'),
   /** One of the person's e-mails; omitted → the first one. */
   email: z.email('E-mail inválido').max(254).optional(),
-  /** Double opt-in e-mail instead of ACTIVE right away. */
+  /** Ignored: only trusted-domain addresses skip the confirmation e-mail. */
   sendConfirmation: z.boolean().default(false),
 })
 
