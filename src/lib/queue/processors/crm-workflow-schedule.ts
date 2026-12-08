@@ -9,7 +9,9 @@ import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
 } from '@/src/repositories/crm-workflow.repository'
-import { runCrmWorkflow } from '@/src/services/crm-workflow-runner'
+import { CrmWorkflowGateRepository } from '@/src/repositories/crm-workflow-gate.repository'
+import { runCrmWorkflow, resumeCrmWorkflowAfterDelay } from '@/src/services/crm-workflow-runner'
+import { CrmWorkflowRunService } from '@/src/services/crm-workflow-run.service'
 import { CrmWorkflowScheduleJob } from '../jobs'
 
 type TickResult = {
@@ -91,13 +93,45 @@ async function runTick(now = new Date()): Promise<TickResult> {
   return { considered, dispatched, errors }
 }
 
+/** Delays whose job was lost (Redis flushed): resumed one minute after due. */
+const DELAY_GRACE_MS = 60_000
+const DELAY_SWEEP_LIMIT = 50
+
+export async function sweepOverdueDelays(now = new Date()): Promise<number> {
+  const overdue = await CrmWorkflowGateRepository.listOverdueDelays(
+    now,
+    DELAY_GRACE_MS,
+    DELAY_SWEEP_LIMIT,
+  )
+  if (!overdue.ok) return 0
+  let resumed = 0
+  for (const item of overdue.value) {
+    try {
+      const outcome = await resumeCrmWorkflowAfterDelay({
+        runId: item.runId,
+        stepId: item.stepId,
+      })
+      if (outcome === 'resumed') resumed++
+    } catch (cause) {
+      logger.error('queue.crm_workflow_schedule.sweep_failed', {
+        component: 'Worker',
+        runId: item.runId,
+        cause: cause instanceof Error ? cause.message : String(cause),
+      })
+    }
+  }
+  return resumed
+}
+
 export async function processCrmWorkflowSchedule(
   job: Job,
 ): Promise<TickResult> {
   switch (job.name) {
     case CrmWorkflowScheduleJob.RunTick: {
       const result = await runTick()
+      const resumedDelays = await sweepOverdueDelays()
       logger.info('queue.crm_workflow_schedule.tick_completed', {
+        resumedDelays,
         component: 'Worker',
         jobId: job.id,
         considered: result.considered,
@@ -105,6 +139,16 @@ export async function processCrmWorkflowSchedule(
         errors: result.errors,
       })
       return result
+    }
+    case CrmWorkflowScheduleJob.CleanupRuns: {
+      const cleaned = await CrmWorkflowRunService.cleanup()
+      if (!cleaned.ok) throw new Error(cleaned.error.message)
+      logger.info('queue.crm_workflow_schedule.cleanup_completed', {
+        component: 'Worker',
+        jobId: job.id,
+        ...cleaned.value,
+      })
+      return { considered: cleaned.value.workspaces, dispatched: cleaned.value.deleted, errors: 0 }
     }
     default:
       throw new Error(

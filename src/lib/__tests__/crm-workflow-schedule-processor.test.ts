@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   updateWorkflow: vi.fn(),
   createRun: vi.fn(),
   runCrmWorkflow: vi.fn(),
+  resumeAfterDelay: vi.fn(),
+  listOverdueDelays: vi.fn(),
+  cleanup: vi.fn(),
 }))
 
 vi.mock('@/lib/axiom/logger', () => ({ logger: mocks.loggerMock }))
@@ -19,6 +22,13 @@ vi.mock('@/src/repositories/crm-workflow.repository', () => ({
 }))
 vi.mock('@/src/services/crm-workflow-runner', () => ({
   runCrmWorkflow: mocks.runCrmWorkflow,
+  resumeCrmWorkflowAfterDelay: mocks.resumeAfterDelay,
+}))
+vi.mock('@/src/repositories/crm-workflow-gate.repository', () => ({
+  CrmWorkflowGateRepository: { listOverdueDelays: mocks.listOverdueDelays },
+}))
+vi.mock('@/src/services/crm-workflow-run.service', () => ({
+  CrmWorkflowRunService: { cleanup: mocks.cleanup },
 }))
 
 import { CrmWorkflowScheduleJob } from '@/src/lib/queue/jobs'
@@ -64,6 +74,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
   mocks.runCrmWorkflow.mockResolvedValue(undefined)
   mocks.updateWorkflow.mockResolvedValue({ ok: true, value: {} })
+  mocks.listOverdueDelays.mockResolvedValue({ ok: true, value: [] })
 })
 
 afterEach(() => {
@@ -208,6 +219,54 @@ describe('processCrmWorkflowSchedule', () => {
     const result = await processCrmWorkflowSchedule(tickJob())
 
     expect(result).toEqual({ considered: 0, dispatched: 0, errors: 1 })
+  })
+
+  it('resumes a delay whose job was lost', async () => {
+    mocks.findAllActive.mockResolvedValue({ ok: true, value: [] })
+    mocks.listOverdueDelays.mockResolvedValue({
+      ok: true,
+      value: [{ runId: 'run-9', stepId: 'step-9' }],
+    })
+    mocks.resumeAfterDelay.mockResolvedValue('resumed')
+
+    await processCrmWorkflowSchedule(tickJob())
+
+    expect(mocks.resumeAfterDelay).toHaveBeenCalledWith({
+      runId: 'run-9',
+      stepId: 'step-9',
+    })
+  })
+
+  it('keeps sweeping when one overdue delay throws', async () => {
+    mocks.findAllActive.mockResolvedValue({ ok: true, value: [] })
+    mocks.listOverdueDelays.mockResolvedValue({
+      ok: true,
+      value: [
+        { runId: 'run-1', stepId: 's-1' },
+        { runId: 'run-2', stepId: 's-2' },
+      ],
+    })
+    mocks.resumeAfterDelay
+      .mockRejectedValueOnce(new Error('db down'))
+      .mockResolvedValueOnce('resumed')
+
+    await processCrmWorkflowSchedule(tickJob())
+
+    expect(mocks.resumeAfterDelay).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs the retention cleanup job', async () => {
+    mocks.cleanup.mockResolvedValue({
+      ok: true,
+      value: { workspaces: 2, deleted: 14 },
+    })
+
+    const result = await processCrmWorkflowSchedule(
+      tickJob(CrmWorkflowScheduleJob.CleanupRuns),
+    )
+
+    expect(mocks.cleanup).toHaveBeenCalledTimes(1)
+    expect(result).toEqual({ considered: 2, dispatched: 14, errors: 0 })
   })
 
   it('throws on an unknown job name', async () => {
