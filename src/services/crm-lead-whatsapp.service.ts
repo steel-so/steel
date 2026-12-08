@@ -72,6 +72,16 @@ export const CrmLeadWhatsappService = {
       targetId: leadId,
       meta: { whatsappConversationId: opened.value.conversationId },
     })
+    await CrmLeadRepository.createContactAttempt({
+      leadId,
+      workspaceId,
+      createdById: actorId,
+      contactedWith: phone,
+      channel: input.intent === 'call' ? 'PHONE' : 'WHATSAPP',
+      outcome: 'ATTEMPTED',
+      occurredAt: new Date(),
+      note: `Conversa ${opened.value.conversationId}`,
+    })
     await recordContactStarted(workspaceId, actorId, {
       kind: input.intent === 'call' ? 'call' : 'whatsapp',
       subject: { leadId },
