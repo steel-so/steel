@@ -903,6 +903,15 @@ export const CrmLeadService = {
       meta: { interestProducts: productIds.length },
     })
 
+    if (productIds.length > 0) {
+      void CrmLeadFunnelTrigger.fire(
+        { workspaceId, leadId },
+        'COMMERCIAL_INTEREST',
+        'interest_products',
+        leadId,
+      )
+    }
+
     return ok(toCrmLeadDTO(lead.value))
   },
 

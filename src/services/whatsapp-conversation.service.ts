@@ -63,6 +63,7 @@ import {
   assertModuleMember,
   type MembershipContext,
 } from './authz'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { QaReviewService } from './qa-review.service'
 import { SatisfactionSurveyService } from './satisfaction-survey.service'
 import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
@@ -903,6 +904,16 @@ export const WhatsAppConversationService = {
         conversationId: id,
         assignedUserId,
       })
+      void CrmLeadFunnelTrigger.fire(
+        {
+          workspaceId,
+          personId: contact.crmPersonId,
+          phone: contact.waId,
+        },
+        'SERVICE_STARTED',
+        'conversation_assigned',
+        id,
+      )
     }
 
     // Picking an unassigned conversation up yourself is not a transfer: the

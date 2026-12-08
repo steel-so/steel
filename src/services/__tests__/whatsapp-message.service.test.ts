@@ -20,6 +20,9 @@ vi.mock('@/src/services/whatsapp-business-hours.service', () => ({
 vi.mock('@/src/services/whatsapp-sla.service', () => ({
   WhatsAppSlaService: { onOutbound: vi.fn(async () => undefined) },
 }))
+vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
+  CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
+}))
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/whatsapp-connection.repository')
 vi.mock('@/src/repositories/whatsapp-contact.repository')
@@ -57,6 +60,7 @@ import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connec
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
+import { CrmLeadFunnelTrigger } from '@/src/services/crm-lead-funnel-trigger'
 import { WhatsAppBusinessHoursService } from '@/src/services/whatsapp-business-hours.service'
 import { WhatsAppSlaService } from '@/src/services/whatsapp-sla.service'
 import { WhatsAppMessageService } from '../whatsapp-message.service'
@@ -126,6 +130,64 @@ describe('WhatsAppMessageService', () => {
         senderUserId: 'u1',
         byAi: false,
       })
+    })
+
+    it('should fire SERVICE_STARTED when this message is the first human reply', async () => {
+      const { conversation } = mockSendableConversation()
+      mockedConversationRepo.findById.mockResolvedValue(
+        ok({
+          ...conversation,
+          firstResponseAt: new Date(Date.now() + 60_000),
+        }),
+      )
+      mockedMessageRepo.create.mockResolvedValue(
+        ok(createFakeWhatsAppMessage({ direction: 'OUT', text: 'Olá!' })),
+      )
+      mockedConversationRepo.update.mockResolvedValue(
+        ok(createFakeWhatsAppConversationWithPreview()),
+      )
+
+      expectOk(
+        await WhatsAppMessageService.sendText('u1', 'ws1', 'conv1', {
+          text: 'Olá!',
+        }),
+      )
+
+      expect(CrmLeadFunnelTrigger.fire).toHaveBeenCalledWith(
+        {
+          workspaceId: 'ws1',
+          personId: conversation.contact.crmPersonId,
+          phone: conversation.contact.waId,
+        },
+        'SERVICE_STARTED',
+        'agent_reply',
+        'conv1',
+      )
+    })
+
+    it('should not fire SERVICE_STARTED when the first reply already happened', async () => {
+      const { conversation } = mockSendableConversation()
+      mockedConversationRepo.findById.mockResolvedValue(
+        ok({
+          ...conversation,
+          firstResponseAt: new Date(Date.now() - 3_600_000),
+        }),
+      )
+      mockedMessageRepo.create.mockResolvedValue(
+        ok(createFakeWhatsAppMessage({ direction: 'OUT', text: 'Olá!' })),
+      )
+      mockedConversationRepo.update.mockResolvedValue(
+        ok(createFakeWhatsAppConversationWithPreview()),
+      )
+      vi.mocked(CrmLeadFunnelTrigger.fire).mockClear()
+
+      expectOk(
+        await WhatsAppMessageService.sendText('u1', 'ws1', 'conv1', {
+          text: 'Outra',
+        }),
+      )
+
+      expect(CrmLeadFunnelTrigger.fire).not.toHaveBeenCalled()
     })
 
     it('should block sending while the AI is handling the conversation', async () => {

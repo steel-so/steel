@@ -96,6 +96,31 @@ describe('CrmLeadService funnel events', () => {
     )
   })
 
+  it('fires COMMERCIAL_INTEREST when interest products are set', async () => {
+    mockMember()
+    leadRepo.findById.mockResolvedValue(ok(createFakeCrmLead({ id: 'l1' })))
+    leadRepo.setInterestProducts.mockResolvedValue(ok(undefined as never))
+
+    await CrmLeadService.setInterestProducts('u1', 'ws1', 'l1', ['prod1'])
+
+    expect(fire).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', leadId: 'l1' },
+      'COMMERCIAL_INTEREST',
+      'interest_products',
+      'l1',
+    )
+  })
+
+  it('does not fire COMMERCIAL_INTEREST when the products are cleared', async () => {
+    mockMember()
+    leadRepo.findById.mockResolvedValue(ok(createFakeCrmLead({ id: 'l1' })))
+    leadRepo.setInterestProducts.mockResolvedValue(ok(undefined as never))
+
+    await CrmLeadService.setInterestProducts('u1', 'ws1', 'l1', [])
+
+    expect(fire).not.toHaveBeenCalled()
+  })
+
   it('fires DEMO_SCHEDULED when a meeting is registered', async () => {
     mockMember()
     leadRepo.findById.mockResolvedValue(
