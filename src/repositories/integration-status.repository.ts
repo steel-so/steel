@@ -120,7 +120,12 @@ async function loadSnapshots(
         statusError: row.statusError,
         tokenExpiresAt: null,
         canRefreshToken: false,
-        nativeLastSyncAt: row.status === 'ACTIVE' ? row.lastCheckedAt : null,
+        nativeLastSyncAt:
+          row.status === 'ACTIVE'
+            ? [row.lastCheckedAt, row.lastEventAt]
+                .filter((d): d is Date => !!d)
+                .sort((a, b) => b.getTime() - a.getTime())[0] ?? null
+            : null,
         nativeLastAttemptAt: row.lastCheckedAt,
         nativeLastError: null,
         ownerId: row.createdById,

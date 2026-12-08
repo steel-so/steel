@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
+import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { consume, whatsappWebhookLimiter } from '@/src/lib/rate-limit'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { assertModuleEnabled } from '@/src/services/authz'
@@ -173,6 +174,7 @@ export const POST = withAxiom(async (request: NextRequest) => {
   if (!limit.ok) {
     return new Response('Muitas requisições', { status: 429 })
   }
+  void recordIntegrationSync('WHATSAPP', connection.id, { ok: true })
 
   // Z-API documents `MessageStatusCallback` with an `ids` array; the legacy
   // `StatusCallback` + `messageId` shape is still accepted.
