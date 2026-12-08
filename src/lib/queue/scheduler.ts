@@ -10,6 +10,7 @@ import {
   CrmDealsJob,
   CrmDuplicatesJob,
   CrmGoogleSyncJob,
+  CrmNotificationsJob,
   CrmHealthJob,
   CrmNewsletterAutomationJob,
   CrmNewsletterJob,
@@ -60,6 +61,7 @@ import {
   getCrmDealsQueue,
   getCrmDuplicatesQueue,
   getCrmGoogleSyncQueue,
+  getCrmNotificationsQueue,
   getCrmHealthQueue,
   getCrmNewsletterAutomationQueue,
   getCrmNewsletterQueue,
@@ -111,6 +113,8 @@ import {
   CrmDealsCron,
   CrmDuplicatesCron,
   CrmGoogleSyncCron,
+  CrmNotificationsReleaseCron,
+  CrmProposalPendingScanCron,
   CrmHealthCron,
   CrmNewsletterAbTickCron,
   CrmNewsletterAutomationCron,
@@ -342,6 +346,27 @@ export async function scheduleCrmCompetitorSyncJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_competitor_sync_registered', {
     component: 'Worker',
     pattern: CrmCompetitorSyncCron,
+    timezone: RetentionTimezone,
+  })
+}
+
+export async function scheduleCrmNotificationsJobs(): Promise<void> {
+  const queue = getCrmNotificationsQueue()
+  await queue.upsertJobScheduler(
+    CrmNotificationsJob.ProposalPendingScan,
+    { pattern: CrmProposalPendingScanCron, tz: RetentionTimezone },
+    { name: CrmNotificationsJob.ProposalPendingScan, data: {} },
+  )
+  await queue.upsertJobScheduler(
+    CrmNotificationsJob.ReleaseDeferred,
+    { pattern: CrmNotificationsReleaseCron, tz: RetentionTimezone },
+    { name: CrmNotificationsJob.ReleaseDeferred, data: {} },
+  )
+
+  logger.info('queue.scheduler.crm_notifications_registered', {
+    component: 'Worker',
+    scanPattern: CrmProposalPendingScanCron,
+    releasePattern: CrmNotificationsReleaseCron,
     timezone: RetentionTimezone,
   })
 }

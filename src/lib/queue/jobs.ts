@@ -13,6 +13,7 @@ export const QueueName = {
   CrmWorkflowSchedule: 'crm-workflow-schedule',
   CrmCompetitorSync: 'crm-competitor-sync',
   CrmGoogleSync: 'crm-google-sync',
+  CrmNotifications: 'crm-notifications',
   CrmSocialPostsTick: 'crm-social-posts-tick',
   CrmSocialPublish: 'crm-social-publish',
   CrmApolloImport: 'crm-apollo-import',
@@ -327,6 +328,23 @@ export type CrmApolloImportJob =
 
 export type CrmApolloImportJobPayload = {
   [CrmApolloImportJob.Run]: { importId: string }
+}
+
+/**
+ * Catálogo de notificações do CRM: varredura diária de propostas pendentes e
+ * liberação (a cada 5 min) dos avisos retidos pelo horário de silêncio.
+ */
+export const CrmNotificationsJob = {
+  ProposalPendingScan: 'proposal-pending-scan',
+  ReleaseDeferred: 'release-deferred',
+} as const
+
+export type CrmNotificationsJob =
+  (typeof CrmNotificationsJob)[keyof typeof CrmNotificationsJob]
+
+export type CrmNotificationsJobPayload = {
+  [CrmNotificationsJob.ProposalPendingScan]: Record<string, never>
+  [CrmNotificationsJob.ReleaseDeferred]: Record<string, never>
 }
 
 export const CrmGoogleSyncJob = {

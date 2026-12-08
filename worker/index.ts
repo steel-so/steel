@@ -29,6 +29,7 @@ import { processCrmCompetitorSync } from '../src/lib/queue/processors/crm-compet
 import { processCrmDeals } from '../src/lib/queue/processors/crm-deals'
 import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates'
 import { processCrmGoogleSync } from '../src/lib/queue/processors/crm-google-sync'
+import { processCrmNotifications } from '../src/lib/queue/processors/crm-notifications'
 import { processCrmHealth } from '../src/lib/queue/processors/crm-health'
 import { processCrmNewsletter } from '../src/lib/queue/processors/crm-newsletter'
 import { processCrmNewsletterAutomation } from '../src/lib/queue/processors/crm-newsletter-automation'
@@ -94,6 +95,7 @@ import {
   scheduleCrmDealsJobs,
   scheduleCrmDuplicatesJobs,
   scheduleCrmGoogleSyncJobs,
+  scheduleCrmNotificationsJobs,
   scheduleCrmHealthJobs,
   scheduleCrmNewsletterAutomationJobs,
   scheduleCrmNewsletterJobs,
@@ -287,6 +289,9 @@ async function main(): Promise<void> {
   )
   workers.push(registerWorker(QueueName.CrmGoogleSync, processCrmGoogleSync))
   workers.push(
+    registerWorker(QueueName.CrmNotifications, processCrmNotifications),
+  )
+  workers.push(
     registerWorker(QueueName.CrmApolloImport, processCrmApolloImport),
     registerWorker(QueueName.CrmCnpjEnrichment, processCrmCnpjEnrichment),
   )
@@ -414,6 +419,7 @@ async function main(): Promise<void> {
   await scheduleCrmWorkflowScheduleJobs()
   await scheduleCrmCompetitorSyncJobs()
   await scheduleCrmGoogleSyncJobs()
+  await scheduleCrmNotificationsJobs()
   await unscheduleCrmProposalExpiryJobs()
   await scheduleCrmSocialPostsTickJobs()
   await scheduleWhatsappBroadcastJobs()
