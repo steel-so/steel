@@ -60,25 +60,25 @@ describe('CRM lead stage dropdown (Chromium)', () => {
         { name: 'nx_cookie_consent', value: 'rejected', url: BASE_URL },
       ])
       const page = await context.newPage()
-      await page.goto(
-        `${BASE_URL}/${workspace.slug}/crm/leads?record=${leadId}`,
-        { waitUntil: 'load' },
-      )
+      await page.goto(`${BASE_URL}/${workspace.slug}/crm/leads`, {
+        waitUntil: 'load',
+      })
 
-      const trigger = page.getByRole('combobox', { name: 'Etapa do lead' })
+      const trigger = page
+        .getByRole('button', { name: 'Lead recebido', exact: true })
+        .first()
       await trigger.waitFor({ state: 'visible', timeout: 30_000 })
-      expect(await trigger.innerText()).toContain('Lead recebido')
-
       await trigger.click()
-      const options = page.getByRole('option')
-      await options.first().waitFor({ state: 'visible', timeout: 10_000 })
-      const labels = (await options.allInnerTexts()).map((text) => text.trim())
-      expect(labels).toEqual(STAGE_LABELS)
 
-      await page.getByRole('option', { name: 'Em negociação' }).click()
+      const items = page.getByRole('menuitem')
+      await items.first().waitFor({ state: 'visible', timeout: 10_000 })
+      const labels = (await items.allInnerTexts()).map((text) => text.trim())
+      expect(labels).toEqual([...STAGE_LABELS, 'Registros e histórico'])
+
+      await page.getByRole('menuitem', { name: 'Em negociação' }).click()
       await page
-        .getByRole('combobox', { name: 'Etapa do lead' })
-        .filter({ hasText: 'Em negociação' })
+        .getByRole('button', { name: 'Em negociação', exact: true })
+        .first()
         .waitFor({ state: 'visible', timeout: 15_000 })
 
       const lead = await (

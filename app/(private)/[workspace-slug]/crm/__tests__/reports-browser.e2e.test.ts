@@ -47,13 +47,13 @@ describe('CRM > Relatórios (browser)', () => {
       await page.getByText('Campanha do Navegador').first().waitFor()
 
       await page.getByLabel('Filtrar por Canal').click()
-      await page.getByText('WhatsApp', { exact: true }).click()
+      await page.locator('label', { hasText: /^WhatsApp$/ }).click()
       await page.waitForURL(/channels=WHATSAPP/)
       await page.getByText('Campanha do Navegador').first().waitFor({
         state: 'detached',
       })
 
-      await page.getByText('WhatsApp', { exact: true }).click()
+      await page.locator('label', { hasText: /^WhatsApp$/ }).click()
       await page.keyboard.press('Escape')
       await page.getByText('Campanha do Navegador').first().waitFor()
 
