@@ -23,7 +23,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -100,7 +99,6 @@ function AddSubscriberDialog({
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
-  const [sendConfirmation, setSendConfirmation] = useState(false)
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -109,7 +107,6 @@ function AddSubscriberDialog({
         email: email.trim(),
         name: name.trim() || undefined,
         consentNote: note.trim() || undefined,
-        sendConfirmation,
       },
       {
         onSuccess: (subscriber) => {
@@ -121,7 +118,6 @@ function AddSubscriberDialog({
           setEmail('')
           setName('')
           setNote('')
-          setSendConfirmation(false)
           onOpenChange(false)
         },
         onError: (error) => notify.error(error, 'Erro ao adicionar'),
@@ -172,21 +168,10 @@ function AddSubscriberDialog({
               placeholder='Ex.: pediu no estande do evento X'
             />
           </div>
-          <div className='flex items-start gap-2'>
-            <Checkbox
-              id='subscriber-confirm'
-              checked={sendConfirmation}
-              onCheckedChange={(checked) =>
-                setSendConfirmation(checked === true)
-              }
-            />
-            <Label
-              htmlFor='subscriber-confirm'
-              className='font-normal leading-snug'
-            >
-              Pedir confirmação por e-mail antes de ativar
-            </Label>
-          </div>
+          <p className='text-muted-foreground text-xs'>
+            E-mails @stratustelecom.com.br entram ativos direto. Os demais
+            recebem o e-mail de confirmação e só ativam depois de confirmar.
+          </p>
           <DialogFooter>
             <Button
               type='button'

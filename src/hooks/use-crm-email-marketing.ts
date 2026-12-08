@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
+import type { MailingListCsvMember } from '@/src/lib/crm-mailing-list-csv'
 import type {
   CrmCampaignRecipientScopeDTO,
   CrmEmailCampaignDTO,
   CrmEmailCampaignRecipientDTO,
   CrmEmailOptOutDTO,
   CrmMailingListDTO,
+  CrmMailingListFacetsDTO,
   CrmMailingListMemberDTO,
 } from '@/types/crm-email-marketing'
 import { apiFetch, apiSend } from './_fetch'
@@ -65,7 +67,11 @@ export function useCreateCrmMailingList(workspaceId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: { name: string; description?: string }) =>
+    mutationFn: (data: {
+      name: string
+      description?: string
+      rating?: number
+    }) =>
       apiFetch<CrmMailingListDTO>(
         `/api/workspaces/${workspaceId}/crm/mailing-lists`,
         {
@@ -77,6 +83,131 @@ export function useCreateCrmMailingList(workspaceId: string) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: mailingListsKey(workspaceId) })
+    },
+  })
+}
+
+export function useUpdateCrmMailingList(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      listId,
+      ...data
+    }: {
+      listId: string
+      name?: string
+      description?: string
+      rating?: number | null
+      archived?: boolean
+    }) =>
+      apiFetch<CrmMailingListDTO>(
+        `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        },
+        'Erro ao atualizar a lista',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: mailingListsKey(workspaceId) })
+    },
+  })
+}
+
+export function useDuplicateCrmMailingList(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      listId,
+      ...data
+    }: {
+      listId: string
+      name?: string
+      includeMembers: boolean
+    }) =>
+      apiFetch<CrmMailingListDTO>(
+        `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/duplicate`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        },
+        'Erro ao duplicar a lista',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: mailingListsKey(workspaceId) })
+    },
+  })
+}
+
+export function useCrmMailingListFacets(workspaceId: string, listId: string) {
+  return useQuery({
+    queryKey: [...mailingListMembersKey(workspaceId, listId), 'facets'],
+    queryFn: () =>
+      apiFetch<CrmMailingListFacetsDTO>(
+        `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/facets`,
+        undefined,
+        'Erro ao carregar os filtros da lista',
+      ),
+    staleTime: 15 * 1000,
+  })
+}
+
+export function useUpdateCrmMailingListMember(
+  workspaceId: string,
+  listId: string,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      ...data
+    }: {
+      memberId: string
+      status?: CrmMailingListMemberDTO['status']
+    }) =>
+      apiFetch<CrmMailingListMemberDTO>(
+        `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/members/${memberId}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        },
+        'Erro ao atualizar o contato',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: mailingListMembersKey(workspaceId, listId),
+      })
+    },
+  })
+}
+
+export function useImportCrmMailingListMembers(
+  workspaceId: string,
+  listId: string,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (members: MailingListCsvMember[]) =>
+      apiFetch<{ added: number; skipped: number; invalid: number }>(
+        `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/import`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ members }),
+        },
+        'Erro ao importar contatos',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: mailingListMembersKey(workspaceId, listId),
+      })
     },
   })
 }
@@ -104,7 +235,12 @@ export function useAddCrmMailingListMember(
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: { email?: string; phone?: string; name?: string }) =>
+    mutationFn: (data: {
+      email?: string
+      phone?: string
+      name?: string
+      leadId?: string
+    }) =>
       apiFetch<CrmMailingListMemberDTO>(
         `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/members`,
         {

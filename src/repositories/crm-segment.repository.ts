@@ -166,7 +166,8 @@ async function resolveOne(
       const rows = await prisma.crmMailingListMember.findMany({
         where: {
           mailingListId: { in: condition.listIds },
-          mailingList: { workspaceId, deletedAt: null },
+          status: 'ACTIVE',
+          mailingList: { workspaceId, deletedAt: null, archivedAt: null },
         },
         select: { email: true, personId: true },
       })
@@ -467,7 +468,7 @@ export const CrmSegmentRepository = {
           select: { id: true, name: true },
         }),
         prisma.crmMailingList.findMany({
-          where: { workspaceId, deletedAt: null },
+          where: { workspaceId, deletedAt: null, archivedAt: null },
           orderBy: { name: 'asc' },
           select: { id: true, name: true },
         }),

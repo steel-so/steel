@@ -390,7 +390,7 @@ export const CrmCampaignLookupRepository = {
           select: { id: true },
         }),
         prisma.crmMailingList.findMany({
-          where: { workspaceId, deletedAt: null },
+          where: { workspaceId, deletedAt: null, archivedAt: null },
           select: { id: true, name: true },
           orderBy: { name: 'asc' },
         }),

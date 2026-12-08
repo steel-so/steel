@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/table'
 import { notify } from '@/lib/notify'
 import { useImportCrmNewsletterSubscribers } from '@/src/hooks/use-crm-newsletters'
+import { requiresNewsletterConfirmation } from '@/src/lib/newsletter/confirmation-policy'
 import {
   type NewsletterCsvParse,
   parseNewsletterCsv,
@@ -59,13 +60,11 @@ export function NewsletterImportDialog({
   const inputRef = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<Step>({ kind: 'pick' })
   const [consent, setConsent] = useState(false)
-  const [sendConfirmation, setSendConfirmation] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
 
   function reset() {
     setStep({ kind: 'pick' })
     setConsent(false)
-    setSendConfirmation(false)
     setFileError(null)
   }
 
@@ -101,7 +100,6 @@ export function NewsletterImportDialog({
       {
         rows: step.parsed.rows,
         consentConfirmed: true,
-        sendConfirmation,
       },
       {
         onSuccess: (result) => setStep({ kind: 'done', result }),
@@ -112,8 +110,8 @@ export function NewsletterImportDialog({
 
   const tooManyToConfirm =
     step.kind === 'preview' &&
-    sendConfirmation &&
-    step.parsed.rows.length > CONFIRM_MAX_ROWS
+    step.parsed.rows.filter((row) => requiresNewsletterConfirmation(row.email))
+      .length > CONFIRM_MAX_ROWS
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -199,23 +197,11 @@ export function NewsletterImportDialog({
                 (LGPD). A declaração fica registrada em cada assinante.
               </Label>
             </div>
-            <div className='flex items-start gap-2'>
-              <Checkbox
-                id='import-confirmation'
-                checked={sendConfirmation}
-                onCheckedChange={(checked) =>
-                  setSendConfirmation(checked === true)
-                }
-              />
-              <Label
-                htmlFor='import-confirmation'
-                className='font-normal leading-snug'
-              >
-                Pedir confirmação por e-mail antes de ativar (até{' '}
-                {CONFIRM_MAX_ROWS.toLocaleString('pt-BR')} linhas). Quem tinha
-                saído da newsletter sempre recebe a confirmação.
-              </Label>
-            </div>
+            <p className='text-muted-foreground text-xs'>
+              E-mails @stratustelecom.com.br entram ativos direto. Os demais
+              (até {CONFIRM_MAX_ROWS.toLocaleString('pt-BR')} por importação)
+              recebem a confirmação por e-mail e só ativam depois de confirmar.
+            </p>
             {tooManyToConfirm ? (
               <p className='text-destructive text-sm'>
                 Com a confirmação por e-mail, importe até{' '}

@@ -151,13 +151,19 @@ describe('subscribe', () => {
     })
   })
 
-  it('activates right away without double opt-in', async () => {
+  it('asks a regular address to confirm even when double opt-in is off', async () => {
     newsletterRepo.findBySlugs.mockResolvedValue(
       ok({ ...newsletter, doubleOptIn: false }),
     )
+    const result = expectOk(await Service.subscribe(subscribeDto, context))
+    expect(result).toEqual({ requiresConfirmation: true, status: 'PENDING' })
+    expect(sendConfirmation).toHaveBeenCalledTimes(1)
+  })
+
+  it('activates a trusted-domain address right away', async () => {
     const result = expectOk(
       await Service.subscribe(
-        { ...subscribeDto, name: 'Ana' },
+        { ...subscribeDto, email: 'Ana@StratusTelecom.com.br', name: 'Ana' },
         {
           ...context,
           userAgent: null,
@@ -237,10 +243,7 @@ describe('subscribe', () => {
     expectErr(await Service.subscribe(subscribeDto, context), 'DATABASE_ERROR')
   })
 
-  it('activates a PENDING row once the newsletter dropped double opt-in', async () => {
-    newsletterRepo.findBySlugs.mockResolvedValue(
-      ok({ ...newsletter, doubleOptIn: false }),
-    )
+  it('activates a PENDING trusted-domain row', async () => {
     repo.findByEmail.mockResolvedValue(
       ok(
         createFakeCrmNewsletterSubscriber({
@@ -250,7 +253,12 @@ describe('subscribe', () => {
         }),
       ),
     )
-    expectOk(await Service.subscribe(subscribeDto, context))
+    expectOk(
+      await Service.subscribe(
+        { ...subscribeDto, email: 'ana@stratustelecom.com.br' },
+        context,
+      ),
+    )
     expect(repo.update).toHaveBeenCalledWith(
       'p',
       expect.objectContaining({ status: 'ACTIVE', personId: 'old' }),

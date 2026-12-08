@@ -1,4 +1,11 @@
-import type { CrmMailingList, CrmMailingListMember } from '@prisma/client'
+import type {
+  CrmLeadStage,
+  CrmMailingList,
+  CrmMailingListMember,
+  CrmMailingListMemberStatus,
+  CrmMailingListTemperature,
+  Prisma,
+} from '@prisma/client'
 import { crmMailingListMemberConflict, notFound } from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -7,10 +14,21 @@ import { dbError } from './db-error'
 export const CrmMailingListRepository = {
   async listByWorkspace(
     workspaceId: string,
+    options: {
+      archived?: 'exclude' | 'only' | 'include'
+      minRating?: number
+    } = {},
   ): Promise<Result<(CrmMailingList & { _count: { members: number } })[]>> {
+    const { archived = 'exclude', minRating } = options
     try {
       const lists = await prisma.crmMailingList.findMany({
-        where: { workspaceId, deletedAt: null },
+        where: {
+          workspaceId,
+          deletedAt: null,
+          ...(archived === 'exclude' && { archivedAt: null }),
+          ...(archived === 'only' && { archivedAt: { not: null } }),
+          ...(minRating !== undefined && { rating: { gte: minRating } }),
+        },
         include: { _count: { select: { members: true } } },
         orderBy: { createdAt: 'desc' },
       })
@@ -40,6 +58,7 @@ export const CrmMailingListRepository = {
     createdById: string
     name: string
     description?: string
+    rating?: number
   }): Promise<Result<CrmMailingList>> {
     try {
       const list = await prisma.crmMailingList.create({ data })
@@ -51,13 +70,56 @@ export const CrmMailingListRepository = {
 
   async update(
     id: string,
-    data: { name?: string; description?: string },
+    data: {
+      name?: string
+      description?: string
+      rating?: number | null
+      archivedAt?: Date | null
+    },
   ): Promise<Result<CrmMailingList>> {
     try {
       const list = await prisma.crmMailingList.update({ where: { id }, data })
       return ok(list)
     } catch (error) {
       return err(dbError('Failed to update CRM mailing list', error))
+    }
+  },
+
+  /** Copies the list (and, optionally, its members) in one transaction. */
+  async duplicate(
+    source: CrmMailingList,
+    data: { name: string; createdById: string; includeMembers: boolean },
+  ): Promise<Result<CrmMailingList & { _count: { members: number } }>> {
+    try {
+      const copy = await prisma.$transaction(async (tx) => {
+        const created = await tx.crmMailingList.create({
+          data: {
+            workspaceId: source.workspaceId,
+            createdById: data.createdById,
+            name: data.name,
+            description: source.description,
+            rating: source.rating,
+          },
+        })
+        if (data.includeMembers) {
+          const members = await tx.crmMailingListMember.findMany({
+            where: { mailingListId: source.id },
+          })
+          await tx.crmMailingListMember.createMany({
+            data: members.map(({ id: _id, mailingListId: _list, ...rest }) => ({
+              ...rest,
+              mailingListId: created.id,
+            })),
+          })
+        }
+        return tx.crmMailingList.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { _count: { select: { members: true } } },
+        })
+      })
+      return ok(copy)
+    } catch (error) {
+      return err(dbError('Failed to duplicate CRM mailing list', error))
     }
   },
 
@@ -74,13 +136,96 @@ export const CrmMailingListRepository = {
   },
 }
 
+export type MailingListMemberFilter = {
+  status?: CrmMailingListMemberStatus
+  company?: string
+  location?: string
+  origin?: string
+  temperature?: CrmMailingListTemperature
+  leadStage?: CrmLeadStage
+  q?: string
+}
+
+export type MailingListMemberAttributes = {
+  name?: string | null
+  company?: string | null
+  city?: string | null
+  state?: string | null
+  origin?: string | null
+  temperature?: CrmMailingListTemperature | null
+  leadStage?: CrmLeadStage | null
+}
+
+export type LeadSnapshot = {
+  leadId: string
+  name: string
+  email: string | null
+  phone: string | null
+  company: string | null
+  city: string | null
+  state: string | null
+  origin: string | null
+  temperature: CrmMailingListTemperature | null
+  leadStage: CrmLeadStage
+}
+
+const contains = (value: string) => ({
+  contains: value,
+  mode: 'insensitive' as const,
+})
+
+export function buildMemberWhere(
+  mailingListId: string,
+  filter: MailingListMemberFilter = {},
+): Prisma.CrmMailingListMemberWhereInput {
+  const and: Prisma.CrmMailingListMemberWhereInput[] = []
+  if (filter.company) and.push({ company: contains(filter.company) })
+  if (filter.origin) and.push({ origin: contains(filter.origin) })
+  if (filter.location) {
+    const [city, state] = filter.location.split(' - ').map((p) => p.trim())
+    and.push(
+      state
+        ? { city: contains(city), state: contains(state) }
+        : {
+            OR: [{ city: contains(city) }, { state: contains(city) }],
+          },
+    )
+  }
+  if (filter.q) {
+    and.push({
+      OR: [
+        { name: contains(filter.q) },
+        { email: contains(filter.q) },
+        { phone: contains(filter.q) },
+        { company: contains(filter.q) },
+      ],
+    })
+  }
+  return {
+    mailingListId,
+    ...(filter.status && { status: filter.status }),
+    ...(filter.temperature && { temperature: filter.temperature }),
+    ...(filter.leadStage && { leadStage: filter.leadStage }),
+    ...(and.length > 0 && { AND: and }),
+  }
+}
+
+const TEMPERATURE_BY_INTEREST: Record<string, CrmMailingListTemperature> = {
+  VERY_LOW: 'COLD',
+  LOW: 'COLD',
+  MEDIUM: 'WARM',
+  HIGH: 'HOT',
+  VERY_HIGH: 'HOT',
+}
+
 export const CrmMailingListMemberRepository = {
   async listByList(
     mailingListId: string,
+    filter: MailingListMemberFilter = {},
   ): Promise<Result<CrmMailingListMember[]>> {
     try {
       const members = await prisma.crmMailingListMember.findMany({
-        where: { mailingListId },
+        where: buildMemberWhere(mailingListId, filter),
         orderBy: { createdAt: 'desc' },
       })
       return ok(members)
@@ -227,13 +372,126 @@ export const CrmMailingListMemberRepository = {
     }
   },
 
-  async add(data: {
-    mailingListId: string
-    email?: string
-    phone?: string
-    name?: string
-    personId?: string
-  }): Promise<Result<CrmMailingListMember>> {
+  /** Lead attributes used to segment a member, one read for all ids. */
+  async findLeadSnapshots(
+    workspaceId: string,
+    leadIds: string[],
+  ): Promise<Result<LeadSnapshot[]>> {
+    if (leadIds.length === 0) return ok([])
+    try {
+      const leads = await prisma.crmLead.findMany({
+        where: { id: { in: leadIds }, workspaceId, deletedAt: null },
+        select: {
+          id: true,
+          name: true,
+          emails: true,
+          phones: true,
+          company: true,
+          city: true,
+          state: true,
+          source: true,
+          stage: true,
+          proposalPresentations: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { interestLevel: true },
+          },
+        },
+      })
+      return ok(
+        leads.map((lead) => ({
+          leadId: lead.id,
+          name: lead.name,
+          email: lead.emails[0] ?? null,
+          phone: lead.phones[0] ?? null,
+          company: lead.company,
+          city: lead.city,
+          state: lead.state,
+          origin: lead.source,
+          temperature: lead.proposalPresentations[0]
+            ? (TEMPERATURE_BY_INTEREST[
+                lead.proposalPresentations[0].interestLevel
+              ] ?? null)
+            : null,
+          leadStage: lead.stage,
+        })),
+      )
+    } catch (error) {
+      return err(dbError('Failed to load lead snapshots', error))
+    }
+  },
+
+  async update(
+    id: string,
+    data: MailingListMemberAttributes & {
+      status?: CrmMailingListMemberStatus
+    },
+  ): Promise<Result<CrmMailingListMember>> {
+    try {
+      const member = await prisma.crmMailingListMember.update({
+        where: { id },
+        data,
+      })
+      return ok(member)
+    } catch (error) {
+      return err(dbError('Failed to update CRM mailing list member', error))
+    }
+  },
+
+  /** Distinct segmentation values of a list, to fill the filter menus. */
+  async facets(mailingListId: string): Promise<
+    Result<{
+      companies: string[]
+      locations: string[]
+      origins: string[]
+      counts: Record<CrmMailingListMemberStatus, number>
+    }>
+  > {
+    try {
+      const rows = await prisma.crmMailingListMember.findMany({
+        where: { mailingListId },
+        select: {
+          company: true,
+          city: true,
+          state: true,
+          origin: true,
+          status: true,
+        },
+      })
+      const distinct = (values: Array<string | null>) =>
+        [...new Set(values.filter((v): v is string => !!v))].sort((a, b) =>
+          a.localeCompare(b, 'pt-BR'),
+        )
+      return ok({
+        companies: distinct(rows.map((r) => r.company)),
+        locations: distinct(
+          rows.map((r) =>
+            r.city && r.state ? `${r.city} - ${r.state}` : (r.city ?? r.state),
+          ),
+        ),
+        origins: distinct(rows.map((r) => r.origin)),
+        counts: {
+          ACTIVE: rows.filter((r) => r.status === 'ACTIVE').length,
+          INACTIVE: rows.filter((r) => r.status === 'INACTIVE').length,
+          BLOCKED: rows.filter((r) => r.status === 'BLOCKED').length,
+        },
+      })
+    } catch (error) {
+      return err(dbError('Failed to load mailing list facets', error))
+    }
+  },
+
+  async add(
+    data: {
+      mailingListId: string
+      email?: string
+      phone?: string
+      name?: string
+      personId?: string
+      leadId?: string
+      status?: CrmMailingListMemberStatus
+    } & MailingListMemberAttributes,
+  ): Promise<Result<CrmMailingListMember>> {
     try {
       const member = await prisma.crmMailingListMember.create({ data })
       return ok(member)
@@ -248,7 +506,14 @@ export const CrmMailingListMemberRepository = {
   /** Bulk add (imports): existing addresses are skipped, not an error. */
   async addMany(
     mailingListId: string,
-    members: Array<{ email?: string; phone?: string; name?: string }>,
+    members: Array<
+      {
+        email?: string
+        phone?: string
+        leadId?: string
+        status?: CrmMailingListMemberStatus
+      } & MailingListMemberAttributes
+    >,
   ): Promise<Result<number>> {
     if (members.length === 0) return ok(0)
     try {

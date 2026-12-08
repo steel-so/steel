@@ -78,11 +78,22 @@ export interface CrmMailingListDTO {
   id: string
   name: string
   description: string | null
+  /** Nota da lista de 0 a 10 (null = sem nota). */
+  rating: number | null
+  archivedAt: string | null
   memberCount: number
   workspaceId: string
   createdById: string
   createdAt: string
   updatedAt: string
+}
+
+/** Valores distintos para os filtros de segmentação e totais por status. */
+export interface CrmMailingListFacetsDTO {
+  companies: string[]
+  locations: string[]
+  origins: string[]
+  counts: { ACTIVE: number; INACTIVE: number; BLOCKED: number }
 }
 
 export interface CrmMailingListMemberDTO {
@@ -92,6 +103,22 @@ export interface CrmMailingListMemberDTO {
   phone: string | null
   name: string | null
   personId: string | null
+  leadId: string | null
+  /** Só ACTIVE recebe campanhas. */
+  status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED'
+  company: string | null
+  city: string | null
+  state: string | null
+  origin: string | null
+  temperature: 'COLD' | 'WARM' | 'HOT' | null
+  leadStage:
+    | 'RECEIVED'
+    | 'IN_CONTACT'
+    | 'QUALIFIED'
+    | 'OPPORTUNITY'
+    | 'PROPOSAL'
+    | 'CLOSED'
+    | null
   createdAt: string
   /** Campaigns (any kind) sent to this address. */
   campaignsSent: number
