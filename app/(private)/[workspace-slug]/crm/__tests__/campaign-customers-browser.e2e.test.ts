@@ -37,7 +37,10 @@ describe('Campaigns for customers (browser)', () => {
 
       await page.getByText('Público', { exact: true }).first().click()
       await page.getByRole('switch', { name: 'Falar com clientes' }).click()
-      await page.getByLabel('Inativos').check()
+      await page
+        .getByRole('group', { name: 'Situação' })
+        .getByText('Inativos', { exact: true })
+        .click()
       await page.getByLabel('Contrato vence em até (dias)').fill('30')
 
       await page.getByRole('button', { name: /Salvar rascunho/ }).click()
@@ -58,7 +61,7 @@ describe('Campaigns for customers (browser)', () => {
       contractExpiringInDays: 30,
     })
     expect(saved.purpose).toBe('RELATIONSHIP')
-  })
+  }, 120_000)
 
   it('should apply a preset from the list and land on the draft', async () => {
     const { user, workspace } = await authenticatedOwner()

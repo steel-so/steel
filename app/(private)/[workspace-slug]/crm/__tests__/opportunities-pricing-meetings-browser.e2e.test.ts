@@ -82,7 +82,7 @@ describe('Opportunity record: pricing, demos and follow-ups (browser)', () => {
         await page.getByRole('button', { name: 'Vincular' }).click()
 
         await page.getByText('Plano · R$').first().waitFor({ state: 'visible' })
-        await page.getByLabel('Plano Pro').check()
+        await page.getByRole('checkbox', { name: 'Plano Pro' }).check()
         await page
           .getByRole('button', { name: 'Adicionar 1 selecionado' })
           .click()
