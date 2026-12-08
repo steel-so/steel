@@ -14,11 +14,15 @@ import { prisma } from '@/src/lib/prisma'
 
 const STAGE_LABELS = [
   'Lead recebido',
-  'Em contato',
   'Lead qualificado',
-  'Interesse/Oportunidade',
-  'Proposta',
-  'Fechado/Encerrado',
+  'Em atendimento',
+  'Demonstração agendada',
+  'Demonstração realizada',
+  'Proposta enviada',
+  'Em negociação',
+  'Aguardando aprovação',
+  'Venda realizada',
+  'Venda perdida',
 ]
 
 let browser: Browser
@@ -94,6 +98,7 @@ describe('Leads page (browser)', () => {
         'E-mail',
         'Empresa',
         'Vendedor responsável',
+        'Motivo da perda',
         'Progresso',
         'Temperatura',
         'Estágio',
@@ -140,7 +145,7 @@ describe('Leads page (browser)', () => {
     })
   }, 120_000)
 
-  it('should offer the six stages in the stage dropdown', async () => {
+  it('should offer the ten funnel stages in the stage dropdown', async () => {
     const { user, workspace } = await workspaceWithLeads()
 
     await openAs(user.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
@@ -155,6 +160,99 @@ describe('Leads page (browser)', () => {
           .waitFor({ state: 'visible' })
       }
     })
+  }, 120_000)
+
+  it('should ask for the loss reason when a lead is moved to Venda perdida', async () => {
+    const { user, workspace, jane } = await workspaceWithLeads()
+
+    await openAs(user.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
+      await page
+        .getByRole('row', { name: /Jane Doe/ })
+        .getByText('Lead recebido')
+        .click()
+      await page.getByRole('menuitem', { name: 'Venda perdida' }).click()
+
+      const dialog = page.getByRole('dialog')
+      await dialog.getByText('Motivo da perda').first().waitFor()
+      const confirm = dialog.getByRole('button', { name: 'Confirmar perda' })
+      expect(await confirm.isDisabled()).toBe(true)
+
+      const options = await dialog.locator('#loss-reason option').allInnerTexts()
+      expect(options).toEqual([
+        'Selecione um motivo',
+        'Preço',
+        'Contratação de concorrente',
+        'Falta de orçamento',
+        'Falta de interesse',
+        'Ausência de retorno',
+        'Produto incompatível com a necessidade',
+        'Projeto cancelado',
+        'Projeto adiado',
+      ])
+
+      await dialog.locator('#loss-reason').selectOption('PRICE')
+      await confirm.click()
+
+      await page
+        .getByRole('row', { name: /Jane Doe/ })
+        .getByTestId('lead-loss-cell')
+        .getByText('Preço')
+        .waitFor()
+    })
+
+    const lead = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/leads/${jane.id}`,
+        user.cookie,
+      )
+    ).json()
+    expect(lead.data).toMatchObject({
+      stage: 'LOST',
+      closeResult: 'LOST',
+      lossReason: 'PRICE',
+    })
+  }, 120_000)
+
+  it('should close a lead as lost with a reason from the lead panel', async () => {
+    const { user, workspace, jane } = await workspaceWithLeads()
+
+    await openAs(user.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
+      await page
+        .getByRole('row', { name: /Jane Doe/ })
+        .getByText('Lead recebido')
+        .click()
+      await page.getByRole('menuitem', { name: 'Registros e histórico' }).click()
+
+      await page.getByRole('button', { name: 'Marcar como perdido' }).click()
+      const form = page.getByTestId('close-lost-form')
+      const confirm = form.getByRole('button', { name: 'Confirmar perda' })
+      expect(await confirm.isDisabled()).toBe(true)
+
+      await form.locator('#lead-loss-reason').selectOption('PROJECT_POSTPONED')
+      await form.locator('#lead-loss-resume').fill('2027-03-01')
+      await form.locator('#lead-loss-detail').fill('Retoma depois do orçamento')
+      await confirm.click()
+
+      await page
+        .getByRole('row', { name: /Jane Doe/ })
+        .getByTestId('lead-loss-cell')
+        .getByText('Projeto adiado')
+        .waitFor()
+    })
+
+    const lead = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/leads/${jane.id}`,
+        user.cookie,
+      )
+    ).json()
+    expect(lead.data).toMatchObject({
+      stage: 'LOST',
+      lossReason: 'PROJECT_POSTPONED',
+      lossDetail: 'Retoma depois do orçamento',
+      lostReason: 'Projeto adiado',
+    })
+    expect(lead.data.lossResumeAt).toEqual(expect.any(String))
   }, 120_000)
 
   it('should filter the table by company', async () => {

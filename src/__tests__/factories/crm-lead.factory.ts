@@ -45,6 +45,9 @@ export function createFakeCrmLead(overrides?: Partial<CrmLead>): CrmLead {
     lostReason: null,
     lostNote: null,
     retryAt: null,
+    lossReason: null,
+    lossDetail: null,
+    lossResumeAt: null,
     externalSource: null,
     externalId: null,
     createdById: createId(),
@@ -90,6 +93,9 @@ export function createFakeCrmLeadDTO(
     lostReason: null,
     lostNote: null,
     retryAt: null,
+    lossReason: null,
+    lossDetail: null,
+    lossResumeAt: null,
     createdById: createId(),
     updatedById: null,
     position: 0,
@@ -120,6 +126,9 @@ export async function seedCrmLead(
       | 'lostReason'
       | 'lostNote'
       | 'retryAt'
+      | 'lossReason'
+      | 'lossDetail'
+      | 'lossResumeAt'
       | 'externalSource'
       | 'externalId'
     >
@@ -438,7 +447,8 @@ export function createFakeLostCrmLead(overrides?: Partial<CrmLead>): CrmLead {
     closeResult: 'LOST',
     closedAt: new Date(),
     lostReason: 'Preço',
-    lostNote: 'Achou caro',
+    lossReason: 'PRICE',
+    lossDetail: 'Achou caro',
     ...overrides,
   })
 }

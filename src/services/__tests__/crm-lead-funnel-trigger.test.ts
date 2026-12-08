@@ -40,6 +40,31 @@ describe('CrmLeadFunnelTrigger.fire', () => {
       event: 'SALE_CONFIRMED',
       source: 'opportunity_stage',
       refId: 'opp-1',
+      opportunityId: 'opp-1',
+    })
+  })
+
+  it('carries the loss reason of a SALE_LOST to the automation', async () => {
+    vi.mocked(CrmLeadFunnelRepository.findLeadId).mockResolvedValue(
+      ok('lead-1'),
+    )
+
+    await CrmLeadFunnelTrigger.fire(
+      { workspaceId: 'ws-1', leadId: 'lead-1' },
+      'SALE_LOST',
+      'proposal_status',
+      'doc-1',
+      { lossReason: 'NO_INTEREST', lossDetail: 'Sem verba agora' },
+    )
+
+    expect(CrmLeadAutomationService.trigger).toHaveBeenCalledWith({
+      workspaceId: 'ws-1',
+      leadId: 'lead-1',
+      event: 'SALE_LOST',
+      source: 'proposal_status',
+      refId: 'doc-1',
+      lossReason: 'NO_INTEREST',
+      lossDetail: 'Sem verba agora',
     })
   })
 

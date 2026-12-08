@@ -52,7 +52,7 @@ async function registerMeeting(owner: Owner, root: string, leadId: string) {
 }
 
 describe('lead funnel triggers: contact attempts keep the lead consistent', () => {
-  it('still advances the stage while firing SERVICE_STARTED', async () => {
+  it('advances the stage through one manual stage event', async () => {
     const owner = await authenticatedOwner()
     const { user, workspace } = owner
     const root = `/api/workspaces/${workspace.id}/crm/leads`
@@ -70,12 +70,20 @@ describe('lead funnel triggers: contact attempts keep the lead consistent', () =
       user.cookie,
     )
     expect(attempt.status).toBe(201)
-    expect((await attempt.json()).data.lead.stage).toBe('IN_CONTACT')
+    expect((await attempt.json()).data.lead.stage).toBe('IN_SERVICE')
 
     const lead = await (
       await getJson(`${root}/${created.data.id}`, user.cookie)
     ).json()
-    expect(lead.data.stage).toBe('IN_CONTACT')
+    expect(lead.data.stage).toBe('IN_SERVICE')
+
+    const events = (
+      await (
+        await getJson(`${root}/${created.data.id}/stage-events`, user.cookie)
+      ).json()
+    ).data as { toStage: string; mode: string }[]
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({ toStage: 'IN_SERVICE', mode: 'MANUAL' })
   })
 })
 
@@ -119,7 +127,7 @@ describe('PATCH /api/workspaces/[id]/crm/leads/[leadId]/meetings/[meetingId]', (
     const lead = await (
       await getJson(`${root}/${leadId}`, owner.user.cookie)
     ).json()
-    expect(lead.data.stage).toBe('OPPORTUNITY')
+    expect(lead.data.stage).toBe('DEMO_DONE')
   })
 
   it('completes with an empty body, stamping the current time', async () => {
@@ -191,7 +199,7 @@ describe('lead close keeps working with the funnel triggers', () => {
 
     const closed = await postJson(
       `${root}/${created.data.id}/close-lost`,
-      { lostReason: 'Sem orçamento' },
+      { lossReason: 'NO_BUDGET' },
       user.cookie,
     )
     expect(closed.status).toBe(201)
@@ -199,9 +207,10 @@ describe('lead close keeps working with the funnel triggers', () => {
     const lead = await (
       await getJson(`${root}/${created.data.id}`, user.cookie)
     ).json()
-    expect(lead.data.stage).toBe('CLOSED')
+    expect(lead.data.stage).toBe('LOST')
     expect(lead.data.closeResult).toBe('LOST')
-    expect(lead.data.lostReason).toBe('Sem orçamento')
+    expect(lead.data.lossReason).toBe('NO_BUDGET')
+    expect(lead.data.lostReason).toBe('Falta de orçamento')
   })
 })
 
@@ -273,7 +282,7 @@ describe('proposal of a lead through the public link', () => {
       await getJson(`${root}/${leadId}`, owner.user.cookie)
     ).json()
     expect(lead.data.id).toBe(leadId)
-    expect(lead.data.stage).toBe('PROPOSAL')
+    expect(lead.data.stage).toBe('PROPOSAL_SENT')
   })
 
   it('records a decline and answers a second answer with a conflict', async () => {
@@ -382,7 +391,7 @@ describe('opportunity moved to a WON or LOST stage', () => {
 
     const moved = await patchJson(
       `${deal.base}/opportunities/${deal.opportunityId}`,
-      { stageId: deal.lost },
+      { stageId: deal.lost, lossReason: 'PRICE' },
       owner.user.cookie,
     )
     expect(moved.status).toBe(200)

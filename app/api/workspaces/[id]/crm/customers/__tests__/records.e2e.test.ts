@@ -493,6 +493,19 @@ describe('customer records routes', () => {
   })
 })
 
+/** The customer the sale-confirmed hook registers a moment after the lead is won. */
+async function hookCustomerOf({ user, workspace }: Owner, leadId: string) {
+  const url = `/api/workspaces/${workspace.id}/crm/customers/by-lead/${leadId}`
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const badge = (await (await getJson(url, user.cookie)).json()).data as {
+      id: string
+    } | null
+    if (badge) return badge.id
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error('The won lead never got its customer')
+}
+
 describe('lead to customer', () => {
   it('should turn a won lead into a customer once and keep the lead as it was', async () => {
     const owner = await authenticatedOwner()
@@ -504,14 +517,17 @@ describe('lead to customer', () => {
       await (await getJson(`${base}/leads/${leadId}`, user.cookie)).json()
     ).data
 
+    const hookCustomerId = await hookCustomerOf(owner, leadId)
+
     const first = await postJson(
       `${base}/customers/from-lead`,
       { leadId, opportunityId: dealId },
       user.cookie,
     )
-    expect(first.status).toBe(201)
+    expect(first.status).toBe(200)
     const { customerId, created } = (await first.json()).data
-    expect(created).toBe(true)
+    expect(customerId).toBe(hookCustomerId)
+    expect(created).toBe(false)
 
     const second = await postJson(
       `${base}/customers/from-lead`,
@@ -596,11 +612,7 @@ describe('lead to customer', () => {
     const { user, workspace } = owner
     const base = `/api/workspaces/${workspace.id}/crm`
     const leadId = await wonLead(owner)
-    const { customerId } = (
-      await (
-        await postJson(`${base}/customers/from-lead`, { leadId }, user.cookie)
-      ).json()
-    ).data
+    const customerId = await hookCustomerOf(owner, leadId)
     await patchJson(
       `${customerPath(workspace.id, customerId)}/status`,
       { status: 'INACTIVE', reason: 'Sem uso' },

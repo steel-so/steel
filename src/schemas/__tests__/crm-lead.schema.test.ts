@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import {
   CloseCrmLeadLostSchema,
   CloseCrmLeadWonSchema,
@@ -189,8 +190,37 @@ describe('CloseCrmLeadWonSchema', () => {
 })
 
 describe('CloseCrmLeadLostSchema', () => {
-  it('should require a lostReason', () => {
+  it('should require a loss reason', () => {
     expect(CloseCrmLeadLostSchema.safeParse({}).success).toBe(false)
+  })
+
+  it.each(CRM_OPPORTUNITY_LOSS_REASONS)('should accept the reason %s', (lossReason) => {
+    expect(CloseCrmLeadLostSchema.safeParse({ lossReason }).success).toBe(true)
+  })
+
+  it('should reject the old free text and unknown reasons', () => {
+    expect(CloseCrmLeadLostSchema.safeParse({ lostReason: 'Preço' }).success).toBe(
+      false,
+    )
+    expect(CloseCrmLeadLostSchema.safeParse({ lossReason: 'Preço' }).success).toBe(
+      false,
+    )
+  })
+
+  it('should trim the detail, cap it and coerce the resume date', () => {
+    const parsed = CloseCrmLeadLostSchema.safeParse({
+      lossReason: 'PROJECT_POSTPONED',
+      lossDetail: '  volta em março  ',
+      lossResumeAt: '2027-03-01',
+    })
+    expect(parsed.data?.lossDetail).toBe('volta em março')
+    expect(parsed.data?.lossResumeAt).toBeInstanceOf(Date)
+    expect(
+      CloseCrmLeadLostSchema.safeParse({
+        lossReason: 'PRICE',
+        lossDetail: 'x'.repeat(1001),
+      }).success,
+    ).toBe(false)
   })
 })
 
@@ -283,10 +313,19 @@ describe('MoveCrmLeadStageSchema', () => {
       'NEGOTIATION',
       'AWAITING_APPROVAL',
       'WON',
-      'LOST',
     ]) {
       expect(MoveCrmLeadStageSchema.safeParse({ stage }).success).toBe(true)
     }
+  })
+
+  it('should require the loss reason to move to LOST', () => {
+    expect(MoveCrmLeadStageSchema.safeParse({ stage: 'LOST' }).success).toBe(
+      false,
+    )
+    expect(
+      MoveCrmLeadStageSchema.safeParse({ stage: 'LOST', lossReason: 'PRICE' })
+        .success,
+    ).toBe(true)
   })
 
   it('should reject the retired stages', () => {
@@ -295,16 +334,18 @@ describe('MoveCrmLeadStageSchema', () => {
     }
   })
 
-  it('should trim the reason and cap it at 1000 characters', () => {
+  it('should trim the loss detail and cap it at 1000 characters', () => {
     const parsed = MoveCrmLeadStageSchema.safeParse({
       stage: 'LOST',
-      reason: '  Preço  ',
+      lossReason: 'PRICE',
+      lossDetail: '  Caro  ',
     })
-    expect(parsed.data?.reason).toBe('Preço')
+    expect(parsed.data?.lossDetail).toBe('Caro')
     expect(
       MoveCrmLeadStageSchema.safeParse({
         stage: 'LOST',
-        reason: 'x'.repeat(1001),
+        lossReason: 'PRICE',
+        lossDetail: 'x'.repeat(1001),
       }).success,
     ).toBe(false)
   })

@@ -13,7 +13,7 @@ vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-demo-meeting.repository')
 vi.mock('@/src/repositories/crm-opportunity.repository')
 vi.mock('../crm-lead.service', () => ({
-  CrmLeadService: { registerMeeting: vi.fn() },
+  CrmLeadService: { registerMeeting: vi.fn(), completeMeeting: vi.fn() },
 }))
 
 import { CrmDemoMeetingRepository } from '@/src/repositories/crm-demo-meeting.repository'
@@ -153,7 +153,7 @@ describe('CrmDemoMeetingService.schedule', () => {
     expect(result.leadSync).toBe('SYNCED')
   })
 
-  it('keeps the demo when the funnel refuses the meeting', async () => {
+  it('keeps the demo when the lead is already closed and the funnel refuses the meeting', async () => {
     oppRepo.findById.mockResolvedValue(ok(opportunity({ leadId: 'l1' })))
     leadService.registerMeeting.mockResolvedValue(err(badRequest('stage')))
 
@@ -222,6 +222,42 @@ describe('CrmDemoMeetingService.update', () => {
 
   it('marks a demo as done', async () => {
     repo.findById.mockResolvedValue(ok(demo()))
+    expectOk(
+      await CrmDemoMeetingService.update('u1', 'ws1', 'e1', {
+        action: 'complete',
+      }),
+    )
+    expect(repo.update).toHaveBeenCalledWith('e1', { status: 'DONE' })
+    expect(leadService.completeMeeting).not.toHaveBeenCalled()
+  })
+
+  it('completes the lead meeting so the lead reaches Demonstração realizada', async () => {
+    repo.findById.mockResolvedValue(
+      ok(demo({ leadId: 'l1', leadMeetingId: 'm1' })),
+    )
+    leadService.completeMeeting.mockResolvedValue(ok({ id: 'm1' } as never))
+
+    expectOk(
+      await CrmDemoMeetingService.update('u1', 'ws1', 'e1', {
+        action: 'complete',
+      }),
+    )
+
+    expect(leadService.completeMeeting).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      'l1',
+      'm1',
+      {},
+    )
+  })
+
+  it('still marks the demo done when the lead meeting cannot be completed', async () => {
+    repo.findById.mockResolvedValue(
+      ok(demo({ leadId: 'l1', leadMeetingId: 'm1' })),
+    )
+    leadService.completeMeeting.mockResolvedValue(err(badRequest('closed')))
+
     expectOk(
       await CrmDemoMeetingService.update('u1', 'ws1', 'e1', {
         action: 'complete',

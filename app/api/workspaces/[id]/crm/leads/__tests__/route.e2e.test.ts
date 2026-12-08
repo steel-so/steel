@@ -279,7 +279,7 @@ describe('CRM lead sales funnel', () => {
     expect(people.data).toHaveLength(1)
   })
 
-  it('should not allow skipping a stage', async () => {
+  it('should register a meeting on a lead that has not been qualified yet', async () => {
     const { user, workspace } = await authenticatedOwner()
     const created = await (
       await postJson(
@@ -299,7 +299,8 @@ describe('CRM lead sales funnel', () => {
       },
       user.cookie,
     )
-    expect(res.status).toBe(409)
+    expect(res.status).toBe(201)
+    expect((await res.json()).data.lead.stage).toBe('DEMO_SCHEDULED')
   })
 
   it('should not allow closing won without a proposal presentation', async () => {
@@ -337,13 +338,15 @@ describe('CRM lead sales funnel', () => {
 
     const res = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads/${created.data.id}/close-lost`,
-      { lostReason: 'Sem resposta' },
+      { lossReason: 'NO_RESPONSE' },
       user.cookie,
     )
     expect(res.status).toBe(201)
     const body = await res.json()
     expect(body.data.stage).toBe('LOST')
     expect(body.data.closeResult).toBe('LOST')
+    expect(body.data.lossReason).toBe('NO_RESPONSE')
+    expect(body.data.lostReason).toBe('Ausência de retorno')
   })
 })
 
@@ -358,7 +361,7 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     ).json()
     await postJson(
       `/api/workspaces/${workspaceId}/crm/leads/${created.data.id}/close-lost`,
-      { lostReason: 'Sem resposta' },
+      { lossReason: 'NO_RESPONSE' },
       cookie,
     )
     return created.data.id as string
@@ -378,6 +381,9 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     expect(body.data.stage).toBe('RECEIVED')
     expect(body.data.closeResult).toBeNull()
     expect(body.data.lostReason).toBeNull()
+    expect(body.data.lossReason).toBeNull()
+    expect(body.data.lossDetail).toBeNull()
+    expect(body.data.lossResumeAt).toBeNull()
 
     const history = await getJson(
       `/api/workspaces/${workspace.id}/crm/leads/${leadId}/reopenings`,
@@ -388,7 +394,7 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     expect(historyBody.data).toHaveLength(1)
     expect(historyBody.data[0]).toMatchObject({
       reason: 'Cliente voltou a responder',
-      previousLostReason: 'Sem resposta',
+      previousLostReason: 'Ausência de retorno',
       toStage: 'RECEIVED',
     })
   })
@@ -504,7 +510,7 @@ describe('CRM funnel stages through the leads API', () => {
     expect(unknown.status).toBe(422)
   })
 
-  it('should mark the lead WON with closeResult and LOST with a reason', async () => {
+  it('should mark the lead WON with closeResult and LOST with a loss reason', async () => {
     const { user, workspace } = await authenticatedOwner()
     const won = await createLead(workspace.id, user.cookie, 'won@acme.com')
     const lost = await createLead(workspace.id, user.cookie, 'lost@acme.com')
@@ -521,12 +527,13 @@ describe('CRM funnel stages through the leads API', () => {
 
     const lostRes = await patchJson(
       `/api/workspaces/${workspace.id}/crm/leads/${lost}/stage`,
-      { stage: 'LOST', reason: 'Preço' },
+      { stage: 'LOST', lossReason: 'PRICE' },
       user.cookie,
     )
     expect((await lostRes.json()).data).toMatchObject({
       stage: 'LOST',
       closeResult: 'LOST',
+      lossReason: 'PRICE',
       lostReason: 'Preço',
     })
   })
@@ -619,5 +626,306 @@ describe('CRM funnel stages through the leads API', () => {
       stranger.cookie,
     )
     expect(res.status).toBe(403)
+  })
+})
+
+const LOSS_REASONS = [
+  ['PRICE', 'Preço'],
+  ['COMPETITOR_HIRED', 'Contratação de concorrente'],
+  ['NO_BUDGET', 'Falta de orçamento'],
+  ['NO_INTEREST', 'Falta de interesse'],
+  ['NO_RESPONSE', 'Ausência de retorno'],
+  ['PRODUCT_MISMATCH', 'Produto incompatível com a necessidade'],
+  ['PROJECT_CANCELED', 'Projeto cancelado'],
+  ['PROJECT_POSTPONED', 'Projeto adiado'],
+] as const
+
+async function openLead(workspaceId: string, cookie: string, email: string) {
+  const created = await (
+    await postJson(
+      `/api/workspaces/${workspaceId}/crm/leads`,
+      { name: 'Loss Lead', emails: [email], source: 'Google Ads' },
+      cookie,
+    )
+  ).json()
+  return created.data.id as string
+}
+
+describe('closing a lead as lost needs one of the eight loss reasons', () => {
+  it('should answer 422 without a reason, with free text or with an unknown reason', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await openLead(workspace.id, user.cookie, 'a@acme.com')
+    const url = `/api/workspaces/${workspace.id}/crm/leads/${leadId}/close-lost`
+
+    for (const body of [
+      {},
+      { lostReason: 'Sem resposta' },
+      { lossReason: 'Preço' },
+      { lossReason: 'UNKNOWN' },
+    ]) {
+      const res = await postJson(url, body, user.cookie)
+      expect(res.status).toBe(422)
+    }
+
+    const lead = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/leads/${leadId}`,
+        user.cookie,
+      )
+    ).json()
+    expect(lead.data.stage).toBe('RECEIVED')
+  })
+
+  it.each(LOSS_REASONS)(
+    'should close as lost with %s',
+    async (lossReason, label) => {
+      const { user, workspace } = await authenticatedOwner()
+      const leadId = await openLead(workspace.id, user.cookie, 'b@acme.com')
+
+      const res = await postJson(
+        `/api/workspaces/${workspace.id}/crm/leads/${leadId}/close-lost`,
+        { lossReason, lossDetail: '  Detalhes da perda  ' },
+        user.cookie,
+      )
+      expect(res.status).toBe(201)
+      expect((await res.json()).data).toMatchObject({
+        stage: 'LOST',
+        closeResult: 'LOST',
+        lossReason,
+        lossDetail: 'Detalhes da perda',
+        lossResumeAt: null,
+        lostReason: label,
+      })
+    },
+  )
+
+  it('should keep the resume date only for a postponed project', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const postponed = await openLead(workspace.id, user.cookie, 'c@acme.com')
+    const priced = await openLead(workspace.id, user.cookie, 'd@acme.com')
+
+    const first = await postJson(
+      `${base}/${postponed}/close-lost`,
+      { lossReason: 'PROJECT_POSTPONED', lossResumeAt: '2027-03-01' },
+      user.cookie,
+    )
+    expect((await first.json()).data.lossResumeAt).toEqual(expect.any(String))
+
+    const second = await postJson(
+      `${base}/${priced}/close-lost`,
+      { lossReason: 'PRICE', lossResumeAt: '2027-03-01' },
+      user.cookie,
+    )
+    expect((await second.json()).data.lossResumeAt).toBeNull()
+  })
+
+  it('should require the reason when moving the stage to LOST', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await openLead(workspace.id, user.cookie, 'e@acme.com')
+    const url = `/api/workspaces/${workspace.id}/crm/leads/${leadId}/stage`
+
+    const refused = await patchJson(url, { stage: 'LOST' }, user.cookie)
+    expect(refused.status).toBe(422)
+
+    const moved = await patchJson(
+      url,
+      { stage: 'LOST', lossReason: 'NO_BUDGET' },
+      user.cookie,
+    )
+    expect(moved.status).toBe(200)
+    expect((await moved.json()).data).toMatchObject({
+      stage: 'LOST',
+      lossReason: 'NO_BUDGET',
+    })
+  })
+
+  it('should keep the previous reason in the reopening history and clear it on the lead', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const leadId = await openLead(workspace.id, user.cookie, 'f@acme.com')
+    await postJson(
+      `${base}/${leadId}/close-lost`,
+      { lossReason: 'COMPETITOR_HIRED', lossDetail: 'Foi para a Acme' },
+      user.cookie,
+    )
+
+    const reopened = await postJson(
+      `${base}/${leadId}/reopen`,
+      { reason: 'Voltou a conversar' },
+      user.cookie,
+    )
+    expect((await reopened.json()).data).toMatchObject({
+      lossReason: null,
+      lossDetail: null,
+    })
+
+    const history = await (
+      await getJson(`${base}/${leadId}/reopenings`, user.cookie)
+    ).json()
+    expect(history.data[0]).toMatchObject({
+      previousLostReason: 'Contratação de concorrente',
+    })
+  })
+})
+
+describe('meetings of a lead in the demo stages', () => {
+  const meeting = {
+    scheduledAt: new Date().toISOString(),
+    format: 'ONLINE',
+    interestDetails: 'x',
+    identifiedNeed: 'y',
+  }
+
+  it.each([
+    ['QUALIFIED', 'DEMO_SCHEDULED', 1],
+    ['IN_SERVICE', 'DEMO_SCHEDULED', 1],
+    ['DEMO_SCHEDULED', 'DEMO_SCHEDULED', 1],
+    ['DEMO_DONE', 'DEMO_DONE', 0],
+  ] as const)(
+    'should register a meeting on a %s lead and end on %s',
+    async (from, to, movesToDemo) => {
+      const { user, workspace } = await authenticatedOwner()
+      const base = `/api/workspaces/${workspace.id}/crm/leads`
+      const leadId = await openLead(workspace.id, user.cookie, 'g@acme.com')
+      await patchJson(`${base}/${leadId}/stage`, { stage: from }, user.cookie)
+
+      const res = await postJson(
+        `${base}/${leadId}/meetings`,
+        meeting,
+        user.cookie,
+      )
+      expect(res.status).toBe(201)
+      expect((await res.json()).data.lead.stage).toBe(to)
+
+      const events = (
+        await (
+          await getJson(`${base}/${leadId}/stage-events`, user.cookie)
+        ).json()
+      ).data as { toStage: string; mode: string }[]
+      expect(
+        events.filter((event) => event.toStage === 'DEMO_SCHEDULED'),
+      ).toHaveLength(movesToDemo)
+      expect(events.every((event) => event.mode === 'MANUAL')).toBe(true)
+    },
+  )
+
+  it('should move the lead to DEMO_DONE when the meeting is completed, once', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const leadId = await openLead(workspace.id, user.cookie, 'h@acme.com')
+    await patchJson(
+      `${base}/${leadId}/stage`,
+      { stage: 'QUALIFIED' },
+      user.cookie,
+    )
+    const registered = await (
+      await postJson(`${base}/${leadId}/meetings`, meeting, user.cookie)
+    ).json()
+    const meetingId = registered.data.meeting.id as string
+
+    for (let i = 0; i < 2; i++) {
+      const done = await patchJson(
+        `${base}/${leadId}/meetings/${meetingId}`,
+        {},
+        user.cookie,
+      )
+      expect(done.status).toBe(200)
+    }
+
+    const lead = await (await getJson(`${base}/${leadId}`, user.cookie)).json()
+    expect(lead.data.stage).toBe('DEMO_DONE')
+    const events = (
+      await (
+        await getJson(`${base}/${leadId}/stage-events`, user.cookie)
+      ).json()
+    ).data as { toStage: string }[]
+    expect(
+      events.filter((event) => event.toStage === 'DEMO_DONE'),
+    ).toHaveLength(1)
+  })
+
+  it('should refuse a meeting on a closed lead', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const leadId = await openLead(workspace.id, user.cookie, 'i@acme.com')
+    await postJson(
+      `${base}/${leadId}/close-lost`,
+      { lossReason: 'NO_INTEREST' },
+      user.cookie,
+    )
+
+    const res = await postJson(
+      `${base}/${leadId}/meetings`,
+      meeting,
+      user.cookie,
+    )
+    expect(res.status).toBe(409)
+    expect((await res.json()).error.code).toBe('CRM_LEAD_ALREADY_CLOSED')
+  })
+})
+
+describe('a lead that reaches WON becomes a customer and stays a lead', () => {
+  async function customerOf(
+    workspaceId: string,
+    leadId: string,
+    cookie: string,
+  ) {
+    const url = `/api/workspaces/${workspaceId}/crm/customers/by-lead/${leadId}`
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const badge = (await (await getJson(url, cookie)).json()).data as {
+        id: string
+      } | null
+      if (badge) return badge
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    return null
+  }
+
+  it('should create the customer when the lead is moved manually to WON', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const leadId = await openLead(workspace.id, user.cookie, 'j@acme.com')
+
+    const moved = await patchJson(
+      `${base}/${leadId}/stage`,
+      { stage: 'WON' },
+      user.cookie,
+    )
+    expect(moved.status).toBe(200)
+
+    const customer = await customerOf(workspace.id, leadId, user.cookie)
+    expect(customer).toMatchObject({ status: 'ACTIVE' })
+
+    const lead = await (await getJson(`${base}/${leadId}`, user.cookie)).json()
+    expect(lead.data).toMatchObject({ stage: 'WON', closeResult: 'WON' })
+
+    const list = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/customers/records`,
+        user.cookie,
+      )
+    ).json()
+    expect(list.data.items).toHaveLength(1)
+  })
+
+  it('should not create a customer when the lead is lost', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/crm/leads`
+    const leadId = await openLead(workspace.id, user.cookie, 'k@acme.com')
+    await postJson(
+      `${base}/${leadId}/close-lost`,
+      { lossReason: 'PRICE' },
+      user.cookie,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+
+    const badge = await (
+      await getJson(
+        `/api/workspaces/${workspace.id}/crm/customers/by-lead/${leadId}`,
+        user.cookie,
+      )
+    ).json()
+    expect(badge.data).toBeNull()
   })
 })

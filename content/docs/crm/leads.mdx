@@ -112,14 +112,16 @@ registros levam o lead adiante sozinhos:
 | --- | --- |
 | **Registrar contato**: com quem falou, canal (telefone, WhatsApp, e-mail, reunião, outro), resultado e observação | *Em atendimento* |
 | **Qualificar lead**: previsão de fechamento, nome e cargo do decisor | *Lead qualificado* (se o lead estiver antes) |
-| **Registrar reunião** (data, formato, pessoa de contato, interesse, necessidade) | *Demonstração agendada* |
+| **Registrar reunião** (data, formato, pessoa de contato, interesse, necessidade). Vale em qualquer etapa em aberto; quem estava em *Lead qualificado* ou *Em atendimento* vai para *Demonstração agendada* | *Demonstração agendada* |
+| **Concluir a reunião** (ou a demonstração agendada pelas oportunidades) | *Demonstração realizada* |
 | **Criar proposta comercial** — a proposta nasce em **Documentos**, ligada ao lead (exige ao menos uma reunião) | *Proposta enviada* |
 | **Registrar apresentação** (data, forma, valor, termômetro de interesse, interações, negociações) e **Fechar como ganho** (data da assinatura, forma de cobrança, valor fechado) | *Venda realizada*, a partir de *Proposta enviada* |
 
 Um registro nunca faz o lead recuar: se ele já está numa etapa adiante, fica onde está.
 
-Ao fechar como ganho, o lead vira uma **Pessoa** no CRM e, quando a venda é
-confirmada, um [**Cliente**](/docs/crm/clientes). O lead segue intacto, com o
+Ao chegar em *Venda realizada* (fechando como ganho, movendo a etapa ou pela
+automação), o lead vira uma **Pessoa** no CRM e o
+[**Cliente**](/docs/crm/clientes) é criado na hora, uma única vez. O lead segue intacto, com o
 selo **Cliente** na página dele.
 
 Os campos obrigatórios de cada formulário do painel vêm com `*` (por exemplo,
@@ -194,8 +196,14 @@ seguida de outra mais recente. Uma mudança automática desfeita não se repete.
 
 ## Perder e reabrir
 
-Qualquer lead em aberto pode ser marcado como perdido, com o **Motivo da
-perda**. Um lead perdido pode ser reaberto, com o motivo da reabertura; ele volta
+Qualquer lead em aberto pode ser marcado como perdido, e o **Motivo da perda** é
+obrigatório: um dos oito motivos (Preço, Contratação de concorrente, Falta de
+orçamento, Falta de interesse, Ausência de retorno, Produto incompatível com a
+necessidade, Projeto cancelado, Projeto adiado), mais um detalhe opcional. Em
+*Projeto adiado* dá para informar quando retomar. O motivo aparece na tabela de
+leads (coluna **Motivo da perda**) e na página do lead. Quando a perda vem da
+automação, o motivo vem do evento: proposta recusada vira *Falta de interesse* e
+a falta de resposta vira *Ausência de retorno*. Um lead perdido pode ser reaberto, com o motivo da reabertura; ele volta
 para a etapa definida nas configurações, mas nunca além de uma etapa cujos
 registros estão faltando. Leads ganhos não são reabertos.
 

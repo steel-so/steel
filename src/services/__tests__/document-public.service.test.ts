@@ -353,10 +353,11 @@ describe('DocumentPublicService.accept()', () => {
       }),
     )
     expect(funnel).toHaveBeenCalledWith(
-      { workspaceId: 'ws1', documentId: 'd1' },
+      { workspaceId: 'ws1', documentId: 'd1', opportunityId: 'opp1' },
       'SALE_CONFIRMED',
       'proposal_status',
       'd1',
+      undefined,
     )
     await vi.waitFor(() =>
       expect(ownerEmail).toHaveBeenCalledWith(
@@ -554,10 +555,11 @@ describe('DocumentPublicService.decline()', () => {
     )
     expect(advance).not.toHaveBeenCalled()
     expect(funnel).toHaveBeenCalledWith(
-      { workspaceId: 'ws1', documentId: 'd1' },
+      expect.objectContaining({ workspaceId: 'ws1', documentId: 'd1' }),
       'SALE_LOST',
       'proposal_status',
       'd1',
+      { lossReason: 'NO_INTEREST', lossDetail: 'Preço alto' },
     )
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'reject' }),

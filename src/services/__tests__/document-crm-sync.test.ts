@@ -59,19 +59,14 @@ beforeEach(() => {
 })
 
 describe('advanceOpportunityOnAccept()', () => {
-  it('moves the deal to the first WON stage and leaves a note', async () => {
+  it('moves the deal to the first WON stage and leaves a note, leaving the funnel to the public answer', async () => {
     expect(await advanceOpportunityOnAccept(INPUT)).toEqual({ won: true })
     expect(opportunityRepo.update).toHaveBeenCalledWith(
       'opp1',
       expect.objectContaining({ stageId: 'won', wonAt: expect.any(Date) }),
     )
     expect(webhooks).toHaveBeenCalled()
-    expect(CrmLeadFunnelTrigger.fire).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: 'ws1', opportunityId: 'opp1' }),
-      'SALE_CONFIRMED',
-      'opportunity_stage',
-      'opp1',
-    )
+    expect(CrmLeadFunnelTrigger.fire).not.toHaveBeenCalled()
     expect(noteRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         opportunityId: 'opp1',

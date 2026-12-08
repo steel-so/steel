@@ -351,6 +351,39 @@ describe('CrmLeadRepository', () => {
       })
     })
 
+    it('should clear the structured loss reason and keep its label in the history', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const lossResumeAt = new Date('2027-03-01T12:00:00.000Z')
+      const lead = await seedCrmLead(workspace.id, user.id, {
+        stage: 'LOST',
+        closeResult: 'LOST',
+        closedAt: new Date('2026-09-01T12:00:00.000Z'),
+        lossReason: 'PROJECT_POSTPONED',
+        lossDetail: 'Volta em março',
+        lossResumeAt,
+      })
+
+      const reopened = expectOk(
+        await CrmLeadRepository.reopen(lead.id, {
+          workspaceId: workspace.id,
+          toStage: 'IN_SERVICE',
+          reason: 'Retomou',
+          reopenedById: user.id,
+        }),
+      )
+
+      expect(reopened.lossReason).toBeNull()
+      expect(reopened.lossDetail).toBeNull()
+      expect(reopened.lossResumeAt).toBeNull()
+
+      const history = expectOk(await CrmLeadRepository.listReopenings(lead.id))
+      expect(history[0]).toMatchObject({
+        previousLostReason: 'Projeto adiado',
+        previousLostNote: 'Volta em março',
+        previousRetryAt: lossResumeAt,
+      })
+    })
+
     it('should refuse a lead that is not lost (won or already reopened)', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const won = await seedCrmLead(workspace.id, user.id, {

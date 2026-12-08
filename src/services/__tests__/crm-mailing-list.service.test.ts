@@ -386,7 +386,7 @@ describe('CrmMailingListService', () => {
         'u1',
         'ws1',
         'lead1',
-        expect.objectContaining({ lostReason: 'Desqualificado' }),
+        expect.objectContaining({ lossReason: 'NO_INTEREST' }),
       )
       expect(mockedMemberRepo.remove).toHaveBeenCalledWith('m1')
       expect(mockedAudit).toHaveBeenCalledWith(
