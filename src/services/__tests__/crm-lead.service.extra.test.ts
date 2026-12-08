@@ -946,7 +946,7 @@ describe('CrmLeadService.convert() (legacy route)', () => {
   const wonLead = (overrides?: Parameters<typeof createFakeCrmLead>[0]) =>
     createFakeCrmLead({
       id: 'l1',
-      stage: 'CLOSED',
+      stage: 'WON',
       closeResult: 'WON',
       convertedPersonId: null,
       ...overrides,
@@ -1038,15 +1038,15 @@ describe('CrmLeadService.convert() (legacy route)', () => {
 
 describe('CrmLeadService — pipeline stage gating', () => {
   describe('registerContactAttempt()', () => {
-    it('should advance IN_CONTACT -> QUALIFIED on a REACHED outcome', async () => {
+    it('should advance RECEIVED -> IN_SERVICE on a REACHED outcome', async () => {
       mockRole()
-      const before = createFakeCrmLead({ id: 'l1', stage: 'IN_CONTACT' })
+      const before = createFakeCrmLead({ id: 'l1', stage: 'RECEIVED' })
       mockedLeadRepo.findById.mockResolvedValue(ok(before))
       mockedLeadRepo.createContactAttempt.mockResolvedValue(
         ok(createFakeCrmLeadContactAttempt({ leadId: 'l1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok({ ...before, stage: 'QUALIFIED' }),
+        ok({ ...before, stage: 'IN_SERVICE' }),
       )
 
       const result = expectOk(
@@ -1057,7 +1057,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
           attemptDto,
         ),
       )
-      expect(result.lead.stage).toBe('QUALIFIED')
+      expect(result.lead.stage).toBe('IN_SERVICE')
       expect(mockedDispatch).toHaveBeenCalledWith(
         expect.objectContaining({
           leadEvents: ['stage-changed'],
@@ -1066,10 +1066,10 @@ describe('CrmLeadService — pipeline stage gating', () => {
       )
     })
 
-    it('should not move a lead already past IN_CONTACT', async () => {
+    it('should not move a lead already past IN_SERVICE', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'OPPORTUNITY' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'DEMO_DONE' })),
       )
       mockedLeadRepo.createContactAttempt.mockResolvedValue(
         ok(createFakeCrmLeadContactAttempt({ leadId: 'l1' })),
@@ -1083,12 +1083,12 @@ describe('CrmLeadService — pipeline stage gating', () => {
           attemptDto,
         ),
       )
-      expect(result.lead.stage).toBe('OPPORTUNITY')
+      expect(result.lead.stage).toBe('DEMO_DONE')
       expect(mockedLeadRepo.update).not.toHaveBeenCalled()
       expect(mockedDispatch).not.toHaveBeenCalled()
       expect(mockedAudit).toHaveBeenCalledWith(
         expect.objectContaining({
-          meta: { contactAttempt: 'REACHED', stage: 'OPPORTUNITY' },
+          meta: { contactAttempt: 'REACHED', stage: 'DEMO_DONE' },
         }),
       )
     })
@@ -1139,7 +1139,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should edit an existing qualification without moving the stage', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.findQualification.mockResolvedValue(
         ok(createFakeCrmLeadQualification({ leadId: 'l1' })),
@@ -1156,7 +1156,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
       const result = expectOk(
         await CrmLeadService.upsertQualification('u1', 'ws1', 'l1', dto),
       )
-      expect(result.lead.stage).toBe('PROPOSAL')
+      expect(result.lead.stage).toBe('PROPOSAL_SENT')
       expect(result.qualification.decisionMakerName).toBe('Carlos')
       expect(mockedLeadRepo.update).not.toHaveBeenCalled()
       expect(mockedDispatch).not.toHaveBeenCalled()
@@ -1165,25 +1165,13 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should reject qualifying a closed lead', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'CLOSED' })),
+        ok(createFakeCrmLead({ stage: 'LOST' })),
       )
       expectErr(
         await CrmLeadService.upsertQualification('u1', 'ws1', 'l1', dto),
         'CRM_LEAD_ALREADY_CLOSED',
       )
-      expect(mockedLeadRepo.findQualification).not.toHaveBeenCalled()
-    })
-
-    it('should propagate a qualification lookup failure', async () => {
-      mockRole()
-      mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'QUALIFIED' })),
-      )
-      mockedLeadRepo.findQualification.mockResolvedValue(dbErr())
-      expectErr(
-        await CrmLeadService.upsertQualification('u1', 'ws1', 'l1', dto),
-        'DATABASE_ERROR',
-      )
+      expect(mockedLeadRepo.upsertQualification).not.toHaveBeenCalled()
     })
 
     it('should propagate an upsert failure', async () => {
@@ -1191,7 +1179,6 @@ describe('CrmLeadService — pipeline stage gating', () => {
       mockedLeadRepo.findById.mockResolvedValue(
         ok(createFakeCrmLead({ stage: 'QUALIFIED' })),
       )
-      mockedLeadRepo.findQualification.mockResolvedValue(ok(null))
       mockedLeadRepo.upsertQualification.mockResolvedValue(dbErr())
       expectErr(
         await CrmLeadService.upsertQualification('u1', 'ws1', 'l1', dto),
@@ -1200,12 +1187,11 @@ describe('CrmLeadService — pipeline stage gating', () => {
       expect(mockedLeadRepo.update).not.toHaveBeenCalled()
     })
 
-    it('should propagate a failure advancing to OPPORTUNITY', async () => {
+    it('should propagate a failure advancing to QUALIFIED', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'QUALIFIED' })),
+        ok(createFakeCrmLead({ stage: 'RECEIVED' })),
       )
-      mockedLeadRepo.findQualification.mockResolvedValue(ok(null))
       mockedLeadRepo.upsertQualification.mockResolvedValue(
         ok(createFakeCrmLeadQualification()),
       )
@@ -1221,7 +1207,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a failure creating the meeting', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'OPPORTUNITY' })),
+        ok(createFakeCrmLead({ stage: 'DEMO_DONE' })),
       )
       mockedLeadRepo.createMeeting.mockResolvedValue(dbErr())
       expectErr(
@@ -1236,21 +1222,21 @@ describe('CrmLeadService — pipeline stage gating', () => {
     function mockOpportunityWithMeeting() {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'OPPORTUNITY' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'DEMO_DONE' })),
       )
       mockedLeadRepo.listMeetings.mockResolvedValue(
         ok([createFakeCrmLeadMeeting({ leadId: 'l1' })]),
       )
     }
 
-    it('should reject creating a proposal outside OPPORTUNITY', async () => {
+    it('should reject creating a proposal on a closed lead', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'QUALIFIED' })),
+        ok(createFakeCrmLead({ stage: 'WON' })),
       )
       expectErr(
         await CrmLeadService.createProposal('u1', 'ws1', 'l1', { name: 'P' }),
-        'CRM_LEAD_STAGE_TRANSITION_INVALID',
+        'CRM_LEAD_ALREADY_CLOSED',
       )
       expect(mockedLeadRepo.listMeetings).not.toHaveBeenCalled()
     })
@@ -1258,7 +1244,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a meetings lookup failure', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'OPPORTUNITY' })),
+        ok(createFakeCrmLead({ stage: 'DEMO_DONE' })),
       )
       mockedLeadRepo.listMeetings.mockResolvedValue(dbErr())
       expectErr(
@@ -1274,7 +1260,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
         ok(createFakeCrmDocumentSummaryDTO({ id: 'd1', leadId: 'l1' })),
       )
       mockedLeadRepo.update.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
       )
 
       expectOk(
@@ -1332,7 +1318,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should reject a presentation outside PROPOSAL', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'OPPORTUNITY' })),
+        ok(createFakeCrmLead({ stage: 'DEMO_DONE' })),
       )
       expectErr(
         await CrmLeadService.registerProposalPresentation(
@@ -1350,7 +1336,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a document lookup failure', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ stage: 'PROPOSAL_SENT' })),
       )
       mockedDocuments.findInWorkspace.mockResolvedValue(
         err(notFound('Document')),
@@ -1370,7 +1356,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a failure saving the presentation', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
       )
       mockedDocuments.findInWorkspace.mockResolvedValue(
         ok(createFakeDocument({ id: 'p1', leadId: 'l1' })),
@@ -1394,7 +1380,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     function mockProposalWithPresentation() {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(
         ok([createFakeCrmLeadProposalPresentation({ leadId: 'l1' })]),
@@ -1404,7 +1390,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should reject closing an already closed lead', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'CLOSED' })),
+        ok(createFakeCrmLead({ stage: 'LOST' })),
       )
       expectErr(
         await CrmLeadService.closeWon('u1', 'ws1', 'l1', wonDto),
@@ -1415,7 +1401,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a presentations lookup failure', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(dbErr())
       expectErr(
@@ -1449,10 +1435,10 @@ describe('CrmLeadService — pipeline stage gating', () => {
   })
 
   describe('closeLost()', () => {
-    it('should close a PROPOSAL lead as lost once the proposal was presented', async () => {
+    it('should close a PROPOSAL_SENT lead as lost once the proposal was presented', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(
         ok([createFakeCrmLeadProposalPresentation({ leadId: 'l1' })]),
@@ -1473,22 +1459,23 @@ describe('CrmLeadService — pipeline stage gating', () => {
       expect(mockedLeadRepo.update).toHaveBeenCalledWith(
         'l1',
         expect.objectContaining({
-          stage: 'CLOSED',
+          stage: 'LOST',
           closeResult: 'LOST',
           lostReason: 'Preço',
           lostNote: 'Caro',
           retryAt,
         }),
+        expect.objectContaining({ mode: 'MANUAL', source: 'close-lost' }),
       )
       expect(mockedAudit).toHaveBeenCalledWith(
         expect.objectContaining({ meta: { closed: 'LOST', reason: 'Preço' } }),
       )
     })
 
-    it('should reject closing a PROPOSAL lead as lost without a presentation', async () => {
+    it('should reject closing a PROPOSAL_SENT lead as lost without a presentation', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(ok([]))
       expectErr(
@@ -1501,7 +1488,7 @@ describe('CrmLeadService — pipeline stage gating', () => {
     it('should propagate a presentations lookup failure', async () => {
       mockRole()
       mockedLeadRepo.findById.mockResolvedValue(
-        ok(createFakeCrmLead({ stage: 'PROPOSAL' })),
+        ok(createFakeCrmLead({ stage: 'PROPOSAL_SENT' })),
       )
       mockedLeadRepo.listProposalPresentations.mockResolvedValue(dbErr())
       expectErr(
@@ -1529,8 +1516,12 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
   function mockGateRecords(records: {
     attempts?: ('ATTEMPTED' | 'REACHED')[]
     qualified?: boolean
+    meeting?: boolean
     proposal?: boolean
   }) {
+    mockedLeadRepo.listMeetings.mockResolvedValue(
+      ok(records.meeting ? [createFakeCrmLeadMeeting({ leadId: 'l1' })] : []),
+    )
     mockedLeadRepo.listContactAttempts.mockResolvedValue(
       ok(
         (records.attempts ?? []).map((outcome) =>
@@ -1551,7 +1542,9 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
     mockedProposalRepo.findLatestByLeadId.mockResolvedValue(ok(null))
   }
 
-  function mockLost(reopenStage?: 'PROPOSAL' | 'QUALIFIED' | 'OPPORTUNITY') {
+  function mockLost(
+    reopenStage?: 'PROPOSAL_SENT' | 'QUALIFIED' | 'IN_SERVICE',
+  ) {
     mockRole()
     if (reopenStage) {
       mockedSettingsRepo.findByWorkspace.mockResolvedValue(
@@ -1563,33 +1556,52 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
     )
   }
 
-  it('should reopen at PROPOSAL when the lead has qualification and a proposal', async () => {
-    mockLost('PROPOSAL')
-    mockGateRecords({ attempts: ['REACHED'], qualified: true, proposal: true })
+  it('should reopen at PROPOSAL_SENT when the lead has a meeting and a proposal', async () => {
+    mockLost('PROPOSAL_SENT')
+    mockGateRecords({
+      attempts: ['REACHED'],
+      qualified: true,
+      meeting: true,
+      proposal: true,
+    })
     mockedLeadRepo.reopen.mockResolvedValue(
-      ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+      ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
     )
 
     expectOk(await CrmLeadService.reopen('u1', 'ws1', 'l1', { reason: 'r' }))
     expect(mockedLeadRepo.reopen).toHaveBeenCalledWith(
       'l1',
-      expect.objectContaining({ toStage: 'PROPOSAL' }),
+      expect.objectContaining({ toStage: 'PROPOSAL_SENT' }),
     )
     expect(mockedAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         meta: {
           reopened: true,
-          toStage: 'PROPOSAL',
-          configuredStage: 'PROPOSAL',
+          toStage: 'PROPOSAL_SENT',
+          configuredStage: 'PROPOSAL_SENT',
           previousLostReason: 'Preço',
         },
       }),
     )
   })
 
-  it('should clamp to QUALIFIED when only an effective contact exists', async () => {
-    mockLost('PROPOSAL')
+  it('should clamp to IN_SERVICE when only contact attempts exist', async () => {
+    mockLost('PROPOSAL_SENT')
     mockGateRecords({ attempts: ['ATTEMPTED', 'REACHED'] })
+    mockedLeadRepo.reopen.mockResolvedValue(
+      ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
+    )
+
+    expectOk(await CrmLeadService.reopen('u1', 'ws1', 'l1', { reason: 'r' }))
+    expect(mockedLeadRepo.reopen).toHaveBeenCalledWith(
+      'l1',
+      expect.objectContaining({ toStage: 'IN_SERVICE' }),
+    )
+  })
+
+  it('should clamp to QUALIFIED when only a qualification exists', async () => {
+    mockLost('PROPOSAL_SENT')
+    mockGateRecords({ qualified: true })
     mockedLeadRepo.reopen.mockResolvedValue(
       ok(createFakeCrmLead({ id: 'l1', stage: 'QUALIFIED' })),
     )
@@ -1601,9 +1613,9 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
     )
   })
 
-  it('should not treat a proposal without qualification as reaching PROPOSAL', async () => {
-    mockLost('PROPOSAL')
-    mockGateRecords({ proposal: true })
+  it('should keep RECEIVED when the lead has no records at all', async () => {
+    mockLost('PROPOSAL_SENT')
+    mockGateRecords({})
     mockedLeadRepo.reopen.mockResolvedValue(
       ok(createFakeCrmLead({ id: 'l1', stage: 'RECEIVED' })),
     )
@@ -1642,6 +1654,7 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
   it.each([
     ['contact attempts', 'attempts'],
     ['qualification', 'qualification'],
+    ['meetings', 'meetings'],
     ['proposal document', 'document'],
     ['legacy proposal', 'proposal'],
   ] as const)(
@@ -1653,6 +1666,8 @@ describe('CrmLeadService.reopen() — gates and failures', () => {
         mockedLeadRepo.listContactAttempts.mockResolvedValue(dbErr())
       } else if (which === 'qualification') {
         mockedLeadRepo.findQualification.mockResolvedValue(dbErr())
+      } else if (which === 'meetings') {
+        mockedLeadRepo.listMeetings.mockResolvedValue(dbErr())
       } else if (which === 'document') {
         mockedDocuments.latestProposalForLead.mockResolvedValue(dbErr())
       } else {
@@ -1804,11 +1819,11 @@ describe('CrmLeadService notifications', () => {
   it('should notify the owner when the lead is closed as lost', async () => {
     mockRole()
     mockedLeadRepo.findById.mockResolvedValue(
-      ok(createFakeCrmLead({ id: 'l1', stage: 'IN_CONTACT' })),
+      ok(createFakeCrmLead({ id: 'l1', stage: 'IN_SERVICE' })),
     )
     const closed = createFakeCrmLead({
       id: 'l1',
-      stage: 'CLOSED',
+      stage: 'LOST',
       closeResult: 'LOST',
       ownerId: 'seller1',
     })
@@ -1831,7 +1846,7 @@ describe('CrmLeadService notifications', () => {
   it('should notify the owner when the lead is closed as won', async () => {
     mockRole()
     mockedLeadRepo.findById.mockResolvedValue(
-      ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL' })),
+      ok(createFakeCrmLead({ id: 'l1', stage: 'PROPOSAL_SENT' })),
     )
     mockedLeadRepo.listProposalPresentations.mockResolvedValue(
       ok([createFakeCrmLeadProposalPresentation({ leadId: 'l1' })]),
@@ -1842,7 +1857,7 @@ describe('CrmLeadService notifications', () => {
     )
     const closed = createFakeCrmLead({
       id: 'l1',
-      stage: 'CLOSED',
+      stage: 'WON',
       closeResult: 'WON',
       ownerId: 'seller1',
     })

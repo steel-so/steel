@@ -28,13 +28,13 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
 
     const updated = await patchJson(
       `/api/workspaces/${workspace.id}/crm/settings`,
-      { leadReopenStage: 'IN_CONTACT', proposalValidityDays: 30 },
+      { leadReopenStage: 'IN_SERVICE', proposalValidityDays: 30 },
       user.cookie,
     )
     expect(updated.status).toBe(200)
     const updatedBody = await updated.json()
     expect(updatedBody.data).toMatchObject({
-      leadReopenStage: 'IN_CONTACT',
+      leadReopenStage: 'IN_SERVICE',
       proposalValidityDays: 30,
       isDefault: false,
     })
@@ -63,7 +63,7 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
 
     const res = await patchJson(
       `/api/workspaces/${workspace.id}/crm/settings`,
-      { proposalValidityDays: 0, leadReopenStage: 'CLOSED' },
+      { proposalValidityDays: 0, leadReopenStage: 'WON' },
       user.cookie,
     )
     expect(res.status).toBe(422)
@@ -93,5 +93,74 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       stranger.cookie,
     )
     expect(res.status).toBe(403)
+  })
+})
+
+describe('CRM settings: funnel automation limits', () => {
+  it('should serve the funnel defaults', async () => {
+    const { user, workspace } = await authenticatedOwner()
+
+    const res = await getJson(
+      `/api/workspaces/${workspace.id}/crm/settings`,
+      user.cookie,
+    )
+    expect((await res.json()).data).toMatchObject({
+      funnelAutomationEnabled: true,
+      funnelAutomationMaxStage: 'NEGOTIATION',
+      funnelAutomationDisabledEvents: [],
+      funnelAutomationMaxPerLeadPerDay: 5,
+      funnelNotifyOwner: true,
+    })
+  })
+
+  it('should let the owner change the limits', async () => {
+    const { user, workspace } = await authenticatedOwner()
+
+    const res = await patchJson(
+      `/api/workspaces/${workspace.id}/crm/settings`,
+      {
+        funnelAutomationEnabled: false,
+        funnelAutomationMaxStage: 'WON',
+        funnelAutomationDisabledEvents: ['SALE_LOST', 'DEMO_DONE'],
+        funnelAutomationMaxPerLeadPerDay: 2,
+        funnelNotifyOwner: false,
+      },
+      user.cookie,
+    )
+    expect(res.status).toBe(200)
+    expect((await res.json()).data).toMatchObject({
+      funnelAutomationEnabled: false,
+      funnelAutomationMaxStage: 'WON',
+      funnelAutomationDisabledEvents: ['SALE_LOST', 'DEMO_DONE'],
+      funnelAutomationMaxPerLeadPerDay: 2,
+      funnelNotifyOwner: false,
+      isDefault: false,
+    })
+  })
+
+  it('should let only OWNER/ADMIN change the limits', async () => {
+    const { workspace } = await authenticatedOwner()
+    const member = await addMember(workspace.id, 'MEMBER')
+
+    const res = await patchJson(
+      `/api/workspaces/${workspace.id}/crm/settings`,
+      { funnelAutomationEnabled: false },
+      member.cookie,
+    )
+    expect(res.status).toBe(403)
+  })
+
+  it('should reject unknown events, unknown stages and out-of-range caps', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const url = `/api/workspaces/${workspace.id}/crm/settings`
+
+    for (const body of [
+      { funnelAutomationDisabledEvents: ['NOPE'] },
+      { funnelAutomationMaxStage: 'CLOSED' },
+      { funnelAutomationMaxPerLeadPerDay: 0 },
+      { funnelAutomationMaxPerLeadPerDay: 101 },
+    ]) {
+      expect((await patchJson(url, body, user.cookie)).status).toBe(422)
+    }
   })
 })

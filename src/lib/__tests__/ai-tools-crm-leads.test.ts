@@ -64,7 +64,7 @@ describe('crm_list_leads', () => {
       company: 'Beta',
       ownerId: 'user_bruno',
       closeResult: 'WON',
-      stage: 'CLOSED',
+      stage: 'WON',
       score: 50,
       source: 'Indicação',
     }),
@@ -74,7 +74,7 @@ describe('crm_list_leads', () => {
       company: 'Gama',
       ownerId: null,
       closeResult: 'LOST',
-      stage: 'CLOSED',
+      stage: 'LOST',
       score: 5,
     }),
   ]
@@ -131,8 +131,10 @@ describe('crm_list_leads', () => {
 
   it('passes the stage filter to the service', async () => {
     svc.list.mockResolvedValue(ok([]))
-    await run(crmListLeadsTool, { stage: 'PROPOSAL' })
-    expect(svc.list).toHaveBeenCalledWith(ME, WS, { stage: 'PROPOSAL' })
+    await run(crmListLeadsTool, { stage: 'PROPOSAL_SENT' })
+    expect(svc.list).toHaveBeenCalledWith(ME, WS, {
+      stage: 'PROPOSAL_SENT',
+    })
   })
 
   it('caps the page size at 50 and paginates with offset', async () => {
@@ -356,11 +358,11 @@ describe('crm_close_lead_won', () => {
   }
 
   it('previews the close with formatted values', async () => {
-    svc.getById.mockResolvedValue(ok(lead({ stage: 'PROPOSAL' })))
+    svc.getById.mockResolvedValue(ok(lead({ stage: 'PROPOSAL_SENT' })))
     const preview = expectOk(await previewOf(crmCloseLeadWonTool, args))
     expect(preview.fields).toEqual(
       expect.arrayContaining([
-        { label: 'Etapa', before: 'Proposta', after: 'Fechado/Encerrado' },
+        { label: 'Etapa', before: 'Proposta enviada', after: 'Venda realizada' },
         { label: 'Resultado', before: null, after: 'Ganho' },
         { label: 'Cobrança', after: 'Mensal' },
         { label: 'Contrato assinado em', after: '05/10/2026' },
@@ -370,8 +372,8 @@ describe('crm_close_lead_won', () => {
     expect(amount?.after).toContain('1.500,50')
   })
 
-  it('refuses leads already closed or outside the proposal stage', async () => {
-    svc.getById.mockResolvedValue(ok(lead({ stage: 'CLOSED' })))
+  it('refuses leads already closed or before the proposal stage', async () => {
+    svc.getById.mockResolvedValue(ok(lead({ stage: 'LOST' })))
     expectErr(
       await previewOf(crmCloseLeadWonTool, args),
       'CRM_LEAD_ALREADY_CLOSED',
@@ -428,16 +430,16 @@ describe('crm_close_lead_lost', () => {
   })
 
   it('previews and refuses a closed lead', async () => {
-    svc.getById.mockResolvedValue(ok(lead({ stage: 'IN_CONTACT' })))
+    svc.getById.mockResolvedValue(ok(lead({ stage: 'IN_SERVICE' })))
     const preview = expectOk(await previewOf(crmCloseLeadLostTool, args))
     expect(preview.summary).toBe('Motivo: Preço')
     expect(preview.fields).toEqual(
       expect.arrayContaining([
-        { label: 'Etapa', before: 'Em contato', after: 'Fechado/Encerrado' },
+        { label: 'Etapa', before: 'Em atendimento', after: 'Venda perdida' },
         { label: 'Tentar de novo em', after: '10/01/2027' },
       ]),
     )
-    svc.getById.mockResolvedValue(ok(lead({ stage: 'CLOSED' })))
+    svc.getById.mockResolvedValue(ok(lead({ stage: 'LOST' })))
     expectErr(
       await previewOf(crmCloseLeadLostTool, args),
       'CRM_LEAD_ALREADY_CLOSED',
@@ -448,7 +450,7 @@ describe('crm_close_lead_lost', () => {
 
   it('closes as lost and maps errors', async () => {
     svc.closeLost.mockResolvedValue(
-      ok(lead({ stage: 'CLOSED', closeResult: 'LOST' })),
+      ok(lead({ stage: 'LOST', closeResult: 'LOST' })),
     )
     const out = expectOk(await run(crmCloseLeadLostTool, args))
     expect(svc.closeLost).toHaveBeenCalledWith(ME, WS, 'lead_1', {
@@ -466,7 +468,7 @@ describe('crm_reopen_lead', () => {
 
   it('previews a lost lead and refuses others', async () => {
     svc.getById.mockResolvedValue(
-      ok(lead({ stage: 'CLOSED', closeResult: 'LOST', lostReason: 'Preço' })),
+      ok(lead({ stage: 'LOST', closeResult: 'LOST', lostReason: 'Preço' })),
     )
     const preview = expectOk(await previewOf(crmReopenLeadTool, args))
     expect(preview.fields).toEqual([
@@ -491,12 +493,12 @@ describe('crm_reopen_lead', () => {
   })
 
   it('reopens and reports the stage', async () => {
-    svc.reopen.mockResolvedValue(ok(lead({ stage: 'IN_CONTACT' })))
+    svc.reopen.mockResolvedValue(ok(lead({ stage: 'IN_SERVICE' })))
     const out = expectOk(await run(crmReopenLeadTool, args))
     expect(svc.reopen).toHaveBeenCalledWith(ME, WS, 'lead_1', {
       reason: 'Cliente voltou',
     })
-    expect(out.summary).toContain('Em contato')
+    expect(out.summary).toContain('Em atendimento')
     svc.reopen.mockResolvedValue(err(dbErr))
     expectErr(await run(crmReopenLeadTool, args), 'DATABASE_ERROR')
   })

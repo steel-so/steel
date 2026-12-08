@@ -78,7 +78,7 @@ const DATA: Customer360DTO = {
     {
       id: 'l1',
       name: 'Lead aberto',
-      stage: 'IN_CONTACT',
+      stage: 'IN_SERVICE',
       ownerName: null,
       createdAt: '2026-11-01T12:00:00.000Z',
     },

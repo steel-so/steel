@@ -56,7 +56,7 @@ describe('CrmLeadRepository.search() with the NL lead filter', () => {
     const mine = await seedSearchableLead(workspace.id, user.id, { name: 'A' })
     await seedSearchableLead(workspace.id, user.id, {
       name: 'Fechado',
-      stage: 'CLOSED',
+      stage: 'WON',
       closeResult: 'WON',
     })
     await seedSearchableLead(workspace.id, user.id, {

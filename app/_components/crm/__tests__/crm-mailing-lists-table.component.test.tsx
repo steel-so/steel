@@ -68,7 +68,7 @@ const LEADS = [
     name: 'Carla',
     emails: ['carla@acme.com'],
     phones: [],
-    stage: 'PROPOSAL',
+    stage: 'PROPOSAL_SENT',
   },
 ]
 

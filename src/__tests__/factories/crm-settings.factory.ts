@@ -12,6 +12,7 @@ export function createFakeCrmSettings(
     id: createId(),
     workspaceId: createId(),
     ...CRM_SETTINGS_DEFAULTS,
+    funnelAutomationDisabledEvents: [],
     updatedById: null,
     createdAt: now,
     updatedAt: now,
@@ -25,6 +26,7 @@ export function createFakeCrmSettingsDTO(
   return {
     workspaceId: createId(),
     ...CRM_SETTINGS_DEFAULTS,
+    funnelAutomationDisabledEvents: [],
     isDefault: true,
     updatedById: null,
     updatedAt: null,
@@ -40,6 +42,11 @@ export async function seedCrmSettings(
       | 'leadReopenStage'
       | 'proposalValidityDays'
       | 'notifyProposalExpiry'
+      | 'funnelAutomationEnabled'
+      | 'funnelAutomationMaxStage'
+      | 'funnelAutomationDisabledEvents'
+      | 'funnelAutomationMaxPerLeadPerDay'
+      | 'funnelNotifyOwner'
       | 'updatedById'
     >
   >,

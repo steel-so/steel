@@ -231,7 +231,7 @@ describe('CrmNewsletterSegmentRepository', () => {
       [{ type: 'openOpportunity', value: true }, ['ana']],
       [{ type: 'openOpportunity', value: false }, ['bia', 'cris', 'del']],
       [{ type: 'leadStage', stages: ['QUALIFIED'] }, ['bia']],
-      [{ type: 'leadStage', stages: ['CLOSED'] }, []],
+      [{ type: 'leadStage', stages: ['LOST'] }, []],
     ]
     for (const [condition, expected] of cases) {
       expect(

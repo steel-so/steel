@@ -63,7 +63,7 @@ describe('CrmLeadRepository', () => {
         seedUser(),
       ])
       const emails = ['jane@acme.com']
-      await seedCrmLead(workspace.id, user.id, { emails, stage: 'CLOSED' })
+      await seedCrmLead(workspace.id, user.id, { emails, stage: 'LOST' })
       await seedCrmLead(workspace.id, user.id, {
         emails,
         deletedAt: new Date(),
@@ -297,7 +297,7 @@ describe('CrmLeadRepository', () => {
       const closedAt = new Date('2026-09-01T12:00:00.000Z')
       const retryAt = new Date('2026-12-01T12:00:00.000Z')
       const lead = await seedCrmLead(workspace.id, user.id, {
-        stage: 'CLOSED',
+        stage: 'LOST',
         closeResult: 'LOST',
         closedAt,
         lostReason: 'Preço',
@@ -308,13 +308,13 @@ describe('CrmLeadRepository', () => {
       const reopened = expectOk(
         await CrmLeadRepository.reopen(lead.id, {
           workspaceId: workspace.id,
-          toStage: 'IN_CONTACT',
+          toStage: 'IN_SERVICE',
           reason: 'Cliente pediu nova proposta',
           reopenedById: user.id,
         }),
       )
 
-      expect(reopened.stage).toBe('IN_CONTACT')
+      expect(reopened.stage).toBe('IN_SERVICE')
       expect(reopened.closeResult).toBeNull()
       expect(reopened.closedAt).toBeNull()
       expect(reopened.lostReason).toBeNull()
@@ -325,7 +325,7 @@ describe('CrmLeadRepository', () => {
       const history = expectOk(await CrmLeadRepository.listReopenings(lead.id))
       expect(history).toHaveLength(1)
       expect(history[0]).toMatchObject({
-        toStage: 'IN_CONTACT',
+        toStage: 'IN_SERVICE',
         reason: 'Cliente pediu nova proposta',
         previousLostReason: 'Preço',
         previousLostNote: 'Achou caro',
@@ -338,7 +338,7 @@ describe('CrmLeadRepository', () => {
     it('should refuse a lead that is not lost (won or already reopened)', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const won = await seedCrmLead(workspace.id, user.id, {
-        stage: 'CLOSED',
+        stage: 'WON',
         closeResult: 'WON',
       })
 
@@ -363,7 +363,7 @@ describe('CrmLeadRepository', () => {
         seedUser(),
       ])
       const lead = await seedCrmLead(other.id, user.id, {
-        stage: 'CLOSED',
+        stage: 'LOST',
         closeResult: 'LOST',
       })
 
@@ -610,7 +610,7 @@ describe('CrmLeadRepository (lifecycle and failures)', () => {
     expectErr(
       await CrmLeadRepository.reopen('l', {
         workspaceId: 'w',
-        toStage: 'IN_CONTACT',
+        toStage: 'IN_SERVICE',
         reason: 'x',
         reopenedById: 'u',
       }),
