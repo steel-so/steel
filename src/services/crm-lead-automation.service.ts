@@ -24,7 +24,10 @@ import {
   lostFieldsFor,
   revertStageEvent,
 } from './crm-lead-stage.service'
-import { notifyCrmLeadStageAutomated } from './crm-notifications'
+import {
+  notifyCrmLeadQualified,
+  notifyCrmStageAutoChanged,
+} from './crm-notification-helpers'
 import { CrmPipelineService } from './crm-pipeline.service'
 import { CrmSettingsService } from './crm-settings.service'
 
@@ -270,14 +273,26 @@ async function apply(input: LeadAutomationInput): Promise<Outcome> {
       refId,
     )
     if (stored.ok && stored.value) {
-      void notifyCrmLeadStageAutomated({
+      void notifyCrmStageAutoChanged({
         workspaceId,
-        lead: after,
+        leadId,
+        leadName: after.name,
+        ownerId: after.ownerId,
         fromStageLabel: CRM_LEAD_STAGE_LABELS[lead.stage],
         toStageLabel: CRM_LEAD_STAGE_LABELS[after.stage],
-        stageEventId: stored.value.id,
+        reason: event,
+        historyId: stored.value.id,
       })
     }
+  }
+  if (after.stage === 'QUALIFIED' && lead.stage !== 'QUALIFIED') {
+    void notifyCrmLeadQualified({
+      workspaceId,
+      leadId,
+      leadName: after.name,
+      ownerId: after.ownerId,
+      score: after.score,
+    })
   }
   void indexSearchDocument('crm-lead', workspaceId, leadId)
   return ok({ applied: true })

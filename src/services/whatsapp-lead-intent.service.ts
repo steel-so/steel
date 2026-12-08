@@ -11,7 +11,10 @@ import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.r
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from './crm-lead-signal.service'
-import { notifyCrmCommercialInterest } from './crm-notification-helpers'
+import {
+  notifyCrmCommercialInterest,
+  notifyCrmLeadReplied,
+} from './crm-notification-helpers'
 
 type InboundMessage = Pick<
   WhatsAppMessage,
@@ -19,7 +22,8 @@ type InboundMessage = Pick<
 >
 
 /** Tells the lead owner (catalog notice) about the message that showed interest. */
-async function notifyCommercialInterest(
+async function notifyLeadOwner(
+  kind: 'interest' | 'replied',
   ref: { workspaceId: string; personId: string | null; phone: string },
   message: InboundMessage,
 ): Promise<void> {
@@ -28,7 +32,9 @@ async function notifyCommercialInterest(
     if (!leadId.ok || !leadId.value) return
     const lead = await CrmLeadRepository.findById(leadId.value, ref.workspaceId)
     if (!lead.ok) return
-    await notifyCrmCommercialInterest({
+    const notify =
+      kind === 'interest' ? notifyCrmCommercialInterest : notifyCrmLeadReplied
+    await notify({
       workspaceId: ref.workspaceId,
       leadId: lead.value.id,
       leadName: lead.value.name,
@@ -86,6 +92,16 @@ export const WhatsAppLeadIntentService = {
         excerpt: null,
       })
 
+      void notifyLeadOwner(
+        'replied',
+        {
+          workspaceId: message.workspaceId,
+          personId: contact.value.crmPersonId,
+          phone: contact.value.waId,
+        },
+        message,
+      )
+
       const signals = aiSignals ?? detectCommercialSignals(message.text ?? '')
       for (const kind of signals) {
         await CrmLeadSignalService.record({
@@ -108,7 +124,7 @@ export const WhatsAppLeadIntentService = {
           'whatsapp_intent',
           message.id,
         )
-        void notifyCommercialInterest(ref, message)
+        void notifyLeadOwner('interest', ref, message)
         void emitWorkflowTrigger('commercial-interest-detected', {
           workspaceId: message.workspaceId,
           refId: `whatsapp:${message.id}`,

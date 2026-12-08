@@ -35,8 +35,9 @@ vi.mock('../crm-lead-stage.service', () => ({
 vi.mock('../crm-lead-customer-hook', () => ({
   ensureCustomerForWonLead: vi.fn(),
 }))
-vi.mock('../crm-notifications', () => ({
-  notifyCrmLeadStageAutomated: vi.fn(),
+vi.mock('../crm-notification-helpers', () => ({
+  notifyCrmStageAutoChanged: vi.fn(),
+  notifyCrmLeadQualified: vi.fn(),
 }))
 vi.mock('../crm-pipeline.service', () => ({
   CrmPipelineService: { resolveDefaultStage: vi.fn() },
@@ -54,7 +55,7 @@ import { resolvePersonForLead } from '../crm-lead.service'
 import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { revertStageEvent } from '../crm-lead-stage.service'
 import { CrmLeadAutomationService } from '../crm-lead-automation.service'
-import { notifyCrmLeadStageAutomated } from '../crm-notifications'
+import { notifyCrmStageAutoChanged } from '../crm-notification-helpers'
 import { CrmPipelineService } from '../crm-pipeline.service'
 import { CrmSettingsService } from '../crm-settings.service'
 
@@ -67,7 +68,7 @@ const mockedMember = vi.mocked(assertModuleMember)
 const mockedPipeline = vi.mocked(CrmPipelineService)
 const mockedResolvePerson = vi.mocked(resolvePersonForLead)
 const mockedRevert = vi.mocked(revertStageEvent)
-const mockedNotify = vi.mocked(notifyCrmLeadStageAutomated)
+const mockedNotify = vi.mocked(notifyCrmStageAutoChanged)
 const mockedAudit = vi.mocked(auditMutation)
 
 const base = {
@@ -334,7 +335,7 @@ describe('CrmLeadAutomationService.trigger()', () => {
     expect(mockedNotify).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: 'ws1',
-        stageEventId: 'e9',
+        historyId: 'e9',
         fromStageLabel: 'Lead recebido',
         toStageLabel: 'Em atendimento',
       }),
