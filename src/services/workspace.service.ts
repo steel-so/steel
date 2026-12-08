@@ -24,6 +24,7 @@ import {
   WorkspaceSlugSchema,
 } from '../schemas/workspace.schema'
 import { assertMember } from './authz'
+import { provisionCrmDashboardsIfCrmEnabled } from './crm-dashboard-provision.service'
 import { provisionCrmReportsIfCrmEnabled } from './crm-report-provision.service'
 import { queueWorkspaceDeletion } from './workspace-deletion'
 
@@ -103,6 +104,7 @@ export const WorkspaceService = {
 
     void indexSearchDocument('member', result.value.id, actorId)
     await provisionCrmReportsIfCrmEnabled(result.value.id)
+    await provisionCrmDashboardsIfCrmEnabled(result.value.id)
     return ok(toWorkspaceDTO(result.value))
   },
 

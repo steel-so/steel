@@ -62,6 +62,62 @@ export const CrmDashboardRepository = {
     }
   },
 
+  /**
+   * The dashboard provisioned from a system template, deleted or not: a
+   * template the workspace removed must not come back.
+   */
+  async findByTemplateKey(
+    workspaceId: string,
+    module: ModuleKind,
+    templateKey: string,
+  ): Promise<Result<CrmDashboard | null>> {
+    try {
+      const dashboard = await prisma.crmDashboard.findFirst({
+        where: {
+          workspaceId,
+          module,
+          settings: { path: ['templateKey'], equals: templateKey },
+        },
+      })
+      return ok(dashboard)
+    } catch (error) {
+      return err(dbError('Failed to find CRM dashboard by template', error))
+    }
+  },
+
+  /** Dashboard and widgets in one transaction: never an empty template. */
+  async createWithWidgets(data: {
+    workspaceId: string
+    createdById: string
+    title: string
+    module: ModuleKind
+    settings: Prisma.InputJsonValue
+    widgets: {
+      type: CrmWidgetType
+      x: number
+      y: number
+      w: number
+      h: number
+      page: number
+      config: Prisma.InputJsonValue
+    }[]
+  }): Promise<Result<CrmDashboard>> {
+    try {
+      const { widgets, ...dashboard } = data
+      const created = await prisma.$transaction(async (tx) => {
+        const position = await tx.crmDashboard.count({
+          where: { workspaceId: data.workspaceId, deletedAt: null },
+        })
+        return tx.crmDashboard.create({
+          data: { ...dashboard, position, widgets: { create: widgets } },
+        })
+      })
+      return ok(created)
+    } catch (error) {
+      return err(dbError('Failed to create CRM dashboard with widgets', error))
+    }
+  },
+
   async update(
     id: string,
     data: {

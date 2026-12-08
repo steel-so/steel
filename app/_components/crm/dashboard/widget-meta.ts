@@ -388,6 +388,8 @@ export interface SalesKindMeta {
     pipeline?: boolean
     stalledDays?: boolean
     limit?: number
+    /** `report-*`: report, period preset and the KPI / series pickers. */
+    report?: 'kpis' | 'series'
   }
 }
 
@@ -462,6 +464,21 @@ export const SALES_KIND_META: SalesKindMeta[] = [
       'Propostas de CRM > Documentos aguardando resposta e vencendo nesta semana.',
     size: { w: 4, h: 4 },
     uses: { limit: 4 },
+  },
+  {
+    kind: 'report-kpis',
+    label: 'Indicadores de relatório',
+    description:
+      'KPIs de Campanhas ou Desempenho comercial, calculados como no relatório.',
+    size: { w: 12, h: 5 },
+    uses: { report: 'kpis' },
+  },
+  {
+    kind: 'report-series',
+    label: 'Série de relatório',
+    description: 'Funil, tendência ou ranking de um relatório, em barras.',
+    size: { w: 6, h: 7 },
+    uses: { report: 'series' },
   },
 ]
 

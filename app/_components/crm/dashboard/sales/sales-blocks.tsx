@@ -43,7 +43,11 @@ import {
  * modo TV os limites crescem (`--sales-scale`): um bloco baixo continua
  * legível a 5 m.
  */
-function fluid(min: number, cq: number, max: number): React.CSSProperties {
+export function fluid(
+  min: number,
+  cq: number,
+  max: number,
+): React.CSSProperties {
   return {
     fontSize: `clamp(calc(${min}rem * var(--sales-scale, 1)), ${cq}cqmin, calc(${max}rem * var(--sales-scale, 1)))`,
   }
@@ -52,7 +56,7 @@ function fluid(min: number, cq: number, max: number): React.CSSProperties {
 /** Escala dos limites de fonte no modo TV. */
 const TV_SCALE = 1.7
 
-function Shell({
+export function Shell({
   children,
   className,
 }: {
@@ -147,7 +151,7 @@ function Trend({
   )
 }
 
-function Stat({
+export function Stat({
   label,
   value,
   tone,

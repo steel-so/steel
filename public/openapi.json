@@ -45078,7 +45078,9 @@
                               "stalled",
                               "proposals",
                               "scoreboard",
-                              "wins-feed"
+                              "wins-feed",
+                              "report-kpis",
+                              "report-series"
                             ]
                           },
                           "title": {
@@ -45105,6 +45107,28 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 20
+                          },
+                          "report": {
+                            "type": "string",
+                            "enum": ["campaigns", "sales-performance"]
+                          },
+                          "metrics": {
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            }
+                          },
+                          "series": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "reportPeriod": {
+                            "type": "string",
+                            "enum": ["today", "7d", "30d", "90d", "month", "last-month", "quarter", "year"]
                           }
                         },
                         "required": ["kind"]
@@ -82004,7 +82028,9 @@
                 "stalled",
                 "proposals",
                 "scoreboard",
-                "wins-feed"
+                "wins-feed",
+                "report-kpis",
+                "report-series"
               ]
             }
           },
@@ -82047,6 +82073,43 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 20
+            }
+          },
+          {
+            "name": "report",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["campaigns", "sales-performance"]
+            }
+          },
+          {
+            "name": "metrics",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 600
+            }
+          },
+          {
+            "name": "series",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "reportPeriod",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["today", "7d", "30d", "90d", "month", "last-month", "quarter", "year"]
             }
           }
         ],
@@ -122635,7 +122698,9 @@
                               "stalled",
                               "proposals",
                               "scoreboard",
-                              "wins-feed"
+                              "wins-feed",
+                              "report-kpis",
+                              "report-series"
                             ]
                           },
                           "title": {
@@ -122662,6 +122727,28 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 20
+                          },
+                          "report": {
+                            "type": "string",
+                            "enum": ["campaigns", "sales-performance"]
+                          },
+                          "metrics": {
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            }
+                          },
+                          "series": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "reportPeriod": {
+                            "type": "string",
+                            "enum": ["today", "7d", "30d", "90d", "month", "last-month", "quarter", "year"]
                           }
                         },
                         "required": ["kind"]
@@ -169886,7 +169973,9 @@
                               "stalled",
                               "proposals",
                               "scoreboard",
-                              "wins-feed"
+                              "wins-feed",
+                              "report-kpis",
+                              "report-series"
                             ]
                           },
                           "title": {
@@ -169913,6 +170002,28 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 20
+                          },
+                          "report": {
+                            "type": "string",
+                            "enum": ["campaigns", "sales-performance"]
+                          },
+                          "metrics": {
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            }
+                          },
+                          "series": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 60
+                          },
+                          "reportPeriod": {
+                            "type": "string",
+                            "enum": ["today", "7d", "30d", "90d", "month", "last-month", "quarter", "year"]
                           }
                         },
                         "required": ["kind"]
@@ -258051,9 +258162,132 @@
               }
             },
             "required": ["kind", "rows"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "report": {
+                "type": "string",
+                "enum": ["campaigns", "sales-performance"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "report-kpis"
+              },
+              "kpis": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": ["text", "int", "percent", "currency", "duration", "date"]
+                    },
+                    "hint": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["key", "label", "value", "format", "hint"]
+                }
+              }
+            },
+            "required": ["report", "title", "from", "to", "kind", "kpis"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "report": {
+                "type": "string",
+                "enum": ["campaigns", "sales-performance"]
+              },
+              "title": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "const": "report-series"
+              },
+              "series": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "type": "string",
+                        "enum": ["text", "int", "percent", "currency", "duration", "date"]
+                      },
+                      "points": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["label", "value"]
+                        }
+                      }
+                    },
+                    "required": ["key", "label", "format", "points"]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["report", "title", "from", "to", "kind", "series"]
           }
         ],
-        "description": "Métrica do kit de Vendas; o formato depende de `kind` (meta, ranking, pipeline, previsão, conversão, ticket/ciclo, parados, propostas, placar do dia, vitórias)."
+        "description": "Métrica do kit de Vendas; o formato depende de `kind` (meta, ranking, pipeline, previsão, conversão, ticket/ciclo, parados, propostas, placar do dia, vitórias, indicadores e séries de relatório)."
       },
       "CrmSalesPerformanceReport": {
         "type": "object",

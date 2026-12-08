@@ -14,6 +14,7 @@ vi.mock('@/src/repositories/user.repository')
 vi.mock('@/src/services/whatsapp-dashboard-seed.service')
 vi.mock('@/src/services/crm-pipeline-seed.service')
 vi.mock('@/src/services/crm-report-provision.service')
+vi.mock('@/src/services/crm-dashboard-provision.service')
 vi.mock('@/src/services/sd-seed.service')
 vi.mock('@/src/services/sd-dashboard-seed.service')
 
@@ -22,6 +23,7 @@ import { logger } from '@/lib/axiom/logger'
 import type { SdSeedSummary } from '@/src/repositories/sd-seed.repository'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
+import { provisionCrmDashboards } from '@/src/services/crm-dashboard-provision.service'
 import { CrmPipelineSeedService } from '@/src/services/crm-pipeline-seed.service'
 import { provisionCrmReports } from '@/src/services/crm-report-provision.service'
 import { SdDashboardSeedService } from '@/src/services/sd-dashboard-seed.service'
@@ -36,10 +38,13 @@ const mockedPipelineSeedService = vi.mocked(CrmPipelineSeedService)
 const mockedSdSeedService = vi.mocked(SdSeedService)
 const mockedSdDashboardSeed = vi.mocked(SdDashboardSeedService)
 const mockedProvisionReports = vi.mocked(provisionCrmReports)
+const mockedProvisionDashboards = vi.mocked(provisionCrmDashboards)
 
 beforeEach(() => {
   mockedProvisionReports.mockReset()
   mockedProvisionReports.mockResolvedValue(ok({ created: [] }))
+  mockedProvisionDashboards.mockReset()
+  mockedProvisionDashboards.mockResolvedValue(ok({ created: [] }))
 })
 
 const platformAdmin = createFakeUser({
@@ -471,6 +476,63 @@ describe('WorkspaceModuleAccessService failure paths', () => {
     expect(value.seedWarnings?.join(' ')).toContain('relatórios padrão')
   })
 
+  it('setEnabled() should provision the default CRM dashboards when granting CRM', async () => {
+    mockedUserRepo.findById.mockResolvedValue(ok(platformAdmin))
+    mockedRepo.upsert.mockResolvedValue(
+      ok(
+        createFakeWorkspaceModuleAccess({
+          workspaceId: 'ws1',
+          module: 'CRM',
+          enabled: true,
+        }),
+      ),
+    )
+    mockedPipelineSeedService.seedDefaultPipeline.mockResolvedValue(
+      ok(undefined),
+    )
+
+    expectOk(
+      await WorkspaceModuleAccessService.setEnabled(
+        platformAdmin.id,
+        'ws1',
+        'CRM',
+        true,
+      ),
+    )
+    expect(mockedProvisionDashboards).toHaveBeenCalledWith('ws1')
+  })
+
+  it('setEnabled() should still grant CRM and warn when the dashboards provisioning fails', async () => {
+    mockedUserRepo.findById.mockResolvedValue(ok(platformAdmin))
+    mockedRepo.upsert.mockResolvedValue(
+      ok(
+        createFakeWorkspaceModuleAccess({
+          workspaceId: 'ws1',
+          module: 'CRM',
+          enabled: true,
+        }),
+      ),
+    )
+    mockedPipelineSeedService.seedDefaultPipeline.mockResolvedValue(
+      ok(undefined),
+    )
+    mockedProvisionDashboards.mockResolvedValue(err(databaseError('boom')))
+
+    const value = expectOk(
+      await WorkspaceModuleAccessService.setEnabled(
+        platformAdmin.id,
+        'ws1',
+        'CRM',
+        true,
+      ),
+    )
+    expect(logger.error).toHaveBeenCalledWith(
+      'workspace_module_access.seed_crm_dashboards_failed',
+      expect.objectContaining({ workspaceId: 'ws1' }),
+    )
+    expect(value.seedWarnings?.join(' ')).toContain('painéis padrão do CRM')
+  })
+
   it('setEnabled() should not provision CRM reports for other modules or on revoke', async () => {
     mockedUserRepo.findById.mockResolvedValue(ok(platformAdmin))
     mockedRepo.upsert.mockResolvedValue(
@@ -489,6 +551,7 @@ describe('WorkspaceModuleAccessService failure paths', () => {
       false,
     )
     expect(mockedProvisionReports).not.toHaveBeenCalled()
+    expect(mockedProvisionDashboards).not.toHaveBeenCalled()
   })
 
   it('setEnabled() should seed the ServiceDesk ITIL defaults when granting SERVICE_DESK', async () => {

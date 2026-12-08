@@ -1,4 +1,5 @@
 import z from 'zod'
+import { REPORT_PERIOD_PRESETS } from '@/src/lib/crm-reports/filters'
 
 /**
  * "Vendas" widget kit (ADR 0031): metrics of the sales team computed on the
@@ -17,6 +18,8 @@ export const SALES_KINDS = [
   'proposals',
   'scoreboard',
   'wins-feed',
+  'report-kpis',
+  'report-series',
 ] as const
 export type SalesKind = (typeof SALES_KINDS)[number]
 
@@ -25,6 +28,23 @@ export const SALES_PERIODS = ['month', 'quarter'] as const
 export type SalesPeriod = (typeof SALES_PERIODS)[number]
 
 export const SALES_DEFAULT_STALLED_DAYS = 14
+
+/**
+ * The two report-backed kinds (`report-kpis`, `report-series`) expose what
+ * CRM > Relatórios computes as dashboard blocks: the same queries, a period
+ * preset instead of filters.
+ */
+export const REPORT_WIDGET_REPORTS = ['campaigns', 'sales-performance'] as const
+export type ReportWidgetReport = (typeof REPORT_WIDGET_REPORTS)[number]
+
+export const REPORT_WIDGET_PERIODS = REPORT_PERIOD_PRESETS.map(
+  (preset) => preset.id,
+) as [
+  (typeof REPORT_PERIOD_PRESETS)[number]['id'],
+  ...(typeof REPORT_PERIOD_PRESETS)[number]['id'][],
+]
+export const REPORT_WIDGET_DEFAULT_PERIOD = '30d'
+export const REPORT_WIDGET_MAX_METRICS = 30
 
 export const SalesConfigSchema = z.object({
   kind: z.enum(SALES_KINDS),
@@ -42,6 +62,17 @@ export const SalesConfigSchema = z.object({
     .default(SALES_DEFAULT_STALLED_DAYS),
   /** Rows of ranking / stalled / proposals / wins feed. */
   limit: z.number().int().min(1).max(20).optional(),
+  /** `report-kpis` / `report-series`: the report the block reads from. */
+  report: z.enum(REPORT_WIDGET_REPORTS).optional(),
+  /** `report-kpis`: KPI keys, in display order (default: the report's main ones). */
+  metrics: z
+    .array(z.string().trim().min(1).max(60))
+    .max(REPORT_WIDGET_MAX_METRICS)
+    .optional(),
+  /** `report-series`: key of the series of the report. */
+  series: z.string().trim().min(1).max(60).optional(),
+  /** `report-*`: period of the report (default 30 days). */
+  reportPeriod: z.enum(REPORT_WIDGET_PERIODS).optional(),
 })
 
 export type SalesConfig = z.infer<typeof SalesConfigSchema>
@@ -57,7 +88,21 @@ export const SalesMetricsQuerySchema = SalesConfigSchema.omit({
     .max(365)
     .default(SALES_DEFAULT_STALLED_DAYS),
   limit: z.coerce.number().int().min(1).max(20).optional(),
+  /** Comma-separated KPI keys of `report-kpis`. */
+  metrics: z.string().max(600).optional(),
 })
+
+/** `a,b,c` of the query string to the `metrics` list of the widget config. */
+export function parseMetricKeys(
+  value: string | undefined,
+): string[] | undefined {
+  const keys = (value ?? '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter(Boolean)
+    .slice(0, REPORT_WIDGET_MAX_METRICS)
+  return keys.length > 0 ? keys : undefined
+}
 
 export type SalesMetricsQuery = z.infer<typeof SalesMetricsQuerySchema>
 
@@ -249,6 +294,49 @@ export const SalesWinsFeedSchema = z.object({
   ),
 })
 
+const ReportFormatSchema = z.enum([
+  'text',
+  'int',
+  'percent',
+  'currency',
+  'duration',
+  'date',
+])
+
+const ReportBlockWindowSchema = z.object({
+  report: z.enum(REPORT_WIDGET_REPORTS),
+  title: z.string(),
+  /** Instants of the window (ISO), `to` inclusive. */
+  from: z.string(),
+  to: z.string(),
+})
+
+export const SalesReportKpisSchema = ReportBlockWindowSchema.extend({
+  kind: z.literal('report-kpis'),
+  /** Percent values are ratios (0.25 is 25%); durations are in seconds. */
+  kpis: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      value: z.number().nullable(),
+      format: ReportFormatSchema,
+      hint: z.string().nullable(),
+    }),
+  ),
+})
+
+export const SalesReportSeriesSchema = ReportBlockWindowSchema.extend({
+  kind: z.literal('report-series'),
+  series: z
+    .object({
+      key: z.string(),
+      label: z.string(),
+      format: ReportFormatSchema,
+      points: z.array(z.object({ label: z.string(), value: z.number() })),
+    })
+    .nullable(),
+})
+
 export const SalesMetricSchema = z.discriminatedUnion('kind', [
   SalesGoalSchema,
   SalesRankingSchema,
@@ -260,6 +348,8 @@ export const SalesMetricSchema = z.discriminatedUnion('kind', [
   SalesProposalsSchema,
   SalesScoreboardSchema,
   SalesWinsFeedSchema,
+  SalesReportKpisSchema,
+  SalesReportSeriesSchema,
 ])
 
 export type SalesMetric = z.infer<typeof SalesMetricSchema>
