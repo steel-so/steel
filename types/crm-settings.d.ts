@@ -17,6 +17,10 @@ export interface CrmSettingsDTO {
   opportunityOwnerPool: string[]
   /** Dias sem contrato ativo nem atividade até o cliente ficar inativo. */
   customerInactiveAfterDays: number
+  /** Cliente que vira inativo entra na campanha de recuperação escolhida. */
+  customerWinbackEnabled: boolean
+  /** Campanha de relacionamento da recuperação (`null` = nenhuma). */
+  customerWinbackCampaignId: string | null
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

@@ -48,11 +48,15 @@ export const CRM_SETTINGS_DEFAULTS = {
   proposalValidityDays: 15,
   notifyProposalExpiry: true,
   customerInactiveAfterDays: 90,
+  customerWinbackEnabled: false,
+  customerWinbackCampaignId: null,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
   notifyProposalExpiry: boolean
   customerInactiveAfterDays: number
+  customerWinbackEnabled: boolean
+  customerWinbackCampaignId: string | null
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -97,6 +101,10 @@ export const UpdateCrmSettingsSchema = z
         `O máximo é de ${CRM_CUSTOMER_INACTIVE_DAYS_MAX} dias`,
       )
       .optional(),
+    /** Enroll customers that turn INACTIVE in `customerWinbackCampaignId`. */
+    customerWinbackEnabled: z.boolean().optional(),
+    /** RELATIONSHIP campaign of the win-back; `null` clears it. */
+    customerWinbackCampaignId: z.string().min(1).nullable().optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

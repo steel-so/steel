@@ -3356,6 +3356,10 @@ model CrmSettings {
   /// Days without an active contract or any activity before a customer is
   /// marked inactive by the daily worker.
   customerInactiveAfterDays Int     @default(90) @map("customer_inactive_after_days")
+  /// Enroll a customer in `customerWinbackCampaignId` when it turns INACTIVE.
+  customerWinbackEnabled    Boolean @default(false) @map("customer_winback_enabled")
+  /// RELATIONSHIP campaign that receives the win-back enrollments.
+  customerWinbackCampaignId String? @map("customer_winback_campaign_id")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -5208,6 +5212,7 @@ model CrmCampaign {
   workspace   Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   recipients  CrmCampaignRecipient[]
   conversions CrmCampaignConversion[]
+  customerEnrollments CrmCustomerCampaignEnrollment[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId, deletedAt])
@@ -5222,6 +5227,8 @@ model CrmCampaignRecipient {
   campaignId                String                    @map("campaign_id")
   workspaceId               String                    @map("workspace_id")
   personId                  String?                   @map("person_id")
+  /// Customer behind the contact (customers source / win-back); variables and recovery metrics read it.
+  customerId                String?                   @map("customer_id")
   leadId                    String?                   @map("lead_id")
   name                      String
   email                     String?
@@ -5262,6 +5269,7 @@ model CrmCampaignRecipient {
   @@index([workspaceId, waId])
   @@index([workspaceId, personId])
   @@index([workspaceId, leadId])
+  @@index([customerId])
   @@map("crm_campaign_recipients")
 }
 
@@ -14653,7 +14661,8 @@ model CrmCustomer {
   sourceLead   CrmLead?    @relation(fields: [sourceLeadId], references: [id], onDelete: SetNull)
   accountOwner User?       @relation("CrmCustomerAccountOwner", fields: [accountOwnerId], references: [id], onDelete: SetNull)
 
-  contracts CrmCustomerContract[]
+  contracts   CrmCustomerContract[]
+  enrollments CrmCustomerCampaignEnrollment[]
 
   @@unique([workspaceId, personId])
   @@unique([workspaceId, companyId])
@@ -14693,4 +14702,32 @@ model CrmCustomerContract {
   @@index([workspaceId, status])
   @@index([customerId, status])
   @@map("crm_customer_contracts")
+}
+
+enum CrmCustomerEnrollmentSource {
+  /// Part of the audience snapshot taken at launch.
+  AUDIENCE
+  /// Added by the win-back trigger when the customer turned INACTIVE.
+  WINBACK
+}
+
+/// A customer inside a campaign: one row per customer+campaign (the unique key
+/// makes the win-back trigger idempotent) with the customer status at that
+/// moment, the baseline of the recovery metrics.
+model CrmCustomerCampaignEnrollment {
+  id             String                      @id @default(cuid())
+  workspaceId    String                      @map("workspace_id")
+  campaignId     String                      @map("campaign_id")
+  customerId     String                      @map("customer_id")
+  source         CrmCustomerEnrollmentSource
+  customerStatus CrmCustomerStatus           @map("customer_status")
+  enrolledAt     DateTime                    @default(now()) @map("enrolled_at")
+  createdAt      DateTime                    @default(now()) @map("created_at")
+
+  campaign CrmCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, customerId])
+  @@index([workspaceId, customerId])
+  @@map("crm_customer_campaign_enrollments")
 }

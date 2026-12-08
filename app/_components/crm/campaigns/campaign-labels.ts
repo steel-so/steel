@@ -80,6 +80,8 @@ export const VARIABLE_SOURCE_LABEL: Record<
   first_name: 'Primeiro nome',
   link: 'Link da campanha',
   link_code: 'Código do link (botão de URL)',
+  contracted_product: 'Produto contratado (clientes)',
+  contract_due_date: 'Vencimento do contrato (clientes)',
   static: 'Texto fixo',
 }
 

@@ -74,6 +74,7 @@ export function createFakeCrmCampaignRecipient(
     id: createId(),
     campaignId: createId(),
     workspaceId: createId(),
+    customerId: null,
     personId: null,
     leadId: null,
     name: 'Ana Souza',

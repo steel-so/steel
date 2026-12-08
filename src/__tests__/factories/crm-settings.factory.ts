@@ -49,6 +49,8 @@ export async function seedCrmSettings(
       | 'opportunityOwnerStrategy'
       | 'opportunityOwnerPool'
       | 'customerInactiveAfterDays'
+      | 'customerWinbackEnabled'
+      | 'customerWinbackCampaignId'
       | 'updatedById'
     >
   >,

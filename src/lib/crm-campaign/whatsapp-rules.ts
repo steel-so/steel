@@ -27,6 +27,8 @@ export const ZAPI_TEXT_TOKENS = {
   name: '{nome}',
   firstName: '{primeiro_nome}',
   link: '{link}',
+  contractedProduct: '{produto_contratado}',
+  contractDueDate: '{vencimento_contrato}',
 } as const
 
 /** Meta tier 1: 1,000 business-initiated conversations per 24 h. */
@@ -176,6 +178,20 @@ export interface CampaignMessageContext {
   link: string
   /** Token part of the link — for URL buttons whose base is fixed. */
   linkCode: string
+  /** Customer data, when the recipient is a customer (empty → fallback). */
+  contractedProduct?: string
+  contractDueDate?: string
+}
+
+const PRODUCT_FALLBACK = 'seu produto'
+const DUE_DATE_FALLBACK = 'em breve'
+
+function contractedProductOf(ctx: CampaignMessageContext): string {
+  return ctx.contractedProduct?.trim() || PRODUCT_FALLBACK
+}
+
+function contractDueDateOf(ctx: CampaignMessageContext): string {
+  return ctx.contractDueDate?.trim() || DUE_DATE_FALLBACK
 }
 
 export function firstName(name: string): string {
@@ -195,6 +211,10 @@ function resolveSource(
       return ctx.link
     case 'link_code':
       return ctx.linkCode
+    case 'contracted_product':
+      return contractedProductOf(ctx)
+    case 'contract_due_date':
+      return contractDueDateOf(ctx)
     case 'static':
       return source.value ?? ''
     default:
@@ -249,5 +269,7 @@ export function renderZapiText(
   return text
     .replaceAll(ZAPI_TEXT_TOKENS.firstName, firstName(ctx.name) || 'cliente')
     .replaceAll(ZAPI_TEXT_TOKENS.name, ctx.name.trim() || 'cliente')
+    .replaceAll(ZAPI_TEXT_TOKENS.contractedProduct, contractedProductOf(ctx))
+    .replaceAll(ZAPI_TEXT_TOKENS.contractDueDate, contractDueDateOf(ctx))
     .replaceAll(ZAPI_TEXT_TOKENS.link, ctx.link)
 }

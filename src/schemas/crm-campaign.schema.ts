@@ -1,5 +1,6 @@
 import z from 'zod'
 import { PhoneField } from '@/src/schemas/phone.schema'
+import { CrmCampaignCustomerFiltersSchema } from './crm-customer-campaign.schema'
 import { CrmLeadStageEnum } from './crm-lead.schema'
 
 export const CRM_CAMPAIGN_LEGAL_BASES = [
@@ -27,6 +28,8 @@ export const CrmCampaignAudienceSchema = z.object({
   leadStages: z.array(CrmLeadStageEnum).max(6).default([]),
   /** Dynamic segments, resolved when the campaign is built (CRM > Segmentação). */
   segmentIds: z.array(z.string().min(1)).max(50).optional(),
+  /** Customers (CRM > Clientes) that match the filters; absent = not a source. */
+  customers: CrmCampaignCustomerFiltersSchema.optional(),
 })
 
 export type CrmCampaignAudience = z.infer<typeof CrmCampaignAudienceSchema>
@@ -37,6 +40,8 @@ export const CRM_CAMPAIGN_VARIABLE_SOURCES = [
   'first_name',
   'link',
   'link_code',
+  'contracted_product',
+  'contract_due_date',
   'static',
 ] as const
 

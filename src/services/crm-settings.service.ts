@@ -5,6 +5,7 @@ import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repositor
 import type { UpdateCrmSettingsDTO } from '@/src/schemas/crm-settings.schema'
 import type { CrmSettingsDTO } from '@/types/crm-settings'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { validateWinbackSettings } from './crm-customer-winback-settings'
 
 /** Valores efetivos usados pelas regras de negócio (salvos ou padrão). */
 export type ResolvedCrmSettings = Pick<
@@ -13,6 +14,8 @@ export type ResolvedCrmSettings = Pick<
   | 'proposalValidityDays'
   | 'notifyProposalExpiry'
   | 'customerInactiveAfterDays'
+  | 'customerWinbackEnabled'
+  | 'customerWinbackCampaignId'
 >
 
 export const CrmSettingsService = {
@@ -38,6 +41,9 @@ export const CrmSettingsService = {
   ): Promise<Result<CrmSettingsDTO>> {
     const membership = await assertModulePrivileged(actorId, workspaceId, 'CRM')
     if (!membership.ok) return membership
+
+    const winback = await validateWinbackSettings(workspaceId, dto)
+    if (!winback.ok) return winback
 
     const result = await CrmSettingsRepository.upsert(workspaceId, {
       ...dto,
@@ -79,12 +85,16 @@ export const CrmSettingsService = {
       proposalValidityDays,
       notifyProposalExpiry,
       customerInactiveAfterDays,
+      customerWinbackEnabled,
+      customerWinbackCampaignId,
     } = toCrmSettingsDTO(workspaceId, result.value)
     return ok({
       leadReopenStage,
       proposalValidityDays,
       notifyProposalExpiry,
       customerInactiveAfterDays,
+      customerWinbackEnabled,
+      customerWinbackCampaignId,
     })
   },
 }

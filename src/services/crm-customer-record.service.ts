@@ -43,6 +43,7 @@ import type {
   UpdateCrmCustomerDTO,
 } from '@/src/schemas/crm-customer-record.schema'
 import { assertModuleMember } from './authz'
+import { CrmCustomerWinbackService } from './crm-customer-winback.service'
 import { CrmSettingsService } from './crm-settings.service'
 
 type Action = 'VIEW' | 'CREATE' | 'EDIT' | 'DELETE'
@@ -381,6 +382,7 @@ export const CrmCustomerRecordService = {
       targetId: customerId,
       meta: { workspaceId, status: 'INACTIVE', reason: trimmed },
     })
+    await CrmCustomerWinbackService.onInactivated(workspaceId, customerId)
     return reload(customerId, workspaceId)
   },
 
@@ -795,6 +797,13 @@ async function scanWorkspace(
       targetId: customer.id,
       meta: { workspaceId, status: next.status, reason: next.statusReason },
     })
+    if (verdict === 'INACTIVATE') {
+      await CrmCustomerWinbackService.onInactivated(
+        workspaceId,
+        customer.id,
+        now,
+      )
+    }
   }
   return ok({ inactivated, reactivated })
 }

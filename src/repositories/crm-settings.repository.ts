@@ -32,6 +32,8 @@ export const CrmSettingsRepository = {
       opportunityOwnerStrategy?: CrmOwnerStrategy[]
       opportunityOwnerPool?: string[]
       customerInactiveAfterDays?: number
+      customerWinbackEnabled?: boolean
+      customerWinbackCampaignId?: string | null
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

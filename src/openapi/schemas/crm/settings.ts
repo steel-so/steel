@@ -33,6 +33,14 @@ export const CrmSettingsDTO = dto(
         'Dias sem contrato ativo nem atividade até o cliente ficar inativo (7 a 730).',
       example: 90,
     }),
+    customerWinbackEnabled: z.boolean().meta({
+      description:
+        'Quando ligado, o cliente que vira inativo (manualmente ou pela rotina diária) entra na campanha de recuperação `customerWinbackCampaignId`, uma vez por cliente e campanha.',
+    }),
+    customerWinbackCampaignId: z.string().nullable().meta({
+      description:
+        'Campanha de relacionamento que recebe os clientes inativados. Precisa estar em andamento (agendada, enviando, pausada ou concluída) para receber.',
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

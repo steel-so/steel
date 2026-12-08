@@ -1,7 +1,9 @@
 import 'server-only'
+import { withVariableFallbacks } from '@/src/lib/crm-campaign/customer-audience'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmEmailBuilderRepository } from '@/src/repositories/crm-email-builder.repository'
 import type { EmailBuilderContact } from '@/src/schemas/crm-email-builder.schema'
+import { CrmCustomerCampaignService } from '@/src/services/crm-customer-campaign.service'
 import {
   personToContact,
   renderCampaignEmail as renderBuilderEmail,
@@ -33,6 +35,11 @@ export interface CampaignEmailContact {
    * "Mostrar se" conditions, so each recipient gets their own version.
    */
   personId?: string | null
+  /**
+   * Customer behind the recipient: fills `{{produto_contratado}}` and
+   * `{{vencimento_contrato}}`.
+   */
+  customerId?: string | null
 }
 
 export interface RenderedCampaignEmail {
@@ -46,11 +53,27 @@ export type RenderCampaignEmail = (
   contact: CampaignEmailContact,
 ) => Promise<Result<RenderedCampaignEmail>>
 
+async function customerFields(
+  contact: CampaignEmailContact,
+): Promise<
+  Result<Pick<EmailBuilderContact, 'contractedProduct' | 'contractDueDate'>>
+> {
+  if (!contact.customerId) return ok({})
+  const variables = await CrmCustomerCampaignService.contractVariables(
+    contact.workspaceId,
+    contact.customerId,
+  )
+  if (!variables.ok) return variables
+  return ok(withVariableFallbacks(variables.value))
+}
+
 /** The recipient's name/e-mail plus the CRM person's profile fields. */
 async function recipientContact(
   contact: CampaignEmailContact,
 ): Promise<Result<EmailBuilderContact>> {
-  const base = { name: contact.name, email: contact.email }
+  const customer = await customerFields(contact)
+  if (!customer.ok) return customer
+  const base = { name: contact.name, email: contact.email, ...customer.value }
   if (!contact.personId) return ok(base)
   const people = await CrmEmailBuilderRepository.findContacts(
     contact.workspaceId,
