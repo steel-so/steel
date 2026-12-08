@@ -1,9 +1,9 @@
+import { formatReportValue as formatSharedValue } from '@/src/lib/crm-reports/format'
 import type { ReportFormat } from '@/src/lib/crm-reports/types'
 
 export const NO_DATA = 'Sem dados'
 
 const integer = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
-const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 const money = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
@@ -41,7 +41,7 @@ export function formatReportValue(
     case 'int':
       return integer.format(number)
     case 'percent':
-      return `${decimal.format(number)}%`
+      return formatSharedValue(number, 'percent', NO_DATA)
     case 'currency':
       return money.format(number)
     case 'duration':

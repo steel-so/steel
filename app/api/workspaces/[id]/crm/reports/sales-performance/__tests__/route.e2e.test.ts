@@ -193,7 +193,7 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     })
     expect(values.userFirstResponse).toBeNull()
     expect(values.goalAttainment).toBeNull()
-    expect(values.conversionRate).toBe(25)
+    expect(values.conversionRate).toBe(0.25)
 
     const individual: Row[] = body.data.tables.individual.rows
     expect(rowOf(individual, ana.id)).toMatchObject({
@@ -423,12 +423,12 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
 
     expect(rowOf(body.data.rows, ana.id)).toMatchObject({
       revenue: 2400,
-      goalAttainment: 50,
+      goalAttainment: 0.5,
     })
     expect(rowOf(body.data.rows, owner.id)).toMatchObject({
       goalAttainment: null,
     })
-    expect(kpis(body).goalAttainment).toBe(50)
+    expect(kpis(body).goalAttainment).toBe(0.5)
   })
 
   it('should show a member only their own row and numbers by default', async () => {

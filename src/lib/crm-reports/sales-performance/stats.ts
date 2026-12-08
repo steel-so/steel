@@ -31,15 +31,18 @@ export function summarize(values: readonly number[]): DurationSummary | null {
   }
 }
 
-/** `part / whole` as a 0-100 percentage with one decimal; null without a whole. */
-export function percentage(part: number, whole: number): number | null {
+export const RATIO_DIGITS = 4
+
+/** `part / whole` as a 0-1 ratio (0.25 is 25%, the report `percent` contract) with four decimals; null without a whole. */
+export function ratio(part: number, whole: number): number | null {
   if (whole <= 0) return null
-  return round((part / whole) * 100, 1)
+  return round(part / whole, RATIO_DIGITS)
 }
 
-export function mean(values: readonly number[]): number | null {
+export function mean(values: readonly number[], digits = 2): number | null {
   if (values.length === 0) return null
   return round(
     values.reduce((total, value) => total + value, 0) / values.length,
+    digits,
   )
 }

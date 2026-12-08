@@ -244,9 +244,9 @@ describe('CrmReportSalesService.run', () => {
     )
 
     const ana = report.rows.find((row) => row.userId === 'ana')
-    expect(ana?.goalAttainment).toBe(60)
+    expect(ana?.goalAttainment).toBe(0.6)
     expect(report.kpis.find((kpi) => kpi.key === 'goalAttainment')?.value).toBe(
-      60,
+      0.6,
     )
     const periodOf = vi.mocked(measureGoals).mock.calls[0][3]
     const period = periodOf?.({

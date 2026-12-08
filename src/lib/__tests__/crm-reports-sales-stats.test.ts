@@ -7,7 +7,7 @@ import {
 } from '../crm-reports/sales-performance/revenue'
 import {
   mean,
-  percentage,
+  ratio,
   round,
   secondsBetween,
   summarize,
@@ -44,14 +44,15 @@ describe('summarize', () => {
   })
 })
 
-describe('percentage, mean, round and secondsBetween', () => {
-  it('should return null for a percentage without a whole', () => {
-    expect(percentage(3, 0)).toBeNull()
+describe('ratio, mean, round and secondsBetween', () => {
+  it('should return null for a ratio without a whole', () => {
+    expect(ratio(3, 0)).toBeNull()
   })
 
-  it('should round the percentage to one decimal', () => {
-    expect(percentage(1, 3)).toBe(33.3)
-    expect(percentage(2, 2)).toBe(100)
+  it('should keep the ratio between 0 and 1 with four decimals', () => {
+    expect(ratio(1, 3)).toBe(0.3333)
+    expect(ratio(2, 2)).toBe(1)
+    expect(ratio(1, 4)).toBe(0.25)
   })
 
   it('should average and round', () => {
