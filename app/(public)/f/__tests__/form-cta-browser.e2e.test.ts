@@ -1,5 +1,6 @@
-import { type Browser, chromium } from 'playwright-core'
+import type { Browser } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { launchBrowser, signedInContext } from '@/src/__tests__/helpers/browser'
 import {
   authenticatedOwner,
   getJson,
@@ -16,7 +17,7 @@ describe('public form CTA (Chromium)', () => {
   let browser: Browser
 
   beforeAll(async () => {
-    browser = await chromium.launch()
+    browser = await launchBrowser()
   }, 60_000)
 
   afterAll(async () => {
@@ -58,7 +59,7 @@ describe('public form CTA (Chromium)', () => {
       user.cookie,
     )
 
-    const context = await browser.newContext()
+    const context = await signedInContext(browser, user.cookie)
     try {
       const page = await context.newPage()
       await page.goto(`${BASE_URL}/f/${created.data.publicToken}`, {
