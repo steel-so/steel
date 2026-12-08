@@ -10,15 +10,15 @@ import {
 import { useMemo, useState } from 'react'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import {
+  CreateLeadDialog,
+  LeadPanelShortcuts,
+  LeadStagePanel,
+} from '@/app/_components/crm/crm-lead-panels'
+import {
   LEAD_STAGES,
   STAGE_LABELS,
   STAGE_STYLES,
 } from '@/app/_components/crm/crm-lead-stage'
-import {
-  CreateLeadDialog,
-  LeadPanelShortcuts,
-  LeadStagePanel,
-} from '@/app/_components/crm/crm-leads-board'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import { SteelIcon } from '@/components/icon/icon'
