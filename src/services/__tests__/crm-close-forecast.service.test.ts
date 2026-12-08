@@ -2,7 +2,8 @@ import { Prisma } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { ok } from '@/src/lib/result'
+import { notFound } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/lib/axiom/audit')
 vi.mock('@/src/repositories/membership.repository')
@@ -138,5 +139,64 @@ describe('CrmCloseForecastService.updatePolicy', () => {
       'FORBIDDEN',
     )
     expect(repo.upsertPolicy).not.toHaveBeenCalled()
+  })
+})
+
+describe('CrmCloseForecastService remaining branches', () => {
+  const boom = err(notFound('CrmOpportunity'))
+
+  it('getPolicy returns the defaults without a row and the stored policy otherwise', async () => {
+    const defaults = expectOk(
+      await CrmCloseForecastService.getPolicy('u1', 'ws1'),
+    )
+    expect(defaults).toHaveProperty('warningEnabled')
+
+    repo.findPolicy.mockResolvedValue(
+      ok({ closeDateWarningEnabled: false, closeDateLateStageProbability: 33 }),
+    )
+    expect(
+      expectOk(await CrmCloseForecastService.getPolicy('u1', 'ws1')),
+    ).toEqual({ warningEnabled: false, lateStageProbability: 33 })
+  })
+
+  it('getPolicy propagates a read failure and a denied membership', async () => {
+    repo.findPolicy.mockResolvedValue(boom as never)
+    expectErr(await CrmCloseForecastService.getPolicy('u1', 'ws1'))
+
+    vi.mocked(MembershipRepository).findByUserAndWorkspace.mockResolvedValue(
+      ok(null as never),
+    )
+    expectErr(await CrmCloseForecastService.getPolicy('u1', 'ws1'), 'FORBIDDEN')
+  })
+
+  it('updatePolicy propagates a save failure', async () => {
+    asRole('ADMIN')
+    repo.upsertPolicy.mockResolvedValue(boom as never)
+    expectErr(
+      await CrmCloseForecastService.updatePolicy('u1', 'ws1', {
+        warningEnabled: true,
+      }),
+    )
+  })
+
+  it('getOpportunityForecast propagates opportunity, policy and access failures', async () => {
+    repo.findOpportunity.mockResolvedValue(boom as never)
+    expectErr(
+      await CrmCloseForecastService.getOpportunityForecast('u1', 'ws1', 'o1'),
+    )
+
+    repo.findOpportunity.mockResolvedValue(ok(deal()))
+    repo.findPolicy.mockResolvedValue(boom as never)
+    expectErr(
+      await CrmCloseForecastService.getOpportunityForecast('u1', 'ws1', 'o1'),
+    )
+
+    vi.mocked(MembershipRepository).findByUserAndWorkspace.mockResolvedValue(
+      ok(null as never),
+    )
+    expectErr(
+      await CrmCloseForecastService.getOpportunityForecast('u1', 'ws1', 'o1'),
+      'FORBIDDEN',
+    )
   })
 })

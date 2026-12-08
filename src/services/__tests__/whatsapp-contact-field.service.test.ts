@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeCrmCustomFieldDefinition } from '@/src/__tests__/factories/crm-custom-field.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { ok } from '@/src/lib/result'
+import { notFound } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/src/repositories/membership.repository')
@@ -127,5 +128,130 @@ describe('WhatsAppContactFieldService', () => {
       'CRM_CUSTOM_FIELD_INVALID',
     )
     expect(defs.softDelete).not.toHaveBeenCalled()
+  })
+
+  describe('remaining branches', () => {
+    const boom = err(notFound('CrmCustomFieldDefinition'))
+    const contactField = (over: Record<string, unknown> = {}) =>
+      createFakeCrmCustomFieldDefinition({
+        entity: 'WHATSAPP_CONTACT',
+        type: 'TEXT',
+        ...over,
+      })
+    const newField = {
+      label: 'CPF',
+      type: 'SELECT' as const,
+      options: ['a'],
+      required: false,
+    }
+
+    it('propagates list failures and forbidden access', async () => {
+      asRole('MEMBER')
+      defs.listByWorkspace.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.list('u1', 'ws1'))
+
+      memberships.findByUserAndWorkspace.mockResolvedValue(ok(null as never))
+      expectErr(
+        await WhatsAppContactFieldService.list('u1', 'ws1'),
+        'FORBIDDEN',
+      )
+    })
+
+    it('keeps the options of a select field and propagates create failures', async () => {
+      asRole('ADMIN')
+      defs.listByWorkspace.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.create('u1', 'ws1', newField))
+
+      defs.listByWorkspace.mockResolvedValue(ok([]))
+      defs.create.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.create('u1', 'ws1', newField))
+
+      defs.create.mockResolvedValue(ok(contactField({ type: 'SELECT' })))
+      expectOk(await WhatsAppContactFieldService.create('u1', 'ws1', newField))
+      expect(defs.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ options: ['a'] }),
+      )
+    })
+
+    it('updates a contact field and propagates failures', async () => {
+      asRole('ADMIN')
+      defs.findById.mockResolvedValue(ok(contactField()))
+      defs.update.mockResolvedValue(ok(contactField({ label: 'Novo' })))
+      expect(
+        expectOk(
+          await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {
+            label: 'Novo',
+          }),
+        ).label,
+      ).toBe('Novo')
+
+      defs.update.mockResolvedValue(boom)
+      expectErr(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {
+          label: 'Novo',
+        }),
+      )
+
+      defs.findById.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {}))
+
+      asRole('MEMBER')
+      expectErr(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {}),
+        'FORBIDDEN',
+      )
+    })
+
+    it('refuses updates that do not fit the definition', async () => {
+      asRole('ADMIN')
+      defs.findById.mockResolvedValue(ok(contactField({ entity: 'COMPANY' })))
+      expectErr(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {}),
+        'CRM_CUSTOM_FIELD_INVALID',
+      )
+
+      defs.findById.mockResolvedValue(ok(contactField()))
+      expectErr(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {
+          options: ['x'],
+        }),
+        'CRM_CUSTOM_FIELD_INVALID',
+      )
+
+      defs.findById.mockResolvedValue(ok(contactField({ type: 'SELECT' })))
+      expectErr(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {
+          options: [],
+        }),
+        'CRM_CUSTOM_FIELD_INVALID',
+      )
+      expect(defs.update).not.toHaveBeenCalled()
+
+      defs.update.mockResolvedValue(ok(contactField({ type: 'SELECT' })))
+      expectOk(
+        await WhatsAppContactFieldService.update('u1', 'ws1', 'f1', {
+          options: ['ok'],
+        }),
+      )
+    })
+
+    it('removes a contact field and propagates failures', async () => {
+      asRole('ADMIN')
+      defs.findById.mockResolvedValue(ok(contactField()))
+      defs.softDelete.mockResolvedValue(ok(undefined as never))
+      expectOk(await WhatsAppContactFieldService.remove('u1', 'ws1', 'f1'))
+
+      defs.softDelete.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.remove('u1', 'ws1', 'f1'))
+
+      defs.findById.mockResolvedValue(boom)
+      expectErr(await WhatsAppContactFieldService.remove('u1', 'ws1', 'f1'))
+
+      asRole('MEMBER')
+      expectErr(
+        await WhatsAppContactFieldService.remove('u1', 'ws1', 'f1'),
+        'FORBIDDEN',
+      )
+    })
   })
 })

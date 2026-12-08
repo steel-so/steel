@@ -2,7 +2,8 @@ import type { CrmStickyNote, Role } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { ok } from '@/src/lib/result'
+import { notFound } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-sticky-note.repository')
@@ -107,5 +108,41 @@ describe('CrmStickyNoteService', () => {
     mockedRepo.delete.mockResolvedValue(ok(undefined))
 
     expectOk(await CrmStickyNoteService.delete('owner', 'ws1', 's1'))
+  })
+
+  describe('failure paths', () => {
+    const boom = err(notFound('CrmStickyNote'))
+
+    it('should propagate a list failure', async () => {
+      asRole('MEMBER')
+      mockedRepo.listByWorkspace.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.list('u1', 'ws1'))
+    })
+
+    it('should propagate a create failure', async () => {
+      asRole('MEMBER')
+      mockedRepo.create.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.create('u1', 'ws1', {}))
+    })
+
+    it('should propagate update lookup and write failures', async () => {
+      asRole('MEMBER')
+      mockedRepo.findById.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.update('u1', 'ws1', 's1', {}))
+
+      mockedRepo.findById.mockResolvedValue(ok(fakeNote()))
+      mockedRepo.update.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.update('u1', 'ws1', 's1', {}))
+    })
+
+    it('should propagate delete lookup and write failures', async () => {
+      asRole('OWNER')
+      mockedRepo.findById.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.delete('u1', 'ws1', 's1'))
+
+      mockedRepo.findById.mockResolvedValue(ok(fakeNote()))
+      mockedRepo.delete.mockResolvedValue(boom)
+      expectErr(await CrmStickyNoteService.delete('u1', 'ws1', 's1'))
+    })
   })
 })
