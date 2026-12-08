@@ -19,6 +19,7 @@ import {
   type ClaimedWelcomeDelivery,
   CrmNewsletterWelcomeRepository,
 } from '@/src/repositories/crm-newsletter-welcome.repository'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   AUTOMATION_BATCH,
   automationSkipReason,
@@ -32,7 +33,6 @@ import {
   personalizeIssue,
   renderIssueBase,
 } from './crm-newsletter-render'
-import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import { CrmNewsletterUsageService } from './crm-newsletter-usage.service'
 
 /**
@@ -275,7 +275,11 @@ export const CrmNewsletterWelcomeSendService = {
     for (const row of rows) {
       const step = stepById.get(row.stepId)
       const reason = step?.enabled
-        ? automationSkipReason(row, optedOut.value, new Set(blocked.value.keys()))
+        ? automationSkipReason(
+            row,
+            optedOut.value,
+            new Set(blocked.value.keys()),
+          )
         : 'STEP_DISABLED'
       if (reason) {
         skips.set(reason, [...(skips.get(reason) ?? []), row.id])

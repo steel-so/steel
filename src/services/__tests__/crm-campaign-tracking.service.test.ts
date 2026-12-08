@@ -857,13 +857,19 @@ describe('workflow automation triggers', () => {
   })
 
   it('emits delivered for a Resend delivery and opened for an open', async () => {
-    await T.onEmailEvent({ type: 'email.delivered', data: { email_id: 'em1' } }, NOW)
+    await T.onEmailEvent(
+      { type: 'email.delivered', data: { email_id: 'em1' } },
+      NOW,
+    )
     expect(emitted()).toEqual([
       { kind: 'message-delivered', channel: 'EMAIL', once: 'delivered' },
     ])
 
     vi.mocked(emitCampaignRecipientTrigger).mockClear()
-    await T.onEmailEvent({ type: 'email.opened', data: { email_id: 'em1' } }, NOW)
+    await T.onEmailEvent(
+      { type: 'email.opened', data: { email_id: 'em1' } },
+      NOW,
+    )
     expect(emitted()).toEqual([
       { kind: 'message-delivered', channel: 'EMAIL', once: 'delivered' },
       { kind: 'email-opened', channel: 'EMAIL', once: 'opened' },
@@ -872,7 +878,10 @@ describe('workflow automation triggers', () => {
 
   it('does not emit again for a stage that was already stamped', async () => {
     recipients.markFirst.mockResolvedValue(ok(false))
-    await T.onEmailEvent({ type: 'email.delivered', data: { email_id: 'em1' } }, NOW)
+    await T.onEmailEvent(
+      { type: 'email.delivered', data: { email_id: 'em1' } },
+      NOW,
+    )
     expect(emitted()).toEqual([])
   })
 

@@ -43,7 +43,10 @@ export function userPeriods(
   const byStart = new Map<number, number>()
   for (const point of points) {
     const key = point.periodStart.getTime()
-    byStart.set(key, Math.min(byStart.get(key) ?? Infinity, point.pct))
+    byStart.set(
+      key,
+      Math.min(byStart.get(key) ?? Number.POSITIVE_INFINITY, point.pct),
+    )
   }
   return Array.from(byStart, ([start, pct]) => ({
     periodStart: new Date(start),

@@ -17,7 +17,9 @@ export const PRODUCT_RELATION_LABELS: Record<ProductRelationValue, string> = {
 }
 
 /** An upgrade is an upsell; a complement or cross-sell is a cross-sell. */
-export function suggestedKindFor(relation: ProductRelationValue): SuggestedKind {
+export function suggestedKindFor(
+  relation: ProductRelationValue,
+): SuggestedKind {
   return relation === 'UPGRADE' ? 'UPSELL' : 'CROSS_SELL'
 }
 
@@ -97,7 +99,9 @@ function holdingAgeDays(
   return Math.floor((now.getTime() - Math.min(...starts)) / DAY_MS)
 }
 
-export function rankRecommendations(input: RecommendationInput): Recommendation[] {
+export function rankRecommendations(
+  input: RecommendationInput,
+): Recommendation[] {
   const {
     holdings,
     rules,

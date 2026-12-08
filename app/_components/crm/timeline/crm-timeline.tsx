@@ -89,10 +89,7 @@ function TimelineRow({
           {item.channel}
         </p>
         {conversationHref ? (
-          <a
-            href={conversationHref}
-            className='text-primary text-xs underline'
-          >
+          <a href={conversationHref} className='text-primary text-xs underline'>
             Abrir conversa
           </a>
         ) : null}
@@ -169,7 +166,10 @@ export function CrmTimeline({
         </a>
       </div>
 
-      <div className='flex flex-wrap gap-1.5' role='group' aria-label='Categorias'>
+      <fieldset
+        className='flex flex-wrap gap-1.5 min-w-0 border-0 p-0 m-0'
+        aria-label='Categorias'
+      >
         {TIMELINE_CATEGORIES.map((category) => {
           const active = categories.includes(category)
           return (
@@ -190,7 +190,7 @@ export function CrmTimeline({
             </button>
           )
         })}
-      </div>
+      </fieldset>
 
       <div className='flex flex-wrap items-end gap-2 text-xs'>
         <label className='flex flex-col gap-0.5'>

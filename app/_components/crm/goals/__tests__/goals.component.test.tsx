@@ -62,7 +62,10 @@ function goal(overrides: Partial<CrmGoalProgressDTO> = {}): CrmGoalProgressDTO {
 function renderBoard(privileged: boolean, mine: CrmGoalProgressDTO[] = []) {
   const spy = mockFetch([
     { match: '/crm/goals?view=mine', data: mine },
-    { match: '/crm/goals/teams', data: [{ id: 't1', name: 'Vendas', memberIds: [] }] },
+    {
+      match: '/crm/goals/teams',
+      data: [{ id: 't1', name: 'Vendas', memberIds: [] }],
+    },
     { match: '/crm/members', data: [{ id: 'u1', name: 'Ana Souza' }] },
     { method: 'POST', match: '/crm/goals', status: 201, data: goal() },
   ])
@@ -82,7 +85,9 @@ function renderBoard(privileged: boolean, mine: CrmGoalProgressDTO[] = []) {
 describe('<GoalCard />', () => {
   it('shows achieved, target, pct, what is left and the time left', () => {
     render(goal())
-    const card = screen.getByRole('article', { name: 'Meta Propostas enviadas' })
+    const card = screen.getByRole('article', {
+      name: 'Meta Propostas enviadas',
+    })
     expect(within(card).getByText('Semanal')).toBeTruthy()
     expect(within(card).getByText('Ana Souza')).toBeTruthy()
     expect(within(card).getByText('80%')).toBeTruthy()
@@ -118,9 +123,9 @@ describe('<GoalCard />', () => {
     render(goal({ achieved: 15, pct: 150, pace: 'DONE', remaining: 0 }))
     const card = screen.getByRole('article')
     expect(within(card).getByText('150%')).toBeTruthy()
-    expect(within(card).getByRole('progressbar').getAttribute('aria-valuenow')).toBe(
-      '100',
-    )
+    expect(
+      within(card).getByRole('progressbar').getAttribute('aria-valuenow'),
+    ).toBe('100')
   })
 
   it('hides edit and delete when the viewer cannot manage the goal', () => {

@@ -7,9 +7,9 @@ import {
   TRACES_SAMPLE_RATE,
 } from '../lib/env/server'
 import '../src/lib/crm-communication-block/timeline-subscriber'
+import { createJobTracing, installJobContext } from '../lib/otel/job-tracing'
 import { runWithTimelineContext } from '../src/lib/crm-timeline/context'
 import { timelineContextFromJob } from '../src/lib/crm-timeline/request-origin'
-import { createJobTracing, installJobContext } from '../lib/otel/job-tracing'
 import { getQueueConnection } from '../src/lib/queue/connection'
 import { scheduleDocumentsPdfJobs } from '../src/lib/queue/documents-pdf'
 import { createJobFailureAlarm } from '../src/lib/queue/failure-alarm'
@@ -29,24 +29,23 @@ import { processCrmCadences } from '../src/lib/queue/processors/crm-cadences'
 import { processCrmCampaigns } from '../src/lib/queue/processors/crm-campaigns'
 import { processCrmCnpjEnrichment } from '../src/lib/queue/processors/crm-cnpj-enrichment'
 import { processCrmCompetitorSync } from '../src/lib/queue/processors/crm-competitor-sync'
-import { processIntegrationStatusScan } from '../src/lib/queue/processors/integration-status-scan'
 import { processCrmDeals } from '../src/lib/queue/processors/crm-deals'
 import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates'
-import { processCrmGoogleSync } from '../src/lib/queue/processors/crm-google-sync'
-import { processCrmNotifications } from '../src/lib/queue/processors/crm-notifications'
 import { processCrmGoals } from '../src/lib/queue/processors/crm-goals'
+import { processCrmGoogleSync } from '../src/lib/queue/processors/crm-google-sync'
 import { processCrmHealth } from '../src/lib/queue/processors/crm-health'
 import { processCrmLeadInactivity } from '../src/lib/queue/processors/crm-lead-inactivity'
 import { processCrmNewsletter } from '../src/lib/queue/processors/crm-newsletter'
 import { processCrmNewsletterAutomation } from '../src/lib/queue/processors/crm-newsletter-automation'
+import { processCrmNotifications } from '../src/lib/queue/processors/crm-notifications'
 import { processCrmProposalExpiry } from '../src/lib/queue/processors/crm-proposal-expiry'
 import { processCrmScheduledSend } from '../src/lib/queue/processors/crm-scheduled-send'
 import { processCrmSocialPostsTick } from '../src/lib/queue/processors/crm-social-posts-tick'
 import { processCrmSocialPublish } from '../src/lib/queue/processors/crm-social-publish'
 import { processCrmTaskReminders } from '../src/lib/queue/processors/crm-task-reminders'
-import { processCrmWorkflowTriggers } from '../src/lib/queue/processors/crm-workflow-triggers'
 import { processCrmWorkflowDelay } from '../src/lib/queue/processors/crm-workflow-delay'
 import { processCrmWorkflowSchedule } from '../src/lib/queue/processors/crm-workflow-schedule'
+import { processCrmWorkflowTriggers } from '../src/lib/queue/processors/crm-workflow-triggers'
 import { processDataExport } from '../src/lib/queue/processors/data-export'
 import { processDataRetention } from '../src/lib/queue/processors/data-retention'
 import { processDatabaseBackup } from '../src/lib/queue/processors/database-backup'
@@ -55,6 +54,7 @@ import { processDocumentsAnalytics } from '../src/lib/queue/processors/documents
 import { processDocumentsExpiry } from '../src/lib/queue/processors/documents-expiry'
 import { processDocumentsLegacyImport } from '../src/lib/queue/processors/documents-legacy-import'
 import { processDocumentsPdf } from '../src/lib/queue/processors/documents-pdf'
+import { processIntegrationStatusScan } from '../src/lib/queue/processors/integration-status-scan'
 import { processNotifications } from '../src/lib/queue/processors/notifications'
 import { processPhoneCallAi } from '../src/lib/queue/processors/phone-call-ai'
 import { processQaReview } from '../src/lib/queue/processors/qa-review'
@@ -101,23 +101,23 @@ import {
   scheduleCrmCompetitorSyncJobs,
   scheduleCrmDealsJobs,
   scheduleCrmDuplicatesJobs,
-  scheduleCrmGoogleSyncJobs,
-  scheduleIntegrationStatusScanJobs,
-  scheduleCrmNotificationsJobs,
   scheduleCrmGoalsJobs,
+  scheduleCrmGoogleSyncJobs,
   scheduleCrmHealthJobs,
   scheduleCrmLeadInactivityJobs,
   scheduleCrmNewsletterAutomationJobs,
   scheduleCrmNewsletterJobs,
+  scheduleCrmNotificationsJobs,
   scheduleCrmScheduledSendJobs,
   scheduleCrmSocialPostsTickJobs,
   scheduleCrmTaskRemindersJobs,
-  scheduleCrmWorkflowTriggersJobs,
   scheduleCrmWorkflowScheduleJobs,
+  scheduleCrmWorkflowTriggersJobs,
   scheduleDatabaseBackupJobs,
   scheduleDataRetentionJobs,
   scheduleDocumentsAnalyticsJobs,
   scheduleDocumentsExpiryJobs,
+  scheduleIntegrationStatusScanJobs,
   scheduleNotificationsJobs,
   scheduleSearchReindexJobs,
   scheduleSendingDomainsJobs,
@@ -306,7 +306,10 @@ async function main(): Promise<void> {
   )
   workers.push(registerWorker(QueueName.CrmGoogleSync, processCrmGoogleSync))
   workers.push(
-    registerWorker(QueueName.IntegrationStatusScan, processIntegrationStatusScan),
+    registerWorker(
+      QueueName.IntegrationStatusScan,
+      processIntegrationStatusScan,
+    ),
     registerWorker(QueueName.CrmNotifications, processCrmNotifications),
   )
   workers.push(

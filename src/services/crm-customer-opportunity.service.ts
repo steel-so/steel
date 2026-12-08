@@ -1,8 +1,5 @@
 import { auditMutation } from '@/lib/axiom/audit'
-import {
-  crmOpportunityDuplicateProduct,
-  validationError,
-} from '@/src/errors'
+import { crmOpportunityDuplicateProduct, validationError } from '@/src/errors'
 import { resolveBestPrice } from '@/src/lib/crm-customer-pricing'
 import {
   pickRenewalContract,
@@ -95,7 +92,9 @@ export const CrmCustomerOpportunityService = {
           null)
         : pickRenewalContract(candidates, dto.productId)
       if (!picked?.dueAt) {
-        return err(validationError('Este cliente não tem contrato para renovar'))
+        return err(
+          validationError('Este cliente não tem contrato para renovar'),
+        )
       }
       const existing = await CrmCustomerGrowthRepository.findRenewalOpportunity(
         picked.id,
@@ -120,12 +119,13 @@ export const CrmCustomerOpportunityService = {
     }
 
     if (productId) {
-      const open = await CrmCustomerGrowthRepository.findOpenByCustomerKindProduct(
-        workspaceId,
-        customerId,
-        dto.kind,
-        productId,
-      )
+      const open =
+        await CrmCustomerGrowthRepository.findOpenByCustomerKindProduct(
+          workspaceId,
+          customerId,
+          dto.kind,
+          productId,
+        )
       if (!open.ok) return open
       if (open.value) {
         return err(
@@ -139,7 +139,10 @@ export const CrmCustomerOpportunityService = {
     let lineItems: CreateCrmOpportunityLinkedItemDTO[] | undefined
     let productName: string | null = null
     if (productId) {
-      const product = await CrmProductRepository.findById(productId, workspaceId)
+      const product = await CrmProductRepository.findById(
+        productId,
+        workspaceId,
+      )
       if (!product.ok) return product
       productName = product.value.name
       const entries = await CrmCustomerGrowthRepository.listPriceEntries(
@@ -168,7 +171,8 @@ export const CrmCustomerOpportunityService = {
 
     const created = await CrmOpportunityService.create(actorId, workspaceId, {
       name:
-        dto.name ?? customerOpportunityName(dto.kind, customerName, productName),
+        dto.name ??
+        customerOpportunityName(dto.kind, customerName, productName),
       amount: dto.amount ?? (!lineItems && renewal ? renewal.value : undefined),
       closeDate: dto.closeDate,
       pipelineId: dto.pipelineId,

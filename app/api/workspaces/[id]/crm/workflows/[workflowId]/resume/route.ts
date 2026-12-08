@@ -4,10 +4,7 @@ import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { CrmWorkflowLifecycleService } from '@/src/services/crm-workflow-lifecycle.service'
-import {
-  handleError,
-  successResponse,
-} from '@/utils/http-response'
+import { handleError, successResponse } from '@/utils/http-response'
 
 type Params = { params: Promise<{ id: string; workflowId: string }> }
 

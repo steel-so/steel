@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
   CrmCommunicationBlockAnswerCache,
   CrmCommunicationBlockVersion,
 } from '@/src/cache/crm-communication-block.cache'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
-import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { err, ok } from '@/src/lib/result'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import {
@@ -109,7 +109,11 @@ describe('resolveBlockMatch', () => {
         { emails: new Set(['a@b.com']), waIds: new Set() },
         NOW,
       ),
-    ).toMatchObject({ origin: 'legacy_opt_out', blockId: null, reason: 'OPT_OUT' })
+    ).toMatchObject({
+      origin: 'legacy_opt_out',
+      blockId: null,
+      reason: 'OPT_OUT',
+    })
   })
 
   it('matches a phone typed with or without 55 and the ninth digit', () => {
@@ -123,7 +127,13 @@ describe('resolveBlockMatch', () => {
       ).not.toBeNull()
     }
     expect(
-      resolveBlockMatch({ phone: '11888880000' }, 'WHATSAPP', [block], NO_LEGACY, NOW),
+      resolveBlockMatch(
+        { phone: '11888880000' },
+        'WHATSAPP',
+        [block],
+        NO_LEGACY,
+        NOW,
+      ),
     ).toBeNull()
   })
 
@@ -208,7 +218,13 @@ describe('resolveBlockMatch', () => {
       removedAt: new Date('2026-12-05T00:00:00Z'),
     })
     expect(
-      resolveBlockMatch({ email: 'a@b.com' }, 'EMAIL', [expired, removed], NO_LEGACY, NOW),
+      resolveBlockMatch(
+        { email: 'a@b.com' },
+        'EMAIL',
+        [expired, removed],
+        NO_LEGACY,
+        NOW,
+      ),
     ).toBeNull()
   })
 
@@ -325,8 +341,15 @@ describe('CrmCommunicationBlockService.filterBlocked', () => {
     }))
     repo.findActiveMatches.mockResolvedValueOnce(
       ok([
-        createFakeCrmCommunicationBlock({ value: 'user3@acme3.com', reason: 'COMPLAINT' }),
-        createFakeCrmCommunicationBlock({ kind: 'DOMAIN', value: 'acme0.com', reason: 'COMPETITOR' }),
+        createFakeCrmCommunicationBlock({
+          value: 'user3@acme3.com',
+          reason: 'COMPLAINT',
+        }),
+        createFakeCrmCommunicationBlock({
+          kind: 'DOMAIN',
+          value: 'acme0.com',
+          reason: 'COMPETITOR',
+        }),
       ]),
     )
     repo.findLegacyEmailOptOuts.mockResolvedValueOnce(ok(['user7@acme2.com']))
@@ -341,9 +364,13 @@ describe('CrmCommunicationBlockService.filterBlocked', () => {
     expect(repo.findLegacyEmailOptOuts).toHaveBeenCalledTimes(1)
     const lookup = repo.findActiveMatches.mock.calls[0][1]
     expect(lookup.emails).toHaveLength(50)
-    expect(lookup.domains.sort()).toEqual(
-      ['acme0.com', 'acme1.com', 'acme2.com', 'acme3.com', 'acme4.com'],
-    )
+    expect(lookup.domains.sort()).toEqual([
+      'acme0.com',
+      'acme1.com',
+      'acme2.com',
+      'acme3.com',
+      'acme4.com',
+    ])
     expect(blocked.get('k3')?.reason).toBe('COMPLAINT')
     expect(blocked.get('k7')?.reason).toBe('OPT_OUT')
     expect(blocked.get('k0')?.reason).toBe('COMPETITOR')
@@ -387,7 +414,12 @@ describe('CrmCommunicationBlockService.filterBlocked', () => {
 describe('CrmCommunicationBlockService.assertNotBlocked', () => {
   it('refuses with the pt-BR message', async () => {
     repo.findActiveMatches.mockResolvedValueOnce(
-      ok([createFakeCrmCommunicationBlock({ kind: 'PHONE', value: '5511999990000' })]),
+      ok([
+        createFakeCrmCommunicationBlock({
+          kind: 'PHONE',
+          value: '5511999990000',
+        }),
+      ]),
     )
     const result = await CrmCommunicationBlockService.assertNotBlocked(WS, {
       phone: '11999990000',
@@ -474,16 +506,19 @@ describe('CrmCommunicationBlockService.autoBlock', () => {
 describe('CrmCommunicationBlockService.indexForAudience', () => {
   it('returns the blocked e-mails and waIds per channel, without legacy opt-outs', async () => {
     repo.findActiveMatches.mockImplementation(async (_ws, lookup) =>
-      ok(
-        [
-          ...(lookup.emails.includes('a@x.com')
-            ? [createFakeCrmCommunicationBlock({ value: 'a@x.com' })]
-            : []),
-          ...(lookup.phones.includes('5511999990002')
-            ? [createFakeCrmCommunicationBlock({ kind: 'PHONE', value: '5511999990002' })]
-            : []),
-        ],
-      ),
+      ok([
+        ...(lookup.emails.includes('a@x.com')
+          ? [createFakeCrmCommunicationBlock({ value: 'a@x.com' })]
+          : []),
+        ...(lookup.phones.includes('5511999990002')
+          ? [
+              createFakeCrmCommunicationBlock({
+                kind: 'PHONE',
+                value: '5511999990002',
+              }),
+            ]
+          : []),
+      ]),
     )
     const index = expectOk(
       await CrmCommunicationBlockService.indexForAudience(

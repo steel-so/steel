@@ -1,8 +1,8 @@
 import type { Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { crmReportNotFound, crmReportProtected } from '@/src/errors'
-import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { CRM_LEAD_STAGE_LABELS, CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
+import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import {
   parseReportFilters,
   pickFilterParams,

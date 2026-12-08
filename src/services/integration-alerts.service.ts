@@ -22,7 +22,9 @@ const SETTINGS_PATH = '/settings/integrations'
  * `alertedStatus` stored per connection makes it one notice per state change.
  */
 export const IntegrationAlertsService = {
-  async scan(now: Date = new Date()): Promise<Result<IntegrationAlertScanResult>> {
+  async scan(
+    now: Date = new Date(),
+  ): Promise<Result<IntegrationAlertScanResult>> {
     const workspaces =
       await IntegrationStatusRepository.workspaceIdsWithIntegrations()
     if (!workspaces.ok) return workspaces
@@ -34,7 +36,8 @@ export const IntegrationAlertsService = {
     }
 
     for (const workspaceId of workspaces.value) {
-      const loaded = await IntegrationStatusRepository.listByWorkspace(workspaceId)
+      const loaded =
+        await IntegrationStatusRepository.listByWorkspace(workspaceId)
       if (!loaded.ok) {
         logger.warn('integrations.alert_scan.workspace_failed', {
           component: 'IntegrationAlerts',
@@ -47,7 +50,11 @@ export const IntegrationAlertsService = {
       const stateOf = (kind: string, id: string) =>
         states.get(IntegrationStatusRepository.stateKey(kind, id)) ?? null
       const views = snapshots.map((snapshot) =>
-        deriveIntegrationView(snapshot, stateOf(snapshot.kind, snapshot.id), now),
+        deriveIntegrationView(
+          snapshot,
+          stateOf(snapshot.kind, snapshot.id),
+          now,
+        ),
       )
       const actions = planIntegrationAlerts(
         views,

@@ -7,12 +7,12 @@ import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { UpdateCrmReportSchema } from '@/src/schemas/crm-report.schema'
 import { CrmReportService } from '@/src/services/crm-report.service'
 import { readJsonBody } from '@/utils/http-request'
-import { respondWithRegisteredReport } from './registered-report'
 import {
   handleError,
   standardError,
   successResponse,
 } from '@/utils/http-response'
+import { respondWithRegisteredReport } from './registered-report'
 
 type Params = { params: Promise<{ id: string; reportId: string }> }
 
@@ -28,7 +28,12 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   // Reports of the code registry ("campaigns"...) share this path with the
   // custom reports (cuid ids): the registry id never collides with one.
   if (findCrmReport(reportId)) {
-    return respondWithRegisteredReport(request, auth.value.user.id, id, reportId)
+    return respondWithRegisteredReport(
+      request,
+      auth.value.user.id,
+      id,
+      reportId,
+    )
   }
 
   const result = await CrmReportService.getById(

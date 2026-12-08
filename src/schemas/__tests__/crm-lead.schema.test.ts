@@ -7,10 +7,10 @@ import {
   CreateCrmLeadRoutingRuleSchema,
   CreateCrmLeadSchema,
   CreateCrmLeadScoringRuleSchema,
+  MoveCrmLeadStageSchema,
   RegisterCrmLeadContactAttemptSchema,
   RegisterCrmLeadMeetingSchema,
   RegisterCrmLeadProposalPresentationSchema,
-  MoveCrmLeadStageSchema,
   ReopenCrmLeadSchema,
   ReorderCrmLeadsSchema,
   SetCrmLeadInterestProductsSchema,
@@ -194,17 +194,22 @@ describe('CloseCrmLeadLostSchema', () => {
     expect(CloseCrmLeadLostSchema.safeParse({}).success).toBe(false)
   })
 
-  it.each(CRM_OPPORTUNITY_LOSS_REASONS)('should accept the reason %s', (lossReason) => {
-    expect(CloseCrmLeadLostSchema.safeParse({ lossReason }).success).toBe(true)
-  })
+  it.each(CRM_OPPORTUNITY_LOSS_REASONS)(
+    'should accept the reason %s',
+    (lossReason) => {
+      expect(CloseCrmLeadLostSchema.safeParse({ lossReason }).success).toBe(
+        true,
+      )
+    },
+  )
 
   it('should reject the old free text and unknown reasons', () => {
-    expect(CloseCrmLeadLostSchema.safeParse({ lostReason: 'Preço' }).success).toBe(
-      false,
-    )
-    expect(CloseCrmLeadLostSchema.safeParse({ lossReason: 'Preço' }).success).toBe(
-      false,
-    )
+    expect(
+      CloseCrmLeadLostSchema.safeParse({ lostReason: 'Preço' }).success,
+    ).toBe(false)
+    expect(
+      CloseCrmLeadLostSchema.safeParse({ lossReason: 'Preço' }).success,
+    ).toBe(false)
   })
 
   it('should trim the detail, cap it and coerce the resume date', () => {

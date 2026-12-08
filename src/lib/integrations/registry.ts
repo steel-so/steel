@@ -175,7 +175,8 @@ export const INTEGRATION_REGISTRY: Record<
           return ok
       }
     },
-    reconnect: (s) => (s.provider === 'SLACK' ? 'OAUTH_REDIRECT' : 'REVALIDATE'),
+    reconnect: (s) =>
+      s.provider === 'SLACK' ? 'OAUTH_REDIRECT' : 'REVALIDATE',
     canSync: (s) => s.rawStatus !== 'DISCONNECTED',
   },
   SENDING_DOMAIN: {
@@ -189,12 +190,14 @@ export const INTEGRATION_REGISTRY: Record<
           return {
             status: 'ERROR',
             reason:
-              s.statusError ?? 'A verificação do DNS falhou. Revise os registros.',
+              s.statusError ??
+              'A verificação do DNS falhou. Revise os registros.',
           }
         case 'TEMPORARY_FAILURE':
           return {
             status: 'ATTENTION',
-            reason: 'Falha temporária na verificação do DNS. Tentaremos de novo.',
+            reason:
+              'Falha temporária na verificação do DNS. Tentaremos de novo.',
           }
         default:
           return {
@@ -243,7 +246,10 @@ export const INTEGRATION_REGISTRY: Record<
     readStatus: (s) =>
       s.nativeLastSyncAt
         ? ok
-        : { status: 'ATTENTION', reason: 'A conta ainda não foi sincronizada.' },
+        : {
+            status: 'ATTENTION',
+            reason: 'A conta ainda não foi sincronizada.',
+          },
     reconnect: () => 'NONE',
     canSync: () => false,
   },
@@ -255,7 +261,8 @@ export const INTEGRATION_REGISTRY: Record<
         ? {
             status: 'ERROR',
             reason:
-              s.statusError ?? 'A última coleta do perfil do concorrente falhou.',
+              s.statusError ??
+              'A última coleta do perfil do concorrente falhou.',
           }
         : ok,
     reconnect: () => 'NONE',
@@ -310,7 +317,10 @@ export function deriveIntegrationView(
   now: Date = new Date(),
 ): IntegrationView {
   const entry = INTEGRATION_REGISTRY[snapshot.kind]
-  const lastSyncAt = latest(snapshot.nativeLastSyncAt, state?.lastSyncAt ?? null)
+  const lastSyncAt = latest(
+    snapshot.nativeLastSyncAt,
+    state?.lastSyncAt ?? null,
+  )
   const lastAttemptAt = latest(
     snapshot.nativeLastAttemptAt,
     state?.lastAttemptAt ?? null,
@@ -321,7 +331,11 @@ export function deriveIntegrationView(
   let { status, reason } = entry.readStatus(snapshot)
   let tokenExpiring = false
 
-  if (status === 'CONNECTED' && snapshot.tokenExpiresAt && !snapshot.canRefreshToken) {
+  if (
+    status === 'CONNECTED' &&
+    snapshot.tokenExpiresAt &&
+    !snapshot.canRefreshToken
+  ) {
     const days = daysUntil(snapshot.tokenExpiresAt, now)
     if (days <= 0) {
       status = 'ERROR'
@@ -356,6 +370,7 @@ export function deriveIntegrationView(
     canSync: entry.canSync(snapshot),
     ownerId: snapshot.ownerId,
     manageUrl: snapshot.manageUrl,
-    alert: status === 'ERROR' ? 'ERROR' : tokenExpiring ? 'TOKEN_EXPIRING' : null,
+    alert:
+      status === 'ERROR' ? 'ERROR' : tokenExpiring ? 'TOKEN_EXPIRING' : null,
   }
 }

@@ -20,11 +20,11 @@ import {
   emitCommunicationBlockEvent,
   onCommunicationBlockEvent,
 } from '@/src/lib/crm-communication-block/events'
-import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
-import { CrmCommunicationBlockAdminService } from '../crm-communication-block-admin.service'
 import { CrmCommunicationBlockService } from '../crm-communication-block.service'
+import { CrmCommunicationBlockAdminService } from '../crm-communication-block-admin.service'
 
 const repo = vi.mocked(CrmCommunicationBlockRepository)
 const guard = vi.mocked(CrmCommunicationBlockService)
@@ -197,7 +197,8 @@ describe('list and export', () => {
 })
 
 describe('importCsv', () => {
-  const csv = 'valor,motivo\na@b.com,COMPLAINT\nA@B.com,COMPLAINT\nruim\nc@d.com,MANUAL'
+  const csv =
+    'valor,motivo\na@b.com,COMPLAINT\nA@B.com,COMPLAINT\nruim\nc@d.com,MANUAL'
 
   it('previews the counts without writing', async () => {
     asRole('ADMIN')

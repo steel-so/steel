@@ -7,8 +7,8 @@ import type {
   CrmCustomerCampaignCreatedDTO,
   CrmCustomerCampaignPresetDTO,
 } from '@/types/crm-customer-campaign'
-import { crmCampaignKeys } from './use-crm-campaigns'
 import { apiFetch, apiFetchJson } from './_fetch'
+import { crmCampaignKeys } from './use-crm-campaigns'
 
 const base = (workspaceId: string) =>
   `/api/workspaces/${workspaceId}/crm/campaigns`
@@ -39,7 +39,10 @@ export function useCrmCustomerCampaignPresets(
 export function useCreateCrmCampaignFromPreset(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { presetId: CrmCustomerCampaignPresetId; name?: string }) =>
+    mutationFn: (input: {
+      presetId: CrmCustomerCampaignPresetId
+      name?: string
+    }) =>
       apiFetchJson<CrmCustomerCampaignCreatedDTO>(
         `${base(workspaceId)}/presets`,
         'POST',

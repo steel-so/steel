@@ -1,6 +1,9 @@
 'use client'
 
-import { ArrowDown01Icon, ArrowUp01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import {
+  ArrowDown01Icon,
+  ArrowUp01Icon,
+} from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
@@ -70,7 +73,11 @@ export function SortableReportTable({
   }
 
   if (rows.length === 0) {
-    return <p className='py-8 text-center text-muted-foreground text-sm'>{emptyMessage}</p>
+    return (
+      <p className='py-8 text-center text-muted-foreground text-sm'>
+        {emptyMessage}
+      </p>
+    )
   }
 
   return (
@@ -103,7 +110,9 @@ export function SortableReportTable({
                   {active ? (
                     <SteelIcon
                       icon={
-                        sort.direction === 'asc' ? ArrowUp01Icon : ArrowDown01Icon
+                        sort.direction === 'asc'
+                          ? ArrowUp01Icon
+                          : ArrowDown01Icon
                       }
                       size={13}
                       strokeWidth={2}
@@ -119,7 +128,9 @@ export function SortableReportTable({
         {sorted.map((row, index) => {
           const href = rowHref?.(row)
           return (
-            <TableRow key={String(row.userId ?? row.teamId ?? row.stage ?? index)}>
+            <TableRow
+              key={String(row.userId ?? row.teamId ?? row.stage ?? index)}
+            >
               {columns.map((column) => {
                 const text = formatReportValue(row[column.key], column.format)
                 return (

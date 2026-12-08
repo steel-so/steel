@@ -1,12 +1,12 @@
 import type { CrmOpportunity } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
-import { contractsFromLineItems } from '@/src/lib/crm-customer-rules'
 import {
   extendContractTerm,
   isRenewalOpen,
   renewalDueAt,
 } from '@/src/lib/crm-customer-renewals'
+import { contractsFromLineItems } from '@/src/lib/crm-customer-rules'
 import { crmOpportunityLossReasonLabel } from '@/src/lib/crm-opportunity-loss-reason'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmCustomerRecordRepository as Repo } from '@/src/repositories/crm-customer-record.repository'
@@ -83,7 +83,11 @@ async function extendRenewedContract(
   if (!contract.ok) return contract
 
   const due = renewalDueAt(contract.value)
-  if (deal.renewalTermEnd && due && due.getTime() > deal.renewalTermEnd.getTime()) {
+  if (
+    deal.renewalTermEnd &&
+    due &&
+    due.getTime() > deal.renewalTermEnd.getTime()
+  ) {
     return ok(false)
   }
 
@@ -157,7 +161,12 @@ async function apply(
   if (!customer.ok) return customer
 
   if (lostNow) {
-    const done = await markNotRenewed(workspaceId, customer.value.id, after, now)
+    const done = await markNotRenewed(
+      workspaceId,
+      customer.value.id,
+      after,
+      now,
+    )
     if (!done.ok) return done
     if (done.value) {
       auditMutation({

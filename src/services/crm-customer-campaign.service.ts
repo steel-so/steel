@@ -31,10 +31,7 @@ import type {
   CrmCustomerCampaignCreatedDTO,
   CrmCustomerCampaignPresetDTO,
 } from '@/types/crm-customer-campaign'
-import {
-  assertModuleEnabled,
-  assertModuleMember,
-} from './authz'
+import { assertModuleEnabled, assertModuleMember } from './authz'
 
 /**
  * Campaigns for customers: the customers source of the audience, the
@@ -123,7 +120,9 @@ export const CrmCustomerCampaignService = {
     now: Date,
   ): Promise<void> {
     const customerIds = [
-      ...new Set(rows.flatMap((row) => (row.customerId ? [row.customerId] : []))),
+      ...new Set(
+        rows.flatMap((row) => (row.customerId ? [row.customerId] : [])),
+      ),
     ]
     if (customerIds.length === 0) return
     const statuses = await CrmCustomerCampaignRepository.statusByIds(
@@ -257,10 +256,11 @@ export const CrmCustomerCampaignService = {
   ): Promise<Result<CrmCustomerCampaignCreatedDTO>> {
     const allowed = await campaignAccess(actorId, workspaceId, 'CREATE')
     if (!allowed.ok) return allowed
-    const audienceAccess = await CrmCustomerCampaignService.assertAudienceAccess(
-      actorId,
-      workspaceId,
-    )
+    const audienceAccess =
+      await CrmCustomerCampaignService.assertAudienceAccess(
+        actorId,
+        workspaceId,
+      )
     if (!audienceAccess.ok) return audienceAccess
 
     const preset = findCustomerCampaignPreset(dto.presetId)

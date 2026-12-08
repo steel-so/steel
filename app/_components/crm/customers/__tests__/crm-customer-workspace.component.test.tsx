@@ -92,11 +92,15 @@ function setup() {
       },
     },
     { match: `${BASE}/members`, data: [{ id: 'u1', name: 'Vendedora Silva' }] },
-    { match: `${BASE}/customers/cu1/status`, method: 'PATCH', handler: (_u, init) => ({
-      ...detailOf(ACTIVE),
-      ...JSON.parse(String(init?.body)),
-      status: 'INACTIVE',
-    }) },
+    {
+      match: `${BASE}/customers/cu1/status`,
+      method: 'PATCH',
+      handler: (_u, init) => ({
+        ...detailOf(ACTIVE),
+        ...JSON.parse(String(init?.body)),
+        status: 'INACTIVE',
+      }),
+    },
     { match: `${BASE}/customers/cu1`, data: detailOf(ACTIVE) },
     { match: `${BASE}/customers/cu2`, data: detailOf(INACTIVE) },
   ])
@@ -161,7 +165,9 @@ describe('<CrmCustomerWorkspace />', () => {
     await screen.findByText('Jane Doe')
 
     const group = screen.getByRole('group', { name: 'Status do cliente' })
-    expect(within(group).getByRole('button', { name: /Todos\s*2/ })).toBeTruthy()
+    expect(
+      within(group).getByRole('button', { name: /Todos\s*2/ }),
+    ).toBeTruthy()
 
     fireEvent.click(within(group).getByRole('button', { name: /Inativos\s*1/ }))
     expect(screen.queryByText('Jane Doe')).toBeNull()

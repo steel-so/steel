@@ -18,7 +18,12 @@ describe('diffFields', () => {
       ['jobTitle', 'city'],
     )
     expect(changes).toEqual([
-      { field: 'jobTitle', label: 'Cargo', before: 'Gerente', after: 'Diretor' },
+      {
+        field: 'jobTitle',
+        label: 'Cargo',
+        before: 'Gerente',
+        after: 'Diretor',
+      },
     ])
   })
 
@@ -89,7 +94,10 @@ describe('formatting', () => {
 
   it('builds readable before/after lines', () => {
     expect(
-      describeDiff({ jobTitle: 'Gerente' }, { jobTitle: 'Diretor', city: 'Rio' }),
+      describeDiff(
+        { jobTitle: 'Gerente' },
+        { jobTitle: 'Diretor', city: 'Rio' },
+      ),
     ).toEqual([
       { label: 'Cargo', before: 'Gerente', after: 'Diretor' },
       { label: 'Cidade', before: '—', after: 'Rio' },

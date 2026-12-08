@@ -4,21 +4,21 @@ import {
   Cursor01Icon,
   Mail01Icon,
   MailOpen01Icon,
-  PlayIcon,
+  type PlayIcon,
   PlusSignIcon,
   Ticket01Icon,
   Time04Icon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { SteelIcon } from '@/components/icon/icon'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   CRM_WORKFLOW_TRIGGER_REGISTRY,
   type CrmWorkflowSystemTriggerType,
@@ -200,8 +200,9 @@ export function WorkflowSystemTriggerFields({
   const set = (name: string, value: string | number | undefined) => {
     const { [name]: _drop, ...rest } = values
     onChange(
-      (value === undefined ? rest : { ...rest, [name]: value }) as
-        CrmWorkflowTriggerData,
+      (value === undefined
+        ? rest
+        : { ...rest, [name]: value }) as CrmWorkflowTriggerData,
     )
   }
   return (

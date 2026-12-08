@@ -10,6 +10,11 @@ vi.mock('../crm-notification-helpers', () => ({
 }))
 
 import {
+  notifyCrmFollowupOverdue,
+  notifyCrmLeadAssignedKind,
+  notifyCrmSaleWon,
+} from '../crm-notification-helpers'
+import {
   notifyCrmCampaignFinished,
   notifyCrmCompetitorSyncFailed,
   notifyCrmCustomerHealthDrop,
@@ -27,11 +32,6 @@ import {
   notifyCrmWorkflowFailed,
   notifyCrmWorkflowWaiting,
 } from '../crm-notifications'
-import {
-  notifyCrmFollowupOverdue,
-  notifyCrmLeadAssignedKind,
-  notifyCrmSaleWon,
-} from '../crm-notification-helpers'
 import { emitNotification } from '../notification-emitter'
 
 const mockedEmit = vi.mocked(emitNotification)

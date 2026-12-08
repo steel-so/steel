@@ -254,38 +254,37 @@ export function CrmCustomerWorkspace({
         }
         options={
           <>
-          <CrmCustomerViewTabs slug={slug} active='customers' />
-          <div
-            role='group'
-            aria-label='Status do cliente'
-            className='flex items-center gap-1'
-          >
-            {STATUS_TABS.map((tab) => {
-              const count =
-                tab.value === ''
-                  ? counts.all
-                  : tab.value === 'ACTIVE'
-                    ? counts.active
-                    : counts.inactive
-              return (
-                <button
-                  key={tab.label}
-                  type='button'
-                  aria-pressed={status === tab.value}
-                  onClick={() => setStatus(tab.value)}
-                  className={cn(
-                    'rounded-md px-2.5 py-1 text-sm transition-colors hover:bg-muted',
-                    status === tab.value && 'bg-muted font-medium',
-                  )}
-                >
-                  {tab.label}{' '}
-                  <span className='font-mono text-[11px] text-muted-foreground'>
-                    {count}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+            <CrmCustomerViewTabs slug={slug} active='customers' />
+            <fieldset
+              aria-label='Status do cliente'
+              className='flex items-center gap-1 min-w-0 border-0 p-0 m-0'
+            >
+              {STATUS_TABS.map((tab) => {
+                const count =
+                  tab.value === ''
+                    ? counts.all
+                    : tab.value === 'ACTIVE'
+                      ? counts.active
+                      : counts.inactive
+                return (
+                  <button
+                    key={tab.label}
+                    type='button'
+                    aria-pressed={status === tab.value}
+                    onClick={() => setStatus(tab.value)}
+                    className={cn(
+                      'rounded-md px-2.5 py-1 text-sm transition-colors hover:bg-muted',
+                      status === tab.value && 'bg-muted font-medium',
+                    )}
+                  >
+                    {tab.label}{' '}
+                    <span className='font-mono text-[11px] text-muted-foreground'>
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </fieldset>
           </>
         }
       />
@@ -324,8 +323,7 @@ export function CustomerSheet({
       id: 'status',
       at: customer.statusChangedAt,
       icon: Calendar01Icon,
-      title:
-        customer.status === 'ACTIVE' ? 'Cliente ativo' : 'Cliente inativo',
+      title: customer.status === 'ACTIVE' ? 'Cliente ativo' : 'Cliente inativo',
       detail: customer.statusReason,
     },
     ...contracts.map((contract) => ({
@@ -369,12 +367,24 @@ export function CustomerSheet({
         },
       ]}
       facts={[
-        { label: 'Status', value: customer.status === 'ACTIVE' ? 'Ativo' : 'Inativo' },
+        {
+          label: 'Status',
+          value: customer.status === 'ACTIVE' ? 'Ativo' : 'Inativo',
+        },
         { label: 'Responsável', value: ownerName },
         { label: 'Empresa', value: customer.companyName },
-        { label: 'Cliente desde', value: formatRecordDate(customer.customerSince) },
-        { label: 'Valor (MRR / total)', value: formatCustomerValue(customer.mrr, customer.totalValue) },
-        { label: 'Próximo vencimento', value: formatRecordDate(customer.nextDueAt) },
+        {
+          label: 'Cliente desde',
+          value: formatRecordDate(customer.customerSince),
+        },
+        {
+          label: 'Valor (MRR / total)',
+          value: formatCustomerValue(customer.mrr, customer.totalValue),
+        },
+        {
+          label: 'Próximo vencimento',
+          value: formatRecordDate(customer.nextDueAt),
+        },
         { label: 'Produtos contratados', value: customer.products.join(', ') },
       ]}
       extra={

@@ -177,7 +177,9 @@ describe('Leads page (browser)', () => {
       const confirm = dialog.getByRole('button', { name: 'Confirmar perda' })
       expect(await confirm.isDisabled()).toBe(true)
 
-      const options = await dialog.locator('#loss-reason option').allInnerTexts()
+      const options = await dialog
+        .locator('#loss-reason option')
+        .allInnerTexts()
       expect(options).toEqual([
         'Selecione um motivo',
         'Preço',
@@ -221,7 +223,9 @@ describe('Leads page (browser)', () => {
         .getByRole('row', { name: /Jane Doe/ })
         .getByText('Lead recebido')
         .click()
-      await page.getByRole('menuitem', { name: 'Registros e histórico' }).click()
+      await page
+        .getByRole('menuitem', { name: 'Registros e histórico' })
+        .click()
 
       await page.getByRole('button', { name: 'Marcar como perdido' }).click()
       const form = page.getByTestId('close-lost-form')

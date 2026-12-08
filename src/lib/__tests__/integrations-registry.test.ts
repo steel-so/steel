@@ -150,9 +150,9 @@ describe('deriveIntegrationView status per provider', () => {
     )
     expect(view({ kind: 'INTEGRATION_KEY' }).canReconnect).toBe(false)
     expect(view({ kind: 'EMAIL_ACCOUNT' }).status).toBe('ATTENTION')
-    expect(
-      view({ kind: 'EMAIL_ACCOUNT', nativeLastSyncAt: NOW }).status,
-    ).toBe('CONNECTED')
+    expect(view({ kind: 'EMAIL_ACCOUNT', nativeLastSyncAt: NOW }).status).toBe(
+      'CONNECTED',
+    )
     expect(view({ kind: 'COMPETITOR', rawStatus: 'SYNC_FAILED' }).status).toBe(
       'ERROR',
     )

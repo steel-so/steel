@@ -133,9 +133,12 @@ describe('kind helpers', () => {
           recipientIds: ['u1'],
         }),
     ],
-  ])('%s should call the service with its kind and return the count', async (kind, call) => {
-    await expect(call()).resolves.toBe(4)
-    expect(notify.mock.calls[0][0]).toBe(kind)
-    expect(notify.mock.calls[0][1]).toMatchObject({ workspaceId: 'ws1' })
-  })
+  ])(
+    '%s should call the service with its kind and return the count',
+    async (kind, call) => {
+      await expect(call()).resolves.toBe(4)
+      expect(notify.mock.calls[0][0]).toBe(kind)
+      expect(notify.mock.calls[0][1]).toMatchObject({ workspaceId: 'ws1' })
+    },
+  )
 })

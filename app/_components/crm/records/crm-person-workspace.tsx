@@ -1,16 +1,16 @@
 'use client'
 
 import {
-  BlockedBadge,
-  useBlockedRows,
-} from '@/app/_components/crm/communication-block/blocked-badge'
-import {
   Calendar01Icon,
   Mail01Icon,
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type FormEvent, useMemo, useState } from 'react'
+import {
+  BlockedBadge,
+  useBlockedRows,
+} from '@/app/_components/crm/communication-block/blocked-badge'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'

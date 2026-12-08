@@ -23,7 +23,8 @@ export type GoalView = 'all' | 'mine' | 'team'
 
 export const crmGoalKeys = {
   all: (ws: string) => ['crm-goals', ws] as const,
-  list: (ws: string, view: GoalView) => ['crm-goals', ws, 'list', view] as const,
+  list: (ws: string, view: GoalView) =>
+    ['crm-goals', ws, 'list', view] as const,
   teams: (ws: string) => ['crm-goals', ws, 'teams'] as const,
   members: (ws: string) => ['crm-goals', ws, 'members'] as const,
   history: (ws: string, goalId: string | null) =>

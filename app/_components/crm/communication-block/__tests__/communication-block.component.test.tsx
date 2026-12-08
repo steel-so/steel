@@ -100,7 +100,9 @@ describe('CommunicationBlockPanel', () => {
     })
     await waitFor(() =>
       expect(
-        spy.mock.calls.some(([url]) => String(url).includes('reason=COMPETITOR')),
+        spy.mock.calls.some(([url]) =>
+          String(url).includes('reason=COMPETITOR'),
+        ),
       ).toBe(true),
     )
 
@@ -218,7 +220,9 @@ describe('CommunicationBlockPanel', () => {
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
 
     await screen.findByTestId('block-row')
-    expect(screen.queryByRole('button', { name: /Bloquear contato/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /Bloquear contato/ }),
+    ).toBeNull()
     expect(screen.queryByRole('button', { name: /Importar CSV/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Desbloquear/ })).toBeNull()
     expect(

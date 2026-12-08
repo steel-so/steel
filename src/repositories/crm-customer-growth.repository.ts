@@ -90,7 +90,9 @@ export const CrmCustomerGrowthRepository = {
       })
       return ok(row)
     } catch (error) {
-      return err(dbError('Failed to look up the open deal of a customer', error))
+      return err(
+        dbError('Failed to look up the open deal of a customer', error),
+      )
     }
   },
 
@@ -108,7 +110,9 @@ export const CrmCustomerGrowthRepository = {
     },
   ): Promise<Result<Set<string>>> {
     try {
-      const or: Prisma.CrmOpportunityWhereInput[] = [{ customerId: customer.id }]
+      const or: Prisma.CrmOpportunityWhereInput[] = [
+        { customerId: customer.id },
+      ]
       if (customer.companyId) or.push({ companyId: customer.companyId })
       if (customer.personId) or.push({ pointOfContactId: customer.personId })
       const rows = await prisma.crmOpportunity.findMany({
@@ -167,7 +171,9 @@ export const CrmCustomerGrowthRepository = {
         ),
       )
     } catch (error) {
-      return err(dbError('Failed to list the products held by a customer', error))
+      return err(
+        dbError('Failed to list the products held by a customer', error),
+      )
     }
   },
 
@@ -194,7 +200,9 @@ export const CrmCustomerGrowthRepository = {
         ),
       )
     } catch (error) {
-      return err(dbError('Failed to list the purchases of the workspace', error))
+      return err(
+        dbError('Failed to list the purchases of the workspace', error),
+      )
     }
   },
 

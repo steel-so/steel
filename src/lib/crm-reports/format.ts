@@ -37,8 +37,7 @@ export function toFiniteNumber(value: unknown): number | null {
 }
 
 export function toDateValue(value: unknown): Date | null {
-  if (value instanceof Date)
-    return Number.isNaN(value.getTime()) ? null : value
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
   if (typeof value === 'string' && value !== '') {
     const parsed = new Date(value)
     return Number.isNaN(parsed.getTime()) ? null : parsed

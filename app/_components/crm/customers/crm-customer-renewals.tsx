@@ -31,10 +31,7 @@ import {
 import type { CrmRenewalRowDTO } from '@/src/schemas/crm-customer-growth.schema'
 import { formatBrl, formatRecordDate } from '../records/crm-record-format'
 import { RecordAvatar, RecordFilter } from '../records/crm-record-list'
-import {
-  CrmRecordTable,
-  type RecordColumn,
-} from '../records/crm-record-table'
+import { CrmRecordTable, type RecordColumn } from '../records/crm-record-table'
 import { CrmCustomerViewTabs } from './crm-customer-view-tabs'
 import { BILLING_LABEL } from './customer-parts'
 
@@ -362,10 +359,9 @@ export function CrmCustomerRenewals({
           options={
             <>
               <CrmCustomerViewTabs slug={slug} active='renewals' />
-              <div
-                role='group'
+              <fieldset
                 aria-label='Faixa de vencimento'
-                className='flex items-center gap-1'
+                className='flex items-center gap-1 min-w-0 border-0 p-0 m-0'
               >
                 <button
                   type='button'
@@ -400,7 +396,7 @@ export function CrmCustomerRenewals({
                       </span>
                     </button>
                   ))}
-              </div>
+              </fieldset>
             </>
           }
         />

@@ -52,9 +52,9 @@ import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-e
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { assertModuleEnabled, assertModuleMember } from '../authz'
 import { resolvePersonForLead } from '../crm-lead.service'
+import { CrmLeadAutomationService } from '../crm-lead-automation.service'
 import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { revertStageEvent } from '../crm-lead-stage.service'
-import { CrmLeadAutomationService } from '../crm-lead-automation.service'
 import { notifyCrmStageAutoChanged } from '../crm-notification-helpers'
 import { CrmPipelineService } from '../crm-pipeline.service'
 import { CrmSettingsService } from '../crm-settings.service'
@@ -261,9 +261,7 @@ describe('CrmLeadAutomationService.trigger()', () => {
 
   it('should be idempotent per lead, event and refId', async () => {
     givenLead({ stage: 'RECEIVED' })
-    eventRepo.findAutomaticByKey.mockResolvedValue(
-      ok({ id: 'e1' } as never),
-    )
+    eventRepo.findAutomaticByKey.mockResolvedValue(ok({ id: 'e1' } as never))
     const result = expectOk(
       await CrmLeadAutomationService.trigger({
         ...base,
@@ -625,9 +623,7 @@ describe('CrmLeadAutomationService.revert()', () => {
 
   it('should propagate a failed revert', async () => {
     eventRepo.findById.mockResolvedValue(ok(automatic as never))
-    mockedRevert.mockResolvedValue(
-      err(databaseError('x')) as never,
-    )
+    mockedRevert.mockResolvedValue(err(databaseError('x')) as never)
     expectErr(
       await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'),
       'DATABASE_ERROR',

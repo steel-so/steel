@@ -167,15 +167,20 @@ describe('CrmNotificationLimitsSection', () => {
   it('should show nothing to a member who is not a manager', async () => {
     setup(false)
 
-    await waitFor(() => expect(screen.queryByTestId('crm-notification-limits')).toBeNull())
+    await waitFor(() =>
+      expect(screen.queryByTestId('crm-notification-limits')).toBeNull(),
+    )
   })
 
   it('should load the saved limits into the form', async () => {
     setup()
 
     expect(
-      ((await screen.findByLabelText('Limite diário por usuário')) as HTMLInputElement)
-        .value,
+      (
+        (await screen.findByLabelText(
+          'Limite diário por usuário',
+        )) as HTMLInputElement
+      ).value,
     ).toBe('50')
     await waitFor(() =>
       expect(
@@ -197,7 +202,9 @@ describe('CrmNotificationLimitsSection', () => {
     const cap = await screen.findByLabelText('Limite diário por usuário')
     await waitFor(() => expect((cap as HTMLInputElement).value).toBe('50'))
     fireEvent.change(cap, { target: { value: '20' } })
-    fireEvent.click(screen.getByLabelText('Tornar obrigatório Novo lead atribuído'))
+    fireEvent.click(
+      screen.getByLabelText('Tornar obrigatório Novo lead atribuído'),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }))
 
     await waitFor(() =>
@@ -242,17 +249,23 @@ describe('CrmNotificationLimitsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }))
 
     await waitFor(() => expect(notify.error).toHaveBeenCalled())
-    expect(fetchBody(spy, '/crm/notification-settings', 'PATCH')).toBeUndefined()
+    expect(
+      fetchBody(spy, '/crm/notification-settings', 'PATCH'),
+    ).toBeUndefined()
   })
 
   it('should keep a kind off and mandatory from being both', async () => {
     const spy = setup()
 
-    const mandatory = await screen.findByLabelText('Tornar obrigatório Meta atingida')
+    const mandatory = await screen.findByLabelText(
+      'Tornar obrigatório Meta atingida',
+    )
     fireEvent.click(mandatory)
     await waitFor(() =>
       expect(
-        screen.getByLabelText('Tornar opcional Meta atingida').getAttribute('aria-checked'),
+        screen
+          .getByLabelText('Tornar opcional Meta atingida')
+          .getAttribute('aria-checked'),
       ).toBe('true'),
     )
     fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }))

@@ -18,7 +18,6 @@ import {
   toCrmWorkflowVersionDTO,
   triggerTypeToPrisma,
 } from '@/src/mappers/crm-workflow.mapper'
-import { CrmWorkflowLifecycleService } from './crm-workflow-lifecycle.service'
 import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
@@ -27,12 +26,12 @@ import {
 import {
   type ActivateCrmWorkflowDTO,
   type CreateCrmWorkflowDTO,
-  type ListCrmWorkflowRunsQuery,
   type CrmWorkflowDefinition,
   CrmWorkflowDefinitionSchema,
   type CrmWorkflowDTO,
   type CrmWorkflowRunDTO,
   type CrmWorkflowVersionDTO,
+  type ListCrmWorkflowRunsQuery,
   type ResumeCrmWorkflowRunDTO,
   type TriggerCrmWorkflowManualRunDTO,
   type UpdateCrmWorkflowDraftDTO,
@@ -43,6 +42,7 @@ import {
   runCrmWorkflow,
 } from '@/src/services/crm-workflow-runner'
 import { assertModuleEnabled, assertModuleMember } from './authz'
+import { CrmWorkflowLifecycleService } from './crm-workflow-lifecycle.service'
 
 function emptyDefinition(): CrmWorkflowDefinition {
   return {

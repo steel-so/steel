@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { blocksToCsv, parseBlockCsv } from '@/src/lib/crm-communication-block/csv'
+import {
+  blocksToCsv,
+  parseBlockCsv,
+} from '@/src/lib/crm-communication-block/csv'
 
 describe('parseBlockCsv', () => {
   it('reads a headerless list and infers the kind', () => {
-    const parsed = parseBlockCsv(
-      'Fulano@Empresa.com\n11999990000\n@spam.com\n',
-    )
+    const parsed = parseBlockCsv('Fulano@Empresa.com\n11999990000\n@spam.com\n')
     expect(parsed.invalid).toEqual([])
     expect(parsed.rows.map((row) => [row.kind, row.value])).toEqual([
       ['EMAIL', 'fulano@empresa.com'],

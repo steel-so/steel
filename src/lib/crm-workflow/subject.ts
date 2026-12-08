@@ -28,7 +28,9 @@ function firstOf(value: unknown): string | null {
 }
 
 /** A readable name of the record: name, title, company, e-mail or phone. */
-export function recordLabel(record: Record<string, unknown> | null): string | null {
+export function recordLabel(
+  record: Record<string, unknown> | null,
+): string | null {
   if (!record) return null
   const label =
     asText(record.name) ??
@@ -58,7 +60,8 @@ export function deriveRunSubject(
   const normalizedType = triggerType.toUpperCase().replaceAll('-', '_')
   const triggerEvent = explicitEvent ?? SYSTEM_EVENTS[normalizedType] ?? null
 
-  const entityType = asText(body?.entityType) ?? (record ? asText(body?.entity) : null)
+  const entityType =
+    asText(body?.entityType) ?? (record ? asText(body?.entity) : null)
   const entityId = asText(body?.entityId) ?? asText(record?.id)
 
   return {
@@ -70,7 +73,10 @@ export function deriveRunSubject(
 }
 
 /** Timeline entity types a run can write its outcome to. */
-const TIMELINE_ENTITY: Record<string, 'LEAD' | 'PERSON' | 'COMPANY' | 'OPPORTUNITY' | 'CUSTOMER'> = {
+const TIMELINE_ENTITY: Record<
+  string,
+  'LEAD' | 'PERSON' | 'COMPANY' | 'OPPORTUNITY' | 'CUSTOMER'
+> = {
   lead: 'LEAD',
   person: 'PERSON',
   company: 'COMPANY',

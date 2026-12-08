@@ -20,8 +20,8 @@ import type {
   CrmCampaignLegalBasisDTO,
   CrmCampaignOptionsDTO,
 } from '@/types/crm-campaign'
-import type { CampaignDraft, DraftChange } from './campaign-draft'
 import { CampaignCustomersAudience } from './campaign-customers-audience'
+import type { CampaignDraft, DraftChange } from './campaign-draft'
 import { LEGAL_BASIS_LABEL } from './campaign-labels'
 
 const STAGES = LEAD_STAGES

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { resolveBestPrice } from '../crm-customer-pricing'
 import {
   CRM_OPPORTUNITY_KIND_LABELS,
   CRM_OPPORTUNITY_KINDS,
@@ -6,7 +7,6 @@ import {
   isExpansionKind,
   skipsLeadProductGuard,
 } from '../crm-opportunity-kind'
-import { resolveBestPrice } from '../crm-customer-pricing'
 import type { PriceListEntry } from '../crm-price-resolution'
 
 describe('opportunity kinds', () => {
@@ -83,8 +83,11 @@ describe('resolveBestPrice', () => {
       source: 'CATALOG',
     })
     expect(
-      resolveBestPrice(product, [entry({ validUntil: new Date('2026-01-01') })], at)
-        .source,
+      resolveBestPrice(
+        product,
+        [entry({ validUntil: new Date('2026-01-01') })],
+        at,
+      ).source,
     ).toBe('CATALOG')
   })
 })

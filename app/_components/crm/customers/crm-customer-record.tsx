@@ -11,13 +11,13 @@ import {
 import Link from 'next/link'
 import { type FormEvent, useState } from 'react'
 import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
-import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import {
   CrmRecordEmpty,
   CrmRecordFields,
   CrmRecordRow,
   CrmRecordShell,
 } from '@/app/_components/crm/section/crm-record-shell'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -157,7 +157,10 @@ export function CrmCustomerRecord({
       info={
         <CrmRecordFields
           fields={[
-            { label: 'Status', value: customer.status === 'ACTIVE' ? 'Ativo' : 'Inativo' },
+            {
+              label: 'Status',
+              value: customer.status === 'ACTIVE' ? 'Ativo' : 'Inativo',
+            },
             { label: 'Motivo', value: customer.statusReason },
             { label: 'Responsável', value: owner },
             { label: 'Empresa', value: customer.companyName },
@@ -263,9 +266,7 @@ export function CrmCustomerRecord({
               leadHref={`${base}/leads/${customer.sourceLead.id}`}
             />
           ) : (
-            <CrmRecordEmpty>
-              Este cliente não veio de um lead.
-            </CrmRecordEmpty>
+            <CrmRecordEmpty>Este cliente não veio de um lead.</CrmRecordEmpty>
           ),
         },
         {
@@ -445,7 +446,11 @@ function ContractsTab({
           aria-label='Próximo vencimento'
           className='w-40'
         />
-        <Button type='submit' size='sm' disabled={create.isPending || !name.trim()}>
+        <Button
+          type='submit'
+          size='sm'
+          disabled={create.isPending || !name.trim()}
+        >
           Adicionar contrato
         </Button>
       </form>

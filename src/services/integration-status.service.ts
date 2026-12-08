@@ -13,10 +13,10 @@ import {
 } from '@/src/lib/integrations/return-to'
 import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { err, ok, type Result } from '@/src/lib/result'
-import { crmPlatformToSlug } from '@/src/schemas/crm-social.schema'
 import { CrmGoogleConnectionRepository } from '@/src/repositories/crm-google-presence.repository'
 import { IntegrationStatusRepository } from '@/src/repositories/integration-status.repository'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
+import { crmPlatformToSlug } from '@/src/schemas/crm-social.schema'
 import { assertMember } from './authz'
 import { syncReviews } from './crm-google-sync.service'
 import { SendingDomainService } from './sending-domain.service'
@@ -161,7 +161,8 @@ export const IntegrationStatusService = {
     const membership = await assertMember(actorId, workspaceId)
     if (!membership.ok) return membership
 
-    const loaded = await IntegrationStatusRepository.listByWorkspace(workspaceId)
+    const loaded =
+      await IntegrationStatusRepository.listByWorkspace(workspaceId)
     if (!loaded.ok) return loaded
     const views = loaded.value.snapshots.map((snapshot) =>
       deriveIntegrationView(
@@ -222,7 +223,8 @@ export const IntegrationStatusService = {
     const outcome = await revalidate(actorId, snapshot)
     if (!outcome.ok) return outcome
     const needsManualStep =
-      !outcome.value.ok && (strategy === 'ZAPI_QR' || strategy === 'META_REFRESH')
+      !outcome.value.ok &&
+      (strategy === 'ZAPI_QR' || strategy === 'META_REFRESH')
     return ok({
       strategy,
       ok: outcome.value.ok,

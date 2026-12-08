@@ -109,7 +109,9 @@ function coarseWhere(
 ): Prisma.CrmCustomerWhereInput {
   return {
     workspaceId,
-    ...(filters.statuses.length > 0 ? { status: { in: filters.statuses } } : {}),
+    ...(filters.statuses.length > 0
+      ? { status: { in: filters.statuses } }
+      : {}),
     ...(filters.accountOwnerIds.length > 0
       ? { accountOwnerId: { in: filters.accountOwnerIds } }
       : {}),
@@ -322,7 +324,9 @@ export const CrmCustomerCampaignRepository = {
       ) {
         return ok(false)
       }
-      return err(dbError('Failed to enroll the customer in the campaign', error))
+      return err(
+        dbError('Failed to enroll the customer in the campaign', error),
+      )
     }
   },
 
@@ -436,7 +440,9 @@ export const CrmCustomerCampaignRepository = {
   },
 
   /** A connected Z-API connection of the workspace (preset WhatsApp text). */
-  async findZapiConnectionId(workspaceId: string): Promise<Result<string | null>> {
+  async findZapiConnectionId(
+    workspaceId: string,
+  ): Promise<Result<string | null>> {
     try {
       const connection = await prisma.whatsAppConnection.findFirst({
         where: {

@@ -1,13 +1,7 @@
-import {
-  toDateValue,
-  toFiniteNumber,
-} from '@/src/lib/crm-reports/format'
 import { describeReportFilters } from '@/src/lib/crm-reports/export/summary'
 import { createZip } from '@/src/lib/crm-reports/export/zip'
-import type {
-  ReportFormat,
-  ReportResult,
-} from '@/src/lib/crm-reports/types'
+import { toDateValue, toFiniteNumber } from '@/src/lib/crm-reports/format'
+import type { ReportFormat, ReportResult } from '@/src/lib/crm-reports/types'
 
 /**
  * Excel workbook (OOXML, no dependency): a "Resumo" sheet with the KPIs, a
@@ -96,9 +90,7 @@ function cellXml(ref: string, cell: Cell): string {
   } else {
     numeric = toFiniteNumber(value)
   }
-  return numeric === null
-    ? ''
-    : `<c r="${ref}"${attrs}><v>${numeric}</v></c>`
+  return numeric === null ? '' : `<c r="${ref}"${attrs}><v>${numeric}</v></c>`
 }
 
 function textCell(value: string, style?: number): Cell {
@@ -244,7 +236,8 @@ export function reportToXlsx(
 
   const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${SHEET_NAMES.map(
-    (name, i) => `<sheet name="${name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+    (name, i) =>
+      `<sheet name="${name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
   ).join('')}</sheets></workbook>`
 
   const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

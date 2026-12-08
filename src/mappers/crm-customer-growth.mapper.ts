@@ -74,9 +74,7 @@ export function renewalOwner(row: CrmRenewalContractRow): {
 }
 
 export function renewalCustomerName(row: CrmRenewalContractRow): string {
-  return (
-    row.customer.person?.name ?? row.customer.company?.name ?? 'Cliente'
-  )
+  return row.customer.person?.name ?? row.customer.company?.name ?? 'Cliente'
 }
 
 /** One row of the renewals board; `null` when the contract has no due date. */

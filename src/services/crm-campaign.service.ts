@@ -56,8 +56,8 @@ import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-a
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import {
-  CRM_CAMPAIGN_INVESTMENT_FIELDS,
   type ControlCrmCampaignDTO,
+  CRM_CAMPAIGN_INVESTMENT_FIELDS,
   type CreateCrmCampaignDTO,
   type CrmCampaignAudience,
   type CrmCampaignAudiencePreviewInput,

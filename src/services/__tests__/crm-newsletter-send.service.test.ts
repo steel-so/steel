@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import {
   createFakeNewsletter,
   createFakeNewsletterIssue,
@@ -11,7 +12,6 @@ import {
   forbidden,
   sendingDomainNotVerified,
 } from '@/src/errors'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createBlankEmailDocument } from '@/src/lib/canvas-email/presets'
 import { err, ok } from '@/src/lib/result'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'

@@ -53,16 +53,19 @@ function fakeDb(rows: Record<string, unknown> = {}) {
 }
 
 const where = (calls: Calls, name: string, index = 0) =>
-  (calls[name].mock.calls[index] as unknown as [{ where: Record<string, unknown> }])[0]
-    .where
+  (
+    calls[name].mock.calls[index] as unknown as [
+      { where: Record<string, unknown> },
+    ]
+  )[0].where
 
 describe('leadFilterWhere', () => {
   it('should be empty without lead-level filters', () => {
     expect(leadFilterWhere(base, null)).toEqual({})
     expect(hasLeadFilters(base)).toBe(false)
-    expect(hasLeadFilters({ ...base, userIds: ['a'], channels: ['EMAIL'] })).toBe(
-      false,
-    )
+    expect(
+      hasLeadFilters({ ...base, userIds: ['a'], channels: ['EMAIL'] }),
+    ).toBe(false)
   })
 
   it('should map each filter to its lead column', () => {
@@ -455,8 +458,18 @@ describe('loadSalesData', () => {
         },
       ],
       'crmEmailMessage.findMany': [
-        { personId: 'person1', direction: 'OUTBOUND', sentAt: d('2026-12-03T10:00:00Z'), createdById: 'u1' },
-        { personId: 'person1', direction: 'INBOUND', sentAt: d('2026-12-03T12:00:00Z'), createdById: 'u1' },
+        {
+          personId: 'person1',
+          direction: 'OUTBOUND',
+          sentAt: d('2026-12-03T10:00:00Z'),
+          createdById: 'u1',
+        },
+        {
+          personId: 'person1',
+          direction: 'INBOUND',
+          sentAt: d('2026-12-03T12:00:00Z'),
+          createdById: 'u1',
+        },
       ],
     })
 
@@ -482,7 +495,9 @@ describe('loadSalesData', () => {
 
   it('should skip the channel the filter leaves out', async () => {
     const { db, calls } = fakeDb({
-      'crmLead.findMany': [{ id: 'l1', phones: ['11987654321'], convertedPersonId: 'p1' }],
+      'crmLead.findMany': [
+        { id: 'l1', phones: ['11987654321'], convertedPersonId: 'p1' },
+      ],
     })
 
     await loadSalesData(db, {
@@ -498,14 +513,33 @@ describe('loadSalesData', () => {
 
   it('should keep only the replies written by users in view', async () => {
     const { db } = fakeDb({
-      'crmLead.findMany': [{ id: 'l1', phones: ['11987654321'], convertedPersonId: null }],
+      'crmLead.findMany': [
+        { id: 'l1', phones: ['11987654321'], convertedPersonId: null },
+      ],
       'whatsAppContact.findMany': [{ id: 'c1' }],
       'whatsAppConversation.findMany': [
-        { id: 'conv1', assignedUserId: 'u2', firstInboundAt: null, firstResponseAt: null },
+        {
+          id: 'conv1',
+          assignedUserId: 'u2',
+          firstInboundAt: null,
+          firstResponseAt: null,
+        },
       ],
       'whatsAppMessage.findMany': [
-        { conversationId: 'conv1', direction: 'IN', createdAt: d('2026-12-02T10:00:00Z'), senderUserId: null, sentByAi: false },
-        { conversationId: 'conv1', direction: 'OUT', createdAt: d('2026-12-02T10:01:00Z'), senderUserId: 'u2', sentByAi: false },
+        {
+          conversationId: 'conv1',
+          direction: 'IN',
+          createdAt: d('2026-12-02T10:00:00Z'),
+          senderUserId: null,
+          sentByAi: false,
+        },
+        {
+          conversationId: 'conv1',
+          direction: 'OUT',
+          createdAt: d('2026-12-02T10:01:00Z'),
+          senderUserId: 'u2',
+          sentByAi: false,
+        },
       ],
     })
 

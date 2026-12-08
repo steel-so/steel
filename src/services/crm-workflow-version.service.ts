@@ -36,7 +36,11 @@ async function authorize(
 async function loadWorkflow(workspaceId: string, workflowId: string) {
   const found = await CrmWorkflowRepository.findById(workflowId)
   if (!found.ok) return found
-  if (!found.value || found.value.workspaceId !== workspaceId || found.value.deletedAt) {
+  if (
+    !found.value ||
+    found.value.workspaceId !== workspaceId ||
+    found.value.deletedAt
+  ) {
     return err(crmWorkflowNotFound())
   }
   return ok(found.value)

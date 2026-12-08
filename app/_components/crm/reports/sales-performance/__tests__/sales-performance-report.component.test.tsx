@@ -57,7 +57,11 @@ function report(
     { key: 'contacts', label: 'Contatos', format: 'int' as const },
     { key: 'revenue', label: 'Receita', format: 'currency' as const },
     { key: 'ticket', label: 'Ticket médio', format: 'currency' as const },
-    { key: 'responseTime', label: 'Resposta média', format: 'duration' as const },
+    {
+      key: 'responseTime',
+      label: 'Resposta média',
+      format: 'duration' as const,
+    },
     { key: 'goalAttainment', label: 'Metas', format: 'percent' as const },
   ]
   const rows = [
@@ -84,9 +88,24 @@ function report(
     filters: {},
     kpis: [
       kpi('leadResponseTime', 'Tempo de resposta do lead', 260, 'duration'),
-      kpi('leadResponseTimeMedian', 'Tempo de resposta do lead (mediana)', 120, 'duration'),
-      kpi('userFirstResponse', 'Primeira resposta do usuário', null, 'duration'),
-      kpi('userFirstResponseMedian', 'Primeira resposta do usuário (mediana)', null, 'duration'),
+      kpi(
+        'leadResponseTimeMedian',
+        'Tempo de resposta do lead (mediana)',
+        120,
+        'duration',
+      ),
+      kpi(
+        'userFirstResponse',
+        'Primeira resposta do usuário',
+        null,
+        'duration',
+      ),
+      kpi(
+        'userFirstResponseMedian',
+        'Primeira resposta do usuário (mediana)',
+        null,
+        'duration',
+      ),
       kpi('totalRevenue', 'Receita total', 4000, 'currency'),
       kpi('averageTicket', 'Ticket médio', 1333.33, 'currency'),
       kpi('conversionRate', 'Conversão geral', 33.3, 'percent'),
@@ -122,12 +141,31 @@ function report(
         columns: [
           { key: 'label', label: 'Etapa', format: 'text' },
           { key: 'reached', label: 'Leads que chegaram', format: 'int' },
-          { key: 'conversion', label: 'Conversão para a próxima', format: 'percent' },
+          {
+            key: 'conversion',
+            label: 'Conversão para a próxima',
+            format: 'percent',
+          },
         ],
         rows: [
-          { stage: 'RECEIVED', label: 'Lead recebido', reached: 10, conversion: 60 },
-          { stage: 'QUALIFIED', label: 'Lead qualificado', reached: 6, conversion: 50 },
-          { stage: 'LOST', label: 'Venda perdida', reached: 2, conversion: null },
+          {
+            stage: 'RECEIVED',
+            label: 'Lead recebido',
+            reached: 10,
+            conversion: 60,
+          },
+          {
+            stage: 'QUALIFIED',
+            label: 'Lead qualificado',
+            reached: 6,
+            conversion: 50,
+          },
+          {
+            stage: 'LOST',
+            label: 'Venda perdida',
+            reached: 2,
+            conversion: null,
+          },
         ],
       },
     },
@@ -172,7 +210,9 @@ describe('<SalesPerformanceReport />', () => {
     const lead = document.querySelector('[data-kpi="leadResponseTime"]')
     expect(lead?.textContent).toContain('4 min 20 s')
     expect(lead?.textContent).toContain('Mediana: 2 min')
-    expect(lead?.getAttribute('title')).toBe('Definição de Tempo de resposta do lead')
+    expect(lead?.getAttribute('title')).toBe(
+      'Definição de Tempo de resposta do lead',
+    )
 
     const first = document.querySelector('[data-kpi="userFirstResponse"]')
     expect(first?.textContent).toContain('Sem dados')
@@ -180,9 +220,9 @@ describe('<SalesPerformanceReport />', () => {
       document.querySelector('[data-kpi="goalAttainment"]')?.textContent,
     ).toContain('Sem dados')
 
-    expect(document.querySelector('[data-kpi="totalRevenue"]')?.textContent).toMatch(
-      /4\.000,00/,
-    )
+    expect(
+      document.querySelector('[data-kpi="totalRevenue"]')?.textContent,
+    ).toMatch(/4\.000,00/)
     expect(
       document.querySelector('[data-kpi="conversionRate"]')?.textContent,
     ).toContain('33,3%')
@@ -209,30 +249,38 @@ describe('<SalesPerformanceReport />', () => {
     setup()
     await screen.findByText('Receita total')
 
-    const bars = (await screen.findAllByTestId('bars')).map((node) => node.textContent)
+    const bars = (await screen.findAllByTestId('bars')).map(
+      (node) => node.textContent,
+    )
     expect(bars).toEqual(['12/2026=4000', '12/2026=12.5'])
   })
 
   it('lists the individual table by rank and links each name to the lead list', async () => {
     setup()
-    const table = await screen.findByRole('table', { name: 'Desempenho individual' })
+    const table = await screen.findByRole('table', {
+      name: 'Desempenho individual',
+    })
 
     expect(bodyRows(table)).toEqual(['Bruno', 'Ana', 'Carla'])
-    expect(within(table).getByRole('link', { name: 'Ana' }).getAttribute('href')).toMatch(
-      /^\/acme\/crm\/leads\?ownerId=u-Ana&from=/,
-    )
+    expect(
+      within(table).getByRole('link', { name: 'Ana' }).getAttribute('href'),
+    ).toMatch(/^\/acme\/crm\/leads\?ownerId=u-Ana&from=/)
     const carla = within(table).getByText('Carla').closest('tr')
     expect(carla?.textContent).toContain('Sem dados')
   })
 
   it('sorts the individual table by a column, flips the direction and keeps empties last', async () => {
     setup()
-    const table = await screen.findByRole('table', { name: 'Desempenho individual' })
+    const table = await screen.findByRole('table', {
+      name: 'Desempenho individual',
+    })
 
     fireEvent.click(within(table).getByRole('button', { name: 'Contatos' }))
     expect(bodyRows(table)).toEqual(['Ana', 'Bruno', 'Carla'])
     expect(
-      within(table).getByRole('columnheader', { name: 'Contatos' }).getAttribute('aria-sort'),
+      within(table)
+        .getByRole('columnheader', { name: 'Contatos' })
+        .getAttribute('aria-sort'),
     ).toBe('descending')
 
     fireEvent.click(within(table).getByRole('button', { name: 'Contatos' }))
@@ -255,9 +303,13 @@ describe('<SalesPerformanceReport />', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Por equipe' }))
 
-    const team = await screen.findByRole('table', { name: 'Desempenho por equipe' })
+    const team = await screen.findByRole('table', {
+      name: 'Desempenho por equipe',
+    })
     expect(within(team).getByText('Inside Sales')).toBeTruthy()
-    expect(screen.queryByRole('table', { name: 'Desempenho individual' })).toBeNull()
+    expect(
+      screen.queryByRole('table', { name: 'Desempenho individual' }),
+    ).toBeNull()
   })
 
   it('refetches with the chosen period', async () => {
@@ -292,10 +344,14 @@ describe('<SalesPerformanceReport />', () => {
       }),
     )
 
-    const table = await screen.findByRole('table', { name: 'Desempenho individual' })
+    const table = await screen.findByRole('table', {
+      name: 'Desempenho individual',
+    })
     expect(bodyRows(table)).toEqual(['Ana'])
     expect(screen.queryByRole('tab', { name: 'Por equipe' })).toBeNull()
-    expect(screen.getByText(/Você vê apenas os seus próprios números/)).toBeTruthy()
+    expect(
+      screen.getByText(/Você vê apenas os seus próprios números/),
+    ).toBeTruthy()
   })
 
   it('warns when a dataset hit its cap', async () => {
@@ -315,7 +371,9 @@ describe('<SalesPerformanceReport />', () => {
     ])
     renderWithQuery(<SalesPerformanceReport workspaceId={WS} slug='acme' />)
 
-    expect(await screen.findByText('Não foi possível carregar o relatório')).toBeTruthy()
+    expect(
+      await screen.findByText('Não foi possível carregar o relatório'),
+    ).toBeTruthy()
   })
 
   it('says so when there are no leads to build the funnel from', async () => {
@@ -323,12 +381,17 @@ describe('<SalesPerformanceReport />', () => {
       report({
         tables: {
           ...report().tables,
-          funnel: { ...report().tables.funnel, rows: [{ stage: 'RECEIVED', label: 'Lead recebido', reached: 0 }] },
+          funnel: {
+            ...report().tables.funnel,
+            rows: [{ stage: 'RECEIVED', label: 'Lead recebido', reached: 0 }],
+          },
         },
       }),
     )
 
-    expect((await screen.findAllByText('Nenhum lead captado no período.')).length).toBeGreaterThan(0)
+    expect(
+      (await screen.findAllByText('Nenhum lead captado no período.')).length,
+    ).toBeGreaterThan(0)
   })
 })
 
@@ -354,7 +417,11 @@ describe('report formatting', () => {
   it('should sort with empty values last in both directions', () => {
     const rows = [{ v: 2 }, { v: null }, { v: 5 }]
 
-    expect(sortRows(rows, { key: 'v', direction: 'asc' }).map((r) => r.v)).toEqual([2, 5, null])
-    expect(sortRows(rows, { key: 'v', direction: 'desc' }).map((r) => r.v)).toEqual([5, 2, null])
+    expect(
+      sortRows(rows, { key: 'v', direction: 'asc' }).map((r) => r.v),
+    ).toEqual([2, 5, null])
+    expect(
+      sortRows(rows, { key: 'v', direction: 'desc' }).map((r) => r.v),
+    ).toEqual([5, 2, null])
   })
 })

@@ -10,7 +10,6 @@ import {
   type CrmNlAnyResult,
 } from '@/app/_components/crm/crm-nl-search-result'
 import { CrmOpportunityLineItems } from '@/app/_components/crm/crm-opportunity-line-items'
-import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { DealRoomPanel } from '@/app/_components/crm/deals/deal-room-panel'
 import { OpportunityProposalButton } from '@/app/_components/crm/deals/opportunity-proposal-button'
@@ -31,6 +30,7 @@ import {
 } from '@/app/_components/crm/product-service-picker'
 import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CustomerContactButtons } from '@/app/_components/customer-360/customer-contact-buttons'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'

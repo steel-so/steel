@@ -1,10 +1,10 @@
 import { inflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { escapeCsvCell, reportToCsv } from '@/src/lib/crm-reports/export/csv'
 import {
   exportReport,
   REPORT_CONTENT_TYPES,
 } from '@/src/lib/crm-reports/export'
+import { escapeCsvCell, reportToCsv } from '@/src/lib/crm-reports/export/csv'
 import { splitColumns } from '@/src/lib/crm-reports/export/pdf'
 import {
   describeReportFilters,
@@ -82,9 +82,7 @@ describe('reportToCsv', () => {
   })
 
   it('separates with semicolons and writes the labels', () => {
-    expect(lines[0]).toBe(
-      'Campanha;Enviados;Conversão;Receita;Ciclo;Início',
-    )
+    expect(lines[0]).toBe('Campanha;Enviados;Conversão;Receita;Ciclo;Início')
   })
 
   it('formats numbers in pt-BR and quotes cells with separators', () => {
@@ -208,7 +206,9 @@ describe('reportToXlsx', () => {
     expect(data).toContain('<c r="C2" s="3"><v>0.0526</v></c>')
     expect(data).toContain('<c r="D2" s="4"><v>98765.4</v></c>')
     expect(data).toContain(`<c r="E2" s="5"><v>${93_784 / 86_400}</v></c>`)
-    expect(data).toContain(`<c r="F2" s="6"><v>${excelDate(new Date('2026-11-20T12:00:00.000Z'))}</v></c>`)
+    expect(data).toContain(
+      `<c r="F2" s="6"><v>${excelDate(new Date('2026-11-20T12:00:00.000Z'))}</v></c>`,
+    )
   })
 
   it('skips null cells and escapes text', () => {
@@ -320,7 +320,14 @@ describe('exportReport', () => {
         label: `Coluna ${i}`,
         format: i === 0 ? ('text' as const) : ('int' as const),
       })),
-      rows: [Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`k${i}`, i === 0 ? 'Campanha' : i]))],
+      rows: [
+        Object.fromEntries(
+          Array.from({ length: 12 }, (_, i) => [
+            `k${i}`,
+            i === 0 ? 'Campanha' : i,
+          ]),
+        ),
+      ],
     })
     const file = await exportReport(wide, 'pdf')
     expect(file.contentType).toBe('application/pdf')

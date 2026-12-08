@@ -28,12 +28,12 @@ import {
   CrmDashboardTvLinkDTO,
   CrmDashboardWidgetDTO,
   CrmReportDataDTO,
+  CrmReportDTO,
   CrmReportEntryDTO,
   CrmReportFilterOptionsDTO,
   CrmReportSavedViewDTO,
-  CrmStandardReportResultDTO,
-  CrmReportDTO,
   CrmSalesMetricDTO,
+  CrmStandardReportResultDTO,
 } from '../../schemas/crm/reports'
 import {
   CRM_ERRORS,
@@ -141,7 +141,10 @@ export const crmReportsRoutes: RouteConfig[] = [
     errors: [
       ...CRM_ERRORS,
       CATALOG_ENTRY_NOT_FOUND,
-      { code: 'CRM_REPORT_PROTECTED', when: 'A entrada é padrão da plataforma' },
+      {
+        code: 'CRM_REPORT_PROTECTED',
+        when: 'A entrada é padrão da plataforma',
+      },
     ],
   },
   {

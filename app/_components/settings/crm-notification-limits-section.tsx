@@ -53,7 +53,9 @@ export function CrmNotificationLimitsSection({
   const update = useUpdateCrmNotificationLimits(workspaceId)
 
   const [enabled, setEnabled] = useState(true)
-  const [disabledKinds, setDisabledKinds] = useState<CrmNotificationKindId[]>([])
+  const [disabledKinds, setDisabledKinds] = useState<CrmNotificationKindId[]>(
+    [],
+  )
   const [mandatoryKinds, setMandatoryKinds] = useState<CrmNotificationKindId[]>(
     [],
   )
@@ -200,7 +202,9 @@ export function CrmNotificationLimitsSection({
             <Switch
               id='crm-notification-managers-stage'
               checked={managersOnStage}
-              onCheckedChange={(checked) => setManagersOnStage(checked === true)}
+              onCheckedChange={(checked) =>
+                setManagersOnStage(checked === true)
+              }
             />
             <FieldLabel htmlFor='crm-notification-managers-stage'>
               Avisar também os gestores quando a etapa muda sozinha

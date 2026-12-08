@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { moduleDisabled, validationError } from '@/src/errors'
 import { sendEmail } from '@/src/lib/mail/send'
-import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { err, ok } from '@/src/lib/result'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import type { CrmWorkflowDefinition } from '@/src/schemas/crm-workflow.schema'
 
 vi.mock('@/src/lib/mail/send')

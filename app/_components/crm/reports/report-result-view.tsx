@@ -106,7 +106,10 @@ export function ReportResultView({
         </section>
       )}
 
-      <section aria-label='Tabela' className='overflow-x-auto rounded-md border'>
+      <section
+        aria-label='Tabela'
+        className='overflow-x-auto rounded-md border'
+      >
         <table className='w-full text-sm'>
           <thead className='bg-muted/50'>
             <tr>
@@ -154,9 +157,15 @@ export function ReportResultView({
               return (
                 <tr key={campaignId ?? index} className='border-t'>
                   {result.columns.map((column, columnIndex) => {
-                    const text = formatReportValue(row[column.key], column.format)
+                    const text = formatReportValue(
+                      row[column.key],
+                      column.format,
+                    )
                     return (
-                      <td key={column.key} className='px-3 py-2 whitespace-nowrap'>
+                      <td
+                        key={column.key}
+                        className='px-3 py-2 whitespace-nowrap'
+                      >
                         {campaignId && columnIndex === 0 ? (
                           <Link
                             href={`/${slug}/crm/campaigns/${campaignId}`}

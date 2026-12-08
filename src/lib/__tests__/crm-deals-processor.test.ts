@@ -73,7 +73,9 @@ describe('processCrmDeals', () => {
     expect(
       await processCrmDeals(job(CrmDealsJob.CustomerInactivityScan)),
     ).toEqual(inactivity)
-    expect(mocks.inactivityTick).toHaveBeenCalledWith({ workspaceId: undefined })
+    expect(mocks.inactivityTick).toHaveBeenCalledWith({
+      workspaceId: undefined,
+    })
     expect(mocks.loggerMock.info).toHaveBeenCalledWith(
       'queue.crm_deals.customer_inactivity_completed',
       expect.objectContaining({ inactivated: 3, reactivated: 1 }),
@@ -100,9 +102,9 @@ describe('processCrmDeals', () => {
     }
     mocks.customerRenewalTick.mockResolvedValue({ ok: true, value: renewals })
 
-    expect(
-      await processCrmDeals(job(CrmDealsJob.CustomerRenewalScan)),
-    ).toEqual(renewals)
+    expect(await processCrmDeals(job(CrmDealsJob.CustomerRenewalScan))).toEqual(
+      renewals,
+    )
     expect(mocks.customerRenewalTick).toHaveBeenCalledWith({
       workspaceId: undefined,
     })

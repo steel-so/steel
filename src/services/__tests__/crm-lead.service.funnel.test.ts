@@ -82,7 +82,9 @@ const meetingDto = {
 
 function givenLead(stage: CrmLeadStage) {
   mockMember()
-  leadRepo.findById.mockResolvedValue(ok(createFakeCrmLead({ id: 'l1', stage })))
+  leadRepo.findById.mockResolvedValue(
+    ok(createFakeCrmLead({ id: 'l1', stage })),
+  )
   leadRepo.update.mockImplementation(async (_id, data) =>
     ok(createFakeCrmLead({ id: 'l1', stage: data.stage ?? stage })),
   )
@@ -161,7 +163,12 @@ describe('CrmLeadService funnel events: one stage event per real-world event', (
       },
     )
 
-    it.each(['DEMO_SCHEDULED', 'DEMO_DONE', 'PROPOSAL_SENT', 'NEGOTIATION'] as const)(
+    it.each([
+      'DEMO_SCHEDULED',
+      'DEMO_DONE',
+      'PROPOSAL_SENT',
+      'NEGOTIATION',
+    ] as const)(
       'accepts the meeting of a %s lead and keeps its stage',
       async (stage) => {
         givenLead(stage)

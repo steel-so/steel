@@ -186,7 +186,8 @@ export const CrmNotificationPreferenceService = {
     const limits = resolveCrmNotificationLimits(limitsRow.value)
 
     const blocked = dto.preferences.filter(
-      (item) => item.inApp === false && limits.mandatoryKinds.includes(item.kind),
+      (item) =>
+        item.inApp === false && limits.mandatoryKinds.includes(item.kind),
     )
     if (blocked.length > 0) {
       return err(

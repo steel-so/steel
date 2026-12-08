@@ -61,7 +61,9 @@ export const RENEWAL_BUCKET_LABELS: Record<RenewalBucket, string> = {
 
 /** Days before the due date at which the owner is warned. */
 export const RENEWAL_NOTICE_DAYS = [90, 60, 30, 7] as const
-export type RenewalNoticeStage = (typeof RENEWAL_NOTICE_DAYS)[number] | 'EXPIRED'
+export type RenewalNoticeStage =
+  | (typeof RENEWAL_NOTICE_DAYS)[number]
+  | 'EXPIRED'
 
 export interface RenewalContractFacts {
   billingType: RenewalBilling

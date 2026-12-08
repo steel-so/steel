@@ -25,13 +25,13 @@ import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-event.repository'
 import { assertModuleMember } from '../authz'
 import { resolvePersonForLead } from '../crm-lead.service'
+import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import {
   announceLeadClosed,
   CrmLeadStageService,
   closingFieldsFor,
   lostFieldsFor,
 } from '../crm-lead-stage.service'
-import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { notifyCrmDealClosed } from '../crm-notifications'
 import { emitWebhookEvent } from '../webhook-emitter'
 
@@ -141,7 +141,9 @@ describe('CrmLeadStageService.listEvents()', () => {
     leadRepo.findById.mockResolvedValue(ok(createFakeCrmLead({ id: 'l1' })))
     eventRepo.listByLead.mockResolvedValue(ok([fakeEvent()] as never))
 
-    const list = expectOk(await CrmLeadStageService.listEvents('u1', 'ws1', 'l1'))
+    const list = expectOk(
+      await CrmLeadStageService.listEvents('u1', 'ws1', 'l1'),
+    )
     expect(list).toHaveLength(1)
     expect(list[0]).toMatchObject({ id: 'e1', toStage: 'WON', mode: 'MANUAL' })
   })

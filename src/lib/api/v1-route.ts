@@ -13,8 +13,8 @@ import {
   apiScopeRequiredError,
   resolveApiSession,
 } from '@/src/lib/api/session'
-import { runWithTimelineContext } from '@/src/lib/crm-timeline/context'
 import { requireConsent } from '@/src/lib/consent'
+import { runWithTimelineContext } from '@/src/lib/crm-timeline/context'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import type { Result } from '@/src/lib/result'
 import { readJsonBody } from '@/utils/http-request'

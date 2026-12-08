@@ -8,7 +8,6 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import {
   CrmMetricCard,
@@ -20,6 +19,7 @@ import {
   CrmRecordRow,
   CrmRecordShell,
 } from '@/app/_components/crm/section/crm-record-shell'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCrmPersonRecord } from '@/src/hooks/use-crm-person-record'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'

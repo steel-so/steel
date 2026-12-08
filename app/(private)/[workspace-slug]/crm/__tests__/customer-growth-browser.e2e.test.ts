@@ -74,7 +74,10 @@ describe('Customer growth (browser)', () => {
             res.request().method() === 'POST' &&
             res.url().includes(`/customers/${customer.id}/opportunities`),
         ),
-        page.getByRole('button', { name: 'Criar oportunidade' }).first().click(),
+        page
+          .getByRole('button', { name: 'Criar oportunidade' })
+          .first()
+          .click(),
       ])
     } finally {
       await context.close()

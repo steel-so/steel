@@ -1,5 +1,5 @@
-import { err, ok, type Result } from '@/src/lib/result'
 import { validationError } from '@/src/errors'
+import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCustomerCampaignRepository } from '@/src/repositories/crm-customer-campaign.repository'
 import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repository'
 import type { UpdateCrmSettingsDTO } from '@/src/schemas/crm-settings.schema'
@@ -35,10 +35,11 @@ export async function validateWinbackSettings(
     return err(validationError('Escolha a campanha de recuperação'))
   }
   if (customerWinbackCampaignId) {
-    const campaign = await CrmCustomerCampaignRepository.findRelationshipCampaign(
-      workspaceId,
-      customerWinbackCampaignId,
-    )
+    const campaign =
+      await CrmCustomerCampaignRepository.findRelationshipCampaign(
+        workspaceId,
+        customerWinbackCampaignId,
+      )
     if (!campaign.ok) return campaign
     if (!campaign.value) {
       return err(

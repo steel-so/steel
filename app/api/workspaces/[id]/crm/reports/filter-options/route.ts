@@ -17,10 +17,7 @@ export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
 
   const { id } = await ctx.params
 
-  const result = await CrmReportHubService.filterOptions(
-    auth.value.user.id,
-    id,
-  )
+  const result = await CrmReportHubService.filterOptions(auth.value.user.id, id)
   if (!result.ok) return handleError(result.error)
 
   return successResponse(result.value)

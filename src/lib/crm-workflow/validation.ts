@@ -192,6 +192,8 @@ export function validateWorkflowDefinition(
   return issues
 }
 
-export function blockingIssues(issues: readonly WorkflowIssue[]): WorkflowIssue[] {
+export function blockingIssues(
+  issues: readonly WorkflowIssue[],
+): WorkflowIssue[] {
   return issues.filter((issue) => issue.severity === 'error')
 }

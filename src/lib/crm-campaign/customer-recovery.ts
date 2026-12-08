@@ -54,8 +54,7 @@ function dealBelongsTo(deal: RecoveryWonDeal, customer: RecoveryCustomer) {
   return (
     (customer.companyId !== null && deal.companyId === customer.companyId) ||
     (customer.sourceLeadId !== null && deal.leadId === customer.sourceLeadId) ||
-    (customer.personId !== null &&
-      deal.convertedPersonId === customer.personId)
+    (customer.personId !== null && deal.convertedPersonId === customer.personId)
   )
 }
 

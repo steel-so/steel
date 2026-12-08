@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import {
   createFakeWhatsAppBroadcastList,
   createFakeWhatsAppBroadcastRecipient,
 } from '@/src/__tests__/factories/whatsapp-broadcast.factory'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createFakeWhatsAppConnection } from '@/src/__tests__/factories/whatsapp-connection.factory'
 import { createFakeWhatsAppContact } from '@/src/__tests__/factories/whatsapp-contact.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'

@@ -123,9 +123,7 @@ export function WorkflowLifecycleMenu({
           >
             Duplicar
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onShowVersions}>
-            Versões
-          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onShowVersions}>Versões</DropdownMenuItem>
           <DropdownMenuItem
             onClick={() =>
               run(

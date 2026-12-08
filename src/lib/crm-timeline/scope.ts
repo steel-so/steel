@@ -84,7 +84,12 @@ export async function resolveScope(
   if (entityType === 'OPPORTUNITY') {
     const opp = await db.crmOpportunity.findFirst({
       where: { id: entityId, workspaceId },
-      select: { id: true, leadId: true, companyId: true, pointOfContactId: true },
+      select: {
+        id: true,
+        leadId: true,
+        companyId: true,
+        pointOfContactId: true,
+      },
     })
     if (!opp) return null
     return {

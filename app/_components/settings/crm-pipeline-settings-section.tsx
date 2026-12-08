@@ -33,17 +33,17 @@ import {
   type CrmLeadStageValue,
 } from '@/src/lib/crm-funnel'
 import {
-  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX,
-  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN,
-  CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX,
-  CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN,
   CRM_CUSTOMER_INACTIVE_DAYS_MAX,
   CRM_CUSTOMER_INACTIVE_DAYS_MIN,
+  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MAX,
+  CRM_FUNNEL_MAX_PER_LEAD_PER_DAY_MIN,
   CRM_LEAD_OPEN_STAGES,
   CRM_PROPOSAL_VALIDITY_DAYS_MAX,
   CRM_PROPOSAL_VALIDITY_DAYS_MIN,
   CRM_RENEWAL_LEAD_DAYS_MAX,
   CRM_RENEWAL_LEAD_DAYS_MIN,
+  CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX,
+  CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN,
   type CrmLeadOpenStage,
 } from '@/src/schemas/crm-settings.schema'
 
@@ -467,7 +467,9 @@ export function CrmPipelineSettingsSection({
                 <Switch
                   id='crm-reports-member-visibility'
                   checked={reportsForAll}
-                  onCheckedChange={(checked) => setReportsForAll(checked === true)}
+                  onCheckedChange={(checked) =>
+                    setReportsForAll(checked === true)
+                  }
                   disabled={!isPrivileged}
                 />
                 <FieldLabel htmlFor='crm-reports-member-visibility'>

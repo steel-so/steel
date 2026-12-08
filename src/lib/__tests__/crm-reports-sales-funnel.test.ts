@@ -28,9 +28,10 @@ const row = (
 
 describe('leadFunnelDepth', () => {
   it('should fall back to the current stage when there are no events', () => {
-    expect(
-      leadFunnelDepth({ id: 'a', stage: 'DEMO_DONE' }, []),
-    ).toEqual({ depth: 4, lost: false })
+    expect(leadFunnelDepth({ id: 'a', stage: 'DEMO_DONE' }, [])).toEqual({
+      depth: 4,
+      lost: false,
+    })
   })
 
   it('should treat a lost lead without events as having stayed at the start', () => {

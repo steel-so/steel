@@ -32,10 +32,10 @@ import { CrmRetentionRepository } from '@/src/repositories/crm-retention.reposit
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
+import { CrmCustomerRenewalService as Service } from '../crm-customer-renewal.service'
 import { notifyCrmCustomerRenewal } from '../crm-notifications'
 import { CrmPipelineService } from '../crm-pipeline.service'
 import { CrmSettingsService } from '../crm-settings.service'
-import { CrmCustomerRenewalService as Service } from '../crm-customer-renewal.service'
 
 const growth = vi.mocked(CrmCustomerGrowthRepository)
 const records = vi.mocked(CrmCustomerRecordRepository)
@@ -591,14 +591,13 @@ describe('list (board)', () => {
       ).rows.map((r) => r.contractId),
     ).toEqual(['mid'])
     expect(
-      expectOk(
-        await Service.list('u1', WS, query({ ownerId: 'nobody' }), NOW),
-      ).rows,
+      expectOk(await Service.list('u1', WS, query({ ownerId: 'nobody' }), NOW))
+        .rows,
     ).toEqual([])
     expect(
-      expectOk(await Service.list('u1', WS, query({ q: 'longe' }), NOW)).rows.map(
-        (r) => r.contractId,
-      ),
+      expectOk(
+        await Service.list('u1', WS, query({ q: 'longe' }), NOW),
+      ).rows.map((r) => r.contractId),
     ).toEqual(['far'])
   })
 
@@ -710,9 +709,7 @@ describe('setRenewalStatus', () => {
   })
 
   it('refuses a contract of another customer', async () => {
-    records.findContract.mockResolvedValue(
-      err(notFound('CrmCustomerContract')),
-    )
+    records.findContract.mockResolvedValue(err(notFound('CrmCustomerContract')))
     expectErr(
       await Service.setRenewalStatus('u1', WS, 'cu1', 'x', {
         renewalStatus: 'PENDING',

@@ -11,8 +11,8 @@ vi.mock('../crm-lead-funnel-trigger')
 vi.mock('../crm-notification-helpers')
 
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
-import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
@@ -42,9 +42,7 @@ async function flush() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  conversations.findByIdRaw.mockResolvedValue(
-    ok({ contactId: 'ct1' } as never),
-  )
+  conversations.findByIdRaw.mockResolvedValue(ok({ contactId: 'ct1' } as never))
   contacts.findById.mockResolvedValue(
     ok({ crmPersonId: 'p1', waId: '5511999990000' } as never),
   )

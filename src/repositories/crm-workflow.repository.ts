@@ -10,9 +10,9 @@ import type {
   CrmWorkflowVersion,
 } from '@prisma/client'
 import { Prisma } from '@prisma/client'
+import { deriveRunSubject } from '@/src/lib/crm-workflow/subject'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
-import { deriveRunSubject } from '@/src/lib/crm-workflow/subject'
 import type {
   CrmWorkflowDefinition,
   ListCrmWorkflowRunsQuery,

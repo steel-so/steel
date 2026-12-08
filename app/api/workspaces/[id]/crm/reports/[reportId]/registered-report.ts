@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { searchParamsToRecord } from '@/src/lib/crm-reports/filters'
-import { crmReportExportLimiter, consume } from '@/src/lib/rate-limit'
+import { consume, crmReportExportLimiter } from '@/src/lib/rate-limit'
 import { CrmReportRunQuerySchema } from '@/src/schemas/crm-report-hub.schema'
 import { CrmReportRunService } from '@/src/services/crm-report-run.service'
 import {

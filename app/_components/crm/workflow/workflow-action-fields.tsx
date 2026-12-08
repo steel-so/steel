@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import type * as React from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useCrmMembers } from '@/src/hooks/use-crm-members'
 import { apiFetch } from '@/src/hooks/_fetch'
+import { useCrmMembers } from '@/src/hooks/use-crm-members'
 import { useWhatsAppTeams } from '@/src/hooks/use-whatsapp-teams'
 import {
   CRM_WORKFLOW_DUE_UNITS,
@@ -366,7 +366,9 @@ export function WorkflowActionFields({
             label='Pessoa que atende'
             value={data.assigneeId ?? ''}
             placeholder='Ninguém em especial'
-            onChange={(id) => onChange({ ...data, assigneeId: id || undefined })}
+            onChange={(id) =>
+              onChange({ ...data, assigneeId: id || undefined })
+            }
           />
           <TeamPicker
             workspaceId={ws}
@@ -477,7 +479,9 @@ export function WorkflowActionFields({
             label='Responsável'
             value={data.assigneeId ?? ''}
             placeholder='Dono do lead'
-            onChange={(id) => onChange({ ...data, assigneeId: id || undefined })}
+            onChange={(id) =>
+              onChange({ ...data, assigneeId: id || undefined })
+            }
           />
           <Field label='Detalhes (opcional)'>
             <Input

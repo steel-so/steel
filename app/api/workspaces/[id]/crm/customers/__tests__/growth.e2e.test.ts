@@ -80,34 +80,33 @@ describe('customer growth routes', () => {
     expect(res.status).toBe(403)
   })
 
-  it.each([
-    'NEW_BUSINESS',
-    'UPSELL',
-    'CROSS_SELL',
-  ] as const)('should create a %s opportunity for a customer', async (kind) => {
-    const s = await setup(await authenticatedOwner())
-    const res = await postJson(
-      customerOpps(s),
-      {
-        kind,
-        productId: s.product.id,
-        pipelineId: s.pipeline.id,
-        stageId: s.open.id,
-      },
-      s.user.cookie,
-    )
-    expect(res.status).toBe(201)
+  it.each(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL'] as const)(
+    'should create a %s opportunity for a customer',
+    async (kind) => {
+      const s = await setup(await authenticatedOwner())
+      const res = await postJson(
+        customerOpps(s),
+        {
+          kind,
+          productId: s.product.id,
+          pipelineId: s.pipeline.id,
+          stageId: s.open.id,
+        },
+        s.user.cookie,
+      )
+      expect(res.status).toBe(201)
 
-    const list = await (await getJson(customerOpps(s), s.user.cookie)).json()
-    expect(list.data.items).toHaveLength(1)
-    expect(list.data.items[0]).toMatchObject({
-      kind,
-      ownerId: s.user.id,
-      productId: s.product.id,
-      amount: 90,
-    })
-    expect(list.data.totals).toMatchObject({ count: 1, openValue: 90 })
-  })
+      const list = await (await getJson(customerOpps(s), s.user.cookie)).json()
+      expect(list.data.items).toHaveLength(1)
+      expect(list.data.items[0]).toMatchObject({
+        kind,
+        ownerId: s.user.id,
+        productId: s.product.id,
+        amount: 90,
+      })
+      expect(list.data.totals).toMatchObject({ count: 1, openValue: 90 })
+    },
+  )
 
   it('should let different kinds coexist but refuse a repeated one', async () => {
     const s = await setup(await authenticatedOwner())

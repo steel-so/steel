@@ -78,7 +78,13 @@ describe('validateWorkflowDefinition()', () => {
       'Escolha a pessoa ou a equipe que vai atender.',
     ],
     [
-      { type: 'create-task', title: '', kind: 'TASK', dueIn: 1, dueUnit: 'days' },
+      {
+        type: 'create-task',
+        title: '',
+        kind: 'TASK',
+        dueIn: 1,
+        dueUnit: 'days',
+      },
       'Informe o título da tarefa.',
     ],
     [

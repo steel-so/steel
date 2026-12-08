@@ -13,12 +13,12 @@ import {
   triggerTypeToDto,
 } from '@/src/mappers/crm-workflow.mapper'
 import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repository'
-import { CrmWorkflowGateRepository } from '@/src/repositories/crm-workflow-gate.repository'
 import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
   CrmWorkflowVersionRepository,
 } from '@/src/repositories/crm-workflow.repository'
+import { CrmWorkflowGateRepository } from '@/src/repositories/crm-workflow-gate.repository'
 import type {
   CrmWorkflowRunDTO,
   ListCrmWorkflowRunsQuery,
@@ -34,7 +34,11 @@ const DAY_MS = 24 * 60 * 60 * 1000
 async function loadWorkflow(workspaceId: string, workflowId: string) {
   const found = await CrmWorkflowRepository.findById(workflowId)
   if (!found.ok) return found
-  if (!found.value || found.value.workspaceId !== workspaceId || found.value.deletedAt) {
+  if (
+    !found.value ||
+    found.value.workspaceId !== workspaceId ||
+    found.value.deletedAt
+  ) {
     return err(crmWorkflowNotFound())
   }
   return ok(found.value)
@@ -54,7 +58,10 @@ export const CrmWorkflowRunService = {
     if (!access.ok) return access
     const workflow = await loadWorkflow(workspaceId, workflowId)
     if (!workflow.ok) return workflow
-    const list = await CrmWorkflowRunRepository.listByWorkflow(workflowId, filters)
+    const list = await CrmWorkflowRunRepository.listByWorkflow(
+      workflowId,
+      filters,
+    )
     if (!list.ok) return list
     return ok(list.value.map((run) => toCrmWorkflowRunDTO(run)))
   },
@@ -87,13 +94,17 @@ export const CrmWorkflowRunService = {
     const run = found.value
     if (run.status !== 'FAILED') {
       return err(
-        crmWorkflowRunNotRerunnable('Só uma execução que falhou pode ser reexecutada'),
+        crmWorkflowRunNotRerunnable(
+          'Só uma execução que falhou pode ser reexecutada',
+        ),
       )
     }
     const version = await CrmWorkflowVersionRepository.findById(run.versionId)
     if (!version.ok) return version
     if (!version.value) {
-      return err(crmWorkflowRunNotRerunnable('A versão desta execução não existe mais'))
+      return err(
+        crmWorkflowRunNotRerunnable('A versão desta execução não existe mais'),
+      )
     }
     const steps = await CrmWorkflowGateRepository.listSteps(run.id)
     if (!steps.ok) return steps
@@ -137,7 +148,9 @@ export const CrmWorkflowRunService = {
    * Retention job: deletes the finished runs older than each workspace's
    * `workflowRunRetentionDays` (default 90). Open runs are never touched.
    */
-  async cleanup(now: Date = new Date()): Promise<Result<{ workspaces: number; deleted: number }>> {
+  async cleanup(
+    now: Date = new Date(),
+  ): Promise<Result<{ workspaces: number; deleted: number }>> {
     const workspaces = await CrmWorkflowRunRepository.listWorkspacesWithRuns()
     if (!workspaces.ok) return workspaces
     let deleted = 0

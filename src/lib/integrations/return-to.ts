@@ -11,7 +11,9 @@ export const INTEGRATIONS_RETURN_VALUE = 'integrations'
 
 const COOKIE_PATH = '/api'
 
-export function wantsIntegrationsReturn(searchParams: URLSearchParams): boolean {
+export function wantsIntegrationsReturn(
+  searchParams: URLSearchParams,
+): boolean {
   return (
     searchParams.get(INTEGRATIONS_RETURN_PARAM) === INTEGRATIONS_RETURN_VALUE
   )

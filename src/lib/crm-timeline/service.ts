@@ -80,12 +80,19 @@ export const CrmTimelineService = {
     actorId: string,
     workspaceId: string,
     entity: TimelineEntity,
-    options: Omit<TimelineListOptions, 'cursor'> & { cursor?: string | null } = {},
+    options: Omit<TimelineListOptions, 'cursor'> & {
+      cursor?: string | null
+    } = {},
   ): Promise<Result<TimelinePageDTO>> {
     const access = await authorize(actorId, workspaceId, entity.type)
     if (!access.ok) return access
 
-    const scope = await resolveScope(prisma, workspaceId, entity.type, entity.id)
+    const scope = await resolveScope(
+      prisma,
+      workspaceId,
+      entity.type,
+      entity.id,
+    )
     if (!scope) return err(notFound('Registro'))
 
     return ok(
@@ -106,7 +113,12 @@ export const CrmTimelineService = {
     const access = await authorize(actorId, workspaceId, entity.type)
     if (!access.ok) return access
 
-    const scope = await resolveScope(prisma, workspaceId, entity.type, entity.id)
+    const scope = await resolveScope(
+      prisma,
+      workspaceId,
+      entity.type,
+      entity.id,
+    )
     if (!scope) return err(notFound('Registro'))
 
     const items: TimelineEntryDTO[] = []
@@ -144,7 +156,8 @@ export const CrmTimelineService = {
             action: input.action,
             summary: input.summary,
             occurredAt: input.occurredAt ?? new Date(),
-            actorId: input.actorId === undefined ? actor.actorId : input.actorId,
+            actorId:
+              input.actorId === undefined ? actor.actorId : input.actorId,
             actorLabel: input.actorLabel ?? actor.actorLabel,
             origin,
             source: input.source ?? actor.source,

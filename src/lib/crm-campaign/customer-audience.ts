@@ -38,9 +38,7 @@ export interface CustomerAudienceRecord {
   accountOwnerId: string | null
   sourceLeadId: string | null
   person: CustomerContactRecord | null
-  company:
-    | (CustomerContactRecord & { people: CustomerContactRecord[] })
-    | null
+  company: (CustomerContactRecord & { people: CustomerContactRecord[] }) | null
   contracts: CustomerContractRecord[]
 }
 

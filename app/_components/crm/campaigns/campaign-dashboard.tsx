@@ -44,6 +44,7 @@ import type {
   CrmCampaignRecipientDTO,
   CrmCampaignStatsDTO,
 } from '@/types/crm-campaign'
+import { CampaignInvestmentCard } from './campaign-investment-card'
 import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_VARIANT,
@@ -52,7 +53,6 @@ import {
   formatCampaignDate,
   percent,
 } from './campaign-labels'
-import { CampaignInvestmentCard } from './campaign-investment-card'
 import { CampaignLinkClicks } from './campaign-link-clicks'
 import { CampaignRecoveryCard } from './campaign-recovery-card'
 import { CopyLinkRow } from './campaign-steps'

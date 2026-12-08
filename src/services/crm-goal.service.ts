@@ -41,7 +41,10 @@ interface Access {
   teamIds: Set<string>
 }
 
-function canSee(goal: { ownerUserId: string | null; teamId: string | null }, access: Access) {
+function canSee(
+  goal: { ownerUserId: string | null; teamId: string | null },
+  access: Access,
+) {
   if (access.isPrivileged) return true
   if (goal.ownerUserId === access.actorId) return true
   return !!goal.teamId && access.teamIds.has(goal.teamId)
@@ -73,7 +76,8 @@ async function resolveAccess(
 }
 
 async function memberNames(workspaceId: string) {
-  const members = await MembershipRepository.listWithUserByWorkspace(workspaceId)
+  const members =
+    await MembershipRepository.listWithUserByWorkspace(workspaceId)
   if (!members.ok) return members
   return ok(
     new Map(
@@ -198,7 +202,8 @@ export const CrmGoalService = {
     if (!access.ok) return access
     return ok(
       access.value.teams.filter(
-        (team) => access.value.isPrivileged || access.value.teamIds.has(team.id),
+        (team) =>
+          access.value.isPrivileged || access.value.teamIds.has(team.id),
       ),
     )
   },
@@ -291,8 +296,12 @@ export const CrmGoalService = {
 
     const customStartsAt = parseDate(dto.customStartsAt)
     const customEndsAt = parseDate(dto.customEndsAt)
-    const start = customStartsAt === undefined ? existing.value.customStartsAt : customStartsAt
-    const end = customEndsAt === undefined ? existing.value.customEndsAt : customEndsAt
+    const start =
+      customStartsAt === undefined
+        ? existing.value.customStartsAt
+        : customStartsAt
+    const end =
+      customEndsAt === undefined ? existing.value.customEndsAt : customEndsAt
     if (!!start !== !!end) {
       return err(validationError('Informe o início e o fim do intervalo'))
     }
@@ -500,5 +509,4 @@ export const CrmGoalService = {
   removeForQuota(quotaId: string): Promise<Result<void>> {
     return CrmGoalRepository.deleteByQuota(quotaId)
   },
-
 }

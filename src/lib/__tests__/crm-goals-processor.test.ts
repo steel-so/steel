@@ -1,7 +1,7 @@
 import type { Job } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { err, ok } from '@/src/lib/result'
 import { databaseError } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 const mocks = vi.hoisted(() => ({
   evaluateAlerts: vi.fn(),

@@ -2,13 +2,13 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
 import { crmNewsletterTokenInvalid } from '@/src/errors'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { resolveEmailBrand } from '@/src/lib/crm-email-builder/brand'
 import {
   isTransientSendError,
   newsletterFromHeader,
 } from '@/src/lib/crm-newsletter/email'
 import { renderReengagementEmail } from '@/src/lib/crm-newsletter/reengagement-email'
-import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { type BatchEmail, sendEmailBatch } from '@/src/lib/mail/send-batch'
 import {
   createReengageToken,
@@ -152,7 +152,10 @@ async function sendChunk(
   if (!blocked.ok) return blocked
   const rows = claimed.filter((row) => !blocked.value.has(row.id))
   if (blocked.value.size > 0) {
-    const marked = await R.markFailed([...blocked.value.keys()], BLOCKED_MESSAGE)
+    const marked = await R.markFailed(
+      [...blocked.value.keys()],
+      BLOCKED_MESSAGE,
+    )
     if (!marked.ok) return marked
     if (rows.length === 0) return ok({ sent: 0, failed: blocked.value.size })
   }

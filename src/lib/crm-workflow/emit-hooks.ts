@@ -96,19 +96,21 @@ export async function emitWhatsAppStatusTrigger(
     channel: 'WHATSAPP',
     source: 'chat',
     data: { messageId: message.id, conversationId: message.conversationId },
-    lookup: () => conversationContact(message.workspaceId, message.conversationId),
+    lookup: () =>
+      conversationContact(message.workspaceId, message.conversationId),
   })
 }
 
-async function conversationContact(workspaceId: string, conversationId: string) {
+async function conversationContact(
+  workspaceId: string,
+  conversationId: string,
+) {
   const conversation = await WhatsAppConversationRepository.findById(
     conversationId,
     workspaceId,
   )
   const contact = conversation.ok ? conversation.value?.contact : null
-  return contact
-    ? { personId: contact.crmPersonId, phone: contact.waId }
-    : null
+  return contact ? { personId: contact.crmPersonId, phone: contact.waId } : null
 }
 
 /**

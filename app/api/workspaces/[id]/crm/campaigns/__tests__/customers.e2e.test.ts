@@ -31,7 +31,11 @@ async function seedCustomers(workspaceId: string, userId: string) {
       data: { workspaceId, personId: person.id, status },
     })
   }
-  const inactive = await make('Ana Inativa', 'ana.inativa@example.com', 'INACTIVE')
+  const inactive = await make(
+    'Ana Inativa',
+    'ana.inativa@example.com',
+    'INACTIVE',
+  )
   const active = await make('Bia Ativa', 'bia.ativa@example.com', 'ACTIVE')
   await prisma.crmCustomerContract.create({
     data: {

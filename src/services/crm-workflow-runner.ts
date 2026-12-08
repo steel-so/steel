@@ -1,15 +1,18 @@
 import type { Prisma } from '@prisma/client'
+import {
+  finalRunStatus,
+  safeErrorMessage,
+  stepStatusOf,
+} from '@/src/lib/crm-workflow/run-status'
 import { sendEmail } from '@/src/lib/mail/send'
 import { prisma } from '@/src/lib/prisma'
 import { enqueueCrmWorkflowResume } from '@/src/lib/queue/crm-workflow-delay'
-import { finalRunStatus, safeErrorMessage, stepStatusOf } from '@/src/lib/crm-workflow/run-status'
 import { parseCrmWorkflowDefinition } from '@/src/mappers/crm-workflow.mapper'
-import type { StepOutcome } from '@/src/repositories/crm-workflow-gate.repository'
-import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   CrmWorkflowRunRepository,
   CrmWorkflowVersionRepository,
 } from '@/src/repositories/crm-workflow.repository'
+import type { StepOutcome } from '@/src/repositories/crm-workflow-gate.repository'
 import type {
   CrmWorkflowCondition,
   CrmWorkflowDefinition,
@@ -18,6 +21,7 @@ import type {
   CrmWorkflowNode,
   CrmWorkflowTriggerType,
 } from '@/src/schemas/crm-workflow.schema'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   notifyCrmWorkflowFailed,
   notifyCrmWorkflowWaiting,
@@ -738,7 +742,8 @@ async function processQueue(args: {
         continue
       }
       if (node.data.type === 'end-automation') {
-        endOutcome = (done.output as { outcome?: string } | null)?.outcome ?? null
+        endOutcome =
+          (done.output as { outcome?: string } | null)?.outcome ?? null
         queue.length = 0
         break
       }
@@ -904,7 +909,8 @@ async function processQueue(args: {
     await recordRunTimeline({
       workspaceId: params.workspaceId,
       runId: params.runId,
-      workflowName: workflow.ok && workflow.value ? workflow.value.name : 'Automação',
+      workflowName:
+        workflow.ok && workflow.value ? workflow.value.name : 'Automação',
       triggerType: ctx.triggerType,
       triggerPayload: ctx.triggerPayload,
       status,
@@ -1126,9 +1132,12 @@ export async function resumeCrmWorkflowHeld(
   if (run?.status !== 'WAITING' || !run.held || !run.state) return 'stale'
   if (!(await claimWaitingRun(runId, null))) return 'stale'
 
-  const { scope, resume } = splitPausedState(run.state as Record<string, unknown>)
+  const { scope, resume } = splitPausedState(
+    run.state as Record<string, unknown>,
+  )
   const version = await CrmWorkflowVersionRepository.findById(run.versionId)
-  if (!version.ok) throw new Error(`crm workflow resume: ${version.error.message}`)
+  if (!version.ok)
+    throw new Error(`crm workflow resume: ${version.error.message}`)
   if (!resume || !version.value) {
     await CrmWorkflowRunRepository.setStatus(runId, 'FAILED', {
       error: 'Não foi possível retomar a execução depois da pausa.',

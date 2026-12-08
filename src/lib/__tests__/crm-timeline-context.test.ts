@@ -53,7 +53,11 @@ describe('timeline context', () => {
 
   it('labels automations, AI and reasons', () => {
     runWithTimelineContext(
-      { origin: 'AUTOMATION', actorLabel: 'Automação Workflow X', reason: 'regra' },
+      {
+        origin: 'AUTOMATION',
+        actorLabel: 'Automação Workflow X',
+        reason: 'regra',
+      },
       () => {
         expect(resolveTimelineActor()).toMatchObject({
           actorId: null,
@@ -83,7 +87,10 @@ describe('timeline context', () => {
 
   it('carries what a scope reverts', () => {
     runWithTimelineContext(
-      { origin: 'AUTOMATION', reverts: { refType: 'FIELD_CHANGE', refId: 'e1' } },
+      {
+        origin: 'AUTOMATION',
+        reverts: { refType: 'FIELD_CHANGE', refId: 'e1' },
+      },
       () => {
         expect(resolveTimelineActor().reverts).toEqual({
           refType: 'FIELD_CHANGE',
@@ -107,9 +114,11 @@ describe('origin from the request and the job', () => {
     expect(
       timelineContextFromRequest(req('/api/whatsapp/webhook/meta')),
     ).toMatchObject({ origin: 'WEBHOOK' })
-    expect(timelineContextFromRequest(req('/api/crm/forms/abc'))).toMatchObject({
-      origin: 'WEBHOOK',
-    })
+    expect(timelineContextFromRequest(req('/api/crm/forms/abc'))).toMatchObject(
+      {
+        origin: 'WEBHOOK',
+      },
+    )
     expect(
       timelineContextFromRequest(req('/api/workspaces/w/crm/leads/l')),
     ).toMatchObject({ origin: 'USER', source: 'ui' })

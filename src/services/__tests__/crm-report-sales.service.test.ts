@@ -36,7 +36,11 @@ const members = ['me', 'ana', 'bruno'].map((id) => ({
 
 function viewer(isPrivileged: boolean, visibility: 'ALL' | 'OWN') {
   vi.mocked(assertModuleMember).mockResolvedValue(
-    ok({ role: isPrivileged ? 'ADMIN' : 'MEMBER', isPrivileged, permissions: null }),
+    ok({
+      role: isPrivileged ? 'ADMIN' : 'MEMBER',
+      isPrivileged,
+      permissions: null,
+    }),
   )
   vi.mocked(CrmSettingsService.resolve).mockResolvedValue(
     ok({ reportsMemberVisibility: visibility } as never),
@@ -68,8 +72,7 @@ beforeEach(() => {
   })
 })
 
-const loaderUserIds = () =>
-  vi.mocked(loadSalesData).mock.calls[0][1].userIds
+const loaderUserIds = () => vi.mocked(loadSalesData).mock.calls[0][1].userIds
 
 describe('CrmReportSalesService.run', () => {
   it('should propagate an access failure without loading anything', async () => {

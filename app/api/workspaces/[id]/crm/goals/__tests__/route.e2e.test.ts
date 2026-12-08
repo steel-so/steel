@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  seedCrmLead,
-} from '@/src/__tests__/factories/crm-lead.factory'
+import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import {
   seedCrmPipeline,
@@ -52,9 +50,14 @@ describe('CRM goals CRUD', () => {
     })
     const id = created.body.data.id as string
 
-    const listed = await getJson(`${goalsUrl(workspace.id)}?view=mine`, user.cookie)
+    const listed = await getJson(
+      `${goalsUrl(workspace.id)}?view=mine`,
+      user.cookie,
+    )
     expect(listed.status).toBe(200)
-    expect((await listed.json()).data.map((g: { id: string }) => g.id)).toEqual([id])
+    expect((await listed.json()).data.map((g: { id: string }) => g.id)).toEqual(
+      [id],
+    )
 
     const updated = await patchJson(
       `${goalsUrl(workspace.id)}/${id}`,
@@ -67,7 +70,10 @@ describe('CRM goals CRUD', () => {
       name: 'Semana forte',
     })
 
-    const deleted = await deleteJson(`${goalsUrl(workspace.id)}/${id}`, user.cookie)
+    const deleted = await deleteJson(
+      `${goalsUrl(workspace.id)}/${id}`,
+      user.cookie,
+    )
     expect(deleted.status).toBe(200)
     const gone = await getJson(`${goalsUrl(workspace.id)}/${id}`, user.cookie)
     expect(gone.status).toBe(404)
@@ -235,12 +241,24 @@ describe('CRM team goals', () => {
       inTeam.cookie,
     )
     expect((await teamsForMember.json()).data).toEqual([
-      { id: team.id, name: 'Vendas SP', memberIds: expect.arrayContaining([user.id, inTeam.id]) },
+      {
+        id: team.id,
+        name: 'Vendas SP',
+        memberIds: expect.arrayContaining([user.id, inTeam.id]),
+      },
     ])
 
-    const seen = await getJson(`${goalsUrl(workspace.id)}?view=team`, inTeam.cookie)
-    expect((await seen.json()).data.map((g: { id: string }) => g.id)).toEqual([goalId])
-    const hidden = await getJson(`${goalsUrl(workspace.id)}?view=team`, outside.cookie)
+    const seen = await getJson(
+      `${goalsUrl(workspace.id)}?view=team`,
+      inTeam.cookie,
+    )
+    expect((await seen.json()).data.map((g: { id: string }) => g.id)).toEqual([
+      goalId,
+    ])
+    const hidden = await getJson(
+      `${goalsUrl(workspace.id)}?view=team`,
+      outside.cookie,
+    )
     expect((await hidden.json()).data).toEqual([])
 
     const edit = await patchJson(
@@ -249,7 +267,10 @@ describe('CRM team goals', () => {
       inTeam.cookie,
     )
     expect(edit.status).toBe(403)
-    const del = await deleteJson(`${goalsUrl(workspace.id)}/${goalId}`, inTeam.cookie)
+    const del = await deleteJson(
+      `${goalsUrl(workspace.id)}/${goalId}`,
+      inTeam.cookie,
+    )
     expect(del.status).toBe(403)
   })
 
@@ -312,23 +333,50 @@ describe('CRM goals progress from real data', () => {
       name: 'Ganho',
       category: 'WON',
     })
-    const first = await seedCrmOpportunity(workspace.id, user.id, pipeline.id, won.id, {
-      name: 'Deal A',
-      amount: 1000 as never,
-    })
-    const second = await seedCrmOpportunity(workspace.id, user.id, pipeline.id, won.id, {
-      name: 'Deal B',
-      amount: 500 as never,
-    })
+    const first = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      won.id,
+      {
+        name: 'Deal A',
+        amount: 1000 as never,
+      },
+    )
+    const second = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      won.id,
+      {
+        name: 'Deal B',
+        amount: 500 as never,
+      },
+    )
     await prisma.crmOpportunity.updateMany({
       where: { id: { in: [first.id, second.id] } },
       data: { ownerId: user.id, wonAt: now },
     })
     await prisma.crmOpportunityLineItem.createMany({
       data: [
-        { opportunityId: first.id, name: 'Plano', total: 300, billingType: 'MONTHLY' },
-        { opportunityId: second.id, name: 'Anual', total: 1200, billingType: 'YEARLY' },
-        { opportunityId: second.id, name: 'Instalação', total: 900, billingType: 'ONE_TIME' },
+        {
+          opportunityId: first.id,
+          name: 'Plano',
+          total: 300,
+          billingType: 'MONTHLY',
+        },
+        {
+          opportunityId: second.id,
+          name: 'Anual',
+          total: 1200,
+          billingType: 'YEARLY',
+        },
+        {
+          opportunityId: second.id,
+          name: 'Instalação',
+          total: 900,
+          billingType: 'ONE_TIME',
+        },
       ],
     })
 
@@ -350,7 +398,10 @@ describe('CRM goals progress from real data', () => {
       expect(res.status).toBe(201)
     }
 
-    const listed = await getJson(`${goalsUrl(workspace.id)}?view=mine`, user.cookie)
+    const listed = await getJson(
+      `${goalsUrl(workspace.id)}?view=mine`,
+      user.cookie,
+    )
     const data = (await listed.json()).data as {
       metric: string
       achieved: number
@@ -403,8 +454,20 @@ describe('CRM goals progress from real data', () => {
     expect(res.status).toBe(200)
     const { data } = await res.json()
     expect(data.rows).toEqual([
-      { userId: member.id, name: expect.any(String), achieved: 3, target: 4, pct: 75 },
-      { userId: user.id, name: expect.any(String), achieved: 1, target: null, pct: null },
+      {
+        userId: member.id,
+        name: expect.any(String),
+        achieved: 3,
+        target: 4,
+        pct: 75,
+      },
+      {
+        userId: user.id,
+        name: expect.any(String),
+        achieved: 1,
+        target: null,
+        pct: null,
+      },
     ])
 
     const invalid = await getJson(
@@ -450,7 +513,10 @@ describe('CRM goals history', () => {
       })
     }
 
-    const res = await getJson(`${goalsUrl(workspace.id)}/history`, member.cookie)
+    const res = await getJson(
+      `${goalsUrl(workspace.id)}/history`,
+      member.cookie,
+    )
     expect(res.status).toBe(200)
     const { data } = await res.json()
     expect(data.results).toHaveLength(4)
@@ -460,7 +526,10 @@ describe('CRM goals history', () => {
       expect.objectContaining({ userId: member.id, current: 2, best: 2 }),
     ])
 
-    const manager = await getJson(`${goalsUrl(workspace.id)}/history`, user.cookie)
+    const manager = await getJson(
+      `${goalsUrl(workspace.id)}/history`,
+      user.cookie,
+    )
     expect((await manager.json()).data.results).toHaveLength(8)
     const filtered = await getJson(
       `${goalsUrl(workspace.id)}/history?goalId=${mine.body.data.id}`,
@@ -486,7 +555,12 @@ describe('CRM goals and the legacy quotas', () => {
 
     const quota = await postJson(
       `/api/workspaces/${workspace.id}/crm/quotas`,
-      { ownerId: user.id, period: 'MONTH', periodKey: '2026-08', targetAmount: 50000 },
+      {
+        ownerId: user.id,
+        period: 'MONTH',
+        periodKey: '2026-08',
+        targetAmount: 50000,
+      },
       user.cookie,
     )
     expect(quota.status).toBe(201)
@@ -524,7 +598,10 @@ describe('CRM goals and the legacy quotas', () => {
       user.cookie,
     )
     expect(fromQuota.status).toBe(200)
-    const again = await getJson(`${goalsUrl(workspace.id)}/${goal.id}`, user.cookie)
+    const again = await getJson(
+      `${goalsUrl(workspace.id)}/${goal.id}`,
+      user.cookie,
+    )
     expect((await again.json()).data.target).toBe(80000)
 
     const removed = await deleteJson(
@@ -532,7 +609,10 @@ describe('CRM goals and the legacy quotas', () => {
       user.cookie,
     )
     expect(removed.status).toBe(200)
-    const after = await getJson(`${goalsUrl(workspace.id)}/${goal.id}`, user.cookie)
+    const after = await getJson(
+      `${goalsUrl(workspace.id)}/${goal.id}`,
+      user.cookie,
+    )
     expect(after.status).toBe(404)
   })
 })

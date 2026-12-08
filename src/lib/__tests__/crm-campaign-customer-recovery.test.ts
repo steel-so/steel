@@ -96,7 +96,14 @@ describe('summarizeRecovery', () => {
     const lead = summarizeRecovery(
       [enrollment()],
       [customer({ companyId: null, sourceLeadId: 'l1' })],
-      [{ wonAt: AFTER, companyId: null, leadId: 'l1', convertedPersonId: null }],
+      [
+        {
+          wonAt: AFTER,
+          companyId: null,
+          leadId: 'l1',
+          convertedPersonId: null,
+        },
+      ],
     )
     expect(lead.wonDeal).toBe(1)
 
@@ -120,8 +127,18 @@ describe('summarizeRecovery', () => {
       [enrollment()],
       [customer()],
       [
-        { wonAt: BEFORE, companyId: 'c1', leadId: null, convertedPersonId: null },
-        { wonAt: AFTER, companyId: 'c2', leadId: null, convertedPersonId: null },
+        {
+          wonAt: BEFORE,
+          companyId: 'c1',
+          leadId: null,
+          convertedPersonId: null,
+        },
+        {
+          wonAt: AFTER,
+          companyId: 'c2',
+          leadId: null,
+          convertedPersonId: null,
+        },
       ],
     )
     expect(summary.recovered).toBe(0)

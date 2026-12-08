@@ -80,7 +80,10 @@ export const crmCommunicationBlockRoutes: RouteConfig[] = [
       },
     },
     responses: {
-      201: { description: 'Bloqueio criado.', schema: CrmCommunicationBlockDTO },
+      201: {
+        description: 'Bloqueio criado.',
+        schema: CrmCommunicationBlockDTO,
+      },
     },
     errors: [...CRM_PRIVILEGED_ERRORS, BLOCK_EXISTS],
   },

@@ -1,5 +1,8 @@
 import type { CrmProductRelationKind, Prisma } from '@prisma/client'
-import { crmProductRelationConflict, crmProductRelationNotFound } from '@/src/errors'
+import {
+  crmProductRelationConflict,
+  crmProductRelationNotFound,
+} from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -49,7 +52,9 @@ export const CrmProductRelationRepository = {
       })
       return ok(rows)
     } catch (error) {
-      return err(dbError('Failed to list the workspace product relations', error))
+      return err(
+        dbError('Failed to list the workspace product relations', error),
+      )
     }
   },
 

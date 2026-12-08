@@ -12,8 +12,8 @@ import {
   DEFAULT_REPORT_PERIOD,
   REPORT_FILTER_LIST_KEYS,
   REPORT_PERIOD_PRESETS,
-  toDayKey,
   type ReportFilterListKey,
+  toDayKey,
 } from '@/src/lib/crm-reports/filters'
 import type { CrmReportFilterOptionsDTO } from '@/types/crm-report-hub'
 
@@ -35,9 +35,33 @@ const CUSTOMER_STATUS: Choice[] = [
   { value: 'INACTIVE', label: 'Cliente inativo' },
 ]
 const STATES: Choice[] = [
-  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
-  'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
-  'SP', 'SE', 'TO',
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
 ].map((uf) => ({ value: uf, label: uf }))
 
 const toChoices = (items: { id: string; name: string }[]): Choice[] =>
@@ -73,7 +97,11 @@ export function reportFilterGroups(
       label: 'Usuário',
       choices: toChoices(options?.users ?? []),
     },
-    { key: 'teamIds', label: 'Equipe', choices: toChoices(options?.teams ?? []) },
+    {
+      key: 'teamIds',
+      label: 'Equipe',
+      choices: toChoices(options?.teams ?? []),
+    },
     { key: 'stages', label: 'Etapa', choices: options?.stages ?? [] },
     { key: 'temperatures', label: 'Temperatura', choices: TEMPERATURES },
     { key: 'states', label: 'Estado', choices: STATES },
@@ -121,6 +149,7 @@ function MultiFilter({
               const checked = selected.includes(choice.value)
               return (
                 <li key={choice.value}>
+                  {/* biome-ignore lint/a11y/noLabelWithoutControl: the Checkbox is the control */}
                   <label className='flex cursor-pointer items-center gap-2 text-sm'>
                     <Checkbox
                       checked={checked}
@@ -178,9 +207,8 @@ export function ReportFilterBar({
   )
 
   return (
-    <div
-      className='flex flex-wrap items-center gap-2'
-      role='group'
+    <fieldset
+      className='flex flex-wrap items-center gap-2 min-w-0 border-0 p-0 m-0'
       aria-label='Filtros do relatório'
     >
       <select
@@ -244,7 +272,9 @@ export function ReportFilterBar({
           variant='ghost'
           size='sm'
           onClick={() =>
-            patch(Object.fromEntries(activeLists.map((key) => [key, undefined])))
+            patch(
+              Object.fromEntries(activeLists.map((key) => [key, undefined])),
+            )
           }
         >
           Limpar filtros
@@ -260,6 +290,6 @@ export function ReportFilterBar({
           Restaurar padrão
         </Button>
       )}
-    </div>
+    </fieldset>
   )
 }

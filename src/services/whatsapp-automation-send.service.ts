@@ -5,7 +5,6 @@ import type {
   WhatsAppTemplate,
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
-import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   whatsappConnectionNotFound,
   whatsappTemplateNotFound,
@@ -21,6 +20,7 @@ import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.r
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import { WhatsAppUsageService } from './whatsapp-usage.service'
 
 /** Records an outbound message in a conversation and tells the open screens. */

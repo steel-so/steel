@@ -69,14 +69,22 @@ export const campaignRecipientSource: TimelineSource = {
           ),
         ],
       },
-      include: { campaign: { select: { id: true, name: true, status: true, updatedAt: true } } },
+      include: {
+        campaign: {
+          select: { id: true, name: true, status: true, updatedAt: true },
+        },
+      },
       orderBy: { updatedAt: 'desc' },
       take: q.limit,
     })
     const out: TimelineEntry[] = []
     for (const r of rows) {
       const label = `Automação ${r.campaign.name}`
-      const link = { type: 'CAMPAIGN' as const, id: r.campaign.id, label: r.campaign.name }
+      const link = {
+        type: 'CAMPAIGN' as const,
+        id: r.campaign.id,
+        label: r.campaign.name,
+      }
       const add = (
         key: string,
         category: TimelineCategory,
@@ -102,23 +110,87 @@ export const campaignRecipientSource: TimelineSource = {
         )
       }
       const name = r.campaign.name
-      add('email-sent', 'CAMPAIGN_RECEIVED', 'campaign.email_received', `Recebeu o e-mail da campanha "${name}"`, r.emailSentAt, 'email')
-      add('wa-sent', 'CAMPAIGN_RECEIVED', 'campaign.whatsapp_received', `Recebeu o WhatsApp da campanha "${name}"`, r.whatsappSentAt, 'whatsapp')
-      add('email-open', 'CONTENT_ACCESSED', 'campaign.email_opened', `Abriu o e-mail da campanha "${name}"`, r.emailOpenedAt, 'email')
-      add('wa-read', 'CONTENT_ACCESSED', 'campaign.whatsapp_read', `Leu o WhatsApp da campanha "${name}"`, r.whatsappReadAt, 'whatsapp')
-      add('email-click', 'CLICK_REPLY', 'campaign.email_clicked', `Clicou no e-mail da campanha "${name}"`, r.emailClickedAt, 'email')
-      add('wa-click', 'CLICK_REPLY', 'campaign.whatsapp_clicked', `Clicou no WhatsApp da campanha "${name}"`, r.whatsappClickedAt, 'whatsapp')
-      add('wa-reply', 'CLICK_REPLY', 'campaign.whatsapp_replied', `Respondeu a campanha "${name}" no WhatsApp`, r.whatsappRepliedAt, 'whatsapp', {
-        link: r.conversationId
-          ? { type: 'CONVERSATION', id: r.conversationId, label: name }
-          : link,
-      })
-      add('unsub', 'COMMS_BLOCK_OPTOUT', 'campaign.unsubscribed', `Descadastrou-se pela campanha "${name}"`, r.unsubscribedAt, 'email')
+      add(
+        'email-sent',
+        'CAMPAIGN_RECEIVED',
+        'campaign.email_received',
+        `Recebeu o e-mail da campanha "${name}"`,
+        r.emailSentAt,
+        'email',
+      )
+      add(
+        'wa-sent',
+        'CAMPAIGN_RECEIVED',
+        'campaign.whatsapp_received',
+        `Recebeu o WhatsApp da campanha "${name}"`,
+        r.whatsappSentAt,
+        'whatsapp',
+      )
+      add(
+        'email-open',
+        'CONTENT_ACCESSED',
+        'campaign.email_opened',
+        `Abriu o e-mail da campanha "${name}"`,
+        r.emailOpenedAt,
+        'email',
+      )
+      add(
+        'wa-read',
+        'CONTENT_ACCESSED',
+        'campaign.whatsapp_read',
+        `Leu o WhatsApp da campanha "${name}"`,
+        r.whatsappReadAt,
+        'whatsapp',
+      )
+      add(
+        'email-click',
+        'CLICK_REPLY',
+        'campaign.email_clicked',
+        `Clicou no e-mail da campanha "${name}"`,
+        r.emailClickedAt,
+        'email',
+      )
+      add(
+        'wa-click',
+        'CLICK_REPLY',
+        'campaign.whatsapp_clicked',
+        `Clicou no WhatsApp da campanha "${name}"`,
+        r.whatsappClickedAt,
+        'whatsapp',
+      )
+      add(
+        'wa-reply',
+        'CLICK_REPLY',
+        'campaign.whatsapp_replied',
+        `Respondeu a campanha "${name}" no WhatsApp`,
+        r.whatsappRepliedAt,
+        'whatsapp',
+        {
+          link: r.conversationId
+            ? { type: 'CONVERSATION', id: r.conversationId, label: name }
+            : link,
+        },
+      )
+      add(
+        'unsub',
+        'COMMS_BLOCK_OPTOUT',
+        'campaign.unsubscribed',
+        `Descadastrou-se pela campanha "${name}"`,
+        r.unsubscribedAt,
+        'email',
+      )
       const pending =
         (r.emailStatus === 'PENDING' || r.whatsappStatus === 'PENDING') &&
         r.campaign.status === 'CANCELED'
       if (pending) {
-        add('canceled', 'CANCELLATION', 'campaign.send_canceled', `Envio da campanha "${name}" cancelado`, r.campaign.updatedAt, 'email')
+        add(
+          'canceled',
+          'CANCELLATION',
+          'campaign.send_canceled',
+          `Envio da campanha "${name}" cancelado`,
+          r.campaign.updatedAt,
+          'email',
+        )
       }
     }
     return out
@@ -203,15 +275,24 @@ export const newsletterSource: TimelineSource = {
         take: q.limit,
       }),
       db.crmNewsletterLinkClick.findMany({
-        where: { recipient: { subscriberId: { in: ids } }, clickedAt: windowFilter(q) },
-        include: { issue: { select: { id: true, subject: true, newsletterId: true } } },
+        where: {
+          recipient: { subscriberId: { in: ids } },
+          clickedAt: windowFilter(q),
+        },
+        include: {
+          issue: { select: { id: true, subject: true, newsletterId: true } },
+        },
         orderBy: { clickedAt: 'desc' },
         take: q.limit,
       }),
     ])
     const out: TimelineEntry[] = []
     for (const s of subscribers) {
-      const link = { type: 'NEWSLETTER' as const, id: s.newsletter.id, label: s.newsletter.name }
+      const link = {
+        type: 'NEWSLETTER' as const,
+        id: s.newsletter.id,
+        label: s.newsletter.name,
+      }
       if (inWindow(s.createdAt, q)) {
         out.push(
           entry('newsletter', `subscribed:${s.id}`, {
@@ -219,7 +300,14 @@ export const newsletterSource: TimelineSource = {
             action: 'newsletter.subscribed',
             summary: `Inscreveu-se na newsletter "${s.newsletter.name}"`,
             occurredAt: s.createdAt,
-            origin: s.source === 'IMPORT' ? 'IMPORT' : s.source === 'API' ? 'API' : s.source === 'MANUAL' ? 'USER' : 'WEBHOOK',
+            origin:
+              s.source === 'IMPORT'
+                ? 'IMPORT'
+                : s.source === 'API'
+                  ? 'API'
+                  : s.source === 'MANUAL'
+                    ? 'USER'
+                    : 'WEBHOOK',
             actorLabel: s.source === 'MANUAL' ? null : 'Inscrição pública',
             source: `newsletter:${s.source.toLowerCase()}${s.sourceRef ? `:${s.sourceRef}` : ''}`,
             after: { consentAt: s.consentAt?.toISOString() ?? null },
@@ -243,7 +331,9 @@ export const newsletterSource: TimelineSource = {
         )
       }
     }
-    const newsletterName = new Map(subscribers.map((s) => [s.newsletter.id, s.newsletter.name]))
+    const newsletterName = new Map(
+      subscribers.map((s) => [s.newsletter.id, s.newsletter.name]),
+    )
     for (const d of deliveries) {
       const link = {
         type: 'NEWSLETTER' as const,
@@ -251,7 +341,13 @@ export const newsletterSource: TimelineSource = {
         label: newsletterName.get(d.issue.newsletterId),
       }
       const label = `Automação ${newsletterName.get(d.issue.newsletterId) ?? 'Newsletter'}`
-      const add = (key: string, category: TimelineCategory, action: string, summary: string, at: Date | null) => {
+      const add = (
+        key: string,
+        category: TimelineCategory,
+        action: string,
+        summary: string,
+        at: Date | null,
+      ) => {
         if (!inWindow(at, q)) return
         out.push(
           entry('newsletter', `${d.id}:${key}`, {
@@ -266,8 +362,20 @@ export const newsletterSource: TimelineSource = {
           }),
         )
       }
-      add('sent', 'CAMPAIGN_RECEIVED', 'newsletter.received', `Recebeu a edição "${d.issue.subject}"`, d.sentAt)
-      add('opened', 'CONTENT_ACCESSED', 'newsletter.opened', `Abriu a edição "${d.issue.subject}"`, d.openedAt)
+      add(
+        'sent',
+        'CAMPAIGN_RECEIVED',
+        'newsletter.received',
+        `Recebeu a edição "${d.issue.subject}"`,
+        d.sentAt,
+      )
+      add(
+        'opened',
+        'CONTENT_ACCESSED',
+        'newsletter.opened',
+        `Abriu a edição "${d.issue.subject}"`,
+        d.openedAt,
+      )
     }
     for (const c of clicks) {
       out.push(
@@ -294,7 +402,8 @@ export const broadcastSource: TimelineSource = {
   categories: ['CAMPAIGN_RECEIVED'],
   async fetch(db, scope, q) {
     const contact: Record<string, unknown>[] = []
-    if (hasAny(scope.personIds)) contact.push({ crmPersonId: { in: scope.personIds } })
+    if (hasAny(scope.personIds))
+      contact.push({ crmPersonId: { in: scope.personIds } })
     if (hasAny(scope.waIds)) contact.push({ waId: { in: scope.waIds } })
     if (contact.length === 0) return []
     const rows = await db.whatsAppBroadcastRecipient.findMany({
@@ -318,7 +427,11 @@ export const broadcastSource: TimelineSource = {
               origin: 'AUTOMATION',
               actorLabel: `Automação ${r.broadcastList.name}`,
               source: `broadcast:${r.broadcastList.id}`,
-              link: { type: 'CAMPAIGN' as const, id: r.broadcastList.id, label: r.broadcastList.name },
+              link: {
+                type: 'CAMPAIGN' as const,
+                id: r.broadcastList.id,
+                label: r.broadcastList.name,
+              },
             }),
           ]
         : [],
@@ -345,7 +458,8 @@ export const campaignConversionSource: TimelineSource = {
       take: q.limit,
     })
     return rows.map((c) => {
-      const form = c.kind === 'FORM_SUBMISSION' || c.kind === 'SITE_FORM_SUBMISSION'
+      const form =
+        c.kind === 'FORM_SUBMISSION' || c.kind === 'SITE_FORM_SUBMISSION'
       return entry('campaign-conversion', c.id, {
         category: 'CONTENT_ACCESSED',
         action: form ? 'form.submitted' : 'page.viewed',

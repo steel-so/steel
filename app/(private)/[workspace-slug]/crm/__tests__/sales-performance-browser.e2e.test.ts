@@ -80,9 +80,9 @@ describe('Sales performance report (browser)', () => {
         const table = page.getByRole('table', { name: 'Desempenho individual' })
         await table.waitFor()
 
-        expect(await page.locator('[data-kpi="totalRevenue"]').textContent()).toContain(
-          '2.000,00',
-        )
+        expect(
+          await page.locator('[data-kpi="totalRevenue"]').textContent(),
+        ).toContain('2.000,00')
         expect(await names(page)).toEqual(['Bia', 'Ana', 'Zélia'])
 
         await table.getByRole('button', { name: 'Vendedor' }).click()
@@ -110,9 +110,11 @@ describe('Sales performance report (browser)', () => {
         workspaceId: workspace.id,
         name: 'Time Sul',
         members: {
-          create: (await prisma.membership.findMany({
-            where: { workspaceId: workspace.id, role: 'MEMBER' },
-          })).map((member) => ({ userId: member.userId })),
+          create: (
+            await prisma.membership.findMany({
+              where: { workspaceId: workspace.id, role: 'MEMBER' },
+            })
+          ).map((member) => ({ userId: member.userId })),
         },
       },
     })
@@ -121,7 +123,9 @@ describe('Sales performance report (browser)', () => {
       owner.cookie,
       `/${workspace.slug}/crm/reports/sales-performance`,
       async (page) => {
-        await page.getByRole('table', { name: 'Desempenho individual' }).waitFor()
+        await page
+          .getByRole('table', { name: 'Desempenho individual' })
+          .waitFor()
 
         await page.getByRole('tab', { name: 'Por equipe' }).click()
         const team = page.getByRole('table', { name: 'Desempenho por equipe' })
@@ -149,17 +153,28 @@ describe('Sales performance report (browser)', () => {
   it('should show a member only their own row', async () => {
     const { workspace } = await seed()
     const member = await addMember(workspace.id, 'MEMBER')
-    await prisma.user.update({ where: { id: member.id }, data: { name: 'Caio' } })
+    await prisma.user.update({
+      where: { id: member.id },
+      data: { name: 'Caio' },
+    })
 
     await openAs(
       member.cookie,
       `/${workspace.slug}/crm/reports/sales-performance`,
       async (page) => {
-        await page.getByRole('table', { name: 'Desempenho individual' }).waitFor()
+        await page
+          .getByRole('table', { name: 'Desempenho individual' })
+          .waitFor()
 
         expect(await names(page)).toEqual(['Caio'])
-        expect(await page.getByRole('tab', { name: 'Por equipe' }).count()).toBe(0)
-        expect(await page.getByText(/Você vê apenas os seus próprios números/).isVisible()).toBe(true)
+        expect(
+          await page.getByRole('tab', { name: 'Por equipe' }).count(),
+        ).toBe(0)
+        expect(
+          await page
+            .getByText(/Você vê apenas os seus próprios números/)
+            .isVisible(),
+        ).toBe(true)
       },
     )
   })

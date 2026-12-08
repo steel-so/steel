@@ -8,9 +8,9 @@ import {
   findTriggerEntryForData,
   isSystemTriggerType,
   matchesSystemTrigger,
-  scoreChangeMatches,
   SYSTEM_TRIGGER_LABELS,
   SystemTriggerDataSchema,
+  scoreChangeMatches,
   triggerDedupeKey,
   triggerWaitMs,
 } from '@/src/lib/crm-workflow/triggers'
@@ -198,7 +198,10 @@ describe('matchesSystemTrigger()', () => {
     expect(
       matchesSystemTrigger(
         config,
-        payloadOf('message-delivered', { channel: 'EMAIL', source: 'campaign' }),
+        payloadOf('message-delivered', {
+          channel: 'EMAIL',
+          source: 'campaign',
+        }),
       ),
     ).toBe(true)
     expect(
@@ -223,7 +226,9 @@ describe('matchesSystemTrigger()', () => {
     expect(
       matchesSystemTrigger(
         config,
-        payloadOf('link-clicked', { data: { url: 'https://x.com/precos?a=1' } }),
+        payloadOf('link-clicked', {
+          data: { url: 'https://x.com/precos?a=1' },
+        }),
       ),
     ).toBe(true)
     expect(
@@ -318,7 +323,8 @@ describe('matchesSystemTrigger()', () => {
 })
 
 describe('scoreChangeMatches()', () => {
-  const at = (operator: Parameters<typeof scoreChangeMatches>[0]['operator']) =>
+  const at =
+    (operator: Parameters<typeof scoreChangeMatches>[0]['operator']) =>
     (previous: number, next: number) =>
       scoreChangeMatches({ operator, value: 50 }, { previous, next })
 

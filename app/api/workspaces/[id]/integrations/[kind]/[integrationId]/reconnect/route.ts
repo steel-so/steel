@@ -7,7 +7,8 @@ import { IntegrationStatusService } from '@/src/services/integration-status.serv
  * and, when the browser must finish it (OAuth consent, QR code), `redirectUrl`.
  */
 export const POST = sdConfigRoute({
-  consent: 'POST /api/workspaces/[id]/integrations/[kind]/[integrationId]/reconnect',
+  consent:
+    'POST /api/workspaces/[id]/integrations/[kind]/[integrationId]/reconnect',
   allowEmptyBody: true,
   handler: async ({ userId, params }) => {
     const kind = parseIntegrationKindParam(params.kind)

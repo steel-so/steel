@@ -5,8 +5,8 @@ import {
   type LeadSignalKind,
 } from '@/src/lib/crm-lead-signals'
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
-import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'

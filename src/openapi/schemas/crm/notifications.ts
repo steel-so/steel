@@ -27,7 +27,8 @@ export const CrmNotificationPreferenceDTO = dto(
     inApp: z.boolean(),
     email: z.boolean(),
     mandatory: z.boolean().meta({
-      description: 'O gestor tornou o tipo obrigatório: não pode ser silenciado.',
+      description:
+        'O gestor tornou o tipo obrigatório: não pode ser silenciado.',
     }),
     disabledByManager: z.boolean().meta({
       description: 'O gestor desativou o tipo para o workspace inteiro.',

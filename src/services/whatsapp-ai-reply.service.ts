@@ -580,14 +580,11 @@ export const WhatsAppAiReplyService = {
       workspaceId,
     )
     if (listedContact.ok && listedContact.value) {
-      const listed = await CrmCommunicationBlockService.isBlocked(
-        workspaceId,
-        {
-          phone: listedContact.value.waId,
-          channel: 'WHATSAPP',
-          legacyOptOut: false,
-        },
-      )
+      const listed = await CrmCommunicationBlockService.isBlocked(workspaceId, {
+        phone: listedContact.value.waId,
+        channel: 'WHATSAPP',
+        legacyOptOut: false,
+      })
       if (listed.ok && listed.value) {
         return ok({ status: 'skipped', reason: 'contact_blocked' })
       }

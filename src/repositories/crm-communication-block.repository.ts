@@ -205,9 +205,7 @@ export const CrmCommunicationBlockRepository = {
   },
 
   /** `null` when an active block of the same target already exists. */
-  async create(
-    input: NewBlock,
-  ): Promise<Result<CrmCommunicationBlock | null>> {
+  async create(input: NewBlock): Promise<Result<CrmCommunicationBlock | null>> {
     try {
       return ok(await prisma.crmCommunicationBlock.create({ data: input }))
     } catch (error) {

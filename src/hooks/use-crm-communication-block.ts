@@ -69,7 +69,9 @@ function useInvalidate(workspaceId: string) {
         queryKey: ['crm-communication-block-check', workspaceId],
       }),
       // The campaign audience preview counts blocked contacts.
-      queryClient.invalidateQueries({ queryKey: ['crm-campaigns', workspaceId] }),
+      queryClient.invalidateQueries({
+        queryKey: ['crm-campaigns', workspaceId],
+      }),
     ])
 }
 

@@ -181,9 +181,9 @@ describe('PUT /api/workspaces/[id]/crm/notification-preferences', () => {
     )
 
     const items = await listPrefs(workspace.id, user.cookie)
-    expect(items.find((i) => i.kind === 'GOAL_REACHED')?.disabledByManager).toBe(
-      true,
-    )
+    expect(
+      items.find((i) => i.kind === 'GOAL_REACHED')?.disabledByManager,
+    ).toBe(true)
     expect(items.find((i) => i.kind === 'SALE_WON')?.disabledByManager).toBe(
       false,
     )

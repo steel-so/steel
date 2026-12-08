@@ -1,7 +1,12 @@
 import { Prisma } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { resolveTimelineActor } from './context'
-import { diffFields, type FieldChange, formatValue, toTimelineJson } from './diff'
+import {
+  diffFields,
+  type FieldChange,
+  formatValue,
+  toTimelineJson,
+} from './diff'
 import type {
   TimelineCategory,
   TimelineEntityType,
@@ -64,7 +69,10 @@ interface ModelConfig {
   fields: readonly string[]
   classify?: Classify
   /** Other timelines the same change belongs on (`[type, id]` of the row). */
-  fanOut?: (row: Row, category: TimelineCategory) => [TimelineEntityType, string][]
+  fanOut?: (
+    row: Row,
+    category: TimelineCategory,
+  ) => [TimelineEntityType, string][]
 }
 
 const str = (value: unknown): string | null =>
@@ -187,15 +195,14 @@ async function readableChanges(
   changes: FieldChange[],
 ): Promise<{ changes: FieldChange[]; stageCategory: Map<string, string> }> {
   const stageCategory = new Map<string, string>()
-  const wanted = (fields: string[]) =>
-    [
-      ...new Set(
-        changes
-          .filter((c) => fields.includes(c.field))
-          .flatMap((c) => [c.before, c.after])
-          .filter((v): v is string => typeof v === 'string'),
-      ),
-    ]
+  const wanted = (fields: string[]) => [
+    ...new Set(
+      changes
+        .filter((c) => fields.includes(c.field))
+        .flatMap((c) => [c.before, c.after])
+        .filter((v): v is string => typeof v === 'string'),
+    ),
+  ]
   const lookup = async (
     delegate: Delegate,
     ids: string[],
@@ -279,7 +286,8 @@ export async function buildFieldEvents(
     groups.set(category, [...(groups.get(category) ?? []), change])
   }
 
-  const stamp = after.updatedAt instanceof Date ? after.updatedAt.getTime() : Date.now()
+  const stamp =
+    after.updatedAt instanceof Date ? after.updatedAt.getTime() : Date.now()
   const events: DraftEvent[] = []
   for (const [category, list] of groups) {
     const targets: [TimelineEntityType, string][] = [
@@ -463,7 +471,10 @@ async function optOutRemovedEvents(
     category: actor.reverts ? 'AUTOMATION_REVERTED' : 'COMMS_BLOCK_OPTOUT',
     action: 'email.opt_out_removed',
     summary: withReason('Descadastro de e-mail removido', actor.reason),
-    before: { email: toTimelineJson(row.email), source: toTimelineJson(row.source) },
+    before: {
+      email: toTimelineJson(row.email),
+      source: toTimelineJson(row.source),
+    },
     after: null,
     refType: 'EMAIL_OPT_OUT_REMOVED',
     refId: String(row.id),
@@ -510,7 +521,10 @@ async function calendarCanceledEvents(row: Row): Promise<DraftEvent[]> {
     ...baseEvent(workspaceId, entityType, entityId),
     category: actor.reverts ? 'AUTOMATION_REVERTED' : 'CANCELLATION',
     action: 'meeting.canceled',
-    summary: withReason(`Reunião "${String(row.title)}" cancelada`, actor.reason),
+    summary: withReason(
+      `Reunião "${String(row.title)}" cancelada`,
+      actor.reason,
+    ),
     before: {
       title: toTimelineJson(row.title),
       startsAt: toTimelineJson(row.startsAt),
@@ -539,7 +553,9 @@ async function optInRestoredEvents(
         'Voltou a receber transmissões no WhatsApp',
         actor.reason,
       ),
-      before: { broadcastOptedOutAt: toTimelineJson(before.broadcastOptedOutAt) },
+      before: {
+        broadcastOptedOutAt: toTimelineJson(before.broadcastOptedOutAt),
+      },
       after: { broadcastOptedOutAt: null },
       refType: 'WHATSAPP_OPT_IN',
       refId: `${String(after.id)}:${Date.now()}`,
@@ -549,9 +565,15 @@ async function optInRestoredEvents(
 
 const MAX_BULK = 200
 
-type HookArgs = { args: Record<string, unknown>; query: (a: unknown) => Promise<unknown> }
+type HookArgs = {
+  args: Record<string, unknown>
+  query: (a: unknown) => Promise<unknown>
+}
 
-async function safely<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
+async function safely<T>(
+  label: string,
+  fn: () => Promise<T>,
+): Promise<T | null> {
   try {
     return await fn()
   } catch (error) {
@@ -563,7 +585,10 @@ async function safely<T>(label: string, fn: () => Promise<T>): Promise<T | null>
   }
 }
 
-function touchesTracked(args: Record<string, unknown>, fields: readonly string[]) {
+function touchesTracked(
+  args: Record<string, unknown>,
+  fields: readonly string[],
+) {
   const data = args.data
   if (!data || typeof data !== 'object') return false
   return fields.some((f) => f in (data as object))
@@ -584,7 +609,10 @@ function fieldHooks(client: CaptureClient, config: ModelConfig) {
             ? result
             : await delegate.findUnique({ where: { id: before.id } })
           if (after) {
-            await persist(client, await buildFieldEvents(client, config, before, after))
+            await persist(
+              client,
+              await buildFieldEvents(client, config, before, after),
+            )
           }
         })
       }
@@ -605,7 +633,10 @@ function fieldHooks(client: CaptureClient, config: ModelConfig) {
           const events: DraftEvent[] = []
           for (const row of before) {
             const next = afterById.get(String(row.id))
-            if (next) events.push(...(await buildFieldEvents(client, config, row, next)))
+            if (next)
+              events.push(
+                ...(await buildFieldEvents(client, config, row, next)),
+              )
           }
           await persist(client, events)
         })
@@ -701,8 +732,10 @@ export function buildCaptureHooks(client: CaptureClient) {
     crmEmailOptOut: removalHooks(client, 'crmEmailOptOut', (c, row) =>
       optOutRemovedEvents(c, row),
     ),
-    whatsAppContactBlock: removalHooks(client, 'whatsAppContactBlock', (c, row) =>
-      blockRemovedEvents(c, row),
+    whatsAppContactBlock: removalHooks(
+      client,
+      'whatsAppContactBlock',
+      (c, row) => blockRemovedEvents(c, row),
     ),
     crmCalendarEvent: removalHooks(client, 'crmCalendarEvent', (_c, row) =>
       calendarCanceledEvents(row),

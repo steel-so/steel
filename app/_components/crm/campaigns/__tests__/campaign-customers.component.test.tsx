@@ -73,7 +73,10 @@ describe('CrmCampaignsList for customers', () => {
     mockFetch([
       {
         match: `/api/workspaces/${WS}/crm/campaigns`,
-        data: [{ ...campaign({ name: 'Black Friday' }), kpis }, customersCampaign],
+        data: [
+          { ...campaign({ name: 'Black Friday' }), kpis },
+          customersCampaign,
+        ],
       },
     ])
     renderWithQuery(<CrmCampaignsList workspaceId={WS} slug={SLUG} />)

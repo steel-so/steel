@@ -59,7 +59,11 @@ async function load(
 ): Promise<Result<CrmWorkflow>> {
   const found = await CrmWorkflowRepository.findById(id)
   if (!found.ok) return found
-  if (!found.value || found.value.workspaceId !== workspaceId || found.value.deletedAt) {
+  if (
+    !found.value ||
+    found.value.workspaceId !== workspaceId ||
+    found.value.deletedAt
+  ) {
     return err(crmWorkflowNotFound())
   }
   return ok(found.value)
@@ -81,7 +85,9 @@ function audit(
 }
 
 /** A copy gets its own webhook token: two automations never share one. */
-function withFreshWebhookToken(def: CrmWorkflowDefinition): CrmWorkflowDefinition {
+function withFreshWebhookToken(
+  def: CrmWorkflowDefinition,
+): CrmWorkflowDefinition {
   const data = def.trigger.data
   if (data?.type !== 'webhook') return def
   return {
@@ -228,7 +234,9 @@ export const CrmWorkflowLifecycleService = {
     if (workflow.value.status === 'CANCELED') return err(crmWorkflowCanceled())
     if (workflow.value.status !== 'PAUSED' || !workflow.value.activeVersionId) {
       return err(
-        crmWorkflowInvalidTransition('Só uma automação pausada pode ser retomada'),
+        crmWorkflowInvalidTransition(
+          'Só uma automação pausada pode ser retomada',
+        ),
       )
     }
     const updated = await CrmWorkflowRepository.update(workflowId, {
@@ -239,7 +247,10 @@ export const CrmWorkflowLifecycleService = {
     })
     if (!updated.ok) return updated
     const resumed = await resumeHeldRuns(workflowId)
-    audit(actorId, workflowId, 'resume', { status: 'ACTIVE', resumedRuns: resumed })
+    audit(actorId, workflowId, 'resume', {
+      status: 'ACTIVE',
+      resumedRuns: resumed,
+    })
     return ok(toCrmWorkflowDTO(updated.value))
   },
 
@@ -305,7 +316,9 @@ export const CrmWorkflowLifecycleService = {
       source: workflow.value,
       name: (dto.name ?? `${workflow.value.name} (cópia)`).slice(0, 200),
       createdById: actorId,
-      definition: withFreshWebhookToken(parseCrmWorkflowDefinition(source.definition)),
+      definition: withFreshWebhookToken(
+        parseCrmWorkflowDefinition(source.definition),
+      ),
     })
     if (!created.ok) return created
     auditMutation({
@@ -334,7 +347,11 @@ export const CrmWorkflowLifecycleService = {
       updatedById: actorId,
       archivedAt: dto.archived ? new Date() : null,
       ...(dto.archived && workflow.value.status === 'ACTIVE'
-        ? { status: 'PAUSED' as const, pausedAt: new Date(), inFlightPolicy: 'KEEP' as const }
+        ? {
+            status: 'PAUSED' as const,
+            pausedAt: new Date(),
+            inFlightPolicy: 'KEEP' as const,
+          }
         : {}),
     })
     if (!updated.ok) return updated

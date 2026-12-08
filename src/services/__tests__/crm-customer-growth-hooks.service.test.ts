@@ -207,15 +207,11 @@ describe('won UPSELL / CROSS_SELL', () => {
   it.each(['UPSELL', 'CROSS_SELL'] as const)(
     'creates one contract per line item of a won %s',
     async (kind) => {
-      repo.listOpportunityLineItems.mockResolvedValue(
-        ok({ wonAt: NOW, items }),
-      )
+      repo.listOpportunityLineItems.mockResolvedValue(ok({ wonAt: NOW, items }))
       repo.createContractsFromLineItems.mockResolvedValue(ok(2))
 
       await CrmCustomerGrowthHooks.onOpportunityStageChange(
-        change(
-          deal({ kind, renewalContractId: null, renewalTermEnd: null }),
-        ),
+        change(deal({ kind, renewalContractId: null, renewalTermEnd: null })),
         NOW,
       )
 
@@ -279,10 +275,10 @@ describe('lost RENEWAL', () => {
 
   it('does not touch contracts when an expansion deal is lost', async () => {
     await CrmCustomerGrowthHooks.onOpportunityStageChange(
-      change(
-        deal({ kind: 'UPSELL', wonAt: null, lossReason: 'PRICE' }),
-        { won: false, lost: true },
-      ),
+      change(deal({ kind: 'UPSELL', wonAt: null, lossReason: 'PRICE' }), {
+        won: false,
+        lost: true,
+      }),
       NOW,
     )
     expect(repo.findById).not.toHaveBeenCalled()
@@ -362,9 +358,7 @@ describe('validateLink', () => {
   })
 
   it('refuses a contract of another customer', async () => {
-    repo.findContract.mockResolvedValue(
-      err(notFound('CrmCustomerContract')),
-    )
+    repo.findContract.mockResolvedValue(err(notFound('CrmCustomerContract')))
     expectErr(
       await CrmCustomerGrowthHooks.validateLink(WS, {
         customerId: 'cu1',

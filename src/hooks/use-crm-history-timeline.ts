@@ -1,9 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
+import type { TimelinePageDTO } from '@/src/lib/crm-timeline/timeline'
 import type {
   TimelineCategory,
   TimelineEntityType,
 } from '@/src/lib/crm-timeline/types'
-import type { TimelinePageDTO } from '@/src/lib/crm-timeline/timeline'
 import { apiFetch } from './_fetch'
 
 export type CrmTimelineEntity = {

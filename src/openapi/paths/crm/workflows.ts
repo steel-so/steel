@@ -394,7 +394,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     params: { workflowId: WORKFLOW_ID },
     consent: true,
     body: PauseCrmWorkflowSchema,
-    responses: { 200: { description: 'Automação pausada.', schema: CrmWorkflowDTO } },
+    responses: {
+      200: { description: 'Automação pausada.', schema: CrmWorkflowDTO },
+    },
     errors: [...ON_WORKFLOW, BAD_TRANSITION, CANCELED],
   },
   {
@@ -408,7 +410,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     ),
     params: { workflowId: WORKFLOW_ID },
     consent: true,
-    responses: { 200: { description: 'Automação retomada.', schema: CrmWorkflowDTO } },
+    responses: {
+      200: { description: 'Automação retomada.', schema: CrmWorkflowDTO },
+    },
     errors: [...ON_WORKFLOW, BAD_TRANSITION, CANCELED],
   },
   {
@@ -423,7 +427,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     params: { workflowId: WORKFLOW_ID },
     consent: true,
     body: CancelCrmWorkflowSchema,
-    responses: { 200: { description: 'Automação cancelada.', schema: CrmWorkflowDTO } },
+    responses: {
+      200: { description: 'Automação cancelada.', schema: CrmWorkflowDTO },
+    },
     errors: [...ON_WORKFLOW, CANCELED],
   },
   {
@@ -438,7 +444,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     params: { workflowId: WORKFLOW_ID },
     consent: true,
     body: DuplicateCrmWorkflowSchema,
-    responses: { 200: { description: 'Cópia criada.', schema: CrmWorkflowDTO } },
+    responses: {
+      200: { description: 'Cópia criada.', schema: CrmWorkflowDTO },
+    },
     errors: [...ON_WORKFLOW, NO_DRAFT],
   },
   {
@@ -453,7 +461,9 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     params: { workflowId: WORKFLOW_ID },
     consent: true,
     body: ArchiveCrmWorkflowSchema,
-    responses: { 200: { description: 'Automação atualizada.', schema: CrmWorkflowDTO } },
+    responses: {
+      200: { description: 'Automação atualizada.', schema: CrmWorkflowDTO },
+    },
     errors: ON_WORKFLOW,
   },
   {
@@ -466,10 +476,15 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
       crmAccess('workflows', 'VIEW'),
     ),
     params: { workflowId: WORKFLOW_ID, versionId: VERSION_ID },
-    responses: { 200: { description: 'Versão.', schema: CrmWorkflowVersionDTO } },
+    responses: {
+      200: { description: 'Versão.', schema: CrmWorkflowVersionDTO },
+    },
     errors: [
       ...ON_WORKFLOW,
-      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+      {
+        code: 'CRM_WORKFLOW_VERSION_NOT_FOUND',
+        when: 'Versão inexistente neste workflow',
+      },
     ],
   },
   {
@@ -488,7 +503,10 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     },
     errors: [
       ...ON_WORKFLOW,
-      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+      {
+        code: 'CRM_WORKFLOW_VERSION_NOT_FOUND',
+        when: 'Versão inexistente neste workflow',
+      },
     ],
   },
   {
@@ -502,11 +520,19 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     ),
     params: { workflowId: WORKFLOW_ID, versionId: VERSION_ID },
     consent: true,
-    responses: { 200: { description: 'Rascunho restaurado.', schema: CrmWorkflowVersionDTO } },
+    responses: {
+      200: {
+        description: 'Rascunho restaurado.',
+        schema: CrmWorkflowVersionDTO,
+      },
+    },
     errors: [
       ...ON_WORKFLOW,
       CANCELED,
-      { code: 'CRM_WORKFLOW_VERSION_NOT_FOUND', when: 'Versão inexistente neste workflow' },
+      {
+        code: 'CRM_WORKFLOW_VERSION_NOT_FOUND',
+        when: 'Versão inexistente neste workflow',
+      },
     ],
   },
   {
@@ -524,7 +550,10 @@ export const crmWorkflowsRoutes: RouteConfig[] = [
     errors: [
       ...ON_WORKFLOW,
       CANCELED,
-      { code: 'CRM_WORKFLOW_RUN_NOT_RERUNNABLE', when: 'A execução não está com falha' },
+      {
+        code: 'CRM_WORKFLOW_RUN_NOT_RERUNNABLE',
+        when: 'A execução não está com falha',
+      },
     ],
   },
 ]

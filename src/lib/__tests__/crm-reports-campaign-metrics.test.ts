@@ -7,8 +7,8 @@ import {
   emptyFunnel,
   emptyResults,
   funnelFromRecipients,
-  ratio,
   type RecipientFacts,
+  ratio,
   sumInvestment,
 } from '@/src/lib/crm-reports/campaigns/metrics'
 

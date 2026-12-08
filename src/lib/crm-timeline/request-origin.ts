@@ -17,8 +17,11 @@ export function timelineContextFromRequest(
     pathname = ''
   }
   const requestId =
-    req.headers.get('x-request-id') ?? req.headers.get('x-vercel-id') ?? undefined
-  const reason = req.headers.get(REASON_HEADER)?.trim().slice(0, 300) || undefined
+    req.headers.get('x-request-id') ??
+    req.headers.get('x-vercel-id') ??
+    undefined
+  const reason =
+    req.headers.get(REASON_HEADER)?.trim().slice(0, 300) || undefined
   const base = { requestId, reason }
 
   if (pathname.startsWith('/api/v1/')) {

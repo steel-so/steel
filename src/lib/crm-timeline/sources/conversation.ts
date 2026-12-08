@@ -24,8 +24,14 @@ const EVENT_LABELS: Record<
   CLOSED: { category: 'CONVERSATION', summary: 'Conversa encerrada' },
   REOPENED: { category: 'CONVERSATION', summary: 'Conversa reaberta' },
   ASSIGNED: { category: 'CONVERSATION', summary: 'Conversa atribuída' },
-  TEAM_CHANGED: { category: 'CONVERSATION', summary: 'Conversa movida de equipe' },
-  BUTTON_CLICKED: { category: 'CLICK_REPLY', summary: 'Clicou em um botão de resposta' },
+  TEAM_CHANGED: {
+    category: 'CONVERSATION',
+    summary: 'Conversa movida de equipe',
+  },
+  BUTTON_CLICKED: {
+    category: 'CLICK_REPLY',
+    summary: 'Clicou em um botão de resposta',
+  },
   AI_ACTION: { category: 'CONVERSATION', summary: 'A IA executou uma ação' },
   AI_GUARDRAIL_HANDOFF: {
     category: 'CONVERSATION',
@@ -112,7 +118,11 @@ export const whatsappConversationSource: TimelineSource = {
           summary: meta.summary,
           occurredAt: ev.createdAt,
           actorId: ev.actorUserId,
-          origin: ev.actorUserId ? 'USER' : ev.source === 'CONTACT' ? 'WEBHOOK' : 'AUTOMATION',
+          origin: ev.actorUserId
+            ? 'USER'
+            : ev.source === 'CONTACT'
+              ? 'WEBHOOK'
+              : 'AUTOMATION',
           actorLabel: ev.actorUserId
             ? null
             : ev.source === 'CONTACT'
@@ -141,7 +151,11 @@ export const emailMessageSource: TimelineSource = {
       or.push({ opportunityId: { in: scope.opportunityIds } })
     if (or.length === 0) return []
     const rows = await db.crmEmailMessage.findMany({
-      where: { workspaceId: scope.workspaceId, OR: or as never[], sentAt: windowFilter(q) },
+      where: {
+        workspaceId: scope.workspaceId,
+        OR: or as never[],
+        sentAt: windowFilter(q),
+      },
       orderBy: { sentAt: 'desc' },
       take: q.limit,
     })
@@ -163,4 +177,3 @@ export const emailMessageSource: TimelineSource = {
     )
   },
 }
-

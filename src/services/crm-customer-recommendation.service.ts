@@ -7,8 +7,8 @@ import {
 import { ok, type Result } from '@/src/lib/result'
 import { CrmCustomerGrowthRepository } from '@/src/repositories/crm-customer-growth.repository'
 import { CrmCustomerRecordRepository } from '@/src/repositories/crm-customer-record.repository'
-import { CrmProductRelationRepository } from '@/src/repositories/crm-product-relation.repository'
 import { CrmProductRepository } from '@/src/repositories/crm-product.repository'
+import { CrmProductRelationRepository } from '@/src/repositories/crm-product-relation.repository'
 import type { CrmRecommendationDTO } from '@/src/schemas/crm-customer-growth.schema'
 import { assertModuleMember } from './authz'
 
@@ -55,7 +55,8 @@ export const CrmCustomerRecommendationService = {
     if (!products.ok) return products
 
     const live = holdings.value.filter(
-      (holding) => !holding.endDate || holding.endDate.getTime() >= now.getTime(),
+      (holding) =>
+        !holding.endDate || holding.endDate.getTime() >= now.getTime(),
     )
     const catalog = new Map<string, CatalogEntry>(
       products.value.map((product) => [

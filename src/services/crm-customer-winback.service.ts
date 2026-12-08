@@ -66,7 +66,8 @@ async function enroll(
     customerId,
   )
   if (!record.ok) return record
-  if (!record.value) return ok({ status: 'skipped', reason: 'customer_missing' })
+  if (!record.value)
+    return ok({ status: 'skipped', reason: 'customer_missing' })
   if (record.value.status !== 'INACTIVE') {
     return ok({ status: 'skipped', reason: 'customer_not_inactive' })
   }
@@ -92,7 +93,8 @@ async function enroll(
     row &&
     (row.emailState.status === 'PENDING' ||
       row.whatsappState.status === 'PENDING')
-  if (!row || !reachable) return ok({ status: 'skipped', reason: 'unreachable' })
+  if (!row || !reachable)
+    return ok({ status: 'skipped', reason: 'unreachable' })
 
   const enrolled = await CrmCustomerCampaignRepository.enrollWithRecipient({
     workspaceId,

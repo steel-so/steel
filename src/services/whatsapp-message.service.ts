@@ -43,8 +43,8 @@ import type {
   WhatsAppMessageTypeDTO,
 } from '@/types/whatsapp-message'
 import { assertModuleMember } from './authz'
-import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
+import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
 import {
   loadVisibleConversation,

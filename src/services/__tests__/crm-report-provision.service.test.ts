@@ -69,9 +69,7 @@ describe('provisionCrmReports()', () => {
   })
 
   it('is idempotent: existing entries are left alone', async () => {
-    entries.findSystem.mockImplementation(async (_ws, key) =>
-      ok(stored(key)),
-    )
+    entries.findSystem.mockImplementation(async (_ws, key) => ok(stored(key)))
     const value = expectOk(await provisionCrmReports('ws1'))
     expect(value.created).toEqual([])
     expect(entries.create).not.toHaveBeenCalled()

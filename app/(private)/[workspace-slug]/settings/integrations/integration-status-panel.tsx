@@ -112,7 +112,9 @@ function IntegrationRow({
       className='flex min-w-0 flex-col gap-2 py-3 first:pt-0 last:pb-0'
     >
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='min-w-0 truncate text-sm font-medium'>{view.name}</span>
+        <span className='min-w-0 truncate text-sm font-medium'>
+          {view.name}
+        </span>
         <span className='text-xs text-muted-foreground'>
           {providerLabel(view.provider)}
         </span>
@@ -224,7 +226,8 @@ export function IntegrationStatusPanel({
     reconnect.mutate(view, {
       onSuccess: (outcome) => {
         if (outcome.redirectUrl) {
-          if (outcome.strategy !== 'OAUTH_REDIRECT') notify.info(outcome.message)
+          if (outcome.strategy !== 'OAUTH_REDIRECT')
+            notify.info(outcome.message)
           navigate(outcome.redirectUrl)
           return
         }
@@ -238,7 +241,9 @@ export function IntegrationStatusPanel({
   function handleSync(view: IntegrationView) {
     sync.mutate(view, {
       onSuccess: (outcome) =>
-        outcome.ok ? notify.success(outcome.message) : notify.error(outcome.message),
+        outcome.ok
+          ? notify.success(outcome.message)
+          : notify.error(outcome.message),
       onError: (error) => notify.error(error.message),
     })
   }
@@ -271,8 +276,7 @@ export function IntegrationStatusPanel({
             <CardHeader>
               <CardTitle>{INTEGRATION_REGISTRY[kind].label}</CardTitle>
               <CardDescription>
-                {views.length}{' '}
-                {views.length === 1 ? 'conexão' : 'conexões'}
+                {views.length} {views.length === 1 ? 'conexão' : 'conexões'}
               </CardDescription>
             </CardHeader>
             <CardContent>

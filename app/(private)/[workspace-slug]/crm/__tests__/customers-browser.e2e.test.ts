@@ -157,9 +157,9 @@ describe('Clientes page (browser)', () => {
         await page
           .getByRole('row', { name: /Globex Ltda/ })
           .waitFor({ state: 'visible' })
-        expect(await page.getByRole('row', { name: /Marina Costa/ }).count()).toBe(
-          0,
-        )
+        expect(
+          await page.getByRole('row', { name: /Marina Costa/ }).count(),
+        ).toBe(0)
       },
     )
   }, 120_000)
@@ -209,15 +209,16 @@ describe('Clientes page (browser)', () => {
           .getByRole('button', { name: 'Inativar cliente' })
           .click()
         await page.getByLabel('Motivo').fill('Mudou de operadora')
-        await page.getByRole('button', { name: 'Inativar', exact: true }).click()
+        await page
+          .getByRole('button', { name: 'Inativar', exact: true })
+          .click()
 
         const group = page.getByRole('group', { name: 'Status do cliente' })
-        await page.waitForFunction(
-          () =>
-            /Inativos\s*2/.test(
-              document.querySelector('[aria-label="Status do cliente"]')
-                ?.textContent ?? '',
-            ),
+        await page.waitForFunction(() =>
+          /Inativos\s*2/.test(
+            document.querySelector('[aria-label="Status do cliente"]')
+              ?.textContent ?? '',
+          ),
         )
         expect(await group.innerText()).toMatch(/Ativos\s*0/)
       },

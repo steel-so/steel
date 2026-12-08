@@ -83,9 +83,9 @@ describe('buildLeadWhere()', () => {
   })
 
   it('uses the stage when given and closes on WON/LOST', () => {
-    expect(buildLeadWhere('ws', lead({ stage: 'PROPOSAL_SENT' }), ctx).AND).toEqual([
-      { stage: 'PROPOSAL_SENT' },
-    ])
+    expect(
+      buildLeadWhere('ws', lead({ stage: 'PROPOSAL_SENT' }), ctx).AND,
+    ).toEqual([{ stage: 'PROPOSAL_SENT' }])
     expect(buildLeadWhere('ws', lead({ status: 'WON' }), ctx).AND).toEqual([
       { stage: 'WON', closeResult: 'WON' },
     ])

@@ -104,7 +104,9 @@ export function toProgressDTO(input: {
   }
 }
 
-export function toResultDTO(result: CrmGoalPeriodResult): CrmGoalPeriodResultDTO {
+export function toResultDTO(
+  result: CrmGoalPeriodResult,
+): CrmGoalPeriodResultDTO {
   return {
     id: result.id,
     goalId: result.goalId,

@@ -16,6 +16,7 @@ import {
   verifyCampaignTrackedLinkToken,
 } from '@/src/lib/crm-campaign/tokens'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
+import { isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import {
   clickOnce,
   emitCampaignRecipientTrigger,
@@ -33,7 +34,6 @@ import {
   CrmCampaignRecipientRepository,
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
-import { isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import type {
   CrmCampaignRefDTO,
@@ -449,10 +449,7 @@ export const CrmCampaignTrackingService = {
     const where = { id: tracked.id }
     const R = CrmCampaignRecipientRepository
 
-    const emit = (
-      kind: 'message-delivered' | 'email-opened',
-      once: string,
-    ) =>
+    const emit = (kind: 'message-delivered' | 'email-opened', once: string) =>
       void emitCampaignRecipientTrigger({
         kind,
         recipient: tracked,

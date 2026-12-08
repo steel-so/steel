@@ -39,7 +39,9 @@ describe('<CrmTimeline />', () => {
     expect(screen.getByText('Carregando…')).toBeTruthy()
     expect(await screen.findByText('Cargo: Gerente → Diretor')).toBeTruthy()
     expect(
-      screen.getByText(/08\/12\/2026 12:30 · Maria Souza · Manual \(interface\)/),
+      screen.getByText(
+        /08\/12\/2026 12:30 · Maria Souza · Manual \(interface\)/,
+      ),
     ).toBeTruthy()
   })
 
@@ -70,9 +72,9 @@ describe('<CrmTimeline />', () => {
     renderWithQuery(<CrmTimeline workspaceId='ws1' entity={lead} />)
     await screen.findByText('Cargo: Gerente → Diretor')
 
-    expect(screen.getAllByRole('button', { pressed: false }).length).toBeGreaterThanOrEqual(
-      14,
-    )
+    expect(
+      screen.getAllByRole('button', { pressed: false }).length,
+    ).toBeGreaterThanOrEqual(14)
     fireEvent.click(screen.getByTestId('timeline-chip-CAPTURE'))
     await waitFor(() => {
       const urls = spy.mock.calls.map((call) => String(call[0]))
@@ -127,7 +129,9 @@ describe('<CrmTimeline />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }))
     expect(await screen.findByText('Cidade: — → Rio')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull()
-    expect(spy.mock.calls.some((call) => String(call[0]).includes('cursor=abc'))).toBe(true)
+    expect(
+      spy.mock.calls.some((call) => String(call[0]).includes('cursor=abc')),
+    ).toBe(true)
   })
 
   it('links a conversation and exports CSV with the active filters', async () => {

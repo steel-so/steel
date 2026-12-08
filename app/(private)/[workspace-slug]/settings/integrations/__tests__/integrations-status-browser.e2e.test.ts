@@ -78,9 +78,9 @@ describe('Integrations page (browser)', () => {
           await row.getByTestId('integration-status-badge').textContent(),
         ).toBe('Erro')
         expect(await row.getByText(/O acesso expirou/).count()).toBe(1)
-        expect(await row.getByTestId('integration-last-sync').textContent()).toBe(
-          '10/12/2026, 10:30',
-        )
+        expect(
+          await row.getByTestId('integration-last-sync').textContent(),
+        ).toBe('10/12/2026, 10:30')
       },
     )
   })
@@ -119,9 +119,7 @@ describe('Integrations page (browser)', () => {
       user.cookie,
       `/${workspace.slug}/settings/integrations?reconnect=connected&provider=social`,
       async (page) => {
-        await page
-          .getByText('Integração reconectada com sucesso.')
-          .waitFor()
+        await page.getByText('Integração reconectada com sucesso.').waitFor()
       },
     )
 
@@ -150,9 +148,9 @@ describe('Integrations page (browser)', () => {
         const row = page.getByTestId(`integration-row-SOCIAL-${connection.id}`)
         await row.waitFor()
         expect(await row.getAttribute('data-status')).toBe('ERROR')
-        expect(await row.getByRole('button', { name: 'Reconectar' }).count()).toBe(
-          0,
-        )
+        expect(
+          await row.getByRole('button', { name: 'Reconectar' }).count(),
+        ).toBe(0)
       },
     )
   })

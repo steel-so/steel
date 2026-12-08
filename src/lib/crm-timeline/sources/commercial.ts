@@ -1,4 +1,4 @@
-import type { TimelineCategory, TimelineEntry } from '../types'
+import type { TimelineCategory, TimelineEntry, TimelineScope } from '../types'
 import {
   entry,
   hasAny,
@@ -7,7 +7,6 @@ import {
   type TimelineSource,
   windowFilter,
 } from './shared'
-import type { TimelineScope } from '../types'
 
 const INTEREST_LABELS: Record<string, string> = {
   VERY_LOW: 'muito baixo',
@@ -28,7 +27,8 @@ function linkFilter(
   },
 ) {
   const or: Record<string, unknown>[] = []
-  if (keys.lead && hasAny(scope.leadIds)) or.push({ [keys.lead]: { in: scope.leadIds } })
+  if (keys.lead && hasAny(scope.leadIds))
+    or.push({ [keys.lead]: { in: scope.leadIds } })
   if (keys.company && hasAny(scope.companyIds))
     or.push({ [keys.company]: { in: scope.companyIds } })
   if (keys.opportunity && hasAny(scope.opportunityIds))
@@ -73,7 +73,10 @@ export const opportunitySource: TimelineSource = {
             actorId: opp.createdById,
             origin: 'USER',
             source: opp.source,
-            after: { amount: opp.amount?.toString() ?? null, ownerId: opp.ownerId },
+            after: {
+              amount: opp.amount?.toString() ?? null,
+              ownerId: opp.ownerId,
+            },
             link: { type: 'OPPORTUNITY', id: opp.id, label: opp.name },
           }),
         )
@@ -150,8 +153,22 @@ export const proposalSource: TimelineSource = {
           }),
         )
       }
-      add('created', 'PROPOSAL_NEGOTIATION', 'proposal.created', `Proposta "${p.name}" criada`, p.createdAt, p.createdById)
-      add('sent', 'PROPOSAL_NEGOTIATION', 'proposal.sent', `Proposta "${p.name}" enviada`, p.sentAt, p.responsibleId)
+      add(
+        'created',
+        'PROPOSAL_NEGOTIATION',
+        'proposal.created',
+        `Proposta "${p.name}" criada`,
+        p.createdAt,
+        p.createdById,
+      )
+      add(
+        'sent',
+        'PROPOSAL_NEGOTIATION',
+        'proposal.sent',
+        `Proposta "${p.name}" enviada`,
+        p.sentAt,
+        p.responsibleId,
+      )
       add(
         'accepted',
         'PROPOSAL_NEGOTIATION',
@@ -160,12 +177,33 @@ export const proposalSource: TimelineSource = {
         p.acceptedAt,
         null,
       )
-      add('expired', 'CANCELLATION', 'proposal.expired', `Proposta "${p.name}" expirou`, p.expiredAt, null)
+      add(
+        'expired',
+        'CANCELLATION',
+        'proposal.expired',
+        `Proposta "${p.name}" expirou`,
+        p.expiredAt,
+        null,
+      )
       for (const s of p.signatures) {
-        add(`signed:${s.id}`, 'PROPOSAL_NEGOTIATION', 'proposal.signed', `Proposta "${p.name}" assinada por ${s.signerName}`, s.signedAt, null)
+        add(
+          `signed:${s.id}`,
+          'PROPOSAL_NEGOTIATION',
+          'proposal.signed',
+          `Proposta "${p.name}" assinada por ${s.signerName}`,
+          s.signedAt,
+          null,
+        )
       }
       if (p.status === 'REJECTED') {
-        add('rejected', 'PROPOSAL_NEGOTIATION', 'proposal.rejected', `Proposta "${p.name}" recusada`, p.updatedAt, null)
+        add(
+          'rejected',
+          'PROPOSAL_NEGOTIATION',
+          'proposal.rejected',
+          `Proposta "${p.name}" recusada`,
+          p.updatedAt,
+          null,
+        )
       }
     }
     return out
@@ -193,7 +231,10 @@ const DOCUMENT_EVENT_CATEGORY: Record<
   },
   ACCEPTED: { category: 'PROPOSAL_NEGOTIATION', label: 'aceito' },
   DECLINED: { category: 'PROPOSAL_NEGOTIATION', label: 'recusado' },
-  PAYMENT_STARTED: { category: 'PROPOSAL_NEGOTIATION', label: 'pagamento iniciado' },
+  PAYMENT_STARTED: {
+    category: 'PROPOSAL_NEGOTIATION',
+    label: 'pagamento iniciado',
+  },
   PAID: { category: 'PROPOSAL_NEGOTIATION', label: 'pago' },
   EXPIRED: { category: 'CANCELLATION', label: 'expirado' },
   REOPENED: { category: 'PROPOSAL_NEGOTIATION', label: 'reaberto' },
@@ -241,7 +282,11 @@ export const documentEventSource: TimelineSource = {
           origin: byUser ? 'USER' : 'WEBHOOK',
           actorLabel: byUser ? null : 'Destinatário',
           source: `document:${ev.document.kind}`,
-          link: { type: 'DOCUMENT', id: ev.document.id, label: ev.document.title },
+          link: {
+            type: 'DOCUMENT',
+            id: ev.document.id,
+            label: ev.document.title,
+          },
         }),
       ]
     })

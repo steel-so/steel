@@ -117,10 +117,7 @@ describe('CrmGoalEvaluationService.evaluateAlerts()', () => {
 
   it('announces 80% listing what is missing on every unmet goal', async () => {
     repo.listActiveForEvaluation.mockResolvedValue(
-      ok([
-        goal(),
-        goal({ id: 'g2', metric: 'MEETINGS_DONE', target: 3 }),
-      ]),
+      ok([goal(), goal({ id: 'g2', metric: 'MEETINGS_DONE', target: 3 })]),
     )
     measured({ g1: 8, g2: 2 })
 

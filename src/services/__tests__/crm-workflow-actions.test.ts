@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createId } from '@paralleldrive/cuid2'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ok } from '@/src/lib/result'
 import type { CrmWorkflowNode } from '@/src/schemas/crm-workflow.schema'
 
@@ -47,18 +47,18 @@ vi.mock('../crm-opportunity-owner.service', () => ({
 }))
 vi.mock('../notification-emitter', () => ({ emitNotification: vi.fn() }))
 
+import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-event.repository'
-import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { CrmOpportunityOwnerService } from '../crm-opportunity-owner.service'
 import { CrmPipelineService } from '../crm-pipeline.service'
 import { CrmSettingsService } from '../crm-settings.service'
-import { emitNotification } from '../notification-emitter'
 import {
   type ActionContext,
   executeAutomationAction,
 } from '../crm-workflow-actions'
+import { emitNotification } from '../notification-emitter'
 
 const WS = 'ws-1'
 
@@ -120,7 +120,10 @@ describe('executeAutomationAction()', () => {
     const remove = node({ type: 'remove-from-list', listId: 'list-1' })
 
     it('adds the contact once', async () => {
-      db.crmMailingList.findFirst.mockResolvedValue({ id: 'list-1', name: 'VIP' })
+      db.crmMailingList.findFirst.mockResolvedValue({
+        id: 'list-1',
+        name: 'VIP',
+      })
       db.crmMailingListMember.findFirst.mockResolvedValue(null)
 
       const result = await executeAutomationAction(add, ctx())
@@ -135,7 +138,10 @@ describe('executeAutomationAction()', () => {
     })
 
     it('does not duplicate a member already on the list', async () => {
-      db.crmMailingList.findFirst.mockResolvedValue({ id: 'list-1', name: 'VIP' })
+      db.crmMailingList.findFirst.mockResolvedValue({
+        id: 'list-1',
+        name: 'VIP',
+      })
       db.crmMailingListMember.findFirst.mockResolvedValue({ id: 'm1' })
 
       const result = await executeAutomationAction(add, ctx())
@@ -146,34 +152,41 @@ describe('executeAutomationAction()', () => {
 
     it('skips when the list is gone or the contact has no address', async () => {
       db.crmMailingList.findFirst.mockResolvedValue(null)
-      expect((await executeAutomationAction(add, ctx()))?.output).toMatchObject({
-        skipped: true,
-        reason: 'list-not-found',
-      })
+      expect((await executeAutomationAction(add, ctx()))?.output).toMatchObject(
+        {
+          skipped: true,
+          reason: 'list-not-found',
+        },
+      )
 
       const empty = ctx({
         scope: { trigger: { record: { id: 'x' } }, steps: {} },
       })
-      expect((await executeAutomationAction(add, empty))?.output).toMatchObject({
-        skipped: true,
-        reason: 'no-contact',
-      })
+      expect((await executeAutomationAction(add, empty))?.output).toMatchObject(
+        {
+          skipped: true,
+          reason: 'no-contact',
+        },
+      )
     })
 
     it('removes a member and tolerates an absent one', async () => {
-      db.crmMailingList.findFirst.mockResolvedValue({ id: 'list-1', name: 'VIP' })
+      db.crmMailingList.findFirst.mockResolvedValue({
+        id: 'list-1',
+        name: 'VIP',
+      })
       db.crmMailingListMember.findFirst.mockResolvedValueOnce({ id: 'm1' })
-      expect((await executeAutomationAction(remove, ctx()))?.output).toMatchObject(
-        { removed: true },
-      )
+      expect(
+        (await executeAutomationAction(remove, ctx()))?.output,
+      ).toMatchObject({ removed: true })
       expect(db.crmMailingListMember.delete).toHaveBeenCalledWith({
         where: { id: 'm1' },
       })
 
       db.crmMailingListMember.findFirst.mockResolvedValueOnce(null)
-      expect((await executeAutomationAction(remove, ctx()))?.output).toMatchObject(
-        { absent: true },
-      )
+      expect(
+        (await executeAutomationAction(remove, ctx()))?.output,
+      ).toMatchObject({ absent: true })
     })
 
     it('only simulates in a test run', async () => {
@@ -238,7 +251,10 @@ describe('executeAutomationAction()', () => {
       db.crmLeadScoreEvent.findFirst.mockResolvedValue({ id: 'e1' })
       const personRun = ctx({
         scope: {
-          trigger: { payload: {}, record: { id: 'p1', emails: ['ana@acme.com'] } },
+          trigger: {
+            payload: {},
+            record: { id: 'p1', emails: ['ana@acme.com'] },
+          },
           steps: {},
         },
       })
@@ -286,7 +302,9 @@ describe('executeAutomationAction()', () => {
       vi.mocked(
         CrmLeadStageEventRepository.countAutomaticSince,
       ).mockResolvedValue(ok(0) as never)
-      vi.mocked(CrmLeadRepository.moveStage).mockResolvedValue(ok(lead()) as never)
+      vi.mocked(CrmLeadRepository.moveStage).mockResolvedValue(
+        ok(lead()) as never,
+      )
     }
 
     it('moves the lead forward within the limits', async () => {
@@ -295,9 +313,15 @@ describe('executeAutomationAction()', () => {
       )
       settings()
 
-      const result = await executeAutomationAction(stageNode('QUALIFIED'), ctx())
+      const result = await executeAutomationAction(
+        stageNode('QUALIFIED'),
+        ctx(),
+      )
 
-      expect(result?.output).toMatchObject({ from: 'RECEIVED', to: 'QUALIFIED' })
+      expect(result?.output).toMatchObject({
+        from: 'RECEIVED',
+        to: 'QUALIFIED',
+      })
       expect(CrmLeadRepository.moveStage).toHaveBeenCalledWith(
         'lead-1',
         { stage: 'QUALIFIED' },
@@ -381,7 +405,10 @@ describe('executeAutomationAction()', () => {
         ...conversation,
         aiActive: true,
       })
-      await executeAutomationAction(node({ type: 'start-ai-attendance' }), ctx())
+      await executeAutomationAction(
+        node({ type: 'start-ai-attendance' }),
+        ctx(),
+      )
       expect(db.whatsAppConversation.update).not.toHaveBeenCalled()
     })
 
@@ -400,7 +427,11 @@ describe('executeAutomationAction()', () => {
         aiActive: true,
       })
       const result = await executeAutomationAction(
-        node({ type: 'handoff-to-human', assigneeId: 'agent-1', teamId: 'team-1' }),
+        node({
+          type: 'handoff-to-human',
+          assigneeId: 'agent-1',
+          teamId: 'team-1',
+        }),
         ctx(),
       )
       expect(db.whatsAppConversation.update).toHaveBeenCalledWith({
@@ -471,7 +502,9 @@ describe('executeAutomationAction()', () => {
 
     it('uses the fixed owner without routing', async () => {
       db.crmOpportunity.findFirst.mockResolvedValue(null)
-      vi.mocked(CrmOpportunityOwnerService.routeForCreate).mockResolvedValue(null)
+      vi.mocked(CrmOpportunityOwnerService.routeForCreate).mockResolvedValue(
+        null,
+      )
       await executeAutomationAction(
         node({ type: 'create-opportunity', name: 'X', ownerId: 'fixed-1' }),
         ctx(),
@@ -530,7 +563,13 @@ describe('executeAutomationAction()', () => {
 
     it('skips an empty title', async () => {
       const result = await executeAutomationAction(
-        node({ type: 'create-task', title: '', kind: 'TASK', dueIn: 1, dueUnit: 'days' }),
+        node({
+          type: 'create-task',
+          title: '',
+          kind: 'TASK',
+          dueIn: 1,
+          dueUnit: 'days',
+        }),
         ctx(),
       )
       expect(result?.output).toMatchObject({ reason: 'no-title' })
@@ -541,7 +580,12 @@ describe('executeAutomationAction()', () => {
     it('notifies the lead owner with an idempotency key', async () => {
       vi.mocked(emitNotification).mockResolvedValue(1)
       const result = await executeAutomationAction(
-        node({ type: 'notify', audience: 'OWNER', title: 'Olhe', body: 'Lead quente' }),
+        node({
+          type: 'notify',
+          audience: 'OWNER',
+          title: 'Olhe',
+          body: 'Lead quente',
+        }),
         ctx(),
       )
       expect(emitNotification).toHaveBeenCalledWith(
@@ -560,7 +604,15 @@ describe('executeAutomationAction()', () => {
       )
       const result = await executeAutomationAction(
         node({ type: 'notify', audience: 'OWNER', title: 'a', body: 'b' }),
-        ctx({ scope: { trigger: { payload: { entityType: 'lead' }, record: { id: 'lead-1' } }, steps: {} } }),
+        ctx({
+          scope: {
+            trigger: {
+              payload: { entityType: 'lead' },
+              record: { id: 'lead-1' },
+            },
+            steps: {},
+          },
+        }),
       )
       expect(result?.output).toMatchObject({ reason: 'no-recipient' })
       expect(emitNotification).not.toHaveBeenCalled()
@@ -569,7 +621,13 @@ describe('executeAutomationAction()', () => {
     it('notifies a team through its members', async () => {
       db.whatsAppTeamMember.findMany.mockResolvedValue([{ userId: 'u1' }])
       await executeAutomationAction(
-        node({ type: 'notify', audience: 'TEAM', teamId: 't', title: 'a', body: 'b' }),
+        node({
+          type: 'notify',
+          audience: 'TEAM',
+          teamId: 't',
+          title: 'a',
+          body: 'b',
+        }),
         ctx(),
       )
       expect(emitNotification).toHaveBeenCalledWith(

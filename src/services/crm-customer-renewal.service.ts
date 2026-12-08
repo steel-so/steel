@@ -24,8 +24,8 @@ import {
 } from '@/src/mappers/crm-customer-growth.mapper'
 import { toCrmCustomerContractDTO } from '@/src/mappers/crm-customer-record.mapper'
 import {
-  CrmCustomerGrowthRepository as Growth,
   type CrmRenewalContractRow,
+  CrmCustomerGrowthRepository as Growth,
 } from '@/src/repositories/crm-customer-growth.repository'
 import { CrmCustomerRecordRepository as Records } from '@/src/repositories/crm-customer-record.repository'
 import { CrmHealthRepository } from '@/src/repositories/crm-health.repository'
@@ -50,7 +50,11 @@ import { CrmSettingsService } from './crm-settings.service'
 
 const DAY_MS = 86_400_000
 
-const access = (actorId: string, workspaceId: string, action: 'VIEW' | 'EDIT') =>
+const access = (
+  actorId: string,
+  workspaceId: string,
+  action: 'VIEW' | 'EDIT',
+) =>
   assertModuleMember(actorId, workspaceId, 'CRM', {
     resource: 'companies',
     action,
@@ -64,7 +68,9 @@ function matches(row: CrmRenewalRowDTO, query: ListCrmRenewalsQuery): boolean {
   }
   const term = query.q?.toLowerCase()
   if (term) {
-    return `${row.customerName} ${row.contractName}`.toLowerCase().includes(term)
+    return `${row.customerName} ${row.contractName}`
+      .toLowerCase()
+      .includes(term)
   }
   return true
 }
@@ -135,7 +141,10 @@ async function openRenewalDeal(
     createdById: creatorId,
     title: `Renovar ${row.name} · ${customerName}`,
     body: `O contrato vence em ${due.toISOString().slice(0, 10)}. Fale com o cliente e feche a renovação.`,
-    dueDate: due.getTime() < now.getTime() ? now : new Date(due.getTime() - 7 * DAY_MS),
+    dueDate:
+      due.getTime() < now.getTime()
+        ? now
+        : new Date(due.getTime() - 7 * DAY_MS),
     assigneeId: owner.id ?? creatorId,
     companyId: row.customer.companyId ?? undefined,
     personId: row.customer.personId ?? undefined,
@@ -303,13 +312,18 @@ export const CrmCustomerRenewalService = {
     )
     if (!contract.ok) return contract
 
-    const resolvedNow = dto.renewalStatus !== 'PENDING' &&
-      dto.renewalStatus !== 'IN_NEGOTIATION'
+    const resolvedNow =
+      dto.renewalStatus !== 'PENDING' && dto.renewalStatus !== 'IN_NEGOTIATION'
     const extension =
-      dto.renewalStatus === 'RENEWED' && contract.value.renewalStatus !== 'RENEWED'
+      dto.renewalStatus === 'RENEWED' &&
+      contract.value.renewalStatus !== 'RENEWED'
         ? extendContractTerm(contract.value, now)
         : null
-    if (dto.renewalStatus === 'RENEWED' && !extension && !renewalDueAt(contract.value)) {
+    if (
+      dto.renewalStatus === 'RENEWED' &&
+      !extension &&
+      !renewalDueAt(contract.value)
+    ) {
       return err(validationError('O contrato não tem data de vencimento'))
     }
 

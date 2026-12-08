@@ -127,7 +127,10 @@ export function CampaignCustomersAudience({
             <legend className='mb-1 text-sm'>Situação</legend>
             <div className='flex flex-wrap gap-4'>
               {STATUS_ITEMS.map((item) => (
-                <Label key={item.value} className='flex items-center gap-2 font-normal'>
+                <Label
+                  key={item.value}
+                  className='flex items-center gap-2 font-normal'
+                >
                   <Checkbox
                     checked={filters.statuses.includes(item.value)}
                     onCheckedChange={(checked) =>

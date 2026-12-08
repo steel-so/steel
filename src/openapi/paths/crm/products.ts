@@ -9,7 +9,10 @@ import {
   UpdateCrmProductRelationSchema,
 } from '@/src/schemas/crm-product-relation.schema'
 import type { RouteConfig } from '../../registry'
-import { CrmProductDTO, CrmProductRelationDTO } from '../../schemas/crm/products'
+import {
+  CrmProductDTO,
+  CrmProductRelationDTO,
+} from '../../schemas/crm/products'
 import { CRM_ERRORS, crmAccess, describe, notFoundError } from './shared'
 
 const TAG = ['CRM · Produtos'] as const
@@ -193,7 +196,10 @@ export const crmProductsRoutes: RouteConfig[] = [
     params: RELATION_PARAMS,
     body: UpdateCrmProductRelationSchema,
     responses: {
-      200: { description: 'Relação atualizada.', schema: CrmProductRelationDTO },
+      200: {
+        description: 'Relação atualizada.',
+        schema: CrmProductRelationDTO,
+      },
     },
     errors: [
       ...CRM_ERRORS,

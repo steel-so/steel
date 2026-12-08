@@ -51,7 +51,11 @@ export function SalesKpiCards({ kpis }: { kpis: ReportKpi[] }) {
   return (
     <div className='space-y-5'>
       {SECTIONS.map((section) => (
-        <section key={section.title} aria-label={section.title} className='space-y-2'>
+        <section
+          key={section.title}
+          aria-label={section.title}
+          className='space-y-2'
+        >
           <h2 className='font-semibold text-muted-foreground text-xs uppercase tracking-wide'>
             {section.title}
           </h2>

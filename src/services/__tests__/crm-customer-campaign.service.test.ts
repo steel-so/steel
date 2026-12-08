@@ -250,7 +250,9 @@ describe('createFromPreset', () => {
 
   it('should create a DRAFT with the audience, send rules and texts of the preset', async () => {
     const created = expectOk(
-      await Service.createFromPreset(ACTOR, WS, { presetId: 'winback-inactive' }),
+      await Service.createFromPreset(ACTOR, WS, {
+        presetId: 'winback-inactive',
+      }),
     )
 
     expect(created).toMatchObject({ id: 'cmp1', whatsappEnabled: true })
@@ -310,7 +312,9 @@ describe('createFromPreset', () => {
   it('should keep only the e-mail when the workspace has no Z-API connection', async () => {
     customers.findZapiConnectionId.mockResolvedValue(ok(null))
     expectOk(
-      await Service.createFromPreset(ACTOR, WS, { presetId: 'winback-inactive' }),
+      await Service.createFromPreset(ACTOR, WS, {
+        presetId: 'winback-inactive',
+      }),
     )
     expect(campaigns.update).toHaveBeenCalledWith(
       'cmp1',
@@ -327,7 +331,9 @@ describe('createFromPreset', () => {
       ok(module !== 'COMMUNICATION'),
     )
     expectOk(
-      await Service.createFromPreset(ACTOR, WS, { presetId: 'winback-inactive' }),
+      await Service.createFromPreset(ACTOR, WS, {
+        presetId: 'winback-inactive',
+      }),
     )
     expect(campaigns.update).toHaveBeenCalledWith(
       'cmp1',
@@ -336,9 +342,7 @@ describe('createFromPreset', () => {
   })
 
   it('should not send anything: the campaign stays a draft', async () => {
-    expectOk(
-      await Service.createFromPreset(ACTOR, WS, { presetId: 'at-risk' }),
-    )
+    expectOk(await Service.createFromPreset(ACTOR, WS, { presetId: 'at-risk' }))
     const data = campaigns.update.mock.calls[0][1]
     expect(data).not.toHaveProperty('status')
     expect(data).not.toHaveProperty('launchedAt')

@@ -10,7 +10,14 @@ import type { CrmWorkflowNodeType } from '@/src/schemas/crm-workflow.schema'
 export interface WorkflowActionMeta {
   label: string
   description: string
-  group: 'Registros' | 'Controle' | 'Comunicação' | 'Lead' | 'Comercial' | 'Humano' | 'ServiceDesk'
+  group:
+    | 'Registros'
+    | 'Controle'
+    | 'Comunicação'
+    | 'Lead'
+    | 'Comercial'
+    | 'Humano'
+    | 'ServiceDesk'
 }
 
 export const WORKFLOW_ACTION_CATALOG: Record<

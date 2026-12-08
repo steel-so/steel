@@ -54,7 +54,9 @@ export function CampaignRecoveryCard({
         <Figure label='Recuperados' value={String(data.recovered)} />
         <Figure
           label='Taxa de recuperação'
-          value={data.rate === null ? '—' : percent(data.recovered, data.enrolled)}
+          value={
+            data.rate === null ? '—' : percent(data.recovered, data.enrolled)
+          }
         />
       </div>
       <p className='text-muted-foreground text-xs'>

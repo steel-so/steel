@@ -31,7 +31,9 @@ function Panel({
     <section aria-label={title} className='space-y-2'>
       <h3 className='font-medium text-sm'>{title}</h3>
       {bars.length === 0 ? (
-        <p className='py-8 text-center text-muted-foreground text-sm'>{empty}</p>
+        <p className='py-8 text-center text-muted-foreground text-sm'>
+          {empty}
+        </p>
       ) : (
         <CrmBarChart data={bars} valueLabel={valueLabel} />
       )}

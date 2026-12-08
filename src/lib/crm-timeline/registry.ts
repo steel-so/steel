@@ -1,9 +1,4 @@
 import {
-  emailOptOutSource,
-  mergeUndoSource,
-  whatsappBlockSource,
-} from './sources/comms'
-import {
   contractSource,
   documentEventSource,
   opportunitySource,
@@ -12,11 +7,15 @@ import {
   proposalViewSource,
 } from './sources/commercial'
 import {
+  emailOptOutSource,
+  mergeUndoSource,
+  whatsappBlockSource,
+} from './sources/comms'
+import {
   emailMessageSource,
   whatsappConversationSource,
 } from './sources/conversation'
 import { eventTableSource } from './sources/event-table'
-import { leadStageEventSource } from './sources/lead-stage'
 import {
   cadenceSource,
   formSubmissionSource,
@@ -25,6 +24,7 @@ import {
   leadContactSource,
   leadScoreSource,
 } from './sources/lead'
+import { leadStageEventSource } from './sources/lead-stage'
 import {
   broadcastSource,
   campaignConversionSource,

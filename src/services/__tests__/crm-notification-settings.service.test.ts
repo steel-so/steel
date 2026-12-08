@@ -59,7 +59,9 @@ describe('CrmNotificationPreferenceService.list', () => {
       await CrmNotificationPreferenceService.list('u1', 'ws1'),
     )
 
-    expect(items.map((item) => item.kind)).toEqual([...CRM_NOTIFICATION_KIND_IDS])
+    expect(items.map((item) => item.kind)).toEqual([
+      ...CRM_NOTIFICATION_KIND_IDS,
+    ])
     expect(items.every((item) => item.inApp)).toBe(true)
     expect(items.some((item) => item.mandatory)).toBe(false)
     expect(items.find((item) => item.kind === 'SALE_WON')?.email).toBe(true)

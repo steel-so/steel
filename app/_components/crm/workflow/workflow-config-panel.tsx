@@ -30,6 +30,10 @@ import {
 } from '@/src/schemas/crm-workflow.schema'
 import { SD_TICKET_TYPES } from '@/src/schemas/sd-rule.schema'
 import {
+  isActionFieldNode,
+  WorkflowActionFields,
+} from './workflow-action-fields'
+import {
   TICKET_TYPE_LABELS,
   WORKFLOW_DELAY_UNIT_LABELS,
   WORKFLOW_ENTITY_LABELS,
@@ -39,10 +43,6 @@ import {
   webhookTriggerPath,
   workflowNodeLabel,
 } from './workflow-labels'
-import {
-  isActionFieldNode,
-  WorkflowActionFields,
-} from './workflow-action-fields'
 import {
   isNewsletterTriggerData,
   WorkflowNewsletterTriggerFields,

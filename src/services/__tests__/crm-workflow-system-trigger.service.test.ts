@@ -6,12 +6,12 @@ vi.mock('@/src/repositories/crm-workflow.repository')
 vi.mock('@/src/repositories/crm-workflow-trigger.repository')
 vi.mock('@/src/services/crm-workflow-runner')
 
-import { dbError } from '@/src/repositories/db-error'
-import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import {
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
 } from '@/src/repositories/crm-workflow.repository'
+import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
+import { dbError } from '@/src/repositories/db-error'
 import { runCrmWorkflow } from '../crm-workflow-runner'
 import {
   CrmWorkflowSystemTriggerService,
@@ -43,8 +43,7 @@ function workflowWith(id: string, data: Record<string, unknown> | null) {
 const payloadOf = (
   kind: Parameters<typeof buildTriggerPayload>[0],
   extra: Partial<Parameters<typeof buildTriggerPayload>[1]> = {},
-) =>
-  buildTriggerPayload(kind, { workspaceId: 'ws1', refId: 'ref1', ...extra })
+) => buildTriggerPayload(kind, { workspaceId: 'ws1', refId: 'ref1', ...extra })
 
 beforeEach(() => {
   triggers.claim.mockResolvedValue(ok(true))
@@ -59,10 +58,14 @@ describe('systemTriggerOf()', () => {
       systemTriggerOf(workflowWith('a', { type: 'link-clicked' }))?.trigger,
     ).toMatchObject({ type: 'link-clicked' })
     expect(
-      systemTriggerOf(workflowWith('b', { type: 'launch-manually', inputs: [] })),
+      systemTriggerOf(
+        workflowWith('b', { type: 'launch-manually', inputs: [] }),
+      ),
     ).toBeNull()
     expect(systemTriggerOf(workflowWith('c', null))).toBeNull()
-    expect(systemTriggerOf({ id: 'd', activeVersion: null } as never)).toBeNull()
+    expect(
+      systemTriggerOf({ id: 'd', activeVersion: null } as never),
+    ).toBeNull()
   })
 })
 
@@ -89,7 +92,10 @@ describe('CrmWorkflowSystemTriggerService.findCandidates()', () => {
       err(dbError('boom', new Error('x'))),
     )
     expect(
-      await CrmWorkflowSystemTriggerService.findCandidates('ws1', 'message-read'),
+      await CrmWorkflowSystemTriggerService.findCandidates(
+        'ws1',
+        'message-read',
+      ),
     ).toEqual([])
   })
 })
@@ -141,12 +147,18 @@ describe('CrmWorkflowSystemTriggerService.dispatch()', () => {
   })
 
   it('is idempotent: an event a workflow already started from is skipped', async () => {
-    triggers.claim.mockResolvedValueOnce(ok(true)).mockResolvedValueOnce(ok(false))
+    triggers.claim
+      .mockResolvedValueOnce(ok(true))
+      .mockResolvedValueOnce(ok(false))
     const target = candidate('w1', { type: 'proposal-sent' })
     const payload = payloadOf('proposal-sent', { refId: 'doc1:v1' })
 
-    expect(await CrmWorkflowSystemTriggerService.dispatch([target], payload)).toBe(1)
-    expect(await CrmWorkflowSystemTriggerService.dispatch([target], payload)).toBe(0)
+    expect(
+      await CrmWorkflowSystemTriggerService.dispatch([target], payload),
+    ).toBe(1)
+    expect(
+      await CrmWorkflowSystemTriggerService.dispatch([target], payload),
+    ).toBe(0)
 
     expect(triggers.claim).toHaveBeenCalledWith({
       workflowId: 'w1',
@@ -183,7 +195,9 @@ describe('CrmWorkflowSystemTriggerService.dispatch()', () => {
   })
 
   it('keeps going when one workflow throws', async () => {
-    triggers.claim.mockRejectedValueOnce(new Error('db')).mockResolvedValue(ok(true))
+    triggers.claim
+      .mockRejectedValueOnce(new Error('db'))
+      .mockResolvedValue(ok(true))
 
     const started = await CrmWorkflowSystemTriggerService.dispatch(
       [

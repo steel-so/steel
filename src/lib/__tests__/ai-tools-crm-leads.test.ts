@@ -362,7 +362,11 @@ describe('crm_close_lead_won', () => {
     const preview = expectOk(await previewOf(crmCloseLeadWonTool, args))
     expect(preview.fields).toEqual(
       expect.arrayContaining([
-        { label: 'Etapa', before: 'Proposta enviada', after: 'Venda realizada' },
+        {
+          label: 'Etapa',
+          before: 'Proposta enviada',
+          after: 'Venda realizada',
+        },
         { label: 'Resultado', before: null, after: 'Ganho' },
         { label: 'Cobrança', after: 'Mensal' },
         { label: 'Contrato assinado em', after: '05/10/2026' },

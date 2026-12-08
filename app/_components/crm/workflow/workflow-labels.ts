@@ -1,21 +1,21 @@
+import { SYSTEM_TRIGGER_LABELS } from '@/src/lib/crm-workflow/triggers'
 import type {
   CrmWorkflowDelayUnit,
   CrmWorkflowDueUnit,
+  CrmWorkflowEntity,
+  CrmWorkflowFilterOperator,
+  CrmWorkflowFormFieldType,
+  CrmWorkflowNodeType,
   CrmWorkflowNotifyAudience,
+  CrmWorkflowRunStatus,
+  CrmWorkflowRunStepStatus,
   CrmWorkflowScoreMode,
   CrmWorkflowStage,
   CrmWorkflowStatus,
   CrmWorkflowTaskKind,
   CrmWorkflowTemperature,
-  CrmWorkflowEntity,
-  CrmWorkflowFilterOperator,
-  CrmWorkflowFormFieldType,
-  CrmWorkflowNodeType,
-  CrmWorkflowRunStatus,
-  CrmWorkflowRunStepStatus,
   CrmWorkflowTriggerType,
 } from '@/src/schemas/crm-workflow.schema'
-import { SYSTEM_TRIGGER_LABELS } from '@/src/lib/crm-workflow/triggers'
 
 /**
  * pt-BR labels for every enum the workflow editor and the runs drawer show.

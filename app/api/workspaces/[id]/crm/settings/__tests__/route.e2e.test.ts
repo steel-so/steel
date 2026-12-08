@@ -109,6 +109,8 @@ describe('GET & PATCH /api/workspaces/[id]/crm/settings', () => {
       user.cookie,
     )
     expect(invalid.status).toBe(422)
+  })
+
   it('should round-trip the customer win-back settings', async () => {
     const { user, workspace } = await authenticatedOwner()
     const url = `/api/workspaces/${workspace.id}/crm/settings`

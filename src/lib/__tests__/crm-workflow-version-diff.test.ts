@@ -51,9 +51,7 @@ describe('diffDefinitions()', () => {
     expect(diff.identical).toBe(false)
 
     const reverse = diffDefinitions(next, base())
-    expect(reverse.nodesRemoved).toEqual([
-      { id: 'n2', type: 'end-automation' },
-    ])
+    expect(reverse.nodesRemoved).toEqual([{ id: 'n2', type: 'end-automation' }])
     expect(reverse.edgesRemoved).toBe(1)
   })
 

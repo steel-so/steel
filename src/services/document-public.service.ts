@@ -18,11 +18,11 @@ import {
   documentPricingTotals,
 } from '@/src/lib/canvas-document/pricing'
 import { isProposalValidityPast } from '@/src/lib/crm-proposal-validity'
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import {
   sanitizePricingSelection,
   validateDocumentAnswers,
 } from '@/src/lib/documents/answers'
-import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { formatDocumentMoney } from '@/src/lib/documents/format'
 import { hashDocumentIp, newDocumentToken } from '@/src/lib/documents/hash'
 import { isLinkPreviewBot } from '@/src/lib/documents/user-agent'

@@ -1,7 +1,5 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
-import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
-import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   whatsappBroadcastLocked,
   whatsappBroadcastMediaInvalid,
@@ -9,6 +7,7 @@ import {
   whatsappBroadcastNotFound,
   whatsappConnectionNotFound,
 } from '@/src/errors'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { WhatsappBroadcastJob } from '@/src/lib/queue/jobs'
 import { getWhatsappBroadcastQueue } from '@/src/lib/queue/queues'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -44,6 +43,7 @@ import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connec
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import type { CreateWhatsAppBroadcastDTO } from '@/src/schemas/whatsapp-broadcast.schema'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import type {
   WhatsAppBroadcastListDetailDTO,
   WhatsAppBroadcastListDTO,

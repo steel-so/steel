@@ -1,5 +1,9 @@
 import { logger } from '@/lib/axiom/logger'
 import { databaseError, validationError } from '@/src/errors'
+import { measureGoals } from '@/src/lib/crm-goals/evaluate'
+import type { GoalDb } from '@/src/lib/crm-goals/metrics'
+import { GOAL_TIME_ZONE, goalPeriodAt } from '@/src/lib/crm-goals/period'
+import { percentOf } from '@/src/lib/crm-goals/progress'
 import { buildSalesPerformance } from '@/src/lib/crm-reports/sales-performance/build'
 import {
   FUNNEL_COLUMNS,
@@ -25,10 +29,6 @@ import type {
   ReportFilters,
   ReportResult,
 } from '@/src/lib/crm-reports/types'
-import { measureGoals } from '@/src/lib/crm-goals/evaluate'
-import type { GoalDb } from '@/src/lib/crm-goals/metrics'
-import { GOAL_TIME_ZONE, goalPeriodAt } from '@/src/lib/crm-goals/period'
-import { percentOf } from '@/src/lib/crm-goals/progress'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { goalUserIds, toGoalSubject } from '@/src/mappers/crm-goal.mapper'
@@ -165,7 +165,9 @@ export const CrmReportSalesService = {
     const showTeams = canSeeTeamTable({ isPrivileged: isManager, visibility })
 
     const users = members.value
-      .filter((member) => !visibleUserIds || visibleUserIds.includes(member.userId))
+      .filter(
+        (member) => !visibleUserIds || visibleUserIds.includes(member.userId),
+      )
       .slice(0, SALES_REPORT_MAX_USER_ROWS)
       .map((member) => ({
         id: member.userId,

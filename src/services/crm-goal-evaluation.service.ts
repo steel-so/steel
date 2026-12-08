@@ -1,22 +1,19 @@
 import { logger } from '@/lib/axiom/logger'
 import {
-  atRiskAlertText,
   AT_RISK_THRESHOLD,
+  atRiskAlertText,
   decideThreshold,
+  type GoalAlertSubject,
+  type GoalAlertText,
   isAtRisk,
   progressAlertText,
   reachedAlertText,
-  type GoalAlertSubject,
-  type GoalAlertText,
   type UnmetGoal,
 } from '@/src/lib/crm-goals/alerts'
 import { type GoalSubject, measureGoals } from '@/src/lib/crm-goals/evaluate'
-import { closedPeriods, type GoalPeriod } from '@/src/lib/crm-goals/period'
-import {
-  computeProgress,
-  percentOf,
-} from '@/src/lib/crm-goals/progress'
 import type { GoalDb } from '@/src/lib/crm-goals/metrics'
+import { closedPeriods, type GoalPeriod } from '@/src/lib/crm-goals/period'
+import { computeProgress, percentOf } from '@/src/lib/crm-goals/progress'
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { prisma } from '@/src/lib/prisma'
 import { ok, type Result } from '@/src/lib/result'
@@ -26,8 +23,8 @@ import {
   CrmGoalRepository,
   type CrmGoalWithRelations,
 } from '@/src/repositories/crm-goal.repository'
-import { CrmSettingsService } from './crm-settings.service'
 import { notifyCrmGoalAlert } from './crm-notifications'
+import { CrmSettingsService } from './crm-settings.service'
 import { workspaceAdminIds } from './notification-emitter'
 
 /** How far back the close job looks for periods that were never snapshotted. */
@@ -186,11 +183,7 @@ async function evaluateWorkspace(input: {
   now: Date
 }): Promise<Result<{ alerts: number; notified: number }>> {
   const { workspaceId, now } = input
-  const measures = await measureGoals(
-    db(),
-    input.goals.map(toGoalSubject),
-    now,
-  )
+  const measures = await measureGoals(db(), input.goals.map(toGoalSubject), now)
 
   const live: Evaluated[] = []
   for (const goal of input.goals) {

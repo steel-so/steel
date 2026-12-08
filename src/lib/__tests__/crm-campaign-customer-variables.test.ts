@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyVariables,
-  contactToVariables,
-  EMAIL_VARIABLES,
-} from '@/src/lib/crm-email-builder/variables'
-import {
   renderZapiText,
   resolveTemplateValues,
   ZAPI_TEXT_TOKENS,
 } from '@/src/lib/crm-campaign/whatsapp-rules'
+import {
+  applyVariables,
+  contactToVariables,
+  EMAIL_VARIABLES,
+} from '@/src/lib/crm-email-builder/variables'
 import { CrmCampaignWhatsAppVariablesSchema } from '@/src/schemas/crm-campaign.schema'
 
 const CTX = {
@@ -53,7 +53,11 @@ describe('customer variables of the Z-API text', () => {
     expect(
       renderZapiText(
         `Olá ${ZAPI_TEXT_TOKENS.firstName}, ${ZAPI_TEXT_TOKENS.contractedProduct} vence em ${ZAPI_TEXT_TOKENS.contractDueDate}`,
-        { ...CTX, contractedProduct: 'Plano Pro', contractDueDate: '05/01/2027' },
+        {
+          ...CTX,
+          contractedProduct: 'Plano Pro',
+          contractDueDate: '05/01/2027',
+        },
       ),
     ).toBe('Olá Maria, Plano Pro vence em 05/01/2027')
   })

@@ -18,19 +18,35 @@ export const SalesReportQuery = z.object({
     example: '2026-12-31',
   }),
   campaignIds: csv('IDs de campanha, separados por vírgula.', 'c1,c2'),
-  origins: csv('Origens do lead (`source`), separadas por vírgula.', 'WhatsApp,Indicação'),
+  origins: csv(
+    'Origens do lead (`source`), separadas por vírgula.',
+    'WhatsApp,Indicação',
+  ),
   productIds: csv('IDs de produto, separados por vírgula.', 'p1'),
   segments: csv('Segmentos do lead, separados por vírgula.', 'Saúde'),
   channels: csv('Canais de contato: `EMAIL`, `WHATSAPP`.', 'WHATSAPP'),
   userIds: csv('IDs de usuário (responsável), separados por vírgula.', 'u1,u2'),
-  teamIds: csv('IDs de equipe; restringe aos membros. Com `userIds`, vale a interseção.', 't1'),
+  teamIds: csv(
+    'IDs de equipe; restringe aos membros. Com `userIds`, vale a interseção.',
+    't1',
+  ),
   stages: csv('Etapas atuais do lead, separadas por vírgula.', 'PROPOSAL_SENT'),
   temperatures: csv('Temperaturas: `COLD`, `WARM`, `HOT`.', 'HOT'),
   states: csv('UFs do lead, separadas por vírgula.', 'SP,RJ'),
-  customerStatus: csv('Status do cliente para o MRR/ARR: `ACTIVE`, `INACTIVE`.', 'ACTIVE'),
+  customerStatus: csv(
+    'Status do cliente para o MRR/ARR: `ACTIVE`, `INACTIVE`.',
+    'ACTIVE',
+  ),
 })
 
-const Format = z.enum(['text', 'int', 'percent', 'currency', 'duration', 'date'])
+const Format = z.enum([
+  'text',
+  'int',
+  'percent',
+  'currency',
+  'duration',
+  'date',
+])
 
 const Column = z.object({ key: z.string(), label: z.string(), format: Format })
 
@@ -59,7 +75,8 @@ export const SalesPerformanceDTO = dto(
           }),
           format: Format,
           hint: z.string().optional().meta({
-            description: 'Definição da métrica: numerador, denominador e datas usadas.',
+            description:
+              'Definição da métrica: numerador, denominador e datas usadas.',
           }),
         }),
       )
@@ -67,9 +84,12 @@ export const SalesPerformanceDTO = dto(
         description:
           'Cada duração vem com o par `<chave>` (média) e `<chave>Median` (mediana).',
       }),
-    columns: z.array(Column).meta({ description: 'Colunas da tabela individual.' }),
+    columns: z
+      .array(Column)
+      .meta({ description: 'Colunas da tabela individual.' }),
     rows: z.array(z.record(z.string(), z.unknown())).meta({
-      description: 'Linhas da tabela individual (uma por vendedor visível), já ranqueadas.',
+      description:
+        'Linhas da tabela individual (uma por vendedor visível), já ranqueadas.',
     }),
     series: z
       .array(

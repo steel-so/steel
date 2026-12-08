@@ -66,14 +66,20 @@ describe('leadMatches', () => {
   it('filters by origin, normalizing legacy source text', () => {
     expect(matches({ origins: ['WhatsApp'] })).toBe(true)
     expect(matches({ origins: ['Instagram'] })).toBe(false)
-    expect(matches({ origins: ['Formulário do site'] }, { ...lead, source: 'site' })).toBe(true)
-    expect(matches({ origins: ['WhatsApp'] }, { ...lead, source: null })).toBe(false)
+    expect(
+      matches({ origins: ['Formulário do site'] }, { ...lead, source: 'site' }),
+    ).toBe(true)
+    expect(matches({ origins: ['WhatsApp'] }, { ...lead, source: null })).toBe(
+      false,
+    )
   })
 
   it('filters by segment ignoring case and accents', () => {
     expect(matches({ segments: ['varejo'] })).toBe(true)
     expect(matches({ segments: ['Indústria'] })).toBe(false)
-    expect(matches({ segments: ['Varejo'] }, { ...lead, segment: null })).toBe(false)
+    expect(matches({ segments: ['Varejo'] }, { ...lead, segment: null })).toBe(
+      false,
+    )
   })
 
   it('filters by stage and temperature', () => {
@@ -106,13 +112,17 @@ describe('leadMatches', () => {
   it('filters by the status of the customers the lead became', () => {
     expect(matches({ customerStatus: ['ACTIVE'] })).toBe(true)
     expect(matches({ customerStatus: ['INACTIVE'] })).toBe(false)
-    expect(
-      matches({ customerStatus: ['ACTIVE'] }, { ...lead, id: 'l2' }),
-    ).toBe(false)
+    expect(matches({ customerStatus: ['ACTIVE'] }, { ...lead, id: 'l2' })).toBe(
+      false,
+    )
   })
 
   it('requires every filter to hold', () => {
-    expect(matches({ temperatures: ['HOT'], states: ['SP'], userIds: ['u1'] })).toBe(true)
-    expect(matches({ temperatures: ['HOT'], states: ['RJ'], userIds: ['u1'] })).toBe(false)
+    expect(
+      matches({ temperatures: ['HOT'], states: ['SP'], userIds: ['u1'] }),
+    ).toBe(true)
+    expect(
+      matches({ temperatures: ['HOT'], states: ['RJ'], userIds: ['u1'] }),
+    ).toBe(false)
   })
 })

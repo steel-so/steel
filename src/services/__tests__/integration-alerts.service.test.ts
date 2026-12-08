@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { err, ok } from '@/src/lib/result'
 import type { IntegrationSnapshot } from '@/src/lib/integrations/registry'
+import { err, ok } from '@/src/lib/result'
 
 const mocks = vi.hoisted(() => ({
   workspaceIds: vi.fn(),

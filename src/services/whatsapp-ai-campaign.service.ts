@@ -6,8 +6,6 @@ import type {
 } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
-import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
-import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   validationError,
   whatsappAiCampaignNotFound,
@@ -16,6 +14,7 @@ import {
   whatsappConnectionNotFound,
   whatsappTemplateNotFound,
 } from '@/src/errors'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import type { PermissionAction } from '@/src/lib/permissions'
 import { WhatsappBroadcastJob } from '@/src/lib/queue/jobs'
 import { getWhatsappBroadcastQueue } from '@/src/lib/queue/queues'
@@ -63,6 +62,7 @@ import {
   type QueueWhatsAppAiCampaignDTO,
   type UpdateWhatsAppAiCampaignDTO,
 } from '@/src/schemas/whatsapp-ai-campaign.schema'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import type {
   WhatsAppAiCampaignActionRunDTO,
   WhatsAppAiCampaignDTO,

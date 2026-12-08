@@ -20,7 +20,8 @@ import { IntegrationsManager } from './integrations-manager'
 
 export const metadata: Metadata = {
   title: 'Integrações | Steel',
-  description: 'Status, última sincronização e reconexão de todas as integrações',
+  description:
+    'Status, última sincronização e reconexão de todas as integrações',
 }
 
 const PRIVILEGED_ROLES = ['OWNER', 'ADMIN']
@@ -111,9 +112,9 @@ export default async function SettingsIntegrationsPage({
           </>
         ) : (
           <Muted>
-            Você pode acompanhar o status. Apenas o dono e os administradores
-            do workspace gerenciam as integrações (quem conectou uma também
-            pode reconectá-la).
+            Você pode acompanhar o status. Apenas o dono e os administradores do
+            workspace gerenciam as integrações (quem conectou uma também pode
+            reconectá-la).
           </Muted>
         )}
       </div>

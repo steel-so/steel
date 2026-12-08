@@ -76,7 +76,9 @@ describe('processCrmWorkflowTriggers', () => {
     })
 
     await expect(
-      processCrmWorkflowTriggers(job(CrmWorkflowTriggersJob.ContractExpiryScan)),
+      processCrmWorkflowTriggers(
+        job(CrmWorkflowTriggersJob.ContractExpiryScan),
+      ),
     ).resolves.toEqual(tally)
     expect(mocks.loggerMock.info).toHaveBeenCalledWith(
       'queue.crm_workflow_triggers.contract_expiry_completed',
@@ -98,7 +100,9 @@ describe('processCrmWorkflowTriggers', () => {
       error: { code: 'DATABASE_ERROR', message: 'boom' },
     })
     await expect(
-      processCrmWorkflowTriggers(job(CrmWorkflowTriggersJob.ContractExpiryScan)),
+      processCrmWorkflowTriggers(
+        job(CrmWorkflowTriggersJob.ContractExpiryScan),
+      ),
     ).rejects.toThrow(/contract expiry failed/)
   })
 

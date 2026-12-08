@@ -18,7 +18,9 @@ export function encodeCursor(cursor: TimelineCursor): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url')
 }
 
-export function decodeCursor(raw: string | null | undefined): TimelineCursor | null {
+export function decodeCursor(
+  raw: string | null | undefined,
+): TimelineCursor | null {
   if (!raw) return null
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'))
@@ -114,8 +116,6 @@ export function mergeEntries(
   return {
     entries: page,
     nextCursor:
-      hasMore && last
-        ? { t: last.occurredAt.toISOString(), i: last.id }
-        : null,
+      hasMore && last ? { t: last.occurredAt.toISOString(), i: last.id } : null,
   }
 }

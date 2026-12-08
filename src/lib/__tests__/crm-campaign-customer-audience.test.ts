@@ -71,7 +71,11 @@ describe('customerMatchesFilters', () => {
       customerMatchesFilters(inactive, filters({ statuses: ['ACTIVE'] }), NOW),
     ).toBe(false)
     expect(
-      customerMatchesFilters(inactive, filters({ statuses: ['INACTIVE'] }), NOW),
+      customerMatchesFilters(
+        inactive,
+        filters({ statuses: ['INACTIVE'] }),
+        NOW,
+      ),
     ).toBe(true)
     expect(customerMatchesFilters(inactive, filters(), NOW)).toBe(true)
   })
@@ -187,15 +191,26 @@ describe('customerMatchesFilters', () => {
     const c = customer({ customerSince: new Date('2026-03-01T02:30:00.000Z') })
     // 2026-03-01T02:30Z is still Feb 28 in Sao Paulo (-03:00).
     expect(
-      customerMatchesFilters(c, filters({ customerSinceTo: '2026-02-28' }), NOW),
+      customerMatchesFilters(
+        c,
+        filters({ customerSinceTo: '2026-02-28' }),
+        NOW,
+      ),
     ).toBe(true)
     expect(
-      customerMatchesFilters(c, filters({ customerSinceFrom: '2026-03-01' }), NOW),
+      customerMatchesFilters(
+        c,
+        filters({ customerSinceFrom: '2026-03-01' }),
+        NOW,
+      ),
     ).toBe(false)
     expect(
       customerMatchesFilters(
         c,
-        filters({ customerSinceFrom: '2026-02-01', customerSinceTo: '2026-02-28' }),
+        filters({
+          customerSinceFrom: '2026-02-01',
+          customerSinceTo: '2026-02-28',
+        }),
         NOW,
       ),
     ).toBe(true)
@@ -322,7 +337,11 @@ describe('resolveCustomerCandidates', () => {
   })
 
   it('should feed the audience dedupe and keep the customer id', () => {
-    const fromCustomers = resolveCustomerCandidates([customer()], filters(), NOW)
+    const fromCustomers = resolveCustomerCandidates(
+      [customer()],
+      filters(),
+      NOW,
+    )
     const { rows, counts } = buildCampaignAudience(
       [
         ...fromCustomers,
@@ -362,8 +381,14 @@ describe('customerContractVariables', () => {
   it('should list the live products and the next due date', () => {
     const vars = customerContractVariables(
       [
-        contract({ name: 'Plano Pro', renewalDate: new Date('2027-02-10T15:00:00.000Z') }),
-        contract({ name: 'Suporte', renewalDate: new Date('2027-01-05T15:00:00.000Z') }),
+        contract({
+          name: 'Plano Pro',
+          renewalDate: new Date('2027-02-10T15:00:00.000Z'),
+        }),
+        contract({
+          name: 'Suporte',
+          renewalDate: new Date('2027-01-05T15:00:00.000Z'),
+        }),
         contract({ name: 'Antigo', status: 'EXPIRED' }),
       ],
       NOW,
@@ -407,7 +432,10 @@ describe('customerContractVariables', () => {
       contractDueDate: 'em breve',
     })
     expect(
-      withVariableFallbacks({ contractedProduct: 'Plano', contractDueDate: '01/01/2027' }),
+      withVariableFallbacks({
+        contractedProduct: 'Plano',
+        contractDueDate: '01/01/2027',
+      }),
     ).toEqual({ contractedProduct: 'Plano', contractDueDate: '01/01/2027' })
   })
 })

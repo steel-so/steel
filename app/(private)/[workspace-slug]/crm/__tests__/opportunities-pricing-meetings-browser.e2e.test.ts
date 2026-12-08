@@ -43,8 +43,11 @@ function inputValueInDays(days: number): string {
 async function workspaceWithOpportunity() {
   const { user, workspace } = await authenticatedOwner()
   const post = async (path: string, body: Record<string, unknown>) =>
-    (await (await postJson(`${crm(workspace.id)}${path}`, body, user.cookie)).json())
-      .data as { id: string }
+    (
+      await (
+        await postJson(`${crm(workspace.id)}${path}`, body, user.cookie)
+      ).json()
+    ).data as { id: string }
 
   await post('/products', {
     name: 'Plano Pro',
@@ -134,7 +137,9 @@ describe('Opportunity record: pricing, demos and follow-ups (browser)', () => {
         await page.getByRole('button', { name: 'Amanhã' }).click()
 
         const section = page.getByTestId('follow-ups-section')
-        await section.getByText('Retomar proposta').waitFor({ state: 'visible' })
+        await section
+          .getByText('Retomar proposta')
+          .waitFor({ state: 'visible' })
         expect(await section.innerText()).not.toContain('Nenhum follow-up')
       },
     )

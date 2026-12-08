@@ -152,7 +152,12 @@ describe('CrmCustomerWinbackService.onInactivated', () => {
 
   it('should skip a campaign of another workspace or a sales one', async () => {
     campaigns.findByIdUnscoped.mockResolvedValue(
-      ok(createFakeCrmCampaign({ workspaceId: 'other', purpose: 'RELATIONSHIP' })),
+      ok(
+        createFakeCrmCampaign({
+          workspaceId: 'other',
+          purpose: 'RELATIONSHIP',
+        }),
+      ),
     )
     expect(await Service.onInactivated(WS, 'cu1', NOW)).toMatchObject({
       reason: 'campaign_missing',
@@ -280,9 +285,7 @@ describe('CrmCustomerWinbackService.onInactivated', () => {
   })
 
   it('should never throw: a failure is logged and swallowed', async () => {
-    customers.enrollWithRecipient.mockResolvedValue(
-      err(databaseError('boom')),
-    )
+    customers.enrollWithRecipient.mockResolvedValue(err(databaseError('boom')))
     expect(await Service.onInactivated(WS, 'cu1', NOW)).toBeNull()
 
     settings.resolve.mockRejectedValue(new Error('crash'))

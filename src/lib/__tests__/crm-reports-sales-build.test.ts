@@ -99,9 +99,24 @@ function input(
       },
     ],
     sales: [
-      { ownerId: 'u1', amount: 1000, monthlyRecurring: 0, at: d('2026-12-12T10:00:00Z') },
-      { ownerId: 'u1', amount: 600, monthlyRecurring: 600, at: d('2026-12-20T10:00:00Z') },
-      { ownerId: 'u2', amount: 2400, monthlyRecurring: 200, at: d('2026-12-15T10:00:00Z') },
+      {
+        ownerId: 'u1',
+        amount: 1000,
+        monthlyRecurring: 0,
+        at: d('2026-12-12T10:00:00Z'),
+      },
+      {
+        ownerId: 'u1',
+        amount: 600,
+        monthlyRecurring: 600,
+        at: d('2026-12-20T10:00:00Z'),
+      },
+      {
+        ownerId: 'u2',
+        amount: 2400,
+        monthlyRecurring: 200,
+        at: d('2026-12-15T10:00:00Z'),
+      },
     ],
     replies: {
       leadReplies: [60, 120, 600],
@@ -181,9 +196,12 @@ describe('buildSalesPerformance KPIs', () => {
   })
 
   it('should carry the pt-BR definition of every KPI in its hint', () => {
-    for (const kpi of output.kpis.filter((item) => !item.key.endsWith('Median'))) {
+    for (const kpi of output.kpis.filter(
+      (item) => !item.key.endsWith('Median'),
+    )) {
       expect(kpi.hint, kpi.key).toBe(
-        SALES_KPI_DEFINITIONS[kpi.key as keyof typeof SALES_KPI_DEFINITIONS].hint,
+        SALES_KPI_DEFINITIONS[kpi.key as keyof typeof SALES_KPI_DEFINITIONS]
+          .hint,
       )
     }
   })
@@ -285,8 +303,20 @@ describe('buildSalesPerformance tables', () => {
     const shared = buildSalesPerformance(
       input({
         activity: [
-          { userId: 'u1', contacts: 1, meetings: 0, proposals: 0, workedLeadIds: ['l1'] },
-          { userId: 'u2', contacts: 1, meetings: 0, proposals: 0, workedLeadIds: ['l1'] },
+          {
+            userId: 'u1',
+            contacts: 1,
+            meetings: 0,
+            proposals: 0,
+            workedLeadIds: ['l1'],
+          },
+          {
+            userId: 'u2',
+            contacts: 1,
+            meetings: 0,
+            proposals: 0,
+            workedLeadIds: ['l1'],
+          },
         ],
       }),
     )
@@ -295,7 +325,9 @@ describe('buildSalesPerformance tables', () => {
   })
 
   it('should leave the team table empty when the viewer does not see teams', () => {
-    expect(buildSalesPerformance(input({ showTeams: false })).teamRows).toEqual([])
+    expect(buildSalesPerformance(input({ showTeams: false })).teamRows).toEqual(
+      [],
+    )
   })
 
   it('should only list the teams that have a member in view', () => {

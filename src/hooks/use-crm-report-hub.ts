@@ -7,7 +7,8 @@ import type {
 } from '@/types/crm-report-hub'
 import { apiFetch, apiFetchJson, apiSend } from './_fetch'
 
-const base = (workspaceId: string) => `/api/workspaces/${workspaceId}/crm/reports`
+const base = (workspaceId: string) =>
+  `/api/workspaces/${workspaceId}/crm/reports`
 
 export function reportDownloadUrl(
   workspaceId: string,
@@ -125,7 +126,10 @@ export function useSaveCrmReportView(workspaceId: string, reportKey: string) {
         'Erro ao salvar a visão',
       ),
     onSuccess: (view) =>
-      queryClient.setQueryData(['crm-report-view', workspaceId, reportKey], view),
+      queryClient.setQueryData(
+        ['crm-report-view', workspaceId, reportKey],
+        view,
+      ),
   })
 }
 
@@ -139,6 +143,9 @@ export function useClearCrmReportView(workspaceId: string, reportKey: string) {
         'Erro ao limpar a visão',
       ),
     onSuccess: () =>
-      queryClient.setQueryData(['crm-report-view', workspaceId, reportKey], null),
+      queryClient.setQueryData(
+        ['crm-report-view', workspaceId, reportKey],
+        null,
+      ),
   })
 }

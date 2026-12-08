@@ -450,11 +450,7 @@ describe('CrmWorkflowService — authorization and loading', () => {
       ok([createFakeCrmWorkflow({ id: WF, workspaceId: WS })]),
     )
     mockedWorkflowRepo.runStats.mockResolvedValue(
-      ok(
-        new Map([
-          [WF, { failedRuns7d: 2, runningRuns: 1, waitingRuns: 0 }],
-        ]),
-      ),
+      ok(new Map([[WF, { failedRuns7d: 2, runningRuns: 1, waitingRuns: 0 }]])),
     )
     const list = expectOk(await CrmWorkflowService.list('u1', WS))
     expect(list.map((w) => w.id)).toEqual([WF])

@@ -5,7 +5,10 @@ vi.mock('@/lib/axiom/logger', () => ({
 }))
 
 import { runWithRequestContext } from '@/src/lib/analytics/request-context'
-import { buildCaptureHooks, CAPTURE_MODELS } from '@/src/lib/crm-timeline/capture'
+import {
+  buildCaptureHooks,
+  CAPTURE_MODELS,
+} from '@/src/lib/crm-timeline/capture'
 import { runWithTimelineContext } from '@/src/lib/crm-timeline/context'
 
 type Row = Record<string, unknown>
@@ -39,15 +42,22 @@ function makeClient() {
     crmPipeline: { findMany: vi.fn(async () => []) },
     crmCompany: { findMany: vi.fn(async () => []) },
     crmMailingList: {
-      findUnique: vi.fn(async () => ({ id: 'list1', workspaceId: 'w1', name: 'Clientes' })),
+      findUnique: vi.fn(async () => ({
+        id: 'list1',
+        workspaceId: 'w1',
+        name: 'Clientes',
+      })),
     },
-    crmMailingListMember: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
+    crmMailingListMember: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(async () => []),
+    },
     crmCalendarEvent: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
   }
   return { client, created, createMany }
 }
 
-const asUser = <T,>(fn: () => Promise<T>) =>
+const asUser = <T>(fn: () => Promise<T>) =>
   runWithRequestContext({ userId: 'u1' }, () =>
     runWithTimelineContext(
       { origin: 'USER', source: 'ui', requestId: 'req-1' },
@@ -127,7 +137,10 @@ describe('capture extension — field changes', () => {
     const hooks = buildCaptureHooks(ctx.client as never)
     await asUser(() =>
       hooks.crmLead.update({
-        args: { where: { id: 'l1' }, data: { stage: 'IN_CONTACT', city: 'Rio' } },
+        args: {
+          where: { id: 'l1' },
+          data: { stage: 'IN_CONTACT', city: 'Rio' },
+        },
         query: vi.fn(async () => leadRow({ stage: 'IN_CONTACT', city: 'Rio' })),
       }),
     )
@@ -221,7 +234,11 @@ describe('capture extension — field changes', () => {
     ctx.client.crmLead.findUnique.mockResolvedValue(leadRow({ city: 'A' }))
     const hooks = buildCaptureHooks(ctx.client as never)
     await runWithTimelineContext(
-      { origin: 'AUTOMATION', actorLabel: 'Automação crm-cadences', source: 'worker:crm-cadences' },
+      {
+        origin: 'AUTOMATION',
+        actorLabel: 'Automação crm-cadences',
+        source: 'worker:crm-cadences',
+      },
       () =>
         hooks.crmLead.update({
           args: { where: { id: 'l1' }, data: { city: 'B' } },
@@ -252,7 +269,9 @@ describe('capture extension — field changes', () => {
       category: 'AUTOMATION_REVERTED',
       action: 'field.reverted',
     })
-    expect((ctx.created[0].after as Row).revertedEvent).toBe('FIELD_CHANGE:orig')
+    expect((ctx.created[0].after as Row).revertedEvent).toBe(
+      'FIELD_CHANGE:orig',
+    )
   })
 
   it('keeps a trace of hard deletes', async () => {
@@ -274,11 +293,13 @@ describe('capture extension — field changes', () => {
   it('records the reason sent with the request', async () => {
     ctx.client.crmLead.findUnique.mockResolvedValue(leadRow({ city: 'A' }))
     const hooks = buildCaptureHooks(ctx.client as never)
-    await runWithTimelineContext({ origin: 'USER', reason: 'cliente mudou' }, () =>
-      hooks.crmLead.update({
-        args: { where: { id: 'l1' }, data: { city: 'B' } },
-        query: vi.fn(async () => leadRow({ city: 'B' })),
-      }),
+    await runWithTimelineContext(
+      { origin: 'USER', reason: 'cliente mudou' },
+      () =>
+        hooks.crmLead.update({
+          args: { where: { id: 'l1' }, data: { city: 'B' } },
+          query: vi.fn(async () => leadRow({ city: 'B' })),
+        }),
     )
     expect(String(ctx.created[0].summary)).toContain('motivo: cliente mudou')
   })
@@ -289,7 +310,12 @@ describe('capture extension — lists', () => {
     const { client, created } = makeClient()
     client.crmLead.findMany.mockResolvedValue([{ id: 'l9' }] as never)
     const hooks = buildCaptureHooks(client as never)
-    const member = { id: 'm1', mailingListId: 'list1', personId: 'p1', email: 'a@x.com' }
+    const member = {
+      id: 'm1',
+      mailingListId: 'list1',
+      personId: 'p1',
+      email: 'a@x.com',
+    }
 
     await asUser(() =>
       hooks.crmMailingListMember.create({
@@ -378,7 +404,10 @@ describe('capture extension — opt-outs, blocks and meetings', () => {
       findUnique: vi.fn(async () => ({ id: 'wc1', crmPersonId: 'p1' })),
     }
     const hooks = buildCaptureHooks(client as never)
-    const noop = { args: { where: { id: 'x' } }, query: vi.fn(async () => ({})) }
+    const noop = {
+      args: { where: { id: 'x' } },
+      query: vi.fn(async () => ({})),
+    }
 
     await asUser(() => hooks.crmEmailOptOut.delete(noop))
     await asUser(() => hooks.crmCalendarEvent.delete(noop))

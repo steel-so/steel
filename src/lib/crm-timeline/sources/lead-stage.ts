@@ -1,7 +1,10 @@
-import { CRM_LEAD_STAGE_LABELS, type CrmLeadStageValue } from '@/src/lib/crm-funnel'
-import { entry, hasAny, inWindow, uniq, windowFilter } from './shared'
-import type { TimelineSource } from './shared'
+import {
+  CRM_LEAD_STAGE_LABELS,
+  type CrmLeadStageValue,
+} from '@/src/lib/crm-funnel'
 import type { TimelineEntry } from '../types'
+import type { TimelineSource } from './shared'
+import { entry, hasAny, inWindow, uniq, windowFilter } from './shared'
 
 const stageLabel = (stage: CrmLeadStageValue) => CRM_LEAD_STAGE_LABELS[stage]
 

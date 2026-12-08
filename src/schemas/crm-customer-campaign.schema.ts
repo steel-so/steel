@@ -26,7 +26,10 @@ export const CRM_AT_RISK_DEFAULT_DAYS = 60
 export const CrmCampaignCustomerFiltersSchema = z
   .object({
     /** Empty = both. */
-    statuses: z.array(z.enum(CRM_CUSTOMER_AUDIENCE_STATUSES)).max(2).default([]),
+    statuses: z
+      .array(z.enum(CRM_CUSTOMER_AUDIENCE_STATUSES))
+      .max(2)
+      .default([]),
     /** Customers that have (or had) a contract for any of these products. */
     productIds: z.array(z.string().min(1)).max(50).default([]),
     /** A live contract renews or ends within N days. */

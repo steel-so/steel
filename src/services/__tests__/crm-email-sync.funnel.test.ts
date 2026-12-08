@@ -15,6 +15,7 @@ vi.mock('@/src/services/crm-lead-funnel-trigger', () => ({
   CrmLeadFunnelTrigger: { fire: vi.fn().mockResolvedValue(undefined) },
 }))
 
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import {
   CrmCalendarEventRepository,
   CrmEmailMessageRepository,
@@ -25,7 +26,6 @@ import {
   CrmCalendarEventService,
   CrmEmailMessageService,
 } from '../crm-email-sync.service'
-import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 
 const fire = vi.mocked(CrmLeadFunnelTrigger.fire)

@@ -475,7 +475,8 @@ const SYSTEM_ENTRIES: Record<
   },
   'email-opened': {
     label: 'E-mail aberto',
-    description: 'O contato abriu um e-mail de campanha, newsletter ou cadência.',
+    description:
+      'O contato abriu um e-mail de campanha, newsletter ou cadência.',
     entityType: 'message',
     family: 'engagement',
     emission: 'event',
@@ -575,7 +576,10 @@ const SYSTEM_ENTRIES: Record<
     defaultData: { waitAmount: 24, waitUnit: 'hours' },
     payloadFields: payloadFields([
       { path: 'trigger.payload.data.sentAt', label: 'Enviada em' },
-      { path: 'trigger.payload.data.waitedMinutes', label: 'Minutos de espera' },
+      {
+        path: 'trigger.payload.data.waitedMinutes',
+        label: 'Minutos de espera',
+      },
       { path: 'trigger.payload.data.messageId', label: 'Id da mensagem' },
     ]),
   },
@@ -611,7 +615,10 @@ const SYSTEM_ENTRIES: Record<
     ],
     defaultData: { operator: 'changed', value: 0 },
     payloadFields: payloadFields([
-      { path: 'trigger.payload.data.previousScore', label: 'Pontuação anterior' },
+      {
+        path: 'trigger.payload.data.previousScore',
+        label: 'Pontuação anterior',
+      },
       { path: 'trigger.payload.data.newScore', label: 'Nova pontuação' },
       { path: 'trigger.payload.data.delta', label: 'Diferença' },
     ]),

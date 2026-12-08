@@ -7,8 +7,8 @@ import {
   triggerWaitMs,
 } from '@/src/lib/crm-workflow/triggers'
 import { ok, type Result } from '@/src/lib/result'
-import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import { CrmWorkflowRepository } from '@/src/repositories/crm-workflow.repository'
+import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import {
   startSystemTriggerRun,
   systemTriggerOf,
@@ -76,7 +76,8 @@ async function listUnanswered(
   const base = { workspaceId, ...window, limit: SCAN_BATCH }
   const messages: Message[] = []
   if (!channel || channel === 'WHATSAPP') {
-    const found = await CrmWorkflowTriggerRepository.listUnansweredWhatsApp(base)
+    const found =
+      await CrmWorkflowTriggerRepository.listUnansweredWhatsApp(base)
     if (found.ok) {
       messages.push(
         ...found.value.map((row) => ({
@@ -119,7 +120,11 @@ export const CrmWorkflowTriggerScanService = {
     const list = await CrmWorkflowRepository.findAllActive()
     if (!list.ok) return list
 
-    const result: TriggerScanResult = { workflows: 0, candidates: 0, started: 0 }
+    const result: TriggerScanResult = {
+      workflows: 0,
+      candidates: 0,
+      started: 0,
+    }
     for (const workflow of list.value) {
       const found = systemTriggerOf(workflow)
       if (!found || found.trigger.type !== 'no-response') continue
@@ -201,7 +206,11 @@ export const CrmWorkflowTriggerScanService = {
     const list = await CrmWorkflowRepository.findAllActive()
     if (!list.ok) return list
 
-    const result: TriggerScanResult = { workflows: 0, candidates: 0, started: 0 }
+    const result: TriggerScanResult = {
+      workflows: 0,
+      candidates: 0,
+      started: 0,
+    }
     for (const workflow of list.value) {
       const found = systemTriggerOf(workflow)
       if (!found || found.trigger.type !== 'contract-expiring') continue
@@ -210,12 +219,13 @@ export const CrmWorkflowTriggerScanService = {
 
       try {
         const horizon = new Date(now.getTime() + trigger.daysBefore * DAY_MS)
-        const contracts = await CrmWorkflowTriggerRepository.listExpiringContracts(
-          workflow.workspaceId,
-          now,
-          horizon,
-          SCAN_BATCH,
-        )
+        const contracts =
+          await CrmWorkflowTriggerRepository.listExpiringContracts(
+            workflow.workspaceId,
+            now,
+            horizon,
+            SCAN_BATCH,
+          )
         if (!contracts.ok) continue
         result.candidates += contracts.value.length
 

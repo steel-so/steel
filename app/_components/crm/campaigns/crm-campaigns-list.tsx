@@ -44,12 +44,12 @@ import {
   useDeleteCrmCampaign,
 } from '@/src/hooks/use-crm-campaigns'
 import type { CrmCampaignListItemDTO } from '@/types/crm-campaign'
-import { CustomerCampaignPresetsDialog } from './customer-campaign-presets-dialog'
 import {
   CAMPAIGN_STATUS_LABEL,
   CAMPAIGN_STATUS_VARIANT,
   formatCampaignDate,
 } from './campaign-labels'
+import { CustomerCampaignPresetsDialog } from './customer-campaign-presets-dialog'
 
 function ChannelMetrics({
   label,

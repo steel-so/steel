@@ -5,21 +5,23 @@ vi.mock('@/src/repositories/crm-workflow.repository')
 vi.mock('@/src/repositories/crm-workflow-trigger.repository')
 vi.mock('@/src/services/crm-workflow-runner')
 vi.mock('../crm-workflow-system-trigger.service', async (importActual) => ({
-  ...(await importActual<typeof import('../crm-workflow-system-trigger.service')>()),
+  ...(await importActual<
+    typeof import('../crm-workflow-system-trigger.service')
+  >()),
   startSystemTriggerRun: vi.fn(async () => true),
 }))
 
-import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import { CrmWorkflowRepository } from '@/src/repositories/crm-workflow.repository'
+import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import { dbError } from '@/src/repositories/db-error'
+import { startSystemTriggerRun } from '../crm-workflow-system-trigger.service'
 import {
-  contractDaysLeft,
   CrmWorkflowTriggerScanService,
+  contractDaysLeft,
   DELIVERY_RETENTION_MS,
   NO_RESPONSE_OVERLAP_MS,
   noResponseWindow,
 } from '../crm-workflow-trigger-scan.service'
-import { startSystemTriggerRun } from '../crm-workflow-system-trigger.service'
 
 const workflows = vi.mocked(CrmWorkflowRepository)
 const repo = vi.mocked(CrmWorkflowTriggerRepository)

@@ -16,7 +16,8 @@ import { apiFetch, apiFetchJson } from './_fetch'
 export const integrationStatusKey = (workspaceId: string) =>
   ['workspace-integrations', workspaceId, 'status'] as const
 
-const base = (workspaceId: string) => `/api/workspaces/${workspaceId}/integrations`
+const base = (workspaceId: string) =>
+  `/api/workspaces/${workspaceId}/integrations`
 
 export function integrationKindSlug(kind: string): string {
   return kind.toLowerCase().replace(/_/g, '-')

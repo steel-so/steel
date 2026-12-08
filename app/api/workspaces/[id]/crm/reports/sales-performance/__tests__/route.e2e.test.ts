@@ -21,8 +21,9 @@ const reportUrl = (workspaceId: string, query = PERIOD) =>
   `/api/workspaces/${workspaceId}/crm/reports/sales-performance?${query}`
 
 type Row = Record<string, unknown>
-const kpis = (body: { data: { kpis: { key: string; value: number | null }[] } }) =>
-  Object.fromEntries(body.data.kpis.map((kpi) => [kpi.key, kpi.value]))
+const kpis = (body: {
+  data: { kpis: { key: string; value: number | null }[] }
+}) => Object.fromEntries(body.data.kpis.map((kpi) => [kpi.key, kpi.value]))
 const rowOf = (rows: Row[], userId: string) =>
   rows.find((row) => row.userId === userId)
 
@@ -38,9 +39,8 @@ async function seed() {
   const workspaceId = workspace.id
   const common = { workspaceId, createdById: owner.id }
 
-  const lead = (
-    data: Parameters<typeof prisma.crmLead.create>[0]['data'],
-  ) => prisma.crmLead.create({ data })
+  const lead = (data: Parameters<typeof prisma.crmLead.create>[0]['data']) =>
+    prisma.crmLead.create({ data })
 
   const l1 = await lead({
     ...common,
@@ -133,10 +133,16 @@ async function seed() {
     name: 'Ganho',
     category: 'WON',
   })
-  const deal = await seedCrmOpportunity(workspaceId, owner.id, pipeline.id, won.id, {
-    name: 'Negócio avulso',
-    amount: 800 as never,
-  })
+  const deal = await seedCrmOpportunity(
+    workspaceId,
+    owner.id,
+    pipeline.id,
+    won.id,
+    {
+      name: 'Negócio avulso',
+      amount: 800 as never,
+    },
+  )
   await prisma.crmOpportunity.update({
     where: { id: deal.id },
     data: { ownerId: bia.id, wonAt: d('2026-11-20T10:00:00Z') },
@@ -220,18 +226,29 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     expect(funnel.find((row) => row.stage === 'PROPOSAL_SENT')).toMatchObject({
       reached: 2,
     })
-    expect(funnel.find((row) => row.stage === 'WON')).toMatchObject({ reached: 1 })
-    expect(funnel.find((row) => row.stage === 'LOST')).toMatchObject({ reached: 1 })
+    expect(funnel.find((row) => row.stage === 'WON')).toMatchObject({
+      reached: 1,
+    })
+    expect(funnel.find((row) => row.stage === 'LOST')).toMatchObject({
+      reached: 1,
+    })
 
-    const revenue = body.data.series.find((s: { key: string }) => s.key === 'revenueTrend')
+    const revenue = body.data.series.find(
+      (s: { key: string }) => s.key === 'revenueTrend',
+    )
     expect(revenue.points).toEqual([{ label: '11/2026', value: 2000 }])
-    expect(body.data.kpis.every((kpi: { hint?: string }) => kpi.hint)).toBe(true)
+    expect(body.data.kpis.every((kpi: { hint?: string }) => kpi.hint)).toBe(
+      true,
+    )
   })
 
   it('should narrow every number with the lead filters', async () => {
     const { owner, ana, bia, workspaceId } = await seed()
     const run = async (query: string) => {
-      const res = await getJson(reportUrl(workspaceId, `${PERIOD}&${query}`), owner.cookie)
+      const res = await getJson(
+        reportUrl(workspaceId, `${PERIOD}&${query}`),
+        owner.cookie,
+      )
       expect(res.status).toBe(200)
       return res.json()
     }
@@ -242,14 +259,27 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
       salesCount: 1,
       totalRevenue: 1200,
     })
-    expect(rowOf(byOrigin.data.rows, ana.id)).toMatchObject({ contacts: 2, revenue: 1200 })
-    expect(rowOf(byOrigin.data.rows, bia.id)).toMatchObject({ contacts: 1, revenue: 0 })
+    expect(rowOf(byOrigin.data.rows, ana.id)).toMatchObject({
+      contacts: 2,
+      revenue: 1200,
+    })
+    expect(rowOf(byOrigin.data.rows, bia.id)).toMatchObject({
+      contacts: 1,
+      revenue: 0,
+    })
 
     const hot = await run('temperatures=HOT')
-    expect(kpis(hot)).toMatchObject({ leadsCaptured: 1, salesCount: 0, totalRevenue: 0 })
+    expect(kpis(hot)).toMatchObject({
+      leadsCaptured: 1,
+      salesCount: 0,
+      totalRevenue: 0,
+    })
 
     const stage = await run('stages=PROPOSAL_SENT')
-    expect(kpis(stage)).toMatchObject({ leadsCaptured: 1, captureToProposal: 172800 })
+    expect(kpis(stage)).toMatchObject({
+      leadsCaptured: 1,
+      captureToProposal: 172800,
+    })
 
     const state = await run('states=SP')
     expect(kpis(state)).toMatchObject({ leadsCaptured: 1, totalRevenue: 1200 })
@@ -284,20 +314,36 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
         members: { create: [{ userId: ana.id }] },
       },
     })
-    const team = await prisma.whatsAppTeam.findFirstOrThrow({ where: { workspaceId } })
+    const team = await prisma.whatsAppTeam.findFirstOrThrow({
+      where: { workspaceId },
+    })
 
     const bySeller = await (
-      await getJson(reportUrl(workspaceId, `${PERIOD}&userIds=${bia.id}`), owner.cookie)
+      await getJson(
+        reportUrl(workspaceId, `${PERIOD}&userIds=${bia.id}`),
+        owner.cookie,
+      )
     ).json()
     expect(bySeller.data.rows.map((row: Row) => row.userId)).toEqual([bia.id])
-    expect(kpis(bySeller)).toMatchObject({ leadsCaptured: 2, totalRevenue: 800 })
+    expect(kpis(bySeller)).toMatchObject({
+      leadsCaptured: 2,
+      totalRevenue: 800,
+    })
 
     const byTeam = await (
-      await getJson(reportUrl(workspaceId, `${PERIOD}&teamIds=${team.id}`), owner.cookie)
+      await getJson(
+        reportUrl(workspaceId, `${PERIOD}&teamIds=${team.id}`),
+        owner.cookie,
+      )
     ).json()
     expect(byTeam.data.rows.map((row: Row) => row.userId)).toEqual([ana.id])
     expect(byTeam.data.tables.team.rows).toEqual([
-      expect.objectContaining({ teamId: team.id, name: 'Time A', sales: 1, revenue: 1200 }),
+      expect.objectContaining({
+        teamId: team.id,
+        name: 'Time A',
+        sales: 1,
+        revenue: 1200,
+      }),
     ])
   })
 
@@ -309,7 +355,11 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     const customer = await prisma.crmCustomer.create({
       data: { workspaceId, companyId: company.id },
     })
-    const contract = (billingType: 'MONTHLY' | 'YEARLY', value: number, status: 'ACTIVE' | 'CANCELED') =>
+    const contract = (
+      billingType: 'MONTHLY' | 'YEARLY',
+      value: number,
+      status: 'ACTIVE' | 'CANCELED',
+    ) =>
       prisma.crmCustomerContract.create({
         data: {
           workspaceId,
@@ -325,7 +375,9 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     await contract('YEARLY', 2400, 'ACTIVE')
     await contract('MONTHLY', 999, 'CANCELED')
 
-    const values = kpis(await (await getJson(reportUrl(workspaceId), owner.cookie)).json())
+    const values = kpis(
+      await (await getJson(reportUrl(workspaceId), owner.cookie)).json(),
+    )
 
     expect(values.mrr).toBe(500)
     expect(values.arr).toBe(6000)
@@ -347,19 +399,35 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
       },
     })
     const pipeline = await seedCrmPipeline(workspaceId, owner.id)
-    const won = await seedCrmPipelineStage(pipeline.id, { name: 'Ganho', category: 'WON' })
-    const deal = await seedCrmOpportunity(workspaceId, owner.id, pipeline.id, won.id, {
-      amount: 1200 as never,
+    const won = await seedCrmPipelineStage(pipeline.id, {
+      name: 'Ganho',
+      category: 'WON',
     })
+    const deal = await seedCrmOpportunity(
+      workspaceId,
+      owner.id,
+      pipeline.id,
+      won.id,
+      {
+        amount: 1200 as never,
+      },
+    )
     await prisma.crmOpportunity.update({
       where: { id: deal.id },
       data: { ownerId: ana.id, wonAt: d('2026-11-15T10:00:00Z') },
     })
 
-    const body = await (await getJson(reportUrl(workspaceId), owner.cookie)).json()
+    const body = await (
+      await getJson(reportUrl(workspaceId), owner.cookie)
+    ).json()
 
-    expect(rowOf(body.data.rows, ana.id)).toMatchObject({ revenue: 2400, goalAttainment: 50 })
-    expect(rowOf(body.data.rows, owner.id)).toMatchObject({ goalAttainment: null })
+    expect(rowOf(body.data.rows, ana.id)).toMatchObject({
+      revenue: 2400,
+      goalAttainment: 50,
+    })
+    expect(rowOf(body.data.rows, owner.id)).toMatchObject({
+      goalAttainment: null,
+    })
     expect(kpis(body).goalAttainment).toBe(50)
   })
 
@@ -370,13 +438,24 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
 
-    expect(body.data.scope).toEqual({ isManager: false, seesEveryone: false, seesTeams: false })
+    expect(body.data.scope).toEqual({
+      isManager: false,
+      seesEveryone: false,
+      seesTeams: false,
+    })
     expect(body.data.rows.map((row: Row) => row.userId)).toEqual([ana.id])
     expect(body.data.tables.team.rows).toEqual([])
-    expect(kpis(body)).toMatchObject({ leadsCaptured: 2, salesCount: 1, totalRevenue: 1200 })
+    expect(kpis(body)).toMatchObject({
+      leadsCaptured: 2,
+      salesCount: 1,
+      totalRevenue: 1200,
+    })
 
     const other = await (
-      await getJson(reportUrl(workspaceId, `${PERIOD}&userIds=${bia.id}`), ana.cookie)
+      await getJson(
+        reportUrl(workspaceId, `${PERIOD}&userIds=${bia.id}`),
+        ana.cookie,
+      )
     ).json()
     expect(other.data.rows).toEqual([])
     expect(kpis(other).totalRevenue).toBe(0)
@@ -392,9 +471,15 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     )
     expect(enabled.status).toBe(200)
 
-    const body = await (await getJson(reportUrl(workspaceId), ana.cookie)).json()
+    const body = await (
+      await getJson(reportUrl(workspaceId), ana.cookie)
+    ).json()
 
-    expect(body.data.scope).toMatchObject({ isManager: false, seesEveryone: true, seesTeams: true })
+    expect(body.data.scope).toMatchObject({
+      isManager: false,
+      seesEveryone: true,
+      seesTeams: true,
+    })
     expect(body.data.rows.map((row: Row) => row.userId).sort()).toEqual(
       [owner.id, ana.id, bia.id].sort(),
     )
@@ -419,7 +504,9 @@ describe('GET /api/workspaces/[id]/crm/reports/sales-performance', () => {
     const { workspaceId } = await seed()
     const stranger = await createAuthenticatedUser()
 
-    expect((await getJson(reportUrl(workspaceId), stranger.cookie)).status).toBe(403)
+    expect(
+      (await getJson(reportUrl(workspaceId), stranger.cookie)).status,
+    ).toBe(403)
     expect((await getJson(reportUrl(workspaceId))).status).toBe(401)
   })
 })

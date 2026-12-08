@@ -1,5 +1,11 @@
 import type { TimelineEntry } from '../types'
-import { entry, hasAny, type TimelineSource, uniq, windowFilter } from './shared'
+import {
+  entry,
+  hasAny,
+  type TimelineSource,
+  uniq,
+  windowFilter,
+} from './shared'
 
 const EMAIL_OPT_OUT_SOURCE: Record<string, string> = {
   LINK: 'link de descadastro do e-mail',
@@ -25,7 +31,11 @@ export const emailOptOutSource: TimelineSource = {
     if (hasAny(scope.emails)) or.push({ email: { in: scope.emails } })
     if (or.length === 0) return []
     const rows = await db.crmEmailOptOut.findMany({
-      where: { workspaceId: scope.workspaceId, OR: or as never[], createdAt: windowFilter(q) },
+      where: {
+        workspaceId: scope.workspaceId,
+        OR: or as never[],
+        createdAt: windowFilter(q),
+      },
       orderBy: { createdAt: 'desc' },
       take: q.limit,
     })
@@ -39,9 +49,7 @@ export const emailOptOutSource: TimelineSource = {
         actorLabel: r.source === 'DISQUALIFIED' ? null : 'Titular',
         source: `email-opt-out:${r.source.toLowerCase()}`,
         after: { email: r.email, source: r.source },
-        link: r.campaignId
-          ? { type: 'CAMPAIGN', id: r.campaignId }
-          : null,
+        link: r.campaignId ? { type: 'CAMPAIGN', id: r.campaignId } : null,
         dedupeKey: `EMAIL_OPT_OUT:${r.id}`,
       }),
     )
@@ -55,7 +63,8 @@ export const whatsappBlockSource: TimelineSource = {
   categories: ['COMMS_BLOCK_OPTOUT'],
   async fetch(db, scope, q) {
     const contact: Record<string, unknown>[] = []
-    if (hasAny(scope.personIds)) contact.push({ crmPersonId: { in: scope.personIds } })
+    if (hasAny(scope.personIds))
+      contact.push({ crmPersonId: { in: scope.personIds } })
     if (hasAny(scope.waIds)) contact.push({ waId: { in: scope.waIds } })
     if (contact.length === 0) return []
     const [optedOut, blocks] = await Promise.all([
@@ -96,7 +105,8 @@ export const whatsappBlockSource: TimelineSource = {
           summary: `Descadastro de transmissões no WhatsApp${via ? ` (${WHATSAPP_OPT_OUT_SOURCE[via] ?? via})` : ''}`,
           occurredAt: c.broadcastOptedOutAt,
           origin: via === 'KEYWORD' ? 'WEBHOOK' : via === 'AI' ? 'AI' : 'USER',
-          actorLabel: via === 'KEYWORD' ? 'Titular' : via === 'AI' ? 'IA' : null,
+          actorLabel:
+            via === 'KEYWORD' ? 'Titular' : via === 'AI' ? 'IA' : null,
           source: 'whatsapp',
           after: { source: via },
         }),
@@ -111,7 +121,8 @@ export const whatsappBlockSource: TimelineSource = {
           occurredAt: b.blockedAt,
           actorId: b.blockedById,
           origin: b.origin === 'PROVIDER' ? 'IMPORT' : 'USER',
-          actorLabel: b.origin === 'PROVIDER' ? 'Sincronização do provedor' : null,
+          actorLabel:
+            b.origin === 'PROVIDER' ? 'Sincronização do provedor' : null,
           source: `whatsapp:${b.connectionId}`,
           snippet: b.reason,
           after: { reason: b.reason, origin: b.origin },

@@ -67,7 +67,9 @@ export const formSubmissionSource: TimelineSource = {
   categories: ['CAPTURE'],
   async fetch(db, scope, q) {
     const or = [
-      ...(hasAny(scope.leadIds) ? [{ createdLeadId: { in: scope.leadIds } }] : []),
+      ...(hasAny(scope.leadIds)
+        ? [{ createdLeadId: { in: scope.leadIds } }]
+        : []),
       ...(hasAny(scope.personIds)
         ? [{ createdPersonId: { in: scope.personIds } }]
         : []),
@@ -139,7 +141,8 @@ export const leadContactSource: TimelineSource = {
       ...attempts.map((a) =>
         entry('lead-contact', `attempt:${a.id}`, {
           category: 'CONVERSATION',
-          action: a.outcome === 'REACHED' ? 'contact.reached' : 'contact.attempted',
+          action:
+            a.outcome === 'REACHED' ? 'contact.reached' : 'contact.attempted',
           summary: `${CHANNEL_LABELS[a.channel] ?? a.channel} com ${a.contactedWith}: ${
             a.outcome === 'REACHED' ? 'conseguiu falar' : 'sem retorno'
           }`,
@@ -206,7 +209,9 @@ export const leadScoreSource: TimelineSource = {
           category: 'SCORE_CHANGE',
           action: 'score.changed',
           summary: `Score ${event.points >= 0 ? '+' : ''}${event.points}${
-            rule ? ` (${rule.field} ${rule.operator}${rule.value ? ` ${rule.value}` : ''})` : ''
+            rule
+              ? ` (${rule.field} ${rule.operator}${rule.value ? ` ${rule.value}` : ''})`
+              : ''
           }`,
           occurredAt: event.createdAt,
           origin: 'AUTOMATION',
@@ -247,7 +252,10 @@ export const leadClosingSource: TimelineSource = {
         },
       }),
       db.crmLeadReopening.findMany({
-        where: { workspaceId: scope.workspaceId, leadId: { in: scope.leadIds } },
+        where: {
+          workspaceId: scope.workspaceId,
+          leadId: { in: scope.leadIds },
+        },
         orderBy: { createdAt: 'desc' },
         take: q.limit,
       }),

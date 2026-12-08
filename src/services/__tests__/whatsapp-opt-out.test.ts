@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { databaseError } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
@@ -48,8 +48,12 @@ describe('checkWhatsAppOptOut()', () => {
   })
 
   it('reports a number on the communication blocklist as opted out', async () => {
-    repo.findByWaId.mockResolvedValue(ok({ broadcastOptedOutAt: null } as never))
-    vi.mocked(CrmCommunicationBlockRepository.findActiveMatches).mockResolvedValueOnce(
+    repo.findByWaId.mockResolvedValue(
+      ok({ broadcastOptedOutAt: null } as never),
+    )
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(
       ok([
         createFakeCrmCommunicationBlock({
           kind: 'PHONE',
@@ -62,10 +66,12 @@ describe('checkWhatsAppOptOut()', () => {
   })
 
   it('fails closed when the blocklist cannot be read', async () => {
-    repo.findByWaId.mockResolvedValue(ok({ broadcastOptedOutAt: null } as never))
-    vi.mocked(CrmCommunicationBlockRepository.findActiveMatches).mockResolvedValueOnce(
-      err(databaseError()),
+    repo.findByWaId.mockResolvedValue(
+      ok({ broadcastOptedOutAt: null } as never),
     )
+    vi.mocked(
+      CrmCommunicationBlockRepository.findActiveMatches,
+    ).mockResolvedValueOnce(err(databaseError()))
     expect(await checkWhatsAppOptOut('ws', '5511999998888')).toBe('unverified')
   })
 })

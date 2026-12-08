@@ -1,19 +1,19 @@
 import z from 'zod'
-import {
-  CRM_OPPORTUNITY_KINDS,
-  type CrmOpportunityKindValue,
-} from '@/src/lib/crm-opportunity-kind'
+import type {
+  ProductRelationValue,
+  RecommendationSource,
+  SuggestedKind,
+} from '@/src/lib/crm-customer-recommendations'
 import {
   CRM_RENEWAL_STATUSES,
   LOST_RENEWAL_STATUSES,
   type RenewalBucket,
   type RenewalStatus,
 } from '@/src/lib/crm-customer-renewals'
-import type {
-  ProductRelationValue,
-  RecommendationSource,
-  SuggestedKind,
-} from '@/src/lib/crm-customer-recommendations'
+import {
+  CRM_OPPORTUNITY_KINDS,
+  type CrmOpportunityKindValue,
+} from '@/src/lib/crm-opportunity-kind'
 
 /**
  * Customer growth: opportunities opened for existing customers, expansion

@@ -94,7 +94,10 @@ export function CrmGoalsBoard({ workspaceId }: { workspaceId: string }) {
   return (
     <div className='mx-auto w-full max-w-6xl space-y-5'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <Tabs value={tab} onValueChange={(value) => value && setTab(value as TabKey)}>
+        <Tabs
+          value={tab}
+          onValueChange={(value) => value && setTab(value as TabKey)}
+        >
           <TabsList>
             <TabsTrigger value='mine'>Minhas metas</TabsTrigger>
             <TabsTrigger value='team'>Metas da equipe</TabsTrigger>

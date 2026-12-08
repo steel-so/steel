@@ -84,31 +84,30 @@ beforeEach(() => {
 })
 
 describe('createForCustomer', () => {
-  it.each([
-    'NEW_BUSINESS',
-    'UPSELL',
-    'CROSS_SELL',
-  ] as const)('opens a %s deal prefilled from the customer', async (kind) => {
-    expectOk(
-      await Service.createForCustomer(
-        'u1',
-        WS,
-        'cu1',
-        { kind, productId: 'prod2' },
-        NOW,
-      ),
-    )
-    expect(lastCreate()).toMatchObject({
-      kind,
-      customerId: 'cu1',
-      companyId: 'c1',
-      pointOfContactId: 'p1',
-      ownerId: 'seller',
-      productId: 'prod2',
-      lineItems: [{ productId: 'prod2', quantity: 1, unitPrice: 90 }],
-    })
-    expect(lastCreate()?.renewalContractId).toBeUndefined()
-  })
+  it.each(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL'] as const)(
+    'opens a %s deal prefilled from the customer',
+    async (kind) => {
+      expectOk(
+        await Service.createForCustomer(
+          'u1',
+          WS,
+          'cu1',
+          { kind, productId: 'prod2' },
+          NOW,
+        ),
+      )
+      expect(lastCreate()).toMatchObject({
+        kind,
+        customerId: 'cu1',
+        companyId: 'c1',
+        pointOfContactId: 'p1',
+        ownerId: 'seller',
+        productId: 'prod2',
+        lineItems: [{ productId: 'prod2', quantity: 1, unitPrice: 90 }],
+      })
+      expect(lastCreate()?.renewalContractId).toBeUndefined()
+    },
+  )
 
   it('falls back to the company account owner', async () => {
     records.findById.mockResolvedValue(
@@ -207,7 +206,13 @@ describe('createForCustomer', () => {
 describe('createForCustomer: RENEWAL', () => {
   it('ties the deal to the nearest contract term and marks it in negotiation', async () => {
     expectOk(
-      await Service.createForCustomer('u1', WS, 'cu1', { kind: 'RENEWAL' }, NOW),
+      await Service.createForCustomer(
+        'u1',
+        WS,
+        'cu1',
+        { kind: 'RENEWAL' },
+        NOW,
+      ),
     )
     expect(lastCreate()).toMatchObject({
       kind: 'RENEWAL',
@@ -225,7 +230,13 @@ describe('createForCustomer: RENEWAL', () => {
       ok({ id: 'existing' } as never),
     )
     expectErr(
-      await Service.createForCustomer('u1', WS, 'cu1', { kind: 'RENEWAL' }, NOW),
+      await Service.createForCustomer(
+        'u1',
+        WS,
+        'cu1',
+        { kind: 'RENEWAL' },
+        NOW,
+      ),
       'CRM_OPPORTUNITY_DUPLICATE_PRODUCT',
     )
     expect(records.updateContract).not.toHaveBeenCalled()
@@ -234,7 +245,13 @@ describe('createForCustomer: RENEWAL', () => {
   it('refuses a customer with nothing to renew', async () => {
     records.listContracts.mockResolvedValue(ok([]))
     expectErr(
-      await Service.createForCustomer('u1', WS, 'cu1', { kind: 'RENEWAL' }, NOW),
+      await Service.createForCustomer(
+        'u1',
+        WS,
+        'cu1',
+        { kind: 'RENEWAL' },
+        NOW,
+      ),
       'VALIDATION_ERROR',
     )
   })
@@ -242,7 +259,13 @@ describe('createForCustomer: RENEWAL', () => {
   it('does not touch the contract when the deal could not be created', async () => {
     opportunities.create.mockResolvedValue(err(notFound('CrmPipeline')))
     expectErr(
-      await Service.createForCustomer('u1', WS, 'cu1', { kind: 'RENEWAL' }, NOW),
+      await Service.createForCustomer(
+        'u1',
+        WS,
+        'cu1',
+        { kind: 'RENEWAL' },
+        NOW,
+      ),
       'RESOURCE_NOT_FOUND',
     )
     expect(records.updateContract).not.toHaveBeenCalled()

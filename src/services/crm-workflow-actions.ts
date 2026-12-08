@@ -1,7 +1,7 @@
 import type { CrmLead, CrmLeadTemperature } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
-import { contactOf } from '@/src/lib/crm-workflow/subject'
 import { isClosedLeadStage, isStageAfter } from '@/src/lib/crm-funnel'
+import { contactOf } from '@/src/lib/crm-workflow/subject'
 import { prisma } from '@/src/lib/prisma'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
@@ -218,7 +218,9 @@ async function classificationAction(
   if (!lead) return skip('no-lead')
   const temperature: CrmLeadTemperature = data.temperature
   if (ctx.testMode) {
-    return { output: { simulated: true, from: lead.temperature, to: temperature } }
+    return {
+      output: { simulated: true, from: lead.temperature, to: temperature },
+    }
   }
   if (lead.temperature === temperature && lead.temperatureManual) {
     return { output: { already: true, temperature } }
@@ -227,7 +229,9 @@ async function classificationAction(
     where: { id: lead.id },
     data: { temperature, temperatureManual: true },
   })
-  return { output: { leadId: lead.id, from: lead.temperature, to: temperature } }
+  return {
+    output: { leadId: lead.id, from: lead.temperature, to: temperature },
+  }
 }
 
 async function stageAction(
@@ -245,7 +249,8 @@ async function stageAction(
 
   const settings = await CrmSettingsService.resolve(ctx.workspaceId)
   if (!settings.ok) throw new Error(settings.error.message)
-  if (!settings.value.funnelAutomationEnabled) return skip('automation-disabled')
+  if (!settings.value.funnelAutomationEnabled)
+    return skip('automation-disabled')
   if (isStageAfter(target, settings.value.funnelAutomationMaxStage)) {
     return skip('beyond-max-stage')
   }
@@ -263,7 +268,10 @@ async function stageAction(
     lead.id,
     new Date(Date.now() - DAY_MS),
   )
-  if (recent.ok && recent.value >= settings.value.funnelAutomationMaxPerLeadPerDay) {
+  if (
+    recent.ok &&
+    recent.value >= settings.value.funnelAutomationMaxPerLeadPerDay
+  ) {
     return skip('daily-limit')
   }
   const moved = await CrmLeadRepository.moveStage(
@@ -291,7 +299,8 @@ async function aiAttendanceAction(
   if (!lead) return skip('no-lead')
   const conversation = await findConversation(ctx.workspaceId, lead)
   if (!conversation) return skip('no-conversation')
-  if (ctx.testMode) return { output: { simulated: true, conversationId: conversation.id } }
+  if (ctx.testMode)
+    return { output: { simulated: true, conversationId: conversation.id } }
   if (conversation.aiActive) {
     return { output: { already: true, conversationId: conversation.id } }
   }
@@ -312,7 +321,8 @@ async function handoffAction(
   if (!lead) return skip('no-lead')
   const conversation = await findConversation(ctx.workspaceId, lead)
   if (!conversation) return skip('no-conversation')
-  if (ctx.testMode) return { output: { simulated: true, conversationId: conversation.id } }
+  if (ctx.testMode)
+    return { output: { simulated: true, conversationId: conversation.id } }
   await prisma.whatsAppConversation.update({
     where: { id: conversation.id },
     data: {
@@ -332,7 +342,9 @@ async function handoffAction(
     recipients,
     kind: 'CRM_WORKFLOW_NOTICE',
     title: 'Atendimento encaminhado para você',
-    body: data.note || `A conversa com ${lead.name} foi passada para atendimento humano.`,
+    body:
+      data.note ||
+      `A conversa com ${lead.name} foi passada para atendimento humano.`,
     path: `/zap?conversation=${conversation.id}`,
     dedupeKey: `wf-handoff:${runKey(ctx, node)}`,
   })
@@ -416,7 +428,9 @@ async function opportunityAction(
     targetId: created.id,
     meta: { workspaceId: ctx.workspaceId, via: 'workflow', runId: ctx.runId },
   })
-  return { output: { id: created.id, name: created.name, ownerId: ownerId ?? null } }
+  return {
+    output: { id: created.id, name: created.name, ownerId: ownerId ?? null },
+  }
 }
 
 async function taskAction(
@@ -435,7 +449,14 @@ async function taskAction(
       ? (lead?.ownerId ?? contact.ownerId ?? undefined)
       : data.assigneeId
   if (ctx.testMode) {
-    return { output: { simulated: true, title, kind: data.kind, dueDate: dueDate.toISOString() } }
+    return {
+      output: {
+        simulated: true,
+        title,
+        kind: data.kind,
+        dueDate: dueDate.toISOString(),
+      },
+    }
   }
   const marker = `[workflow:${runKey(ctx, node)}]`
   const body = [ctx.resolve(data.body), marker].filter(Boolean).join('\n\n')
@@ -491,7 +512,8 @@ async function notifyAction(
         : [lead?.ownerId ?? contact.ownerId]
   const targets = recipients.filter((id): id is string => Boolean(id))
   if (targets.length === 0) return skip('no-recipient')
-  if (ctx.testMode) return { output: { simulated: true, recipients: targets, title } }
+  if (ctx.testMode)
+    return { output: { simulated: true, recipients: targets, title } }
   const created = await emitNotification({
     workspaceId: ctx.workspaceId,
     recipients: targets,

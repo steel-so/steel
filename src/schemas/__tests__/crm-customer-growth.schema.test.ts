@@ -10,16 +10,14 @@ import {
 } from '../crm-product-relation.schema'
 
 describe('CreateCrmCustomerOpportunitySchema', () => {
-  it.each([
-    'NEW_BUSINESS',
-    'UPSELL',
-    'CROSS_SELL',
-    'RENEWAL',
-  ])('accepts the %s kind', (kind) => {
-    expect(
-      CreateCrmCustomerOpportunitySchema.safeParse({ kind }).success,
-    ).toBe(true)
-  })
+  it.each(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL', 'RENEWAL'])(
+    'accepts the %s kind',
+    (kind) => {
+      expect(
+        CreateCrmCustomerOpportunitySchema.safeParse({ kind }).success,
+      ).toBe(true)
+    },
+  )
 
   it('rejects a missing or unknown kind', () => {
     expect(CreateCrmCustomerOpportunitySchema.safeParse({}).success).toBe(false)
@@ -44,7 +42,9 @@ describe('ListCrmRenewalsSchema', () => {
   })
 
   it('coerces the period and rejects out-of-range values', () => {
-    expect(ListCrmRenewalsSchema.parse({ periodDays: '30' }).periodDays).toBe(30)
+    expect(ListCrmRenewalsSchema.parse({ periodDays: '30' }).periodDays).toBe(
+      30,
+    )
     expect(ListCrmRenewalsSchema.safeParse({ periodDays: 3 }).success).toBe(
       false,
     )

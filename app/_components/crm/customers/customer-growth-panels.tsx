@@ -14,15 +14,15 @@ import {
   useCrmCustomerRecommendations,
 } from '@/src/hooks/use-crm-customer-growth'
 import { useCrmCustomerRecord } from '@/src/hooks/use-crm-customer-records'
+import { PRODUCT_RELATION_LABELS } from '@/src/lib/crm-customer-recommendations'
 import {
   CRM_OPPORTUNITY_KIND_LABELS,
   CRM_OPPORTUNITY_KINDS,
   type CrmOpportunityKindValue,
   customerOpportunityName,
 } from '@/src/lib/crm-opportunity-kind'
-import { PRODUCT_RELATION_LABELS } from '@/src/lib/crm-customer-recommendations'
-import { formatBrl, formatRecordDate } from '../records/crm-record-format'
 import { useCatalogItems } from '../product-service-picker'
+import { formatBrl, formatRecordDate } from '../records/crm-record-format'
 
 const selectClass =
   'h-9 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'

@@ -5,6 +5,7 @@ import type {
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { leadPhoneToWaId } from '@/src/lib/crm-cadence/merge'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { sendDocumentSharedEmail } from '@/src/lib/mail/documents/send-document-emails'
 import { crossEngineWindowOpen } from '@/src/lib/whatsapp/cross-engine-send'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
@@ -14,7 +15,6 @@ import { DocumentLookupRepository } from '@/src/repositories/document-lookup.rep
 import { DocumentRecipientRepository } from '@/src/repositories/document-recipient.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import type { DocumentDeliveryDTO } from '@/types/document'
-import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
 import {
   ensureConversation,

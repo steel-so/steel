@@ -30,7 +30,8 @@ export function CrmNotificationPreferencesSection({
 }: {
   workspaceId: string
 }) {
-  const { data, isLoading, isError } = useCrmNotificationPreferences(workspaceId)
+  const { data, isLoading, isError } =
+    useCrmNotificationPreferences(workspaceId)
   const update = useUpdateCrmNotificationPreferences(workspaceId)
 
   function save(preferences: PreferenceInput[]) {
@@ -52,8 +53,8 @@ export function CrmNotificationPreferencesSection({
       <CardHeader>
         <CardTitle>Avisos do CRM</CardTitle>
         <CardDescription>
-          Escolha, para cada evento do CRM, se o aviso chega na caixa de
-          entrada e por e-mail. A escolha é só sua.
+          Escolha, para cada evento do CRM, se o aviso chega na caixa de entrada
+          e por e-mail. A escolha é só sua.
         </CardDescription>
       </CardHeader>
       <CardContent className='divide-y'>

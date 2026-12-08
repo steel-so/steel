@@ -24,7 +24,12 @@ export const crmCustomerGrowthKeys = {
   opportunities: (workspaceId: string, customerId: string) =>
     ['crm-customer-growth', workspaceId, 'opportunities', customerId] as const,
   recommendations: (workspaceId: string, customerId: string) =>
-    ['crm-customer-growth', workspaceId, 'recommendations', customerId] as const,
+    [
+      'crm-customer-growth',
+      workspaceId,
+      'recommendations',
+      customerId,
+    ] as const,
   renewals: (workspaceId: string, filters: RenewalFilters) =>
     ['crm-customer-growth', workspaceId, 'renewals', filters] as const,
 }

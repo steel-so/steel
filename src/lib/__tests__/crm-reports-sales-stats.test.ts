@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   annualize,
   monthKeysBetween,
-  monthlyEquivalent,
   monthLabel,
+  monthlyEquivalent,
 } from '../crm-reports/sales-performance/revenue'
 import {
   mean,

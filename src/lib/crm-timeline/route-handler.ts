@@ -9,7 +9,11 @@ import {
   successResponse,
 } from '@/utils/http-response'
 import { CrmTimelineService, type TimelineEntity } from './service'
-import { TIMELINE_CATEGORIES, TIMELINE_MAX_LIMIT, type TimelineEntityType } from './types'
+import {
+  TIMELINE_CATEGORIES,
+  TIMELINE_MAX_LIMIT,
+  type TimelineEntityType,
+} from './types'
 
 const Day = z
   .string()
@@ -54,10 +58,7 @@ function startOfDay(value: string): Date {
  * timeline routes: session, rate limit, query validation, then the service
  * (which owns the module access check).
  */
-export function timelineGetHandler(
-  type: TimelineEntityType,
-  idParam: string,
-) {
+export function timelineGetHandler(type: TimelineEntityType, idParam: string) {
   return async (request: NextRequest, ctx: Params) => {
     const auth = await getAuthSession()
     if (!auth.ok) return handleError(auth.error)

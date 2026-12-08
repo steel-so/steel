@@ -79,7 +79,8 @@ export const CUSTOMER_CAMPAIGN_PRESETS: readonly CustomerCampaignPreset[] = [
       atRisk: true,
       noActivityDays: CRM_AT_RISK_DEFAULT_DAYS,
     },
-    emailSubject: '{{primeiro_nome}}, está tudo certo com {{produto_contratado}}?',
+    emailSubject:
+      '{{primeiro_nome}}, está tudo certo com {{produto_contratado}}?',
     emailParagraphs: [
       'Olá, {{primeiro_nome}}!',
       'Passando para saber se está tudo certo com {{produto_contratado}} e se há algo em que possamos ajudar.',
@@ -99,10 +100,7 @@ export function findCustomerCampaignPreset(
 }
 
 const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 /** The paragraphs as the simple HTML of a free-HTML e-mail template. */
 export function presetEmailHtml(preset: CustomerCampaignPreset): string {

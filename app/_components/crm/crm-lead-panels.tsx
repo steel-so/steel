@@ -12,12 +12,12 @@ import {
 } from '@/app/_components/crm/crm-lead-stage'
 import { LeadStageMovePanel } from '@/app/_components/crm/crm-lead-stage-panel'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
-import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import {
   EMPTY_LEAD_LOSS_DRAFT,
   LeadLossFields,
   leadLossPayload,
 } from '@/app/_components/crm/lead-loss-fields'
+import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
@@ -969,36 +969,36 @@ function OpportunityForms({
       </div>
 
       {showProposal ? (
-      <div className='flex flex-col gap-3 border-t pt-4'>
-        <p className='font-medium text-sm'>Criar proposta comercial</p>
-        <p className='text-muted-foreground text-xs'>
-          Registre ao menos uma reunião antes de criar a proposta.
-        </p>
-        <div className='grid gap-1.5'>
-          <Label className='text-muted-foreground text-xs'>
-            Nome da proposta
-          </Label>
-          <Input
-            value={proposalName}
-            onChange={(e) => setProposalName(e.target.value)}
-          />
+        <div className='flex flex-col gap-3 border-t pt-4'>
+          <p className='font-medium text-sm'>Criar proposta comercial</p>
+          <p className='text-muted-foreground text-xs'>
+            Registre ao menos uma reunião antes de criar a proposta.
+          </p>
+          <div className='grid gap-1.5'>
+            <Label className='text-muted-foreground text-xs'>
+              Nome da proposta
+            </Label>
+            <Input
+              value={proposalName}
+              onChange={(e) => setProposalName(e.target.value)}
+            />
+          </div>
+          <Button
+            size='sm'
+            variant='secondary'
+            onClick={handleCreateProposal}
+            disabled={createProposal.isPending || meetings.length === 0}
+            title={
+              meetings.length === 0
+                ? 'Registre ao menos uma reunião (acima) para poder criar a proposta.'
+                : undefined
+            }
+          >
+            {createProposal.isPending
+              ? 'Criando…'
+              : 'Criar e avançar para Proposta'}
+          </Button>
         </div>
-        <Button
-          size='sm'
-          variant='secondary'
-          onClick={handleCreateProposal}
-          disabled={createProposal.isPending || meetings.length === 0}
-          title={
-            meetings.length === 0
-              ? 'Registre ao menos uma reunião (acima) para poder criar a proposta.'
-              : undefined
-          }
-        >
-          {createProposal.isPending
-            ? 'Criando…'
-            : 'Criar e avançar para Proposta'}
-        </Button>
-      </div>
       ) : null}
     </div>
   )

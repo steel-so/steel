@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { forbidden } from '@/src/errors'
 import {
   buildCampaignsReport,
-  campaignsReport,
   CAMPAIGNS_REPORT_MAX_RECIPIENTS,
+  campaignsReport,
 } from '@/src/lib/crm-reports/campaigns/report'
 import type { ReportFilters } from '@/src/lib/crm-reports/types'
 import { err, ok } from '@/src/lib/result'

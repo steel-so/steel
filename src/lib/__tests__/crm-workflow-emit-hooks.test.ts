@@ -4,18 +4,18 @@ import { ok } from '@/src/lib/result'
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/whatsapp-conversation.repository')
 
+import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import {
   clickOnce,
   emitCampaignRecipientTrigger,
   emitWhatsAppInboundTriggers,
   emitWhatsAppStatusTrigger,
 } from '@/src/lib/crm-workflow/emit-hooks'
-import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
 import {
   emitNewsletterBridgeTrigger,
   newsletterTriggerFor,
 } from '@/src/lib/crm-workflow/emit-newsletter'
-import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
+import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
 import { CrmCampaignRecipientRepository } from '@/src/repositories/crm-campaign.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 

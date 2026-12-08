@@ -3,7 +3,7 @@ import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
-import {'ArchiveCrmWorkflowSchema'} from '@/src/schemas/crm-workflow.schema'
+import { ArchiveCrmWorkflowSchema } from '@/src/schemas/crm-workflow.schema'
 import { CrmWorkflowLifecycleService } from '@/src/services/crm-workflow-lifecycle.service'
 import { readJsonBody } from '@/utils/http-request'
 import {

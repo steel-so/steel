@@ -41,7 +41,9 @@ export const CrmProposalPendingService = {
       for (const proposal of page.value) {
         const threshold =
           proposal.proposalPendingDays ?? CRM_PROPOSAL_PENDING_DAYS_DEFAULT
-        const days = Math.floor((now.getTime() - proposal.sentAt.getTime()) / DAY_MS)
+        const days = Math.floor(
+          (now.getTime() - proposal.sentAt.getTime()) / DAY_MS,
+        )
         if (days < threshold) continue
 
         total.pending += 1

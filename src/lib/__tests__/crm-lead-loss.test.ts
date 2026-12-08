@@ -23,8 +23,7 @@ describe('crmLeadLossColumns()', () => {
         .lossDetail,
     ).toBe('caro')
     expect(
-      crmLeadLossColumns({ lossReason: 'PRICE', lossDetail: '   ' })
-        .lossDetail,
+      crmLeadLossColumns({ lossReason: 'PRICE', lossDetail: '   ' }).lossDetail,
     ).toBeNull()
   })
 
@@ -61,9 +60,9 @@ describe('CRM_LEAD_LOSS_CLEARED', () => {
 
 describe('crmLeadLossLabel()', () => {
   it('prefers the structured reason', () => {
-    expect(
-      crmLeadLossLabel({ lossReason: 'PRICE', lostReason: 'texto' }),
-    ).toBe('Preço')
+    expect(crmLeadLossLabel({ lossReason: 'PRICE', lostReason: 'texto' })).toBe(
+      'Preço',
+    )
   })
 
   it('falls back to the legacy text of an older lead', () => {

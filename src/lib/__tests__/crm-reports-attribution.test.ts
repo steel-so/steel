@@ -54,9 +54,9 @@ describe('firstTouches', () => {
       touch('C', 'lead:1', day(9)),
     ]
     expect(firstTouches(touches).get('lead:1')?.campaignId).toBe('A')
-    expect(
-      firstTouches([...touches].reverse()).get('lead:1')?.campaignId,
-    ).toBe('A')
+    expect(firstTouches([...touches].reverse()).get('lead:1')?.campaignId).toBe(
+      'A',
+    )
   })
 
   it('breaks a tie with the lowest campaign id', () => {

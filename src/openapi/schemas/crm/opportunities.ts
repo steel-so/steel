@@ -14,9 +14,9 @@ export const CrmOpportunityDTO = dto(
   z.object({
     id: z.string().meta({ example: 'ckw1opp00000ab7d3k1e5xyz' }),
     name: z.string().meta({ example: 'Implantação ServiceDesk — ACME' }),
-    kind: z
-      .enum(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL', 'RENEWAL'])
-      .meta({ description: 'Tipo: novo negócio, upsell, cross-sell ou renovação.' }),
+    kind: z.enum(['NEW_BUSINESS', 'UPSELL', 'CROSS_SELL', 'RENEWAL']).meta({
+      description: 'Tipo: novo negócio, upsell, cross-sell ou renovação.',
+    }),
     customerId: z
       .string()
       .nullable()

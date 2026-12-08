@@ -90,7 +90,9 @@ export function SalesPerformanceReport({
         <Alert variant='destructive'>
           <AlertTitle>Não foi possível carregar o relatório</AlertTitle>
           <AlertDescription>
-            {report.error instanceof Error ? report.error.message : 'Tente novamente.'}
+            {report.error instanceof Error
+              ? report.error.message
+              : 'Tente novamente.'}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -108,8 +110,11 @@ export function SalesPerformanceReport({
             <Alert>
               <AlertTitle>Resultado parcial</AlertTitle>
               <AlertDescription>
-                Há dados demais em: {data.truncated.map((key) => TRUNCATION_LABELS[key] ?? key).join(', ')}.
-                Estreite o período ou os filtros para números completos.
+                Há dados demais em:{' '}
+                {data.truncated
+                  .map((key) => TRUNCATION_LABELS[key] ?? key)
+                  .join(', ')}
+                . Estreite o período ou os filtros para números completos.
               </AlertDescription>
             </Alert>
           ) : null}
@@ -150,7 +155,9 @@ export function SalesPerformanceReport({
               data.scope.seesTeams ? (
                 <Tabs
                   value={activeView}
-                  onValueChange={(value) => value && setView(value as TableView)}
+                  onValueChange={(value) =>
+                    value && setView(value as TableView)
+                  }
                 >
                   <TabsList>
                     <TabsTrigger value='individual'>Individual</TabsTrigger>

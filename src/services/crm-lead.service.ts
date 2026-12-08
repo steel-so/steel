@@ -11,7 +11,6 @@ import {
   validationError,
 } from '@/src/errors'
 import { normalizeCnpj } from '@/src/lib/crm-cnpj'
-import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
 import {
   canCloseLeadWonFrom,
   isClosedLeadStage,
@@ -24,6 +23,7 @@ import {
   computeLeadScore,
   findLeadRoutingOwner,
 } from '@/src/lib/crm-lead-rules'
+import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import {

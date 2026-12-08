@@ -93,7 +93,14 @@ beforeEach(() => {
     return new Map(
       subjects.map((subject: { id: string }) => [
         subject.id,
-        { period: WEEK, achieved: 4, byUser: new Map([['u1', 3], ['u2', 1]]) },
+        {
+          period: WEEK,
+          achieved: 4,
+          byUser: new Map([
+            ['u1', 3],
+            ['u2', 1],
+          ]),
+        },
       ]),
     )
   })
@@ -128,7 +135,12 @@ describe('CrmGoalService.list()', () => {
     )
 
     const list = expectOk(
-      await CrmGoalService.list('u1', 'ws1', { view: 'all', includeInactive: 'false' }, NOW),
+      await CrmGoalService.list(
+        'u1',
+        'ws1',
+        { view: 'all', includeInactive: 'false' },
+        NOW,
+      ),
     )
 
     expect(list.map((goal) => goal.id)).toEqual(['own', 'team-mine'])
@@ -157,15 +169,30 @@ describe('CrmGoalService.list()', () => {
     )
 
     const all = expectOk(
-      await CrmGoalService.list('u1', 'ws1', { view: 'all', includeInactive: 'false' }, NOW),
+      await CrmGoalService.list(
+        'u1',
+        'ws1',
+        { view: 'all', includeInactive: 'false' },
+        NOW,
+      ),
     )
     expect(all).toHaveLength(3)
     const mine = expectOk(
-      await CrmGoalService.list('u1', 'ws1', { view: 'mine', includeInactive: 'false' }, NOW),
+      await CrmGoalService.list(
+        'u1',
+        'ws1',
+        { view: 'mine', includeInactive: 'false' },
+        NOW,
+      ),
     )
     expect(mine.map((goal) => goal.id)).toEqual(['a'])
     const team = expectOk(
-      await CrmGoalService.list('u1', 'ws1', { view: 'team', includeInactive: 'false' }, NOW),
+      await CrmGoalService.list(
+        'u1',
+        'ws1',
+        { view: 'team', includeInactive: 'false' },
+        NOW,
+      ),
     )
     expect(team.map((goal) => goal.id)).toEqual(['c'])
   })
@@ -173,7 +200,12 @@ describe('CrmGoalService.list()', () => {
   it('refuses non-members', async () => {
     memberships.findByUserAndWorkspace.mockResolvedValue(ok(null))
     expectErr(
-      await CrmGoalService.list('x', 'ws1', { view: 'all', includeInactive: 'false' }, NOW),
+      await CrmGoalService.list(
+        'x',
+        'ws1',
+        { view: 'all', includeInactive: 'false' },
+        NOW,
+      ),
       'FORBIDDEN',
     )
   })
@@ -181,7 +213,9 @@ describe('CrmGoalService.list()', () => {
 
 describe('CrmGoalService.create()', () => {
   beforeEach(() => {
-    goals.create.mockImplementation(async (data) => ok(row({ ...data, id: 'new' })))
+    goals.create.mockImplementation(async (data) =>
+      ok(row({ ...data, id: 'new' })),
+    )
   })
 
   it('lets a member create a goal for themselves', async () => {
@@ -190,7 +224,9 @@ describe('CrmGoalService.create()', () => {
       ok(createFakeMembership({ role: 'MEMBER' })),
     )
 
-    const created = expectOk(await CrmGoalService.create('u1', 'ws1', createDto))
+    const created = expectOk(
+      await CrmGoalService.create('u1', 'ws1', createDto),
+    )
 
     expect(created.id).toBe('new')
     expect(goals.create).toHaveBeenCalledWith(
@@ -209,7 +245,10 @@ describe('CrmGoalService.create()', () => {
   it('forbids a member from creating for someone else or for a team', async () => {
     asRole('MEMBER')
     expectErr(
-      await CrmGoalService.create('u1', 'ws1', { ...createDto, ownerUserId: 'u2' }),
+      await CrmGoalService.create('u1', 'ws1', {
+        ...createDto,
+        ownerUserId: 'u2',
+      }),
       'FORBIDDEN',
     )
     expectErr(
@@ -226,7 +265,10 @@ describe('CrmGoalService.create()', () => {
   it('lets a manager create for another member and for a team', async () => {
     asRole('ADMIN')
     expectOk(
-      await CrmGoalService.create('u1', 'ws1', { ...createDto, ownerUserId: 'u2' }),
+      await CrmGoalService.create('u1', 'ws1', {
+        ...createDto,
+        ownerUserId: 'u2',
+      }),
     )
     expectOk(
       await CrmGoalService.create('u1', 'ws1', {
@@ -236,7 +278,11 @@ describe('CrmGoalService.create()', () => {
       }),
     )
     expect(goals.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({ scope: 'TEAM', teamId: 't1', ownerUserId: null }),
+      expect.objectContaining({
+        scope: 'TEAM',
+        teamId: 't1',
+        ownerUserId: null,
+      }),
     )
   })
 
@@ -246,7 +292,10 @@ describe('CrmGoalService.create()', () => {
       .mockResolvedValueOnce(ok(createFakeMembership({ role: 'ADMIN' })))
       .mockResolvedValueOnce(ok(null))
     expectErr(
-      await CrmGoalService.create('u1', 'ws1', { ...createDto, ownerUserId: 'ghost' }),
+      await CrmGoalService.create('u1', 'ws1', {
+        ...createDto,
+        ownerUserId: 'ghost',
+      }),
       'VALIDATION_ERROR',
     )
     asRole('ADMIN')
@@ -391,7 +440,12 @@ describe('CrmGoalService.syncFromQuota()', () => {
 describe('CrmGoalService.history()', () => {
   it('computes streaks per goal and per user, hiding foreign goals', async () => {
     asRole('MEMBER')
-    const result = (id: string, day: number, pct: number, owner: string | null) => ({
+    const result = (
+      id: string,
+      day: number,
+      pct: number,
+      owner: string | null,
+    ) => ({
       id,
       workspaceId: 'ws1',
       goalId: 'g1',
@@ -425,7 +479,12 @@ describe('CrmGoalService.history()', () => {
 
     expect(history.results.map((r) => r.id)).toEqual(['r4', 'r3', 'r2', 'r1'])
     expect(history.results[0].reached).toBe(true)
-    expect(history.streak).toEqual({ current: 2, best: 2, reached: 3, total: 4 })
+    expect(history.streak).toEqual({
+      current: 2,
+      best: 2,
+      reached: 3,
+      total: 4,
+    })
     expect(history.perUser).toEqual([
       { userId: 'u1', name: 'Ana', current: 2, best: 2, reached: 3, total: 4 },
     ])
@@ -436,7 +495,14 @@ describe('CrmGoalService.ranking()', () => {
   it('orders members by result and attaches the personal target', async () => {
     asRole('MEMBER')
     goals.listByWorkspace.mockResolvedValue(
-      ok([row({ metric: 'MEETINGS_DONE', ownerUserId: 'u2', target: 4, periodicity: 'MONTHLY' })]),
+      ok([
+        row({
+          metric: 'MEETINGS_DONE',
+          ownerUserId: 'u2',
+          target: 4,
+          periodicity: 'MONTHLY',
+        }),
+      ]),
     )
     const spy = vi.fn().mockResolvedValue(
       new Map([

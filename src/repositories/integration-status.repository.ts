@@ -99,7 +99,10 @@ async function loadSnapshots(
         nativeLastAttemptAt: null,
         nativeLastError: null,
         ownerId: row.createdById,
-        manageUrl: row.module === 'SERVICE_DESK' ? '/servicedesk/settings?tab=whatsapp' : '/settings/whatsapp',
+        manageUrl:
+          row.module === 'SERVICE_DESK'
+            ? '/servicedesk/settings?tab=whatsapp'
+            : '/settings/whatsapp',
       })
     }
   }
@@ -122,9 +125,9 @@ async function loadSnapshots(
         canRefreshToken: false,
         nativeLastSyncAt:
           row.status === 'ACTIVE'
-            ? [row.lastCheckedAt, row.lastEventAt]
+            ? ([row.lastCheckedAt, row.lastEventAt]
                 .filter((d): d is Date => !!d)
-                .sort((a, b) => b.getTime() - a.getTime())[0] ?? null
+                .sort((a, b) => b.getTime() - a.getTime())[0] ?? null)
             : null,
         nativeLastAttemptAt: row.lastCheckedAt,
         nativeLastError: null,
@@ -172,7 +175,11 @@ async function loadSnapshots(
         workspaceId,
         provider: 'WEBHOOK',
         name: row.url,
-        rawStatus: disabled ? 'DISABLED' : row.failingSince ? 'FAILING' : 'ACTIVE',
+        rawStatus: disabled
+          ? 'DISABLED'
+          : row.failingSince
+            ? 'FAILING'
+            : 'ACTIVE',
         statusError: disabled
           ? row.disabledReason
           : row.failingSince

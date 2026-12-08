@@ -9,6 +9,7 @@ import {
   ListCrmCampaignRecipientsQuerySchema,
   UpdateCrmCampaignSchema,
 } from '@/src/schemas/crm-campaign.schema'
+import { CreateCrmCampaignFromPresetSchema } from '@/src/schemas/crm-customer-campaign.schema'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
   CrmCampaignAudiencePreviewDTO,
@@ -20,9 +21,6 @@ import {
   CrmCampaignStatsDTO,
   CrmCampaignTestSendResultDTO,
 } from '../../schemas/crm/campaigns'
-import {
-  CreateCrmCampaignFromPresetSchema,
-} from '@/src/schemas/crm-customer-campaign.schema'
 import {
   CrmCampaignRecoveryDTO,
   CrmCustomerCampaignCreatedDTO,

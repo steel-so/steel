@@ -39,5 +39,7 @@ export function percentage(part: number, whole: number): number | null {
 
 export function mean(values: readonly number[]): number | null {
   if (values.length === 0) return null
-  return round(values.reduce((total, value) => total + value, 0) / values.length)
+  return round(
+    values.reduce((total, value) => total + value, 0) / values.length,
+  )
 }

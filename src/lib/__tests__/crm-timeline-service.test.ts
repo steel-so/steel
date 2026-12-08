@@ -74,17 +74,24 @@ beforeEach(() => {
 
 describe('buildTimelinePage', () => {
   it('merges sources, resolves actor names, builds the readable diff and masks secrets', async () => {
-    const page = await buildTimelinePage(
-      prismaMock as never,
-      scope,
-      {},
-      [
-        source('a', ['CAPTURE'], [{ rowId: '1', at: '2026-12-01T15:30:00Z', actorId: 'u1' }]),
-        source('b', ['CONVERSATION'], [{ rowId: '1', at: '2026-12-02T10:00:00Z' }]),
-      ],
-    )
+    const page = await buildTimelinePage(prismaMock as never, scope, {}, [
+      source(
+        'a',
+        ['CAPTURE'],
+        [{ rowId: '1', at: '2026-12-01T15:30:00Z', actorId: 'u1' }],
+      ),
+      source(
+        'b',
+        ['CONVERSATION'],
+        [{ rowId: '1', at: '2026-12-02T10:00:00Z' }],
+      ),
+    ])
     expect(page.items.map((i) => i.id)).toEqual(['b:1', 'a:1'])
-    expect(page.items[1].actor).toEqual({ id: 'u1', label: 'Maria', origin: 'USER' })
+    expect(page.items[1].actor).toEqual({
+      id: 'u1',
+      label: 'Maria',
+      origin: 'USER',
+    })
     expect(page.items[0].actor.label).toBe('Automação')
     expect(page.items[0].channel).toBe('Formulário')
     expect(page.items[1].diff).toEqual([
@@ -104,7 +111,11 @@ describe('buildTimelinePage', () => {
         throw new Error('boom')
       }),
     }
-    const ok1 = source('ok', ['CONVERSATION'], [{ rowId: '1', at: '2026-12-01T10:00:00Z' }])
+    const ok1 = source(
+      'ok',
+      ['CONVERSATION'],
+      [{ rowId: '1', at: '2026-12-01T10:00:00Z' }],
+    )
     const page = await buildTimelinePage(
       prismaMock as never,
       scope,
@@ -121,7 +132,12 @@ describe('buildTimelinePage', () => {
       at: `2026-12-0${i + 1}T10:00:00Z`,
     }))
     const src = source('s', ['CAPTURE'], rows)
-    const first = await buildTimelinePage(prismaMock as never, scope, { limit: 2 }, [src])
+    const first = await buildTimelinePage(
+      prismaMock as never,
+      scope,
+      { limit: 2 },
+      [src],
+    )
     expect(first.items.map((i) => i.id)).toEqual(['s:4', 's:3'])
     expect(first.nextCursor).not.toBeNull()
     const second = await buildTimelinePage(
@@ -129,7 +145,9 @@ describe('buildTimelinePage', () => {
       scope,
       {
         limit: 2,
-        cursor: JSON.parse(Buffer.from(first.nextCursor as string, 'base64url').toString()),
+        cursor: JSON.parse(
+          Buffer.from(first.nextCursor as string, 'base64url').toString(),
+        ),
         to: new Date('2026-12-31T00:00:00Z'),
       },
       [src],
@@ -143,7 +161,10 @@ describe('buildTimelinePage', () => {
 describe('CrmTimelineService.list', () => {
   it('requires module access to the record (403)', async () => {
     assertModuleMember.mockResolvedValue(err(forbidden()))
-    const result = await CrmTimelineService.list('u1', 'w1', { type: 'LEAD', id: 'l1' })
+    const result = await CrmTimelineService.list('u1', 'w1', {
+      type: 'LEAD',
+      id: 'l1',
+    })
     expect(result.ok).toBe(false)
     expect(assertModuleMember).toHaveBeenCalledWith('u1', 'w1', 'CRM', {
       resource: 'leads',
@@ -167,8 +188,14 @@ describe('CrmTimelineService.list', () => {
 
   it('answers not found for a record outside the workspace', async () => {
     resolveScope.mockResolvedValue(null)
-    const result = await CrmTimelineService.list('u1', 'w1', { type: 'LEAD', id: 'x' })
-    expect(result).toMatchObject({ ok: false, error: { code: 'RESOURCE_NOT_FOUND' } })
+    const result = await CrmTimelineService.list('u1', 'w1', {
+      type: 'LEAD',
+      id: 'x',
+    })
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'RESOURCE_NOT_FOUND' },
+    })
   })
 
   it('returns an empty page when there are no sources', async () => {
@@ -185,7 +212,11 @@ describe('CrmTimelineService.list', () => {
 describe('CrmTimelineService.record', () => {
   it('stores an event idempotently with the actor of the context', async () => {
     await runWithTimelineContext(
-      { origin: 'AUTOMATION', actorLabel: 'Automação X', source: 'workflow:w9' },
+      {
+        origin: 'AUTOMATION',
+        actorLabel: 'Automação X',
+        source: 'workflow:w9',
+      },
       () =>
         CrmTimelineService.record({
           workspaceId: 'w1',
@@ -228,10 +259,17 @@ describe('CrmTimelineService.record', () => {
 describe('CrmTimelineService.anonymize and CSV', () => {
   it('wipes what identifies the subject but keeps the rows', async () => {
     prismaMock.crmTimelineEvent.updateMany.mockResolvedValue({ count: 3 })
-    const result = await CrmTimelineService.anonymize('w1', { type: 'PERSON', id: 'p1' })
+    const result = await CrmTimelineService.anonymize('w1', {
+      type: 'PERSON',
+      id: 'p1',
+    })
     expect(result).toEqual(ok({ count: 3 }))
     const arg = prismaMock.crmTimelineEvent.updateMany.mock.calls[0][0]
-    expect(arg.where).toMatchObject({ entityType: 'PERSON', entityId: 'p1', anonymizedAt: null })
+    expect(arg.where).toMatchObject({
+      entityType: 'PERSON',
+      entityId: 'p1',
+      anonymizedAt: null,
+    })
     expect(arg.data).toMatchObject({ summary: null, actorLabel: 'Anonimizado' })
     expect(arg.data.anonymizedAt).toBeInstanceOf(Date)
   })

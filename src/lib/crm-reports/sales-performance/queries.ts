@@ -9,13 +9,13 @@ import type { ReportFilters } from '../types'
 import type {
   ClosedLead,
   CohortLead,
-  SalesPerformanceInput,
   SaleRow,
+  SalesPerformanceInput,
   UserActivity,
 } from './build'
 import type { FunnelEvent } from './funnel'
-import { monthlyEquivalent } from './revenue'
 import { computeReplies, type ThreadMessage } from './replies'
+import { monthlyEquivalent } from './revenue'
 import { round, secondsBetween } from './stats'
 
 /** The slice of Prisma these queries use (easy to fake in tests). */
@@ -122,7 +122,11 @@ async function campaignLeadIdsOf(
 ): Promise<string[]> {
   const [recipients, conversions] = await Promise.all([
     db.crmCampaignRecipient.findMany({
-      where: { workspaceId, campaignId: { in: campaignIds }, leadId: { not: null } },
+      where: {
+        workspaceId,
+        campaignId: { in: campaignIds },
+        leadId: { not: null },
+      },
       select: { leadId: true },
       distinct: ['leadId'],
       take: LEAD_CAP,
@@ -467,7 +471,11 @@ async function loadContractMonthly(
         ? { productId: { in: filters.productIds } }
         : {}),
       customer: {
-        status: { in: filters.customerStatus?.length ? filters.customerStatus : ['ACTIVE'] },
+        status: {
+          in: filters.customerStatus?.length
+            ? filters.customerStatus
+            : ['ACTIVE'],
+        },
         ...(userIds ? { accountOwnerId: { in: userIds } } : {}),
       },
     },
@@ -487,8 +495,10 @@ async function loadReplies(
   truncated: string[],
 ): Promise<SalesDataset['replies']> {
   const { workspaceId, filters, userIds } = params
-  const wantsWhatsapp = !filters.channels?.length || filters.channels.includes('WHATSAPP')
-  const wantsEmail = !filters.channels?.length || filters.channels.includes('EMAIL')
+  const wantsWhatsapp =
+    !filters.channels?.length || filters.channels.includes('WHATSAPP')
+  const wantsEmail =
+    !filters.channels?.length || filters.channels.includes('EMAIL')
   const replies: SalesDataset['replies'] = {
     leadReplies: [],
     agentReplies: [],
@@ -544,7 +554,9 @@ async function loadReplies(
           (conversation.assignedUserId &&
             userIds.includes(conversation.assignedUserId)))
       ) {
-        replies.firstResponses.push(secondsBetween(firstInboundAt, firstResponseAt))
+        replies.firstResponses.push(
+          secondsBetween(firstInboundAt, firstResponseAt),
+        )
       }
     }
 
@@ -644,15 +656,21 @@ export async function loadSalesData(
     ...leadFilter,
   }
 
-  const [cohort, closedAndSales, opportunitySales, activity, contractMonthly, replies] =
-    await Promise.all([
-      loadCohort(db, params, leadBase, truncated),
-      loadClosedAndLeadSales(db, params, leadBase, truncated),
-      loadOpportunitySales(db, params, leadFilter, truncated),
-      loadActivity(db, params, leadFilter),
-      loadContractMonthly(db, params, truncated),
-      loadReplies(db, params, leadBase, truncated),
-    ])
+  const [
+    cohort,
+    closedAndSales,
+    opportunitySales,
+    activity,
+    contractMonthly,
+    replies,
+  ] = await Promise.all([
+    loadCohort(db, params, leadBase, truncated),
+    loadClosedAndLeadSales(db, params, leadBase, truncated),
+    loadOpportunitySales(db, params, leadFilter, truncated),
+    loadActivity(db, params, leadFilter),
+    loadContractMonthly(db, params, truncated),
+    loadReplies(db, params, leadBase, truncated),
+  ])
 
   return {
     cohort: cohort.cohort,

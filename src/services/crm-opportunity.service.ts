@@ -46,12 +46,12 @@ import {
   withCustomFields,
   withCustomFieldsList,
 } from './crm-custom-field-sync'
+import { CrmCustomerGrowthHooks } from './crm-customer-growth-hooks.service'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   notifyCrmOpportunityAssigned,
   notifyCrmOpportunityReopened,
 } from './crm-notifications'
-import { CrmCustomerGrowthHooks } from './crm-customer-growth-hooks.service'
 import { CrmOpportunityOwnerService } from './crm-opportunity-owner.service'
 import { emitCrmOpportunityStageWebhooks } from './crm-opportunity-webhooks'
 import { CrmPipelineService } from './crm-pipeline.service'
@@ -613,7 +613,8 @@ export const CrmOpportunityService = {
             : existing.value.productId,
         open: willBeOpen,
         allowDuplicateProduct:
-          dto.allowDuplicateProduct || skipsLeadProductGuard(existing.value.kind),
+          dto.allowDuplicateProduct ||
+          skipsLeadProductGuard(existing.value.kind),
         excludeId: opportunityId,
       })
       if (!linkage.ok) return linkage

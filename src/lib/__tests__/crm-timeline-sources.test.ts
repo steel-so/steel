@@ -1,11 +1,7 @@
 import type { CrmTimelineEvent } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
+import { TIMELINE_SOURCES } from '@/src/lib/crm-timeline/registry'
 import { resolveScope } from '@/src/lib/crm-timeline/scope'
-import {
-  emailOptOutSource,
-  mergeUndoSource,
-  whatsappBlockSource,
-} from '@/src/lib/crm-timeline/sources/comms'
 import {
   contractSource,
   documentEventSource,
@@ -14,6 +10,11 @@ import {
   proposalSource,
   proposalViewSource,
 } from '@/src/lib/crm-timeline/sources/commercial'
+import {
+  emailOptOutSource,
+  mergeUndoSource,
+  whatsappBlockSource,
+} from '@/src/lib/crm-timeline/sources/comms'
 import {
   emailMessageSource,
   whatsappConversationSource,
@@ -39,7 +40,6 @@ import {
   newsletterSource,
 } from '@/src/lib/crm-timeline/sources/marketing'
 import type { SourceQuery } from '@/src/lib/crm-timeline/sources/shared'
-import { TIMELINE_SOURCES } from '@/src/lib/crm-timeline/registry'
 import type { TimelineScope } from '@/src/lib/crm-timeline/types'
 import { TIMELINE_CATEGORIES } from '@/src/lib/crm-timeline/types'
 
@@ -183,8 +183,20 @@ describe('lead sources', () => {
   it('score: rebuilds the running total (before/after)', async () => {
     const db = fakeDb({
       crmLeadScoreEvent: [
-        { id: 'e1', leadId: 'l1', ruleId: 'r1', points: 10, createdAt: d('2026-12-01T10:00:00Z') },
-        { id: 'e2', leadId: 'l1', ruleId: 'r1', points: 5, createdAt: d('2026-12-02T10:00:00Z') },
+        {
+          id: 'e1',
+          leadId: 'l1',
+          ruleId: 'r1',
+          points: 10,
+          createdAt: d('2026-12-01T10:00:00Z'),
+        },
+        {
+          id: 'e2',
+          leadId: 'l1',
+          ruleId: 'r1',
+          points: 5,
+          createdAt: d('2026-12-02T10:00:00Z'),
+        },
       ],
       crmLeadScoringRule: [
         { id: 'r1', field: 'email', operator: 'is_not_empty', value: null },
@@ -203,8 +215,20 @@ describe('lead sources', () => {
   it('score: totals include events before the window', async () => {
     const db = fakeDb({
       crmLeadScoreEvent: [
-        { id: 'e1', leadId: 'l1', ruleId: 'r1', points: 10, createdAt: d('2026-12-01T10:00:00Z') },
-        { id: 'e2', leadId: 'l1', ruleId: 'r1', points: 5, createdAt: d('2026-12-05T10:00:00Z') },
+        {
+          id: 'e1',
+          leadId: 'l1',
+          ruleId: 'r1',
+          points: 10,
+          createdAt: d('2026-12-01T10:00:00Z'),
+        },
+        {
+          id: 'e2',
+          leadId: 'l1',
+          ruleId: 'r1',
+          points: 5,
+          createdAt: d('2026-12-05T10:00:00Z'),
+        },
       ],
       crmLeadScoringRule: [],
     })
@@ -213,7 +237,10 @@ describe('lead sources', () => {
       from: d('2026-12-03T00:00:00Z'),
     })
     expect(entries).toHaveLength(1)
-    expect(entries[0]).toMatchObject({ before: { score: 10 }, after: { score: 15 } })
+    expect(entries[0]).toMatchObject({
+      before: { score: 10 },
+      after: { score: 15 },
+    })
   })
 
   it('closing: a lost deal with the reason, the reopening and the undone loss', async () => {
@@ -278,7 +305,10 @@ describe('lead sources', () => {
       ],
     })
     const entries = await cadenceSource.fetch(db, scope(), Q)
-    expect(entries.map((e) => e.category)).toEqual(['CANCELLATION', 'CLICK_REPLY'])
+    expect(entries.map((e) => e.category)).toEqual([
+      'CANCELLATION',
+      'CLICK_REPLY',
+    ])
     expect(entries[0].actorLabel).toBe('Automação Boas-vindas')
   })
 })
@@ -297,7 +327,12 @@ describe('marketing sources', () => {
     conversationId: 'conv1',
     emailStatus: 'SENT',
     whatsappStatus: 'NONE',
-    campaign: { id: 'camp1', name: 'Black Friday', status: 'COMPLETED', updatedAt: d('2026-12-02T00:00:00Z') },
+    campaign: {
+      id: 'camp1',
+      name: 'Black Friday',
+      status: 'COMPLETED',
+      updatedAt: d('2026-12-02T00:00:00Z'),
+    },
   }
 
   it('campaign recipients: received, opened, clicked and replied', async () => {
@@ -350,20 +385,46 @@ describe('marketing sources', () => {
   it('e-mail campaigns, broadcasts, conversions and lists', async () => {
     const db = fakeDb({
       crmEmailCampaignRecipient: [
-        { id: 'x1', sentAt: d('2026-12-01T10:00:00Z'), campaign: { id: 'ec1', subject: 'Olá' } },
+        {
+          id: 'x1',
+          sentAt: d('2026-12-01T10:00:00Z'),
+          campaign: { id: 'ec1', subject: 'Olá' },
+        },
       ],
       whatsAppBroadcastRecipient: [
-        { id: 'b1', sentAt: d('2026-12-02T10:00:00Z'), broadcastList: { id: 'bl1', name: 'Promo' } },
+        {
+          id: 'b1',
+          sentAt: d('2026-12-02T10:00:00Z'),
+          broadcastList: { id: 'bl1', name: 'Promo' },
+        },
       ],
       crmCampaignConversion: [
-        { id: 'cv1', kind: 'SITE_VIEW', createdAt: d('2026-12-03T10:00:00Z'), siteId: 's1', campaign: { id: 'camp1', name: 'BF' } },
-        { id: 'cv2', kind: 'FORM_SUBMISSION', createdAt: d('2026-12-04T10:00:00Z'), siteId: null, campaign: { id: 'camp1', name: 'BF' } },
+        {
+          id: 'cv1',
+          kind: 'SITE_VIEW',
+          createdAt: d('2026-12-03T10:00:00Z'),
+          siteId: 's1',
+          campaign: { id: 'camp1', name: 'BF' },
+        },
+        {
+          id: 'cv2',
+          kind: 'FORM_SUBMISSION',
+          createdAt: d('2026-12-04T10:00:00Z'),
+          siteId: null,
+          campaign: { id: 'camp1', name: 'BF' },
+        },
       ],
       crmMailingListMember: [
-        { id: 'm1', createdAt: d('2026-12-05T10:00:00Z'), mailingList: { id: 'ml1', name: 'Clientes' } },
+        {
+          id: 'm1',
+          createdAt: d('2026-12-05T10:00:00Z'),
+          mailingList: { id: 'ml1', name: 'Clientes' },
+        },
       ],
     })
-    expect((await emailCampaignRecipientSource.fetch(db, scope(), Q))[0]).toMatchObject({
+    expect(
+      (await emailCampaignRecipientSource.fetch(db, scope(), Q))[0],
+    ).toMatchObject({
       category: 'CAMPAIGN_RECEIVED',
       summary: 'Recebeu o e-mail "Olá"',
     })
@@ -372,7 +433,10 @@ describe('marketing sources', () => {
       source: 'broadcast:bl1',
     })
     const conversions = await campaignConversionSource.fetch(db, scope(), Q)
-    expect(conversions.map((e) => e.action)).toEqual(['page.viewed', 'form.submitted'])
+    expect(conversions.map((e) => e.action)).toEqual([
+      'page.viewed',
+      'form.submitted',
+    ])
     const [member] = await mailingListSource.fetch(db, scope(), Q)
     expect(member).toMatchObject({
       category: 'LIST_MEMBERSHIP',
@@ -436,7 +500,9 @@ describe('conversation sources', () => {
           aiHandoff: false,
           aiCampaignId: null,
           assignedUserId: null,
-          messages: [{ text: 'Posso ajudar?', direction: 'OUT', sentByAi: true }],
+          messages: [
+            { text: 'Posso ajudar?', direction: 'OUT', sentByAi: true },
+          ],
         },
         {
           id: 'conv2',
@@ -468,7 +534,10 @@ describe('conversation sources', () => {
       snippet: 'Posso ajudar?',
       link: { type: 'CONVERSATION', id: 'conv1' },
     })
-    expect(entries[1]).toMatchObject({ action: 'conversation.human', origin: 'USER' })
+    expect(entries[1]).toMatchObject({
+      action: 'conversation.human',
+      origin: 'USER',
+    })
     expect(entries[2]).toMatchObject({
       action: 'conversation.closed',
       snippet: 'Resolvido',
@@ -523,7 +592,10 @@ describe('commercial sources', () => {
       scope({ entityType: 'OPPORTUNITY' }),
       Q,
     )
-    expect(entries.map((e) => e.category)).toEqual(['COMMERCIAL_MOVE', 'SALE_WON_LOST'])
+    expect(entries.map((e) => e.category)).toEqual([
+      'COMMERCIAL_MOVE',
+      'SALE_WON_LOST',
+    ])
   })
 
   it('proposal: lifecycle, expiry as cancellation, signature', async () => {
@@ -541,7 +613,13 @@ describe('commercial sources', () => {
           expiredAt: d('2026-12-20T10:00:00Z'),
           updatedAt: d('2026-12-20T10:00:00Z'),
           status: 'EXPIRED',
-          signatures: [{ id: 'sg1', signerName: 'Jane', signedAt: d('2026-12-03T10:00:00Z') }],
+          signatures: [
+            {
+              id: 'sg1',
+              signerName: 'Jane',
+              signedAt: d('2026-12-03T10:00:00Z'),
+            },
+          ],
         },
       ],
     })
@@ -560,9 +638,27 @@ describe('commercial sources', () => {
   it('document events map to categories', async () => {
     const db = fakeDb({
       documentEvent: [
-        { id: 'de1', type: 'OPENED', actorId: null, createdAt: d('2026-12-01T10:00:00Z'), document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' } },
-        { id: 'de2', type: 'ACCEPTED', actorId: null, createdAt: d('2026-12-02T10:00:00Z'), document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' } },
-        { id: 'de3', type: 'LINK_CLICKED', actorId: null, createdAt: d('2026-12-03T10:00:00Z'), document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' } },
+        {
+          id: 'de1',
+          type: 'OPENED',
+          actorId: null,
+          createdAt: d('2026-12-01T10:00:00Z'),
+          document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' },
+        },
+        {
+          id: 'de2',
+          type: 'ACCEPTED',
+          actorId: null,
+          createdAt: d('2026-12-02T10:00:00Z'),
+          document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' },
+        },
+        {
+          id: 'de3',
+          type: 'LINK_CLICKED',
+          actorId: null,
+          createdAt: d('2026-12-03T10:00:00Z'),
+          document: { id: 'doc1', title: 'Contrato', kind: 'PROPOSAL' },
+        },
       ],
     })
     const entries = await documentEventSource.fetch(db, scope(), Q)
@@ -597,16 +693,22 @@ describe('commercial sources', () => {
         },
       ],
       crmContract: [
-        { id: 'ct1', name: 'Plano', status: 'CANCELED', ownerId: 'u1', updatedAt: d('2026-12-03T10:00:00Z') },
+        {
+          id: 'ct1',
+          name: 'Plano',
+          status: 'CANCELED',
+          ownerId: 'u1',
+          updatedAt: d('2026-12-03T10:00:00Z'),
+        },
       ],
     })
     expect((await proposalViewSource.fetch(db, scope(), Q))[0]).toMatchObject({
       category: 'CONTENT_ACCESSED',
       after: { durationSeconds: 65, scrolledPct: 80, reachedEnd: false },
     })
-    expect((await proposalPresentationSource.fetch(db, scope(), Q))[0].summary).toBe(
-      'Proposta apresentada (interesse alto)',
-    )
+    expect(
+      (await proposalPresentationSource.fetch(db, scope(), Q))[0].summary,
+    ).toBe('Proposta apresentada (interesse alto)')
     expect(
       (await contractSource.fetch(db, scope({ entityType: 'COMPANY' }), Q))[0],
     ).toMatchObject({ category: 'CANCELLATION', action: 'contract.canceled' })
@@ -617,7 +719,13 @@ describe('comms sources', () => {
   it('e-mail opt-out', async () => {
     const db = fakeDb({
       crmEmailOptOut: [
-        { id: 'oo1', email: 'jane@acme.com', source: 'ONE_CLICK', campaignId: 'camp1', createdAt: d('2026-12-01T10:00:00Z') },
+        {
+          id: 'oo1',
+          email: 'jane@acme.com',
+          source: 'ONE_CLICK',
+          campaignId: 'camp1',
+          createdAt: d('2026-12-01T10:00:00Z'),
+        },
       ],
     })
     const [entry] = await emailOptOutSource.fetch(db, scope(), Q)
@@ -632,15 +740,32 @@ describe('comms sources', () => {
   it('WhatsApp broadcast opt-out and contact block', async () => {
     const db = fakeDb({
       whatsAppContact: [
-        { id: 'wc1', broadcastOptedOutAt: d('2026-12-01T10:00:00Z'), broadcastOptOutSource: 'KEYWORD' },
+        {
+          id: 'wc1',
+          broadcastOptedOutAt: d('2026-12-01T10:00:00Z'),
+          broadcastOptOutSource: 'KEYWORD',
+        },
       ],
       whatsAppContactBlock: [
-        { id: 'b1', blockedAt: d('2026-12-02T10:00:00Z'), blockedById: 'u1', reason: 'spam', origin: 'STEEL', connectionId: 'cn1' },
+        {
+          id: 'b1',
+          blockedAt: d('2026-12-02T10:00:00Z'),
+          blockedById: 'u1',
+          reason: 'spam',
+          origin: 'STEEL',
+          connectionId: 'cn1',
+        },
       ],
     })
     const entries = await whatsappBlockSource.fetch(db, scope(), Q)
-    expect(entries.map((e) => e.action)).toEqual(['whatsapp.opted_out', 'whatsapp.blocked'])
-    expect(entries[0]).toMatchObject({ origin: 'WEBHOOK', actorLabel: 'Titular' })
+    expect(entries.map((e) => e.action)).toEqual([
+      'whatsapp.opted_out',
+      'whatsapp.blocked',
+    ])
+    expect(entries[0]).toMatchObject({
+      origin: 'WEBHOOK',
+      actorLabel: 'Titular',
+    })
     expect(entries[1]).toMatchObject({ actorId: 'u1', snippet: 'spam' })
   })
 
@@ -707,7 +832,9 @@ describe('event table', () => {
   })
 
   it('hides the content of an anonymized row', () => {
-    const entry = eventRowToEntry(row({ anonymizedAt: d('2026-12-10T00:00:00Z') }))
+    const entry = eventRowToEntry(
+      row({ anonymizedAt: d('2026-12-10T00:00:00Z') }),
+    )
     expect(entry.before).toBeNull()
     expect(entry.after).toBeNull()
     expect(entry.summary).toBe('Registro anonimizado a pedido do titular')

@@ -64,12 +64,16 @@ describe('Automation lifecycle (browser)', () => {
       )
       await page.getByText('Ativo').first().waitFor()
 
-      await page.getByRole('button', { name: 'Mais ações da automação' }).click()
+      await page
+        .getByRole('button', { name: 'Mais ações da automação' })
+        .click()
       await page.getByRole('menuitem', { name: 'Versões' }).click()
       await page.getByText('Inicial').first().waitFor()
       await page.keyboard.press('Escape')
 
-      await page.getByRole('button', { name: 'Mais ações da automação' }).click()
+      await page
+        .getByRole('button', { name: 'Mais ações da automação' })
+        .click()
       await page
         .getByRole('menuitem', { name: 'Pausar (as em andamento continuam)' })
         .click()

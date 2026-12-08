@@ -12,6 +12,7 @@ import {
   isWithinSendWindow,
   nextSendWindowOpen,
 } from '@/src/lib/crm-campaign/send-window'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { sendEmail } from '@/src/lib/mail/send'
 import { ok, type Result } from '@/src/lib/result'
 import { checkCampaignSender } from '@/src/lib/sending-domain/campaign-sender'
@@ -22,7 +23,6 @@ import {
   CrmCadenceEnrollmentRepository,
   CrmCadenceLookupRepository,
 } from '@/src/repositories/crm-cadence.repository'
-import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'

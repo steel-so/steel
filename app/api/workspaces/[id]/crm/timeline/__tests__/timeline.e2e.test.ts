@@ -268,9 +268,7 @@ describe('GET /api/workspaces/[id]/crm/leads/[leadId]/timeline', () => {
     const page = await timeline(workspace.id, 'leads', lead.id, user.cookie)
     expect(page.items.some((i) => i.category === 'CAPTURE')).toBe(true)
     expect(
-      page.items.some((i) =>
-        i.diff.some((d) => d.label === 'Removido em'),
-      ),
+      page.items.some((i) => i.diff.some((d) => d.label === 'Removido em')),
     ).toBe(true)
   })
 })

@@ -11,12 +11,12 @@ import {
   parseCrmWorkflowDefinition,
   triggerTypeToPrisma,
 } from '@/src/mappers/crm-workflow.mapper'
-import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import {
-  type CrmWorkflowWithActiveVersion,
   CrmWorkflowRepository,
   CrmWorkflowRunRepository,
+  type CrmWorkflowWithActiveVersion,
 } from '@/src/repositories/crm-workflow.repository'
+import { CrmWorkflowTriggerRepository } from '@/src/repositories/crm-workflow-trigger.repository'
 import { runCrmWorkflow } from '@/src/services/crm-workflow-runner'
 
 /** The system trigger of a workflow's active version, when it has one. */

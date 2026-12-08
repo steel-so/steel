@@ -16,8 +16,7 @@ import {
 } from '../crm-customer-renewals'
 
 const NOW = new Date('2026-12-21T12:00:00.000Z')
-const day = (offset: number) =>
-  new Date(NOW.getTime() + offset * 86_400_000)
+const day = (offset: number) => new Date(NOW.getTime() + offset * 86_400_000)
 
 function contract(
   overrides: Partial<RenewalContractFacts> = {},
@@ -195,7 +194,9 @@ describe('renewalNoticeStage', () => {
     expect(renewalNoticeKey('c1', due, 30)).toBe(
       'crm-customer-renewal:c1:2027-02-01:30',
     )
-    expect(renewalNoticeKey('c1', due, 30)).toBe(renewalNoticeKey('c1', due, 30))
+    expect(renewalNoticeKey('c1', due, 30)).toBe(
+      renewalNoticeKey('c1', due, 30),
+    )
     expect(renewalNoticeKey('c1', due, 7)).not.toBe(
       renewalNoticeKey('c1', due, 30),
     )

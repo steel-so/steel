@@ -19,8 +19,8 @@ import { CrmNotificationLimitsRepository } from '@/src/repositories/crm-notifica
 import { CrmNotificationPreferenceRepository } from '@/src/repositories/crm-notification-preference.repository'
 import { NotificationRecipientRepository } from '@/src/repositories/notification-recipient.repository'
 import { CrmNotificationService } from '../crm-notification.service'
-import { workspaceAdminIds } from '../notification-emitter'
 import { NotificationService } from '../notification.service'
+import { workspaceAdminIds } from '../notification-emitter'
 
 const events = vi.mocked(CrmNotificationEventRepository)
 const limitsRepo = vi.mocked(CrmNotificationLimitsRepository)
@@ -656,7 +656,11 @@ describe('CrmNotificationService.releaseDeferred', () => {
     const result = await CrmNotificationService.releaseDeferred(morning)
 
     expect(result).toEqual({ released: 1, digested: 0 })
-    expect(events.claimDeferred).toHaveBeenCalledWith('ev1', 'DELIVERED', morning)
+    expect(events.claimDeferred).toHaveBeenCalledWith(
+      'ev1',
+      'DELIVERED',
+      morning,
+    )
     expect(notifyUsers).toHaveBeenCalledWith(
       expect.objectContaining({
         userIds: ['u1'],
@@ -685,7 +689,11 @@ describe('CrmNotificationService.releaseDeferred', () => {
     const result = await CrmNotificationService.releaseDeferred(morning)
 
     expect(result).toEqual({ released: 0, digested: 1 })
-    expect(events.claimDeferred).toHaveBeenCalledWith('ev1', 'DIGESTED', morning)
+    expect(events.claimDeferred).toHaveBeenCalledWith(
+      'ev1',
+      'DIGESTED',
+      morning,
+    )
     expect(notifyUsers).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'CRM_NOTIFICATION_DIGEST' }),
     )

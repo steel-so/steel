@@ -30,7 +30,8 @@ export function eventRowToEntry(row: CrmTimelineEvent): TimelineEntry {
     before: anonymized ? null : maskSnapshot(row.before as TimelineJson | null),
     after: anonymized ? null : maskSnapshot(row.after as TimelineJson | null),
     link: related[0] ?? null,
-    dedupeKey: row.refType && row.refId ? `${row.refType}:${row.refId}` : undefined,
+    dedupeKey:
+      row.refType && row.refId ? `${row.refType}:${row.refId}` : undefined,
   })
 }
 

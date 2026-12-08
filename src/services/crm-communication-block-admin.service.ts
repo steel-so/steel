@@ -137,9 +137,7 @@ export const CrmCommunicationBlockAdminService = {
     workspaceId: string,
     dto: ImportCrmCommunicationBlocksDTO,
   ): Promise<
-    Result<
-      CrmCommunicationBlockImportPreviewDTO & { created: number | null }
-    >
+    Result<CrmCommunicationBlockImportPreviewDTO & { created: number | null }>
   > {
     const access = await assertModulePrivileged(actorId, workspaceId, 'CRM')
     if (!access.ok) return access

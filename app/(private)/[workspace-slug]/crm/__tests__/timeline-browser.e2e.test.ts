@@ -62,7 +62,10 @@ describe('Record history timeline (browser)', () => {
       user.cookie,
       `/${workspace.slug}/crm/leads/${lead.id}`,
       async (page) => {
-        await page.getByRole('button', { name: /Histórico/ }).first().click()
+        await page
+          .getByRole('button', { name: /Histórico/ })
+          .first()
+          .click()
         const timeline = page.getByTestId('crm-timeline')
         await timeline.waitFor({ state: 'visible' })
 
@@ -88,7 +91,11 @@ describe('Record history timeline (browser)', () => {
     const { user, workspace } = await authenticatedOwner()
     const created = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads`,
-      { name: 'Carlos Lima', emails: ['carlos@globex.com'], jobTitle: 'Analista' },
+      {
+        name: 'Carlos Lima',
+        emails: ['carlos@globex.com'],
+        jobTitle: 'Analista',
+      },
       user.cookie,
     )
     const lead = (await created.json()).data as { id: string }
@@ -102,7 +109,10 @@ describe('Record history timeline (browser)', () => {
       user.cookie,
       `/${workspace.slug}/crm/leads/${lead.id}`,
       async (page) => {
-        await page.getByRole('button', { name: /Histórico/ }).first().click()
+        await page
+          .getByRole('button', { name: /Histórico/ })
+          .first()
+          .click()
         const timeline = page.getByTestId('crm-timeline')
         await timeline.waitFor({ state: 'visible' })
         await timeline

@@ -298,7 +298,9 @@ export function RunTimeline({
               >
                 {WORKFLOW_STEP_STATUS_LABELS[step.status]}
               </span>
-              <span className='truncate'>{workflowNodeLabel(step.nodeType)}</span>
+              <span className='truncate'>
+                {workflowNodeLabel(step.nodeType)}
+              </span>
               {step.attempts > 1 && (
                 <span className='text-muted-foreground'>
                   {step.attempts} tentativas

@@ -64,7 +64,10 @@ async function assignNewLead(
 }
 
 async function unreadCount(workspaceId: string, cookie: string) {
-  const res = await getJson(`/api/workspaces/${workspaceId}/notifications`, cookie)
+  const res = await getJson(
+    `/api/workspaces/${workspaceId}/notifications`,
+    cookie,
+  )
   return ((await res.json()).data as { unreadCount: number }).unreadCount
 }
 
@@ -94,7 +97,9 @@ describe('CRM notification preferences (browser)', () => {
           expect(await card.innerText()).toContain(label)
         }
         // Members do not get the manager limits.
-        expect(await page.getByTestId('crm-notification-limits').count()).toBe(0)
+        expect(await page.getByTestId('crm-notification-limits').count()).toBe(
+          0,
+        )
       },
     )
   })
@@ -124,14 +129,19 @@ describe('CRM notification preferences (browser)', () => {
       owner.cookie,
     )
     await vi.waitFor(
-      async () => expect(await unreadCount(workspace.id, member.cookie)).toBe(1),
+      async () =>
+        expect(await unreadCount(workspace.id, member.cookie)).toBe(1),
       { timeout: 15_000, interval: 300 },
     )
-    await openAs(member.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
-      await page
-        .getByRole('link', { name: 'Caixa de entrada: 1 não lidas' })
-        .waitFor({ state: 'visible' })
-    })
+    await openAs(
+      member.cookie,
+      `/${workspace.slug}/crm/leads`,
+      async (page) => {
+        await page
+          .getByRole('link', { name: 'Caixa de entrada: 1 não lidas' })
+          .waitFor({ state: 'visible' })
+      },
+    )
 
     // 3. Turn it back on on the screen.
     await openAs(
@@ -150,21 +160,28 @@ describe('CRM notification preferences (browser)', () => {
     // 4. The next assignment shows up in the bell and in the inbox.
     await assignNewLead(workspace.id, owner.cookie, member.id, 'Visible Lead')
     await vi.waitFor(
-      async () => expect(await unreadCount(workspace.id, member.cookie)).toBe(2),
+      async () =>
+        expect(await unreadCount(workspace.id, member.cookie)).toBe(2),
       { timeout: 15_000, interval: 300 },
     )
-    await openAs(member.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
-      const bell = page.getByRole('link', { name: 'Caixa de entrada: 2 não lidas' })
-      await bell.waitFor({ state: 'visible' })
-      await bell.click()
-      await page
-        .getByText('Lead atribuído a você: Visible Lead')
-        .first()
-        .waitFor({ state: 'visible' })
-      expect(
-        await page.getByText('Lead atribuído a você: Muted Lead').count(),
-      ).toBe(0)
-    })
+    await openAs(
+      member.cookie,
+      `/${workspace.slug}/crm/leads`,
+      async (page) => {
+        const bell = page.getByRole('link', {
+          name: 'Caixa de entrada: 2 não lidas',
+        })
+        await bell.waitFor({ state: 'visible' })
+        await bell.click()
+        await page
+          .getByText('Lead atribuído a você: Visible Lead')
+          .first()
+          .waitFor({ state: 'visible' })
+        expect(
+          await page.getByText('Lead atribuído a você: Muted Lead').count(),
+        ).toBe(0)
+      },
+    )
   })
 
   it('should lock the in-app switch of a mandatory kind', async () => {

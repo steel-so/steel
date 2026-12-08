@@ -67,7 +67,9 @@ describe('CRM reports hub — provisioning', () => {
     ).json()
     expect(again.data).toHaveLength(2)
     expect(
-      await prisma.crmReportEntry.count({ where: { workspaceId: workspace.id } }),
+      await prisma.crmReportEntry.count({
+        where: { workspaceId: workspace.id },
+      }),
     ).toBe(2)
   })
 

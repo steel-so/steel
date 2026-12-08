@@ -1,6 +1,6 @@
-import { prisma } from '@/src/lib/prisma'
 import { CrmTimelineService } from '@/src/lib/crm-timeline/service'
 import type { TimelineEntityType } from '@/src/lib/crm-timeline/types'
+import { prisma } from '@/src/lib/prisma'
 import {
   type CommunicationBlockEvent,
   onCommunicationBlockEvent,
@@ -14,7 +14,9 @@ const ENTITY_TYPE: Record<(typeof ENTITY_MODELS)[number], TimelineEntityType> =
 type Match = { type: TimelineEntityType; id: string }
 
 /** Leads and contacts that hold the blocked e-mail or phone (domains are too broad to fan out). */
-async function recordsHolding(event: CommunicationBlockEvent): Promise<Match[]> {
+async function recordsHolding(
+  event: CommunicationBlockEvent,
+): Promise<Match[]> {
   const value = event.value
   if (!value || (event.kind !== 'EMAIL' && event.kind !== 'PHONE')) return []
   const field = event.kind === 'EMAIL' ? 'emails' : 'phones'

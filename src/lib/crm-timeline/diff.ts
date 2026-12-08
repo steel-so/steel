@@ -3,7 +3,8 @@ import type { TimelineJson } from './types'
 export const MASK = '••••••'
 
 /** Fields whose values never leave the server: ids, tokens, secrets. */
-const SENSITIVE_FIELD = /(cnpj|cpf|document|token|secret|password|api_?key|hash)/i
+const SENSITIVE_FIELD =
+  /(cnpj|cpf|document|token|secret|password|api_?key|hash)/i
 
 export function isSensitiveField(field: string): boolean {
   return SENSITIVE_FIELD.test(field)
@@ -157,7 +158,9 @@ export function formatValue(value: TimelineJson | undefined): string {
     return value
   }
   if (Array.isArray(value)) {
-    return value.length === 0 ? '—' : value.map((v) => formatValue(v)).join(', ')
+    return value.length === 0
+      ? '—'
+      : value.map((v) => formatValue(v)).join(', ')
   }
   return Object.entries(value)
     .map(([key, inner]) => `${fieldLabel(key)}: ${formatValue(inner)}`)

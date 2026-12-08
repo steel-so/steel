@@ -1,6 +1,9 @@
 import { logger } from '@/lib/axiom/logger'
 import { CrmTimelineService } from '@/src/lib/crm-timeline'
-import { deriveRunSubject, timelineEntityOf } from '@/src/lib/crm-workflow/subject'
+import {
+  deriveRunSubject,
+  timelineEntityOf,
+} from '@/src/lib/crm-workflow/subject'
 import {
   CrmWorkflowGateRepository,
   type StepOutcome,
@@ -41,7 +44,9 @@ export async function claimWaitingRun(
   }
 }
 
-export async function loadRunSteps(runId: string): Promise<StepOutcome[] | null> {
+export async function loadRunSteps(
+  runId: string,
+): Promise<StepOutcome[] | null> {
   try {
     const steps = await CrmWorkflowGateRepository.listSteps(runId)
     return steps.ok ? steps.value : null
@@ -94,7 +99,8 @@ export async function recordRunTimeline(input: {
     await CrmTimelineService.record({
       workspaceId: input.workspaceId,
       entity: { type, id: subject.entityId },
-      category: input.status === 'FAILED' ? 'CAMPAIGN_RECEIVED' : 'COMMERCIAL_MOVE',
+      category:
+        input.status === 'FAILED' ? 'CAMPAIGN_RECEIVED' : 'COMMERCIAL_MOVE',
       action: `workflow.run.${input.status.toLowerCase()}`,
       summary: `Automação "${input.workflowName}" ${label}${
         input.outcome ? `: ${input.outcome}` : ''

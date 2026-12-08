@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Select,
   SelectContent,
@@ -10,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   useCrmGoalHistory,
   useCrmGoalRanking,
@@ -70,7 +70,11 @@ function PickSelect<T extends string>({
 export function GoalRanking({ workspaceId }: { workspaceId: string }) {
   const [metric, setMetric] = useState<GoalMetricKey>('SALES_VALUE')
   const [periodicity, setPeriodicity] = useState<GoalPeriodicity>('MONTHLY')
-  const { data, isLoading } = useCrmGoalRanking(workspaceId, metric, periodicity)
+  const { data, isLoading } = useCrmGoalRanking(
+    workspaceId,
+    metric,
+    periodicity,
+  )
 
   return (
     <section aria-label='Ranking' className='space-y-4'>
@@ -152,7 +156,9 @@ export function GoalRanking({ workspaceId }: { workspaceId: string }) {
 }
 
 function StreakSummary({ streak }: { streak: CrmGoalStreakDTO }) {
-  const rate = streak.total ? Math.round((streak.reached / streak.total) * 100) : 0
+  const rate = streak.total
+    ? Math.round((streak.reached / streak.total) * 100)
+    : 0
   return (
     <dl className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
       {[

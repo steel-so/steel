@@ -51,10 +51,9 @@ vi.mock('@/src/lib/queue/queues', () => ({
 }))
 
 import { auditMutation } from '@/lib/axiom/audit'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import { sendEmail } from '@/src/lib/mail/send'
-import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import {
   type CampaignFunnelCounts,
@@ -63,6 +62,7 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
+import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { SendingDomainRepository } from '@/src/repositories/sending-domain.repository'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import {
@@ -563,7 +563,11 @@ describe('send() — e-mail', () => {
     expect(
       expectOk(await CrmCampaignSendService.send('c1', 'r1', 'EMAIL', NOW)),
     ).toEqual({ status: 'skipped', reason: 'blocked' })
-    expect(recipients.markSkipped).toHaveBeenCalledWith('r1', 'EMAIL', 'blocked')
+    expect(recipients.markSkipped).toHaveBeenCalledWith(
+      'r1',
+      'EMAIL',
+      'blocked',
+    )
     expect(sendEmail).not.toHaveBeenCalled()
   })
 

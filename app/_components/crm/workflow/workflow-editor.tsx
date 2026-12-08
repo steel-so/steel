@@ -66,17 +66,17 @@ import {
   useState,
 } from 'react'
 import { WorkflowConfigPanel } from '@/app/_components/crm/workflow/workflow-config-panel'
-import { WorkflowLifecycleMenu } from '@/app/_components/crm/workflow/workflow-lifecycle-menu'
-import { WorkflowVersionsDrawer } from '@/app/_components/crm/workflow/workflow-versions-drawer'
 import {
   WORKFLOW_NODE_LABELS,
   WORKFLOW_TRIGGER_LABELS,
 } from '@/app/_components/crm/workflow/workflow-labels'
+import { WorkflowLifecycleMenu } from '@/app/_components/crm/workflow/workflow-lifecycle-menu'
 import { WorkflowRunsDrawer } from '@/app/_components/crm/workflow/workflow-runs-drawer'
 import {
   systemTriggerMeta,
   WorkflowTriggerPickerGroups,
 } from '@/app/_components/crm/workflow/workflow-trigger-picker'
+import { WorkflowVersionsDrawer } from '@/app/_components/crm/workflow/workflow-versions-drawer'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { ConfirmAction } from '@/components/ui/confirm-action'
@@ -102,11 +102,11 @@ import {
   useUpdateCrmWorkflowDraft,
 } from '@/src/hooks/use-crm-workflow'
 import type {
+  CrmWorkflowBaseTriggerType,
   CrmWorkflowDefinition,
   CrmWorkflowNodeData,
   CrmWorkflowNodeType,
   CrmWorkflowTriggerData,
-  CrmWorkflowBaseTriggerType,
   CrmWorkflowEdge as WfEdge,
   CrmWorkflowNode as WfNode,
 } from '@/src/schemas/crm-workflow.schema'

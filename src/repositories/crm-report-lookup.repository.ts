@@ -95,7 +95,9 @@ export const CrmReportLookupRepository = {
       const segments = [
         ...new Set([
           ...crmSegments.map((segment) => segment.name),
-          ...leadSegments.flatMap((lead) => (lead.segment ? [lead.segment] : [])),
+          ...leadSegments.flatMap((lead) =>
+            lead.segment ? [lead.segment] : [],
+          ),
         ]),
       ].sort((a, b) => a.localeCompare(b, 'pt-BR'))
       return ok({ campaigns, teams, products, segments })

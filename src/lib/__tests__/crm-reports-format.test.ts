@@ -30,13 +30,19 @@ describe('formatReportValue', () => {
     expect(formatReportValue('2026-11-30T02:00:00.000Z', 'date')).toBe(
       '29/11/2026',
     )
-    expect(formatReportValue(new Date('2026-11-30T12:00:00.000Z'), 'date')).toBe(
-      '30/11/2026',
-    )
+    expect(
+      formatReportValue(new Date('2026-11-30T12:00:00.000Z'), 'date'),
+    ).toBe('30/11/2026')
   })
 
   it('shows the placeholder for null, undefined, blank and garbage', () => {
-    for (const format of ['int', 'percent', 'currency', 'duration', 'date'] as const) {
+    for (const format of [
+      'int',
+      'percent',
+      'currency',
+      'duration',
+      'date',
+    ] as const) {
       expect(formatReportValue(null, format)).toBe('—')
       expect(formatReportValue(undefined, format)).toBe('—')
       expect(formatReportValue('', format)).toBe('—')

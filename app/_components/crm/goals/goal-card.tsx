@@ -119,7 +119,11 @@ export function GoalCard({
         <span className='font-semibold text-lg tabular-nums'>{goal.pct}%</span>
       </div>
 
-      <GoalProgressBar pct={goal.pct} pace={goal.pace} label={`Progresso de ${title}`} />
+      <GoalProgressBar
+        pct={goal.pct}
+        pace={goal.pace}
+        label={`Progresso de ${title}`}
+      />
 
       <dl className='grid grid-cols-3 gap-2 text-xs'>
         <div>

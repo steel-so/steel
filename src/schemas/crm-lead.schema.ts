@@ -1,8 +1,8 @@
 import z from 'zod'
 import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
-import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { LEAD_ORIGINS, normalizeLeadOrigin } from '@/src/lib/crm-lead-origin'
 import { LEAD_SIGNAL_KINDS } from '@/src/lib/crm-lead-signals'
+import { CRM_OPPORTUNITY_LOSS_REASONS } from '@/src/lib/crm-opportunity-loss-reason'
 import { PhoneField } from '@/src/schemas/phone.schema'
 
 export const CrmLeadOriginSchema = z.preprocess(

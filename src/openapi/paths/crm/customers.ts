@@ -4,6 +4,11 @@ import {
   ListCrmCustomersSchema,
 } from '@/src/schemas/crm-customer.schema'
 import {
+  CreateCrmCustomerOpportunitySchema,
+  ListCrmRenewalsSchema,
+  UpdateCrmRenewalStatusSchema,
+} from '@/src/schemas/crm-customer-growth.schema'
+import {
   CreateCrmCustomerContractSchema,
   CreateCrmCustomerFromLeadSchema,
   CreateCrmCustomerSchema,
@@ -12,23 +17,18 @@ import {
   UpdateCrmCustomerContractSchema,
   UpdateCrmCustomerSchema,
 } from '@/src/schemas/crm-customer-record.schema'
-import {
-  CreateCrmCustomerOpportunitySchema,
-  ListCrmRenewalsSchema,
-  UpdateCrmRenewalStatusSchema,
-} from '@/src/schemas/crm-customer-growth.schema'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
   CrmCustomerContractDTO,
-  CrmCustomerOpportunitiesDTO,
-  CrmRecommendationsDTO,
-  CrmRenewalBoardDTO,
   CrmCustomerDetailDTO,
   CrmCustomerFromLeadDTO,
   CrmCustomerLeadLinkDTO,
+  CrmCustomerOpportunitiesDTO,
   CrmCustomerOptionsDTO,
   CrmCustomerRecordListDTO,
   CrmCustomersPageDTO,
+  CrmRecommendationsDTO,
+  CrmRenewalBoardDTO,
 } from '../../schemas/crm/customers'
 import { CRM_ERRORS, crmAccess, describe } from './shared'
 
@@ -410,7 +410,10 @@ export const crmCustomerRoutes: RouteConfig[] = [
     ),
     query: ListCrmRenewalsSchema,
     responses: {
-      200: { description: 'Linhas, faixas e KPIs.', schema: CrmRenewalBoardDTO },
+      200: {
+        description: 'Linhas, faixas e KPIs.',
+        schema: CrmRenewalBoardDTO,
+      },
     },
     errors: [...CRM_ERRORS, 'VALIDATION_ERROR'],
   },

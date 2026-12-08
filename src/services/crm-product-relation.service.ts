@@ -2,8 +2,8 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { validationError } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 import { toCrmProductRelationDTO } from '@/src/mappers/crm-product-relation.mapper'
-import { CrmProductRelationRepository } from '@/src/repositories/crm-product-relation.repository'
 import { CrmProductRepository } from '@/src/repositories/crm-product.repository'
+import { CrmProductRelationRepository } from '@/src/repositories/crm-product-relation.repository'
 import type {
   CreateCrmProductRelationDTO,
   CrmProductRelationDTO,
@@ -48,7 +48,9 @@ export const CrmProductRelationService = {
     const allowed = await access(actorId, workspaceId, 'EDIT')
     if (!allowed.ok) return allowed
     if (dto.relatedProductId === productId) {
-      return err(validationError('Um produto não pode se relacionar a si mesmo'))
+      return err(
+        validationError('Um produto não pode se relacionar a si mesmo'),
+      )
     }
     const product = await CrmProductRepository.findById(productId, workspaceId)
     if (!product.ok) return product

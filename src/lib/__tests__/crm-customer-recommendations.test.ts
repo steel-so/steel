@@ -132,7 +132,11 @@ describe('exclusions', () => {
 
   it('drops inactive and unknown products', () => {
     const withInactive = new Map(catalog)
-    withInactive.set('voip', { id: 'voip', name: 'Telefonia VoIP', active: false })
+    withInactive.set('voip', {
+      id: 'voip',
+      name: 'Telefonia VoIP',
+      active: false,
+    })
     expect(
       rankRecommendations(
         input({

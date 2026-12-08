@@ -102,7 +102,11 @@ export function newsletterTriggerFor(
         kind: 'link-clicked',
         input: {
           ...base,
-          refId: ref('issue', event.issueId, `clicked:${hash(event.url ?? '')}`),
+          refId: ref(
+            'issue',
+            event.issueId,
+            `clicked:${hash(event.url ?? '')}`,
+          ),
           channel: 'EMAIL',
           data: {
             url: event.url,
@@ -116,7 +120,11 @@ export function newsletterTriggerFor(
         kind: 'link-clicked',
         input: {
           ...base,
-          refId: ref('welcome', event.stepId, `clicked:${hash(event.url ?? '')}`),
+          refId: ref(
+            'welcome',
+            event.stepId,
+            `clicked:${hash(event.url ?? '')}`,
+          ),
           channel: 'EMAIL',
           data: {
             url: event.url,

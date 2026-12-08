@@ -1,7 +1,7 @@
 import type { CrmLeadStageValue } from '@/src/lib/crm-funnel'
 import type { ReportKpi, ReportSeries } from '../types'
 import {
-  DURATION_KPI_KEYS,
+  type DURATION_KPI_KEYS,
   MEDIAN_SUFFIX,
   SALES_KPI_DEFINITIONS,
   type SalesKpiKey,
@@ -18,12 +18,7 @@ import {
   type GoalAttainmentRow,
   overallAttainment,
 } from './goals'
-import {
-  annualize,
-  monthKey,
-  monthKeysBetween,
-  monthLabel,
-} from './revenue'
+import { annualize, monthKey, monthKeysBetween, monthLabel } from './revenue'
 import { mean, round, secondsBetween, summarize } from './stats'
 
 export interface UserInfo {
@@ -207,7 +202,9 @@ export function buildSalesPerformance(
   const newMrr = round(
     input.sales.reduce((sum, sale) => sum + sale.monthlyRecurring, 0),
   )
-  const mrr = round(input.contractMonthly.reduce((sum, value) => sum + value, 0))
+  const mrr = round(
+    input.contractMonthly.reduce((sum, value) => sum + value, 0),
+  )
 
   const kpis: ReportKpi[] = [
     ...durationKpis('leadResponseTime', input.replies.leadReplies),

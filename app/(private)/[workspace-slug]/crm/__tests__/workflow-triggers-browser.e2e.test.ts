@@ -65,7 +65,10 @@ describe('Workflow trigger picker (browser)', () => {
         await page.getByText(FAMILY_GROUP_LABEL[family]).waitFor()
         await page.getByRole('menuitem', { name: label }).click()
 
-        await page.getByText(entry?.description ?? '').first().waitFor()
+        await page
+          .getByText(entry?.description ?? '')
+          .first()
+          .waitFor()
         for (const field of entry?.configFields ?? []) {
           await page.getByLabel(field.label).first().waitFor()
         }

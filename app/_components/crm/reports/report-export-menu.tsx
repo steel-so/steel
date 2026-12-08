@@ -14,7 +14,8 @@ export const REPORT_EXPORT_OPTIONS = [
   { format: 'pdf', label: 'PDF (.pdf)' },
 ] as const
 
-export type ReportExportChoice = (typeof REPORT_EXPORT_OPTIONS)[number]['format']
+export type ReportExportChoice =
+  (typeof REPORT_EXPORT_OPTIONS)[number]['format']
 
 /** "Exportar" menu; `onExport` starts the download (the page owns the URL). */
 export function ReportExportMenu({
@@ -28,7 +29,12 @@ export function ReportExportMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button type='button' variant='outline' size='sm' disabled={disabled} />
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={disabled}
+          />
         }
       >
         Exportar

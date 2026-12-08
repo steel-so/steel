@@ -1,5 +1,5 @@
 import {
-  Activity01Icon,
+  type Activity01Icon,
   CancelCircleIcon,
   ChartUpIcon,
   Comment01Icon,

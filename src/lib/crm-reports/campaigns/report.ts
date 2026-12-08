@@ -12,9 +12,9 @@ import {
   leadMatches,
 } from '@/src/lib/crm-reports/campaigns/lead-filter'
 import {
+  ALL_CHANNELS,
   addFunnels,
   addResults,
-  ALL_CHANNELS,
   type CampaignChannel,
   type CampaignFunnel,
   type CampaignResults,
@@ -374,9 +374,11 @@ export async function buildCampaignsReport(
     if (row.personId) personIds.add(row.personId)
   }
 
-  const leadsResult = await Repo.listLeads(workspaceId, [...leadIds], [
-    ...personIds,
-  ])
+  const leadsResult = await Repo.listLeads(
+    workspaceId,
+    [...leadIds],
+    [...personIds],
+  )
   if (!leadsResult.ok) return leadsResult
   const leadsById = new Map<string, ReportLeadRow>(
     leadsResult.value.map((lead) => [lead.id, lead]),
@@ -399,7 +401,8 @@ export async function buildCampaignsReport(
   const touches: Touch[] = []
   for (const row of touchesResult.value) {
     const subject = subjectKey(row.leadId, row.personId, personToLead)
-    if (subject) touches.push({ campaignId: row.campaignId, subject, at: row.at })
+    if (subject)
+      touches.push({ campaignId: row.campaignId, subject, at: row.at })
   }
   const first = firstTouches(touches)
 
@@ -535,7 +538,9 @@ export async function buildCampaignsReport(
     if (line) line.results.proposals += 1
   }
 
-  const ordered = campaigns.map((campaign) => lines.get(campaign.id) as CampaignLine)
+  const ordered = campaigns.map(
+    (campaign) => lines.get(campaign.id) as CampaignLine,
+  )
   const total = emptyFunnel()
   const totalResults = emptyResults()
   const investedResults = emptyResults()
@@ -555,7 +560,9 @@ export async function buildCampaignsReport(
           isTotal: false,
           name: line.campaign.name,
           status: STATUS_LABEL[line.campaign.status] ?? line.campaign.status,
-          startedAt: (line.campaign.startAt ?? line.campaign.createdAt).toISOString(),
+          startedAt: (
+            line.campaign.startAt ?? line.campaign.createdAt
+          ).toISOString(),
           channels: channelsLabel(line.campaign),
         },
         investment,

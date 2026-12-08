@@ -4,8 +4,8 @@ import {
   type CrmWorkflowSystemTriggerType,
   type CrmWorkflowTriggerPayloadInput,
 } from '@/src/lib/crm-workflow/triggers'
-import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmWorkflowSystemTriggerService } from '@/src/services/crm-workflow-system-trigger.service'
 
 type ContactHints = Pick<

@@ -4,12 +4,11 @@ import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import { CrmWorkflowVersionService } from '@/src/services/crm-workflow-version.service'
-import {
-  handleError,
-  successResponse,
-} from '@/utils/http-response'
+import { handleError, successResponse } from '@/utils/http-response'
 
-type Params = { params: Promise<{ id: string; workflowId: string; versionId: string }> }
+type Params = {
+  params: Promise<{ id: string; workflowId: string; versionId: string }>
+}
 
 export const POST = withAxiom(async (_request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()

@@ -10,8 +10,11 @@ import {
   CrmWorkflowRunRepository,
 } from '@/src/repositories/crm-workflow.repository'
 import { CrmWorkflowGateRepository } from '@/src/repositories/crm-workflow-gate.repository'
-import { runCrmWorkflow, resumeCrmWorkflowAfterDelay } from '@/src/services/crm-workflow-runner'
 import { CrmWorkflowRunService } from '@/src/services/crm-workflow-run.service'
+import {
+  resumeCrmWorkflowAfterDelay,
+  runCrmWorkflow,
+} from '@/src/services/crm-workflow-runner'
 import { CrmWorkflowScheduleJob } from '../jobs'
 
 type TickResult = {
@@ -148,7 +151,11 @@ export async function processCrmWorkflowSchedule(
         jobId: job.id,
         ...cleaned.value,
       })
-      return { considered: cleaned.value.workspaces, dispatched: cleaned.value.deleted, errors: 0 }
+      return {
+        considered: cleaned.value.workspaces,
+        dispatched: cleaned.value.deleted,
+        errors: 0,
+      }
     }
     default:
       throw new Error(

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import {
   createFakeCrmCadenceStep,
   createFakeEnrollmentForRun,
 } from '@/src/__tests__/factories/nov-c1-sales-cadences.factory'
-import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
 import { createFakeCrmCadenceRun } from '@/src/__tests__/factories/nov-cadence-followups.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
@@ -33,8 +33,8 @@ import {
   CrmCadenceLookupRepository,
 } from '@/src/repositories/crm-cadence.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
-import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'
 import {
   CADENCE_CONNECTION_RETRY_MS,
