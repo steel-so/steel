@@ -28,7 +28,7 @@ describe('triggerDataOf', () => {
       expect(entry).toBeDefined()
       if (!entry) return
       expect(triggerDataOf(entry).type).toBe(type)
-      expect(systemTriggerMeta(type).label).toBe(entry.label)
+      expect(systemTriggerMeta(type)?.label).toBe(entry.label)
     },
   )
 })

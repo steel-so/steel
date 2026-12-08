@@ -427,11 +427,11 @@ describe('CallButton', () => {
         direction: 'out',
         number: '5511900000000',
         name: null,
-        state: 'active',
+        state: 'in-call',
         answeredAt: 1,
         muted: false,
         endReason: null,
-      } as WebPhoneApi['call'],
+      },
     })
     const spy = mockFetch([caps(), connections([line('c1')])])
     renderWithQuery(
