@@ -37,6 +37,7 @@ export const QueueName = {
   CrmCadences: 'crm-cadences',
   WhatsappAutomations: 'whatsapp-automations',
   CrmHealth: 'crm-health',
+  CrmGoals: 'crm-goals',
   CrmDuplicates: 'crm-duplicates',
   CrmDeals: 'crm-deals',
   ServicedeskTaskReminders: 'servicedesk-task-reminders',
@@ -739,6 +740,23 @@ export type CrmHealthJob = (typeof CrmHealthJob)[keyof typeof CrmHealthJob]
 
 export type CrmHealthJobPayload = {
   [CrmHealthJob.Recompute]: { workspaceId?: string }
+}
+
+/**
+ * CRM goals: `evaluate-alerts` (every 15 min) announces progress, completion
+ * and risk of the goals in their current period; `close-periods` (hourly)
+ * snapshots the periods that ended into `crm_goal_period_results`.
+ */
+export const CrmGoalsJob = {
+  EvaluateAlerts: 'evaluate-alerts',
+  ClosePeriods: 'close-periods',
+} as const
+
+export type CrmGoalsJob = (typeof CrmGoalsJob)[keyof typeof CrmGoalsJob]
+
+export type CrmGoalsJobPayload = {
+  [CrmGoalsJob.EvaluateAlerts]: Record<string, never>
+  [CrmGoalsJob.ClosePeriods]: Record<string, never>
 }
 
 /**

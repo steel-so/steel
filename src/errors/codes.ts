@@ -398,6 +398,7 @@ export const ERROR_CODES = {
   },
   CRM_TASK_NOT_FOUND: { code: 'CRM_TASK_NOT_FOUND', status: 404 },
   CRM_NOTE_NOT_FOUND: { code: 'CRM_NOTE_NOT_FOUND', status: 404 },
+  CRM_GOAL_NOT_FOUND: { code: 'CRM_GOAL_NOT_FOUND', status: 404 },
   CRM_QUOTA_NOT_FOUND: { code: 'CRM_QUOTA_NOT_FOUND', status: 404 },
   CRM_QUOTA_CONFLICT: { code: 'CRM_QUOTA_CONFLICT', status: 409 },
   CRM_REPORT_NOT_FOUND: { code: 'CRM_REPORT_NOT_FOUND', status: 404 },

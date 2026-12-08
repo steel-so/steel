@@ -29,6 +29,11 @@ export default async function CrmOpportunitiesLayout({
             icon: TargetDollarIcon,
           },
           {
+            label: 'Metas',
+            href: `${base}/goals`,
+            icon: TargetDollarIcon,
+          },
+          {
             label: 'Produtos e serviços',
             href: `${base}/products`,
             icon: PackageIcon,

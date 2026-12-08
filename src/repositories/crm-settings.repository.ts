@@ -37,6 +37,9 @@ export const CrmSettingsRepository = {
       funnelAutomationDisabledEvents?: string[]
       funnelAutomationMaxPerLeadPerDay?: number
       funnelNotifyOwner?: boolean
+      goalNotificationsEnabled?: boolean
+      goalAlertThresholds?: number[]
+      goalNotifyManagers?: boolean
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

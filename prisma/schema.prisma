@@ -129,6 +129,8 @@ model User {
   crmQuotasOwned                     CrmQuota[]                    @relation("CrmQuotaOwner")
   crmQuotasCreated                   CrmQuota[]                    @relation("CrmQuotaCreatedBy")
   crmQuotasUpdated                   CrmQuota[]                    @relation("CrmQuotaUpdatedBy")
+  crmGoalsOwned                      CrmGoal[]                     @relation("CrmGoalOwner")
+  crmGoalsCreated                    CrmGoal[]                     @relation("CrmGoalCreatedBy")
   crmReportsCreated                  CrmReport[]                   @relation("CrmReportCreatedBy")
   crmReportsUpdated                  CrmReport[]                   @relation("CrmReportUpdatedBy")
   crmDashboardsCreated               CrmDashboard[]                @relation("CrmDashboardCreatedBy")
@@ -574,6 +576,9 @@ model Workspace {
   crmStickyNotes            CrmStickyNote[]
   crmActivities             CrmActivity[]
   crmQuotas                 CrmQuota[]
+  crmGoals                  CrmGoal[]
+  crmGoalPeriodResults      CrmGoalPeriodResult[]
+  crmGoalAlerts             CrmGoalAlert[]
   crmReports                CrmReport[]
   crmDashboards             CrmDashboard[]
   crmProposals              CrmProposal[]
@@ -2424,6 +2429,7 @@ model WhatsAppTeam {
   members       WhatsAppTeamMember[]
   conversations WhatsAppConversation[]
   slaPolicies   WhatsAppSlaPolicy[]
+  crmGoals      CrmGoal[]
 
   @@unique([workspaceId, name])
   @@index([workspaceId])
@@ -3436,6 +3442,12 @@ model CrmSettings {
   notifyManagersOnStageAuto      Boolean  @default(false) @map("notify_managers_on_stage_auto")
   /// A sent/viewed proposal with no answer after this many days is "pending".
   proposalPendingDays            Int      @default(3) @map("proposal_pending_days")
+  /// Metas comerciais: liga/desliga todos os avisos de meta do workspace.
+  goalNotificationsEnabled Boolean  @default(true) @map("goal_notifications_enabled")
+  /// Percentuais de atingimento que disparam aviso (uma vez por meta e período).
+  goalAlertThresholds  Int[]        @default([50, 80, 100]) @map("goal_alert_thresholds")
+  /// Copia OWNER/ADMIN nos avisos de meta dos vendedores.
+  goalNotifyManagers   Boolean      @default(false) @map("goal_notify_managers")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -3723,6 +3735,111 @@ model CrmQuota {
   @@index([workspaceId])
   @@index([workspaceId, period, periodKey])
   @@map("crm_quotas")
+}
+
+enum CrmGoalPeriodicity {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum CrmGoalScope {
+  USER
+  TEAM
+}
+
+enum CrmGoalMetric {
+  LEADS_CAPTURED
+  LEADS_WORKED
+  LEADS_QUALIFIED
+  MEETINGS_DONE
+  PROPOSALS_SENT
+  CONTRACTS_SIGNED
+  CAMPAIGNS_SENT
+  SALES_WON
+  SALES_VALUE
+  MRR
+}
+
+/// Meta comercial de um vendedor ou de uma equipe. Recorrente pela
+/// periodicidade (dia/semana/mês/trimestre/ano em America/Sao_Paulo) ou presa
+/// a um intervalo próprio (`customStartsAt`/`customEndsAt`). Substitui as
+/// cotas: cada `CrmQuota` ganha uma meta SALES_VALUE ligada por `legacyQuotaId`.
+model CrmGoal {
+  id             String             @id @default(cuid())
+  workspaceId    String             @map("workspace_id")
+  name           String?
+  metric         CrmGoalMetric
+  scope          CrmGoalScope       @default(USER)
+  ownerUserId    String?            @map("owner_user_id")
+  /// Equipe (WhatsAppTeam, o modelo de equipe do workspace) das metas TEAM.
+  teamId         String?            @map("team_id")
+  periodicity    CrmGoalPeriodicity
+  target         Decimal            @db.Decimal(14, 2)
+  customStartsAt DateTime?          @map("custom_starts_at")
+  customEndsAt   DateTime?          @map("custom_ends_at")
+  active         Boolean            @default(true)
+  /// Cota (CrmQuota) que originou esta meta; mantém as duas em sincronia.
+  legacyQuotaId  String?            @unique @map("legacy_quota_id")
+  createdById    String             @map("created_by_id")
+  updatedById    String?            @map("updated_by_id")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+  deletedAt      DateTime?          @map("deleted_at")
+
+  workspace Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User?                 @relation("CrmGoalOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  team      WhatsAppTeam?         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy User                  @relation("CrmGoalCreatedBy", fields: [createdById], references: [id])
+  results   CrmGoalPeriodResult[]
+  alerts    CrmGoalAlert[]
+
+  @@index([workspaceId, active, deletedAt])
+  @@index([workspaceId, ownerUserId])
+  @@index([teamId])
+  @@map("crm_goals")
+}
+
+/// Fechamento de um período de meta: foto do alvo e do realizado, gravada
+/// pelo worker quando o período termina (única por meta e início).
+model CrmGoalPeriodResult {
+  id          String        @id @default(cuid())
+  workspaceId String        @map("workspace_id")
+  goalId      String        @map("goal_id")
+  metric      CrmGoalMetric
+  periodStart DateTime      @map("period_start")
+  periodEnd   DateTime      @map("period_end")
+  target      Decimal       @db.Decimal(14, 2)
+  achieved    Decimal       @db.Decimal(14, 2)
+  pct         Int
+  closedAt    DateTime      @default(now()) @map("closed_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  goal      CrmGoal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, periodStart])
+  @@index([workspaceId, periodStart])
+  @@map("crm_goal_period_results")
+}
+
+/// Aviso de meta já enviado: garante um por meta, período e limite.
+/// `threshold` 0 marca o alerta de risco.
+model CrmGoalAlert {
+  id          String   @id @default(cuid())
+  workspaceId String   @map("workspace_id")
+  goalId      String   @map("goal_id")
+  periodStart DateTime @map("period_start")
+  threshold   Int
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  goal      CrmGoal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, periodStart, threshold])
+  @@index([workspaceId])
+  @@map("crm_goal_alerts")
 }
 
 /// Relatório tabular salvo: fonte + colunas/filtros/agrupamento/ordenação (Json).
@@ -6270,6 +6387,10 @@ enum NotificationKind {
   CRM_GOAL_REACHED
   /// CRM catalog: the day's overflow of CRM notices, grouped in one.
   CRM_NOTIFICATION_DIGEST
+  /// CRM goals: a progress threshold (50/80/...) was crossed.
+  CRM_GOAL_PROGRESS
+  /// CRM goals: little time left and far from the target.
+  CRM_GOAL_AT_RISK
 }
 
 /// Notificação no app (caixa de entrada do usuário no workspace).

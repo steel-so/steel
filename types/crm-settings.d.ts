@@ -28,6 +28,12 @@ export interface CrmSettingsDTO {
   funnelAutomationMaxPerLeadPerDay: number
   /** Avisar o responsável quando a automação move um lead. */
   funnelNotifyOwner: boolean
+  /** Avisos de metas comerciais ligados (padrão: sim). */
+  goalNotificationsEnabled: boolean
+  /** Percentuais de atingimento que disparam aviso (padrão 50, 80, 100). */
+  goalAlertThresholds: number[]
+  /** Copia OWNER/ADMIN nos avisos de meta dos vendedores. */
+  goalNotifyManagers: boolean
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

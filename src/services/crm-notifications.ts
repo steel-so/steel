@@ -650,3 +650,31 @@ export function notifyCrmRetentionTask(input: {
     dedupeKey: `crm-retention-task:${input.dedupeKey}`,
   })
 }
+
+// ─── crm goals ──────────────────────────────────────────────────────────────
+
+/**
+ * Goal alert (progress threshold, goal reached or at risk). The dedupe key
+ * carries goal, period start and threshold, so a re-run never repeats it.
+ */
+export function notifyCrmGoalAlert(input: {
+  workspaceId: string
+  recipients: readonly string[]
+  kind: 'CRM_GOAL_PROGRESS' | 'CRM_GOAL_REACHED' | 'CRM_GOAL_AT_RISK'
+  title: string
+  body: string
+  goalId: string
+  periodStart: Date
+  threshold: number
+}): Promise<number> {
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: input.recipients,
+    actorId: null,
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    path: '/crm/goals',
+    dedupeKey: `crm-goal:${input.goalId}:${input.periodStart.getTime()}:${input.threshold}`,
+  })
+}

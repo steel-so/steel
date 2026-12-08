@@ -13,6 +13,7 @@ import { CrmCustomFieldsPanel } from '@/app/_components/crm/crm-custom-fields-pa
 import { CrmPipelinesPanel } from '@/app/_components/crm/crm-pipelines-panel'
 import { CrmAuditLogSection } from '@/app/_components/settings/crm-audit-log-section'
 import { CrmDealsSettingsSection } from '@/app/_components/settings/crm-deals-settings-section'
+import { CrmGoalsSettingsSection } from '@/app/_components/settings/crm-goals-settings-section'
 import { CrmLeadRulesSection } from '@/app/_components/settings/crm-lead-rules-section'
 import { CrmOpportunityOwnerSection } from '@/app/_components/settings/crm-opportunity-owner-section'
 import { CrmPipelineSettingsSection } from '@/app/_components/settings/crm-pipeline-settings-section'
@@ -78,6 +79,14 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: ChartHistogramIcon,
     description: 'Regras de passagem entre etapas do funil.',
     render: (id) => <CrmPipelineSettingsSection workspaceId={id} />,
+  },
+  {
+    id: 'goals',
+    label: 'Metas',
+    group: 'Funil de vendas',
+    icon: TargetDollarIcon,
+    description: 'Avisos de progresso, conclusão e risco das metas.',
+    render: (id) => <CrmGoalsSettingsSection workspaceId={id} />,
   },
   {
     id: 'deals',

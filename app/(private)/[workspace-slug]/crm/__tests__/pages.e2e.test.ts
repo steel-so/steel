@@ -19,6 +19,7 @@ const SEGMENTS = [
   'pipelines',
   'products',
   'forecast',
+  'goals',
   'tasks',
   'tasks/calendar',
   'notes',

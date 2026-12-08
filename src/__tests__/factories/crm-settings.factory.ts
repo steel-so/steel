@@ -56,6 +56,9 @@ export async function seedCrmSettings(
       | 'funnelAutomationDisabledEvents'
       | 'funnelAutomationMaxPerLeadPerDay'
       | 'funnelNotifyOwner'
+      | 'goalNotificationsEnabled'
+      | 'goalAlertThresholds'
+      | 'goalNotifyManagers'
       | 'updatedById'
     >
   >,

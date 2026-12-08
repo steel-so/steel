@@ -12,6 +12,7 @@ import {
   CrmDuplicatesJob,
   CrmGoogleSyncJob,
   CrmNotificationsJob,
+  CrmGoalsJob,
   CrmHealthJob,
   CrmNewsletterAutomationJob,
   CrmNewsletterJob,
@@ -64,6 +65,7 @@ import {
   getCrmDuplicatesQueue,
   getCrmGoogleSyncQueue,
   getCrmNotificationsQueue,
+  getCrmGoalsQueue,
   getCrmHealthQueue,
   getCrmNewsletterAutomationQueue,
   getCrmNewsletterQueue,
@@ -119,6 +121,8 @@ import {
   CrmGoogleSyncCron,
   CrmNotificationsReleaseCron,
   CrmProposalPendingScanCron,
+  CrmGoalAlertsCron,
+  CrmGoalCloseCron,
   CrmHealthCron,
   CrmNewsletterAbTickCron,
   CrmNewsletterAutomationCron,
@@ -696,6 +700,27 @@ export async function scheduleCrmHealthJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_health_registered', {
     component: 'Worker',
     pattern: CrmHealthCron,
+    timezone: RetentionTimezone,
+  })
+}
+
+export async function scheduleCrmGoalsJobs(): Promise<void> {
+  const queue = getCrmGoalsQueue()
+  await queue.upsertJobScheduler(
+    CrmGoalsJob.EvaluateAlerts,
+    { pattern: CrmGoalAlertsCron, tz: RetentionTimezone },
+    { name: CrmGoalsJob.EvaluateAlerts, data: {} },
+  )
+  await queue.upsertJobScheduler(
+    CrmGoalsJob.ClosePeriods,
+    { pattern: CrmGoalCloseCron, tz: RetentionTimezone },
+    { name: CrmGoalsJob.ClosePeriods, data: {} },
+  )
+
+  logger.info('queue.scheduler.crm_goals_registered', {
+    component: 'Worker',
+    alerts: CrmGoalAlertsCron,
+    close: CrmGoalCloseCron,
     timezone: RetentionTimezone,
   })
 }

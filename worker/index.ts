@@ -31,6 +31,7 @@ import { processCrmDeals } from '../src/lib/queue/processors/crm-deals'
 import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates'
 import { processCrmGoogleSync } from '../src/lib/queue/processors/crm-google-sync'
 import { processCrmNotifications } from '../src/lib/queue/processors/crm-notifications'
+import { processCrmGoals } from '../src/lib/queue/processors/crm-goals'
 import { processCrmHealth } from '../src/lib/queue/processors/crm-health'
 import { processCrmNewsletter } from '../src/lib/queue/processors/crm-newsletter'
 import { processCrmNewsletterAutomation } from '../src/lib/queue/processors/crm-newsletter-automation'
@@ -98,6 +99,7 @@ import {
   scheduleCrmGoogleSyncJobs,
   scheduleIntegrationStatusScanJobs,
   scheduleCrmNotificationsJobs,
+  scheduleCrmGoalsJobs,
   scheduleCrmHealthJobs,
   scheduleCrmNewsletterAutomationJobs,
   scheduleCrmNewsletterJobs,
@@ -338,6 +340,7 @@ async function main(): Promise<void> {
     registerWorker(QueueName.WhatsappAutomations, processWhatsappAutomations),
   )
   workers.push(registerWorker(QueueName.CrmHealth, processCrmHealth))
+  workers.push(registerWorker(QueueName.CrmGoals, processCrmGoals))
   workers.push(registerWorker(QueueName.CrmDeals, processCrmDeals))
   workers.push(registerWorker(QueueName.CrmDuplicates, processCrmDuplicates))
   workers.push(registerWorker(QueueName.SteelAgents, processSteelAgents))
@@ -444,6 +447,7 @@ async function main(): Promise<void> {
   await scheduleCrmCadencesJobs()
   await scheduleWhatsappAutomationsJobs()
   await scheduleCrmHealthJobs()
+  await scheduleCrmGoalsJobs()
   await scheduleCrmDealsJobs()
   await scheduleCrmDuplicatesJobs()
   await scheduleServicedeskTaskRemindersJobs()

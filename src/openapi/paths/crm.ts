@@ -18,6 +18,7 @@ import { crmDuplicateRoutes } from './crm/duplicates'
 import { crmEmailRoutes } from './crm/email'
 import { crmEmailEditorRoutes } from './crm/email-editor'
 import { crmForecastRoutes } from './crm/forecast'
+import { crmGoalRoutes } from './crm/goals'
 import { crmFormsRoutes } from './crm/forms'
 import { crmGoogleRoutes } from './crm/google'
 import { crmHealthRoutes } from './crm/health'
@@ -74,6 +75,7 @@ const routes: RouteConfig[] = [
   ...crmEmailRoutes,
   ...crmEmailEditorRoutes,
   ...crmForecastRoutes,
+  ...crmGoalRoutes,
   ...crmFormsRoutes,
   ...crmHookVaultRoutes,
   ...crmBannerRoutes,

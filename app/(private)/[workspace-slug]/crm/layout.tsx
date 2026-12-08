@@ -153,6 +153,7 @@ export default async function CrmLayout({
                   `${base}/products`,
                   `${base}/pipelines`,
                   `${base}/forecast`,
+                  `${base}/goals`,
                 ]}
               >
                 Oportunidades
