@@ -32,6 +32,7 @@ import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates
 import { processCrmGoogleSync } from '../src/lib/queue/processors/crm-google-sync'
 import { processCrmNotifications } from '../src/lib/queue/processors/crm-notifications'
 import { processCrmHealth } from '../src/lib/queue/processors/crm-health'
+import { processCrmLeadInactivity } from '../src/lib/queue/processors/crm-lead-inactivity'
 import { processCrmNewsletter } from '../src/lib/queue/processors/crm-newsletter'
 import { processCrmNewsletterAutomation } from '../src/lib/queue/processors/crm-newsletter-automation'
 import { processCrmProposalExpiry } from '../src/lib/queue/processors/crm-proposal-expiry'
@@ -99,6 +100,7 @@ import {
   scheduleIntegrationStatusScanJobs,
   scheduleCrmNotificationsJobs,
   scheduleCrmHealthJobs,
+  scheduleCrmLeadInactivityJobs,
   scheduleCrmNewsletterAutomationJobs,
   scheduleCrmNewsletterJobs,
   scheduleCrmScheduledSendJobs,
@@ -401,6 +403,7 @@ async function main(): Promise<void> {
   )
   workers.push(
     registerWorker(QueueName.DocumentsExpiry, processDocumentsExpiry),
+    registerWorker(QueueName.CrmLeadInactivity, processCrmLeadInactivity),
     registerWorker(QueueName.DocumentsAnalytics, processDocumentsAnalytics),
   )
   // Concurrency 1 (default): one workspace migrates at a time.
@@ -464,6 +467,7 @@ async function main(): Promise<void> {
   await scheduleCrmNewsletterAutomationJobs()
   await scheduleDocumentsPdfJobs()
   await scheduleDocumentsExpiryJobs()
+  await scheduleCrmLeadInactivityJobs()
   await scheduleDocumentsAnalyticsJobs()
   await enqueueDocumentsLegacyImport()
   voiceAgentServer = await startVoiceAgentServer()

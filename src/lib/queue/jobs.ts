@@ -70,6 +70,7 @@ export const QueueName = {
   DocumentsAi: 'documents-ai',
   // documents backend (ADR 0063): daily expiry of sent documents
   DocumentsExpiry: 'documents-expiry',
+  CrmLeadInactivity: 'crm-lead-inactivity',
   DocumentsAnalytics: 'documents-analytics',
   DocumentsLegacyImport: 'documents-legacy-import',
   // site-ai fidelity: Chromium capture of a reference page (docs/site-ai-fidelity.md)
@@ -1363,6 +1364,22 @@ export type DocumentsExpiryJob =
 
 export type DocumentsExpiryJobPayload = {
   [DocumentsExpiryJob.RunTick]: Record<string, never>
+}
+
+/**
+ * Daily tick that marks open leads with no interaction for the idle window as
+ * `no_interaction` (negative points, one level colder), once per stretch of
+ * silence (`CrmLeadSignalService.markIdleLeads`).
+ */
+export const CrmLeadInactivityJob = {
+  RunTick: 'run-tick',
+} as const
+
+export type CrmLeadInactivityJob =
+  (typeof CrmLeadInactivityJob)[keyof typeof CrmLeadInactivityJob]
+
+export type CrmLeadInactivityJobPayload = {
+  [CrmLeadInactivityJob.RunTick]: Record<string, never>
 }
 
 /**

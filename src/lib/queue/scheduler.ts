@@ -13,6 +13,7 @@ import {
   CrmGoogleSyncJob,
   CrmNotificationsJob,
   CrmHealthJob,
+  CrmLeadInactivityJob,
   CrmNewsletterAutomationJob,
   CrmNewsletterJob,
   CrmProposalExpiryJob,
@@ -65,6 +66,7 @@ import {
   getCrmGoogleSyncQueue,
   getCrmNotificationsQueue,
   getCrmHealthQueue,
+  getCrmLeadInactivityQueue,
   getCrmNewsletterAutomationQueue,
   getCrmNewsletterQueue,
   getCrmProposalExpiryQueue,
@@ -120,6 +122,7 @@ import {
   CrmNotificationsReleaseCron,
   CrmProposalPendingScanCron,
   CrmHealthCron,
+  CrmLeadInactivityCron,
   CrmNewsletterAbTickCron,
   CrmNewsletterAutomationCron,
   CrmNewsletterDigestTickCron,
@@ -1059,6 +1062,22 @@ export async function scheduleCrmNewsletterAutomationJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_newsletter_automation_registered', {
     component: 'Worker',
     ...cron,
+    timezone: RetentionTimezone,
+  })
+}
+
+/** Lead classification: daily idle-lead marking (00:20). */
+export async function scheduleCrmLeadInactivityJobs(): Promise<void> {
+  const queue = getCrmLeadInactivityQueue()
+  await queue.upsertJobScheduler(
+    CrmLeadInactivityJob.RunTick,
+    { pattern: CrmLeadInactivityCron, tz: RetentionTimezone },
+    { name: CrmLeadInactivityJob.RunTick, data: {} },
+  )
+
+  logger.info('queue.scheduler.crm_lead_inactivity_registered', {
+    component: 'Worker',
+    pattern: CrmLeadInactivityCron,
     timezone: RetentionTimezone,
   })
 }
