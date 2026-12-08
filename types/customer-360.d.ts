@@ -129,5 +129,8 @@ export interface Customer360DTO {
 export interface Customer360OpenWhatsappResultDTO {
   conversationId: string
   contactId: string
+  connectionId: string
   phone: string
+  /** The contact opted out of broadcasts; the 1:1 conversation still opens. */
+  optedOut: boolean
 }

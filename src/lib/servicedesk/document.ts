@@ -177,9 +177,3 @@ export function whatsappCandidates(value: string | null | undefined): string[] {
   }
   return candidates
 }
-
-/** Link `wa.me` para o número (normalizado); `null` sem número. */
-export function whatsappLink(value: string | null | undefined): string | null {
-  const phone = normalizePhone(value)
-  return phone ? `https://wa.me/${phone}` : null
-}

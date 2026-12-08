@@ -11,6 +11,16 @@ export type StartWhatsAppConversationDTO = z.infer<
   typeof StartWhatsAppConversationSchema
 >
 
+/** Opens (or reuses) the conversation of a bare phone, e.g. from a directory. */
+export const OpenWhatsAppByPhoneSchema = z.object({
+  phone: z.string().trim().min(1, 'Telefone é obrigatório').max(40),
+  name: z.string().trim().max(120).optional(),
+  connectionId: z.string().min(1).optional(),
+  intent: z.enum(['whatsapp', 'call']).optional(),
+})
+
+export type OpenWhatsAppByPhoneDTO = z.infer<typeof OpenWhatsAppByPhoneSchema>
+
 export const CloseWhatsAppConversationSchema = z.object({
   reason: z
     .string()

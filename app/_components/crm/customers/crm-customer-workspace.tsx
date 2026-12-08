@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import {
   Calendar01Icon,
   Mail01Icon,
   TelephoneIcon,
@@ -25,7 +29,7 @@ import type {
   CrmCustomerRecordDTO,
   CrmCustomerStatus,
 } from '@/src/schemas/crm-customer-record.schema'
-import { formatRecordDate, whatsappHref } from '../records/crm-record-format'
+import { formatRecordDate } from '../records/crm-record-format'
 import { RecordAvatar, RecordFilter } from '../records/crm-record-list'
 import { CrmRecordSheet } from '../records/crm-record-sheet'
 import {
@@ -351,7 +355,15 @@ export function CustomerSheet({
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(customer.phone ?? undefined),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ phone: customer.phone ?? '', name: customer.name }}
+              hasPhone={Boolean(customer.phone)}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'E-mail',
@@ -363,7 +375,15 @@ export function CustomerSheet({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: customer.phone ? `tel:${customer.phone}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ phone: customer.phone ?? '', name: customer.name }}
+              hasPhone={Boolean(customer.phone)}
+              variant='icon'
+            />
+          ),
         },
       ]}
       facts={[

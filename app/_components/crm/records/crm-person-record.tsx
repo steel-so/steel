@@ -8,6 +8,10 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import {
   CrmMetricCard,
@@ -27,7 +31,6 @@ import {
   formatBrl,
   formatRecordDate,
   formatRecordDateTime,
-  whatsappHref,
 } from './crm-record-format'
 
 const TASK_STATUS = {
@@ -106,13 +109,29 @@ export function CrmPersonRecord({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: data.phones[0] ? `tel:${data.phones[0]}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: data.id }}
+              hasPhone={data.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(data.phones[0]),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: data.id }}
+              hasPhone={data.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
       ]}
       meta={`Criado em ${formatRecordDate(data.createdAt)}`}

@@ -1,10 +1,12 @@
 'use client'
 
-import { WhatsappIcon } from '@hugeicons-pro/core-stroke-rounded'
+import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { LeadCadencePanel } from '@/app/_components/crm/cadences/lead-cadence-panel'
 import {
   STAGE_LABELS,
@@ -42,7 +44,7 @@ import { SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
-import { apiFetch, isApiErrorCode } from '@/src/hooks/_fetch'
+import { apiFetch } from '@/src/hooks/_fetch'
 import {
   useCloseCrmLeadLost,
   useCloseCrmLeadWon,
@@ -62,8 +64,6 @@ import {
   useResourceList,
 } from '@/src/hooks/use-crm-resource-list'
 import { useCrmSettings } from '@/src/hooks/use-crm-settings'
-import { useOpenLeadWhatsapp } from '@/src/hooks/use-lead-whatsapp'
-import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import {
   CnpjNotFoundError,
   formatCnpj,
@@ -177,35 +177,6 @@ function LeadContacts({
   slug: string
   lead: CrmLeadDTO
 }) {
-  const router = useRouter()
-  const capabilities = useSteelAiCapabilities(workspaceId)
-  const whatsappEnabled = (capabilities.data?.modules ?? []).includes(
-    'COMMUNICATION',
-  )
-  const openWhatsapp = useOpenLeadWhatsapp(workspaceId, lead.id)
-
-  function open(phone: string) {
-    openWhatsapp.mutate(phone, {
-      onSuccess: (result) =>
-        router.push(`/${slug}/zap?conversa=${result.conversationId}`),
-      onError: (error) => {
-        if (isApiErrorCode(error, 'WHATSAPP_CONNECTION_NOT_FOUND')) {
-          toast.error(
-            'Nenhum número de WhatsApp conectado. Conecte um número para conversar com os leads.',
-            {
-              action: {
-                label: 'Conectar número',
-                onClick: () => router.push(`/${slug}/settings/whatsapp`),
-              },
-            },
-          )
-          return
-        }
-        notify.error(error, 'Não foi possível abrir a conversa no WhatsApp.')
-      },
-    })
-  }
-
   return (
     <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm'>
       <dt className='text-muted-foreground'>E-mail</dt>
@@ -226,34 +197,29 @@ function LeadContacts({
       <dd className='min-w-0'>
         {lead.phones.length === 0
           ? '—'
-          : lead.phones.map((phone) =>
-              whatsappEnabled ? (
-                <button
-                  key={phone}
-                  type='button'
-                  title='Abrir conversa no WhatsApp com este número'
-                  aria-label={`Abrir conversa no WhatsApp com ${toDisplayPhone(phone)}`}
-                  disabled={openWhatsapp.isPending}
-                  onClick={() => open(phone)}
-                  className='flex items-center gap-1.5 text-left hover:underline disabled:opacity-60'
-                >
-                  <SteelIcon
-                    icon={WhatsappIcon}
-                    strokeWidth={2}
-                    className='size-3.5 shrink-0 text-emerald-600'
-                  />
-                  {toDisplayPhone(phone)}
-                </button>
-              ) : (
-                <a
-                  key={phone}
-                  href={`tel:${phone}`}
-                  className='block hover:underline'
-                >
-                  {toDisplayPhone(phone)}
-                </a>
-              ),
-            )}
+          : lead.phones.map((phone) => (
+              <div key={phone} className='flex items-center gap-1.5'>
+                <span>{toDisplayPhone(phone)}</span>
+                <CallButton
+                  workspaceId={workspaceId}
+                  slug={slug}
+                  target={{ leadId: lead.id }}
+                  phone={phone}
+                  variant='icon'
+                  size='xs'
+                  label={`Ligar para ${toDisplayPhone(phone)}`}
+                />
+                <WhatsAppButton
+                  workspaceId={workspaceId}
+                  slug={slug}
+                  target={{ leadId: lead.id }}
+                  phone={phone}
+                  variant='icon'
+                  size='xs'
+                  label={`Abrir conversa no WhatsApp com ${toDisplayPhone(phone)}`}
+                />
+              </div>
+            ))}
       </dd>
     </dl>
   )

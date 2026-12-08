@@ -148,7 +148,7 @@ export function SdCustomerQuickCreateDialog({
         <SdDocumentInput value={document} onChange={setDocument} />
       </SdField>
       <SdField label='WhatsApp'>
-        <SdPhoneInput value={whatsapp} onChange={setWhatsapp} whatsapp />
+        <SdPhoneInput value={whatsapp} onChange={setWhatsapp} />
       </SdField>
     </QuickDialog>
   )
@@ -223,7 +223,7 @@ export function SdContactQuickCreateDialog({
         />
       </SdField>
       <SdField label='WhatsApp'>
-        <SdPhoneInput value={whatsapp} onChange={setWhatsapp} whatsapp />
+        <SdPhoneInput value={whatsapp} onChange={setWhatsapp} />
       </SdField>
     </QuickDialog>
   )

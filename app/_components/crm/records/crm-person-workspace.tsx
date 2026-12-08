@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import {
   Calendar01Icon,
   Mail01Icon,
   TelephoneIcon,
@@ -23,7 +27,7 @@ import {
 } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import type { CrmPersonDTO } from '@/types/crm-person'
-import { formatRecordDate, whatsappHref } from './crm-record-format'
+import { formatRecordDate } from './crm-record-format'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
 import { CrmRecordSheet } from './crm-record-sheet'
 import {
@@ -272,7 +276,15 @@ function PersonSheet({
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(person.phones[0]),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: person.id }}
+              hasPhone={person.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'E-mail',
@@ -284,7 +296,15 @@ function PersonSheet({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: person.phones[0] ? `tel:${person.phones[0]}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ personId: person.id }}
+              hasPhone={person.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
       ]}
       facts={[

@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import {
   CheckmarkCircle02Icon,
   Mail01Icon,
   Money03Icon,
@@ -40,7 +44,6 @@ import {
   formatBrl,
   formatRecordDate,
   formatRecordDateTime,
-  whatsappHref,
 } from '../records/crm-record-format'
 import {
   CustomerOpportunitiesTab,
@@ -126,13 +129,29 @@ export function CrmCustomerRecord({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: customer.phone ? `tel:${customer.phone}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ phone: customer.phone ?? '', name: customer.name }}
+              hasPhone={Boolean(customer.phone)}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(customer.phone ?? undefined),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ phone: customer.phone ?? '', name: customer.name }}
+              hasPhone={Boolean(customer.phone)}
+              variant='icon'
+            />
+          ),
         },
       ]}
       meta={

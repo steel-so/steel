@@ -31,8 +31,12 @@ interface UpdateWhatsAppConnectionInput {
   metaAccessToken?: string
 }
 
-export function useWhatsAppConnections(workspaceId: string) {
+export function useWhatsAppConnections(
+  workspaceId: string,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
+    enabled: options.enabled ?? true,
     queryKey: CONNECTIONS_KEY(workspaceId),
     queryFn: () =>
       apiFetch<WhatsAppConnectionDTO[]>(

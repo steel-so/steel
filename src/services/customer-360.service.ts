@@ -1,10 +1,10 @@
 import 'server-only'
+import type { WhatsAppContact } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import {
   crmOpportunityNotFound,
   crmPersonNotFound,
   validationError,
-  whatsappConnectionNotFound,
 } from '@/src/errors'
 import { can } from '@/src/lib/permissions'
 import { toStoredPhone } from '@/src/lib/phone-br'
@@ -25,7 +25,6 @@ import {
   Customer360Repository,
   type Customer360Seed,
 } from '@/src/repositories/customer-360.repository'
-import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import type {
   Customer360Query,
   OpenCustomerWhatsappInput,
@@ -39,10 +38,12 @@ import {
   assertModuleMember,
   type MembershipContext,
 } from './authz'
+import {
+  ContactConversationService,
+  recordContactStarted,
+} from './contact-conversation.service'
 import { ensureLeadContact } from './crm-lead-contact-sync'
-import { pickLeadConnection } from './crm-lead-whatsapp.service'
 import { SdAccess } from './sd-access'
-import { WhatsAppConversationService } from './whatsapp-conversation.service'
 import {
   loadVisibleConversation,
   resolveConversationScope,
@@ -240,17 +241,20 @@ export const Customer360Service = {
           resource: 'people',
           entity: 'crm_person',
           id: input.personId,
+          link: { personId: input.personId },
         } as const)
       : input.opportunityId
         ? ({
             resource: 'opportunities',
             entity: 'crm_opportunity',
             id: input.opportunityId,
+            link: { opportunityId: input.opportunityId },
           } as const)
         : ({
             resource: 'companies',
             entity: 'crm_company',
             id: input.companyId as string,
+            link: { companyId: input.companyId as string },
           } as const)
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: subject.resource,
@@ -283,7 +287,7 @@ export const Customer360Service = {
       )
     }
 
-    let contact: { id: string; phone: string } | null = null
+    let contact: { record: WhatsAppContact; phone: string } | null = null
     for (const phone of candidates) {
       const ensured = await ensureLeadContact(
         workspaceId,
@@ -292,7 +296,7 @@ export const Customer360Service = {
       )
       if (!ensured.ok) return ensured
       if (ensured.value) {
-        contact = { id: ensured.value.id, phone }
+        contact = { record: ensured.value, phone }
         break
       }
     }
@@ -300,30 +304,26 @@ export const Customer360Service = {
       return err(validationError('Telefone inválido para o WhatsApp'))
     }
 
-    const connections =
-      await WhatsAppConnectionRepository.listByWorkspace(workspaceId)
-    if (!connections.ok) return connections
-    const connection = pickLeadConnection(connections.value)
-    if (!connection) return err(whatsappConnectionNotFound())
-
-    const conversation = await WhatsAppConversationService.start(
-      actorId,
-      workspaceId,
-      { contactId: contact.id, connectionId: connection.id },
-    )
-    if (!conversation.ok) return conversation
+    const opened = await ContactConversationService.open(actorId, workspaceId, {
+      contact: contact.record,
+      connectionId: input.connectionId,
+      intent: input.intent,
+    })
+    if (!opened.ok) return opened
 
     auditMutation({
       entity: subject.entity,
       action: 'update',
       actorId,
       targetId: subject.id,
-      meta: { whatsappConversationId: conversation.value.id },
+      meta: { whatsappConversationId: opened.value.conversationId },
     })
-    return ok({
-      conversationId: conversation.value.id,
-      contactId: contact.id,
+    await recordContactStarted(workspaceId, actorId, {
+      kind: input.intent === 'call' ? 'call' : 'whatsapp',
+      subject: subject.link,
       phone: contact.phone,
+      conversationId: opened.value.conversationId,
     })
+    return ok({ ...opened.value, phone: contact.phone })
   },
 }

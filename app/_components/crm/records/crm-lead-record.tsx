@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import {
   AddCircleIcon,
   Calendar01Icon,
   Mail01Icon,
@@ -40,7 +44,6 @@ import {
   formatBrl,
   formatRecordDate,
   formatRecordDateTime,
-  whatsappHref,
 } from './crm-record-format'
 
 const CHANNEL_LABELS = {
@@ -171,13 +174,29 @@ export function CrmLeadRecord({
             label: 'Ligar',
             icon: TelephoneIcon,
             tone: 'green',
-            href: lead.phones[0] ? `tel:${lead.phones[0]}` : undefined,
+            element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
           },
           {
             label: 'WhatsApp',
             icon: WhatsappIcon,
             tone: 'green',
-            href: whatsappHref(lead.phones[0]),
+            element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
           },
         ]}
         meta={`Captado em ${formatRecordDate(lead.capturedAt)}`}

@@ -27,14 +27,6 @@ export const formatBrl = (value: number | null | undefined) =>
 
 export const digitsOnly = (value: string) => value.replace(/\D/g, '')
 
-/** Wa.me link for a Brazilian number typed with or without the country code. */
-export function whatsappHref(phone: string | undefined): string | undefined {
-  if (!phone) return undefined
-  const digits = digitsOnly(phone)
-  if (digits.length < 10) return undefined
-  return `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}`
-}
-
 export function initialsOf(name: string): string {
   return (
     name

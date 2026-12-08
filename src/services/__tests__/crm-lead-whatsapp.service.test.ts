@@ -17,6 +17,15 @@ vi.mock('@/src/services/authz', () => ({
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/whatsapp-connection.repository')
 vi.mock('@/src/repositories/whatsapp-contact.repository')
+vi.mock('@/src/services/crm-communication-block.service', () => ({
+  CrmCommunicationBlockService: { assertNotBlocked: vi.fn() },
+}))
+vi.mock('@/src/services/whatsapp-contact-block.service', () => ({
+  WhatsAppContactBlockService: { assertCanSend: vi.fn() },
+}))
+vi.mock('@/src/lib/crm-timeline', () => ({
+  CrmTimelineService: { record: vi.fn() },
+}))
 vi.mock('@/src/services/whatsapp-conversation.service', () => ({
   WhatsAppConversationService: { start: vi.fn() },
 }))
@@ -24,7 +33,10 @@ vi.mock('@/src/services/whatsapp-conversation.service', () => ({
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
+import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import { assertModuleEnabled, assertModuleMember } from '@/src/services/authz'
+import { CrmTimelineService } from '@/src/lib/crm-timeline'
 import { WhatsAppConversationService } from '@/src/services/whatsapp-conversation.service'
 import { ensureLeadContact, syncLeadContacts } from '../crm-lead-contact-sync'
 import {
@@ -36,6 +48,9 @@ const leadRepo = vi.mocked(CrmLeadRepository)
 const connRepo = vi.mocked(WhatsAppConnectionRepository)
 const contactRepo = vi.mocked(WhatsAppContactRepository)
 const start = vi.mocked(WhatsAppConversationService.start)
+const blocks = vi.mocked(WhatsAppContactBlockService)
+const blocklist = vi.mocked(CrmCommunicationBlockService)
+const timeline = vi.mocked(CrmTimelineService.record)
 
 const zapi = createFakeWhatsAppConnection({
   id: 'zapi',
@@ -63,6 +78,8 @@ beforeEach(() => {
   )
   connRepo.listByWorkspace.mockResolvedValue(ok([meta, zapi]))
   start.mockResolvedValue(ok({ id: 'conv1' } as never))
+  blocks.assertCanSend.mockResolvedValue(ok(undefined))
+  blocklist.assertNotBlocked.mockResolvedValue(ok(undefined))
 })
 
 describe('pickLeadConnection', () => {
@@ -143,7 +160,13 @@ describe('CrmLeadWhatsappService.open', () => {
         phone: '+5511988887777',
       }),
     )
-    expect(result).toEqual({ conversationId: 'conv1', contactId: 'c1' })
+    expect(result).toEqual({
+      conversationId: 'conv1',
+      contactId: 'c1',
+      connectionId: 'zapi',
+      phone: '+5511988887777',
+      optedOut: false,
+    })
     expect(start).toHaveBeenCalledWith('u1', 'ws1', {
       contactId: 'c1',
       connectionId: 'zapi',
@@ -188,5 +211,63 @@ describe('CrmLeadWhatsappService.open', () => {
     expect(
       expectErr(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1')).code,
     ).toBe('FORBIDDEN')
+  })
+
+  it('logs a chat on the lead timeline as a WhatsApp attempt', async () => {
+    expectOk(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'))
+    expect(timeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        actorId: 'u1',
+        entity: { type: 'LEAD', id: 'l1' },
+        category: 'CONVERSATION',
+        action: 'whatsapp.started',
+        related: [{ type: 'CONVERSATION', id: 'conv1' }],
+      }),
+    )
+  })
+
+  it('logs a call button press as a call attempt and skips the block check', async () => {
+    blocks.assertCanSend.mockResolvedValue(
+      err({ code: 'WHATSAPP_CONTACT_BLOCKED', message: 'x' } as never),
+    )
+    expectOk(
+      await CrmLeadWhatsappService.open('u1', 'ws1', 'l1', { intent: 'call' }),
+    )
+    expect(blocks.assertCanSend).not.toHaveBeenCalled()
+    expect(timeline).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entity: { type: 'LEAD', id: 'l1' },
+        action: 'call.started',
+      }),
+    )
+  })
+
+  it('refuses a chat with a contact blocked on the number, without logging', async () => {
+    blocks.assertCanSend.mockResolvedValue(
+      err({ code: 'WHATSAPP_CONTACT_BLOCKED', message: 'x' } as never),
+    )
+    expect(
+      expectErr(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1')).code,
+    ).toBe('WHATSAPP_CONTACT_BLOCKED')
+    expect(start).not.toHaveBeenCalled()
+    expect(timeline).not.toHaveBeenCalled()
+  })
+
+  it('reports a broadcast opt-out but still opens the conversation', async () => {
+    contactRepo.create.mockImplementation(async (data) =>
+      ok(
+        createFakeWhatsAppContact({
+          id: 'c1',
+          ...data,
+          broadcastOptedOutAt: new Date('2026-12-01T00:00:00Z'),
+        }),
+      ),
+    )
+    const result = expectOk(
+      await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'),
+    )
+    expect(result.optedOut).toBe(true)
+    expect(start).toHaveBeenCalled()
   })
 })

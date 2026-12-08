@@ -5,12 +5,13 @@ import {
   PlusSignIcon,
   StarIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   SdActivePill,
   SdPill,
 } from '@/app/_components/servicedesk/directory/shared/sd-directory-widgets'
 import { SdImportDialog } from '@/app/_components/servicedesk/directory/shared/sd-import-dialog'
+import { SdPhoneActions } from '@/app/_components/servicedesk/directory/shared/sd-phone-actions'
 import { SdCustomerPicker } from '@/app/_components/servicedesk/pickers'
 import {
   type SdColumn,
@@ -84,15 +85,7 @@ const COLUMNS: SdColumn<SdContactDTO>[] = [
     header: 'WhatsApp',
     cell: (c) =>
       c.whatsapp ? (
-        <a
-          href={`https://wa.me/${c.whatsapp}`}
-          target='_blank'
-          rel='noreferrer'
-          onClick={(e) => e.stopPropagation()}
-          className='whitespace-nowrap font-medium hover:underline'
-        >
-          {formatPhone(c.whatsapp)}
-        </a>
+        <span className='whitespace-nowrap'>{formatPhone(c.whatsapp)}</span>
       ) : (
         <span className='text-muted-foreground'>—</span>
       ),
@@ -143,6 +136,30 @@ export function SdContactsView({
     active: table.filters.active ? table.filters.active === 'true' : undefined,
     customerId: table.filters.customerId || undefined,
   }
+  // The WhatsApp column gets the platform call and chat buttons: they need
+  // the workspace, which the module-level columns do not have.
+  const columns = useMemo(
+    () =>
+      COLUMNS.map((column) =>
+        column.id === 'whatsapp'
+          ? {
+              ...column,
+              cell: (c: SdContactDTO) =>
+                c.whatsapp ? (
+                  <SdPhoneActions
+                    workspaceId={workspaceId}
+                    slug={slug}
+                    phone={c.whatsapp}
+                    name={c.name}
+                  />
+                ) : (
+                  <span className='text-muted-foreground'>—</span>
+                ),
+            }
+          : column,
+      ),
+    [workspaceId, slug],
+  )
   const { data, isLoading, error } = useSdContacts(workspaceId, query)
   const [detailId, setDetailId] = useState<string | null>(null)
   // Deep link (`?record=<id>`, e.g. from the global search): opens it.
@@ -168,7 +185,7 @@ export function SdContactsView({
     <>
       <SdDataTable
         storageKey='contacts'
-        columns={COLUMNS}
+        columns={columns}
         rows={data?.items ?? []}
         total={data?.total ?? 0}
         page={table.page}

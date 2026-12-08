@@ -1,6 +1,10 @@
 'use client'
 
 import {
+  CallButton,
+  WhatsAppButton,
+} from '@/app/_components/contact-actions/contact-buttons'
+import {
   Calendar01Icon,
   Download01Icon,
   Mail01Icon,
@@ -54,7 +58,6 @@ import {
   TEMPERATURE_LABELS,
   TEMPERATURES,
 } from './crm-lead-temperature'
-import { whatsappHref } from './crm-record-format'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
 import { CrmRecordSheet } from './crm-record-sheet'
 import {
@@ -536,7 +539,15 @@ function LeadSheet({
           label: 'WhatsApp',
           icon: WhatsappIcon,
           tone: 'green',
-          href: whatsappHref(lead.phones[0]),
+          element: (
+            <WhatsAppButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
         {
           label: 'E-mail',
@@ -548,7 +559,15 @@ function LeadSheet({
           label: 'Ligar',
           icon: TelephoneIcon,
           tone: 'green',
-          href: lead.phones[0] ? `tel:${lead.phones[0]}` : undefined,
+          element: (
+            <CallButton
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ leadId: lead.id }}
+              hasPhone={lead.phones.length > 0}
+              variant='icon'
+            />
+          ),
         },
       ]}
       facts={[

@@ -361,5 +361,6 @@ export type UpdateCrmLeadRoutingRuleDTO = z.infer<
 export const OpenCrmLeadWhatsappSchema = z.object({
   phone: z.string().trim().min(1).max(30).optional(),
   connectionId: z.string().min(1).optional(),
+  intent: z.enum(['whatsapp', 'call']).optional(),
 })
 export type OpenCrmLeadWhatsappDTO = z.infer<typeof OpenCrmLeadWhatsappSchema>

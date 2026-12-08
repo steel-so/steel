@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   CloseWhatsAppConversationSchema,
+  OpenWhatsAppByPhoneSchema,
   StartWhatsAppConversationSchema,
 } from '@/src/schemas/whatsapp-conversation.schema'
 import {
@@ -16,6 +17,7 @@ import {
   SendWhatsAppTextMessageSchema,
 } from '@/src/schemas/whatsapp-message.schema'
 import { SetWhatsAppConversationTeamSchema } from '@/src/schemas/whatsapp-team.schema'
+import { dto } from '../../common'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
   DeletedIdDTO,
@@ -181,6 +183,39 @@ export const conversationRoutes: RouteConfig[] = [
         message: 'Este contato já está em atendimento com outra pessoa',
         when: 'O contato tem uma conversa ativa que o usuário não pode ver (Equipes)',
       },
+    ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/whatsapp/conversations/open',
+    tags: [TAG],
+    summary: 'Abrir conversa por telefone',
+    description: `Abre (ou reaproveita) a conversa de um número solto, sem registro no CRM, como o do diretório do ServiceDesk. O telefone vira contato do WhatsApp quando ainda não é. Sem \`connectionId\`, escolhe uma linha conectada (Z-API antes de Meta). Com \`intent: "call"\` a conversa serve só para guardar o histórico da ligação e o bloqueio de chat não se aplica. Um contato bloqueado nessa linha, ou na lista de bloqueio do workspace, não abre conversa. Auditado. ${perm('conversations', 'CREATE')}`,
+    body: OpenWhatsAppByPhoneSchema,
+    responses: {
+      200: {
+        description: 'Conversa a abrir.',
+        schema: dto(
+          'WhatsAppOpenedConversation',
+          z.object({
+            conversationId: z.string(),
+            contactId: z.string(),
+            connectionId: z.string(),
+            phone: z.string().meta({ description: 'Número normalizado.' }),
+            optedOut: z.boolean().meta({
+              description:
+                'O contato saiu das transmissões (LGPD); a conversa 1:1 continua permitida.',
+            }),
+          }),
+        ),
+      },
+    },
+    errors: [
+      ...permErrors('conversations', 'CREATE'),
+      'VALIDATION_ERROR',
+      'WHATSAPP_CONNECTION_NOT_FOUND',
+      'WHATSAPP_CONTACT_BLOCKED',
+      'CRM_COMMUNICATION_BLOCKED',
     ],
   },
   {

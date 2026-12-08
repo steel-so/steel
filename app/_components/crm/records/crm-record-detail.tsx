@@ -20,6 +20,8 @@ export type RecordQuickAction = {
   icon: IconType
   href?: string
   tone?: 'green' | 'blue'
+  /** A ready-made control (the platform call/WhatsApp buttons) in place of the link. */
+  element?: ReactNode
 }
 
 /** Three columns on wide screens; list → detail on narrow ones. */
@@ -58,6 +60,7 @@ export function CrmRecordSplit({
 }
 
 export function QuickAction({ action }: { action: RecordQuickAction }) {
+  if (action.element) return action.element
   const icon = (
     <SteelIcon
       icon={action.icon}

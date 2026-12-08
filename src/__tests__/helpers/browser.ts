@@ -23,3 +23,20 @@ export async function signedInContext(
   ])
   return context
 }
+
+
+/**
+ * Every page the context opens from now on (a popup or a new tab): call it
+ * after the first page exists; a button that "leaves the platform" shows up
+ * here.
+ */
+export function trackExtraPages(context: BrowserContext): string[] {
+  const opened: string[] = []
+  context.on('page', (page) => {
+    opened.push(page.url())
+  })
+  return opened
+}
+
+export const isInsideApp = (url: string): boolean =>
+  new URL(url).origin === new URL(BASE_URL).origin

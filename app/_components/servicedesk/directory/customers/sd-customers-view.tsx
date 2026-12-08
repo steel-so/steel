@@ -4,13 +4,14 @@ import {
   FileImportIcon,
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   SD_PERSON_TYPE_LABEL,
   UF_OPTIONS,
 } from '@/app/_components/servicedesk/directory/shared/sd-directory-labels'
 import { SdActivePill } from '@/app/_components/servicedesk/directory/shared/sd-directory-widgets'
 import { SdImportDialog } from '@/app/_components/servicedesk/directory/shared/sd-import-dialog'
+import { SdPhoneActions } from '@/app/_components/servicedesk/directory/shared/sd-phone-actions'
 import {
   type SdColumn,
   SdDataTable,
@@ -73,15 +74,7 @@ const COLUMNS: SdColumn<SdCustomerDTO>[] = [
     header: 'WhatsApp',
     cell: (c) =>
       c.whatsapp ? (
-        <a
-          href={`https://wa.me/${c.whatsapp}`}
-          target='_blank'
-          rel='noreferrer'
-          onClick={(e) => e.stopPropagation()}
-          className='whitespace-nowrap font-medium hover:underline'
-        >
-          {formatPhone(c.whatsapp)}
-        </a>
+        <span className='whitespace-nowrap'>{formatPhone(c.whatsapp)}</span>
       ) : (
         <span className='text-muted-foreground'>—</span>
       ),
@@ -153,6 +146,30 @@ export function SdCustomersView({
     state: table.filters.state || undefined,
     city: table.filters.city.trim() || undefined,
   }
+  // The WhatsApp column gets the platform call and chat buttons: they need
+  // the workspace, which the module-level columns do not have.
+  const columns = useMemo(
+    () =>
+      COLUMNS.map((column) =>
+        column.id === 'whatsapp'
+          ? {
+              ...column,
+              cell: (c: SdCustomerDTO) =>
+                c.whatsapp ? (
+                  <SdPhoneActions
+                    workspaceId={workspaceId}
+                    slug={slug}
+                    phone={c.whatsapp}
+                    name={c.name}
+                  />
+                ) : (
+                  <span className='text-muted-foreground'>—</span>
+                ),
+            }
+          : column,
+      ),
+    [workspaceId, slug],
+  )
   const { data, isLoading, error } = useSdCustomers(workspaceId, query)
   const [detailId, setDetailId] = useState<string | null>(null)
   // Deep link (`?record=<id>`, e.g. from the global search): opens it.
@@ -179,7 +196,7 @@ export function SdCustomersView({
     <>
       <SdDataTable
         storageKey={`customers-${kind}`}
-        columns={COLUMNS}
+        columns={columns}
         rows={data?.items ?? []}
         total={data?.total ?? 0}
         page={table.page}
