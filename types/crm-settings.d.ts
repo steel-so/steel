@@ -1,4 +1,7 @@
-import type { CrmLeadOpenStage } from '@/src/schemas/crm-settings.schema'
+import type {
+  CrmLeadOpenStage,
+  CrmOwnerStrategy,
+} from '@/src/schemas/crm-settings.schema'
 
 export interface CrmSettingsDTO {
   workspaceId: string
@@ -8,6 +11,10 @@ export interface CrmSettingsDTO {
   proposalValidityDays: number
   /** Avisar o responsável por e-mail quando a proposta expira. */
   notifyProposalExpiry: boolean
+  /** Regras de atribuição de responsável, em ordem; vazio = só manual. */
+  opportunityOwnerStrategy: CrmOwnerStrategy[]
+  /** Usuários elegíveis ao rodízio. */
+  opportunityOwnerPool: string[]
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

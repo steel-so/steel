@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { CrmLeadOpenStageEnum } from '@/src/schemas/crm-settings.schema'
+import {
+  CrmLeadOpenStageEnum,
+  CrmOwnerStrategyEnum,
+} from '@/src/schemas/crm-settings.schema'
 import { dto } from '../../common'
 
 /** DTOs de configurações e membros do CRM (`types/crm-settings.d.ts`, `types/crm-member.d.ts`). */
@@ -17,6 +20,13 @@ export const CrmSettingsDTO = dto(
     }),
     notifyProposalExpiry: z.boolean().meta({
       description: 'Avisar o responsável por e-mail quando a proposta expira.',
+    }),
+    opportunityOwnerStrategy: z.array(CrmOwnerStrategyEnum).meta({
+      description:
+        'Regras de atribuição do responsável de oportunidades novas, em ordem de prioridade (`PORTFOLIO`, `PRODUCT`, `ROUND_ROBIN`); a primeira que resolve um responsável vence. Vazio = só manual.',
+    }),
+    opportunityOwnerPool: z.array(z.string()).meta({
+      description: 'Usuários elegíveis ao rodízio (`ROUND_ROBIN`).',
     }),
     isDefault: z.boolean().meta({
       description:

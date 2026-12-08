@@ -22,7 +22,7 @@ export const crmSettingsRoutes: RouteConfig[] = [
     tags: ['CRM · Configurações'],
     summary: 'Obter configurações do CRM',
     description: describe(
-      'Configurações do módulo (reabertura de leads e validade padrão de propostas). Sem registro salvo, devolve os valores padrão com `isDefault: true`.',
+      'Configurações do módulo (reabertura de leads, validade padrão de propostas e atribuição automática de responsável das oportunidades). Sem registro salvo, devolve os valores padrão com `isDefault: true`.',
       crmAccess(null),
     ),
     responses: {

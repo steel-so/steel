@@ -35,6 +35,8 @@ describe('CrmSettingsService', () => {
         leadReopenStage: 'RECEIVED',
         proposalValidityDays: 15,
         notifyProposalExpiry: true,
+        opportunityOwnerStrategy: [],
+        opportunityOwnerPool: [],
         isDefault: true,
         updatedById: null,
         updatedAt: null,

@@ -14,6 +14,8 @@ export function toCrmSettingsDTO(
     return {
       workspaceId,
       ...CRM_SETTINGS_DEFAULTS,
+      opportunityOwnerStrategy: [],
+      opportunityOwnerPool: [],
       isDefault: true,
       updatedById: null,
       updatedAt: null,
@@ -25,6 +27,8 @@ export function toCrmSettingsDTO(
     leadReopenStage: settings.leadReopenStage as CrmLeadOpenStage,
     proposalValidityDays: settings.proposalValidityDays,
     notifyProposalExpiry: settings.notifyProposalExpiry,
+    opportunityOwnerStrategy: settings.opportunityOwnerStrategy,
+    opportunityOwnerPool: settings.opportunityOwnerPool,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),
