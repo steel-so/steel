@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 import {
   CRM_WORKFLOW_SYSTEM_TRIGGER_TYPES,
   SYSTEM_TRIGGER_DATA_SCHEMAS,
@@ -165,18 +166,7 @@ export const CRM_WORKFLOW_DUE_UNITS = ['minutes', 'hours', 'days'] as const
 export type CrmWorkflowDueUnit = (typeof CRM_WORKFLOW_DUE_UNITS)[number]
 
 /** Funnel stages an automation may move a lead to (the closed ones are gated). */
-export const CRM_WORKFLOW_STAGES = [
-  'RECEIVED',
-  'QUALIFIED',
-  'IN_SERVICE',
-  'DEMO_SCHEDULED',
-  'DEMO_DONE',
-  'PROPOSAL_SENT',
-  'NEGOTIATION',
-  'AWAITING_APPROVAL',
-  'WON',
-  'LOST',
-] as const
+export const CRM_WORKFLOW_STAGES = CRM_LEAD_STAGES
 export type CrmWorkflowStage = (typeof CRM_WORKFLOW_STAGES)[number]
 
 export const CRM_WORKFLOW_FILTER_OPERATORS = [

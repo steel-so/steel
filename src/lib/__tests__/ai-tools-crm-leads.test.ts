@@ -367,7 +367,7 @@ describe('crm_close_lead_won', () => {
           before: 'Proposta enviada',
           after: 'Venda realizada',
         },
-        { label: 'Resultado', before: null, after: 'Ganho' },
+        { label: 'Resultado', before: null, after: 'Venda realizada' },
         { label: 'Cobrança', after: 'Mensal' },
         { label: 'Contrato assinado em', after: '05/10/2026' },
       ]),
@@ -480,7 +480,7 @@ describe('crm_reopen_lead', () => {
     )
     const preview = expectOk(await previewOf(crmReopenLeadTool, args))
     expect(preview.fields).toEqual([
-      { label: 'Resultado', before: 'Perdido', after: 'Em aberto' },
+      { label: 'Resultado', before: 'Venda perdida', after: 'Em aberto' },
       { label: 'Motivo da perda', before: 'Preço', after: null },
     ])
 

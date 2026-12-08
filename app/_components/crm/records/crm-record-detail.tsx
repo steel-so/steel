@@ -7,9 +7,9 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { toast } from 'sonner'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { RecordAvatar } from './crm-record-list'
 
@@ -159,7 +159,7 @@ export function CrmRecordDetail({
             onClick={() => {
               void navigator.clipboard
                 .writeText(`${window.location.origin}${copyPath}`)
-                .then(() => toast.success('Link copiado.'))
+                .then(() => notify.success('Link copiado.'))
             }}
           >
             <SteelIcon icon={Link01Icon} strokeWidth={2} />

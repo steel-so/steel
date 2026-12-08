@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { formatDateTimeBr } from '@/lib/format-br'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { isApiErrorCode } from '@/src/hooks/_fetch'
@@ -193,7 +194,7 @@ export function NotificationAiPendingCard({
                 ? 'font-medium text-destructive'
                 : 'text-muted-foreground',
             )}
-            title={new Date(action.expiresAt).toLocaleString('pt-BR')}
+            title={formatDateTimeBr(action.expiresAt)}
           >
             <SteelIcon
               icon={Clock01Icon}

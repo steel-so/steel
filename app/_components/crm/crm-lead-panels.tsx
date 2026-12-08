@@ -1231,7 +1231,7 @@ function ProposalStageForms({
         >
           {closeWon.isPending
             ? 'Fechando…'
-            : 'Confirmar contrato assinado — Ganho'}
+            : 'Confirmar contrato assinado — Venda realizada'}
         </Button>
       </div>
     </div>
@@ -1251,7 +1251,7 @@ function ClosedSummary({
     return (
       <div className='flex flex-col gap-2'>
         <Badge className='w-fit bg-emerald-500/15 text-emerald-600'>
-          Ganho
+          Venda realizada
         </Badge>
         <p className='text-sm'>
           Contrato assinado em{' '}
@@ -1269,7 +1269,9 @@ function ClosedSummary({
   if (lead.closeResult === 'LOST') {
     return (
       <div className='flex flex-col gap-2'>
-        <Badge className='w-fit bg-rose-500/15 text-rose-600'>Perdido</Badge>
+        <Badge className='w-fit bg-rose-500/15 text-rose-600'>
+          Venda perdida
+        </Badge>
         <p className='text-sm' data-testid='lead-loss-reason'>
           Motivo: {crmLeadLossLabel(lead) ?? '—'}
         </p>

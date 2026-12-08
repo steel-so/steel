@@ -8,6 +8,11 @@ import {
 import { dto, WORKSPACE_PRIVILEGED_ERRORS } from '../common'
 import type { ErrorEntry, OpenApiRegistry, RouteConfig } from '../registry'
 import {
+  IntegrationReconnectOutcomeDTO,
+  IntegrationSyncOutcomeDTO,
+  IntegrationViewDTO,
+} from '../schemas/integration-status'
+import {
   SdGithubWebhookDTO,
   SdGithubWebhookPayload,
   SdGitlabWebhookDTO,
@@ -210,21 +215,82 @@ const repoRoutes = (kind: 'github' | 'gitlab'): RouteConfig[] => {
   ]
 }
 
+const INTEGRATION_PARAMS = {
+  kind: 'Tipo da integração, em minúsculas e com hífen (`social`, `google-business`, `whatsapp`, `workspace-integration`, `sending-domain`, `webhook`, `integration-key`, `email-account`, `competitor`).',
+  integrationId: 'ID da conexão dentro do tipo.',
+}
+
+const INTEGRATION_ACTION_ERRORS: ErrorEntry[] = [
+  {
+    code: 'FORBIDDEN',
+    when: 'Não é membro do workspace, ou não é OWNER/ADMIN nem quem conectou',
+  },
+  'WORKSPACE_SUSPENDED',
+  { code: 'RESOURCE_NOT_FOUND', when: 'Tipo ou conexão inexistentes' },
+  {
+    code: 'BAD_REQUEST',
+    when: 'A integração não tem reconexão ou sincronização manual',
+  },
+]
+
 const routes: RouteConfig[] = [
   {
     method: 'get',
     path: BASE,
     tags: [TAG],
     summary: 'Integrações do workspace',
-    description: `Slack, GitHub e GitLab: disponibilidade no servidor (com o motivo quando indisponível), a conexão e as URLs a cadastrar em cada provedor, e os módulos habilitados (filtram os eventos do Slack). ${SECRECY} ${PRIVILEGED}`,
+    description: `Sem \`view\`: Slack, GitHub e GitLab, com a disponibilidade no servidor (com o motivo quando indisponível), a conexão e as URLs a cadastrar em cada provedor, e os módulos habilitados (filtram os eventos do Slack). ${SECRECY} ${PRIVILEGED}\n\nCom \`view=status\`: todas as integrações do workspace (redes sociais, Google Meu Negócio, WhatsApp, Slack/GitHub/GitLab/Apollo, domínios de envio, webhooks, chaves de API, contas de e-mail e concorrentes) com status, último sincronismo e se dá para reconectar ou sincronizar. Qualquer membro lê.`,
     params: { id: 'Id do workspace.' },
+    query: z.object({
+      view: z.enum(['status']).optional().meta({
+        description: '`status` troca a resposta pela visão unificada de status.',
+      }),
+    }),
     responses: {
       200: {
-        description: 'Integrações do workspace.',
-        schema: WorkspaceIntegrationsOverviewDTO,
+        description:
+          'Integrações do workspace; com `view=status`, a lista de `IntegrationView`.',
+        schema: z.union([
+          WorkspaceIntegrationsOverviewDTO,
+          z.array(IntegrationViewDTO),
+        ]),
       },
     },
     errors: WORKSPACE_PRIVILEGED_ERRORS,
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{kind}/{integrationId}/reconnect`,
+    tags: [TAG],
+    summary: 'Reconectar uma integração',
+    description:
+      'Inicia a reconexão pela estratégia do provedor (`reconnectStrategy` da visão de status). Responde com `redirectUrl` quando o navegador precisa terminar o fluxo (consentimento OAuth, QR Code). Acesso: OWNER/ADMIN ou quem conectou a integração. Auditado.',
+    consent: true,
+    params: INTEGRATION_PARAMS,
+    responses: {
+      200: {
+        description: 'Resultado da reconexão.',
+        schema: IntegrationReconnectOutcomeDTO,
+      },
+    },
+    errors: INTEGRATION_ACTION_ERRORS,
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{kind}/{integrationId}/sync`,
+    tags: [TAG],
+    summary: 'Sincronizar uma integração agora',
+    description:
+      'Sincronização manual das integrações que têm rotina de sincronismo, ou nova validação da conexão. Acesso: OWNER/ADMIN ou quem conectou a integração.',
+    consent: true,
+    params: INTEGRATION_PARAMS,
+    responses: {
+      200: {
+        description: 'Resultado da sincronização.',
+        schema: IntegrationSyncOutcomeDTO,
+      },
+    },
+    errors: INTEGRATION_ACTION_ERRORS,
   },
   {
     method: 'get',

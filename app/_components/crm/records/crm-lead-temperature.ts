@@ -1,4 +1,5 @@
 import { LEAD_STAGES } from '@/app/_components/crm/crm-lead-stage'
+import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import type { CrmLeadStageDTO, CrmLeadTemperatureDTO } from '@/types/crm-lead'
 
 export const TEMPERATURES: CrmLeadTemperatureDTO[] = [
@@ -8,12 +9,8 @@ export const TEMPERATURES: CrmLeadTemperatureDTO[] = [
   'QUALIFIED',
 ]
 
-export const TEMPERATURE_LABELS: Record<CrmLeadTemperatureDTO, string> = {
-  COLD: 'Frio',
-  WARM: 'Morno',
-  HOT: 'Quente',
-  QUALIFIED: 'Qualificado',
-}
+export const TEMPERATURE_LABELS: Record<CrmLeadTemperatureDTO, string> =
+  LEAD_TEMPERATURE_LABELS
 
 export const TEMPERATURE_BAR: Record<CrmLeadTemperatureDTO, string> = {
   COLD: 'bg-sky-500',

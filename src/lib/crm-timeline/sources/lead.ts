@@ -279,7 +279,7 @@ export const leadClosingSource: TimelineSource = {
           category: 'SALE_WON_LOST',
           action: won ? 'lead.won' : 'lead.lost',
           summary: won
-            ? 'Venda ganha'
+            ? 'Venda realizada'
             : `Venda perdida${lead.lostReason ? `: ${lead.lostReason}` : ''}`,
           occurredAt: lead.closedAt,
           actorId: lead.updatedById,

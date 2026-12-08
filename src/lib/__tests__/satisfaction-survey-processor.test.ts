@@ -1,9 +1,9 @@
 import type { Job } from 'bullmq'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseError } from '@/src/errors'
+import { processSatisfactionSurvey } from '@/src/lib/queue/processors/satisfaction-survey'
 import { err, ok } from '@/src/lib/result'
 import { SatisfactionSurveyService } from '@/src/services/satisfaction-survey.service'
-import { processSatisfactionSurvey } from '../satisfaction-survey'
 
 vi.mock('@/src/services/satisfaction-survey.service', () => ({
   SatisfactionSurveyService: { deliver: vi.fn() },

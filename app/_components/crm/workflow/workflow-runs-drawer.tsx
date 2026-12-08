@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatDateTimeBr } from '@/lib/format-br'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import {
@@ -204,7 +205,7 @@ function RunCard({
           </span>
         )}
         <span className='ml-auto text-muted-foreground text-xs'>
-          {new Date(run.createdAt).toLocaleString('pt-BR')}
+          {formatDateTimeBr(run.createdAt)}
         </span>
       </div>
       {(run.entityLabel || run.entityId) && (
@@ -308,7 +309,7 @@ export function RunTimeline({
               )}
               {step.finishedAt && (
                 <span className='ml-auto text-muted-foreground'>
-                  {new Date(step.finishedAt).toLocaleTimeString('pt-BR')}
+                  {formatDateTimeBr(step.finishedAt)}
                 </span>
               )}
             </div>
@@ -363,7 +364,7 @@ export function DelayNotice({ run }: { run: CrmWorkflowRunDTO }) {
   return (
     <p className='mt-2 text-muted-foreground text-xs'>
       Aguardando o atraso. Continua sozinha em{' '}
-      {new Date(resumeAt).toLocaleString('pt-BR')}.
+      {formatDateTimeBr(resumeAt)}.
     </p>
   )
 }

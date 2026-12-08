@@ -1,3 +1,5 @@
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
+import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import { SYSTEM_TRIGGER_LABELS } from '@/src/lib/crm-workflow/triggers'
 import type {
   CrmWorkflowDelayUnit,
@@ -145,25 +147,10 @@ export const WORKFLOW_SCORE_MODE_LABELS: Record<CrmWorkflowScoreMode, string> =
 export const WORKFLOW_TEMPERATURE_LABELS: Record<
   CrmWorkflowTemperature,
   string
-> = {
-  COLD: 'Frio',
-  WARM: 'Morno',
-  HOT: 'Quente',
-  QUALIFIED: 'Qualificado',
-}
+> = LEAD_TEMPERATURE_LABELS
 
-export const WORKFLOW_STAGE_LABELS: Record<CrmWorkflowStage, string> = {
-  RECEIVED: 'Recebido',
-  QUALIFIED: 'Qualificado',
-  IN_SERVICE: 'Em atendimento',
-  DEMO_SCHEDULED: 'Demonstração agendada',
-  DEMO_DONE: 'Demonstração feita',
-  PROPOSAL_SENT: 'Proposta enviada',
-  NEGOTIATION: 'Negociação',
-  AWAITING_APPROVAL: 'Aguardando aprovação',
-  WON: 'Ganho',
-  LOST: 'Perdido',
-}
+export const WORKFLOW_STAGE_LABELS: Record<CrmWorkflowStage, string> =
+  CRM_LEAD_STAGE_LABELS
 
 export const WORKFLOW_TASK_KIND_LABELS: Record<CrmWorkflowTaskKind, string> = {
   TASK: 'Tarefa',

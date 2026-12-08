@@ -1,3 +1,4 @@
+import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import { toDayKey } from '@/src/lib/crm-reports/filters'
 import type { ReportFilters, ReportResult } from '@/src/lib/crm-reports/types'
 
@@ -18,9 +19,7 @@ const FILTER_LABELS: Record<string, string> = {
 const VALUE_LABELS: Record<string, string> = {
   EMAIL: 'E-mail',
   WHATSAPP: 'WhatsApp',
-  COLD: 'Frio',
-  WARM: 'Morno',
-  HOT: 'Quente',
+  ...LEAD_TEMPERATURE_LABELS,
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',
 }
