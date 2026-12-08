@@ -86,7 +86,7 @@ describe('list queries', () => {
       stage: 'QUALIFIED',
       limit: 25,
     })
-    expect(ListV1CrmLeadsSchema.safeParse({ stage: 'LOST' }).success).toBe(
+    expect(ListV1CrmLeadsSchema.safeParse({ stage: 'ARCHIVED' }).success).toBe(
       false,
     )
     expect(
