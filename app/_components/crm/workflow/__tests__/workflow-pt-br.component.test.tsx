@@ -210,6 +210,11 @@ function run(overrides: Partial<CrmWorkflowRunDTO> = {}): CrmWorkflowRunDTO {
   } as CrmWorkflowRunDTO
 }
 
+/** Status label shown on a run, not the same word offered in the status filter. */
+function statusBadges(text: string) {
+  return screen.getAllByText(text).filter((node) => node.tagName !== 'OPTION')
+}
+
 describe('<WorkflowRunsDrawer />', () => {
   it('should show statuses, trigger and step names in pt-BR', () => {
     hooks.runs = [run(), run({ id: 'run-2', status: 'FAILED', steps: [] })]
@@ -227,7 +232,7 @@ describe('<WorkflowRunsDrawer />', () => {
 
     expect(screen.getByText('Histórico de execuções')).toBeTruthy()
     expect(screen.getAllByText('Concluída').length).toBeGreaterThan(1)
-    expect(screen.getByText('Falhou')).toBeTruthy()
+    expect(statusBadges('Falhou')).toHaveLength(1)
     expect(screen.getAllByText('Disparo manual')).toHaveLength(2)
     expect(screen.getByText('Aguardar período')).toBeTruthy()
     expect(screen.getByText('Enviar e-mail')).toBeTruthy()
@@ -265,7 +270,7 @@ describe('<WorkflowRunsDrawer />', () => {
         onOpenChange={noop}
       />,
     )
-    expect(screen.getByText('Aguardando')).toBeTruthy()
+    expect(statusBadges('Aguardando')).toHaveLength(1)
     expect(
       screen.getByText(/Aguardando o atraso. Continua sozinha em/),
     ).toBeTruthy()

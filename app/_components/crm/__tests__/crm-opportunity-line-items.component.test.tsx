@@ -63,7 +63,14 @@ describe('<CrmOpportunityLineItems />', () => {
         match: /line-items$/,
         data: [
           item({ id: 'li1', total: 1800 }),
-          item({ id: 'li2', name: 'Licença', total: 500.5 }),
+          item({
+            id: 'li2',
+            name: 'Licença',
+            quantity: 1,
+            unitPrice: 500.5,
+            discountPct: 0,
+            total: 500.5,
+          }),
         ],
       },
     ])
