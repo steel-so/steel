@@ -6,6 +6,8 @@ import type {
 } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import {
   validationError,
   whatsappAiCampaignNotFound,
@@ -972,6 +974,16 @@ export const WhatsAppAiCampaignService = {
     )
     if (!blocked.ok) return blocked
     if (blocked.value) return skip(CONTACT_BLOCKED_SKIP)
+    const listed = await CrmCommunicationBlockService.isBlocked(
+      campaign.workspaceId,
+      {
+        phone: recipient.contact.waId,
+        channel: 'WHATSAPP',
+        legacyOptOut: false,
+      },
+    )
+    if (!listed.ok) return listed
+    if (listed.value) return skip(BLOCKED_MESSAGE)
 
     const conversation = await conversationFor(campaign, recipient, connection)
     if (!conversation.ok) {

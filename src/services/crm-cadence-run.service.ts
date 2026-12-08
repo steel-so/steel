@@ -22,9 +22,11 @@ import {
   CrmCadenceEnrollmentRepository,
   CrmCadenceLookupRepository,
 } from '@/src/repositories/crm-cadence.repository'
+import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmTaskRepository } from '@/src/repositories/crm-task.repository'
+import { CrmCommunicationBlockService } from '@/src/services/crm-communication-block.service'
 import { templatePreview } from '@/src/services/whatsapp-automation-send.service'
 import { recordCrmOutbound } from '@/src/services/whatsapp-crm-outbound.service'
 
@@ -255,6 +257,18 @@ async function runEmailStep(
     }
   }
   if (optedOut.value) return skipped('O e-mail está descadastrado')
+  const blocked = await CrmCommunicationBlockService.isBlocked(
+    enrollment.workspaceId,
+    { email: to, channel: 'EMAIL', legacyOptOut: false },
+  )
+  if (!blocked.ok) {
+    return {
+      kind: 'retry',
+      delayMs: CADENCE_RETRY_MS,
+      reason: blocked.error.code,
+    }
+  }
+  if (blocked.value) return skipped(BLOCKED_MESSAGE)
 
   if (!cadence.emailFrom)
     return failed('A cadência não tem remetente de e-mail')
@@ -341,6 +355,19 @@ async function runWhatsAppStep(
   }
   if (optedOut.value)
     return skipped('O contato pediu para não receber mensagens')
+  const blocked = await CrmCommunicationBlockService.isBlocked(workspaceId, {
+    phone: waId,
+    channel: 'WHATSAPP',
+    legacyOptOut: false,
+  })
+  if (!blocked.ok) {
+    return {
+      kind: 'retry',
+      delayMs: CADENCE_RETRY_MS,
+      reason: blocked.error.code,
+    }
+  }
+  if (blocked.value) return skipped(BLOCKED_MESSAGE)
 
   const connection = await CrmCampaignLookupRepository.findConnection(
     workspaceId,

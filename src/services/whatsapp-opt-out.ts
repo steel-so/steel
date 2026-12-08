@@ -1,5 +1,6 @@
 import { logger } from '@/lib/axiom/logger'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
+import { CrmCommunicationBlockService } from './crm-communication-block.service'
 
 /**
  * Single LGPD gate for outbound WhatsApp that is not an answer to the
@@ -8,6 +9,7 @@ import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.r
  *
  * `unverified` means the lookup failed: callers must skip the send too
  * (fail closed), because an opt-out we could not read may still exist.
+ * A contact on the CRM communication blocklist reads as `opted_out` too.
  */
 export type WhatsAppOptOutStatus = 'allowed' | 'opted_out' | 'unverified'
 
@@ -28,5 +30,14 @@ export async function checkWhatsAppOptOut(
     })
     return 'unverified'
   }
-  return contact.value?.broadcastOptedOutAt ? 'opted_out' : 'allowed'
+  if (contact.value?.broadcastOptedOutAt) return 'opted_out'
+
+  // Communication blocklist: same refusal, a different (manager) origin.
+  const blocked = await CrmCommunicationBlockService.isBlocked(workspaceId, {
+    phone: waId,
+    channel: 'WHATSAPP',
+    legacyOptOut: false,
+  })
+  if (!blocked.ok) return 'unverified'
+  return blocked.value ? 'opted_out' : 'allowed'
 }
