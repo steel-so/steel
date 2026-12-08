@@ -1,0 +1,98 @@
+---
+title: Histórico do registro
+description: A linha do tempo de leads, contatos, empresas, oportunidades e clientes, com quem fez cada coisa, de onde veio e o antes e depois de cada alteração.
+section: crm
+order: 10
+---
+
+Todo registro do CRM tem um **Histórico**: leads (aba **Histórico** da página e
+da ficha), contatos, empresas, oportunidades e clientes. Cada linha mostra
+**data e hora** (horário de Brasília), **quem fez** (uma pessoa, uma
+automação, a IA ou o sistema), **de onde veio** (interface, API, importação,
+formulário, WhatsApp, campanha, workflow, processamento em segundo plano) e,
+quando algo mudou, o **antes e o depois**.
+
+Clique em **Ver detalhes** para abrir a comparação, por exemplo
+`Cargo: Gerente → Diretor`.
+
+## As 14 categorias
+
+| Categoria | O que entra |
+| --- | --- |
+| Captação e origem | Como e quando o lead chegou: formulário, importação, inscrição na newsletter, cadastro manual |
+| Alteração cadastral | Mudança campo a campo (nome, e-mails, telefones, cargo, cidade...) |
+| Listas e segmentos | Inclusão em e remoção de listas de e-mail |
+| Campanhas recebidas | E-mails, WhatsApp, transmissões e edições de newsletter enviados |
+| Conteúdo acessado | Aberturas, visitas a páginas, formulários e visualizações de proposta |
+| Cliques e respostas | Cliques em links e respostas a campanhas e cadências |
+| Conversas | Conversas humanas e automatizadas (chatbot, IA), com um trecho e o link da conversa; e-mails; tentativas de contato e reuniões |
+| Score | Cada regra que pontuou, com o score antes e depois |
+| Movimentação comercial | Mudança de etapa, troca de responsável, qualificação, reabertura |
+| Proposta e negociação | Envio, apresentação, aceite, assinatura, pagamento |
+| Venda ganha ou perdida | O fechamento, com o motivo da perda |
+| Cancelamentos | Envios de campanha, contratos, reuniões, propostas e cadências cancelados ou expirados |
+| Automação revertida | Mudanças desfeitas por uma automação ou pelo desfazer de uma mesclagem, ligadas ao evento original |
+| Bloqueio e descadastro | Descadastro de e-mail, de transmissões no WhatsApp, bloqueio de contato e saída da newsletter |
+
+## Filtros e exportação
+
+Use os botões de categoria (vários ao mesmo tempo), o período (**De** e
+**Até**) e o **Responsável** (automações, IA, sistema, API, importações).
+**Exportar CSV** baixa o que está filtrado, com data no horário de Brasília.
+
+Na API, o mesmo está em `GET /api/workspaces/{id}/crm/{leads|people|companies|opportunities|customers}/{registroId}/timeline`
+com `categories` (separadas por vírgula), `from`, `to`, `actor`, `limit`,
+`cursor` e `format=csv`. Para clientes, `kind=COMPANY` ou `kind=PERSON`
+(um cliente é uma empresa ou uma pessoa com venda ganha).
+
+## Quem pode ver
+
+Quem tem acesso de **visualização** ao tipo de registro (Leads, Pessoas,
+Empresas ou Oportunidades) e o módulo CRM. Campos sensíveis (documentos,
+tokens, chaves) aparecem **mascarados**: só os 4 últimos caracteres.
+
+## De onde vêm os dados
+
+- **Histórico que já existia**: o Steel lê das próprias tabelas (envios de
+  campanha, newsletter, formulários, propostas e documentos, conversas do
+  WhatsApp, descadastros, listas, score, reaberturas...). Nada precisou ser
+  migrado: o que já estava gravado aparece.
+- **Mudanças campo a campo** (antes e depois), **remoção de listas** e
+  **desfazer descadastro, bloqueio ou reunião**: ninguém guardava isso. **O
+  histórico dessas mudanças começa quando esta versão entra no ar**; não há
+  como reconstruir o que foi alterado antes.
+
+O responsável de cada mudança vem do contexto da operação: o usuário logado
+na interface, o dono do token na API, `Automação <fila>` quando o
+processamento em segundo plano altera algo, e **Sistema** quando não há
+contexto. Quem edita pela API pode enviar o cabeçalho `x-change-reason` com o
+motivo, que entra no resumo.
+
+## Retenção e LGPD
+
+Apagar um lead, contato, empresa ou oportunidade **não apaga o histórico**: as
+linhas continuam ligadas ao registro (por identificador) para auditoria. Quando
+houver um pedido de eliminação do titular, o histórico daquele registro é
+**anonimizado** (o conteúdo, o resumo e o antes/depois são apagados e a linha
+fica marcada como anonimizada), e as linhas continuam existindo.
+
+## Para quem desenvolve
+
+- Código em `src/lib/crm-timeline/`. Cada tabela de origem é um *adapter* em
+  `sources/` registrado em `registry.ts`; uma nova fonte é uma entrada nessa
+  lista, sem mexer em mais nada.
+- `CrmTimelineService.list` junta as fontes com a tabela `CrmTimelineEvent`
+  (paginação por cursor); `CrmTimelineService.record` grava um fato
+  explícito, sem nunca lançar erro, com `refType`/`refId` para não duplicar.
+- A captura de mudanças é uma extensão do Prisma
+  (`src/lib/crm-timeline/capture.ts`) ligada ao cliente padrão, com o ator
+  vindo de um contexto (`AsyncLocalStorage`) aberto no `withAxiom`, no
+  handler da API v1 e em cada job do worker. Para marcar mudanças como
+  reversão de uma automação, abra o escopo com
+  `runWithTimelineContext({ origin: 'AUTOMATION', reverts: { refType, refId } }, ...)`.
+- A extensão grava fora de transações interativas: se uma transação for
+  desfeita depois do `update`, o evento já gravado fica (o erro de gravar o
+  evento nunca derruba a operação).
+- Componente reutilizável: `CrmTimeline` em
+  `app/_components/crm/timeline/crm-timeline.tsx`
+  (`entity={{ type: 'CUSTOMER', id, kind }}` para a tela de clientes).
