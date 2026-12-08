@@ -303,9 +303,6 @@ describe('CrmLeadService — reads', () => {
 
   it('list() should pass the owner and the creation window to the repository', async () => {
     mockRole()
-    mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
-      ok({ userId: 'u2' } as never),
-    )
     mockedLeadRepo.listByWorkspace.mockResolvedValue(ok([]))
 
     expectOk(
