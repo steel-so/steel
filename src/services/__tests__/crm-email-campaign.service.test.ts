@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFakeCrmEmailCampaign,
   createFakeCrmEmailCampaignRecipient,
+  createFakeCrmMailingListMember,
 } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -250,24 +251,18 @@ describe('CrmEmailCampaignService', () => {
       )
       mockedMailingListMemberRepo.listByList.mockResolvedValue(
         ok([
-          {
+          createFakeCrmMailingListMember({
             id: 'm1',
             mailingListId: 'l1',
             email: 'JANE@ACME.COM',
-            phone: null,
             name: null,
-            personId: null,
-            createdAt: new Date(),
-          },
-          {
+          }),
+          createFakeCrmMailingListMember({
             id: 'm2',
             mailingListId: 'l1',
             email: 'list-member@acme.com',
-            phone: null,
             name: 'List Member',
-            personId: null,
-            createdAt: new Date(),
-          },
+          }),
         ]),
       )
       mockedRecipientRepo.createMany.mockResolvedValue(ok(2))
@@ -492,15 +487,13 @@ function asRole(role: Role) {
 }
 
 function listMember(email: string, personId: string | null = null) {
-  return {
+  return createFakeCrmMailingListMember({
     id: `m-${email}`,
     mailingListId: 'l1',
     email,
-    phone: null,
     name: null,
     personId,
-    createdAt: new Date(),
-  }
+  })
 }
 
 describe('CrmEmailCampaignService — authorization', () => {
