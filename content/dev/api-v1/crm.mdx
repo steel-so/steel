@@ -21,7 +21,8 @@ suas permissões no CRM. Os exemplos usam `$STEEL_URL` e `$STEEL_TOKEN` (veja
 ## Listar leads
 
 Na ordem do funil de leads. `stage` filtra por etapa: `RECEIVED`,
-`IN_CONTACT`, `QUALIFIED`, `OPPORTUNITY`, `PROPOSAL` ou `CLOSED`.
+`QUALIFIED`, `IN_SERVICE`, `DEMO_SCHEDULED`, `DEMO_DONE`, `PROPOSAL_SENT`,
+`NEGOTIATION`, `AWAITING_APPROVAL`, `WON` ou `LOST`.
 
 ```bash
 curl "$STEEL_URL/api/v1/crm/leads?stage=QUALIFIED&limit=50" \
@@ -69,8 +70,9 @@ Um lead fechado traz `closeResult` (`WON` ou `LOST`), `closedAt`,
 `closedAmount` e `billingType` (`ONE_TIME`, `MONTHLY` ou `YEARLY`); perdido,
 também `lostReason` e `lostNote`.
 
-No CLI, `--stage` aceita `recebido`, `em-contato`, `qualificado`,
-`oportunidade`, `proposta`, `fechado` ou o valor da API:
+No CLI, `--stage` aceita `recebido`, `qualificado`, `em-atendimento`,
+`demo-agendada`, `demo-realizada`, `proposta-enviada`, `negociacao`,
+`aguardando-aprovacao`, `ganho`, `perdido` ou o valor da API:
 
 ```bash
 steel crm lead list --stage qualificado

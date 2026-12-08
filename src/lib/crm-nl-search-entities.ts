@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client'
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import { BRL, type CrmNlSearchContext, dayLabel } from '@/src/lib/crm-nl-search'
 import type {
   CrmNlCompanyFilter,
@@ -32,8 +33,8 @@ function preamble(subject: string, now: Date): string[] {
 export function buildLeadNlSearchSystem(now: Date): string {
   return [
     ...preamble('leads', now),
-    '- status: OPEN (leads em andamento, qualquer etapa menos Fechado; o padrão quando nada é dito), WON (fechados como ganhos), LOST (fechados como perdidos) ou ANY (todos, só se a pergunta pedir todos).',
-    '- stage: etapa do painel: RECEIVED (lead recebido/novo), IN_CONTACT (em contato), QUALIFIED (qualificado), OPPORTUNITY (interesse/oportunidade), PROPOSAL (proposta) ou CLOSED (fechado). null se nenhuma etapa foi citada.',
+    '- status: OPEN (leads em andamento, qualquer etapa menos Venda realizada e Venda perdida; o padrão quando nada é dito), WON (fechados como ganhos), LOST (fechados como perdidos) ou ANY (todos, só se a pergunta pedir todos).',
+    '- stage: etapa do funil: RECEIVED (lead recebido/novo), QUALIFIED (qualificado), IN_SERVICE (em atendimento), DEMO_SCHEDULED (demonstração agendada), DEMO_DONE (demonstração realizada), PROPOSAL_SENT (proposta enviada), NEGOTIATION (em negociação), AWAITING_APPROVAL (aguardando aprovação), WON (venda realizada) ou LOST (venda perdida). null se nenhuma etapa foi citada.',
     '- scoreMin / scoreMax: pontuação (score) do lead ("score acima de 50" = scoreMin 50; "leads quentes" = scoreMin 70).',
     '- createdWithinDays: criado nos últimos N dias ("desta semana" = 7, "deste mês" = 30, "de hoje" = 1).',
     '- stalledForDays: lead sem nenhuma atualização há pelo menos N dias ("parado há 15 dias" = 15).',
@@ -95,9 +96,11 @@ export function buildLeadWhere(
 ): Prisma.CrmLeadWhereInput {
   const and: Prisma.CrmLeadWhereInput[] = []
   if (filter.stage) and.push({ stage: filter.stage })
-  else if (filter.status === 'OPEN') and.push({ stage: { not: 'CLOSED' } })
+  else if (filter.status === 'OPEN') {
+    and.push({ stage: { notIn: ['WON', 'LOST'] } })
+  }
   if (filter.status === 'WON' || filter.status === 'LOST') {
-    and.push({ stage: 'CLOSED', closeResult: filter.status })
+    and.push({ stage: filter.status, closeResult: filter.status })
   }
   if (filter.scoreMin !== undefined) {
     and.push({ score: { gte: filter.scoreMin } })
@@ -299,14 +302,7 @@ const LEAD_STATUS_LABEL = {
   ANY: 'Todas as situações',
 } as const
 
-const LEAD_STAGE_LABEL = {
-  RECEIVED: 'Lead recebido',
-  IN_CONTACT: 'Em contato',
-  QUALIFIED: 'Lead qualificado',
-  OPPORTUNITY: 'Interesse/Oportunidade',
-  PROPOSAL: 'Proposta',
-  CLOSED: 'Fechado/Encerrado',
-} as const
+const LEAD_STAGE_LABEL = CRM_LEAD_STAGE_LABELS
 
 const LEAD_SORT_LABEL = {
   SCORE_DESC: 'Maior score primeiro',

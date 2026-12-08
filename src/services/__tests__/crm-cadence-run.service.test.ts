@@ -93,7 +93,7 @@ function lastCompletion() {
 describe('stopping conditions', () => {
   it.each([
     [{ deletedAt: new Date() }, 'LEAD_DELETED'],
-    [{ stage: 'CLOSED' as const }, 'LEAD_CLOSED'],
+    [{ stage: 'LOST' as const }, 'LEAD_CLOSED'],
   ])('should stop when the lead is %j', async (lead, reason) => {
     const enrollment = createFakeEnrollmentForRun({ lead })
     expect(
@@ -112,7 +112,7 @@ describe('stopping conditions', () => {
     enrollRepo.finish.mockResolvedValue(err(databaseError()))
     expectErr(
       await CrmCadenceRunService.processEnrollment(
-        createFakeEnrollmentForRun({ lead: { stage: 'CLOSED' } }),
+        createFakeEnrollmentForRun({ lead: { stage: 'LOST' } }),
         now,
       ),
       'DATABASE_ERROR',
@@ -684,7 +684,7 @@ describe('tick()', () => {
       cadence: { steps: [step({ position: 0 }), step({ position: 1 })] },
     })
     const done = createFakeEnrollmentForRun({ cadence: { steps: [task(0)] } })
-    const closed = createFakeEnrollmentForRun({ lead: { stage: 'CLOSED' } })
+    const closed = createFakeEnrollmentForRun({ lead: { stage: 'LOST' } })
     const broken = createFakeEnrollmentForRun()
     enrollRepo.claimDue.mockResolvedValue(ok([sent, done, closed, broken]))
     enrollRepo.completeStep

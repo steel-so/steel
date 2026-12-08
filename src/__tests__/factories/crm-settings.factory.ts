@@ -16,6 +16,7 @@ export function createFakeCrmSettings(
     opportunityOwnerPool: [],
     closeDateWarningEnabled: true,
     closeDateLateStageProbability: 50,
+    funnelAutomationDisabledEvents: [],
     updatedById: null,
     createdAt: now,
     updatedAt: now,
@@ -31,6 +32,7 @@ export function createFakeCrmSettingsDTO(
     ...CRM_SETTINGS_DEFAULTS,
     opportunityOwnerStrategy: [],
     opportunityOwnerPool: [],
+    funnelAutomationDisabledEvents: [],
     isDefault: true,
     updatedById: null,
     updatedAt: null,
@@ -49,6 +51,11 @@ export async function seedCrmSettings(
       | 'opportunityOwnerStrategy'
       | 'opportunityOwnerPool'
       | 'customerInactiveAfterDays'
+      | 'funnelAutomationEnabled'
+      | 'funnelAutomationMaxStage'
+      | 'funnelAutomationDisabledEvents'
+      | 'funnelAutomationMaxPerLeadPerDay'
+      | 'funnelNotifyOwner'
       | 'updatedById'
     >
   >,

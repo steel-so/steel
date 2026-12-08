@@ -78,16 +78,16 @@ describe('buildLeadWhere()', () => {
     expect(buildLeadWhere('ws', lead({}), ctx)).toEqual({
       workspaceId: 'ws',
       deletedAt: null,
-      AND: [{ stage: { not: 'CLOSED' } }],
+      AND: [{ stage: { notIn: ['WON', 'LOST'] } }],
     })
   })
 
   it('uses the stage when given and closes on WON/LOST', () => {
-    expect(buildLeadWhere('ws', lead({ stage: 'PROPOSAL' }), ctx).AND).toEqual([
-      { stage: 'PROPOSAL' },
+    expect(buildLeadWhere('ws', lead({ stage: 'PROPOSAL_SENT' }), ctx).AND).toEqual([
+      { stage: 'PROPOSAL_SENT' },
     ])
     expect(buildLeadWhere('ws', lead({ status: 'WON' }), ctx).AND).toEqual([
-      { stage: 'CLOSED', closeResult: 'WON' },
+      { stage: 'WON', closeResult: 'WON' },
     ])
     expect(buildLeadWhere('ws', lead({ status: 'ANY' }), ctx).AND).toEqual([])
   })
@@ -112,7 +112,7 @@ describe('buildLeadWhere()', () => {
       ctx,
     )
     expect(where.AND).toEqual([
-      { stage: { not: 'CLOSED' } },
+      { stage: { notIn: ['WON', 'LOST'] } },
       { score: { gte: 50 } },
       { score: { lte: 90 } },
       { createdAt: { gte: new Date(NOW.getTime() - 7 * DAY) } },
@@ -320,7 +320,7 @@ describe('describe*Filter()', () => {
     expect(describeLeadFilter(lead({}))).toEqual(['Em andamento'])
     const chips = describeLeadFilter(
       lead({
-        stage: 'PROPOSAL',
+        stage: 'PROPOSAL_SENT',
         status: 'WON',
         scoreMin: 50,
         scoreMax: 90,
@@ -338,7 +338,7 @@ describe('describe*Filter()', () => {
       }),
     )
     expect(chips).toEqual([
-      'Etapa: Proposta',
+      'Etapa: Proposta enviada',
       'Fechados como ganhos',
       'Score entre 50 e 90',
       'Criados nos últimos 1 dia',

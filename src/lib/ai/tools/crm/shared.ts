@@ -4,6 +4,7 @@ import {
   appError,
   validationError,
 } from '@/src/errors/app-error'
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCompanyService } from '@/src/services/crm-company.service'
 import { CrmMemberService } from '@/src/services/crm-member.service'
@@ -426,14 +427,8 @@ export function recordHref(
 
 /* -------------------------------- formatting ------------------------------ */
 
-export const LEAD_STAGE_LABELS: Record<CrmLeadStageDTO, string> = {
-  RECEIVED: 'Lead recebido',
-  IN_CONTACT: 'Em contato',
-  QUALIFIED: 'Lead qualificado',
-  OPPORTUNITY: 'Interesse/Oportunidade',
-  PROPOSAL: 'Proposta',
-  CLOSED: 'Fechado/Encerrado',
-}
+export const LEAD_STAGE_LABELS: Record<CrmLeadStageDTO, string> =
+  CRM_LEAD_STAGE_LABELS
 
 const money = new Intl.NumberFormat('pt-BR', {
   style: 'currency',

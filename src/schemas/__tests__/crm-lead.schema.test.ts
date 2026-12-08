@@ -9,6 +9,7 @@ import {
   RegisterCrmLeadContactAttemptSchema,
   RegisterCrmLeadMeetingSchema,
   RegisterCrmLeadProposalPresentationSchema,
+  MoveCrmLeadStageSchema,
   ReopenCrmLeadSchema,
   ReorderCrmLeadsSchema,
   SetCrmLeadInterestProductsSchema,
@@ -266,6 +267,45 @@ describe('ReopenCrmLeadSchema', () => {
   it('should reject a reason longer than 1000 characters', () => {
     expect(
       ReopenCrmLeadSchema.safeParse({ reason: 'x'.repeat(1001) }).success,
+    ).toBe(false)
+  })
+})
+
+describe('MoveCrmLeadStageSchema', () => {
+  it('should accept every funnel stage', () => {
+    for (const stage of [
+      'RECEIVED',
+      'QUALIFIED',
+      'IN_SERVICE',
+      'DEMO_SCHEDULED',
+      'DEMO_DONE',
+      'PROPOSAL_SENT',
+      'NEGOTIATION',
+      'AWAITING_APPROVAL',
+      'WON',
+      'LOST',
+    ]) {
+      expect(MoveCrmLeadStageSchema.safeParse({ stage }).success).toBe(true)
+    }
+  })
+
+  it('should reject the retired stages', () => {
+    for (const stage of ['IN_CONTACT', 'OPPORTUNITY', 'PROPOSAL', 'CLOSED']) {
+      expect(MoveCrmLeadStageSchema.safeParse({ stage }).success).toBe(false)
+    }
+  })
+
+  it('should trim the reason and cap it at 1000 characters', () => {
+    const parsed = MoveCrmLeadStageSchema.safeParse({
+      stage: 'LOST',
+      reason: '  Preço  ',
+    })
+    expect(parsed.data?.reason).toBe('Preço')
+    expect(
+      MoveCrmLeadStageSchema.safeParse({
+        stage: 'LOST',
+        reason: 'x'.repeat(1001),
+      }).success,
     ).toBe(false)
   })
 })

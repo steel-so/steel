@@ -1,4 +1,4 @@
-import { emitNotification } from './notification-emitter'
+import { emitNotification, workspaceAdminIds } from './notification-emitter'
 import { notifyWorkspaceSlack } from './workspace-slack-notifier'
 
 /**
@@ -133,6 +133,32 @@ export function notifyCrmDealClosed(input: {
       ? 'O lead foi fechado como ganho e convertido em pessoa.'
       : 'O lead foi fechado como perdido.',
     path: leadPath(input.lead.id),
+  })
+}
+
+/**
+ * The funnel automation moved a lead: tells the lead's owner and the
+ * workspace managers (OWNER/ADMIN), with the way back through the lead's
+ * history. Fire-and-forget like every function here.
+ */
+export async function notifyCrmLeadStageAutomated(input: {
+  workspaceId: string
+  lead: { id: string; name: string; ownerId: string | null }
+  fromStageLabel: string
+  toStageLabel: string
+  /** Stage event id, the dedupe key of the notification. */
+  stageEventId: string
+}): Promise<number> {
+  const managers = await workspaceAdminIds(input.workspaceId)
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: [input.lead.ownerId, ...managers],
+    actorId: null,
+    kind: 'CRM_LEAD_STAGE_AUTOMATED',
+    title: `Lead movido automaticamente: ${input.lead.name}`,
+    body: `${input.fromStageLabel} → ${input.toStageLabel}. Abra o histórico do lead para desfazer.`,
+    path: leadPath(input.lead.id),
+    dedupeKey: `crm-lead-stage-automated:${input.stageEventId}`,
   })
 }
 

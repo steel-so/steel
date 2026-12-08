@@ -1,0 +1,564 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
+import { createFakeCrmSettingsDTO } from '@/src/__tests__/factories/crm-settings.factory'
+import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { databaseError, forbidden } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
+
+vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
+vi.mock('@/src/lib/search/index-hooks', () => ({
+  indexSearchDocument: vi.fn(),
+}))
+vi.mock('@/src/repositories/crm-lead.repository')
+vi.mock('@/src/repositories/crm-lead-stage-event.repository')
+vi.mock('@/src/repositories/crm-opportunity.repository')
+vi.mock('../authz', () => ({
+  assertModuleEnabled: vi.fn(),
+  assertModuleMember: vi.fn(),
+}))
+vi.mock('../crm-lead.service', () => ({
+  emitLeadUpdated: vi.fn(),
+  resolvePersonForLead: vi.fn(),
+}))
+vi.mock('../crm-lead-stage.service', () => ({
+  announceLeadClosed: vi.fn(),
+  closingFieldsFor: vi.fn((stage: string, reason?: string) =>
+    stage === 'WON'
+      ? { closeResult: 'WON', closedAt: new Date('2026-12-08') }
+      : { closeResult: 'LOST', lostReason: reason },
+  ),
+  revertStageEvent: vi.fn(),
+}))
+vi.mock('../crm-notifications', () => ({
+  notifyCrmLeadStageAutomated: vi.fn(),
+}))
+vi.mock('../crm-pipeline.service', () => ({
+  CrmPipelineService: { resolveDefaultStage: vi.fn() },
+}))
+vi.mock('../crm-settings.service', () => ({
+  CrmSettingsService: { resolve: vi.fn() },
+}))
+
+import { auditMutation } from '@/lib/axiom/audit'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-event.repository'
+import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
+import { assertModuleEnabled, assertModuleMember } from '../authz'
+import { resolvePersonForLead } from '../crm-lead.service'
+import { revertStageEvent } from '../crm-lead-stage.service'
+import { CrmLeadAutomationService } from '../crm-lead-automation.service'
+import { notifyCrmLeadStageAutomated } from '../crm-notifications'
+import { CrmPipelineService } from '../crm-pipeline.service'
+import { CrmSettingsService } from '../crm-settings.service'
+
+const leadRepo = vi.mocked(CrmLeadRepository)
+const eventRepo = vi.mocked(CrmLeadStageEventRepository)
+const oppRepo = vi.mocked(CrmOpportunityRepository)
+const settingsService = vi.mocked(CrmSettingsService)
+const mockedEnabled = vi.mocked(assertModuleEnabled)
+const mockedMember = vi.mocked(assertModuleMember)
+const mockedPipeline = vi.mocked(CrmPipelineService)
+const mockedResolvePerson = vi.mocked(resolvePersonForLead)
+const mockedRevert = vi.mocked(revertStageEvent)
+const mockedNotify = vi.mocked(notifyCrmLeadStageAutomated)
+const mockedAudit = vi.mocked(auditMutation)
+
+const base = {
+  workspaceId: 'ws1',
+  leadId: 'l1',
+  source: 'test',
+  refId: 'ref1',
+}
+
+function givenSettings(
+  overrides: Parameters<typeof createFakeCrmSettingsDTO>[0] = {},
+) {
+  settingsService.resolve.mockResolvedValue(
+    ok(createFakeCrmSettingsDTO(overrides)),
+  )
+}
+
+function givenLead(stage: Parameters<typeof createFakeCrmLead>[0] = {}) {
+  const lead = createFakeCrmLead({ id: 'l1', workspaceId: 'ws1', ...stage })
+  leadRepo.findById.mockResolvedValue(ok(lead))
+  leadRepo.moveStage.mockImplementation(async (_id, data) =>
+    ok({ ...lead, ...(data as object) }),
+  )
+  return lead
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  givenSettings()
+  mockedEnabled.mockResolvedValue(ok(undefined as never))
+  eventRepo.findAutomaticByKey.mockResolvedValue(ok(null))
+  eventRepo.countAutomaticSince.mockResolvedValue(ok(0))
+})
+
+describe('CrmLeadAutomationService.trigger()', () => {
+  it('should move a lead forward and write an AUTOMATIC event', async () => {
+    givenLead({ stage: 'RECEIVED' })
+
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+
+    expect(result).toEqual({ applied: true })
+    expect(leadRepo.moveStage).toHaveBeenCalledWith(
+      'l1',
+      { stage: 'IN_SERVICE' },
+      expect.objectContaining({
+        mode: 'AUTOMATIC',
+        event: 'SERVICE_STARTED',
+        source: 'test',
+        refId: 'ref1',
+        actorId: null,
+      }),
+    )
+    expect(mockedAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetId: 'l1',
+        meta: expect.objectContaining({
+          automation: 'SERVICE_STARTED',
+          from: 'RECEIVED',
+          to: 'IN_SERVICE',
+        }),
+      }),
+    )
+  })
+
+  it.each([
+    ['LEARN_MORE_CLICK', 'RECEIVED', 'QUALIFIED'],
+    ['SERVICE_STARTED', 'QUALIFIED', 'IN_SERVICE'],
+    ['DEMO_SCHEDULED', 'IN_SERVICE', 'DEMO_SCHEDULED'],
+    ['DEMO_DONE', 'DEMO_SCHEDULED', 'DEMO_DONE'],
+    ['PROPOSAL_SENT', 'DEMO_DONE', 'PROPOSAL_SENT'],
+  ] as const)('should map %s from %s to %s', async (event, from, to) => {
+    givenLead({ stage: from })
+    expectOk(await CrmLeadAutomationService.trigger({ ...base, event }))
+    expect(leadRepo.moveStage).toHaveBeenCalledWith(
+      'l1',
+      { stage: to },
+      expect.anything(),
+    )
+  })
+
+  it('should take PROPOSAL_AWAITING_APPROVAL past the default cap only when raised', async () => {
+    givenLead({ stage: 'PROPOSAL_SENT' })
+    const blocked = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'PROPOSAL_AWAITING_APPROVAL',
+      }),
+    )
+    expect(blocked).toEqual({ applied: false, reason: 'beyond-max-stage' })
+
+    givenSettings({ funnelAutomationMaxStage: 'AWAITING_APPROVAL' })
+    const applied = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'PROPOSAL_AWAITING_APPROVAL',
+      }),
+    )
+    expect(applied.applied).toBe(true)
+  })
+
+  it.each(['WON', 'LOST'] as const)(
+    'should never leave a lead out of %s',
+    async (closed) => {
+      givenLead({ stage: closed })
+      const result = expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SERVICE_STARTED',
+        }),
+      )
+      expect(result).toEqual({ applied: false, reason: 'lead-closed' })
+      expect(leadRepo.moveStage).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should not move a lead backwards or sideways', async () => {
+    givenLead({ stage: 'NEGOTIATION' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'LEARN_MORE_CLICK',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'not-forward' })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should skip when the automation is off', async () => {
+    givenSettings({ funnelAutomationEnabled: false })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'automation-disabled' })
+    expect(leadRepo.findById).not.toHaveBeenCalled()
+  })
+
+  it('should skip a disabled event', async () => {
+    givenSettings({ funnelAutomationDisabledEvents: ['SERVICE_STARTED'] })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'event-disabled' })
+  })
+
+  it('should skip when the CRM module is off for the workspace', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    mockedEnabled.mockResolvedValue(err(forbidden()))
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'crm-module-disabled' })
+  })
+
+  it('should skip a target beyond the configured max stage', async () => {
+    givenLead({ stage: 'DEMO_DONE' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'PROPOSAL_AWAITING_APPROVAL',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'beyond-max-stage' })
+  })
+
+  it('should skip the closing events unless the max stage allows them', async () => {
+    givenLead({ stage: 'NEGOTIATION' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SALE_CONFIRMED',
+      }),
+    )
+    expect(result.applied).toBe(false)
+    expect(mockedResolvePerson).not.toHaveBeenCalled()
+  })
+
+  it('should be idempotent per lead, event and refId', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    eventRepo.findAutomaticByKey.mockResolvedValue(
+      ok({ id: 'e1' } as never),
+    )
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'already-applied' })
+    expect(eventRepo.findAutomaticByKey).toHaveBeenCalledWith(
+      'l1',
+      'SERVICE_STARTED',
+      'ref1',
+    )
+  })
+
+  it('should look the key up with a null refId when none is given', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    expectOk(
+      await CrmLeadAutomationService.trigger({
+        workspaceId: 'ws1',
+        leadId: 'l1',
+        event: 'SERVICE_STARTED',
+        source: 'test',
+      }),
+    )
+    expect(eventRepo.findAutomaticByKey).toHaveBeenCalledWith(
+      'l1',
+      'SERVICE_STARTED',
+      null,
+    )
+  })
+
+  it('should stop at the per-lead daily cap', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    givenSettings({ funnelAutomationMaxPerLeadPerDay: 2 })
+    eventRepo.countAutomaticSince.mockResolvedValue(ok(2))
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'daily-limit' })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should bypass the manual gates of the stage actions', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'PROPOSAL_SENT',
+      }),
+    )
+    expect(result.applied).toBe(true)
+    expect(leadRepo.listMeetings).not.toHaveBeenCalled()
+  })
+
+  it('should notify the owner when enabled and stay quiet when not', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    eventRepo.findAutomaticByKey
+      .mockResolvedValueOnce(ok(null))
+      .mockResolvedValueOnce(ok({ id: 'e9' } as never))
+    expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(mockedNotify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        stageEventId: 'e9',
+        fromStageLabel: 'Lead recebido',
+        toStageLabel: 'Em atendimento',
+      }),
+    )
+
+    mockedNotify.mockClear()
+    givenSettings({ funnelNotifyOwner: false })
+    givenLead({ stage: 'RECEIVED' })
+    expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        refId: 'ref2',
+        event: 'SERVICE_STARTED',
+      }),
+    )
+    expect(mockedNotify).not.toHaveBeenCalled()
+  })
+
+  describe('COMMERCIAL_INTEREST', () => {
+    beforeEach(() => {
+      mockedPipeline.resolveDefaultStage.mockResolvedValue(
+        ok({ pipelineId: 'p1', stageId: 's1' } as never),
+      )
+      oppRepo.findFirstByLead.mockResolvedValue(ok(null))
+      oppRepo.create.mockResolvedValue(ok({ id: 'o1' } as never))
+    })
+
+    it('should create an opportunity and record it in the snapshot', async () => {
+      givenLead({ stage: 'RECEIVED', name: 'Jane', company: 'Acme' })
+      const result = expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'COMMERCIAL_INTEREST',
+        }),
+      )
+      expect(result.applied).toBe(true)
+      expect(oppRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws1',
+          leadId: 'l1',
+          pipelineId: 'p1',
+          stageId: 's1',
+          name: 'Acme — Jane',
+        }),
+      )
+      expect(leadRepo.moveStage).toHaveBeenCalledWith(
+        'l1',
+        { stage: 'QUALIFIED' },
+        expect.objectContaining({
+          snapshot: { createdOpportunityId: 'o1' },
+        }),
+      )
+    })
+
+    it('should not duplicate an existing opportunity', async () => {
+      givenLead({ stage: 'QUALIFIED' })
+      oppRepo.findFirstByLead.mockResolvedValue(ok({ id: 'o0' } as never))
+      const result = expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'COMMERCIAL_INTEREST',
+        }),
+      )
+      expect(result).toEqual({ applied: false, reason: 'opportunity-exists' })
+      expect(oppRepo.create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('closing events', () => {
+    beforeEach(() => {
+      givenSettings({ funnelAutomationMaxStage: 'LOST' })
+    })
+
+    it('should win the sale and convert the lead into a person', async () => {
+      givenLead({ stage: 'NEGOTIATION' })
+      mockedResolvePerson.mockResolvedValue(
+        ok({ person: { id: 'person1' }, created: true } as never),
+      )
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_CONFIRMED',
+        }),
+      )
+      expect(leadRepo.moveStage).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({
+          stage: 'WON',
+          closeResult: 'WON',
+          convertedPersonId: 'person1',
+        }),
+        expect.objectContaining({ snapshot: { createdPersonId: 'person1' } }),
+      )
+    })
+
+    it('should not snapshot a person that already existed', async () => {
+      givenLead({ stage: 'NEGOTIATION' })
+      mockedResolvePerson.mockResolvedValue(
+        ok({ person: { id: 'person1' }, created: false } as never),
+      )
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_CONFIRMED',
+        }),
+      )
+      expect(leadRepo.moveStage).toHaveBeenCalledWith(
+        'l1',
+        expect.anything(),
+        expect.objectContaining({ snapshot: {} }),
+      )
+    })
+
+    it('should lose the sale with the standard reason', async () => {
+      givenLead({ stage: 'IN_SERVICE' })
+      expectOk(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_LOST',
+        }),
+      )
+      expect(leadRepo.moveStage).toHaveBeenCalledWith(
+        'l1',
+        expect.objectContaining({
+          stage: 'LOST',
+          closeResult: 'LOST',
+          lostReason: 'Recusa/encerramento',
+        }),
+        expect.anything(),
+      )
+    })
+
+    it('should propagate a failure resolving the person', async () => {
+      givenLead({ stage: 'NEGOTIATION' })
+      mockedResolvePerson.mockResolvedValue(err(databaseError('x')))
+      expectErr(
+        await CrmLeadAutomationService.trigger({
+          ...base,
+          event: 'SALE_CONFIRMED',
+        }),
+        'DATABASE_ERROR',
+      )
+      expect(leadRepo.moveStage).not.toHaveBeenCalled()
+    })
+  })
+
+  it('should return the repository error instead of throwing', async () => {
+    givenLead({ stage: 'RECEIVED' })
+    leadRepo.moveStage.mockResolvedValue(err(databaseError('x')))
+    expectErr(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+      'DATABASE_ERROR',
+    )
+  })
+
+  it('should turn an unexpected throw into a database error', async () => {
+    settingsService.resolve.mockRejectedValue(new Error('boom'))
+    expectErr(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+      'DATABASE_ERROR',
+    )
+  })
+
+  it('should propagate a settings failure', async () => {
+    settingsService.resolve.mockResolvedValue(err(databaseError('x')))
+    expectErr(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SERVICE_STARTED',
+      }),
+      'DATABASE_ERROR',
+    )
+  })
+})
+
+describe('CrmLeadAutomationService.revert()', () => {
+  const automatic = { id: 'e1', mode: 'AUTOMATIC' }
+
+  beforeEach(() => {
+    mockedMember.mockResolvedValue(ok(undefined as never))
+  })
+
+  it('should revert an automatic event', async () => {
+    eventRepo.findById.mockResolvedValue(ok(automatic as never))
+    mockedRevert.mockResolvedValue(ok({} as never))
+    expectOk(await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'))
+    expect(mockedRevert).toHaveBeenCalledWith('u1', 'ws1', automatic)
+  })
+
+  it('should refuse a manual event', async () => {
+    eventRepo.findById.mockResolvedValue(
+      ok({ id: 'e1', mode: 'MANUAL' } as never),
+    )
+    expectErr(
+      await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'),
+      'CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE',
+    )
+    expect(mockedRevert).not.toHaveBeenCalled()
+  })
+
+  it('should require edit access to leads', async () => {
+    mockedMember.mockResolvedValue(err(forbidden()))
+    expectErr(
+      await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'),
+      'FORBIDDEN',
+    )
+    expect(eventRepo.findById).not.toHaveBeenCalled()
+  })
+
+  it('should propagate a missing event', async () => {
+    eventRepo.findById.mockResolvedValue(err(databaseError('x')))
+    expectErr(
+      await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'),
+      'DATABASE_ERROR',
+    )
+  })
+
+  it('should propagate a failed revert', async () => {
+    eventRepo.findById.mockResolvedValue(ok(automatic as never))
+    mockedRevert.mockResolvedValue(
+      err(databaseError('x')) as never,
+    )
+    expectErr(
+      await CrmLeadAutomationService.revert('u1', 'ws1', 'e1'),
+      'DATABASE_ERROR',
+    )
+  })
+})

@@ -112,6 +112,8 @@ model User {
   crmLeadRoutingRulesOwned           CrmLeadRoutingRule[]          @relation("CrmLeadRoutingOwner")
   crmLeadReopeningsLogged            CrmLeadReopening[]            @relation("CrmLeadReopeningReopenedBy")
   crmOpportunityReopeningsLogged     CrmOpportunityReopening[]     @relation("CrmOpportunityReopeningReopenedBy")
+  crmLeadStageEventsActed            CrmLeadStageEvent[]           @relation("CrmLeadStageEventActor")
+  crmLeadStageEventsReverted         CrmLeadStageEvent[]           @relation("CrmLeadStageEventRevertedBy")
   crmSettingsUpdated                 CrmSettings[]                 @relation("CrmSettingsUpdatedBy")
   crmCustomFieldsCreated             CrmCustomFieldDefinition[]    @relation("CrmCustomFieldCreatedBy")
   crmCustomFieldsUpdated             CrmCustomFieldDefinition[]    @relation("CrmCustomFieldUpdatedBy")
@@ -559,6 +561,7 @@ model Workspace {
   crmLeadRoutingRules       CrmLeadRoutingRule[]
   crmLeadReopenings         CrmLeadReopening[]
   crmOpportunityReopenings  CrmOpportunityReopening[]
+  crmLeadStageEvents        CrmLeadStageEvent[]
   crmSettings               CrmSettings?
   crmOwnerRotations         CrmOwnerRotation[]
   crmCustomFieldDefinitions CrmCustomFieldDefinition[]
@@ -3045,13 +3048,19 @@ model CrmOpportunityLineItem {
   @@map("crm_opportunity_line_items")
 }
 
+/// Etapas do funil de vendas, na ordem. WON e LOST são as etapas finais
+/// (`closeResult` continua gravado nelas).
 enum CrmLeadStage {
   RECEIVED
-  IN_CONTACT
   QUALIFIED
-  OPPORTUNITY
-  PROPOSAL
-  CLOSED
+  IN_SERVICE
+  DEMO_SCHEDULED
+  DEMO_DONE
+  PROPOSAL_SENT
+  NEGOTIATION
+  AWAITING_APPROVAL
+  WON
+  LOST
 }
 
 enum CrmLeadContactChannel {
@@ -3133,8 +3142,9 @@ model CrmLead {
   /// Canal de entrada (WhatsApp, Instagram, Site, Indicação etc.) — separado
   /// de `source`, que é texto livre para detalhe/campanha específica.
   channel           String?
-  /// Etapa fixa do painel de leads (01 Recebido -> 06 Fechado). Avanço é
-  /// sempre gated por um registro obrigatório da etapa — ver CrmLeadService.
+  /// Etapa do funil (Recebido -> Venda realizada/perdida). Movimentos manuais
+  /// vão para qualquer etapa; a automação só avança — ver CrmLeadService e
+  /// CrmLeadAutomationService.
   stage             CrmLeadStage @default(RECEIVED)
   score             Int          @default(0)
   ownerId           String?      @map("owner_id")
@@ -3142,7 +3152,7 @@ model CrmLead {
   /// Empresa do CRM ligada ao lead (o `company` texto continua como veio da origem).
   companyId         String?      @map("company_id")
 
-  // Preenchidos apenas quando stage = CLOSED.
+  // Preenchidos apenas quando stage = WON ou LOST.
   closeResult      CrmLeadCloseResult? @map("close_result")
   closedAt         DateTime?           @map("closed_at")
   contractSignedAt DateTime?           @map("contract_signed_at")
@@ -3180,6 +3190,7 @@ model CrmLead {
   proposals             CrmProposal[]
   proposalPresentations CrmLeadProposalPresentation[]
   reopenings            CrmLeadReopening[]
+  stageEvents           CrmLeadStageEvent[]
   notes                 CrmNote[]
   scoreEvents           CrmLeadScoreEvent[]
   cadenceEnrollments    CrmCadenceEnrollment[]
@@ -3307,7 +3318,7 @@ model CrmLeadProposalPresentation {
   @@map("crm_lead_proposal_presentations")
 }
 
-/// Reabertura de um lead perdido (CLOSED/LOST -> etapa aberta). Guarda o
+/// Reabertura de um lead perdido (LOST -> etapa aberta). Guarda o
 /// snapshot do fechamento desfeito para o histórico: o lead em si volta ao
 /// funil com os campos de perda limpos, mas nada da perda anterior se perde.
 model CrmLeadReopening {
@@ -3330,6 +3341,43 @@ model CrmLeadReopening {
   @@index([leadId, createdAt])
   @@index([workspaceId])
   @@map("crm_lead_reopenings")
+}
+
+enum CrmLeadStageEventMode {
+  MANUAL
+  AUTOMATIC
+}
+
+/// Uma mudança de etapa do lead, manual ou automática: a trilha que o gestor
+/// consulta e de onde se desfaz o movimento. `previousSnapshot` guarda o que a
+/// mudança alterou (campos de fechamento, pessoa/oportunidade criadas…).
+model CrmLeadStageEvent {
+  id               String                @id @default(cuid())
+  leadId           String                @map("lead_id")
+  workspaceId      String                @map("workspace_id")
+  fromStage        CrmLeadStage          @map("from_stage")
+  toStage          CrmLeadStage          @map("to_stage")
+  mode             CrmLeadStageEventMode
+  /// Chave do evento de automação (`LeadAutomationEvent`); null nos movimentos manuais.
+  event            String?
+  /// Quem originou: `manual`, `contact-attempt`, `close-won`, `whatsapp`, `form`…
+  source           String
+  refId            String?               @map("ref_id")
+  actorId          String?               @map("actor_id")
+  previousSnapshot Json?                 @map("previous_snapshot")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  revertedAt       DateTime?             @map("reverted_at")
+  revertedById     String?               @map("reverted_by_id")
+
+  lead       CrmLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor      User?     @relation("CrmLeadStageEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  revertedBy User?     @relation("CrmLeadStageEventRevertedBy", fields: [revertedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@index([leadId, event, refId])
+  @@index([workspaceId])
+  @@map("crm_lead_stage_events")
 }
 
 /// Configurações do CRM por workspace, editáveis por OWNER/ADMIN. No máximo
@@ -3356,6 +3404,16 @@ model CrmSettings {
   /// Days without an active contract or any activity before a customer is
   /// marked inactive by the daily worker.
   customerInactiveAfterDays Int     @default(90) @map("customer_inactive_after_days")
+  /// Funil automático: liga/desliga todas as mudanças de etapa por evento.
+  funnelAutomationEnabled          Boolean      @default(true) @map("funnel_automation_enabled")
+  /// Etapa mais adiante que a automação pode alcançar; WON/LOST exigem confirmação humana, salvo se o gestor subir o limite.
+  funnelAutomationMaxStage         CrmLeadStage @default(NEGOTIATION) @map("funnel_automation_max_stage")
+  /// Chaves de `LeadAutomationEvent` que o gestor desligou.
+  funnelAutomationDisabledEvents   String[]     @default([]) @map("funnel_automation_disabled_events")
+  /// Teto de movimentos automáticos por lead nas últimas 24 horas.
+  funnelAutomationMaxPerLeadPerDay Int          @default(5) @map("funnel_automation_max_per_lead_per_day")
+  /// Avisar o responsável (e gestores) quando a automação move um lead.
+  funnelNotifyOwner                Boolean      @default(true) @map("funnel_notify_owner")
   updatedById          String?      @map("updated_by_id")
   createdAt            DateTime     @default(now()) @map("created_at")
   updatedAt            DateTime     @updatedAt @map("updated_at")
@@ -6033,6 +6091,8 @@ enum NotificationKind {
   CRM_OPPORTUNITY_ASSIGNED
   /// CRM: lead closed as won or lost.
   CRM_DEAL_CLOSED
+  /// CRM: the funnel automation moved a lead to another stage.
+  CRM_LEAD_STAGE_AUTOMATED
   /// CRM: task assigned.
   CRM_TASK_ASSIGNED
   /// CRM: task due within 1 h or overdue.

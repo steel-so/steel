@@ -273,7 +273,7 @@ describe('search document mapper', () => {
       expect(toCrmLeadSearchDocument(WS, row)).toMatchObject({
         module: 'CRM',
         audience: 'PUBLIC',
-        subtitle: 'Boa Vista · Qualificado',
+        subtitle: 'Boa Vista · Lead qualificado',
         body: 'Campinas WhatsApp',
         codes: ['compras@boavista.com', '1933334444'],
         userIds: ['u1'],

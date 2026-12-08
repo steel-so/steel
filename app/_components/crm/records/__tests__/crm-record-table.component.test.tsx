@@ -59,8 +59,8 @@ describe('lead temperature helpers', () => {
 
   it('derives pipeline progress from the stage', () => {
     expect(leadProgress('RECEIVED')).toBe(0)
-    expect(leadProgress('QUALIFIED')).toBe(40)
-    expect(leadProgress('CLOSED')).toBe(100)
+    expect(leadProgress('QUALIFIED')).toBe(11)
+    expect(leadProgress('LOST')).toBe(100)
   })
 })
 

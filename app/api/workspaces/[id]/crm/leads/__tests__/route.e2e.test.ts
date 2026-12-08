@@ -162,8 +162,8 @@ describe('CRM lead intake dedupe', () => {
   })
 })
 
-describe('CRM lead 6-stage pipeline', () => {
-  it('should walk RECEIVED -> CLOSED (WON) through every gate', async () => {
+describe('CRM lead sales funnel', () => {
+  it('should walk RECEIVED -> WON through the stage actions', async () => {
     const { user, workspace } = await authenticatedOwner()
     const created = await (
       await postJson(
@@ -182,23 +182,23 @@ describe('CRM lead 6-stage pipeline', () => {
       user.cookie,
     )
     expect(attempt.status).toBe(201)
-    expect((await attempt.json()).data.lead.stage).toBe('IN_CONTACT')
+    expect((await attempt.json()).data.lead.stage).toBe('IN_SERVICE')
 
-    // 02 -> 03: contato efetivo
+    // contato efetivo: a ação nunca faz o lead recuar
     const reached = await postJson(
       `/api/workspaces/${workspace.id}/crm/leads/${leadId}/contact-attempts`,
       { contactedWith: 'Jane', channel: 'WHATSAPP', outcome: 'REACHED' },
       user.cookie,
     )
-    expect((await reached.json()).data.lead.stage).toBe('QUALIFIED')
+    expect((await reached.json()).data.lead.stage).toBe('IN_SERVICE')
 
-    // 03 -> 04: qualificação completa
+    // qualificação completa: o lead já passou de QUALIFIED e fica onde está
     const qualified = await putJson(
       `/api/workspaces/${workspace.id}/crm/leads/${leadId}/qualification`,
       { decisionMakerName: 'Carlos', decisionMakerRole: 'CTO' },
       user.cookie,
     )
-    expect((await qualified.json()).data.lead.stage).toBe('OPPORTUNITY')
+    expect((await qualified.json()).data.lead.stage).toBe('IN_SERVICE')
 
     // 04: reunião obrigatória antes da proposta
     const meeting = await postJson(
@@ -212,6 +212,7 @@ describe('CRM lead 6-stage pipeline', () => {
       user.cookie,
     )
     expect(meeting.status).toBe(201)
+    expect((await meeting.json()).data.lead.stage).toBe('DEMO_SCHEDULED')
 
     // 04 -> 05: criar a proposta é a transição
     const proposal = await postJson(
@@ -221,7 +222,7 @@ describe('CRM lead 6-stage pipeline', () => {
     )
     expect(proposal.status).toBe(201)
     const proposalBody = await proposal.json()
-    expect(proposalBody.data.lead.stage).toBe('PROPOSAL')
+    expect(proposalBody.data.lead.stage).toBe('PROPOSAL_SENT')
     const proposalId = proposalBody.data.proposal.id
 
     // 05: apresentação (termômetro de interesse)
@@ -259,7 +260,7 @@ describe('CRM lead 6-stage pipeline', () => {
         user.cookie,
       )
     ).json()
-    expect(leadAfter.data.stage).toBe('CLOSED')
+    expect(leadAfter.data.stage).toBe('WON')
     expect(leadAfter.data.closeResult).toBe('WON')
     expect(leadAfter.data.convertedPersonId).toBe(closedBody.data.id)
 
@@ -341,7 +342,7 @@ describe('CRM lead 6-stage pipeline', () => {
     )
     expect(res.status).toBe(201)
     const body = await res.json()
-    expect(body.data.stage).toBe('CLOSED')
+    expect(body.data.stage).toBe('LOST')
     expect(body.data.closeResult).toBe('LOST')
   })
 })
@@ -422,5 +423,201 @@ describe('POST /api/workspaces/[id]/crm/leads/[leadId]/reopen', () => {
     expect(res.status).toBe(409)
     const body = await res.json()
     expect(body.error.code).toBe('CRM_LEAD_REOPEN_NOT_ALLOWED')
+  })
+})
+
+describe('CRM funnel stages through the leads API', () => {
+  async function createLead(
+    workspaceId: string,
+    cookie: string,
+    email = 'funnel@acme.com',
+  ) {
+    const created = await (
+      await postJson(
+        `/api/workspaces/${workspaceId}/crm/leads`,
+        { name: 'Funnel Lead', emails: [email] },
+        cookie,
+      )
+    ).json()
+    return created.data.id as string
+  }
+
+  it('should serve leads on the new stages and reject the old ones as filter', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    await createLead(workspace.id, user.cookie)
+
+    const byNewStage = await getJson(
+      `/api/workspaces/${workspace.id}/crm/leads?stage=RECEIVED`,
+      user.cookie,
+    )
+    expect(byNewStage.status).toBe(200)
+    expect((await byNewStage.json()).data).toHaveLength(1)
+
+    for (const legacy of ['IN_CONTACT', 'OPPORTUNITY', 'PROPOSAL', 'CLOSED']) {
+      const res = await getJson(
+        `/api/workspaces/${workspace.id}/crm/leads?stage=${legacy}`,
+        user.cookie,
+      )
+      expect(res.status).toBe(422)
+    }
+  })
+
+  it('should move a lead manually to any stage and write a MANUAL event', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+    const base = `/api/workspaces/${workspace.id}/crm/leads/${leadId}`
+
+    const moved = await patchJson(
+      `${base}/stage`,
+      { stage: 'NEGOTIATION' },
+      user.cookie,
+    )
+    expect(moved.status).toBe(200)
+    expect((await moved.json()).data.stage).toBe('NEGOTIATION')
+
+    const history = await (
+      await getJson(`${base}/stage-events`, user.cookie)
+    ).json()
+    expect(history.data).toHaveLength(1)
+    expect(history.data[0]).toMatchObject({
+      fromStage: 'RECEIVED',
+      toStage: 'NEGOTIATION',
+      mode: 'MANUAL',
+      source: 'manual',
+      actorId: user.id,
+      revertedAt: null,
+    })
+  })
+
+  it('should refuse a move to the current stage and an unknown stage', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+    const url = `/api/workspaces/${workspace.id}/crm/leads/${leadId}/stage`
+
+    const same = await patchJson(url, { stage: 'RECEIVED' }, user.cookie)
+    expect(same.status).toBe(409)
+    expect((await same.json()).error.code).toBe(
+      'CRM_LEAD_STAGE_TRANSITION_INVALID',
+    )
+
+    const unknown = await patchJson(url, { stage: 'CLOSED' }, user.cookie)
+    expect(unknown.status).toBe(422)
+  })
+
+  it('should mark the lead WON with closeResult and LOST with a reason', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const won = await createLead(workspace.id, user.cookie, 'won@acme.com')
+    const lost = await createLead(workspace.id, user.cookie, 'lost@acme.com')
+
+    const wonRes = await patchJson(
+      `/api/workspaces/${workspace.id}/crm/leads/${won}/stage`,
+      { stage: 'WON' },
+      user.cookie,
+    )
+    expect(wonRes.status).toBe(200)
+    const wonBody = await wonRes.json()
+    expect(wonBody.data).toMatchObject({ stage: 'WON', closeResult: 'WON' })
+    expect(wonBody.data.convertedPersonId).toBeTruthy()
+
+    const lostRes = await patchJson(
+      `/api/workspaces/${workspace.id}/crm/leads/${lost}/stage`,
+      { stage: 'LOST', reason: 'Preço' },
+      user.cookie,
+    )
+    expect((await lostRes.json()).data).toMatchObject({
+      stage: 'LOST',
+      closeResult: 'LOST',
+      lostReason: 'Preço',
+    })
+  })
+
+  it('should revert a manual move and refuse to revert it twice', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+    const base = `/api/workspaces/${workspace.id}/crm/leads/${leadId}`
+
+    await patchJson(`${base}/stage`, { stage: 'WON' }, user.cookie)
+    const [event] = (
+      await (await getJson(`${base}/stage-events`, user.cookie)).json()
+    ).data
+
+    const reverted = await postJson(
+      `${base}/stage-events/${event.id}/revert`,
+      {},
+      user.cookie,
+    )
+    expect(reverted.status).toBe(200)
+    expect((await reverted.json()).data).toMatchObject({
+      stage: 'RECEIVED',
+      closeResult: null,
+      convertedPersonId: null,
+    })
+
+    const again = await postJson(
+      `${base}/stage-events/${event.id}/revert`,
+      {},
+      user.cookie,
+    )
+    expect(again.status).toBe(409)
+    expect((await again.json()).error.code).toBe(
+      'CRM_LEAD_STAGE_EVENT_NOT_REVERTIBLE',
+    )
+
+    const history = (
+      await (await getJson(`${base}/stage-events`, user.cookie)).json()
+    ).data
+    expect(history).toHaveLength(2)
+    expect(
+      history.find((e: { id: string }) => e.id === event.id),
+    ).toMatchObject({ revertedById: user.id })
+    expect(history.some((e: { source: string }) => e.source === 'revert')).toBe(
+      true,
+    )
+  })
+
+  it('should answer 404 for an unknown stage event', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+
+    const res = await postJson(
+      `/api/workspaces/${workspace.id}/crm/leads/${leadId}/stage-events/nope/revert`,
+      {},
+      user.cookie,
+    )
+    expect(res.status).toBe(404)
+    expect((await res.json()).error.code).toBe('CRM_LEAD_STAGE_EVENT_NOT_FOUND')
+  })
+
+  it('should log the stage change of a gated action as a MANUAL event', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+    const base = `/api/workspaces/${workspace.id}/crm/leads/${leadId}`
+
+    await postJson(
+      `${base}/contact-attempts`,
+      { contactedWith: 'Jane', channel: 'PHONE', outcome: 'ATTEMPTED' },
+      user.cookie,
+    )
+    const history = (
+      await (await getJson(`${base}/stage-events`, user.cookie)).json()
+    ).data
+    expect(history[0]).toMatchObject({
+      toStage: 'IN_SERVICE',
+      mode: 'MANUAL',
+      source: 'contact-attempt',
+    })
+  })
+
+  it('should forbid a non-member from moving a lead', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const leadId = await createLead(workspace.id, user.cookie)
+    const stranger = await createAuthenticatedUser()
+
+    const res = await patchJson(
+      `/api/workspaces/${workspace.id}/crm/leads/${leadId}/stage`,
+      { stage: 'QUALIFIED' },
+      stranger.cookie,
+    )
+    expect(res.status).toBe(403)
   })
 })

@@ -50,7 +50,7 @@ describe('CrmSettingsRepository', () => {
     it('should update only the given fields of an existing row', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       await seedCrmSettings(workspace.id, {
-        leadReopenStage: 'IN_CONTACT',
+        leadReopenStage: 'IN_SERVICE',
         proposalValidityDays: 10,
       })
 
@@ -62,7 +62,7 @@ describe('CrmSettingsRepository', () => {
       )
 
       expect(updated.proposalValidityDays).toBe(45)
-      expect(updated.leadReopenStage).toBe('IN_CONTACT')
+      expect(updated.leadReopenStage).toBe('IN_SERVICE')
     })
   })
 

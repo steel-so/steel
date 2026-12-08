@@ -5,6 +5,7 @@ import {
   crmLeadStageTransitionInvalid,
 } from '@/src/errors'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
+import { canCloseLeadWonFrom, isClosedLeadStage } from '@/src/lib/crm-funnel'
 import { err, ok } from '@/src/lib/result'
 import {
   CreateCrmLeadSchema,
@@ -67,7 +68,7 @@ function leadTarget(lead: { id: string; name: string }, base: string | null) {
 }
 
 const LEAD_DESCRIPTION_FIELDS =
-  'Etapas fixas do lead: RECEIVED (Lead recebido), IN_CONTACT (Em contato), QUALIFIED (Lead qualificado), OPPORTUNITY (Interesse/Oportunidade), PROPOSAL (Proposta), CLOSED (Fechado/Encerrado).'
+  'Etapas do funil, em ordem: RECEIVED (Lead recebido), QUALIFIED (Lead qualificado), IN_SERVICE (Em atendimento), DEMO_SCHEDULED (Demonstração agendada), DEMO_DONE (Demonstração realizada), PROPOSAL_SENT (Proposta enviada), NEGOTIATION (Em negociação), AWAITING_APPROVAL (Aguardando aprovação), WON (Venda realizada), LOST (Venda perdida).'
 
 /* ---------------------------------- list ---------------------------------- */
 
@@ -405,11 +406,11 @@ export const crmCloseLeadWonTool: SteelAiTool<z.output<typeof CloseWonArgs>> = {
       args.leadId,
     )
     if (!lead.ok) return lead
-    if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
-    if (lead.value.stage !== 'PROPOSAL') {
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
+    if (!canCloseLeadWonFrom(lead.value.stage)) {
       return err(
         crmLeadStageTransitionInvalid(
-          'Só é possível fechar como ganho a partir da etapa "Proposta"',
+          'Só é possível fechar como ganho a partir da etapa "Proposta enviada"',
         ),
       )
     }
@@ -420,7 +421,7 @@ export const crmCloseLeadWonTool: SteelAiTool<z.output<typeof CloseWonArgs>> = {
         'Ao confirmar, você declara que o contrato foi assinado. O lead vira uma pessoa no CRM.',
       fields: [
         ...changeFields([
-          ['Etapa', LEAD_STAGE_LABELS[lead.value.stage], 'Fechado/Encerrado'],
+          ['Etapa', LEAD_STAGE_LABELS[lead.value.stage], LEAD_STAGE_LABELS.WON],
           ['Resultado', null, 'Ganho'],
         ]),
         ...afterFields([
@@ -507,14 +508,20 @@ export const crmCloseLeadLostTool: SteelAiTool<z.output<typeof CloseLostArgs>> =
         args.leadId,
       )
       if (!lead.ok) return lead
-      if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
+      if (isClosedLeadStage(lead.value.stage)) {
+        return err(crmLeadAlreadyClosed())
+      }
       const base = await crmBase(ctx)
       return ok({
         title: `Fechar o lead “${lead.value.name}” como perdido`,
         summary: `Motivo: ${args.lostReason}`,
         fields: [
           ...changeFields([
-            ['Etapa', LEAD_STAGE_LABELS[lead.value.stage], 'Fechado/Encerrado'],
+            [
+              'Etapa',
+              LEAD_STAGE_LABELS[lead.value.stage],
+              LEAD_STAGE_LABELS.LOST,
+            ],
             ['Resultado', null, 'Perdido'],
           ]),
           ...afterFields([

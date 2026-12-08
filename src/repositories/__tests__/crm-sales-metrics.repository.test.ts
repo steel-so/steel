@@ -216,10 +216,10 @@ describe('CrmSalesMetricsRepository', () => {
         },
       })
     await lead({})
-    await lead({ stage: 'OPPORTUNITY' })
-    await lead({ stage: 'CLOSED', closeResult: 'WON' })
-    await lead({ stage: 'CLOSED', closeResult: 'LOST' })
-    await lead({ stage: 'PROPOSAL', deletedAt: new Date() })
+    await lead({ stage: 'DEMO_DONE' })
+    await lead({ stage: 'WON', closeResult: 'WON' })
+    await lead({ stage: 'LOST', closeResult: 'LOST' })
+    await lead({ stage: 'PROPOSAL_SENT', deletedAt: new Date() })
     await lead({ createdAt: new Date('2026-09-01T12:00:00.000Z') })
 
     expect(

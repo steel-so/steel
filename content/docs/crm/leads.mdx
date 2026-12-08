@@ -1,6 +1,6 @@
 ---
 title: Leads
-description: As seis etapas do funil de leads, o que cada etapa exige para avançar, perda e reabertura, pontuação e roteamento.
+description: As dez etapas do funil de leads, como mover um lead à mão, a automação do funil e como desfazê-la, perda e reabertura, pontuação e roteamento.
 section: crm
 order: 1
 ---
@@ -83,24 +83,40 @@ duplicados e, nos leads, [pontuação e roteamento](#pontuação-e-roteamento).
 
 ## As etapas
 
-O quadro de leads tem seis etapas fixas:
+O funil de leads tem dez etapas fixas, nesta ordem:
 
 1. Lead recebido
-2. Em contato
-3. Lead qualificado
-4. Interesse/Oportunidade
-5. Proposta
-6. Fechado/Encerrado
+2. Lead qualificado
+3. Em atendimento
+4. Demonstração agendada
+5. Demonstração realizada
+6. Proposta enviada
+7. Em negociação
+8. Aguardando aprovação
+9. Venda realizada
+10. Venda perdida
 
-Os leads **não são arrastados** entre etapas: eles avançam conforme você
-registra o trabalho no painel lateral, que mostra o formulário da etapa atual.
+### Mover um lead
 
-| Etapa | O que registrar | Para onde vai |
-| --- | --- | --- |
-| Recebido / Em contato | **Registrar contato**: com quem falou, canal (telefone, WhatsApp, e-mail, reunião, outro), resultado e observação | Uma tentativa leva a *Em contato*; um contato efetivo, a *Qualificado* |
-| Qualificado | **Qualificar lead**: previsão de fechamento, nome e cargo do decisor | *Oportunidade* |
-| Oportunidade | **Registrar reunião** (data, formato, pessoa de contato, interesse, necessidade) e depois **Criar proposta comercial** — a proposta nasce em **Documentos**, ligada ao lead | *Proposta* (exige ao menos uma reunião) |
-| Proposta | **Registrar apresentação** (data, forma, valor, termômetro de interesse, interações, negociações) e depois **Fechar como ganho** (data da assinatura, forma de cobrança, valor fechado) | *Fechado* como ganho |
+Você pode **arrastar o card** no quadro ou usar o campo **Etapa do lead** no
+painel lateral para levar o lead a **qualquer etapa**, para frente ou para trás,
+sem cumprir os registros da etapa. Cada movimentação entra no **Histórico de
+etapas** do lead, com quem fez e quando. Mover para *Venda realizada* converte
+o lead em **Pessoa**; para *Venda perdida*, registra a perda; para qualquer
+etapa em aberto, limpa os dados de fechamento.
+
+O painel também mostra o formulário do que registrar em cada etapa, e esses
+registros levam o lead adiante sozinhos:
+
+| O que registrar | Para onde vai |
+| --- | --- |
+| **Registrar contato**: com quem falou, canal (telefone, WhatsApp, e-mail, reunião, outro), resultado e observação | *Em atendimento* |
+| **Qualificar lead**: previsão de fechamento, nome e cargo do decisor | *Lead qualificado* (se o lead estiver antes) |
+| **Registrar reunião** (data, formato, pessoa de contato, interesse, necessidade) | *Demonstração agendada* |
+| **Criar proposta comercial** — a proposta nasce em **Documentos**, ligada ao lead (exige ao menos uma reunião) | *Proposta enviada* |
+| **Registrar apresentação** (data, forma, valor, termômetro de interesse, interações, negociações) e **Fechar como ganho** (data da assinatura, forma de cobrança, valor fechado) | *Venda realizada*, a partir de *Proposta enviada* |
+
+Um registro nunca faz o lead recuar: se ele já está numa etapa adiante, fica onde está.
 
 Ao fechar como ganho, o lead vira uma **Pessoa** no CRM e, quando a venda é
 confirmada, um [**Cliente**](/docs/crm/clientes). O lead segue intacto, com o
@@ -146,6 +162,35 @@ leads em andamento.
   e a busca vê só o que você já pode ver. Cada pergunta consome a cota mensal da
   Steel IA e exige o assistente do CRM ligado no plano.
 </Callout>
+
+## Automação do funil
+
+O Steel também move o lead sozinho quando algo acontece com ele: clicou em
+*saiba mais*, demonstrou interesse comercial, teve o atendimento iniciado, a
+demonstração agendada ou realizada, a proposta enviada ou à espera de
+aprovação, e a venda confirmada ou recusada. A automação:
+
+- só **avança**: nunca leva o lead para trás nem o tira de *Venda realizada* ou *Venda perdida*;
+- não repete o mesmo evento para o mesmo lead;
+- ignora os formulários obrigatórios de cada etapa;
+- avisa o responsável pelo lead e os administradores, com o caminho para desfazer;
+- converte em **Pessoa** quando a venda é confirmada, e cria uma **Oportunidade** quando há interesse comercial.
+
+<Callout type='admin'>
+  Os limites ficam em **CRM › Configurações › Funil e propostas**: ligar ou desligar a
+  automação, a etapa máxima que ela alcança (por padrão, *Em negociação*;
+  fechar a venda automaticamente só se você elevar o limite), os eventos
+  desligados, o máximo de movimentações por lead por dia (padrão 5) e o aviso
+  ao responsável. Só proprietários e administradores editam.
+</Callout>
+
+### Desfazer uma mudança
+
+No **Histórico de etapas** do lead, **Desfazer** devolve o lead à etapa e aos
+dados de antes e arquiva a oportunidade ou a pessoa que a mudança criou. Qualquer
+editor desfaz uma mudança automática; uma manual, só quem a fez ou um gestor. Não
+dá para desfazer uma mudança que já foi desfeita, um desfazer, nem uma mudança
+seguida de outra mais recente. Uma mudança automática desfeita não se repete.
 
 ## Perder e reabrir
 

@@ -13,6 +13,11 @@ export type ResolvedCrmSettings = Pick<
   | 'proposalValidityDays'
   | 'notifyProposalExpiry'
   | 'customerInactiveAfterDays'
+  | 'funnelAutomationEnabled'
+  | 'funnelAutomationMaxStage'
+  | 'funnelAutomationDisabledEvents'
+  | 'funnelAutomationMaxPerLeadPerDay'
+  | 'funnelNotifyOwner'
 >
 
 export const CrmSettingsService = {
@@ -74,17 +79,17 @@ export const CrmSettingsService = {
     const result = await CrmSettingsRepository.findByWorkspace(workspaceId)
     if (!result.ok) return result
 
-    const {
-      leadReopenStage,
-      proposalValidityDays,
-      notifyProposalExpiry,
-      customerInactiveAfterDays,
-    } = toCrmSettingsDTO(workspaceId, result.value)
+    const dto = toCrmSettingsDTO(workspaceId, result.value)
     return ok({
-      leadReopenStage,
-      proposalValidityDays,
-      notifyProposalExpiry,
-      customerInactiveAfterDays,
+      leadReopenStage: dto.leadReopenStage,
+      proposalValidityDays: dto.proposalValidityDays,
+      notifyProposalExpiry: dto.notifyProposalExpiry,
+      customerInactiveAfterDays: dto.customerInactiveAfterDays,
+      funnelAutomationEnabled: dto.funnelAutomationEnabled,
+      funnelAutomationMaxStage: dto.funnelAutomationMaxStage,
+      funnelAutomationDisabledEvents: dto.funnelAutomationDisabledEvents,
+      funnelAutomationMaxPerLeadPerDay: dto.funnelAutomationMaxPerLeadPerDay,
+      funnelNotifyOwner: dto.funnelNotifyOwner,
     })
   },
 }

@@ -167,6 +167,39 @@ export const CrmLeadReopeningDTO = dto(
     }),
 )
 
+export const CrmLeadStageEventDTO = dto(
+  'CrmLeadStageEvent',
+  z
+    .object({
+      id: z.string(),
+      leadId: z.string(),
+      fromStage: CrmLeadStageEnum,
+      toStage: CrmLeadStageEnum,
+      mode: z.enum(['MANUAL', 'AUTOMATIC']),
+      event: z.string().nullable().meta({
+        description:
+          'Evento de automação (`LEARN_MORE_CLICK`, `DEMO_DONE`…); `null` nos movimentos manuais.',
+      }),
+      source: z.string().meta({
+        description:
+          'Origem do movimento: `manual`, `contact-attempt`, `close-won`, `revert`, ou o canal da automação.',
+      }),
+      refId: z.string().nullable(),
+      actorId: z.string().nullable(),
+      previousSnapshot: z.record(z.string(), z.unknown()).nullable().meta({
+        description:
+          'O que a mudança alterou: campos do lead antes dela e o que ela criou (`createdOpportunityId`, `createdPersonId`).',
+      }),
+      createdAt: dateTime(),
+      revertedAt: nullableDateTime(),
+      revertedById: z.string().nullable(),
+    })
+    .meta({
+      description:
+        'Uma mudança de etapa do lead, manual ou automática, e o que ela alterou.',
+    }),
+)
+
 export const CrmLeadScoringRuleDTO = dto(
   'CrmLeadScoringRule',
   z.object({

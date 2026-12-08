@@ -433,7 +433,7 @@ export async function seedCrmLeadProposalPresentation(
 /** Lead fechado como perdido — ponto de partida da reabertura. */
 export function createFakeLostCrmLead(overrides?: Partial<CrmLead>): CrmLead {
   return createFakeCrmLead({
-    stage: 'CLOSED',
+    stage: 'LOST',
     closeResult: 'LOST',
     closedAt: new Date(),
     lostReason: 'Preço',

@@ -12,6 +12,12 @@ import {
 } from '@/src/errors'
 import { normalizeCnpj } from '@/src/lib/crm-cnpj'
 import {
+  canCloseLeadWonFrom,
+  isClosedLeadStage,
+  isStageAfter,
+  leadStageIndex,
+} from '@/src/lib/crm-funnel'
+import {
   computeLeadScore,
   findLeadRoutingOwner,
 } from '@/src/lib/crm-lead-rules'
@@ -32,7 +38,10 @@ import {
 import { toCrmPersonDTO } from '@/src/mappers/crm-person.mapper'
 import { toCrmDocumentSummaryDTO } from '@/src/mappers/document-crm.mapper'
 import { CrmCompanyRepository } from '@/src/repositories/crm-company.repository'
-import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import {
+  CrmLeadRepository,
+  type CrmLeadStageEventInput,
+} from '@/src/repositories/crm-lead.repository'
 import { CrmLeadRoutingRuleRepository } from '@/src/repositories/crm-lead-routing-rule.repository'
 import { CrmLeadScoringRuleRepository } from '@/src/repositories/crm-lead-scoring-rule.repository'
 import { CrmPersonRepository } from '@/src/repositories/crm-person.repository'
@@ -196,7 +205,7 @@ function contactKeys(emails: string[], phones: string[]) {
  * vinculada ao lead; senão uma pessoa existente da workspace com o mesmo
  * e-mail/telefone; só então cria uma nova.
  */
-async function resolvePersonForLead(
+export async function resolvePersonForLead(
   workspaceId: string,
   actorId: string,
   lead: CrmLead,
@@ -232,49 +241,61 @@ async function resolvePersonForLead(
   return ok({ person: created.value, created: true })
 }
 
-/** Ordem das etapas abertas do painel (índice = posição no funil). */
-const OPEN_STAGE_ORDER: CrmLeadStage[] = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-]
+/** Movimento feito por uma pessoa pelas ações do funil (não pela automação). */
+function manualStageEvent(
+  actorId: string,
+  source: string,
+  snapshot?: Record<string, unknown>,
+): CrmLeadStageEventInput {
+  return { mode: 'MANUAL', source, actorId, snapshot }
+}
+
+/** `target` só se avançar o lead; as ações do funil nunca andam para trás. */
+function forwardStage(
+  current: CrmLeadStage,
+  target: CrmLeadStage,
+): CrmLeadStage | undefined {
+  return isStageAfter(target, current) ? target : undefined
+}
 
 /**
- * Etapa mais avançada que os registros do lead sustentam — a mesma regra de
- * gate do avanço normal: IN_CONTACT exige uma tentativa de contato,
- * QUALIFIED um contato efetivo, OPPORTUNITY a qualificação e PROPOSAL uma
- * proposta vinculada. Reabrir nunca pula um gate.
+ * Etapa mais avançada que os registros do lead sustentam: uma tentativa de
+ * contato leva a IN_SERVICE, a qualificação a QUALIFIED, uma reunião a
+ * DEMO_SCHEDULED e uma proposta vinculada a PROPOSAL_SENT. Reabrir nunca
+ * pula o que os registros do lead não provam.
  */
 async function furthestReachableStage(
   workspaceId: string,
   leadId: string,
 ): Promise<Result<CrmLeadStage>> {
-  const [attempts, qualification, document, legacy] = await Promise.all([
-    CrmLeadRepository.listContactAttempts(leadId),
-    CrmLeadRepository.findQualification(leadId),
-    DocumentCrmService.latestProposalForLead(workspaceId, leadId),
-    // Until the migration reaches it, a legacy proposal still counts.
-    CrmProposalRepository.findLatestByLeadId(leadId, workspaceId),
-  ])
+  const [attempts, qualification, meetings, document, legacy] =
+    await Promise.all([
+      CrmLeadRepository.listContactAttempts(leadId),
+      CrmLeadRepository.findQualification(leadId),
+      CrmLeadRepository.listMeetings(leadId),
+      DocumentCrmService.latestProposalForLead(workspaceId, leadId),
+      // Until the migration reaches it, a legacy proposal still counts.
+      CrmProposalRepository.findLatestByLeadId(leadId, workspaceId),
+    ])
   if (!attempts.ok) return attempts
   if (!qualification.ok) return qualification
+  if (!meetings.ok) return meetings
   if (!document.ok) return document
   if (!legacy.ok) return legacy
 
-  const hasProposal = Boolean(document.value ?? legacy.value)
-  if (hasProposal && qualification.value) return ok('PROPOSAL')
-  if (qualification.value) return ok('OPPORTUNITY')
-  if (attempts.value.some((a) => a.outcome === 'REACHED')) {
-    return ok('QUALIFIED')
+  let furthest: CrmLeadStage = 'RECEIVED'
+  const reached = (stage: CrmLeadStage, proven: boolean) => {
+    if (proven && isStageAfter(stage, furthest)) furthest = stage
   }
-  if (attempts.value.length > 0) return ok('IN_CONTACT')
-  return ok('RECEIVED')
+  reached('QUALIFIED', Boolean(qualification.value))
+  reached('IN_SERVICE', attempts.value.length > 0)
+  reached('DEMO_SCHEDULED', meetings.value.length > 0)
+  reached('PROPOSAL_SENT', Boolean(document.value ?? legacy.value))
+  return ok(furthest)
 }
 
 /** Dispara os workflows de lead para um update (best-effort, não bloqueia). */
-function emitLeadUpdated(
+export function emitLeadUpdated(
   workspaceId: string,
   actorUserId: string,
   before: CrmLead,
@@ -710,7 +731,7 @@ export const CrmLeadService = {
     if (lead.value.closeResult !== 'WON') {
       return err(
         crmLeadStageTransitionInvalid(
-          'A conversão em pessoa acontece ao fechar o lead como ganho na etapa "Proposta"',
+          'A conversão em pessoa acontece ao fechar o lead como ganho',
         ),
       )
     }
@@ -795,7 +816,7 @@ export const CrmLeadService = {
     return ok(migrated.value ? toCrmDocumentSummaryDTO(migrated.value) : null)
   },
 
-  // --- 01 Recebido -> 02 Em Contato / 02 -> 03 Qualificado ---
+  // --- Recebido -> Em atendimento ---
 
   async registerContactAttempt(
     actorId: string,
@@ -811,7 +832,7 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
 
     const attempt = await CrmLeadRepository.createContactAttempt({
       leadId,
@@ -825,17 +846,15 @@ export const CrmLeadService = {
     })
     if (!attempt.ok) return attempt
 
-    let nextStage: CrmLeadStage | undefined
-    if (lead.value.stage === 'RECEIVED') nextStage = 'IN_CONTACT'
-    else if (lead.value.stage === 'IN_CONTACT' && dto.outcome === 'REACHED')
-      nextStage = 'QUALIFIED'
+    const nextStage = forwardStage(lead.value.stage, 'IN_SERVICE')
 
     let updatedLead = lead.value
     if (nextStage) {
-      const advanced = await CrmLeadRepository.update(leadId, {
-        stage: nextStage,
-        updatedById: actorId,
-      })
+      const advanced = await CrmLeadRepository.update(
+        leadId,
+        { stage: nextStage, updatedById: actorId },
+        manualStageEvent(actorId, 'contact-attempt'),
+      )
       if (!advanced.ok) return advanced
       updatedLead = advanced.value
     }
@@ -913,7 +932,7 @@ export const CrmLeadService = {
     return ok(toCrmLeadDTO(lead.value))
   },
 
-  // --- 03 Lead Qualificado -> 04 Interesse/Oportunidade ---
+  // --- Lead qualificado ---
 
   async upsertQualification(
     actorId: string,
@@ -931,17 +950,7 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
-
-    const existing = await CrmLeadRepository.findQualification(leadId)
-    if (!existing.ok) return existing
-    if (!existing.value && lead.value.stage !== 'QUALIFIED') {
-      return err(
-        crmLeadStageTransitionInvalid(
-          'Qualifique o lead somente a partir da etapa "Lead Qualificado"',
-        ),
-      )
-    }
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
 
     const qualification = await CrmLeadRepository.upsertQualification({
       leadId,
@@ -953,11 +962,13 @@ export const CrmLeadService = {
     if (!qualification.ok) return qualification
 
     let updatedLead = lead.value
-    if (lead.value.stage === 'QUALIFIED') {
-      const advanced = await CrmLeadRepository.update(leadId, {
-        stage: 'OPPORTUNITY',
-        updatedById: actorId,
-      })
+    const qualifiedStage = forwardStage(lead.value.stage, 'QUALIFIED')
+    if (qualifiedStage) {
+      const advanced = await CrmLeadRepository.update(
+        leadId,
+        { stage: qualifiedStage, updatedById: actorId },
+        manualStageEvent(actorId, 'qualification'),
+      )
       if (!advanced.ok) return advanced
       updatedLead = advanced.value
     }
@@ -1001,7 +1012,7 @@ export const CrmLeadService = {
     return ok(result.value ? toCrmLeadQualificationDTO(result.value) : null)
   },
 
-  // --- 04 Interesse/Oportunidade ---
+  // --- Demonstração ---
 
   async registerMeeting(
     actorId: string,
@@ -1017,13 +1028,7 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage !== 'OPPORTUNITY') {
-      return err(
-        crmLeadStageTransitionInvalid(
-          'Registre reuniões somente na etapa "Interesse/Oportunidade"',
-        ),
-      )
-    }
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
 
     const meeting = await CrmLeadRepository.createMeeting({
       leadId,
@@ -1038,17 +1043,33 @@ export const CrmLeadService = {
     })
     if (!meeting.ok) return meeting
 
+    let updatedLead = lead.value
+    const demoStage = forwardStage(lead.value.stage, 'DEMO_SCHEDULED')
+    if (demoStage) {
+      const advanced = await CrmLeadRepository.update(
+        leadId,
+        { stage: demoStage, updatedById: actorId },
+        manualStageEvent(actorId, 'meeting'),
+      )
+      if (!advanced.ok) return advanced
+      updatedLead = advanced.value
+    }
+
     auditMutation({
       entity: 'crm_lead',
       action: 'update',
       actorId,
       targetId: leadId,
-      meta: { meeting: true },
+      meta: { meeting: true, stage: updatedLead.stage },
     })
+
+    if (updatedLead.stage !== lead.value.stage) {
+      emitLeadUpdated(workspaceId, actorId, lead.value, updatedLead, ['stage'])
+    }
 
     void indexSearchDocument('crm-lead', workspaceId, leadId)
     return ok({
-      lead: toCrmLeadDTO(lead.value),
+      lead: toCrmLeadDTO(updatedLead),
       meeting: toCrmLeadMeetingDTO(meeting.value),
     })
   },
@@ -1073,8 +1094,8 @@ export const CrmLeadService = {
     return ok(result.value.map(toCrmLeadMeetingDTO))
   },
 
-  // OPPORTUNITY -> PROPOSAL: criar a proposta é a transição. A proposta é
-  // um documento do tipo PROPOSAL (ADR 0063).
+  // Criar a proposta leva o lead a PROPOSAL_SENT. A proposta é um documento
+  // do tipo PROPOSAL (ADR 0063).
   async createProposal(
     actorId: string,
     workspaceId: string,
@@ -1089,13 +1110,7 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage !== 'OPPORTUNITY') {
-      return err(
-        crmLeadStageTransitionInvalid(
-          'Crie a proposta somente a partir da etapa "Interesse/Oportunidade"',
-        ),
-      )
-    }
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
 
     const meetings = await CrmLeadRepository.listMeetings(leadId)
     if (!meetings.ok) return meetings
@@ -1119,10 +1134,14 @@ export const CrmLeadService = {
     )
     if (!proposal.ok) return proposal
 
-    const advanced = await CrmLeadRepository.update(leadId, {
-      stage: 'PROPOSAL',
-      updatedById: actorId,
-    })
+    const proposalStage = forwardStage(lead.value.stage, 'PROPOSAL_SENT')
+    const advanced = proposalStage
+      ? await CrmLeadRepository.update(
+          leadId,
+          { stage: proposalStage, updatedById: actorId },
+          manualStageEvent(actorId, 'proposal'),
+        )
+      : ok(lead.value)
     if (!advanced.ok) return advanced
 
     auditMutation({
@@ -1139,7 +1158,7 @@ export const CrmLeadService = {
     return ok({ lead: toCrmLeadDTO(advanced.value), proposal: proposal.value })
   },
 
-  // --- 05 Proposta (inclui o Termômetro de Interesse) ---
+  // --- Proposta (inclui o Termômetro de Interesse) ---
 
   async registerProposalPresentation(
     actorId: string,
@@ -1158,10 +1177,10 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage !== 'PROPOSAL') {
+    if (!canCloseLeadWonFrom(lead.value.stage)) {
       return err(
         crmLeadStageTransitionInvalid(
-          'Registre apresentações somente na etapa "Proposta"',
+          'Registre apresentações somente a partir da etapa "Proposta enviada"',
         ),
       )
     }
@@ -1223,7 +1242,7 @@ export const CrmLeadService = {
     return ok(result.value.map(toCrmLeadProposalPresentationDTO))
   },
 
-  // --- 06 Fechado/Encerrado ---
+  // --- Venda realizada / perdida ---
 
   async closeWon(
     actorId: string,
@@ -1239,11 +1258,11 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
-    if (lead.value.stage !== 'PROPOSAL') {
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
+    if (!canCloseLeadWonFrom(lead.value.stage)) {
       return err(
         crmLeadStageTransitionInvalid(
-          'Só é possível fechar como ganho a partir da etapa "Proposta"',
+          'Só é possível fechar como ganho a partir da etapa "Proposta enviada"',
         ),
       )
     }
@@ -1267,16 +1286,24 @@ export const CrmLeadService = {
     if (!resolved.ok) return resolved
     const person = resolved.value.person
 
-    const updated = await CrmLeadRepository.update(leadId, {
-      stage: 'CLOSED',
-      closeResult: 'WON',
-      closedAt: new Date(),
-      contractSignedAt: dto.contractSignedAt,
-      billingType: dto.billingType,
-      closedAmount: dto.closedAmount,
-      convertedPersonId: person.id,
-      updatedById: actorId,
-    })
+    const updated = await CrmLeadRepository.update(
+      leadId,
+      {
+        stage: 'WON',
+        closeResult: 'WON',
+        closedAt: new Date(),
+        contractSignedAt: dto.contractSignedAt,
+        billingType: dto.billingType,
+        closedAmount: dto.closedAmount,
+        convertedPersonId: person.id,
+        updatedById: actorId,
+      },
+      manualStageEvent(
+        actorId,
+        'close-won',
+        resolved.value.created ? { createdPersonId: person.id } : undefined,
+      ),
+    )
     if (!updated.ok) return updated
 
     auditMutation({
@@ -1325,9 +1352,9 @@ export const CrmLeadService = {
 
     const lead = await CrmLeadRepository.findById(leadId, workspaceId)
     if (!lead.ok) return lead
-    if (lead.value.stage === 'CLOSED') return err(crmLeadAlreadyClosed())
+    if (isClosedLeadStage(lead.value.stage)) return err(crmLeadAlreadyClosed())
 
-    if (lead.value.stage === 'PROPOSAL') {
+    if (lead.value.stage === 'PROPOSAL_SENT') {
       const presentations =
         await CrmLeadRepository.listProposalPresentations(leadId)
       if (!presentations.ok) return presentations
@@ -1340,15 +1367,19 @@ export const CrmLeadService = {
       }
     }
 
-    const updated = await CrmLeadRepository.update(leadId, {
-      stage: 'CLOSED',
-      closeResult: 'LOST',
-      closedAt: new Date(),
-      lostReason: dto.lostReason,
-      lostNote: dto.lostNote,
-      retryAt: dto.retryAt,
-      updatedById: actorId,
-    })
+    const updated = await CrmLeadRepository.update(
+      leadId,
+      {
+        stage: 'LOST',
+        closeResult: 'LOST',
+        closedAt: new Date(),
+        lostReason: dto.lostReason,
+        lostNote: dto.lostNote,
+        retryAt: dto.retryAt,
+        updatedById: actorId,
+      },
+      manualStageEvent(actorId, 'close-lost'),
+    )
     if (!updated.ok) return updated
 
     auditMutation({
@@ -1416,8 +1447,7 @@ export const CrmLeadService = {
     if (!reachable.ok) return reachable
 
     const toStage =
-      OPEN_STAGE_ORDER.indexOf(reachable.value) <
-      OPEN_STAGE_ORDER.indexOf(configuredStage)
+      leadStageIndex(reachable.value) < leadStageIndex(configuredStage)
         ? reachable.value
         : configuredStage
 
@@ -1426,6 +1456,7 @@ export const CrmLeadService = {
       toStage,
       reason: dto.reason,
       reopenedById: actorId,
+      stageEvent: manualStageEvent(actorId, 'reopen'),
     })
 
     if (!reopened.ok) {

@@ -1,3 +1,4 @@
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import {
   clampBody,
   joinParts,
@@ -58,14 +59,7 @@ const KB_STATUS_LABEL: Record<string, string> = {
   PUBLISHED: 'Publicado',
 }
 
-const LEAD_STAGE_LABEL: Record<string, string> = {
-  RECEIVED: 'Recebido',
-  IN_CONTACT: 'Em contato',
-  QUALIFIED: 'Qualificado',
-  OPPORTUNITY: 'Oportunidade',
-  PROPOSAL: 'Proposta',
-  CLOSED: 'Fechado',
-}
+const LEAD_STAGE_LABEL: Record<string, string> = CRM_LEAD_STAGE_LABELS
 
 const TASK_STATUS_LABEL: Record<string, string> = {
   TODO: 'A fazer',

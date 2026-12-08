@@ -7,7 +7,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { ApolloImportDialog } from '@/app/_components/crm/apollo/apollo-import-dialog'
 import {
   CreateLeadDialog,
@@ -27,15 +27,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
+import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
-import type { CrmLeadDTO } from '@/types/crm-lead'
+import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
   leadTemperature,
@@ -92,6 +95,21 @@ export function CrmLeadWorkspace({
   const [createOpen, setCreateOpen] = useState(false)
   const [apolloOpen, setApolloOpen] = useState(false)
   const [stageLeadId, setStageLeadId] = useState<string | null>(null)
+  const moveStage = useMoveCrmLeadStage(workspaceId)
+  const { mutateAsync: moveLeadStage } = moveStage
+
+  const handleStageMove = useCallback(
+    async (leadId: string, to: CrmLeadStageDTO) => {
+      try {
+        await moveLeadStage({ leadId, stage: to })
+        notify.success(`Lead movido para "${STAGE_LABELS[to]}"`)
+        refetch()
+      } catch (err) {
+        notify.error(err)
+      }
+    },
+    [moveLeadStage, refetch],
+  )
 
   useShortcut('create.lead', () => setCreateOpen(true))
 
@@ -227,18 +245,22 @@ export function CrmLeadWorkspace({
                   <DropdownMenuItem
                     key={value}
                     disabled={value === lead.stage}
-                    onClick={() => setStageLeadId(lead.id)}
+                    onClick={() => void handleStageMove(lead.id, value)}
                   >
                     {STAGE_LABELS[value]}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setStageLeadId(lead.id)}>
+                  Registros e histórico
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         ),
       },
     ],
-    [lookups.maps.users],
+    [lookups.maps.users, handleStageMove],
   )
 
   const selected = leads.find((lead) => lead.id === selectedId) ?? null

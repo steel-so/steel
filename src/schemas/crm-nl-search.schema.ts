@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 
 /**
  * Busca em linguagem natural nas oportunidades (C10). A pergunta livre vira
@@ -164,14 +165,7 @@ const optional = <T extends z.ZodType>(schema: T) =>
 
 const textTerm = (max: number) => z.string().trim().min(1).max(max)
 
-const LEAD_STAGES = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-  'CLOSED',
-] as const
+const LEAD_STAGES = CRM_LEAD_STAGES
 
 export const CrmNlLeadFilterSchema = z.object({
   /** `OPEN` = qualquer etapa menos Fechado; `WON`/`LOST` = fechados com esse resultado. */

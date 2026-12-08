@@ -10,6 +10,7 @@ import {
   STAGE_LABELS,
   STAGE_STYLES,
 } from '@/app/_components/crm/crm-lead-stage'
+import { LeadStageMovePanel } from '@/app/_components/crm/crm-lead-stage-panel'
 import { LeadLinksSection } from '@/app/_components/crm/lead-links-section'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { SdLinkedTicketsSection } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
@@ -64,6 +65,7 @@ import {
   normalizeCnpj,
 } from '@/src/lib/crm-cnpj'
 import { lookupCnpj } from '@/src/lib/crm-cnpj-lookup'
+import { isClosedLeadStage } from '@/src/lib/crm-funnel'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { toDisplayPhone } from '@/src/lib/phone-br'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
@@ -79,14 +81,18 @@ import type { CrmProductDTO } from '@/types/crm-product'
 
 export const NEXT_STEP_HINT: Record<CrmLeadStageDTO, string> = {
   RECEIVED: 'Para avançar: registre a primeira tentativa de contato.',
-  IN_CONTACT:
-    'Para avançar: registre um contato efetivo (uma conversa realizada).',
-  QUALIFIED:
-    'Para avançar: informe a previsão de fechamento e o decisor (nome e cargo).',
-  OPPORTUNITY: 'Para avançar: registre a reunião e crie a proposta comercial.',
-  PROPOSAL:
+  QUALIFIED: 'Para avançar: inicie o atendimento e registre um contato efetivo.',
+  IN_SERVICE:
+    'Para avançar: informe a previsão de fechamento e o decisor, ou agende a demonstração.',
+  DEMO_SCHEDULED: 'Para avançar: realize a demonstração e registre a reunião.',
+  DEMO_DONE: 'Para avançar: crie e envie a proposta comercial.',
+  PROPOSAL_SENT: 'Para avançar: acompanhe a proposta e negocie com o cliente.',
+  NEGOTIATION:
     'Para avançar: registre o resultado da proposta (ganho ou perdido).',
-  CLOSED: 'Negócio encerrado.',
+  AWAITING_APPROVAL:
+    'Para avançar: registre o resultado da proposta (ganho ou perdido).',
+  WON: 'Venda realizada.',
+  LOST: 'Venda perdida.',
 }
 
 const INTEREST_LEVELS: { value: CrmLeadInterestLevelDTO; label: string }[] = [
@@ -332,10 +338,12 @@ export function LeadStagePanel({
         <LeadCadencePanel
           workspaceId={workspaceId}
           leadId={lead.id}
-          canEnroll={lead.stage !== 'CLOSED'}
+          canEnroll={!isClosedLeadStage(lead.stage)}
         />
 
-        {lead.stage === 'RECEIVED' || lead.stage === 'IN_CONTACT' ? (
+        {lead.stage === 'RECEIVED' ||
+        lead.stage === 'QUALIFIED' ||
+        lead.stage === 'IN_SERVICE' ? (
           <ContactAttemptForm
             workspaceId={workspaceId}
             lead={lead}
@@ -343,7 +351,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'QUALIFIED' ? (
+        {lead.stage === 'QUALIFIED' || lead.stage === 'IN_SERVICE' ? (
           <QualificationForm
             workspaceId={workspaceId}
             lead={lead}
@@ -351,7 +359,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'OPPORTUNITY' ? (
+        {lead.stage === 'DEMO_SCHEDULED' || lead.stage === 'DEMO_DONE' ? (
           <OpportunityForms
             workspaceId={workspaceId}
             lead={lead}
@@ -359,7 +367,9 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'PROPOSAL' ? (
+        {lead.stage === 'PROPOSAL_SENT' ||
+        lead.stage === 'NEGOTIATION' ||
+        lead.stage === 'AWAITING_APPROVAL' ? (
           <ProposalStageForms
             workspaceId={workspaceId}
             lead={lead}
@@ -367,7 +377,7 @@ export function LeadStagePanel({
           />
         ) : null}
 
-        {lead.stage === 'CLOSED' ? (
+        {isClosedLeadStage(lead.stage) ? (
           <ClosedSummary
             workspaceId={workspaceId}
             lead={lead}
@@ -384,10 +394,16 @@ export function LeadStagePanel({
           defaultTitle={`Proposta — ${lead.name}`}
         />
 
+        <LeadStageMovePanel
+          workspaceId={workspaceId}
+          lead={lead}
+          onChanged={onChanged}
+        />
+
         <ReopeningHistory workspaceId={workspaceId} leadId={lead.id} />
       </div>
 
-      {lead.stage !== 'CLOSED' ? (
+      {!isClosedLeadStage(lead.stage) ? (
         <SheetFooter>
           <CloseLostAction
             workspaceId={workspaceId}
@@ -595,7 +611,7 @@ function ContactAttemptForm({
         </div>
       ) : null}
 
-      {lead.stage === 'IN_CONTACT' ? (
+      {lead.stage === 'IN_SERVICE' ? (
         <InterestProductsPicker workspaceId={workspaceId} lead={lead} />
       ) : null}
     </div>

@@ -11,6 +11,11 @@ describe('CRM_SETTINGS_DEFAULTS', () => {
       proposalValidityDays: 15,
       notifyProposalExpiry: true,
       customerInactiveAfterDays: 90,
+      funnelAutomationEnabled: true,
+      funnelAutomationMaxStage: 'NEGOTIATION',
+      funnelAutomationDisabledEvents: [],
+      funnelAutomationMaxPerLeadPerDay: 5,
+      funnelNotifyOwner: true,
     })
   })
 })
@@ -32,7 +37,7 @@ describe('UpdateCrmSettingsSchema', () => {
         .success,
     ).toBe(true)
     expect(
-      UpdateCrmSettingsSchema.safeParse({ leadReopenStage: 'CLOSED' }).success,
+      UpdateCrmSettingsSchema.safeParse({ leadReopenStage: 'WON' }).success,
     ).toBe(false)
   })
 
@@ -80,5 +85,48 @@ describe('UpdateCrmSettingsSchema owner routing', () => {
       UpdateCrmSettingsSchema.safeParse({ opportunityOwnerPool: ['u1', 'u1'] })
         .success,
     ).toBe(false)
+  })
+})
+
+describe('UpdateCrmSettingsSchema funnel fields', () => {
+  it('should accept every funnel field', () => {
+    expect(
+      UpdateCrmSettingsSchema.safeParse({
+        funnelAutomationEnabled: false,
+        funnelAutomationMaxStage: 'AWAITING_APPROVAL',
+        funnelAutomationDisabledEvents: ['SALE_LOST', 'DEMO_DONE'],
+        funnelAutomationMaxPerLeadPerDay: 10,
+        funnelNotifyOwner: false,
+      }).success,
+    ).toBe(true)
+  })
+
+  it('should reject unknown stages and events', () => {
+    expect(
+      UpdateCrmSettingsSchema.safeParse({ funnelAutomationMaxStage: 'CLOSED' })
+        .success,
+    ).toBe(false)
+    expect(
+      UpdateCrmSettingsSchema.safeParse({
+        funnelAutomationDisabledEvents: ['NOPE'],
+      }).success,
+    ).toBe(false)
+  })
+
+  it('should bound the daily cap between 1 and 100 whole moves', () => {
+    for (const cap of [0, 101, 2.5]) {
+      expect(
+        UpdateCrmSettingsSchema.safeParse({
+          funnelAutomationMaxPerLeadPerDay: cap,
+        }).success,
+      ).toBe(false)
+    }
+    for (const cap of [1, 100]) {
+      expect(
+        UpdateCrmSettingsSchema.safeParse({
+          funnelAutomationMaxPerLeadPerDay: cap,
+        }).success,
+      ).toBe(true)
+    }
   })
 })

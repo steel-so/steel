@@ -15,7 +15,46 @@ import type {
 import { crmLeadReopenNotAllowed, notFound } from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
+import { LEAD_SNAPSHOT_FIELDS } from './crm-lead-stage-event.repository'
 import { dbError } from './db-error'
+
+/** The row `crm_lead_stage_events` gets alongside a stage change. */
+export interface CrmLeadStageEventInput {
+  mode: 'MANUAL' | 'AUTOMATIC'
+  /** Automation event key (`LeadAutomationEvent`); null for manual moves. */
+  event?: string | null
+  /** Where the move came from: `manual`, `contact-attempt`, `whatsapp`… */
+  source: string
+  refId?: string | null
+  actorId?: string | null
+  /** Extra undo data merged over the captured lead fields. */
+  snapshot?: Record<string, unknown>
+}
+
+function snapshotOf(lead: CrmLead, extra?: Record<string, unknown>) {
+  const captured: Record<string, unknown> = {}
+  for (const field of LEAD_SNAPSHOT_FIELDS) captured[field] = lead[field]
+  return JSON.parse(JSON.stringify({ ...captured, ...extra }))
+}
+
+function stageEventData(
+  lead: CrmLead,
+  updated: CrmLead,
+  event: CrmLeadStageEventInput,
+): Prisma.CrmLeadStageEventUncheckedCreateInput {
+  return {
+    leadId: lead.id,
+    workspaceId: lead.workspaceId,
+    fromStage: lead.stage,
+    toStage: updated.stage,
+    mode: event.mode,
+    event: event.event ?? null,
+    source: event.source,
+    refId: event.refId ?? null,
+    actorId: event.actorId ?? null,
+    previousSnapshot: snapshotOf(lead, event.snapshot),
+  }
+}
 
 export const CrmLeadRepository = {
   /** Natural-language search (C10): a prebuilt `where`/`orderBy`, capped. */
@@ -233,6 +272,8 @@ export const CrmLeadRepository = {
       retryAt?: Date
       updatedById?: string
     },
+    /** When given, the stage change and its history row commit together. */
+    stageEvent?: CrmLeadStageEventInput,
   ): Promise<Result<CrmLead>> {
     try {
       let score = data.score
@@ -243,6 +284,9 @@ export const CrmLeadRepository = {
         })
         score += earned._sum.points ?? 0
       }
+      if (stageEvent) {
+        return CrmLeadRepository.moveStage(id, { ...data, score }, stageEvent)
+      }
       const lead = await prisma.crmLead.update({
         where: { id },
         data: { ...data, score },
@@ -250,6 +294,31 @@ export const CrmLeadRepository = {
       return ok(lead)
     } catch (error) {
       return err(dbError('Failed to update CRM lead', error))
+    }
+  },
+
+  /**
+   * Applies `data` (which carries the new stage) and writes the matching
+   * `crm_lead_stage_events` row in one transaction. Takes raw Prisma data so
+   * a move can also clear the closing fields.
+   */
+  async moveStage(
+    id: string,
+    data: Prisma.CrmLeadUncheckedUpdateInput,
+    stageEvent: CrmLeadStageEventInput,
+  ): Promise<Result<CrmLead>> {
+    try {
+      const lead = await prisma.$transaction(async (tx) => {
+        const before = await tx.crmLead.findUniqueOrThrow({ where: { id } })
+        const updated = await tx.crmLead.update({ where: { id }, data })
+        await tx.crmLeadStageEvent.create({
+          data: stageEventData(before, updated, stageEvent),
+        })
+        return updated
+      })
+      return ok(lead)
+    } catch (error) {
+      return err(dbError('Failed to move CRM lead stage', error))
     }
   },
 
@@ -466,6 +535,7 @@ export const CrmLeadRepository = {
       toStage: CrmLeadStage
       reason: string
       reopenedById: string
+      stageEvent?: CrmLeadStageEventInput
     },
   ): Promise<Result<CrmLead>> {
     try {
@@ -494,7 +564,7 @@ export const CrmLeadRepository = {
           },
         })
 
-        return tx.crmLead.update({
+        const reopened = await tx.crmLead.update({
           where: { id: leadId },
           data: {
             stage: data.toStage,
@@ -506,6 +576,12 @@ export const CrmLeadRepository = {
             updatedById: data.reopenedById,
           },
         })
+        if (data.stageEvent) {
+          await tx.crmLeadStageEvent.create({
+            data: stageEventData(current, reopened, data.stageEvent),
+          })
+        }
+        return reopened
       })
       if (!lead) return err(crmLeadReopenNotAllowed())
       return ok(lead)

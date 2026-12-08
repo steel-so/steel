@@ -152,7 +152,7 @@ describe('lead deduplication', () => {
     ).json()
     await prisma.crmLead.update({
       where: { id: created.data.id },
-      data: { stage: 'CLOSED' },
+      data: { stage: 'WON' },
     })
 
     const again = await create(workspace.id, user.cookie, {
@@ -286,7 +286,7 @@ describe('several leads for one company', () => {
     const byName = new Map(
       all.data.map((lead: { name: string }) => [lead.name, lead]),
     )
-    expect(byName.get('Ana')).toMatchObject({ stage: 'IN_CONTACT' })
+    expect(byName.get('Ana')).toMatchObject({ stage: 'IN_SERVICE' })
     expect(byName.get('Bia')).toMatchObject({ stage: 'RECEIVED' })
     expect(
       all.data.filter(

@@ -160,13 +160,13 @@ describe('segment-where', () => {
       compileCondition({ type: 'openOpportunity', value: false }, CTX),
     ).toHaveProperty('OR.0', { personId: null })
     expect(
-      compileCondition({ type: 'leadStage', stages: ['PROPOSAL'] }, CTX),
+      compileCondition({ type: 'leadStage', stages: ['PROPOSAL_SENT'] }, CTX),
     ).toEqual({
       person: {
         is: {
           ...alive,
           convertedFromLeads: {
-            some: { deletedAt: null, stage: { in: ['PROPOSAL'] } },
+            some: { deletedAt: null, stage: { in: ['PROPOSAL_SENT'] } },
           },
         },
       },

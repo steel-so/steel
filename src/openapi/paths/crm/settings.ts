@@ -22,7 +22,7 @@ export const crmSettingsRoutes: RouteConfig[] = [
     tags: ['CRM · Configurações'],
     summary: 'Obter configurações do CRM',
     description: describe(
-      'Configurações do módulo (reabertura de leads, validade padrão de propostas e atribuição automática de responsável das oportunidades). Sem registro salvo, devolve os valores padrão com `isDefault: true`.',
+      'Configurações do módulo (reabertura de leads, validade padrão de propostas, atribuição automática de responsável das oportunidades e limites do funil automático). Sem registro salvo, devolve os valores padrão com `isDefault: true`.',
       crmAccess(null),
     ),
     responses: {
@@ -36,7 +36,7 @@ export const crmSettingsRoutes: RouteConfig[] = [
     tags: ['CRM · Configurações'],
     summary: 'Atualizar configurações do CRM',
     description: describe(
-      'Atualização parcial — informe ao menos um campo.',
+      'Atualização parcial — informe ao menos um campo. Os campos `funnelAutomation*` e `funnelNotifyOwner` são os limites do gestor para a automação do funil: ligar/desligar, etapa máxima (`WON`/`LOST` só são alcançadas se o limite subir até elas), eventos desligados, teto de movimentos por lead em 24 horas e aviso ao responsável.',
       crmAccess('privileged'),
     ),
     consent: true,
@@ -69,7 +69,7 @@ export const crmSettingsRoutes: RouteConfig[] = [
     tags: ['CRM · Configurações'],
     summary: 'Atualizar regras de retenção',
     description: describe(
-      'Atualização parcial — informe ao menos um campo.',
+      'Atualização parcial — informe ao menos um campo. Os campos `funnelAutomation*` e `funnelNotifyOwner` são os limites do gestor para a automação do funil: ligar/desligar, etapa máxima (`WON`/`LOST` só são alcançadas se o limite subir até elas), eventos desligados, teto de movimentos por lead em 24 horas e aviso ao responsável.',
       crmAccess('privileged'),
     ),
     consent: true,

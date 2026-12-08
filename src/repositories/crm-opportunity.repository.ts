@@ -107,6 +107,22 @@ export const CrmOpportunityRepository = {
     }
   },
 
+  /** Live opportunity already tied to the lead, if any. */
+  async findFirstByLead(
+    leadId: string,
+    workspaceId: string,
+  ): Promise<Result<CrmOpportunity | null>> {
+    try {
+      const found = await prisma.crmOpportunity.findFirst({
+        where: { leadId, workspaceId, deletedAt: null },
+        orderBy: { createdAt: 'asc' },
+      })
+      return ok(found)
+    } catch (error) {
+      return err(dbError('Failed to find CRM opportunity by lead', error))
+    }
+  },
+
   async create(data: {
     workspaceId: string
     createdById: string
@@ -123,6 +139,7 @@ export const CrmOpportunityRepository = {
     ownerId?: string
     ownerStrategy?: CrmOwnerStrategy
     source?: string
+    leadId?: string
     wonAt?: Date
     lossReason?: CrmOpportunityLossReason
     lossDetail?: string | null

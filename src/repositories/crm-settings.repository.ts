@@ -32,6 +32,11 @@ export const CrmSettingsRepository = {
       opportunityOwnerStrategy?: CrmOwnerStrategy[]
       opportunityOwnerPool?: string[]
       customerInactiveAfterDays?: number
+      funnelAutomationEnabled?: boolean
+      funnelAutomationMaxStage?: CrmLeadStage
+      funnelAutomationDisabledEvents?: string[]
+      funnelAutomationMaxPerLeadPerDay?: number
+      funnelNotifyOwner?: boolean
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

@@ -135,7 +135,7 @@ describe('enroll()', () => {
     cadences.findById.mockResolvedValue(ok(cadence()))
     lookup.findLeads.mockResolvedValue(
       ok([
-        lead({ id: 'closed', stage: 'CLOSED' }),
+        lead({ id: 'closed', stage: 'LOST' }),
         lead({ id: 'nocontact', emails: [], phones: [] }),
         lead({ id: 'running' }),
       ]),

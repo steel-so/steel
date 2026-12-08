@@ -1,4 +1,5 @@
 import z from 'zod'
+import { CRM_LEAD_STAGES } from '@/src/lib/crm-funnel'
 
 /**
  * Dynamic contact segments (CRM > Captar e qualificar > Segmentação).
@@ -69,14 +70,7 @@ export const CRM_SEGMENT_NUMBER_FIELDS_BY_TARGET: Record<
   COMPANY: ['employees', 'arr'],
 }
 
-export const CRM_SEGMENT_LEAD_STAGES = [
-  'RECEIVED',
-  'IN_CONTACT',
-  'QUALIFIED',
-  'OPPORTUNITY',
-  'PROPOSAL',
-  'CLOSED',
-] as const
+export const CRM_SEGMENT_LEAD_STAGES = CRM_LEAD_STAGES
 
 export const CRM_SEGMENT_CONSENT_VALUES = [
   'emailOptedOut',

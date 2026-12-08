@@ -29,7 +29,7 @@ export function leadTemperature(score: number): LeadTemperature {
   return value >= 70 ? 'hot' : value >= 40 ? 'warm' : 'cold'
 }
 
-/** Pipeline progress: the lead's position among the six fixed stages. */
+/** Pipeline progress: the lead's position among the ten funnel stages. */
 export function leadProgress(stage: CrmLeadStageDTO): number {
   return Math.round(
     (LEAD_STAGES.indexOf(stage) / (LEAD_STAGES.length - 1)) * 100,
