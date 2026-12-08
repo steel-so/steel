@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmAction } from '@/components/ui/confirm-action'
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatDateTimeBr } from '@/lib/format-br'
 import { notify } from '@/lib/notify'
 import {
   useCrmWorkflowVersionDiff,
@@ -147,9 +148,7 @@ function VersionRow({
           {VERSION_STATUS_LABELS[version.status]}
         </span>
         <span className='ml-auto text-muted-foreground text-xs'>
-          {new Date(version.publishedAt ?? version.createdAt).toLocaleString(
-            'pt-BR',
-          )}
+          {formatDateTimeBr(version.publishedAt ?? version.createdAt)}
         </span>
       </div>
       {version.changeNote && (

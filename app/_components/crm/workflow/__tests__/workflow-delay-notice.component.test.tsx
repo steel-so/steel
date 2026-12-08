@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { formatDateTimeBr } from '@/lib/format-br'
 import type { CrmWorkflowRunDTO } from '@/src/schemas/crm-workflow.schema'
 import { DelayNotice } from '../workflow-runs-drawer'
 
@@ -29,7 +30,7 @@ describe('<DelayNotice />', () => {
     )
     expect(
       screen.getByText(
-        `Aguardando o atraso. Continua sozinha em ${new Date(RESUME_AT).toLocaleString('pt-BR')}.`,
+        `Aguardando o atraso. Continua sozinha em ${formatDateTimeBr(RESUME_AT)}.`,
       ),
     ).toBeTruthy()
   })

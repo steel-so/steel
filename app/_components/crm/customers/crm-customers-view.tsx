@@ -27,6 +27,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { formatBrl, formatDateBr } from '@/lib/format-br'
 import { cn } from '@/lib/utils'
 import {
   type CrmCustomerQuery,
@@ -50,18 +51,7 @@ const PAGE_SIZE = 25
 const ALL = '__all__'
 const SKELETON_ROWS = ['a', 'b', 'c', 'd', 'e', 'f']
 
-const money = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-})
-const dateFormat = new Intl.DateTimeFormat('pt-BR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  timeZone: 'America/Sao_Paulo',
-})
-const formatDate = (iso: string | null) =>
-  iso ? dateFormat.format(new Date(iso)) : '—'
+const formatDate = (iso: string | null) => (iso ? formatDateBr(iso) : '—')
 
 const HEALTH_LABEL = {
   LOW: 'Saudável',
@@ -192,10 +182,10 @@ function CustomerRow({ row, slug }: { row: CrmCustomerRowDTO; slug: string }) {
       </TableCell>
       <TableCell className='text-right tabular-nums'>{row.deals}</TableCell>
       <TableCell className='text-right tabular-nums'>
-        {money.format(row.totalWon)}
+        {formatBrl(row.totalWon)}
       </TableCell>
       <TableCell className='text-right tabular-nums'>
-        {money.format(row.averageTicket)}
+        {formatBrl(row.averageTicket)}
       </TableCell>
       <TableCell className='whitespace-nowrap'>
         {formatDate(row.firstWonAt)}
@@ -329,7 +319,7 @@ export function CrmCustomersView({
         />
         <SummaryCard
           label='Receita ganha'
-          value={money.format(totals?.revenue ?? 0)}
+          value={formatBrl(totals?.revenue ?? 0)}
           loading={loadingTotals}
         />
         <SummaryCard
@@ -339,7 +329,7 @@ export function CrmCustomersView({
         />
         <SummaryCard
           label='Ticket médio'
-          value={money.format(totals?.averageTicket ?? 0)}
+          value={formatBrl(totals?.averageTicket ?? 0)}
           loading={loadingTotals}
         />
       </div>

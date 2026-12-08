@@ -28,6 +28,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { formatDateBr } from '@/lib/format-br'
 import { notify } from '@/lib/notify'
 import {
   type CrmCommunicationBlockFilters,
@@ -66,7 +67,7 @@ function optionsOf(labels: Record<string, string>) {
 function statusOf(block: CrmCommunicationBlockDTO): string {
   if (block.removedAt) return 'Removido'
   if (block.expiresAt) {
-    return `Até ${new Date(block.expiresAt).toLocaleDateString('pt-BR')}`
+    return `Até ${formatDateBr(block.expiresAt)}`
   }
   return 'Ativo'
 }
