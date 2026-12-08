@@ -6,7 +6,9 @@ import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/crm-newsletter-delivery.repository')
 vi.mock('@/src/services/crm-newsletter-bridge.service')
+vi.mock('@/src/lib/crm-lead-automation-link')
 
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
 import type { ResendWebhookEvent } from '@/src/schemas/crm-campaign.schema'
 import { CrmNewsletterBridge } from '../crm-newsletter-bridge.service'
@@ -247,5 +249,43 @@ describe('CrmNewsletterTrackingService.onEmailEvent', () => {
       arrange()
       expectErr(await Service.onEmailEvent(event(type, data), NOW))
     }
+  })
+})
+
+describe('CrmNewsletterTrackingService learn-more click', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    repo.findByProviderMessageId.mockResolvedValue(
+      ok({ ...recipient, email: 'ana@exemplo.com' }),
+    )
+    repo.markFirst.mockResolvedValue(ok(true))
+    repo.touchSubscriber.mockResolvedValue(ok(undefined))
+    repo.recordClick.mockResolvedValue(ok(undefined))
+  })
+
+  it('should fire on a click, resolving the lead by the recipient e-mail', async () => {
+    await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'newsletter_click',
+      refId: 'r1',
+      emails: ['ana@exemplo.com'],
+    })
+  })
+
+  it.each([
+    'email.delivered',
+    'email.opened',
+    'email.bounced',
+    'email.complained',
+  ])('should not fire on %s', async (type) => {
+    await Service.onEmailEvent(event(type), NOW)
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('should not fire for a message that is not a newsletter e-mail', async () => {
+    repo.findByProviderMessageId.mockResolvedValueOnce(ok(null))
+    await Service.onEmailEvent(event('email.clicked'), NOW)
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })

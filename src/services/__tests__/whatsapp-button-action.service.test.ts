@@ -11,6 +11,7 @@ import { createFakeWhatsAppQuickReply } from '@/src/__tests__/factories/whatsapp
 import { createFakeWhatsAppTemplate } from '@/src/__tests__/factories/whatsapp-template.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, forbidden, whatsappProviderError } from '@/src/errors'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok } from '@/src/lib/result'
 import type { WhatsAppButtonAction } from '@/src/schemas/whatsapp-button.schema'
 
@@ -33,6 +34,7 @@ vi.mock('@/src/repositories/whatsapp-message.repository')
 vi.mock('@/src/repositories/whatsapp-contact.repository')
 vi.mock('@/src/repositories/whatsapp-button-action.repository')
 vi.mock('@/src/repositories/user.repository')
+vi.mock('@/src/lib/crm-lead-automation-link')
 vi.mock('@/src/lib/whatsapp/send', () => ({
   WhatsAppSend: { text: vi.fn(), template: vi.fn() },
 }))
@@ -213,6 +215,33 @@ describe('handleClick', () => {
       }),
       { jobId: 'button-m1' },
     )
+  })
+
+  it('fires a learn-more click resolved by the contact number', async () => {
+    templateRepo.findById.mockResolvedValue(ok(templateWith([])))
+    await click('stl:t:tpl1:b1')
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'whatsapp_button',
+      refId: 'm1',
+      phones: ['5511999'],
+    })
+  })
+
+  it('does not fire for foreign payloads or unknown buttons', async () => {
+    await click('Sim')
+    templateRepo.findById.mockResolvedValue(ok(null))
+    await click('stl:t:tpl1:b1')
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('still records the click when the contact cannot be loaded', async () => {
+    templateRepo.findById.mockResolvedValue(ok(templateWith([])))
+    contactRepo.findById.mockResolvedValue(ok(null))
+    expect(expectOk(await click('stl:t:tpl1:b1')).matched).toBe(true)
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+    conversationRepo.findByIdWithConnection.mockRejectedValue(new Error('x'))
+    expect(expectOk(await click('stl:t:tpl1:b1')).matched).toBe(true)
   })
 
   it('records a click without actions but enqueues nothing', async () => {

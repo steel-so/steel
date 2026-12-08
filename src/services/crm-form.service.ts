@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { validationError } from '@/src/errors'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   toCrmFormDTO,
@@ -513,9 +514,19 @@ export const CrmFormService = {
       )
     }
 
+    // A form submission is a "learn more" call to action (page, site or
+    // link); the lead is the created one or the open lead with that contact.
+    const contact = formContact(fields, checked.values)
+    triggerLearnMoreClick({
+      workspaceId: form.value.workspaceId,
+      source: 'form_cta',
+      refId: result.value.id,
+      leadId: createdLeadId,
+      emails: [contact.email],
+    })
+
     // Newsletter consent box (ADR 0054): best-effort, never fails the submit.
     if (form.value.newsletterId && dto.newsletterConsent === true) {
-      const contact = formContact(fields, checked.values)
       const newsletter = contact.email
         ? await CrmNewsletterRepository.findById(
             form.value.newsletterId,

@@ -13,7 +13,9 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-lookup.repository')
 vi.mock('@/src/repositories/crm-activity.repository')
+vi.mock('@/src/lib/crm-lead-automation-link')
 
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import {
   CrmCampaignConversionRepository,
@@ -139,6 +141,72 @@ describe('resolveClick()', () => {
     expectErr(await T.resolveClick(token, NOW), 'DATABASE_ERROR')
     recipients.findWithCampaign.mockResolvedValueOnce(err(databaseError('x')))
     expectErr(await T.resolveClick(token, NOW), 'DATABASE_ERROR')
+  })
+})
+
+describe('resolveClick() lead automation', () => {
+  function recipientWith(overrides: Record<string, unknown>) {
+    recipients.findWithCampaign.mockResolvedValue(
+      ok({
+        ...createFakeCrmCampaignRecipient({
+          id: 'r1',
+          campaignId: 'c1',
+          ...overrides,
+        }),
+        campaign: campaign(),
+      }),
+    )
+  }
+  const email = () => createCampaignLinkToken('r1', 'EMAIL')
+
+  it('should fire a learn-more click with the recipient contacts', async () => {
+    recipientWith({
+      leadId: 'lead1',
+      email: 'ana@exemplo.com',
+      waId: '5511999990000',
+      emailSentAt: new Date(NOW.getTime() - 60_000),
+    })
+    expectOk(await T.resolveClick(email(), NOW))
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      source: 'campaign_click',
+      refId: 'r1',
+      leadId: 'lead1',
+      emails: ['ana@exemplo.com'],
+      phones: ['5511999990000'],
+    })
+  })
+
+  it('should fire for a WhatsApp click', async () => {
+    recipientWith({
+      leadId: 'lead1',
+      whatsappSentAt: new Date(NOW.getTime() - 60_000),
+    })
+    expectOk(
+      await T.resolveClick(createCampaignLinkToken('r1', 'WHATSAPP'), NOW),
+    )
+    expect(triggerLearnMoreClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('should ignore a click right after the send (security scanner)', async () => {
+    recipientWith({
+      leadId: 'lead1',
+      emailSentAt: new Date(NOW.getTime() - 2_000),
+    })
+    expectOk(await T.resolveClick(email(), NOW))
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('should not fire for an invalid token or a gone campaign', async () => {
+    expectErr(await T.resolveClick('bad', NOW), 'CRM_CAMPAIGN_LINK_INVALID')
+    recipients.findWithCampaign.mockResolvedValueOnce(ok(null))
+    expectErr(await T.resolveClick(email(), NOW), 'CRM_CAMPAIGN_LINK_INVALID')
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('should not fire for the open pixel', async () => {
+    expectOk(await T.recordOpen(email(), NOW))
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })
 

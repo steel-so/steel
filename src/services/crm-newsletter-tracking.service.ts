@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import { clickedLink, isPermanentBounce } from '@/src/lib/crm-newsletter/email'
 import { ok, type Result } from '@/src/lib/result'
 import { CrmNewsletterDeliveryRepository } from '@/src/repositories/crm-newsletter-delivery.repository'
@@ -91,6 +92,12 @@ export const CrmNewsletterTrackingService = {
             issueId: recipient.issueId,
           })
         }
+        triggerLearnMoreClick({
+          workspaceId: recipient.issue.workspaceId,
+          source: 'newsletter_click',
+          refId: recipient.id,
+          emails: [recipient.email],
+        })
         await CrmNewsletterBridge.emit({
           type: 'link_clicked',
           subscriberId: recipient.subscriberId,

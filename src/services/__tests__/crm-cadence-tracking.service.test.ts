@@ -10,7 +10,9 @@ import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/crm-cadence.repository')
 vi.mock('@/lib/axiom/logger')
+vi.mock('@/src/lib/crm-lead-automation-link')
 
+import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import {
   CrmCadenceEnrollmentRepository,
   CrmCadenceRunRepository,
@@ -37,7 +39,10 @@ function tracked(
       createdAt: overrides.createdAt ?? sentAt,
     }),
     cadence: { stopOnClick: overrides.stopOnClick ?? false },
-    enrollment: { status: (overrides.status ?? 'ACTIVE') as 'ACTIVE' },
+    enrollment: {
+      status: (overrides.status ?? 'ACTIVE') as 'ACTIVE',
+      leadId: 'lead1',
+    },
   }
 }
 
@@ -182,5 +187,39 @@ describe('resolveClick()', () => {
         await CrmCadenceTrackingService.resolveClick(token(), URL, later),
       ),
     ).toBe(URL)
+  })
+})
+
+describe('resolveClick() lead automation', () => {
+  const token = () => createCadenceClickToken('run1', URL)
+
+  it('should fire a learn-more click for the enrolled lead', async () => {
+    await CrmCadenceTrackingService.resolveClick(token(), URL, later)
+    expect(triggerLearnMoreClick).toHaveBeenCalledWith({
+      workspaceId: expect.any(String),
+      source: 'cadence_click',
+      refId: 'run1',
+      leadId: 'lead1',
+    })
+  })
+
+  it('should ignore a scanner click right after the send', async () => {
+    await CrmCadenceTrackingService.resolveClick(
+      token(),
+      URL,
+      new Date(sentAt.getTime() + CADENCE_SCANNER_WINDOW_MS - 1),
+    )
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
+  })
+
+  it('should not fire for an unknown run, a bad link or the open pixel', async () => {
+    runs.findForTracking.mockResolvedValue(ok(null))
+    await CrmCadenceTrackingService.resolveClick(token(), URL, later)
+    await CrmCadenceTrackingService.resolveClick('x.y', 'javascript:1', later)
+    await CrmCadenceTrackingService.recordOpen(
+      createCadenceOpenToken('run1'),
+      later,
+    )
+    expect(triggerLearnMoreClick).not.toHaveBeenCalled()
   })
 })
