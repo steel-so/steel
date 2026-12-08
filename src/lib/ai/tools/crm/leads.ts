@@ -6,6 +6,7 @@ import {
 } from '@/src/errors'
 import { LEAD_ORIGINS } from '@/src/lib/crm-lead-origin'
 import { canCloseLeadWonFrom, isClosedLeadStage } from '@/src/lib/crm-funnel'
+import { LEAD_TEMPERATURE_LABELS } from '@/src/lib/crm-lead-signals'
 import { err, ok } from '@/src/lib/result'
 import {
   CreateCrmLeadSchema,
@@ -51,6 +52,8 @@ export function compactLead(
     closeResult: lead.closeResult,
     lostReason: lead.lostReason,
     score: lead.score,
+    temperature: lead.temperature,
+    temperatureLabel: LEAD_TEMPERATURE_LABELS[lead.temperature],
     ownerId: lead.ownerId,
     ownerName: lead.ownerId ? (owners.get(lead.ownerId) ?? null) : null,
     createdAt: lead.createdAt,
@@ -79,6 +82,7 @@ const ListLeadsArgs = z.object({
   owner: z.string().trim().min(1).optional(),
   source: z.string().trim().min(1).optional(),
   minScore: z.coerce.number().int().optional(),
+  temperature: z.enum(['COLD', 'WARM', 'HOT', 'QUALIFIED']).optional(),
   ...pageSchema,
 })
 
@@ -87,7 +91,7 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
   label: 'Consultando leads',
   module: 'CRM',
   kind: 'READ',
-  description: `Lista os leads do CRM com filtros e paginação — nome, empresa, contato, origem, etapa, pontuação e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
+  description: `Lista os leads do CRM com filtros e paginação — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
   parameters: {
     type: 'object',
     properties: {
@@ -100,6 +104,12 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
       owner: ownerParameter,
       source: { type: 'string', description: 'Origem exata (ex.: "Site").' },
       minScore: { type: 'integer', description: 'Pontuação mínima.' },
+      temperature: {
+        type: 'string',
+        enum: ['COLD', 'WARM', 'HOT', 'QUALIFIED'],
+        description:
+          'Classificação: COLD (frio, sem interesse identificado), WARM (morno, interagiu com o conteúdo), HOT (quente, demonstrou interesse no produto), QUALIFIED (qualificado, pediu informações comerciais).',
+      },
       ...pageParameters,
     },
     additionalProperties: false,
@@ -133,7 +143,8 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
             : l.closeResult === args.status)) &&
         (!ownerId || l.ownerId === ownerId) &&
         (!args.source || matchesQuery(args.source, [l.source])) &&
-        (args.minScore === undefined || l.score >= args.minScore),
+        (args.minScore === undefined || l.score >= args.minScore) &&
+        (!args.temperature || l.temperature === args.temperature),
     )
 
     const [base, owners] = await Promise.all([crmBase(ctx), memberNames(ctx)])
@@ -221,7 +232,7 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
   kind: 'UPDATE',
   annotations: { idempotentHint: true, destructiveHint: true },
   description:
-    'Altera dados cadastrais de um lead (nome, contatos, empresa, cargo, cidade, LinkedIn, origem, canal). Envie só os campos que mudam; listas (emails/phones) substituem as atuais. Para responsável use crm_assign_owner; para fechar/reabrir, as ferramentas próprias.',
+    'Altera dados cadastrais de um lead (nome, contatos, empresa, cargo, cidade, LinkedIn, origem, canal), a classificação (`temperature`) e a pontuação (`score`). Classificação e pontuação são automáticas; definir uma à mão a trava contra a automação, e `temperatureAuto`/`scoreAuto` devolvem ao automático. Envie só os campos que mudam; listas (emails/phones) substituem as atuais. Para responsável use crm_assign_owner; para fechar/reabrir, as ferramentas próprias.',
   parameters: {
     type: 'object',
     properties: {
@@ -238,6 +249,13 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
       linkedin: { type: 'string' },
       source: { type: 'string' },
       channel: { type: 'string' },
+      temperature: {
+        type: 'string',
+        enum: ['COLD', 'WARM', 'HOT', 'QUALIFIED'],
+      },
+      score: { type: 'integer', minimum: 0 },
+      temperatureAuto: { type: 'boolean' },
+      scoreAuto: { type: 'boolean' },
     },
     required: ['leadId'],
     additionalProperties: false,
@@ -262,6 +280,18 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
       ['LinkedIn', before.linkedin, args.linkedin],
       ['Origem', before.source, args.source],
       ['Canal', before.channel, args.channel],
+      ['Temperatura', before.temperature, args.temperature],
+      ['Pontuação', before.score, args.score],
+      [
+        'Temperatura',
+        before.temperatureManual ? 'Manual' : 'Automática',
+        args.temperatureAuto ? 'Automática' : undefined,
+      ],
+      [
+        'Pontuação',
+        before.scoreManual ? 'Manual' : 'Automática',
+        args.scoreAuto ? 'Automática' : undefined,
+      ],
     ])
     if (fields.length === 0) return err(nothingToChange())
     const base = await crmBase(ctx)

@@ -25,13 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import {
-  clampScore,
-  leadTemperature,
-  TEMPERATURE_BAR,
-  TEMPERATURE_LABELS,
-  TEMPERATURE_TEXT,
-} from './crm-lead-temperature'
+import { clampScore } from './crm-lead-temperature'
 import { RecordAvatar } from './crm-record-list'
 
 export type RecordColumn<T> = {
@@ -67,24 +61,6 @@ export function RecordProgressBar({
       </div>
       <span className='text-muted-foreground text-xs tabular-nums'>
         {percent}%
-      </span>
-    </div>
-  )
-}
-
-/** Lead score (0–100) shown as its temperature: cold, warm or hot. */
-export function LeadTemperatureCell({ score }: { score: number }) {
-  const temperature = leadTemperature(score)
-  return (
-    <div className='flex items-center gap-2'>
-      <RecordProgressBar
-        value={score}
-        barClassName={TEMPERATURE_BAR[temperature]}
-      />
-      <span
-        className={cn('font-medium text-xs', TEMPERATURE_TEXT[temperature])}
-      >
-        {TEMPERATURE_LABELS[temperature]}
       </span>
     </div>
   )
