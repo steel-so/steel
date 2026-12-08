@@ -88,6 +88,14 @@ export interface CrmMailingListDTO {
   updatedAt: string
 }
 
+/** Valores distintos para os filtros de segmentação e totais por status. */
+export interface CrmMailingListFacetsDTO {
+  companies: string[]
+  locations: string[]
+  origins: string[]
+  counts: { ACTIVE: number; INACTIVE: number; BLOCKED: number }
+}
+
 export interface CrmMailingListMemberDTO {
   id: string
   mailingListId: string

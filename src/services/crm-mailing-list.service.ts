@@ -26,6 +26,7 @@ import type {
 } from '@/src/schemas/crm-mailing-list.schema'
 import type {
   CrmMailingListDTO,
+  CrmMailingListFacetsDTO,
   CrmMailingListMemberDTO,
 } from '@/types/crm-email-marketing'
 import { assertModuleMember } from './authz'
@@ -452,9 +453,7 @@ export const CrmMailingListService = {
     actorId: string,
     workspaceId: string,
     listId: string,
-  ): Promise<
-    Result<{ companies: string[]; locations: string[]; origins: string[] }>
-  > {
+  ): Promise<Result<CrmMailingListFacetsDTO>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'email',
       action: 'VIEW',

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
   fetchBody,
@@ -44,9 +45,34 @@ const LIST = {
   id: 'l1',
   name: 'Clientes VIP',
   description: 'Quem mais compra',
+  rating: null,
+  archivedAt: null,
   memberCount: 1,
 }
-const MEMBERS = [{ id: 'm1', email: 'ana@acme.com', phone: null, name: 'Ana' }]
+const MEMBERS = [
+  {
+    id: 'm1',
+    email: 'ana@acme.com',
+    phone: null,
+    name: 'Ana',
+    personId: null,
+    status: 'ACTIVE',
+    company: 'Acme',
+    city: 'Recife',
+    state: 'PE',
+    origin: 'Apollo',
+    temperature: 'HOT',
+    leadStage: null,
+    campaignsSent: 0,
+    campaignsRead: 0,
+  },
+]
+const FACETS = {
+  companies: ['Acme'],
+  locations: ['Recife - PE'],
+  origins: ['Apollo'],
+  counts: { ACTIVE: 1, INACTIVE: 0, BLOCKED: 0 },
+}
 const LEADS = [
   {
     id: 'd1',
@@ -83,6 +109,12 @@ function setup(extra: Parameters<typeof mockFetch>[0] = []) {
     { method: 'DELETE', match: '/mailing-lists/l1/members/', data: null },
     { method: 'DELETE', match: /mailing-lists\/l1$/, data: null },
     { method: 'POST', match: /crm\/mailing-lists$/, data: { id: 'l2' } },
+    {
+      method: 'PATCH',
+      match: /mailing-lists\/l1$/,
+      handler: (_u, init) => ({ ...LIST, ...JSON.parse(String(init?.body)) }),
+    },
+    { match: '/mailing-lists/l1/facets', data: FACETS },
     { match: '/mailing-lists/l1/members', data: MEMBERS },
     { match: '/crm/mailing-lists', data: [LIST] },
     { match: '/crm/leads', data: LEADS },
@@ -119,7 +151,9 @@ describe('<CrmMailingListsTable /> create', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }))
 
     await waitFor(() =>
-      expect(notify.success).toHaveBeenCalledWith('Lista criada'),
+      expect(notify.success).toHaveBeenCalledWith(
+        'Lista criada. Agora é só adicionar os contatos.',
+      ),
     )
     expect(fetchBody(spy, /crm\/mailing-lists$/)).toEqual({
       name: 'Newsletter',
@@ -130,12 +164,17 @@ describe('<CrmMailingListsTable /> create', () => {
   })
 })
 
+async function chooseMenuItem(name: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name: 'Ações da lista' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name }))
+}
+
 describe('<CrmMailingListsTable /> detail', () => {
   async function openDetail() {
     fireEvent.click(
       await screen.findByRole('button', { name: 'abrir Clientes VIP' }),
     )
-    return screen.findByText('Membros (1)')
+    return screen.findByText('ana@acme.com')
   }
 
   it('shows the description and members, and removes a member', async () => {
@@ -167,7 +206,7 @@ describe('<CrmMailingListsTable /> detail', () => {
     )
     expect(
       await screen.findByText(
-        /Esta lista ainda não tem membros\. Use os passos 1 ou 2 acima/,
+        /Esta lista ainda não tem contatos\. Use as abas acima/,
       ),
     ).toBeTruthy()
   })
@@ -175,8 +214,6 @@ describe('<CrmMailingListsTable /> detail', () => {
   it('lead picker hides existing members (case-insensitive) and leads without e-mail', async () => {
     const spy = setup()
     await openDetail()
-    fireEvent.click(screen.getByRole('button', { name: /adicionar leads/i }))
-
     expect(await screen.findByText('Bruno')).toBeTruthy()
     expect(screen.getByText('Carla')).toBeTruthy()
     expect(screen.getByText('Lead qualificado')).toBeTruthy()
@@ -190,7 +227,7 @@ describe('<CrmMailingListsTable /> detail', () => {
     expect(add.disabled).toBe(true)
 
     fireEvent.change(
-      screen.getByPlaceholderText('Buscar lead por nome ou email…'),
+      screen.getByPlaceholderText('Buscar lead por nome, e-mail ou empresa…'),
       { target: { value: 'carla' } },
     )
     expect(screen.queryByText('Bruno')).toBeNull()
@@ -199,11 +236,11 @@ describe('<CrmMailingListsTable /> detail', () => {
       .closest('label')
       ?.querySelector('input') as HTMLInputElement
     fireEvent.click(carla)
-    expect(screen.getByText('1 selecionado(s)')).toBeTruthy()
-    fireEvent.click(add)
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar 1' }))
 
     await waitFor(() =>
       expect(fetchBody(spy, /members$/)).toEqual({
+        leadId: 'd4',
         email: 'carla@acme.com',
         name: 'Carla',
       }),
@@ -213,7 +250,7 @@ describe('<CrmMailingListsTable /> detail', () => {
   it('removes the list and closes the panel', async () => {
     setup()
     await openDetail()
-    fireEvent.click(screen.getByRole('button', { name: /remover lista/i }))
+    await chooseMenuItem(/remover lista/i)
     fireEvent.click(
       (await screen.findAllByRole('button', { name: /remover lista/i })).at(
         -1,
@@ -234,7 +271,7 @@ describe('<CrmMailingListsTable /> detail', () => {
       },
     ])
     await openDetail()
-    fireEvent.click(screen.getByRole('button', { name: /remover lista/i }))
+    await chooseMenuItem(/remover lista/i)
     fireEvent.click(
       (await screen.findAllByRole('button', { name: /remover lista/i })).at(
         -1,
@@ -243,6 +280,64 @@ describe('<CrmMailingListsTable /> detail', () => {
     await waitFor(() => expect(notify.error).toHaveBeenCalled())
     expect((notify.error.mock.lastCall?.[0] as Error)?.message).toBe(
       'Sem permissão',
+    )
+  })
+
+  it('shows the segmentation chips and the status tiles', async () => {
+    setup()
+    await openDetail()
+    expect(screen.getByText('Acme')).toBeTruthy()
+    expect(screen.getByText('Recife - PE')).toBeTruthy()
+    expect(screen.getByText('Quente')).toBeTruthy()
+    expect(await screen.findByText('Ativos')).toBeTruthy()
+  })
+
+  it('saves the rating when a score is picked', async () => {
+    const spy = setup()
+    await openDetail()
+    fireEvent.click(screen.getByRole('button', { name: '7' }))
+    await waitFor(() =>
+      expect(fetchBody(spy, /mailing-lists\/l1$/, 'PATCH')).toEqual({
+        rating: 7,
+      }),
+    )
+  })
+
+  it('archives the list from the actions menu', async () => {
+    const spy = setup()
+    await openDetail()
+    await chooseMenuItem(/arquivar lista/i)
+    await waitFor(() =>
+      expect(fetchBody(spy, /mailing-lists\/l1$/, 'PATCH')).toEqual({
+        archived: true,
+      }),
+    )
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('Lista arquivada'),
+    )
+  })
+
+  it('changes a member status', async () => {
+    const spy = setup([
+      {
+        method: 'PATCH',
+        match: /mailing-lists\/l1\/members\/m1$/,
+        handler: (_u, init) => ({
+          ...MEMBERS[0],
+          ...JSON.parse(String(init?.body)),
+        }),
+      },
+    ])
+    await openDetail()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('combobox', { name: 'Status de ana@acme.com' }),
+    )
+    await user.click(await screen.findByRole('option', { name: /Bloqueado/ }))
+    await waitFor(() =>
+      expect(fetchBody(spy, /members\/m1$/, 'PATCH')).toEqual({
+        status: 'BLOCKED',
+      }),
     )
   })
 })

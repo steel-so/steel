@@ -444,12 +444,19 @@ export const CrmMailingListMemberRepository = {
       companies: string[]
       locations: string[]
       origins: string[]
+      counts: Record<CrmMailingListMemberStatus, number>
     }>
   > {
     try {
       const rows = await prisma.crmMailingListMember.findMany({
         where: { mailingListId },
-        select: { company: true, city: true, state: true, origin: true },
+        select: {
+          company: true,
+          city: true,
+          state: true,
+          origin: true,
+          status: true,
+        },
       })
       const distinct = (values: Array<string | null>) =>
         [...new Set(values.filter((v): v is string => !!v))].sort((a, b) =>
@@ -463,6 +470,11 @@ export const CrmMailingListMemberRepository = {
           ),
         ),
         origins: distinct(rows.map((r) => r.origin)),
+        counts: {
+          ACTIVE: rows.filter((r) => r.status === 'ACTIVE').length,
+          INACTIVE: rows.filter((r) => r.status === 'INACTIVE').length,
+          BLOCKED: rows.filter((r) => r.status === 'BLOCKED').length,
+        },
       })
     } catch (error) {
       return err(dbError('Failed to load mailing list facets', error))
