@@ -1,4 +1,4 @@
-import type { CrmCampaignPurpose } from '@prisma/client'
+import type { CrmCampaignPurpose, CrmCampaignRecipient } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -64,6 +64,64 @@ export const CrmCampaignRulesRepository = {
       return ok(emails + whatsapps)
     } catch (error) {
       return err(dbError('Failed to count campaign attempts', error))
+    }
+  },
+
+  /** Contacts that got the campaign `before` or earlier and never engaged. */
+  async findUnanswered(
+    campaignId: string,
+    before: Date,
+    limit: number,
+  ): Promise<Result<CrmCampaignRecipient[]>> {
+    try {
+      const rows = await prisma.crmCampaignRecipient.findMany({
+        where: {
+          campaignId,
+          handoffAt: null,
+          whatsappRepliedAt: null,
+          whatsappClickedAt: null,
+          emailClickedAt: null,
+          unsubscribedAt: null,
+          convertedAt: null,
+          OR: [
+            { emailSentAt: { lte: before } },
+            { whatsappSentAt: { lte: before } },
+          ],
+        },
+        take: limit,
+      })
+      return ok(rows)
+    } catch (error) {
+      return err(dbError('Failed to find unanswered recipients', error))
+    }
+  },
+
+  async markHandedOff(ids: string[], at: Date): Promise<Result<void>> {
+    try {
+      await prisma.crmCampaignRecipient.updateMany({
+        where: { id: { in: ids } },
+        data: { handoffAt: at },
+      })
+      return ok(undefined)
+    } catch (error) {
+      return err(dbError('Failed to mark recipients handed off', error))
+    }
+  },
+
+  /** Contacts of the campaign, to avoid enrolling one twice. */
+  async existingContacts(
+    campaignId: string,
+  ): Promise<
+    Result<Pick<CrmCampaignRecipient, 'personId' | 'leadId' | 'email'>[]>
+  > {
+    try {
+      const rows = await prisma.crmCampaignRecipient.findMany({
+        where: { campaignId },
+        select: { personId: true, leadId: true, email: true },
+      })
+      return ok(rows)
+    } catch (error) {
+      return err(dbError('Failed to list campaign contacts', error))
     }
   },
 }

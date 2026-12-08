@@ -62,6 +62,7 @@ import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-a
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { CrmCampaignRulesRepository } from '@/src/repositories/crm-campaign-rules.repository'
 import type { CrmCampaignWhatsAppVariables } from '@/src/schemas/crm-campaign.schema'
+import { CrmCampaignHandoffService } from '@/src/services/crm-campaign-handoff.service'
 import { templatePreview } from '@/src/services/whatsapp-automation-send.service'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import {
@@ -970,6 +971,13 @@ export const CrmCampaignSendService = {
           })
         }
       }
+    }
+    const handoff = await CrmCampaignHandoffService.run(now)
+    if (!handoff.ok) {
+      logger.error('crm.campaign.tick_handoff_failed', {
+        component: 'CrmCampaignSendService',
+        reason: handoff.error.code,
+      })
     }
     return ok({ campaigns: runnable.value.length, released: released.value })
   },

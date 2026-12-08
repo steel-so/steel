@@ -16,6 +16,13 @@ import { recordCrmOutbound } from '@/src/services/whatsapp-crm-outbound.service'
 vi.mock('@/lib/axiom/audit')
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-audience.repository')
+vi.mock('@/src/repositories/crm-campaign-rules.repository')
+vi.mock('@/src/services/whatsapp-contact-block.service')
+vi.mock('@/src/services/crm-campaign-handoff.service', () => ({
+  CrmCampaignHandoffService: {
+    run: vi.fn().mockResolvedValue({ ok: true, value: { handedOff: 0 } }),
+  },
+}))
 vi.mock('@/src/repositories/crm-campaign-lookup.repository')
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/src/repositories/sending-domain.repository', () => ({
@@ -55,6 +62,7 @@ import {
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
 import { SendingDomainRepository } from '@/src/repositories/sending-domain.repository'
+import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import {
   assertCampaignWhatsAppQuality,
   buildCampaignEmail,
@@ -158,6 +166,7 @@ function counts(over?: {
 const sendingDomains = vi.mocked(SendingDomainRepository)
 
 beforeEach(() => {
+  vi.mocked(WhatsAppContactBlockService.isBlocked).mockResolvedValue(ok(false))
   sendingDomains.findVerifiedByName.mockResolvedValue(
     ok({ id: 'dom1' } as never),
   )
