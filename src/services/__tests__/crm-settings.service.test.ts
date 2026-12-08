@@ -41,6 +41,7 @@ describe('CrmSettingsService', () => {
         goalNotificationsEnabled: true,
         goalAlertThresholds: [50, 80, 100],
         goalNotifyManagers: false,
+        workflowRunRetentionDays: 90,
         isDefault: true,
         updatedById: null,
         updatedAt: null,

@@ -29,7 +29,13 @@ export function parseCrmWorkflowDefinition(
   }
 }
 
-export function toCrmWorkflowDTO(wf: CrmWorkflow): CrmWorkflowDTO {
+const iso = (date: Date | null): string | null =>
+  date === null ? null : date.toISOString()
+
+export function toCrmWorkflowDTO(
+  wf: CrmWorkflow,
+  stats?: CrmWorkflowDTO['stats'],
+): CrmWorkflowDTO {
   return {
     id: wf.id,
     name: wf.name,
@@ -39,10 +45,17 @@ export function toCrmWorkflowDTO(wf: CrmWorkflow): CrmWorkflowDTO {
     createdById: wf.createdById,
     updatedById: wf.updatedById,
     activeVersionId: wf.activeVersionId,
-    lastRunAt: wf.lastRunAt === null ? null : wf.lastRunAt.toISOString(),
+    lastRunAt: iso(wf.lastRunAt),
+    pausedAt: iso(wf.pausedAt),
+    inFlightPolicy: wf.inFlightPolicy,
+    canceledAt: iso(wf.canceledAt),
+    canceledById: wf.canceledById,
+    archivedAt: iso(wf.archivedAt),
+    duplicatedFromId: wf.duplicatedFromId,
     createdAt: wf.createdAt.toISOString(),
     updatedAt: wf.updatedAt.toISOString(),
-    deletedAt: wf.deletedAt === null ? null : wf.deletedAt.toISOString(),
+    deletedAt: iso(wf.deletedAt),
+    ...(stats ? { stats } : {}),
   }
 }
 
@@ -55,6 +68,10 @@ export function toCrmWorkflowVersionDTO(
     status: v.status,
     version: v.version,
     definition: parseCrmWorkflowDefinition(v.definition),
+    createdById: v.createdById,
+    changeNote: v.changeNote,
+    publishedAt: iso(v.publishedAt),
+    restoredFromVersion: v.restoredFromVersion,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
   }
@@ -72,20 +89,32 @@ export function toCrmWorkflowRunStepDTO(
     input: s.input ?? null,
     output: s.output ?? null,
     error: s.error,
+    attempts: s.attempts,
     startedAt: s.startedAt === null ? null : s.startedAt.toISOString(),
     finishedAt: s.finishedAt === null ? null : s.finishedAt.toISOString(),
   }
 }
 
 export function toCrmWorkflowRunDTO(
-  run: CrmWorkflowRun & { steps?: CrmWorkflowRunStep[] },
+  run: CrmWorkflowRun & {
+    steps?: CrmWorkflowRunStep[]
+    version?: { version: number } | null
+  },
 ): CrmWorkflowRunDTO {
   return {
     id: run.id,
     workflowId: run.workflowId,
     versionId: run.versionId,
+    version: run.version?.version ?? null,
     status: run.status,
     triggerType: triggerTypeToDto(run.triggerType),
+    triggerEvent: run.triggerEvent,
+    entityType: run.entityType,
+    entityId: run.entityId,
+    entityLabel: run.entityLabel,
+    held: run.held,
+    rerunCount: run.rerunCount,
+    outcome: run.outcome,
     triggerPayload: run.triggerPayload ?? null,
     waitingStepId: run.waitingStepId,
     startedById: run.startedById,

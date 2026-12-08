@@ -560,6 +560,18 @@ export const ERROR_CODES = {
     code: 'CRM_WORKFLOW_WEBHOOK_INVALID',
     status: 404,
   },
+  CRM_WORKFLOW_INVALID_TRANSITION: {
+    code: 'CRM_WORKFLOW_INVALID_TRANSITION',
+    status: 409,
+  },
+  CRM_WORKFLOW_CANCELED: {
+    code: 'CRM_WORKFLOW_CANCELED',
+    status: 409,
+  },
+  CRM_WORKFLOW_RUN_NOT_RERUNNABLE: {
+    code: 'CRM_WORKFLOW_RUN_NOT_RERUNNABLE',
+    status: 409,
+  },
   CRM_SOCIAL_CONNECTION_NOT_FOUND: {
     code: 'CRM_SOCIAL_CONNECTION_NOT_FOUND',
     status: 404,

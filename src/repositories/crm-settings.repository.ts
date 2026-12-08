@@ -40,6 +40,7 @@ export const CrmSettingsRepository = {
       goalNotificationsEnabled?: boolean
       goalAlertThresholds?: number[]
       goalNotifyManagers?: boolean
+      workflowRunRetentionDays?: number
       updatedById: string
     },
   ): Promise<Result<CrmSettings>> {

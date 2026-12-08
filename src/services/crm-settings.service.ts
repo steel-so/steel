@@ -22,6 +22,7 @@ export type ResolvedCrmSettings = Pick<
   | 'goalNotificationsEnabled'
   | 'goalAlertThresholds'
   | 'goalNotifyManagers'
+  | 'workflowRunRetentionDays'
 >
 
 export const CrmSettingsService = {
@@ -100,6 +101,7 @@ export const CrmSettingsService = {
       goalNotificationsEnabled: dto.goalNotificationsEnabled,
       goalAlertThresholds: dto.goalAlertThresholds,
       goalNotifyManagers: dto.goalNotifyManagers,
+      workflowRunRetentionDays: dto.workflowRunRetentionDays,
     })
   },
 }

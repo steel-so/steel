@@ -41,6 +41,8 @@ export const CRM_PROPOSAL_VALIDITY_DAYS_MIN = 1
 export const CRM_PROPOSAL_VALIDITY_DAYS_MAX = 365
 export const CRM_CUSTOMER_INACTIVE_DAYS_MIN = 7
 export const CRM_CUSTOMER_INACTIVE_DAYS_MAX = 730
+export const CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN = 7
+export const CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX = 730
 
 /**
  * Valores iniciais das configurações do CRM (a atribuição de responsável
@@ -61,6 +63,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   goalNotificationsEnabled: true,
   goalAlertThresholds: [50, 80, 100] as number[],
   goalNotifyManagers: false,
+  workflowRunRetentionDays: 90,
 } as const satisfies {
   leadReopenStage: CrmLeadOpenStage
   proposalValidityDays: number
@@ -74,6 +77,7 @@ export const CRM_SETTINGS_DEFAULTS = {
   goalNotificationsEnabled: boolean
   goalAlertThresholds: number[]
   goalNotifyManagers: boolean
+  workflowRunRetentionDays: number
 }
 
 export const UpdateCrmSettingsSchema = z
@@ -140,6 +144,18 @@ export const UpdateCrmSettingsSchema = z
     goalNotificationsEnabled: z.boolean().optional(),
     goalAlertThresholds: GoalAlertThresholdsSchema.optional(),
     goalNotifyManagers: z.boolean().optional(),
+    workflowRunRetentionDays: z
+      .number()
+      .int('Informe um número inteiro de dias')
+      .min(
+        CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN,
+        `O mínimo é de ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MIN} dias`,
+      )
+      .max(
+        CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX,
+        `O máximo é de ${CRM_WORKFLOW_RUN_RETENTION_DAYS_MAX} dias`,
+      )
+      .optional(),
   })
   .refine((dto) => Object.values(dto).some((value) => value !== undefined), {
     message: 'Informe ao menos uma configuração',

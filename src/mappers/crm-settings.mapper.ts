@@ -41,6 +41,7 @@ export function toCrmSettingsDTO(
     goalNotificationsEnabled: settings.goalNotificationsEnabled,
     goalAlertThresholds: settings.goalAlertThresholds,
     goalNotifyManagers: settings.goalNotifyManagers,
+    workflowRunRetentionDays: settings.workflowRunRetentionDays,
     isDefault: false,
     updatedById: settings.updatedById,
     updatedAt: settings.updatedAt.toISOString(),

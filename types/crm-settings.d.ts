@@ -34,6 +34,8 @@ export interface CrmSettingsDTO {
   goalAlertThresholds: number[]
   /** Copia OWNER/ADMIN nos avisos de meta dos vendedores. */
   goalNotifyManagers: boolean
+  /** Dias que o histórico de execuções das automações é mantido. */
+  workflowRunRetentionDays: number
   /** `true` enquanto a workspace nunca salvou configurações (valores padrão). */
   isDefault: boolean
   updatedById: string | null

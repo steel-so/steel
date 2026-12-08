@@ -64,6 +64,11 @@ export const CrmSettingsDTO = dto(
     goalNotifyManagers: z.boolean().meta({
       description: 'Copia OWNER/ADMIN nos avisos de meta dos vendedores.',
     }),
+    workflowRunRetentionDays: z.number().int().meta({
+      description:
+        'Dias que o histórico de execuções das automações é mantido; uma rotina diária apaga as execuções mais antigas. Padrão 90.',
+      example: 90,
+    }),
     isDefault: z.boolean().meta({
       description:
         '`true` enquanto o workspace nunca salvou configurações (valores padrão).',

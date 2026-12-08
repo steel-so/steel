@@ -803,6 +803,18 @@ export const crmWorkflowWebhookInvalid = (): AppError =>
     'Webhook inválido ou workflow inativo',
   )
 
+export const crmWorkflowInvalidTransition = (message: string): AppError =>
+  appError('CRM_WORKFLOW_INVALID_TRANSITION', message)
+
+export const crmWorkflowCanceled = (): AppError =>
+  appError(
+    'CRM_WORKFLOW_CANCELED',
+    'Esta automação foi cancelada e não pode mais ser alterada',
+  )
+
+export const crmWorkflowRunNotRerunnable = (message: string): AppError =>
+  appError('CRM_WORKFLOW_RUN_NOT_RERUNNABLE', message)
+
 export const crmTextAiFailed = (): AppError =>
   appError(
     'CRM_TEXT_AI_FAILED',

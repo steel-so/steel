@@ -27,6 +27,8 @@ export const PERMISSION_RESOURCES = [
   'email',
   'dashboards',
   'workflows',
+  // Activate, pause, resume and cancel an automation: owner/admin by default.
+  'workflow-status',
   'social',
   'integrations',
   'members',

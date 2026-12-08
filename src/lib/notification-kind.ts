@@ -347,6 +347,12 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'hourglass',
     color: 'amber',
   },
+  CRM_WORKFLOW_NOTICE: {
+    module: 'CRM',
+    label: 'Aviso de automação',
+    icon: 'workflow',
+    color: 'sky',
+  },
   CRM_SOCIAL_POST_FAILED: {
     module: 'CRM',
     label: 'Falha na publicação',
