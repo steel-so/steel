@@ -9,6 +9,7 @@ import {
   TelephoneIcon,
   WhatsappIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
+import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import {
   STAGE_LABELS,
@@ -233,6 +234,17 @@ export function CrmLeadRecord({
                 ))}
               </div>
             ),
+        },
+        {
+          id: 'demos',
+          label: 'Demonstrações',
+          content: (
+            <CrmDemoMeetingsSection
+              workspaceId={workspaceId}
+              leadId={leadId}
+              schedulingOpportunityId={opportunities[0]?.id}
+            />
+          ),
         },
         {
           id: 'follow-ups',

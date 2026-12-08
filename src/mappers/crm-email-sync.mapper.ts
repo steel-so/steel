@@ -61,6 +61,13 @@ export function toCrmCalendarEventDTO(
     attendees: event.attendees,
     personId: event.personId,
     opportunityId: event.opportunityId,
+    leadId: event.leadId,
+    leadMeetingId: event.leadMeetingId,
+    kind: event.kind,
+    status: event.status,
+    format: event.format,
+    location: event.location,
+    ownerId: event.ownerId,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   }

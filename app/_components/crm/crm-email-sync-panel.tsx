@@ -600,7 +600,18 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
             )}
             {events?.map((event) => (
               <TableRow key={event.id}>
-                <TableCell>{event.title}</TableCell>
+                <TableCell>
+                  {event.title}
+                  {event.kind === 'DEMO' ? (
+                    <span className='ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-blue-600 text-xs'>
+                      {event.status === 'CANCELED'
+                        ? 'Demonstração cancelada'
+                        : event.status === 'DONE'
+                          ? 'Demonstração concluída'
+                          : 'Demonstração'}
+                    </span>
+                  ) : null}
+                </TableCell>
                 <TableCell>
                   {new Date(event.startsAt).toLocaleString()}
                 </TableCell>

@@ -151,6 +151,34 @@ export function notifyCrmTaskDue(input: {
   })
 }
 
+/**
+ * Demo/meeting reminder. The dedupe key carries the start time, so a
+ * rescheduled meeting is reminded again for the new slot — and only once.
+ */
+export function notifyCrmMeetingReminder(input: {
+  workspaceId: string
+  meeting: {
+    id: string
+    title: string
+    startsAt: Date
+    opportunityId: string | null
+  }
+  recipients: readonly (string | null | undefined)[]
+}): Promise<number> {
+  const { meeting } = input
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: input.recipients,
+    kind: 'CRM_MEETING_REMINDER',
+    title: `Reunião começa em breve: ${meeting.title}`,
+    body: 'Esta reunião começa em menos de 1 hora.',
+    path: meeting.opportunityId
+      ? opportunityPath(meeting.opportunityId)
+      : '/crm/tasks/calendar',
+    dedupeKey: `crm-meeting-reminder:${meeting.id}:${meeting.startsAt.toISOString()}`,
+  })
+}
+
 type ProposalRef = { id: string; name: string; responsibleId: string }
 
 export function notifyCrmProposalViewed(input: {

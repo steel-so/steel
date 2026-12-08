@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { CrmCloseForecastSummary } from '@/app/_components/crm/crm-close-forecast-summary'
+import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
 import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
 import {
@@ -324,6 +325,11 @@ export function CrmOpportunitiesTable({
                 opportunityId={record.id}
                 personId={record.pointOfContactId}
                 companyId={record.companyId}
+              />
+              <CrmDemoMeetingsSection
+                workspaceId={workspaceId}
+                opportunityId={record.id}
+                canEdit={canEdit}
               />
               <CrmOpportunityLineItems
                 workspaceId={workspaceId}
