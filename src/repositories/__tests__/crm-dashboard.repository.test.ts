@@ -281,3 +281,98 @@ describe('CrmDashboardWidgetRepository (reads & writes)', () => {
     )
   })
 })
+
+describe('CrmDashboardRepository (system templates)', () => {
+  const widget = {
+    type: 'SALES' as const,
+    x: 0,
+    y: 0,
+    w: 12,
+    h: 5,
+    page: 0,
+    config: { kind: 'report-kpis' },
+  }
+
+  it('should create the dashboard with its widgets at the next position', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    await seedCrmDashboard(workspace.id, user.id)
+
+    const created = expectOk(
+      await CrmDashboardRepository.createWithWidgets({
+        workspaceId: workspace.id,
+        createdById: user.id,
+        title: 'Campanhas',
+        module: 'CRM',
+        settings: {
+          pages: ['A'],
+          rotateSeconds: 0,
+          templateKey: 'crm-campaigns',
+        },
+        widgets: [widget, { ...widget, y: 5 }],
+      }),
+    )
+
+    expect(created.position).toBe(1)
+    const widgets = expectOk(
+      await CrmDashboardWidgetRepository.listByDashboard(created.id),
+    )
+    expect(widgets).toHaveLength(2)
+    expect(widgets[0].type).toBe('SALES')
+  })
+
+  it('should find a dashboard by template key, including a deleted one', async () => {
+    const [workspace, other, user] = await Promise.all([
+      seedWorkspace(),
+      seedWorkspace(),
+      seedUser(),
+    ])
+    const created = expectOk(
+      await CrmDashboardRepository.createWithWidgets({
+        workspaceId: workspace.id,
+        createdById: user.id,
+        title: 'Campanhas',
+        module: 'CRM',
+        settings: { templateKey: 'crm-campaigns' },
+        widgets: [],
+      }),
+    )
+
+    const found = expectOk(
+      await CrmDashboardRepository.findByTemplateKey(
+        workspace.id,
+        'CRM',
+        'crm-campaigns',
+      ),
+    )
+    expect(found?.id).toBe(created.id)
+
+    expectOk(await CrmDashboardRepository.softDelete(created.id))
+    const deleted = expectOk(
+      await CrmDashboardRepository.findByTemplateKey(
+        workspace.id,
+        'CRM',
+        'crm-campaigns',
+      ),
+    )
+    expect(deleted?.id).toBe(created.id)
+
+    expect(
+      expectOk(
+        await CrmDashboardRepository.findByTemplateKey(
+          workspace.id,
+          'CRM',
+          'crm-sales-performance',
+        ),
+      ),
+    ).toBeNull()
+    expect(
+      expectOk(
+        await CrmDashboardRepository.findByTemplateKey(
+          other.id,
+          'CRM',
+          'crm-campaigns',
+        ),
+      ),
+    ).toBeNull()
+  })
+})

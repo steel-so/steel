@@ -5,6 +5,7 @@ import { persistAdminAction } from '@/src/lib/admin-audit'
 import { ok, type Result } from '@/src/lib/result'
 import { toWorkspaceModuleAccessDTO } from '@/src/mappers/workspace-module-access.mapper'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
+import { provisionCrmDashboards } from '@/src/services/crm-dashboard-provision.service'
 import { CrmPipelineSeedService } from '@/src/services/crm-pipeline-seed.service'
 import { provisionCrmReports } from '@/src/services/crm-report-provision.service'
 import { SdDashboardSeedService } from '@/src/services/sd-dashboard-seed.service'
@@ -136,6 +137,15 @@ export const WorkspaceModuleAccessService = {
           'workspace_module_access.seed_crm_reports_failed',
           reports.error,
           'Os relatórios padrão do CRM não foram criados. Eles voltam a ser criados ao abrir CRM > Relatórios.',
+        )
+      }
+
+      const dashboards = await provisionCrmDashboards(workspaceId)
+      if (!dashboards.ok) {
+        warn(
+          'workspace_module_access.seed_crm_dashboards_failed',
+          dashboards.error,
+          'Os painéis padrão do CRM (Campanhas e Desempenho comercial) não foram criados. Rode "pnpm seed:crm-dashboards" ou libere o módulo de novo.',
         )
       }
     }

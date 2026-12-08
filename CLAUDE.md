@@ -77,7 +77,7 @@ pnpm restore:full <backupId> [--target=<dbUrl>]          # restore from local Mi
 pnpm restore:full --list-offsite                         # list off-site copies
 pnpm restore:full <backupId> --offsite [--target=<dbUrl>] # restore from the off-site copy
 pnpm restore:workspace <backupId>
-pnpm seed:crm-pipeline | seed:crm-reports | seed:whatsapp-dashboards | seed:user-timezone   # backfills
+pnpm seed:crm-pipeline | seed:crm-reports | seed:crm-dashboards | seed:whatsapp-dashboards | seed:user-timezone   # backfills
 pnpm seed:dev                          # local only: verified users, workspace /demo with all modules, a zap team (password Steel@dev2026)
 ```
 

@@ -36,6 +36,24 @@ import { DASHBOARD_TEMPLATE_DATA } from './crm-dashboard-templates'
 import { SdAccess } from './sd-access'
 
 /**
+ * `settings.templateKey` marks a system-provisioned dashboard (see
+ * crm-dashboard-provision.service.ts). Editing the screens must not drop it
+ * (the template would be provisioned again) and a copy must not carry it.
+ */
+function keepTemplateKey(settings: unknown): { templateKey?: string } {
+  const key = (settings as { templateKey?: unknown } | null)?.templateKey
+  return typeof key === 'string' ? { templateKey: key } : {}
+}
+
+function withoutTemplateKey(settings: unknown): Record<string, unknown> {
+  const { templateKey: _templateKey, ...rest } = (settings ?? {}) as Record<
+    string,
+    unknown
+  >
+  return rest
+}
+
+/**
  * Autorização de ações de dashboard por módulo. CRM e Comunicação usam o
  * recurso `dashboards`; o ServiceDesk usa `sd-dashboards` e exige **agente**
  * (solicitantes do portal não veem painéis da operação).
@@ -314,7 +332,12 @@ export const CrmDashboardService = {
       title: dto.title,
       updatedById: actorId,
       ...(dto.settings
-        ? { settings: dto.settings as Prisma.InputJsonValue }
+        ? {
+            settings: {
+              ...keepTemplateKey(existing.value.settings),
+              ...dto.settings,
+            } as Prisma.InputJsonValue,
+          }
         : {}),
     })
     if (!result.ok) return result
@@ -404,7 +427,9 @@ export const CrmDashboardService = {
       createdById: actorId,
       title: `${source.value.title.slice(0, MAX_TITLE - suffix.length)}${suffix}`,
       module: source.value.module,
-      settings: source.value.settings as Prisma.InputJsonValue,
+      settings: withoutTemplateKey(
+        source.value.settings,
+      ) as Prisma.InputJsonValue,
     })
     if (!created.ok) return created
 

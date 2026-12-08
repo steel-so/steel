@@ -11,6 +11,7 @@ import {
   widgetConfigSchema,
 } from '@/src/schemas/crm-dashboard.schema'
 import {
+  parseMetricKeys,
   SalesConfigSchema,
   SalesMetricSchema,
   SalesMetricsQuerySchema,
@@ -189,5 +190,76 @@ describe('TV links and templates', () => {
     expect(
       CreateCrmDashboardFromTemplateSchema.safeParse({ template: 'x' }).success,
     ).toBe(false)
+  })
+})
+
+describe('report-backed sales kinds', () => {
+  it('accepts report blocks without changing the defaults of the other kinds', () => {
+    expect(
+      SalesConfigSchema.parse({
+        kind: 'report-kpis',
+        report: 'sales-performance',
+        metrics: ['salesCount'],
+        reportPeriod: '90d',
+      }),
+    ).toEqual({
+      kind: 'report-kpis',
+      period: 'month',
+      stalledDays: 14,
+      report: 'sales-performance',
+      metrics: ['salesCount'],
+      reportPeriod: '90d',
+    })
+  })
+
+  it('rejects an unknown report or period preset', () => {
+    expect(
+      SalesConfigSchema.safeParse({ kind: 'report-kpis', report: 'x' }).success,
+    ).toBe(false)
+    expect(
+      SalesConfigSchema.safeParse({ kind: 'report-series', reportPeriod: 'x' })
+        .success,
+    ).toBe(false)
+  })
+
+  it('parses the comma-separated metrics of the query string', () => {
+    expect(parseMetricKeys('a, b,,c')).toEqual(['a', 'b', 'c'])
+    expect(parseMetricKeys(' , ')).toBeUndefined()
+    expect(parseMetricKeys(undefined)).toBeUndefined()
+    expect(
+      SalesMetricsQuerySchema.parse({ kind: 'report-kpis', metrics: 'a,b' })
+        .metrics,
+    ).toBe('a,b')
+  })
+
+  it('validates the output of both report kinds', () => {
+    const window = {
+      report: 'campaigns',
+      title: 'Campanhas',
+      from: '2026-09-15T03:00:00.000Z',
+      to: '2026-10-15T02:59:59.999Z',
+    }
+    expect(
+      SalesMetricSchema.safeParse({
+        kind: 'report-kpis',
+        ...window,
+        kpis: [
+          {
+            key: 'sent',
+            label: 'Enviados',
+            value: null,
+            format: 'int',
+            hint: null,
+          },
+        ],
+      }).success,
+    ).toBe(true)
+    expect(
+      SalesMetricSchema.safeParse({
+        kind: 'report-series',
+        ...window,
+        series: null,
+      }).success,
+    ).toBe(true)
   })
 })

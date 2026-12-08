@@ -223,6 +223,39 @@ describe('CrmDashboardService', () => {
     })
   })
 
+  describe('update() of a system dashboard', () => {
+    it('should keep the template key when the screens are saved', async () => {
+      asRole('MEMBER')
+      mockedDashboardRepo.findById.mockResolvedValue(
+        ok(
+          createFakeCrmDashboard({
+            id: 'd1',
+            workspaceId: 'ws1',
+            settings: { pages: ['A'], templateKey: 'crm-campaigns' },
+          }),
+        ),
+      )
+      mockedDashboardRepo.update.mockResolvedValue(
+        ok(createFakeCrmDashboard({ id: 'd1' })),
+      )
+
+      expectOk(
+        await CrmDashboardService.update('u1', 'ws1', 'd1', {
+          settings: { pages: ['A', 'B'], rotateSeconds: 30 },
+        }),
+      )
+      expect(mockedDashboardRepo.update).toHaveBeenCalledWith('d1', {
+        title: undefined,
+        updatedById: 'u1',
+        settings: {
+          templateKey: 'crm-campaigns',
+          pages: ['A', 'B'],
+          rotateSeconds: 30,
+        },
+      })
+    })
+  })
+
   describe('remove()', () => {
     it('should deny a MEMBER (members cannot delete dashboards)', async () => {
       asRole('MEMBER')

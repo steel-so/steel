@@ -159,7 +159,7 @@ export const CrmSalesMetricDTO = dto(
   'CrmSalesMetric',
   SalesMetricSchema.meta({
     description:
-      'Métrica do kit de Vendas; o formato depende de `kind` (meta, ranking, pipeline, previsão, conversão, ticket/ciclo, parados, propostas, placar do dia, vitórias).',
+      'Métrica do kit de Vendas; o formato depende de `kind` (meta, ranking, pipeline, previsão, conversão, ticket/ciclo, parados, propostas, placar do dia, vitórias, indicadores e séries de relatório).',
   }),
 )
 
