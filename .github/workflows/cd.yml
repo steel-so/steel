@@ -25,6 +25,14 @@ on:
     workflows: ['CI']
     types: [completed]
     branches: [main]
+  # Disparo manual: deploya em homologação um commit que já está em main, sem
+  # exigir o CI Gate verde (ex.: só o piso global de cobertura falhando).
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit de main a deployar (SHA completo)'
+        required: true
+        type: string
 
 # Um deploy de homologação por vez; runs novos esperam o anterior terminar
 # (e o pendente mais novo substitui um pendente mais antigo).
@@ -57,11 +65,16 @@ jobs:
     #   event == 'push'                 -> descarta todo run de pull_request
     #   head_repository == repository   -> descarta run originado de fork
     #   head_branch == 'main'           -> descarta push para outra branch
+    #   workflow_dispatch               -> só quem tem permissão de escrita no
+    #                                      repositório dispara; o passo "Require
+    #                                      the commit to be on main" barra SHA
+    #                                      que não esteja em main
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_branch == 'main'
+      github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
     outputs:
@@ -74,10 +87,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Require the commit to be on main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha must be a full 40-character commit SHA"; exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::$SHA is not an ancestor of main"; exit 1
+          fi
+
       - name: Compute CalVer
         id: calver
         env:
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
         run: |
           # CalVer YYYY.MM.DD[.N] (UTC). First release of the day has no suffix;
           # subsequent deploys the same day get .1, .2, ... (see versioning doc).
@@ -111,7 +137,7 @@ jobs:
       - name: Checkout tested commit
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || inputs.sha }}
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -185,7 +211,7 @@ jobs:
             NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID=${{ secrets.NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID }}
             NEXT_PUBLIC_SENTRY_RELEASE=${{ github.sha }}
             # Version skew protection across the rolling deploy (ADR 0038).
-            NEXT_DEPLOYMENT_ID=${{ github.event.workflow_run.head_sha }}
+            NEXT_DEPLOYMENT_ID=${{ github.event.workflow_run.head_sha || inputs.sha }}
             NEXT_PUBLIC_SENTRY_ENVIRONMENT=production
             NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
             NEXT_PUBLIC_POSTHOG_HOST=${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
@@ -231,7 +257,7 @@ jobs:
       - name: Checkout tested commit
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || inputs.sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -276,7 +302,7 @@ jobs:
       - name: Checkout tested commit
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || inputs.sha }}
           persist-credentials: false
 
       - name: Log in to Container Registry
@@ -351,7 +377,7 @@ jobs:
       - name: Create CalVer tag and GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
           TAG: ${{ needs.version.outputs.version }}
         run: |
           # Same CalVer as the deployed image (computed once in `version`;
@@ -375,7 +401,7 @@ jobs:
         if: env.SLACK_WEBHOOK_URL != ''
         env:
           COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message || '' }}
-          COMMIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha || inputs.sha || github.sha }}
           BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
           ACTOR: ${{ github.event.workflow_run.head_commit.author.name || github.actor }}
         run: |
