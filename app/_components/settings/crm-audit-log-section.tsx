@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { Muted } from '@/components/typography/text/muted'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,6 +26,7 @@ import {
   CRM_AUDIT_ENTITY_LABEL,
   crmAuditActionLabel,
   crmAuditEntityLabel,
+  crmAuditSummaryLabel,
 } from '@/src/lib/crm-audit-labels'
 import type { CrmActivityDTO } from '@/types/crm-activity'
 
@@ -55,11 +57,13 @@ export function CrmAuditLogSection({ workspaceId }: { workspaceId: string }) {
           onValueChange={(value) => setEntity(value as string)}
         >
           <SelectTrigger className='w-48' aria-label='Filtrar por entidade'>
-            <SelectValue />
+            <SelectValue>
+              {entity === ALL ? 'Todas' : crmAuditEntityLabel(entity)}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             <SelectGroup>
-              <SelectItem value={ALL}>Todas as entidades</SelectItem>
+              <SelectItem value={ALL}>Todas</SelectItem>
               {Object.entries(CRM_AUDIT_ENTITY_LABEL).map(([key, label]) => (
                 <SelectItem key={key} value={key}>
                   {label}
@@ -76,8 +80,11 @@ export function CrmAuditLogSection({ workspaceId }: { workspaceId: string }) {
           <Muted>Nenhuma atividade registrada ainda.</Muted>
         ) : (
           <div className='max-h-[32rem] overflow-auto rounded-lg border border-border'>
-            <Table containerClassName='overflow-x-visible'>
-              <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+            <Table
+              className='min-w-[34rem]'
+              containerClassName='overflow-x-visible'
+            >
+              <TableHeader className={TABLE_HEADER_CLASS}>
                 <TableRow>
                   <TableHead>Quando</TableHead>
                   <TableHead>Entidade</TableHead>
@@ -97,12 +104,12 @@ export function CrmAuditLogSection({ workspaceId }: { workspaceId: string }) {
                       </TableCell>
                       <TableCell>{crmAuditEntityLabel(item.entity)}</TableCell>
                       <TableCell>
-                        <Badge variant='secondary'>
+                        <Badge className='whitespace-nowrap' variant='secondary'>
                           {crmAuditActionLabel(item.action)}
                         </Badge>
                       </TableCell>
                       <TableCell className='text-muted-foreground text-sm'>
-                        {item.summary ?? '—'}
+                        {item.summary ? crmAuditSummaryLabel(item.summary) : '—'}
                       </TableCell>
                     </TableRow>
                   ))}

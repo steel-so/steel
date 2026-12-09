@@ -39,6 +39,7 @@ import type {
   DocumentSendResultDTO,
 } from '@/types/document'
 import { assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import {
   type DocumentDeliveryOutcome,
@@ -222,6 +223,13 @@ export const DocumentSendService = {
         recipients: outcomes.length,
         channels: outcomes.map((outcome) => outcome.delivery.channel),
       },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'sent',
+      record: { id: documentId, name: doc.title },
     })
 
     const reloaded = await DocumentRepository.findById(documentId, workspaceId)

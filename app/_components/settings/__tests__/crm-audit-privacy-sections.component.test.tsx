@@ -31,6 +31,36 @@ describe('<CrmAuditLogSection />', () => {
     ).toBeTruthy()
   })
 
+  it('translates field names and enum values in the summary and labels the filter', async () => {
+    mockFetch([
+      {
+        match: ACTIVITIES,
+        data: [
+          activity('a1', '2026-09-01T10:00:00.000Z', {
+            summary: 'mudou de etapa Lead Ana (RECEIVED → LOST)',
+          }),
+          activity('a2', '2026-09-02T10:00:00.000Z', {
+            summary: 'atualizou Lead Bia (city, state, ownerId)',
+          }),
+        ],
+      },
+    ])
+    render(<CrmAuditLogSection workspaceId={WS} />)
+
+    expect(
+      await screen.findByText(
+        'mudou de etapa Lead Ana (Lead recebido → Venda perdida)',
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText('atualizou Lead Bia (Cidade, UF, Responsável)'),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('combobox', { name: 'Filtrar por entidade' })
+        .textContent,
+    ).toContain('Todas')
+  })
+
   it('lists activities newest first with pt-BR action labels', async () => {
     mockFetch([
       {
