@@ -274,9 +274,16 @@ export const crmReportsRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Nomes para os widgets',
     description: describe(
-      'Pipelines, etapas (com categoria e cor) e membros (nome e foto) do workspace — os gráficos e tabelas usam para mostrar nomes no lugar dos IDs de `stageId`, `pipelineId`, `ownerId` e `assigneeId`.',
+      'Pipelines, etapas (com categoria e cor) e membros (nome e foto) do workspace — os gráficos e tabelas usam para mostrar nomes no lugar dos IDs de `stageId`, `pipelineId`, `ownerId` e `assigneeId`. Com `?module=COMMUNICATION`, só os membros (nomes dos atendentes dos painéis da Comunicação) e a permissão é a do módulo Comunicação.',
       crmAccess('dashboards', 'VIEW'),
     ),
+    query: z.object({
+      module: z
+        .enum(['CRM', 'COMMUNICATION'])
+        .optional()
+        .meta({ description: 'Módulo do painel (padrão: CRM).' }),
+    }),
+    queryValidationError: false,
     responses: {
       200: { description: 'Nomes.', schema: CrmDashboardLookupsDTO },
     },

@@ -1,11 +1,11 @@
 import type {
   WhatsAppConversationEventKind,
   WhatsAppConversationEventSource,
-  WhatsAppConversationStatus,
   WhatsAppPresenceStatus,
   WhatsAppProvider,
   WhatsAppTeamRole,
 } from '@prisma/client'
+import { WA_CONVERSATION_STATUS_LABELS } from '@/src/lib/whatsapp/status-labels'
 import type {
   WaDashboardAttendance,
   WaDashboardEvent,
@@ -24,15 +24,6 @@ import type {
 import { WA_CLOSE_OUTCOME_LABELS } from './whatsapp-dashboard-source.mapper'
 
 /* --------------------------------- labels ---------------------------------- */
-
-export const WA_CONVERSATION_STATUS_LABELS: Record<
-  WhatsAppConversationStatus,
-  string
-> = {
-  NEW: 'Nova',
-  IN_PROGRESS: 'Em atendimento',
-  CLOSED: 'Encerrada',
-}
 
 export const WA_PROVIDER_LABELS: Record<WhatsAppProvider, string> = {
   ZAPI: 'Z-API',

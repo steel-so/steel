@@ -132,6 +132,45 @@ describe('WhatsAppDashboardSeedService.seedDefaults()', () => {
     )
   })
 
+  it('swaps the raw agent id column of an already seeded report for the name', async () => {
+    stubEmptyState()
+    mockedReportRepo.listByWorkspace.mockResolvedValue(
+      ok([
+        createFakeCrmReport({
+          id: 'r1',
+          name: 'Conversas do WhatsApp',
+          module: 'COMMUNICATION',
+          columns: ['contactName', 'assignedUserId', 'status'],
+        }),
+      ]),
+    )
+    mockedReportRepo.update.mockResolvedValue(ok(createFakeCrmReport()))
+
+    expectOk(
+      await WhatsAppDashboardSeedService.seedDefaults(WORKSPACE_ID, ACTOR_ID),
+    )
+
+    expect(mockedReportRepo.update).toHaveBeenCalledWith('r1', {
+      columns: ['contactName', 'assignedUserName', 'status'],
+    })
+  })
+
+  it('gives every default widget a title that says what it measures', async () => {
+    stubEmptyState()
+
+    expectOk(
+      await WhatsAppDashboardSeedService.seedDefaults(WORKSPACE_ID, ACTOR_ID),
+    )
+
+    const configs = mockedWidgetRepo.create.mock.calls.map(
+      ([data]) => data.config as { title?: string },
+    )
+    expect(configs.length).toBeGreaterThan(0)
+    for (const config of configs) {
+      expect(config.title?.trim()).toBeTruthy()
+    }
+  })
+
   it('does not fail the whole seed when a single widget fails to create', async () => {
     stubEmptyState()
     mockedWidgetRepo.create.mockResolvedValueOnce(

@@ -181,6 +181,7 @@ export const VIEW_SOURCE_FIELDS: Record<ViewSource, ViewField[]> = {
     { key: 'contactName', label: 'Contato' },
     { key: 'contactWaId', label: 'Telefone' },
     { key: 'status', label: 'Status' },
+    { key: 'assignedUserId', label: 'Atendente' },
     { key: 'aiActive', label: 'IA ativa' },
     { key: 'aiHandoff', label: 'Transferida p/ humano' },
     { key: 'unreadCount', label: 'Não lidas' },
@@ -314,6 +315,14 @@ const SOURCE_PATH: Record<ViewSource, string> = {
   ...CRM_SOURCE_PATH,
 }
 
+/** Módulo cujas rotas servem os nomes dos ids das linhas da fonte. */
+export function lookupModuleOf(source: ChartSource): 'CRM' | 'COMMUNICATION' {
+  return source !== 'socials' &&
+    SOURCE_MODULE[source as ViewSource] === 'COMMUNICATION'
+    ? 'COMMUNICATION'
+    : 'CRM'
+}
+
 /**
  * Fontes cujas linhas trazem ids de etapa, pipeline ou pessoa: só elas
  * buscam os nomes (`crm/dashboards/lookups`).
@@ -324,7 +333,9 @@ export function sourceNeedsLookups(source: ChartSource): boolean {
     source === 'leads' ||
     source === 'tasks' ||
     source === 'companies' ||
-    source === 'notes'
+    source === 'notes' ||
+    source === 'whatsapp-conversations' ||
+    source === 'whatsapp-broadcasts'
   )
 }
 

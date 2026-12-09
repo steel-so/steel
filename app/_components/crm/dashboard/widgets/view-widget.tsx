@@ -10,6 +10,7 @@ import {
   withDerivedFields,
 } from '@/app/_components/crm/dashboard/widget-data'
 import {
+  lookupModuleOf,
   sourceNeedsLookups,
   sourceResource,
   VIEW_SOURCE_FIELDS,
@@ -51,8 +52,12 @@ export function ViewWidget({
   const names = useDashboardLookups(
     tvToken || !sourceNeedsLookups(config.source) ? null : workspaceId,
     lookups,
+    lookupModuleOf(config.source),
   )
-  const labels = React.useMemo(() => refLabelsOf(names), [names])
+  const labels = React.useMemo(
+    () => refLabelsOf(names, config.source),
+    [names, config.source],
+  )
 
   const fields = React.useMemo(() => {
     const all = VIEW_SOURCE_FIELDS[config.source] ?? []

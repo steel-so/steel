@@ -43485,10 +43485,20 @@
         "tags": ["CRM · Relatórios e dashboards"],
         "summary": "Nomes para os widgets",
         "operationId": "getWorkspacesByIdCrmDashboardsLookups",
-        "description": "Pipelines, etapas (com categoria e cor) e membros (nome e foto) do workspace — os gráficos e tabelas usam para mostrar nomes no lugar dos IDs de `stageId`, `pipelineId`, `ownerId` e `assigneeId`.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `dashboards` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Pipelines, etapas (com categoria e cor) e membros (nome e foto) do workspace — os gráficos e tabelas usam para mostrar nomes no lugar dos IDs de `stageId`, `pipelineId`, `ownerId` e `assigneeId`. Com `?module=COMMUNICATION`, só os membros (nomes dos atendentes dos painéis da Comunicação) e a permissão é a do módulo Comunicação.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `dashboards` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "module",
+            "in": "query",
+            "required": false,
+            "description": "Módulo do painel (padrão: CRM).",
+            "schema": {
+              "type": "string",
+              "enum": ["CRM", "COMMUNICATION"]
+            }
           }
         ],
         "responses": {
@@ -44447,6 +44457,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "colorAbove": {
+                            "type": "number"
                           }
                         },
                         "required": ["chartType"]
@@ -120577,6 +120590,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "colorAbove": {
+                            "type": "number"
                           }
                         },
                         "required": ["chartType"]
@@ -167258,6 +167274,9 @@
                           "color": {
                             "type": "string",
                             "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          "colorAbove": {
+                            "type": "number"
                           }
                         },
                         "required": ["chartType"]

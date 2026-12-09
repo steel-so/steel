@@ -17,11 +17,13 @@ import {
   durationUnitSeconds,
   formatAggregate,
   formatDurationSeconds,
+  integerTicks,
   type Row,
   refLabelsOf,
   withDerivedFields,
 } from '@/app/_components/crm/dashboard/widget-data'
 import {
+  lookupModuleOf,
   sourceNeedsLookups,
   sourceResource,
 } from '@/app/_components/crm/dashboard/widget-meta'
@@ -135,7 +137,13 @@ export function AggregateTile({
   const formatted = formatAggregate(value, config)
   const isDuration = durationUnitSeconds(config) !== null
   const isUp = changePct !== null && changePct >= 0
-  const caption = tv ? null : config.xAxisName
+  // Sem título próprio, o cabeçalho do widget já mostra o rótulo do número.
+  const highlight =
+    config.color &&
+    (config.colorAbove === undefined || value > config.colorAbove)
+      ? config.color
+      : undefined
+  const caption = tv || !config.title ? null : config.xAxisName
   return (
     <div
       className='flex h-full flex-col items-center justify-center text-muted-foreground'
@@ -148,7 +156,7 @@ export function AggregateTile({
           !tv && 'text-4xl',
         )}
         style={{
-          ...(config.color ? { color: config.color } : {}),
+          ...(highlight ? { color: highlight } : {}),
           ...(tv ? { fontSize: 'min(62cqh, 26cqw)' } : {}),
         }}
       >
@@ -210,8 +218,12 @@ export function ChartWidget({
   const names = useDashboardLookups(
     tvToken || !sourceNeedsLookups(config.source) ? null : workspaceId,
     lookups,
+    lookupModuleOf(config.source),
   )
-  const labels = React.useMemo(() => refLabelsOf(names), [names])
+  const labels = React.useMemo(
+    () => refLabelsOf(names, config.source),
+    [names, config.source],
+  )
 
   const data = React.useMemo(
     () => aggregateChart(items, config, undefined, labels),
@@ -265,6 +277,13 @@ export function ChartWidget({
       ? (value: string | number | Date) =>
           formatDurationSeconds(Number(value) * durationUnit)
       : undefined
+  // Contagens não têm meio-ponto: marcas inteiras no eixo de valores.
+  const countTicks =
+    durationUnit === null &&
+    config.yMin === undefined &&
+    config.yMax === undefined
+      ? integerTicks(data, config.stacked)
+      : null
   const categoryLegend = config.xAxisName || undefined
   const valueLegend = config.yAxisName || undefined
   /** Nome do eixo que fica embaixo/à esquerda (barra horizontal inverte os dois). */
@@ -283,7 +302,8 @@ export function ChartWidget({
   const scale = tv ? 1.5 : 1
   const TICK_SPACE_X = 24 * scale
   const AXIS_NAME_SPACE_X = 20 * scale
-  const SERIES_LEGEND_SPACE = 24 * scale
+  const SERIES_LEGEND_ITEM_HEIGHT = 16 * scale
+  const SERIES_LEGEND_SPACE = SERIES_LEGEND_ITEM_HEIGHT + 12 * scale
   // Barra horizontal: as categorias (ex.: nomes de agentes) ficam à
   // esquerda — reserva a largura do rótulo mais longo (com teto).
   const longestLabel = data.categories.reduce(
@@ -300,8 +320,13 @@ export function ChartWidget({
     (bottomAxisName ? AXIS_NAME_SPACE_X : 0) +
     (config.legend ? SERIES_LEGEND_SPACE : 0)
   const axisBottomLegendOffset = TICK_SPACE_X + AXIS_NAME_SPACE_X / 2 + 4
+  // A legenda `bottom` do nivo ancora a borda de baixo do bloco: o topo dela
+  // fica `itemHeight` acima de `translateY`, abaixo do nome do eixo.
   const seriesLegendTranslateY =
-    TICK_SPACE_X + (bottomAxisName ? AXIS_NAME_SPACE_X : 0) + 6
+    TICK_SPACE_X +
+    (bottomAxisName ? AXIS_NAME_SPACE_X : 0) +
+    6 +
+    SERIES_LEGEND_ITEM_HEIGHT
 
   const leftMargin = TICK_SPACE_Y + (leftAxisName ? AXIS_NAME_SPACE_Y : 0)
   const axisLeftLegendOffset = -(TICK_SPACE_Y + AXIS_NAME_SPACE_Y / 2 + 4)
@@ -314,7 +339,7 @@ export function ChartWidget({
           direction: 'row' as const,
           translateY: seriesLegendTranslateY,
           itemWidth: 80 * scale,
-          itemHeight: 16 * scale,
+          itemHeight: SERIES_LEGEND_ITEM_HEIGHT,
           symbolSize: 10,
         },
       ]
@@ -430,7 +455,9 @@ export function ChartWidget({
             legendPosition: 'middle',
             legendOffset: axisLeftLegendOffset,
             format: durationTick,
+            tickValues: countTicks ?? undefined,
           }}
+          gridYValues={countTicks ?? undefined}
           yFormat={durationTick}
           theme={theme}
           legends={legends}
@@ -474,6 +501,7 @@ export function ChartWidget({
           legendPosition: 'middle',
           legendOffset: axisBottomLegendOffset,
           format: isHorizontal ? durationTick : undefined,
+          tickValues: isHorizontal ? (countTicks ?? undefined) : undefined,
         }}
         axisLeft={{
           tickSize: 0,
@@ -482,7 +510,10 @@ export function ChartWidget({
           legendPosition: 'middle',
           legendOffset: axisLeftLegendOffset,
           format: isHorizontal ? undefined : durationTick,
+          tickValues: isHorizontal ? undefined : (countTicks ?? undefined),
         }}
+        gridYValues={isHorizontal ? undefined : (countTicks ?? undefined)}
+        gridXValues={isHorizontal ? (countTicks ?? undefined) : undefined}
         theme={theme}
         legends={legends}
       />

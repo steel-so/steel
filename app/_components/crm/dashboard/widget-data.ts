@@ -1,4 +1,8 @@
 import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
+import {
+  WA_BROADCAST_STATUS_LABELS,
+  WA_CONVERSATION_STATUS_LABELS,
+} from '@/src/lib/whatsapp/status-labels'
 import type {
   Aggregation,
   ChartConfig,
@@ -45,16 +49,36 @@ const LEAD_STAGE_LABELS: [string, string][] = Object.entries(
 )
 
 /**
+ * Status cru (enum do banco) das fontes antigas do WhatsApp. Por fonte, não
+ * global: `IN_PROGRESS` é "Em atendimento" numa conversa e outra coisa numa
+ * tarefa.
+ */
+const SOURCE_STATUS_LABELS: Partial<
+  Record<ChartSource | ViewSource, Record<string, string>>
+> = {
+  'whatsapp-conversations': WA_CONVERSATION_STATUS_LABELS,
+  'whatsapp-broadcasts': WA_BROADCAST_STATUS_LABELS,
+}
+
+/**
  * Mapas de nome por campo a partir dos lookups do workspace. Os campos de
- * pessoa (`ownerId`, `assigneeId`…) usam os membros; um id sem membro
- * (quem saiu do workspace) continua aparecendo cru.
+ * pessoa (`ownerId`, `assigneeId`, `assignedUserId`…) usam os membros; um id
+ * sem membro (quem saiu do workspace) continua aparecendo cru. Os status das
+ * fontes do WhatsApp não precisam de lookups: o rótulo vem da `source`.
  */
 export function refLabelsOf(
   lookups: CrmDashboardLookupsDTO | null | undefined,
+  source?: ChartSource | ViewSource,
 ): RefLabels {
-  if (!lookups) return {}
+  const status = source ? SOURCE_STATUS_LABELS[source] : undefined
+  const statusLabels: RefLabels = status
+    ? { status: new Map(Object.entries(status)) }
+    : {}
+  if (!lookups) return statusLabels
   const users = new Map(lookups.users.map((user) => [user.id, user.name]))
   return {
+    ...statusLabels,
+    assignedUserId: users,
     stageId: new Map(lookups.stages.map((stage) => [stage.id, stage.name])),
     pipelineId: new Map(lookups.pipelines.map((p) => [p.id, p.name])),
     ownerId: users,
@@ -462,6 +486,35 @@ export function aggregateChart(
     valueAt: (category, series) => values.get(category)?.get(series) ?? 0,
     totalOf,
   }
+}
+
+const MAX_INTEGER_TICKS = 6
+
+/**
+ * Marcas inteiras do eixo de valores de contagens (0, 1, 2…, nunca 0,2 0,4).
+ * `null` quando o eixo mostra outra coisa: algum valor fracionário (média,
+ * soma de moeda) ou duração.
+ */
+export function integerTicks(
+  data: Pick<ChartData, 'categories' | 'seriesKeys' | 'valueAt' | 'totalOf'>,
+  stacked: boolean,
+): number[] | null {
+  let max = 0
+  for (const category of data.categories) {
+    for (const series of data.seriesKeys) {
+      const value = data.valueAt(category, series)
+      if (!Number.isInteger(value)) return null
+      max = Math.max(max, value)
+    }
+    if (stacked) max = Math.max(max, data.totalOf(category))
+  }
+  const step = Math.max(1, Math.ceil(max / (MAX_INTEGER_TICKS - 1)))
+  const ticks: number[] = []
+  for (let tick = 0; tick <= max + step - 1; tick += step) {
+    ticks.push(tick)
+    if (tick >= max) break
+  }
+  return ticks
 }
 
 /** Valor único das linhas conforme o modo de agregação. */

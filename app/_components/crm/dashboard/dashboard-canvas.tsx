@@ -14,6 +14,10 @@ import ReactGridLayout, {
   type Layout,
   useContainerWidth,
 } from 'react-grid-layout'
+import {
+  compactLayout,
+  isCompactWidth,
+} from '@/app/_components/crm/dashboard/compact-layout'
 import { DashboardScreens } from '@/app/_components/crm/dashboard/tv/dashboard-screens'
 import { TvLinkDialog } from '@/app/_components/crm/dashboard/tv/tv-link-dialog'
 import { WidgetPanel } from '@/app/_components/crm/dashboard/widget-panel'
@@ -175,20 +179,25 @@ export function DashboardCanvas({
     })
   }
 
+  // Celular: uma ou duas colunas, sem edição (o layout salvo é o do desktop).
+  const compact = mounted && isCompactWidth(width)
+
   const layout: Layout = React.useMemo(
     () =>
-      widgets.map((w) => ({
-        i: w.id,
-        x: w.x,
-        y: w.y,
-        w: w.w,
-        h: w.h,
-        minW: 2,
-        // CHART precisa de altura mínima maior: com menos espaço, eixo/legenda
-        // dos gráficos nivo se sobrepõem aos tick labels.
-        minH: w.type === 'CHART' ? 5 : 3,
-      })),
-    [widgets],
+      compact
+        ? compactLayout(widgets)
+        : widgets.map((w) => ({
+            i: w.id,
+            x: w.x,
+            y: w.y,
+            w: w.w,
+            h: w.h,
+            minW: 2,
+            // CHART precisa de altura mínima maior: com menos espaço, eixo/legenda
+            // dos gráficos nivo se sobrepõem aos tick labels.
+            minH: w.type === 'CHART' ? 5 : 3,
+          })),
+    [widgets, compact],
   )
 
   const lastSig = React.useRef('')
@@ -200,7 +209,7 @@ export function DashboardCanvas({
 
   const handleLayoutChange = React.useCallback(
     (next: Layout) => {
-      if (!editMode) return
+      if (!editMode || compact) return
       const sig = layoutSignature(next)
       if (sig === lastSig.current) return
       lastSig.current = sig
@@ -228,7 +237,7 @@ export function DashboardCanvas({
         )
       }, 600)
     },
-    [editMode, workspaceId, dashboardId, basePath, setWidgets],
+    [editMode, compact, workspaceId, dashboardId, basePath, setWidgets],
   )
 
   const nextY = React.useMemo(
@@ -364,8 +373,11 @@ export function DashboardCanvas({
               margin: [12, 12],
               containerPadding: [0, 0],
             }}
-            dragConfig={{ enabled: editMode, handle: '.widget-drag-handle' }}
-            resizeConfig={{ enabled: editMode }}
+            dragConfig={{
+              enabled: editMode && !compact,
+              handle: '.widget-drag-handle',
+            }}
+            resizeConfig={{ enabled: editMode && !compact }}
             onLayoutChange={handleLayoutChange}
           >
             {widgets.map((widget) => (

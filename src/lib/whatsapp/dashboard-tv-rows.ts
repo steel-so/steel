@@ -63,3 +63,63 @@ export function pickWaTvRows(source: WaDashboardSource, rows: Row[]): Row[] {
     return clean
   })
 }
+
+/**
+ * The two sources the dashboards had before the flattened ones: the
+ * conversations and the broadcast lists of the workspace, as the inbox
+ * serves them. The default Comunicação dashboards still read them.
+ */
+export const WA_LEGACY_TV_SOURCES = [
+  'whatsapp-conversations',
+  'whatsapp-broadcasts',
+] as const
+
+export type WaLegacyTvSource = (typeof WA_LEGACY_TV_SOURCES)[number]
+
+/**
+ * Same idea as `SAFE_KEYS`: no contact name, phone or message preview ever
+ * reaches a TV screen.
+ */
+const LEGACY_SAFE_KEYS: Record<WaLegacyTvSource, ReadonlySet<string>> = {
+  'whatsapp-conversations': new Set([
+    'id',
+    'status',
+    'assignedUserId',
+    'teamId',
+    'aiActive',
+    'aiHandoff',
+    'unreadCount',
+    'avgSentimentScore',
+    'lastMessageAt',
+    'createdAt',
+  ]),
+  'whatsapp-broadcasts': new Set([
+    'id',
+    'name',
+    'status',
+    'recipientCount',
+    'sentCount',
+    'failedCount',
+    'scheduledAt',
+    'createdAt',
+  ]),
+}
+
+export function isWaLegacyTvSource(source: string): source is WaLegacyTvSource {
+  return (WA_LEGACY_TV_SOURCES as readonly string[]).includes(source)
+}
+
+/** Keeps only the allowlisted keys of each row of a legacy source. */
+export function pickWaLegacyTvRows(
+  source: WaLegacyTvSource,
+  rows: Row[],
+): Row[] {
+  const safe = LEGACY_SAFE_KEYS[source]
+  return rows.map((row) => {
+    const clean: Row = {}
+    for (const [key, value] of Object.entries(row)) {
+      if (safe.has(key)) clean[key] = value
+    }
+    return clean
+  })
+}
