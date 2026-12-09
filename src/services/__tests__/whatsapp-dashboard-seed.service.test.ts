@@ -47,6 +47,7 @@ function stubEmptyState() {
       updatedAt: new Date(),
     }),
   )
+  mockedWidgetRepo.listByDashboard.mockResolvedValue(ok([]))
   mockedReportRepo.listByWorkspace.mockResolvedValue(ok([]))
   mockedReportRepo.create.mockImplementation(async (data) =>
     ok(createFakeCrmReport({ workspaceId: data.workspaceId, name: data.name })),
@@ -152,6 +153,106 @@ describe('WhatsAppDashboardSeedService.seedDefaults()', () => {
 
     expect(mockedReportRepo.update).toHaveBeenCalledWith('r1', {
       columns: ['contactName', 'assignedUserName', 'status'],
+    })
+  })
+
+  it('drops the id column when the report already shows the agent name', async () => {
+    stubEmptyState()
+    mockedReportRepo.listByWorkspace.mockResolvedValue(
+      ok([
+        createFakeCrmReport({
+          id: 'r1',
+          name: 'Conversas do WhatsApp',
+          module: 'COMMUNICATION',
+          columns: ['contactName', 'assignedUserName', 'assignedUserId'],
+        }),
+      ]),
+    )
+    mockedReportRepo.update.mockResolvedValue(ok(createFakeCrmReport()))
+
+    expectOk(
+      await WhatsAppDashboardSeedService.seedDefaults(WORKSPACE_ID, ACTOR_ID),
+    )
+
+    expect(mockedReportRepo.update).toHaveBeenCalledWith('r1', {
+      columns: ['contactName', 'assignedUserName'],
+    })
+  })
+
+  it('patches old seeded widgets once: threshold on the longest wait, open conversations table', async () => {
+    stubEmptyState()
+    mockedDashboardRepo.listByWorkspace.mockResolvedValue(
+      ok([
+        createFakeCrmDashboard({
+          id: 'd1',
+          title: 'Tempos de atendimento',
+          module: 'COMMUNICATION',
+        }),
+        createFakeCrmDashboard({
+          id: 'd2',
+          title: 'Atendimento',
+          module: 'COMMUNICATION',
+        }),
+        createFakeCrmDashboard({
+          title: 'Campanhas',
+          module: 'COMMUNICATION',
+        }),
+      ]),
+    )
+    const widget = (id: string, config: object) => ({
+      id,
+      dashboardId: 'd',
+      type: 'CHART' as const,
+      x: 0,
+      y: 0,
+      w: 3,
+      h: 4,
+      page: 0,
+      config,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    mockedWidgetRepo.listByDashboard.mockImplementation(async (id) =>
+      ok(
+        id === 'd1'
+          ? [
+              widget('wait', {
+                chartType: 'aggregate',
+                xAxisName: 'Maior espera agora',
+                color: '#dc2626',
+              }),
+              widget('fixed', {
+                chartType: 'aggregate',
+                title: 'Maior espera agora',
+                color: '#dc2626',
+                colorAbove: 30,
+              }),
+            ]
+          : [
+              widget('table', {
+                source: 'whatsapp-conversations',
+                filters: [
+                  { field: 'unreadCount', operator: 'not_equals', value: '0' },
+                ],
+              }),
+            ],
+      ),
+    )
+    mockedWidgetRepo.update.mockResolvedValue(ok(widget('x', {})))
+
+    expectOk(
+      await WhatsAppDashboardSeedService.seedDefaults(WORKSPACE_ID, ACTOR_ID),
+    )
+
+    expect(mockedWidgetRepo.update).toHaveBeenCalledTimes(2)
+    expect(mockedWidgetRepo.update).toHaveBeenCalledWith('wait', {
+      config: expect.objectContaining({ colorAbove: 15 }),
+    })
+    expect(mockedWidgetRepo.update).toHaveBeenCalledWith('table', {
+      config: expect.objectContaining({
+        title: 'Conversas em aberto',
+        filters: [{ field: 'status', operator: 'not_equals', value: 'CLOSED' }],
+      }),
     })
   })
 

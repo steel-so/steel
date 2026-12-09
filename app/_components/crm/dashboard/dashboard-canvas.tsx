@@ -352,7 +352,10 @@ export function DashboardCanvas({
                     editMode && 'widget-drag-handle cursor-move bg-muted/40',
                   )}
                 >
-                  <span className='truncate font-medium text-muted-foreground text-xs uppercase tracking-wide'>
+                  <span
+                    title={widgetTitle(widget)}
+                    className='line-clamp-2 font-medium text-muted-foreground text-xs uppercase leading-tight tracking-wide'
+                  >
                     {widgetTitle(widget)}
                   </span>
                   {editMode ? (

@@ -404,6 +404,16 @@ function seriesLabelOf(
     : text
 }
 
+function categoryLabelOf(
+  config: ChartConfig,
+  xField: string,
+  raw: unknown,
+  labels?: RefLabels,
+): string {
+  const text = formatCell(xField, raw, labels)
+  return text === EMPTY_VALUE ? emptyValueLabel(config.source, xField) : text
+}
+
 export type ChartData = {
   categories: string[]
   seriesKeys: string[]
@@ -448,7 +458,9 @@ export function aggregateChart(
     const bucket = config.dateBucket
       ? dateBucketOf(raw, config.dateBucket)
       : null
-    const category = bucket ? bucket.label : formatCell(xField, raw, labels)
+    const category = bucket
+      ? bucket.label
+      : categoryLabelOf(config, xField, raw, labels)
     const series = config.groupBy
       ? seriesLabelOf(config, row[config.groupBy], labels)
       : SINGLE_SERIES

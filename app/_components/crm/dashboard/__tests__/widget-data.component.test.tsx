@@ -547,3 +547,22 @@ describe('sales-cycle fields', () => {
     )
   })
 })
+
+describe('empty categories', () => {
+  it('names conversations without an assignee "Sem atendente", never "—"', () => {
+    const data = aggregateChart(
+      [
+        { assignedUserId: 'u1' },
+        { assignedUserId: null },
+        { assignedUserId: null },
+      ],
+      ChartConfigSchema.parse({
+        source: 'whatsapp-conversations',
+        chartType: 'horizontal',
+        xField: 'assignedUserId',
+      }),
+    )
+    expect(data.categories).toEqual(['Sem atendente', 'u1'])
+    expect(data.valueAt('Sem atendente', 'Total')).toBe(2)
+  })
+})
