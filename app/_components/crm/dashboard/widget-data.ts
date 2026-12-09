@@ -63,6 +63,12 @@ export function refLabelsOf(
     createdById: users,
     updatedById: users,
     stage: new Map(LEAD_STAGE_LABELS),
+    temperature: new Map([
+      ['COLD', 'Frio'],
+      ['WARM', 'Morno'],
+      ['HOT', 'Quente'],
+      ['QUALIFIED', 'Qualificado'],
+    ]),
     closeResult: new Map([
       ['WON', CRM_LEAD_STAGE_LABELS.WON],
       ['LOST', CRM_LEAD_STAGE_LABELS.LOST],

@@ -151,6 +151,7 @@ export const VIEW_SOURCE_FIELDS: Record<ViewSource, ViewField[]> = {
     { key: 'stage', label: 'Etapa' },
     { key: 'ownerId', label: 'Responsável' },
     { key: 'score', label: 'Pontuação' },
+    { key: 'temperature', label: 'Temperatura (frio, morno, quente)' },
     { key: 'closeResult', label: 'Resultado do fechamento' },
     { key: 'closedAmount', label: 'Valor fechado' },
     { key: 'closedAt', label: 'Fechado em' },
