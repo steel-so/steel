@@ -1,4 +1,4 @@
-import type { CrmOpportunity, Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -10,6 +10,22 @@ import { dbError } from './db-error'
  */
 
 const NAME = { select: { name: true } } as const
+
+/** Products sold in a deal: its line items and its main product. */
+const DEAL_PRODUCTS = {
+  product: NAME,
+  lineItems: { select: { name: true }, orderBy: { position: 'asc' } },
+} as const
+
+const OPPORTUNITY_INCLUDE = {
+  ...DEAL_PRODUCTS,
+  company: NAME,
+  lead: { select: { campaign: true, channel: true, segment: true } },
+} as const satisfies Prisma.CrmOpportunityInclude
+
+export type CrmDashboardOpportunity = Prisma.CrmOpportunityGetPayload<{
+  include: typeof OPPORTUNITY_INCLUDE
+}>
 
 const PROPOSAL_SELECT = {
   id: true,
@@ -24,7 +40,7 @@ const PROPOSAL_SELECT = {
   responsible: NAME,
   company: NAME,
   contact: NAME,
-  opportunity: { select: { name: true, amount: true } },
+  opportunity: { select: { name: true, amount: true, ...DEAL_PRODUCTS } },
   sections: {
     where: { type: 'PRODUCTS_PRICING' },
     select: { content: true },
@@ -49,6 +65,7 @@ const CONTRACT_SELECT = {
   renewalCreatedAt: true,
   createdAt: true,
   company: NAME,
+  opportunity: { select: DEAL_PRODUCTS },
 } as const satisfies Prisma.CrmContractSelect
 
 export type CrmDashboardContract = Prisma.CrmContractGetPayload<{
@@ -552,14 +569,15 @@ export const CrmDashboardSourceRepository = {
     }
   },
 
-  /** Opportunities of the workspace (the plain list, without line items). */
+  /** Opportunities with product names, company name and the lead's campaign. */
   async opportunities(
     workspaceId: string,
     limit: number,
-  ): Promise<Result<CrmOpportunity[]>> {
+  ): Promise<Result<CrmDashboardOpportunity[]>> {
     try {
       const rows = await prisma.crmOpportunity.findMany({
         where: { workspaceId, deletedAt: null },
+        include: OPPORTUNITY_INCLUDE,
         orderBy: { position: 'asc' },
         take: limit,
       })

@@ -79,7 +79,7 @@ export function registerV1CrmPaths(registry: OpenApiRegistry): void {
     description: [
       `Importa até ${V1_LEAD_IMPORT_MAX_ROWS.toLocaleString('pt-BR')} leads de um CSV enviado como corpo (\`Content-Type: text/csv\`, até 5 MB). Separador \`,\` ou \`;\`, primeira linha com o cabeçalho.`,
       '',
-      'Colunas (maiúsculas e acentos não importam): `name`/`nome` (obrigatória), `email`, `phone`/`telefone`/`celular`, `company`/`empresa`, `job_title`/`cargo`, `city`/`cidade`, `linkedin`, `source`/`origem`, `channel`/`canal`. Vários e-mails ou telefones na mesma célula vão separados por `;`.',
+      'Colunas (maiúsculas e acentos não importam): `name`/`nome` (obrigatória), `email`, `phone`/`telefone`/`celular`, `company`/`empresa`, `job_title`/`cargo`, `city`/`cidade`, `linkedin`, `source`/`origem`, `channel`/`canal`, `campaign`/`campanha`. Vários e-mails ou telefones na mesma célula vão separados por `;`.',
       '',
       'Cada linha passa pela mesma entrada do `POST /crm/leads`, em ordem. Linha igual a um lead existente conta em `skipped`; linha recusada vai para `errors` com o número da linha, e as outras seguem.',
       '',

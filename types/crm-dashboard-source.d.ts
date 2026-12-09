@@ -19,6 +19,8 @@ export interface CrmProposalDashboardRow {
   company: string | null
   contact: string | null
   opportunity: string | null
+  /** Names of what the deal sells. */
+  product: string[]
   /** Total of the pricing section, else the deal amount; `null` if none. */
   amount: number | null
   isDraft: boolean
@@ -54,6 +56,8 @@ export interface CrmContractDashboardRow {
   /** Ativo, Renovado, Expirado, Cancelado. */
   status: string
   company: string
+  /** Names of what the originating deal sold. */
+  product: string[]
   owner: string | null
   ownerId: string | null
   value: number | null
@@ -226,6 +230,14 @@ export interface CrmLeadDashboardRow extends CrmLeadDTO, CrmLeadCycleFields {
 /** Opportunity list row (`crm/opportunities`, same keys) plus the team. */
 export interface CrmOpportunityDashboardRow extends CrmOpportunityDTO {
   team: string | null
+  /** Names of what the deal sells (line items and main product). */
+  product: string[]
+  /** Name of the linked company. */
+  company: string | null
+  /** Campaign, channel and segment inherited from the originating lead. */
+  campaign: string | null
+  channel: string | null
+  segment: string | null
 }
 
 /** A non-reverted lead stage move; count by `toStage` for the funnel. */

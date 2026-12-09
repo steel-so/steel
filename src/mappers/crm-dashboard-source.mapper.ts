@@ -1,4 +1,4 @@
-import type { CrmOpportunity, CrmQuotaPeriod } from '@prisma/client'
+import type { CrmQuotaPeriod } from '@prisma/client'
 import { periodKeyOf } from '@/src/lib/crm-forecast-period'
 import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import { toCrmLeadDTO } from '@/src/mappers/crm-lead.mapper'
@@ -11,6 +11,7 @@ import type {
   CrmDashboardContract,
   CrmDashboardCustomerHealth,
   CrmDashboardLead,
+  CrmDashboardOpportunity,
   CrmDashboardOpportunityHealth,
   CrmDashboardProposal,
   CrmDashboardQuota,
@@ -124,6 +125,23 @@ function rate(part: number, whole: number): number | null {
   return whole > 0 ? round((part / whole) * 100, 1) : null
 }
 
+/** Names of what a deal sells: its line items and its main product. */
+function productNames(
+  deal:
+    | {
+        product?: { name: string } | null
+        lineItems?: { name: string }[]
+      }
+    | null
+    | undefined,
+): string[] {
+  const names = [
+    deal?.product?.name,
+    ...(deal?.lineItems ?? []).map((item) => item.name),
+  ].filter((name): name is string => Boolean(name))
+  return [...new Set(names)]
+}
+
 /* -------------------------------- proposals ------------------------------- */
 
 /** Total of the PRODUCTS_PRICING section content (`{ total }`), if any. */
@@ -163,6 +181,7 @@ export function toCrmProposalDashboardRow(
     company: p.company?.name ?? null,
     contact: p.contact?.name ?? null,
     opportunity: p.opportunity?.name ?? null,
+    product: productNames(p.opportunity),
     amount: pricingTotal(p.sections) ?? num(p.opportunity?.amount),
     isDraft: p.status === 'DRAFT',
     isOpen,
@@ -217,6 +236,7 @@ export function toCrmContractDashboardRow(
     name: c.name,
     status: CRM_CONTRACT_STATUS_LABELS[c.status] ?? c.status,
     company: c.company.name,
+    product: productNames(c.opportunity),
     owner: c.ownerId ? (members.get(c.ownerId) ?? null) : null,
     ownerId: c.ownerId,
     value: num(c.value),
@@ -589,11 +609,17 @@ export function toCrmLeadDashboardRow(
 }
 
 export function toCrmOpportunityDashboardRow(
-  opportunity: CrmOpportunity,
+  opportunity: CrmDashboardOpportunity,
   teams: Map<string, string>,
 ): CrmOpportunityDashboardRow {
+  const { lineItems, product, company, lead, ...plain } = opportunity
   return {
-    ...toCrmOpportunityDTO(opportunity),
+    ...toCrmOpportunityDTO(plain),
+    product: productNames({ product, lineItems }),
+    company: company?.name ?? null,
+    campaign: lead?.campaign ?? null,
+    channel: lead?.channel ?? null,
+    segment: lead?.segment ?? null,
     team: opportunity.ownerId ? (teams.get(opportunity.ownerId) ?? null) : null,
   }
 }

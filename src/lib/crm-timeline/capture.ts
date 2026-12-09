@@ -102,6 +102,7 @@ export const CAPTURE_MODELS: Record<string, ModelConfig> = {
       'linkedin',
       'source',
       'channel',
+      'campaign',
       'state',
       'segment',
       'website',

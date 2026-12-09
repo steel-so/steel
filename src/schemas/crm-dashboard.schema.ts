@@ -15,6 +15,45 @@ export type CreateCrmDashboardDTO = z.infer<typeof CreateCrmDashboardSchema>
 /** A dashboard has 1 to 3 screens (pages). */
 export const MAX_DASHBOARD_PAGES = 3
 
+/** A dashboard offers up to 6 viewer filters. */
+export const MAX_DASHBOARD_FILTERS = 6
+
+/** Periods a viewer can pick in a `period` filter ("all" is the absence). */
+export const DASHBOARD_FILTER_PERIODS = [
+  'today',
+  '7d',
+  '30d',
+  'month',
+  'year',
+] as const
+
+const dashboardFilterShape = {
+  /** Unique within the dashboard; names the `f_<key>` URL parameter. */
+  key: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_]{1,40}$/, 'Chave inválida'),
+  label: z.string().trim().min(1, 'Informe o nome do filtro').max(60),
+}
+
+const DashboardPeriodFilterSchema = z.strictObject({
+  kind: z.literal('period'),
+  ...dashboardFilterShape,
+})
+
+const DashboardFieldFilterSchema = z.strictObject({
+  kind: z.literal('field'),
+  /** Field of the widget sources the viewer filters by. */
+  field: z.string().trim().min(1).max(100),
+  ...dashboardFilterShape,
+})
+
+export const DashboardFilterSchema = z.discriminatedUnion('kind', [
+  DashboardPeriodFilterSchema,
+  DashboardFieldFilterSchema,
+])
+export type DashboardFilter = z.infer<typeof DashboardFilterSchema>
+
 export const CrmDashboardSettingsSchema = z.object({
   /** Screen titles; the count is the number of screens. */
   pages: z
@@ -22,14 +61,32 @@ export const CrmDashboardSettingsSchema = z.object({
     .min(1)
     .max(MAX_DASHBOARD_PAGES)
     .default(['Tela 1']),
+  /** Filters the viewer applies to every widget; absent = none. */
+  filters: z
+    .array(DashboardFilterSchema)
+    .max(MAX_DASHBOARD_FILTERS)
+    .refine(
+      (filters) => new Set(filters.map((f) => f.key)).size === filters.length,
+      { message: 'Filtros com a mesma chave' },
+    )
+    .optional(),
 })
 
 export type CrmDashboardSettings = z.infer<typeof CrmDashboardSettingsSchema>
 
-/** Settings stored before this field existed (`{}`) or broken: defaults. */
+/**
+ * Settings stored before this field existed (`{}`) or broken: defaults. Broken
+ * filters alone drop the filters, not the screens.
+ */
 export function parseDashboardSettings(value: unknown): CrmDashboardSettings {
   const parsed = CrmDashboardSettingsSchema.safeParse(value ?? {})
-  return parsed.success ? parsed.data : CrmDashboardSettingsSchema.parse({})
+  if (parsed.success) return parsed.data
+  if (typeof value === 'object' && value !== null) {
+    const { filters: _broken, ...rest } = value as Record<string, unknown>
+    const withoutFilters = CrmDashboardSettingsSchema.safeParse(rest)
+    if (withoutFilters.success) return withoutFilters.data
+  }
+  return CrmDashboardSettingsSchema.parse({})
 }
 
 export const UpdateCrmDashboardSchema = z.object({

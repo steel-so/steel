@@ -27,6 +27,7 @@ export const CreateCrmLeadSchema = z
     linkedin: z.string().max(300).optional(),
     source: CrmLeadOriginSchema,
     channel: z.string().max(100).optional(),
+    campaign: z.string().max(150).optional(),
     companyId: z.string().min(1).optional(),
     newCompany: z
       .object({
@@ -65,6 +66,7 @@ export const UpdateCrmLeadSchema = z.object({
   linkedin: z.string().max(300).optional(),
   source: CrmLeadOriginSchema.optional(),
   channel: z.string().max(100).optional(),
+  campaign: z.string().max(150).optional(),
   // Nullable: a coluna é limpável na grade (envia null para desvincular).
   ownerId: z.string().nullable().optional(),
   // Editar à mão trava o valor contra a automação; `*Auto` devolve ao automático.

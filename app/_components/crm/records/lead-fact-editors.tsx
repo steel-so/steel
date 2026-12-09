@@ -306,3 +306,93 @@ export function LeadLocationFact({ workspaceId, lead, onChanged }: FactProps) {
     </div>
   )
 }
+
+/** Marketing campaign that brought the lead; free text, empty clears it. */
+export function LeadCampaignFact({
+  workspaceId,
+  lead,
+  onChanged,
+}: {
+  workspaceId: string
+  lead: Pick<CrmLeadDTO, 'id' | 'campaign'>
+  onChanged: () => void
+}) {
+  const canEdit = useCan('leads', 'EDIT')
+  const [saved, setSaved] = useState(lead.campaign ?? '')
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(saved)
+  const [pending, setPending] = useState(false)
+  const skipBlurSave = useRef(false)
+
+  useEffect(() => setSaved(lead.campaign ?? ''), [lead.campaign])
+
+  if (!canEdit) return <ReadOnlyFact>{saved}</ReadOnlyFact>
+
+  const cancel = () => {
+    skipBlurSave.current = true
+    setEditing(false)
+  }
+
+  const save = async () => {
+    if (pending) return
+    const next = draft.trim()
+    if (next === saved) {
+      cancel()
+      return
+    }
+    setPending(true)
+    const done = await patchLead(
+      workspaceId,
+      lead.id,
+      { campaign: next },
+      onChanged,
+    )
+    setPending(false)
+    if (!done) return
+    setSaved(next)
+    cancel()
+  }
+
+  if (!editing) {
+    return (
+      <button
+        type='button'
+        aria-label='Editar campanha'
+        className={FACT_BUTTON}
+        onClick={() => {
+          skipBlurSave.current = false
+          setDraft(saved)
+          setEditing(true)
+        }}
+      >
+        {saved || '—'}
+      </button>
+    )
+  }
+
+  return (
+    <Input
+      autoFocus
+      aria-label='Campanha'
+      placeholder='Ex.: black-friday-2026'
+      maxLength={150}
+      disabled={pending}
+      className='-mx-1 h-5 px-1 py-0 text-sm'
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (!skipBlurSave.current) void save()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          void save()
+        }
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          cancel()
+        }
+      }}
+    />
+  )
+}

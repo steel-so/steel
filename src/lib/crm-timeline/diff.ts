@@ -29,6 +29,7 @@ export const FIELD_LABELS: Record<string, string> = {
   linkedin: 'LinkedIn',
   source: 'Origem',
   channel: 'Canal',
+  campaign: 'Campanha',
   stage: 'Etapa',
   state: 'UF',
   segment: 'Segmento',

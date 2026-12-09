@@ -77,6 +77,7 @@ const FIELD_LABEL: Record<string, string> = {
   company: 'Empresa',
   source: 'Origem',
   channel: 'Canal',
+  campaign: 'Campanha',
 }
 
 /** First zod issue as a sentence the user can act on. */
@@ -132,6 +133,7 @@ async function importLead(
     linkedin: row.linkedin,
     source: row.source || DEFAULT_LEAD_SOURCE,
     channel: row.channel,
+    campaign: row.campaign,
   })
   if (!parsed.success) return rejectedRow(issueReason(parsed.error.issues))
 

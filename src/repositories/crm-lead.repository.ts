@@ -225,6 +225,7 @@ export const CrmLeadRepository = {
     linkedin?: string
     source?: string
     channel?: string
+    campaign?: string
     companyId?: string
     score: number
     ownerId?: string | null
@@ -257,6 +258,7 @@ export const CrmLeadRepository = {
       linkedin?: string
       source?: string
       channel?: string
+      campaign?: string
       stage?: CrmLeadStage
       /** Field-rules score; the points earned from engagement events
        * (`crm_lead_score_events`) are added on top, so a recompute never

@@ -76,6 +76,8 @@ export interface CrmLeadDTO {
   linkedin: string | null
   source: string | null
   channel: string | null
+  /** Campanha de marketing de origem (texto livre). */
+  campaign: string | null
   stage: CrmLeadStageDTO
   score: number
   temperature: CrmLeadTemperatureDTO

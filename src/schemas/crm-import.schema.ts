@@ -32,6 +32,8 @@ export const CrmImportRowSchema = z.object({
   source: cell(100),
   /** Lead: channel. */
   channel: cell(100),
+  /** Lead: campaign. */
+  campaign: cell(150),
   /** Company only. */
   cnpj: cell(30),
   domain: cell(200),
