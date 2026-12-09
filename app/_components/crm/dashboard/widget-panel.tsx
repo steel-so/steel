@@ -9,6 +9,8 @@ import {
 } from '@/app/_components/crm/dashboard/sales/sales-editor'
 import {
   AGGREGATION_LABELS,
+  CALCULATED_FORMAT_LABELS,
+  CALCULATED_OPERATION_LABELS,
   CHART_SOURCE_LABELS,
   CHART_TYPE_META,
   COMPARE_RANGE_LABELS,
@@ -48,8 +50,14 @@ import {
   updateCrmDashboardWidget,
 } from '@/src/hooks/use-crm-dashboard-widget'
 import {
+  CALCULATED_FORMATS,
+  CALCULATED_OPERATIONS,
+} from '@/src/lib/calculated-indicator'
+import {
   AGGREGATIONS,
   type Aggregation,
+  type CalculatedConfig,
+  type CalculatedOperand,
   CHART_SOURCES,
   type ChartConfig,
   ChartConfigSchema,
@@ -60,6 +68,7 @@ import {
   type DateBucket,
   FILTER_OPERATORS,
   type IframeConfig,
+  OPERAND_AGGREGATIONS,
   PERIODS,
   type Period,
   type RichTextConfig,
@@ -794,17 +803,21 @@ function PeriodFields({
 function AggregationSelect({
   value,
   onChange,
+  options = AGGREGATIONS,
+  label,
 }: {
   value: Aggregation
   onChange: (value: Aggregation) => void
+  options?: readonly Aggregation[]
+  label?: string
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as Aggregation)}>
-      <SelectTrigger className='w-full'>
+      <SelectTrigger className='w-full' aria-label={label}>
         <span>{AGGREGATION_LABELS[value]}</span>
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
-        {AGGREGATIONS.map((a) => (
+        {options.map((a) => (
           <SelectItem key={a} value={a}>
             {AGGREGATION_LABELS[a]}
           </SelectItem>
@@ -886,6 +899,18 @@ function ChartEditor({
   const viewSource = c.source as ViewSource
 
   function setChartType(next: ChartType) {
+    if (next === 'calculated') {
+      const source = isSocials
+        ? (sourcesForBasePath(VIEW_SOURCES, basePath)[0] ?? 'companies')
+        : viewSource
+      onChange({
+        ...c,
+        chartType: next,
+        source,
+        calculated: c.calculated ?? defaultCalculatedConfig(source),
+      })
+      return
+    }
     if (isSocials) {
       const metric = ((c.yField as SocialMetric | undefined) ??
         'views') as SocialMetric
@@ -936,7 +961,14 @@ function ChartEditor({
               >
                 <SteelIcon icon={meta.icon} strokeWidth={1.8} />
               </TooltipTrigger>
-              <TooltipContent side='bottom'>{meta.label}</TooltipContent>
+              <TooltipContent side='bottom'>
+                {meta.label}
+                {meta.description ? (
+                  <span className='block text-xs opacity-80'>
+                    {meta.description}
+                  </span>
+                ) : null}
+              </TooltipContent>
             </Tooltip>
           </div>
         ))}
@@ -949,46 +981,51 @@ function ChartEditor({
         onChange={(title) => set({ title: title || undefined })}
       />
 
-      <section className='space-y-3'>
-        <SectionTitle>Dados</SectionTitle>
-        <Labeled label='Fonte'>
-          <ChartSourceSelect
-            value={c.source}
-            onChange={setSource}
-            basePath={basePath}
-          />
-        </Labeled>
-        {isSocials ? (
-          <SocialsFields config={c} set={set} />
-        ) : (
-          <>
-            <FilterEditor
-              source={viewSource}
-              filters={c.filters}
-              onChange={(filters) => set({ filters })}
+      {type === 'calculated' ? (
+        <CalculatedFields config={c} set={set} basePath={basePath} />
+      ) : (
+        <section className='space-y-3'>
+          <SectionTitle>Dados</SectionTitle>
+          <Labeled label='Fonte'>
+            <ChartSourceSelect
+              value={c.source}
+              onChange={setSource}
+              basePath={basePath}
             />
-            <PeriodFields
-              source={viewSource}
-              period={c.period}
-              periodField={c.periodField}
-              onChange={(patch) => set(patch)}
-            />
-            <Labeled label='Cálculo do valor'>
-              <AggregationSelect
-                value={c.aggregation ?? 'auto'}
-                onChange={(aggregation) =>
-                  set({
-                    aggregation:
-                      aggregation === 'auto' ? undefined : aggregation,
-                  })
-                }
+          </Labeled>
+          {isSocials ? (
+            <SocialsFields config={c} set={set} />
+          ) : (
+            <>
+              <FilterEditor
+                source={viewSource}
+                filters={c.filters}
+                onChange={(filters) => set({ filters })}
               />
-            </Labeled>
-          </>
-        )}
-      </section>
+              <PeriodFields
+                source={viewSource}
+                period={c.period}
+                periodField={c.periodField}
+                onChange={(patch) => set(patch)}
+              />
+              <Labeled label='Cálculo do valor'>
+                <AggregationSelect
+                  value={c.aggregation ?? 'auto'}
+                  onChange={(aggregation) =>
+                    set({
+                      aggregation:
+                        aggregation === 'auto' ? undefined : aggregation,
+                    })
+                  }
+                />
+              </Labeled>
+            </>
+          )}
+        </section>
+      )}
 
-      {isSocials ? null : type === 'aggregate' ? (
+      {type === 'calculated' ? null : isSocials ? null : type ===
+        'aggregate' ? (
         <AggregateFields config={c} set={set} viewSource={viewSource} />
       ) : type === 'pie' || type === 'funnel' ? (
         <PieFields config={c} set={set} viewSource={viewSource} />
@@ -1002,7 +1039,7 @@ function ChartEditor({
         />
       )}
 
-      {type === 'aggregate' ? (
+      {type === 'calculated' ? null : type === 'aggregate' ? (
         <section className='space-y-3'>
           <SectionTitle>Estilo</SectionTitle>
           <div className='flex gap-2'>
@@ -1157,6 +1194,230 @@ function ChartEditor({
         </section>
       )}
     </div>
+  )
+}
+
+/* --------------------------- indicador calculado --------------------------- */
+
+const OPERAND_NAMES = { a: 'A', b: 'B' } as const
+
+function defaultMetricOperand(source: ViewSource): CalculatedOperand {
+  return { kind: 'metric', source, aggregation: 'count', filters: [] }
+}
+
+/** Indicador novo: A ÷ B, as duas contagens da fonte do widget. */
+export function defaultCalculatedConfig(source: ViewSource): CalculatedConfig {
+  return {
+    operation: 'divide',
+    a: defaultMetricOperand(source),
+    b: defaultMetricOperand(source),
+    format: 'number',
+  }
+}
+
+function OperandEditor({
+  name,
+  operand,
+  onChange,
+  basePath,
+}: {
+  name: string
+  operand: CalculatedOperand
+  onChange: (operand: CalculatedOperand) => void
+  basePath: string
+}) {
+  const fallbackSource =
+    sourcesForBasePath(VIEW_SOURCES, basePath)[0] ?? 'companies'
+  return (
+    <fieldset
+      aria-label={`Operando ${name}`}
+      className='min-w-0 space-y-3 rounded-lg border border-border/70 p-3'
+    >
+      <span className='font-medium text-sm'>Operando {name}</span>
+      <Select
+        value={operand.kind}
+        onValueChange={(kind) =>
+          onChange(
+            kind === 'manual'
+              ? { kind: 'manual', value: 0 }
+              : defaultMetricOperand(fallbackSource),
+          )
+        }
+      >
+        <SelectTrigger
+          size='sm'
+          className='w-full'
+          aria-label={`Tipo de ${name}`}
+        >
+          <span>{operand.kind === 'manual' ? 'Número fixo' : 'Métrica'}</span>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          <SelectItem value='metric'>Métrica</SelectItem>
+          <SelectItem value='manual'>Número fixo</SelectItem>
+        </SelectContent>
+      </Select>
+
+      {operand.kind === 'manual' ? (
+        <Input
+          type='number'
+          aria-label={`Valor fixo de ${name}`}
+          placeholder='Ex.: 5000'
+          value={operand.value}
+          onChange={(e) =>
+            onChange({ kind: 'manual', value: Number(e.target.value) || 0 })
+          }
+        />
+      ) : (
+        <>
+          <Labeled label='Fonte'>
+            <SourceSelect
+              value={operand.source}
+              basePath={basePath}
+              onChange={(source) => onChange(defaultMetricOperand(source))}
+            />
+          </Labeled>
+          <Labeled label='Campo'>
+            <FieldSelect
+              source={operand.source}
+              value={operand.field}
+              allowNone
+              noneLabel='Contagem de registros'
+              onChange={(field) =>
+                onChange({
+                  ...operand,
+                  field,
+                  aggregation: field
+                    ? operand.aggregation === 'count'
+                      ? 'sum'
+                      : operand.aggregation
+                    : 'count',
+                })
+              }
+            />
+          </Labeled>
+          <Labeled label='Cálculo do valor'>
+            <AggregationSelect
+              value={operand.aggregation}
+              options={OPERAND_AGGREGATIONS}
+              label={`Cálculo de ${name}`}
+              onChange={(aggregation) =>
+                onChange({
+                  ...operand,
+                  aggregation: aggregation as typeof operand.aggregation,
+                })
+              }
+            />
+          </Labeled>
+          <FilterEditor
+            source={operand.source}
+            filters={operand.filters}
+            onChange={(filters) => onChange({ ...operand, filters })}
+          />
+          <PeriodFields
+            source={operand.source}
+            period={operand.period}
+            periodField={operand.periodField}
+            onChange={(patch) => onChange({ ...operand, ...patch })}
+          />
+        </>
+      )}
+    </fieldset>
+  )
+}
+
+/** Editor do "Indicador calculado": dois operandos, operação e formato. */
+export function CalculatedFields({
+  config: c,
+  set,
+  basePath,
+}: {
+  config: ChartConfig
+  set: (patch: Partial<ChartConfig>) => void
+  basePath: string
+}) {
+  const calculated =
+    c.calculated ?? defaultCalculatedConfig(c.source as ViewSource)
+  const update = (patch: Partial<CalculatedConfig>) =>
+    set({ calculated: { ...calculated, ...patch } })
+  return (
+    <section className='space-y-3'>
+      <SectionTitle>Indicador</SectionTitle>
+      <OperandEditor
+        name={OPERAND_NAMES.a}
+        operand={calculated.a}
+        basePath={basePath}
+        onChange={(a) => update({ a })}
+      />
+      <Labeled label='Operação'>
+        <Select
+          value={calculated.operation}
+          onValueChange={(v) =>
+            update({ operation: v as CalculatedConfig['operation'] })
+          }
+        >
+          <SelectTrigger className='w-full' aria-label='Operação'>
+            <span>{CALCULATED_OPERATION_LABELS[calculated.operation]}</span>
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {CALCULATED_OPERATIONS.map((op) => (
+              <SelectItem key={op} value={op}>
+                {CALCULATED_OPERATION_LABELS[op]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Labeled>
+      <OperandEditor
+        name={OPERAND_NAMES.b}
+        operand={calculated.b}
+        basePath={basePath}
+        onChange={(b) => update({ b })}
+      />
+      <Labeled label='Formato do resultado'>
+        <Select
+          value={calculated.format}
+          onValueChange={(v) =>
+            update({ format: v as CalculatedConfig['format'] })
+          }
+        >
+          <SelectTrigger className='w-full' aria-label='Formato do resultado'>
+            <span>{CALCULATED_FORMAT_LABELS[calculated.format]}</span>
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {CALCULATED_FORMATS.map((f) => (
+              <SelectItem key={f} value={f}>
+                {CALCULATED_FORMAT_LABELS[f]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Labeled>
+      <div className='space-y-1'>
+        <span className='text-muted-foreground text-xs'>Casas decimais</span>
+        <Input
+          type='number'
+          aria-label='Casas decimais'
+          value={c.decimals ?? ''}
+          onChange={(e) =>
+            set({
+              decimals:
+                e.target.value === ''
+                  ? undefined
+                  : Math.min(
+                      4,
+                      Math.max(0, Math.round(Number(e.target.value))),
+                    ),
+            })
+          }
+        />
+      </div>
+      <Labeled label='Tendência'>
+        <DateBucketSelect
+          value={calculated.trend}
+          onChange={(trend) => update({ trend })}
+        />
+      </Labeled>
+    </section>
   )
 }
 

@@ -15,9 +15,14 @@ export function isCompactWidth(width: number): boolean {
 }
 
 function isKpi(widget: Pick<CrmDashboardWidgetDTO, 'type' | 'config'>) {
+  if (widget.type !== 'CHART') return false
+  const { chartType, calculated } = widget.config as {
+    chartType?: unknown
+    calculated?: { trend?: unknown }
+  }
   return (
-    widget.type === 'CHART' &&
-    (widget.config as { chartType?: unknown }).chartType === 'aggregate'
+    chartType === 'aggregate' ||
+    (chartType === 'calculated' && !calculated?.trend)
   )
 }
 
