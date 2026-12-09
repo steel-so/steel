@@ -40,6 +40,7 @@ export function RecordPanel<T extends WithId>({
   lookups,
   renderExtra,
   canDelete = true,
+  beforeSave,
   onSaved,
   onDeleted,
 }: {
@@ -59,6 +60,13 @@ export function RecordPanel<T extends WithId>({
   renderExtra?: (record: T) => React.ReactNode
   /** false esconde "Excluir" (sem permissão de DELETE no recurso). */
   canDelete?: boolean
+  /**
+   * Gate for the PATCH of the changed fields: may ask the user for more data
+   * and resolve to the fields to send, or `null` to keep the panel as is.
+   */
+  beforeSave?: (
+    fields: Record<string, unknown>,
+  ) => Promise<Record<string, unknown> | null>
   onSaved: (updated: T) => void
   onDeleted: (id: string) => void
 }) {
@@ -104,11 +112,16 @@ export function RecordPanel<T extends WithId>({
       return
     }
     setSaving(true)
+    const resolved = beforeSave ? await beforeSave(patch) : patch
+    if (!resolved) {
+      setSaving(false)
+      return
+    }
     const res = await updateCrmResource<T>(
       workspaceId,
       resource,
       record.id,
-      patch,
+      resolved,
     )
     setSaving(false)
     if (!res.ok || !res.data) {

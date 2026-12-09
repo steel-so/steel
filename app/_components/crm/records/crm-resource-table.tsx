@@ -1,7 +1,16 @@
 'use client'
 
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
-import { CreateRecordDialog } from '@/app/_components/crm/table/create-record-dialog'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  type CreateExtraField,
+  CreateRecordDialog,
+} from '@/app/_components/crm/table/create-record-dialog'
 import type { GridColumn, WithId } from '@/app/_components/crm/table/grid'
 import { RecordPanel } from '@/app/_components/crm/table/record-panel'
 import type { TableToolbarAnchors } from '@/app/_components/crm/table/table-toolbar'
@@ -85,6 +94,15 @@ function RenameDialog({
   )
 }
 
+/** What `alternateView` gets: the rows after search and filters, and the row edit/open hooks. */
+export type ResourceTableView<T> = {
+  rows: T[]
+  /** Optimistic PATCH of `fields`, gated by `beforePatch`; refetches on failure or cancel. */
+  patch: (id: string, fields: Record<string, unknown>) => void
+  /** Opens the record panel (no-op without `panel`). */
+  open: (id: string) => void
+}
+
 /**
  * The standard CRM list: `CrmRecordTable` driven by the declarative
  * `GridColumn`s of a resource, with search, create dialog, bulk and row delete
@@ -121,6 +139,9 @@ export function CrmResourceTable<T extends WithId>({
   primary,
   alternateView,
   tourAnchors,
+  createExtra,
+  beforePatch,
+  rowFilter,
 }: {
   workspaceId: string
   slug: string
@@ -159,8 +180,21 @@ export function CrmResourceTable<T extends WithId>({
   options?: ReactNode
   /** Replaces the "Novo" button for flows with their own trigger. */
   primary?: ReactNode
-  alternateView?: ReactNode
+  /** Replaces the table (kanban, cards); a function receives the filtered rows and `patch`/`open`. */
+  alternateView?: ReactNode | ((view: ResourceTableView<T>) => ReactNode)
   tourAnchors?: TableToolbarAnchors
+  /** Extra widget of the create dialog, sent in the POST under `createExtra.key`. */
+  createExtra?: CreateExtraField
+  /**
+   * Gate for every edit of an existing row (panel save, `alternateView` patch):
+   * may ask for more data and resolve to the fields to send, or `null` to cancel.
+   */
+  beforePatch?: (
+    id: string,
+    fields: Record<string, unknown>,
+  ) => Promise<Record<string, unknown> | null>
+  /** Extra row predicate for the screen's own `filters`; keep it memoized. */
+  rowFilter?: (row: T) => boolean
 }) {
   const [rows, setRows] = useState(items)
   useEffect(() => setRows(items), [items])
@@ -192,9 +226,12 @@ export function CrmResourceTable<T extends WithId>({
   )
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return rows
-    return rows.filter((row) => gridRowMatches(columns, lookups, row, term))
-  }, [rows, search, columns, lookups])
+    return rows.filter(
+      (row) =>
+        (!rowFilter || rowFilter(row)) &&
+        (!term || gridRowMatches(columns, lookups, row, term)),
+    )
+  }, [rows, search, columns, lookups, rowFilter])
 
   const primaryColumn = columns.find((column) => column.primary) ?? columns[0]
   const rowLabel = (row: T) => {
@@ -235,6 +272,29 @@ export function CrmResourceTable<T extends WithId>({
     )
     return true
   }
+
+  const patchRow = useCallback(
+    (id: string, fields: Record<string, unknown>) => {
+      const apply = (resolved: Record<string, unknown>) => {
+        setRows((current) =>
+          current.map((row) => (row.id === id ? { ...row, ...resolved } : row)),
+        )
+        void updateCrmResource<T>(workspaceId, resource, id, resolved).then(
+          (result) => {
+            if (result.ok) return
+            notify.error(result.message ?? 'Não foi possível salvar.')
+            refetch()
+          },
+        )
+      }
+      if (!beforePatch) return apply(fields)
+      void beforePatch(id, fields).then((resolved) => {
+        if (resolved) apply(resolved)
+        else setRows((current) => [...current])
+      })
+    },
+    [workspaceId, resource, beforePatch, refetch],
+  )
 
   const menuActions = (row: T): RecordRowAction<T>[] => [
     ...(renameField
@@ -279,7 +339,17 @@ export function CrmResourceTable<T extends WithId>({
         newLabel={newLabel}
         primary={primary}
         options={options}
-        alternateView={alternateView}
+        alternateView={
+          typeof alternateView === 'function'
+            ? alternateView({
+                rows: visible,
+                patch: patchRow,
+                open: (id) => {
+                  if (panel) select(id)
+                },
+              })
+            : alternateView
+        }
         isLoading={isLoading}
         emptyLabel={emptyLabel}
         error={error}
@@ -306,6 +376,7 @@ export function CrmResourceTable<T extends WithId>({
           workspaceId={workspaceId}
           slug={slug}
           onCreate={create}
+          extra={createExtra}
         />
       ) : null}
       {selected && panel ? (
@@ -324,6 +395,11 @@ export function CrmResourceTable<T extends WithId>({
           lookups={lookups}
           renderExtra={panel.renderExtra}
           canDelete={canDelete}
+          beforeSave={
+            beforePatch
+              ? (fields) => beforePatch(selected.id, fields)
+              : undefined
+          }
           onSaved={(updated) =>
             setRows((current) =>
               current.map((row) => (row.id === updated.id ? updated : row)),
