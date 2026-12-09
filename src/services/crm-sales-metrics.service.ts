@@ -18,17 +18,15 @@ import {
   type SalesPersonRow,
   type WonDealRow,
 } from '@/src/repositories/crm-sales-metrics.repository'
-import {
-  parseMetricKeys,
-  type SalesConfig,
-  type SalesMetric,
-  type SalesMetricOf,
-  type SalesMetricsQuery,
-  type SalesPeriodInfo,
-  type SalesPerson,
+import type {
+  SalesConfig,
+  SalesMetric,
+  SalesMetricOf,
+  SalesMetricsQuery,
+  SalesPeriodInfo,
+  SalesPerson,
 } from '@/src/schemas/crm-sales-metrics.schema'
 import { assertModuleMember } from './authz'
-import { CrmDashboardReportMetricsService } from './crm-dashboard-report-metrics.service'
 
 /** Probability from which an open deal counts as "commit" in the forecast. */
 export const COMMIT_PROBABILITY = 70
@@ -48,15 +46,7 @@ export interface SalesClock {
 
 type Input = Pick<
   SalesConfig,
-  | 'kind'
-  | 'period'
-  | 'pipelineId'
-  | 'stalledDays'
-  | 'limit'
-  | 'report'
-  | 'metrics'
-  | 'series'
-  | 'reportPeriod'
+  'kind' | 'period' | 'pipelineId' | 'stalledDays' | 'limit'
 >
 
 const QUOTA_PERIOD: Record<SalesPeriodKind, CrmQuotaPeriod> = {
@@ -685,7 +675,6 @@ export const CrmSalesMetricsService = {
     workspaceId: string,
     input: Input,
     now: Date = new Date(),
-    actorId?: string,
   ): Promise<Result<SalesMetric>> {
     const clock = await CrmSalesMetricsService.clock(workspaceId)
     if (!clock.ok) return clock
@@ -712,14 +701,6 @@ export const CrmSalesMetricsService = {
           return scoreboard(workspaceId, now, clock.value)
         case 'wins-feed':
           return winsFeed(workspaceId, input, now)
-        case 'report-kpis':
-        case 'report-series':
-          return CrmDashboardReportMetricsService.compute(
-            workspaceId,
-            { ...input, kind: input.kind },
-            now,
-            actorId,
-          )
       }
     })()
 
@@ -745,12 +726,6 @@ export const CrmSalesMetricsService = {
       action: 'VIEW',
     })
     if (!membership.ok) return membership
-    const { metrics, ...rest } = query
-    return CrmSalesMetricsService.compute(
-      workspaceId,
-      { ...rest, metrics: parseMetricKeys(metrics) },
-      now,
-      actorId,
-    )
+    return CrmSalesMetricsService.compute(workspaceId, query, now)
   },
 }

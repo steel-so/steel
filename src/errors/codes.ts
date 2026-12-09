@@ -424,10 +424,6 @@ export const ERROR_CODES = {
     code: 'CRM_REPORT_INVALID_SOURCE',
     status: 422,
   },
-  // Default report entry (provisioned by the platform) cannot be deleted.
-  CRM_REPORT_PROTECTED: { code: 'CRM_REPORT_PROTECTED', status: 409 },
-  // Export with more rows than the cap (413), or a result too big to build.
-  CRM_REPORT_TOO_LARGE: { code: 'CRM_REPORT_TOO_LARGE', status: 413 },
   CRM_DASHBOARD_NOT_FOUND: { code: 'CRM_DASHBOARD_NOT_FOUND', status: 404 },
   CRM_DASHBOARD_WIDGET_NOT_FOUND: {
     code: 'CRM_DASHBOARD_WIDGET_NOT_FOUND',

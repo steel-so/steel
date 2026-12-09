@@ -1,5 +1,4 @@
 import { CRM_LEAD_STAGES, type CrmLeadStageValue } from '@/src/lib/crm-funnel'
-import { parseDayKey } from '@/src/lib/crm-reports/filters'
 
 /** Filters the lead list reads from the URL and sends to `GET .../crm/leads`. */
 export interface LeadListFilters {
@@ -25,6 +24,27 @@ export function isLeadStage(value: unknown): value is CrmLeadStageValue {
     typeof value === 'string' &&
     (CRM_LEAD_STAGES as readonly string[]).includes(value)
   )
+}
+
+const BRT_OFFSET_HOURS = 3
+const DAY_MS = 24 * 60 * 60 * 1000
+const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** `2026-11-30` to the start of that civil day (America/Sao_Paulo); null when it is not a real date. */
+export function parseDayKey(value: string, endOfDay = false): Date | null {
+  const match = DAY_KEY.exec(value)
+  if (!match) return null
+  const [, y, m, d] = match.map(Number) as [number, number, number, number]
+  const start = new Date(Date.UTC(y, m - 1, d, BRT_OFFSET_HOURS))
+  const roundTrip = new Date(start.getTime() - BRT_OFFSET_HOURS * 3_600_000)
+  if (
+    roundTrip.getUTCFullYear() !== y ||
+    roundTrip.getUTCMonth() !== m - 1 ||
+    roundTrip.getUTCDate() !== d
+  ) {
+    return null
+  }
+  return endOfDay ? new Date(start.getTime() + DAY_MS - 1) : start
 }
 
 export const isDayKey = (value: unknown): value is string =>

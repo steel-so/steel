@@ -6,9 +6,7 @@ import {
   SALES_PERIOD_LABELS,
   salesKindMeta,
 } from '@/app/_components/crm/dashboard/widget-meta'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -18,15 +16,6 @@ import {
 import { cn } from '@/lib/utils'
 import { useDashboardLookups } from '@/src/hooks/use-crm-dashboard-tv'
 import {
-  REPORT_BLOCK_REPORT_LABELS,
-  REPORT_KPI_OPTIONS,
-  REPORT_SERIES_OPTIONS,
-} from '@/src/lib/crm-dashboard-reports/catalog'
-import { REPORT_PERIOD_PRESETS } from '@/src/lib/crm-reports/filters'
-import {
-  REPORT_WIDGET_DEFAULT_PERIOD,
-  REPORT_WIDGET_REPORTS,
-  type ReportWidgetReport,
   SALES_DEFAULT_STALLED_DAYS,
   SALES_PERIODS,
   type SalesConfig,
@@ -45,13 +34,6 @@ export function defaultSalesConfig(kind: SalesKind = 'goal'): SalesConfig {
     period: 'month',
     stalledDays: SALES_DEFAULT_STALLED_DAYS,
     ...(meta.uses.limit ? { limit: meta.uses.limit } : {}),
-    ...(meta.uses.report
-      ? {
-          report: 'campaigns' as const,
-          reportPeriod: REPORT_WIDGET_DEFAULT_PERIOD,
-          ...(meta.uses.report === 'series' ? { series: 'funnel' } : {}),
-        }
-      : {}),
   }
 }
 
@@ -223,10 +205,6 @@ export function SalesEditor({
         </Field>
       ) : null}
 
-      {meta.uses.report ? (
-        <ReportFields config={config} onChange={onChange} />
-      ) : null}
-
       {meta.uses.limit ? (
         <Field label='Linhas exibidas' hint='Na TV, menos linhas leem melhor.'>
           <Input
@@ -247,133 +225,5 @@ export function SalesEditor({
         </Field>
       ) : null}
     </div>
-  )
-}
-
-/** Relatório, período e indicadores (ou série) dos blocos de relatório. */
-function ReportFields({
-  config,
-  onChange,
-}: {
-  config: SalesConfig
-  onChange: (config: Record<string, unknown>) => void
-}) {
-  const report: ReportWidgetReport = config.report ?? 'campaigns'
-  const period = config.reportPeriod ?? REPORT_WIDGET_DEFAULT_PERIOD
-  const kpiOptions = REPORT_KPI_OPTIONS[report]
-  const seriesOptions = REPORT_SERIES_OPTIONS[report]
-  const chosen = config.metrics ?? kpiOptions.map((option) => option.key)
-
-  function pickReport(next: ReportWidgetReport) {
-    onChange({
-      ...config,
-      report: next,
-      metrics: undefined,
-      series: config.kind === 'report-series' ? 'funnel' : undefined,
-    })
-  }
-
-  function toggleMetric(key: string, checked: boolean) {
-    const next = kpiOptions
-      .map((option) => option.key)
-      .filter((optionKey) =>
-        optionKey === key ? checked : chosen.includes(optionKey),
-      )
-    onChange({ ...config, metrics: next })
-  }
-
-  return (
-    <>
-      <Field label='Relatório'>
-        <Select
-          value={report}
-          onValueChange={(value) => pickReport(value as ReportWidgetReport)}
-        >
-          <SelectTrigger className='w-full' aria-label='Relatório'>
-            <span>{REPORT_BLOCK_REPORT_LABELS[report]}</span>
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {REPORT_WIDGET_REPORTS.map((item) => (
-              <SelectItem key={item} value={item}>
-                {REPORT_BLOCK_REPORT_LABELS[item]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      <Field label='Período'>
-        <Select
-          value={period}
-          onValueChange={(value) =>
-            onChange({
-              ...config,
-              reportPeriod: value as NonNullable<SalesConfig['reportPeriod']>,
-            })
-          }
-        >
-          <SelectTrigger className='w-full' aria-label='Período do relatório'>
-            <span>
-              {REPORT_PERIOD_PRESETS.find((preset) => preset.id === period)
-                ?.label ?? period}
-            </span>
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {REPORT_PERIOD_PRESETS.map((preset) => (
-              <SelectItem key={preset.id} value={preset.id}>
-                {preset.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      {config.kind === 'report-kpis' ? (
-        <Field label='Indicadores'>
-          <ul className='space-y-1.5'>
-            {kpiOptions.map((option) => (
-              <li key={option.key}>
-                <Label
-                  htmlFor={`report-kpi-${option.key}`}
-                  className='font-normal'
-                >
-                  <Checkbox
-                    id={`report-kpi-${option.key}`}
-                    checked={chosen.includes(option.key)}
-                    onCheckedChange={(checked) =>
-                      toggleMetric(option.key, checked === true)
-                    }
-                  />
-                  {option.label}
-                </Label>
-              </li>
-            ))}
-          </ul>
-        </Field>
-      ) : (
-        <Field label='Série'>
-          <Select
-            value={config.series ?? seriesOptions[0].key}
-            onValueChange={(value) =>
-              onChange({ ...config, series: value as string })
-            }
-          >
-            <SelectTrigger className='w-full' aria-label='Série'>
-              <span>
-                {seriesOptions.find((option) => option.key === config.series)
-                  ?.label ?? seriesOptions[0].label}
-              </span>
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              {seriesOptions.map((option) => (
-                <SelectItem key={option.key} value={option.key}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      )}
-    </>
   )
 }

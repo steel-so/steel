@@ -10,15 +10,11 @@ vi.mock('@/src/repositories/workspace.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/cache/workspace.cache')
 vi.mock('@/src/cache/user.cache')
-vi.mock('@/src/services/crm-report-provision.service')
-vi.mock('@/src/services/crm-dashboard-provision.service')
 
 import { UserCache } from '@/src/cache/user.cache'
 import { WorkspaceCache } from '@/src/cache/workspace.cache'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
-import { provisionCrmDashboardsIfCrmEnabled } from '@/src/services/crm-dashboard-provision.service'
-import { provisionCrmReportsIfCrmEnabled } from '@/src/services/crm-report-provision.service'
 
 const mockedWorkspaceRepo = vi.mocked(WorkspaceRepository)
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
@@ -137,10 +133,6 @@ describe('WorkspaceService', () => {
         'owner-1',
       )
       expect(mockedUserCache.invalidate).toHaveBeenCalledWith('owner-1')
-      expect(provisionCrmReportsIfCrmEnabled).toHaveBeenCalledWith(workspace.id)
-      expect(provisionCrmDashboardsIfCrmEnabled).toHaveBeenCalledWith(
-        workspace.id,
-      )
     })
 
     it('should propagate repo error and skip cache invalidation', async () => {

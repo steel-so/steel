@@ -5,6 +5,7 @@ import {
   isLeadStage,
   leadCreatedRange,
   leadListSearchParams,
+  parseDayKey,
   parseLeadListFilters,
 } from '../crm-lead-list-filters'
 
@@ -73,5 +74,19 @@ describe('leadListSearchParams', () => {
     expect(isDayKey('2026-12-31')).toBe(true)
     expect(isDayKey('2026-13-01')).toBe(false)
     expect(isDayKey(undefined)).toBe(false)
+  })
+})
+
+describe('parseDayKey', () => {
+  it('parses real days and rejects impossible ones', () => {
+    expect(parseDayKey('2026-11-30')?.toISOString()).toBe(
+      '2026-11-30T03:00:00.000Z',
+    )
+    expect(parseDayKey('2026-11-30', true)?.toISOString()).toBe(
+      '2026-12-01T02:59:59.999Z',
+    )
+    expect(parseDayKey('2026-02-30')).toBeNull()
+    expect(parseDayKey('30/11/2026')).toBeNull()
+    expect(parseDayKey('')).toBeNull()
   })
 })
