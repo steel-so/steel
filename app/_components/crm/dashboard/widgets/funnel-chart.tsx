@@ -122,7 +122,9 @@ export function FunnelChart({
                 className='size-2 shrink-0 rounded-full'
                 style={{ background: color, opacity: 1 - i * (0.5 / n) }}
               />
-              <span className='truncate'>{s.label}</span>
+              <span className='truncate' title={s.label}>
+                {s.label}
+              </span>
             </div>
             <div className={cn('font-semibold text-lg', tv && 'text-3xl')}>
               {fmt(s.value)}

@@ -410,3 +410,23 @@ describe('integerTicks', () => {
     expect(integerTicks(data, false)).toBeNull()
   })
 })
+
+describe('aggregateChart series labels', () => {
+  it('names an empty group-by value after its field', () => {
+    const data = aggregateChart(
+      [
+        { source: 'Site', createdAt: '2025-12-20T10:00:00Z' },
+        { source: null, createdAt: '2025-12-21T10:00:00Z' },
+        { source: '', createdAt: '2025-12-21T11:00:00Z' },
+      ],
+      ChartConfigSchema.parse({
+        source: 'leads',
+        chartType: 'line',
+        xField: 'createdAt',
+        groupBy: 'source',
+      }),
+    )
+    expect(data.seriesKeys).toEqual(['Site', 'Sem origem'])
+    expect(data.seriesKeys).not.toContain('—')
+  })
+})

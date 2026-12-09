@@ -15,6 +15,7 @@ import {
   aggregateCompare,
   aggregateTotal,
   durationUnitSeconds,
+  emptyValueLabel,
   formatAggregate,
   formatDurationSeconds,
   integerTicks,
@@ -28,6 +29,12 @@ import {
   sourceNeedsLookups,
   sourceResource,
 } from '@/app/_components/crm/dashboard/widget-meta'
+import {
+  ChartFrame,
+  ChartLegend,
+  ChartTooltip,
+  legendItemsOf,
+} from '@/app/_components/crm/dashboard/widgets/chart-parts'
 import { FunnelChart } from '@/app/_components/crm/dashboard/widgets/funnel-chart'
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
@@ -70,9 +77,9 @@ function nivoTheme(fontSize: number) {
     labels: { text: { fontSize, fontWeight: 600 } },
     tooltip: {
       container: {
-        background: 'var(--color-popover)',
-        color: 'var(--color-popover-foreground)',
-        fontSize: 12,
+        background: 'transparent',
+        boxShadow: 'none',
+        padding: 0,
       },
     },
   } as const
@@ -299,19 +306,15 @@ export function ChartWidget({
   const leftAxisName = isHorizontal ? categoryLegend : valueLegend
 
   /*
-   * O espaço embaixo do gráfico é compartilhado por até três elementos
-   * empilhados: tick labels do eixo X, o nome do eixo (axisBottom.legend) e
-   * a legenda de série (chart legend). O espaço à esquerda é compartilhado
-   * por tick labels do eixo Y e o nome do eixo (axisLeft.legend). Cada faixa
-   * reserva sua própria altura/largura e os offsets abaixo são derivados
-   * dela, para nunca ultrapassar a margem reservada (o que antes causava
-   * sobreposição/corte de texto).
+   * O espaço embaixo do gráfico é compartilhado por dois elementos
+   * empilhados: tick labels do eixo X e o nome do eixo (axisBottom.legend).
+   * A legenda de série é HTML fora do SVG (ChartLegend), então não disputa
+   * essa margem. O espaço à esquerda é compartilhado por tick labels do eixo
+   * Y e o nome do eixo (axisLeft.legend).
    */
   const scale = tv ? 1.5 : 1
   const TICK_SPACE_X = 24 * scale
   const AXIS_NAME_SPACE_X = 20 * scale
-  const SERIES_LEGEND_ITEM_HEIGHT = 16 * scale
-  const SERIES_LEGEND_SPACE = SERIES_LEGEND_ITEM_HEIGHT + 12 * scale
   // Barra horizontal: as categorias (ex.: nomes de agentes) ficam à
   // esquerda — reserva a largura do rótulo mais longo (com teto).
   const longestLabel = data.categories.reduce(
@@ -323,35 +326,14 @@ export function ChartWidget({
     : 32 * scale
   const AXIS_NAME_SPACE_Y = 20 * scale
 
-  const bottomMargin =
-    TICK_SPACE_X +
-    (bottomAxisName ? AXIS_NAME_SPACE_X : 0) +
-    (config.legend ? SERIES_LEGEND_SPACE : 0)
+  const bottomMargin = TICK_SPACE_X + (bottomAxisName ? AXIS_NAME_SPACE_X : 0)
   const axisBottomLegendOffset = TICK_SPACE_X + AXIS_NAME_SPACE_X / 2 + 4
-  // A legenda `bottom` do nivo ancora a borda de baixo do bloco: o topo dela
-  // fica `itemHeight` acima de `translateY`, abaixo do nome do eixo.
-  const seriesLegendTranslateY =
-    TICK_SPACE_X +
-    (bottomAxisName ? AXIS_NAME_SPACE_X : 0) +
-    6 +
-    SERIES_LEGEND_ITEM_HEIGHT
 
   const leftMargin = TICK_SPACE_Y + (leftAxisName ? AXIS_NAME_SPACE_Y : 0)
   const axisLeftLegendOffset = -(TICK_SPACE_Y + AXIS_NAME_SPACE_Y / 2 + 4)
 
-  const legends = config.legend
-    ? [
-        {
-          dataFrom: 'keys' as const,
-          anchor: 'bottom' as const,
-          direction: 'row' as const,
-          translateY: seriesLegendTranslateY,
-          itemWidth: 80 * scale,
-          itemHeight: SERIES_LEGEND_ITEM_HEIGHT,
-          symbolSize: 10,
-        },
-      ]
-    : []
+  const tooltipLarge = tv
+  const seriesLegend = legendItemsOf(data.seriesKeys, palette, config)
 
   /* --------------------------------- funnel -------------------------------- */
   if (config.chartType === 'funnel') {
@@ -370,25 +352,21 @@ export function ChartWidget({
 
   /* ---------------------------------- pie ---------------------------------- */
   if (config.chartType === 'pie') {
+    const emptyCategory = emptyValueLabel(config.source, config.xField)
     const pieData = data.categories.map((category) => ({
-      id: category,
+      id: category === '—' ? emptyCategory : category,
       value: data.totalOf(category),
     }))
-    const PIE_LEGEND_TRANSLATE_Y = 32
-    const PIE_LEGEND_HEIGHT = 16
-    const pieBottomMargin = config.legend
-      ? PIE_LEGEND_TRANSLATE_Y + PIE_LEGEND_HEIGHT + 8
-      : 12
+    const pieLegend = legendItemsOf(
+      pieData.map((slice) => String(slice.id)),
+      palette,
+      { legend: config.legend, yAxisName: '' },
+    )
     return (
-      <div className='h-full w-full text-muted-foreground'>
+      <ChartFrame legend={<ChartLegend items={pieLegend} large={tv} />}>
         <ResponsivePie
           data={pieData}
-          margin={{
-            top: 12,
-            right: 12,
-            bottom: pieBottomMargin,
-            left: 12,
-          }}
+          margin={{ top: 12, right: 12, bottom: 12, left: 12 }}
           innerRadius={0.5}
           padAngle={1}
           cornerRadius={3}
@@ -398,22 +376,16 @@ export function ChartWidget({
           enableArcLabels={config.dataLabels}
           arcLabelsTextColor='#fff'
           theme={theme}
-          legends={
-            config.legend
-              ? [
-                  {
-                    anchor: 'bottom',
-                    direction: 'row',
-                    translateY: PIE_LEGEND_TRANSLATE_Y,
-                    itemWidth: 70,
-                    itemHeight: PIE_LEGEND_HEIGHT,
-                    symbolSize: 10,
-                  },
-                ]
-              : []
-          }
+          tooltip={({ datum }) => (
+            <ChartTooltip
+              color={datum.color}
+              label={String(datum.label)}
+              value={datum.formattedValue}
+              large={tooltipLarge}
+            />
+          )}
         />
-      </div>
+      </ChartFrame>
     )
   }
 
@@ -427,14 +399,14 @@ export function ChartWidget({
       })),
     }))
     return (
-      <div className='h-full w-full text-muted-foreground'>
+      <ChartFrame legend={<ChartLegend items={seriesLegend} large={tv} />}>
         <ResponsiveLine
           data={lineData}
           margin={{
-            top: 12,
-            right: 16,
+            top: 16 * scale,
+            right: 32 * scale,
             bottom: bottomMargin,
-            left: leftMargin,
+            left: leftMargin + 8 * scale,
           }}
           colors={palette}
           curve='monotoneX'
@@ -445,7 +417,7 @@ export function ChartWidget({
           useMesh
           yScale={{
             type: 'linear',
-            min: config.yMin ?? 'auto',
+            min: config.yMin ?? (countTicks ? 0 : 'auto'),
             max: config.yMax ?? 'auto',
             stacked: config.stacked,
           }}
@@ -468,9 +440,17 @@ export function ChartWidget({
           gridYValues={countTicks ?? undefined}
           yFormat={durationTick}
           theme={theme}
-          legends={legends}
+          tooltip={({ point }) => (
+            <ChartTooltip
+              color={point.seriesColor}
+              title={String(point.data.xFormatted)}
+              label={String(point.seriesId)}
+              value={String(point.data.yFormatted)}
+              large={tooltipLarge}
+            />
+          )}
         />
-      </div>
+      </ChartFrame>
     )
   }
 
@@ -484,7 +464,7 @@ export function ChartWidget({
   })
 
   return (
-    <div className='h-full w-full text-muted-foreground'>
+    <ChartFrame legend={<ChartLegend items={seriesLegend} large={tv} />}>
       <ResponsiveBar
         data={barData}
         keys={data.seriesKeys}
@@ -523,8 +503,16 @@ export function ChartWidget({
         gridYValues={isHorizontal ? undefined : (countTicks ?? undefined)}
         gridXValues={isHorizontal ? (countTicks ?? undefined) : undefined}
         theme={theme}
-        legends={legends}
+        tooltip={({ color, indexValue, id, formattedValue }) => (
+          <ChartTooltip
+            color={color}
+            title={String(indexValue)}
+            label={String(id)}
+            value={formattedValue}
+            large={tooltipLarge}
+          />
+        )}
       />
-    </div>
+    </ChartFrame>
   )
 }
