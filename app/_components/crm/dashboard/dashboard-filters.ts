@@ -142,8 +142,8 @@ function mergeIntoSource<T extends Windowed>(
   now: Date,
   periodApplies = true,
 ): { merged: T; notApplied: DashboardFilter[] } {
-  const filters = [...(target.filters ?? [])]
-  let period = target.period
+  const filters: ViewConfig['filters'] = [...(target.filters ?? [])]
+  let period: Period | undefined = target.period
   const notApplied: DashboardFilter[] = []
   for (const { filter, value } of active) {
     if (filter.kind === 'period') {
