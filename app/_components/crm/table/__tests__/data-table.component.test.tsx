@@ -94,9 +94,8 @@ function renderedNames(): string[] {
   return screen.getAllByText(/^Pessoa \d{2}$/).map((el) => el.textContent ?? '')
 }
 
-/** Pager buttons carry their name as screen-reader text. */
 function pagerButton(name: string): HTMLElement {
-  return screen.getByText(name).closest('button') as HTMLElement
+  return screen.getByRole('button', { name })
 }
 
 function openHeaderMenu(label: string) {

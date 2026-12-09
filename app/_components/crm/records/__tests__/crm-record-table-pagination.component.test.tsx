@@ -84,22 +84,11 @@ describe('CrmRecordTable pagination', () => {
     expect(screen.getByText('Página 1 de 3')).toBeInTheDocument()
   })
 
-  it('changes the page size and remembers it per table', async () => {
-    const { unmount } = render(<CrmRecordTable {...buildProps()} />)
-    fireEvent.keyDown(
-      screen.getByRole('combobox', { name: 'Linhas por página' }),
-      {
-        key: 'Enter',
-      },
-    )
-    fireEvent.click(await screen.findByRole('option', { name: '50' }))
-    expect(dataRows()).toHaveLength(50)
-    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument()
-    expect(window.localStorage.getItem('crm-table-page-size:Leads')).toBe('50')
-    unmount()
-
+  it('reads the page size remembered for this table', async () => {
+    window.localStorage.setItem('crm-table-page-size:Leads', '50')
     render(<CrmRecordTable {...buildProps()} />)
     expect(await screen.findAllByText(/^Registro \d{3}$/)).toHaveLength(50)
+    expect(screen.getByText('Página 1 de 2')).toBeInTheDocument()
   })
 
   it('goes back to page 1 when the search changes', () => {

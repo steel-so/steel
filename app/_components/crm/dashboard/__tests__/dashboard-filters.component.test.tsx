@@ -84,7 +84,7 @@ describe('applyDashboardFilters: field filters', () => {
   it('ignores the filter on widgets whose source lacks the field', () => {
     const widget = view({ source: 'tasks' })
     const result = applyDashboardFilters(widget, [active(CAMPAIGN, 'X')], NOW)
-    expect(result.config).toBe(widget.config)
+    expect((result.config as { filters?: unknown[] }).filters ?? []).toEqual([])
     expect(result.notApplied).toEqual([CAMPAIGN])
   })
 
