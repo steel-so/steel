@@ -217,4 +217,77 @@ describe('<CrmResourceTable />', () => {
       title: 'Alfa 2',
     })
   })
+
+  it('sends the createExtra widget value in the POST payload', async () => {
+    const spy = mockFetch([
+      { method: 'POST', match: '/crm/things', data: { ...ITEMS[1], id: 'i3' } },
+    ])
+    renderTable({
+      newLabel: 'Novo item',
+      createExtra: {
+        key: 'tags',
+        label: 'Etiquetas',
+        render: ({ onChange }) => (
+          <button type='button' onClick={() => onChange(['x'])}>
+            Escolher etiqueta
+          </button>
+        ),
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Novo item' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText('Título'), {
+      target: { value: 'Gama' },
+    })
+    fireEvent.click(dialog.getByRole('button', { name: 'Escolher etiqueta' }))
+    fireEvent.click(await dialog.findByRole('button', { name: 'Criar' }))
+    await waitFor(() =>
+      expect(fetchBody(spy, '/crm/things')).toEqual({
+        title: 'Gama',
+        active: false,
+        tags: ['x'],
+      }),
+    )
+  })
+
+  it('narrows the rows with rowFilter', () => {
+    renderTable({ rowFilter: (row) => row.active })
+    expect(screen.getByText('Alfa')).toBeInTheDocument()
+    expect(screen.queryByText('Beta')).toBeNull()
+  })
+
+  it('gates alternateView patches with beforePatch', async () => {
+    const spy = mockFetch([
+      {
+        method: 'PATCH',
+        match: '/crm/things/i1',
+        data: { ...ITEMS[0], kind: 'B' },
+      },
+    ])
+    const beforePatch = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(async (_id, fields) => ({ ...fields, extra: 1 }))
+    renderTable({
+      beforePatch,
+      alternateView: ({ rows, patch }) => (
+        <button type='button' onClick={() => patch('i1', { kind: 'B' })}>
+          Mover {rows.length}
+        </button>
+      ),
+    })
+    const move = screen.getByRole('button', { name: 'Mover 2' })
+
+    fireEvent.click(move)
+    await waitFor(() => expect(beforePatch).toHaveBeenCalledTimes(1))
+    expect(spy).not.toHaveBeenCalled()
+
+    fireEvent.click(move)
+    await waitFor(() =>
+      expect(fetchBody(spy, '/crm/things/i1', 'PATCH')).toEqual({
+        kind: 'B',
+        extra: 1,
+      }),
+    )
+  })
 })

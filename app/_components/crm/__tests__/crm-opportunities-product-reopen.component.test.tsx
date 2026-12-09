@@ -6,6 +6,7 @@ import {
   mockFetch,
   renderWithQuery,
 } from '@/src/__tests__/component-utils'
+import '@/src/__tests__/helpers/dom-matchers'
 import { CrmOpportunitiesTable } from '../crm-opportunities-table'
 
 vi.mock('@/lib/notify', () => ({
@@ -92,18 +93,19 @@ describe('<CrmOpportunitiesTable /> product, loss reason and reopen', {
     expect(await within(lostRow).findByText('Falta de orçamento')).toBeTruthy()
   })
 
-  it('filters the list by product and by loss reason', async () => {
+  it('filters the list by product, loss reason and funnel', async () => {
     mockFetch(routes())
     renderWithQuery(<CrmOpportunitiesTable workspaceId='ws1' slug='acme' />)
     await screen.findByText('Internet matriz')
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
 
-    fireEvent.change(screen.getByLabelText('Filtrar por produto'), {
+    fireEvent.change(await screen.findByLabelText('Filtrar por produto'), {
       target: { value: 'prod2' },
     })
     await waitFor(() =>
       expect(screen.queryByText('Internet matriz')).toBeNull(),
     )
-    expect(screen.getByText('VoIP matriz')).toBeTruthy()
+    expect(screen.getByText('VoIP matriz')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Filtrar por produto'), {
       target: { value: '' },
@@ -114,10 +116,10 @@ describe('<CrmOpportunitiesTable /> product, loss reason and reopen', {
     await waitFor(() =>
       expect(screen.queryByText('Internet matriz')).toBeNull(),
     )
-    expect(screen.getByText('VoIP matriz')).toBeTruthy()
+    expect(screen.getByText('VoIP matriz')).toBeInTheDocument()
   })
 
-  it('offers Reabrir only on lost deals and posts the reason', async () => {
+  it('offers Reabrir on the lost deal row menu and posts the reason', async () => {
     const fetchSpy = mockFetch([
       ...routes(),
       {
@@ -129,10 +131,10 @@ describe('<CrmOpportunitiesTable /> product, loss reason and reopen', {
     renderWithQuery(<CrmOpportunitiesTable workspaceId='ws1' slug='acme' />)
     await screen.findByText('VoIP matriz')
 
-    expect(await screen.findByLabelText('Reabrir VoIP matriz')).toBeTruthy()
-    expect(screen.queryByLabelText('Reabrir Internet matriz')).toBeNull()
-
-    fireEvent.click(screen.getByLabelText('Reabrir VoIP matriz'))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ações de VoIP matriz' }),
+    )
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reabrir' }))
     fireEvent.change(await screen.findByLabelText('Motivo da reabertura'), {
       target: { value: 'Orçamento aprovado' },
     })

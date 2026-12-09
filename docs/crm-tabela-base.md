@@ -25,6 +25,13 @@ Toda lista do CRM usa `CrmRecordTable` (`app/_components/crm/records/crm-record-
 - `RecordColumn.sortValue` define a coluna ordenável (cabeçalho clicável e item no popover Ordenar). Não há modo "ordenado no servidor": todas as listas carregam o recurso inteiro e ordenam/filtram/paginam no cliente.
 - `CRM_TABLE_TOUR_ANCHORS`: `data-tour` dos tours (`crm-table-search`, `-filter`, `-sort`, `-new`). Passe em `tourAnchors`. Obs.: o tour de Contatos (`people.ts`) ainda aponta `crm-table-columns`, que não existe mais na tabela base.
 
+### Props de `CrmResourceTable` para telas com fluxo próprio (todas opcionais)
+
+- `createExtra`: widget extra do diálogo de criação; o valor vai no POST em `createExtra.key` quando não está vazio.
+- `beforePatch(id, fields)`: porta de toda edição de linha existente (salvar do painel, `patch` do `alternateView`). Resolve com os campos a enviar (pode acrescentar dados, como o motivo da perda) ou `null` para cancelar. O painel recebe isso como `beforeSave` (`RecordPanel`).
+- `alternateView`: além de um nó, aceita uma função `({ rows, patch, open }) => ReactNode`; `rows` já vem filtrado pela busca e por `rowFilter`, `patch` faz PATCH otimista passando por `beforePatch` e `open` abre o painel.
+- `rowFilter(row)`: predicado dos `filters` da tela (memoize com `useCallback`); mantém `items` estável, então edições locais não somem ao mudar o filtro.
+
 ## Auditoria
 
 Recursos do `DataTable` que sumem em todas as telas, com a troca:
@@ -42,7 +49,7 @@ Recursos do `DataTable` que sumem em todas as telas, com a troca:
 | Relatórios (`crm-reports-table`) **migrada** | TanStack Query, cliente | `disableInlineCreate`, `headerAction` (diálogo com modelos), `onOpenRecord` navega | navega ao construtor | **Não** | `primary` = diálogo existente (âncora `crm-reports-new`); `onOpen` navega; sem renomear (nome era somente leitura). |
 | Hook vault (`crm-hook-vault-table`) **migrada** | lista (hook), cliente | criar por diálogo, edição inline de 4 campos | painel padrão | **Sim** | `panel={{}}`; 4 campos editáveis, bom para painel. |
 | Empresas | lista, cliente; colunas de campos personalizados | `headerExtra` (importar, CNPJ em massa), `renderRecordExtra` (360, saúde, enriquecimento, documentos, timelines) | painel padrão com extras | **Sim** | `panel={{ renderExtra }}` leva os extras como estão; `options` = importar + CNPJ; campos personalizados entram via `customFieldColumns` em `columns`; achatar `customFields` nas linhas como hoje. |
-| Oportunidades | lista, cliente | `createExtra` (itens da oportunidade), `beforePatch` (motivo de perda), `kanban`, filtros produto/perda/funil, reabrir | painel com extras | **Sim** | Maior. `filters` para produto/perda; kanban via `alternateView` + alternância em `options`; `createExtra` e `beforePatch` não existem no `CrmResourceTable`: estender `CrmResourceTable`/`RecordPanel` (a etapa passa a mudar pelo painel e o kanban). Fazer por último. |
+| Oportunidades (`crm-opportunities-table`) **migrada** | lista, cliente | `createExtra` (itens da oportunidade), `beforePatch` (motivo de perda), `kanban`, filtros produto/perda/funil, reabrir | painel com extras | **Sim** | `filters` (produto, motivo da perda, funil) + `rowFilter`; kanban em `alternateView` (função) com a alternância tabela/kanban em `options` (âncora `crm-table-views`, escolha em localStorage); `createExtra` (itens) e `beforePatch` (motivo de perda, vale para painel e kanban); "Reabrir" no menu da linha e no painel. |
 | Tarefas | lista, cliente | `kanban` por status, toggle "Follow-ups atrasados" | painel padrão | **Sim** | Toggle em `chips`/`options`; kanban em `alternateView`. |
 | Produtos | lista, cliente | filtro Produto/Serviço (`headerExtra`) | painel padrão | **Sim** | Filtro vira `filters` ou botões em `options`; pré-filtrar `items`. |
 | Formulários | lista, cliente | `disableInlineCreate`, `headerAction` (diálogo de nome), `onOpenRecord` abre painel de estatísticas | painel de estatísticas (não de campos) | **Não** (painel próprio) | `primary` = botão do diálogo; `onOpen` abre `CrmFormStatsPanel`; editar = construtor. |
