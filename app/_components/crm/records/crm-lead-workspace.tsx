@@ -65,6 +65,7 @@ import {
   TEMPERATURES,
 } from './crm-lead-temperature'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
+import { RecordNoteComposer, RecordTaskButton } from './crm-record-quick-add'
 import { CrmRecordSheet } from './crm-record-sheet'
 import {
   CrmRecordTable,
@@ -712,6 +713,21 @@ function LeadSheet({
       activities={activities}
       notes={links.data?.notes.latest ?? []}
       noteTotal={links.data?.notes.total ?? 0}
+      noteAction={
+        <RecordNoteComposer
+          workspaceId={workspaceId}
+          target={{ leadId: lead.id }}
+          queryKeys={[['crm-lead-links', workspaceId, lead.id]]}
+        />
+      }
+      activityAction={
+        <RecordTaskButton
+          workspaceId={workspaceId}
+          target={{ leadId: lead.id }}
+          recordName={lead.name}
+          queryKeys={[['crm-lead-record', workspaceId, lead.id]]}
+        />
+      }
     />
   )
 }

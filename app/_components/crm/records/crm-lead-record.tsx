@@ -45,6 +45,7 @@ import {
   formatRecordDate,
   formatRecordDateTime,
 } from './crm-record-format'
+import { RecordNoteComposer, RecordTaskButton } from './crm-record-quick-add'
 
 const CHANNEL_LABELS = {
   PHONE: 'Telefone',
@@ -260,30 +261,48 @@ export function CrmLeadRecord({
             id: 'overview',
             label: 'Visão geral',
             content: (
-              <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-                <CrmMetricCard
-                  icon={StarIcon}
-                  label='Score'
-                  value={data?.score.total ?? lead.score}
-                  hint={data ? `${data.score.events} eventos` : undefined}
-                />
-                <CrmMetricCard
-                  icon={TargetDollarIcon}
-                  label='Oportunidades'
-                  value={opportunities.length}
-                />
-                <CrmMetricCard
-                  icon={Megaphone01Icon}
-                  label='Campanhas recebidas'
-                  value={campaigns.length}
-                />
-                <CrmMetricCard
-                  icon={Calendar01Icon}
-                  label='Reuniões'
-                  value={meetingList.length}
-                  hint={`${attemptList.length} tentativas de contato`}
-                />
-              </div>
+              <>
+                <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
+                  <CrmMetricCard
+                    icon={StarIcon}
+                    label='Score'
+                    value={data?.score.total ?? lead.score}
+                    hint={data ? `${data.score.events} eventos` : undefined}
+                  />
+                  <CrmMetricCard
+                    icon={TargetDollarIcon}
+                    label='Oportunidades'
+                    value={opportunities.length}
+                  />
+                  <CrmMetricCard
+                    icon={Megaphone01Icon}
+                    label='Campanhas'
+                    value={campaigns.length}
+                  />
+                  <CrmMetricCard
+                    icon={Calendar01Icon}
+                    label='Reuniões'
+                    value={meetingList.length}
+                    hint={`${attemptList.length} tentativas de contato`}
+                  />
+                </div>
+                {opportunities.length > 0 ? (
+                  <div className='space-y-2'>
+                    <h3 className='font-heading font-semibold text-sm'>
+                      Oportunidades
+                    </h3>
+                    {opportunities.slice(0, 3).map((item) => (
+                      <CrmRecordRow
+                        key={item.id}
+                        title={item.name}
+                        description={`${item.pipelineName} · ${item.stageName}`}
+                        trailing={formatBrl(item.amount)}
+                        href={`${base}/opportunities?record=${item.id}`}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </>
             ),
           },
           {
@@ -406,20 +425,36 @@ export function CrmLeadRecord({
             id: 'notes',
             label: 'Notas',
             count: noteTotal,
-            content:
-              (data?.notes.latest.length ?? 0) === 0 ? (
-                <CrmRecordEmpty>Nenhuma nota neste lead.</CrmRecordEmpty>
-              ) : (
-                <div className='space-y-2'>
-                  {data?.notes.latest.map((note) => (
-                    <CrmRecordRow
-                      key={note.id}
-                      title={note.title ?? 'Sem título'}
-                      trailing={formatRecordDate(note.createdAt)}
-                    />
-                  ))}
+            content: (
+              <div className='space-y-3'>
+                <div className='flex flex-wrap items-start gap-2'>
+                  <RecordNoteComposer
+                    workspaceId={workspaceId}
+                    target={{ leadId }}
+                    queryKeys={[['crm-lead-links', workspaceId, leadId]]}
+                  />
+                  <RecordTaskButton
+                    workspaceId={workspaceId}
+                    target={{ leadId }}
+                    recordName={lead.name}
+                    queryKeys={[['crm-lead-record', workspaceId, leadId]]}
+                  />
                 </div>
-              ),
+                {(data?.notes.latest.length ?? 0) === 0 ? (
+                  <CrmRecordEmpty>Nenhuma nota neste lead.</CrmRecordEmpty>
+                ) : (
+                  <div className='space-y-2'>
+                    {data?.notes.latest.map((note) => (
+                      <CrmRecordRow
+                        key={note.id}
+                        title={note.title ?? 'Sem título'}
+                        trailing={formatRecordDate(note.createdAt)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ),
           },
           {
             id: 'history',

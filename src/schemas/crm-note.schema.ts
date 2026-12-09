@@ -8,6 +8,7 @@ export const CreateCrmNoteSchema = z.object({
   companyId: z.string().optional(),
   personId: z.string().optional(),
   opportunityId: z.string().optional(),
+  leadId: z.string().optional(),
   /** Steel Agents citados com `@` na nota (acorda cada agente). */
   mentionedAgentIds: SteelAgentMentionsSchema,
 })

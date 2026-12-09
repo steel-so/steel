@@ -54,6 +54,7 @@ export const CrmNoteService = {
       companyId: dto.companyId,
       personId: dto.personId,
       opportunityId: dto.opportunityId,
+      leadId: dto.leadId,
     })
 
     if (!result.ok) {

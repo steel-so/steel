@@ -48,6 +48,7 @@ export const CrmNoteRepository = {
     companyId?: string
     personId?: string
     opportunityId?: string
+    leadId?: string
   }): Promise<Result<CrmNote>> {
     try {
       const position = await prisma.crmNote.count({
