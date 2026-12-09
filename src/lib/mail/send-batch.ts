@@ -17,7 +17,13 @@ import { resend } from '@/src/lib/mail/client'
 /** Resend accepts at most this many e-mails per batch call. */
 export const RESEND_BATCH_MAX = 100
 
-export type BatchEmail = Omit<CreateBatchEmailOptions, 'to'> & {
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
+  ? Omit<T, K>
+  : never
+
+// Resend's options are a union (html/text/react vs template); the built-in
+// `Omit` would collapse it and reject every concrete e-mail.
+export type BatchEmail = DistributiveOmit<CreateBatchEmailOptions, 'to'> & {
   from: string
   /** One recipient per e-mail (each one is personalized). */
   to: string
