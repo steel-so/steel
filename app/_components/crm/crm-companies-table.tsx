@@ -6,7 +6,8 @@ import { CompanyEnrichmentPanel } from '@/app/_components/crm/cnpj/company-enric
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { CustomerHealthPanel } from '@/app/_components/crm/health/health-panel'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { Customer360Panel } from '@/app/_components/customer-360/customer-360-panel'
@@ -28,6 +29,22 @@ import {
 import type { CrmCompanyDTO } from '@/types/crm-company'
 
 const LOOKUP_KINDS: LookupKind[] = ['users']
+
+const LIST_KEYS = [
+  'name',
+  'cnpj',
+  'tradeName',
+  'emails',
+  'phones',
+  'domain',
+  'size',
+  'registrationStatus',
+  'employees',
+  'arr',
+  'icp',
+  'accountOwnerId',
+  'updatedAt',
+]
 
 const COLUMNS: GridColumn[] = [
   {
@@ -169,8 +186,15 @@ export function CrmCompaniesTable({
     () => [...COLUMNS, ...customFieldColumns(customFields ?? [])],
     [customFields],
   )
-  // Achata `customFields.cf_<id>` para o topo do registro — as colunas
-  // dinâmicas leem `row.original[col.key]` (`cf_<id>`) diretamente.
+  const listKeys = useMemo(
+    () => [
+      ...LIST_KEYS,
+      ...customFieldColumns(customFields ?? []).map((c) => c.key),
+    ],
+    [customFields],
+  )
+  // Achata `customFields.cf_<id>` para o topo do registro: as colunas
+  // dinâmicas leem `row[col.key]` (`cf_<id>`) diretamente.
   const rows = useMemo(
     () =>
       items.map((item) => ({
@@ -181,80 +205,81 @@ export function CrmCompaniesTable({
   )
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
-      <div className='min-h-0 flex-1'>
-        <DataTable
-          columns={columns}
-          data={rows}
-          workspaceId={workspaceId}
-          slug={slug}
-          resource='companies'
-          createTitle='empresa'
-          lookups={lookups}
-          isLoading={isLoading}
-          error={error}
-          retrying={isRetrying}
-          searchPlaceholder='Buscar empresas…'
-          refetch={refetch}
-          headerExtra={
-            <>
-              <CrmImportButton
-                workspaceId={workspaceId}
-                entity='companies'
-                onImported={refetch}
-              />
-              {isPrivileged ? (
-                <CnpjBulkDialog
-                  workspaceId={workspaceId}
-                  onFinished={refetch}
-                />
-              ) : null}
-            </>
-          }
-          renderRecordExtra={(record) => (
-            <div className='flex flex-col gap-4'>
-              <CustomerContactButtons
-                workspaceId={workspaceId}
-                slug={slug}
-                target={{ companyId: record.id }}
-              />
-              <Customer360Panel
-                workspaceId={workspaceId}
-                slug={slug}
-                companyId={record.id}
-              />
-              <CustomerHealthPanel
-                workspaceId={workspaceId}
-                companyId={record.id}
-                canEdit={canEdit}
-              />
-              <CompanyEnrichmentPanel
-                workspaceId={workspaceId}
-                companyId={record.id}
-                cnpj={record.cnpj}
-                canEdit={canEdit}
-                onApplied={refetch}
-              />
-              <RecordDocumentsSection
-                workspaceId={workspaceId}
-                slug={slug}
-                link={{ companyId: record.id }}
-                listBy='companyId'
-              />
-              <CrmRecordTimeline
-                workspaceId={workspaceId}
-                companyId={record.id}
-                userMap={lookups.maps.users}
-              />
-              <CrmTimeline
-                workspaceId={workspaceId}
-                workspaceSlug={slug}
-                entity={{ type: 'COMPANY', id: record.id }}
-              />
-            </div>
-          )}
-        />
-      </div>
-    </div>
+    <CrmResourceTable
+      workspaceId={workspaceId}
+      slug={slug}
+      resource='companies'
+      title='Empresas'
+      noun={{ singular: 'empresa', plural: 'empresas' }}
+      columns={columns}
+      listKeys={listKeys}
+      lookups={lookups}
+      items={rows}
+      isLoading={isLoading}
+      error={error}
+      retrying={isRetrying}
+      refetch={refetch}
+      searchPlaceholder='Buscar empresas…'
+      emptyLabel='Nenhuma empresa ainda.'
+      newLabel='Nova empresa'
+      rowLabel={(row) => row.name}
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+      options={
+        <>
+          <CrmImportButton
+            workspaceId={workspaceId}
+            entity='companies'
+            onImported={refetch}
+          />
+          {isPrivileged ? (
+            <CnpjBulkDialog workspaceId={workspaceId} onFinished={refetch} />
+          ) : null}
+        </>
+      }
+      panel={{
+        renderExtra: (record) => (
+          <div className='flex flex-col gap-4'>
+            <CustomerContactButtons
+              workspaceId={workspaceId}
+              slug={slug}
+              target={{ companyId: record.id }}
+            />
+            <Customer360Panel
+              workspaceId={workspaceId}
+              slug={slug}
+              companyId={record.id}
+            />
+            <CustomerHealthPanel
+              workspaceId={workspaceId}
+              companyId={record.id}
+              canEdit={canEdit}
+            />
+            <CompanyEnrichmentPanel
+              workspaceId={workspaceId}
+              companyId={record.id}
+              cnpj={record.cnpj}
+              canEdit={canEdit}
+              onApplied={refetch}
+            />
+            <RecordDocumentsSection
+              workspaceId={workspaceId}
+              slug={slug}
+              link={{ companyId: record.id }}
+              listBy='companyId'
+            />
+            <CrmRecordTimeline
+              workspaceId={workspaceId}
+              companyId={record.id}
+              userMap={lookups.maps.users}
+            />
+            <CrmTimeline
+              workspaceId={workspaceId}
+              workspaceSlug={slug}
+              entity={{ type: 'COMPANY', id: record.id }}
+            />
+          </div>
+        ),
+      }}
+    />
   )
 }

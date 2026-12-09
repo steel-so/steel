@@ -1,11 +1,12 @@
 'use client'
 
 import { RefreshIcon } from '@hugeicons-pro/core-stroke-rounded'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { CrmCompetitorMetricsPanel } from '@/app/_components/crm/crm-competitor-metrics-panel'
 import { CrmCompetitorQuickAdd } from '@/app/_components/crm/crm-competitor-quick-add'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,14 @@ const COLUMNS: GridColumn[] = [
   { key: 'updatedAt', header: 'Última atualização', kind: 'readonly-date' },
 ]
 
+const LIST_KEYS = [
+  'handle',
+  'platform',
+  'followersCount',
+  'lastSyncedAt',
+  'updatedAt',
+]
+
 const LOOKUP_KINDS: LookupKind[] = []
 
 export function CrmCompetitorsTable({
@@ -70,7 +79,6 @@ export function CrmCompetitorsTable({
   const list = useCrmResourceList<CrmCompetitorDTO>(workspaceId, 'competitors')
   const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
   const [isSyncing, setIsSyncing] = useState(false)
 
   async function handleSyncNow() {
@@ -101,13 +109,26 @@ export function CrmCompetitorsTable({
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col gap-3'>
-      <div className='flex items-center justify-between'>
-        <p className='text-muted-foreground text-xs'>
-          Clique em um concorrente para ver o comparativo com a sua conta e
-          abrir a análise completa.
-        </p>
-        <div className='flex items-center gap-2'>
+    <CrmResourceTable
+      workspaceId={workspaceId}
+      slug={slug}
+      resource='competitors'
+      title='Concorrentes'
+      noun={{ singular: 'concorrente', plural: 'concorrentes' }}
+      columns={COLUMNS}
+      listKeys={LIST_KEYS}
+      lookups={lookups}
+      items={items}
+      isLoading={isLoading}
+      error={error}
+      retrying={isRetrying}
+      refetch={refetch}
+      searchPlaceholder='Buscar concorrentes…'
+      emptyLabel='Você ainda não cadastrou concorrentes.'
+      newLabel='Novo concorrente'
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+      options={
+        <>
           <Button
             variant='outline'
             size='sm'
@@ -118,29 +139,17 @@ export function CrmCompetitorsTable({
             {isSyncing ? 'Sincronizando…' : 'Sincronizar agora'}
           </Button>
           <CrmCompetitorQuickAdd workspaceId={workspaceId} onAdded={refetch} />
-        </div>
-      </div>
-      <DataTable
-        columns={columns}
-        data={items}
-        workspaceId={workspaceId}
-        slug={slug}
-        resource='competitors'
-        createTitle='concorrente'
-        lookups={lookups}
-        isLoading={isLoading}
-        error={error}
-        retrying={isRetrying}
-        searchPlaceholder='Buscar concorrentes…'
-        refetch={refetch}
-        renderRecordExtra={(record) => (
+        </>
+      }
+      panel={{
+        renderExtra: (record) => (
           <CrmCompetitorMetricsPanel
             workspaceId={workspaceId}
             competitorId={record.id}
             slug={slug}
           />
-        )}
-      />
-    </div>
+        ),
+      }}
+    />
   )
 }

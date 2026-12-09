@@ -21,14 +21,8 @@ export const crmPeopleTour: TourDefinition = {
     },
     {
       target: 'crm-table-filter',
-      title: 'Filtrar por coluna',
-      body: 'Refine a lista por qualquer coluna da tabela e combine vários filtros. Eles ficam salvos para você na próxima visita.',
-      placement: 'bottom',
-    },
-    {
-      target: 'crm-table-columns',
-      title: 'Escolher as colunas',
-      body: 'Mostre ou esconda colunas para ver só o que interessa. Campos personalizados que sua equipe criou também aparecem aqui.',
+      title: 'Filtrar',
+      body: 'Refine a lista pelos filtros disponíveis e combine vários. Para ordenar, use o botão Ordenar ou clique no cabeçalho de uma coluna.',
       placement: 'bottom',
     },
     {

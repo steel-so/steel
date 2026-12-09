@@ -132,6 +132,7 @@ export function CrmResourceTable<T extends WithId>({
   panel,
   onOpen,
   renameField,
+  rowLabel: labelOf,
   rowActions,
   filters,
   activeFilters,
@@ -175,6 +176,8 @@ export function CrmResourceTable<T extends WithId>({
   onOpen?: (row: T) => void | false
   /** Field (e.g. `title`) renamed from a "Renomear" row action. */
   renameField?: string
+  /** Accessible name of a row; defaults to the primary column's text. */
+  rowLabel?: (row: T) => string
   rowActions?: (row: T) => RecordRowAction<T>[]
   filters?: ReactNode
   activeFilters?: number
@@ -238,6 +241,8 @@ export function CrmResourceTable<T extends WithId>({
 
   const primaryColumn = columns.find((column) => column.primary) ?? columns[0]
   const rowLabel = (row: T) => {
+    const custom = labelOf?.(row)
+    if (custom) return custom
     const value = (row as Record<string, unknown>)[primaryColumn.key]
     return typeof value === 'string' && value ? value : row.id
   }
