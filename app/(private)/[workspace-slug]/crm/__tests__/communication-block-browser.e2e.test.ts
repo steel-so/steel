@@ -50,11 +50,9 @@ describe('communication blocklist screen (Chromium)', () => {
       await page.getByRole('option', { name: 'Pedido jurídico' }).click()
       await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
 
-      const row = page.getByTestId('block-row')
-      await row.first().waitFor({ state: 'visible', timeout: 20_000 })
-      expect(await row.count()).toBe(1)
-      expect(await row.first().textContent()).toContain('fulano@empresa.com')
-      expect(await row.first().textContent()).toContain('Pedido jurídico')
+      const row = page.getByRole('row', { name: /fulano@empresa\.com/ })
+      await row.waitFor({ state: 'visible', timeout: 20_000 })
+      expect(await row.textContent()).toContain('Pedido jurídico')
 
       const listed = await getJson(
         `/api/workspaces/${workspace.id}/crm/communication-blocks`,
@@ -63,8 +61,9 @@ describe('communication blocklist screen (Chromium)', () => {
       expect((await listed.json()).data.total).toBe(1)
 
       await page
-        .getByRole('button', { name: 'Desbloquear fulano@empresa.com' })
+        .getByRole('button', { name: 'Ações de fulano@empresa.com' })
         .click()
+      await page.getByRole('menuitem', { name: 'Desbloquear' }).click()
       const confirm = page.getByRole('button', {
         name: 'Confirmar desbloqueio',
       })

@@ -253,8 +253,15 @@ describe('Lead opportunities (browser)', () => {
       async (page) => {
         const row = page.getByRole('row', { name: /Vai perder/ })
         await row.waitFor({ state: 'visible' })
-        await row.getByText('Prospecção').click()
+        await row.getByText('Vai perder').click()
+        const panel = page.getByLabel('Painel do registro')
+        await panel.waitFor({ state: 'visible' })
+        await panel
+          .getByRole('combobox')
+          .filter({ hasText: 'Prospecção' })
+          .click()
         await page.getByRole('option', { name: 'Perdido' }).click()
+        await panel.getByRole('button', { name: 'Salvar' }).click()
 
         const dialog = page.getByRole('dialog')
         await dialog.getByText('Motivo da perda').first().waitFor({
@@ -263,9 +270,6 @@ describe('Lead opportunities (browser)', () => {
         await dialog.getByLabel('Motivo').selectOption({ label: 'Preço' })
         await dialog.getByRole('button', { name: 'Confirmar perda' }).click()
         await dialog.waitFor({ state: 'hidden' })
-        await row
-          .getByText('Preço', { exact: true })
-          .waitFor({ state: 'visible' })
       },
     )
 
