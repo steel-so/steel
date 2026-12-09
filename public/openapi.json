@@ -43546,7 +43546,7 @@
         "tags": ["CRM · Relatórios e dashboards"],
         "summary": "Dados de uma fonte dos dashboards",
         "operationId": "getWorkspacesByIdCrmDashboardsSourcesBySource",
-        "description": "Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde e campanhas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace; não são servidas no modo TV.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `dashboards` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde, campanhas e mudanças de etapa dos leads; `crm-leads` e `crm-opportunities` trazem as linhas das listas de leads e oportunidades com a equipe do responsável e, nos leads, as durações do ciclo de vendas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace; não são servidas no modo TV.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `dashboards` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -43565,7 +43565,10 @@
                 "crm-activities",
                 "crm-quotas",
                 "crm-health",
-                "crm-campaigns"
+                "crm-campaigns",
+                "crm-lead-stage-events",
+                "crm-leads",
+                "crm-opportunities"
               ]
             }
           }
@@ -44307,6 +44310,7 @@
                               "crm-quotas",
                               "crm-health",
                               "crm-campaigns",
+                              "crm-lead-stage-events",
                               "socials"
                             ]
                           },
@@ -44790,7 +44794,8 @@
                               "crm-activities",
                               "crm-quotas",
                               "crm-health",
-                              "crm-campaigns"
+                              "crm-campaigns",
+                              "crm-lead-stage-events"
                             ]
                           },
                           "fields": {
@@ -120687,6 +120692,7 @@
                               "crm-quotas",
                               "crm-health",
                               "crm-campaigns",
+                              "crm-lead-stage-events",
                               "socials"
                             ]
                           },
@@ -121170,7 +121176,8 @@
                               "crm-activities",
                               "crm-quotas",
                               "crm-health",
-                              "crm-campaigns"
+                              "crm-campaigns",
+                              "crm-lead-stage-events"
                             ]
                           },
                           "fields": {
@@ -167615,6 +167622,7 @@
                               "crm-quotas",
                               "crm-health",
                               "crm-campaigns",
+                              "crm-lead-stage-events",
                               "socials"
                             ]
                           },
@@ -168098,7 +168106,8 @@
                               "crm-activities",
                               "crm-quotas",
                               "crm-health",
-                              "crm-campaigns"
+                              "crm-campaigns",
+                              "crm-lead-stage-events"
                             ]
                           },
                           "fields": {
@@ -238312,7 +238321,7 @@
       "CrmDashboardSourceRow": {
         "type": "object",
         "additionalProperties": {},
-        "description": "Linha achatada da fonte, com rótulos em pt-BR e campos derivados (`types/crm-dashboard-source.d.ts`). `crm-proposals`: status, valor, responsável, `isAccepted`, `acceptedPct` (0/100 — a média é a taxa de aceite), `viewCount`, `daysToAccept`. `crm-contracts`: valor, `daysToEnd`, `isExpiringSoon`, `renewedPct`. `crm-charges`: Pix/boleto, `isPaid`, `paidPct`, `daysToPay`. `crm-activities`: ação, entidade, usuário. `crm-quotas`: meta, atingido (negócios ganhos por `wonAt`), `attainmentPct`. `crm-health`: clientes e oportunidades com `riskScore`, `healthScore`, `level`. `crm-campaigns`: envio, entrega, abertura, cliques e conversão por campanha.",
+        "description": "Linha achatada da fonte, com rótulos em pt-BR e campos derivados (`types/crm-dashboard-source.d.ts`). `crm-proposals`: status, valor, responsável, `isAccepted`, `acceptedPct` (0/100 — a média é a taxa de aceite), `viewCount`, `daysToAccept`. `crm-contracts`: valor, `monthlyValue`, `daysToEnd`, `isExpiringSoon`, `renewedPct`. `crm-charges`: Pix/boleto, `isPaid`, `paidPct`, `daysToPay`. `crm-activities`: ação, entidade, usuário. `crm-quotas`: meta, atingido (negócios ganhos por `wonAt`), `attainmentPct`. `crm-health`: clientes e oportunidades com `riskScore`, `healthScore`, `level`. `crm-campaigns`: envio, entrega, abertura, cliques e conversão por campanha. `crm-lead-stage-events`: mudanças de etapa dos leads (`fromStage`, `toStage`, `mode`, `team`). `crm-leads`: campos do lead mais `team`, `minutesToFirstContact`, `sellerResponseMinutes`, `proposalSentAt`, `cycleDays` e demais durações do ciclo. `crm-opportunities`: campos da oportunidade mais `team`.",
         "example": {
           "id": "ckp1",
           "name": "Proposta Acme",

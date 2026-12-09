@@ -169,7 +169,7 @@ describe('names behind ids', () => {
   it('shows names in a table widget', async () => {
     const spy = mockFetch([
       { match: '/crm/dashboards/lookups', data: LOOKUPS },
-      { match: '/crm/opportunities', data: ROWS },
+      { match: '/sources/crm-opportunities', data: ROWS },
     ])
     render(
       <ViewWidget

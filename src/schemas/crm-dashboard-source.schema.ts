@@ -14,13 +14,29 @@ export const CRM_DASHBOARD_SOURCES = [
   'crm-quotas',
   'crm-health',
   'crm-campaigns',
+  'crm-lead-stage-events',
 ] as const
 
-export type CrmDashboardSource = (typeof CRM_DASHBOARD_SOURCES)[number]
+/**
+ * Leads and opportunities keep their own source keys (`leads`,
+ * `opportunities`): these routes serve the same rows as their list endpoints
+ * plus the team and, for leads, the sales-cycle fields.
+ */
+export const CRM_DASHBOARD_ENRICHED_SOURCES = [
+  'crm-leads',
+  'crm-opportunities',
+] as const
 
-export const CrmDashboardSourceSchema = z.enum(CRM_DASHBOARD_SOURCES, {
-  error: 'Fonte de dados desconhecida',
-})
+export type CrmDashboardSource =
+  | (typeof CRM_DASHBOARD_SOURCES)[number]
+  | (typeof CRM_DASHBOARD_ENRICHED_SOURCES)[number]
+
+export const CrmDashboardSourceSchema = z.enum(
+  [...CRM_DASHBOARD_SOURCES, ...CRM_DASHBOARD_ENRICHED_SOURCES],
+  {
+    error: 'Fonte de dados desconhecida',
+  },
+)
 
 /** Params of `GET .../crm/dashboards/sources/[source]`. */
 export const CrmDashboardSourceParamsSchema = z.object({
@@ -41,4 +57,8 @@ export const CRM_DASHBOARD_ROW_LIMITS: Record<CrmDashboardSource, number> = {
   // Current state: one row per company / open deal.
   'crm-health': 10_000,
   'crm-campaigns': 5_000,
+  'crm-lead-stage-events': 20_000,
+  // Current state (no window), like the list endpoints they replace.
+  'crm-leads': 20_000,
+  'crm-opportunities': 20_000,
 }

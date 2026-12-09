@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ChartConfigSchema, ViewConfigSchema } from '../crm-dashboard.schema'
 import {
+  CRM_DASHBOARD_ENRICHED_SOURCES,
   CRM_DASHBOARD_ROW_LIMITS,
   CRM_DASHBOARD_SOURCES,
   CrmDashboardSourceParamsSchema,
@@ -10,6 +11,10 @@ import {
 describe('CrmDashboardSourceSchema', () => {
   it('should accept every CRM source and reject others', () => {
     for (const source of CRM_DASHBOARD_SOURCES) {
+      expect(CrmDashboardSourceSchema.parse(source)).toBe(source)
+      expect(CRM_DASHBOARD_ROW_LIMITS[source]).toBeGreaterThan(0)
+    }
+    for (const source of CRM_DASHBOARD_ENRICHED_SOURCES) {
       expect(CrmDashboardSourceSchema.parse(source)).toBe(source)
       expect(CRM_DASHBOARD_ROW_LIMITS[source]).toBeGreaterThan(0)
     }

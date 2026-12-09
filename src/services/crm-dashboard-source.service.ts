@@ -7,6 +7,9 @@ import {
   toCrmContractDashboardRow,
   toCrmCustomerHealthDashboardRow,
   toCrmEmailCampaignDashboardRow,
+  toCrmLeadDashboardRow,
+  toCrmLeadStageEventDashboardRow,
+  toCrmOpportunityDashboardRow,
   toCrmOpportunityHealthDashboardRow,
   toCrmProposalDashboardRow,
   toCrmQuotaDashboardRows,
@@ -124,6 +127,41 @@ const LOADERS: Record<CrmDashboardSource, Loader> = {
         toCrmEmailCampaignDashboardRow(c, emailById.get(c.id)),
       ),
     ])
+  },
+  'crm-lead-stage-events': async (workspaceId, since, limit) => {
+    const [events, members, teams] = await Promise.all([
+      Repo.stageEvents(workspaceId, since, limit),
+      Repo.memberNames(workspaceId),
+      Repo.memberTeams(workspaceId),
+    ])
+    if (!events.ok) return events
+    if (!members.ok) return members
+    if (!teams.ok) return teams
+    return ok(
+      events.value.map((e) =>
+        toCrmLeadStageEventDashboardRow(e, members.value, teams.value),
+      ),
+    )
+  },
+  'crm-leads': async (workspaceId, _since, limit) => {
+    const [leads, teams] = await Promise.all([
+      Repo.leads(workspaceId, limit),
+      Repo.memberTeams(workspaceId),
+    ])
+    if (!leads.ok) return leads
+    if (!teams.ok) return teams
+    return ok(leads.value.map((l) => toCrmLeadDashboardRow(l, teams.value)))
+  },
+  'crm-opportunities': async (workspaceId, _since, limit) => {
+    const [deals, teams] = await Promise.all([
+      Repo.opportunities(workspaceId, limit),
+      Repo.memberTeams(workspaceId),
+    ])
+    if (!deals.ok) return deals
+    if (!teams.ok) return teams
+    return ok(
+      deals.value.map((o) => toCrmOpportunityDashboardRow(o, teams.value)),
+    )
   },
 }
 

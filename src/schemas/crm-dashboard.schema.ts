@@ -130,6 +130,7 @@ export const VIEW_SOURCES = [
   'crm-quotas',
   'crm-health',
   'crm-campaigns',
+  'crm-lead-stage-events',
 ] as const
 export type ViewSource = (typeof VIEW_SOURCES)[number]
 

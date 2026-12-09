@@ -15,7 +15,11 @@ import {
 } from '@/app/_components/crm/dashboard/widget-data'
 import {
   moduleOfBasePath,
+  SOURCE_MODULE,
+  sourceResource,
   sourcesForBasePath,
+  VIEW_SOURCE_FIELDS,
+  VIEW_SOURCE_LABELS,
 } from '@/app/_components/crm/dashboard/widget-meta'
 import {
   CHART_SOURCES,
@@ -428,5 +432,118 @@ describe('aggregateChart series labels', () => {
     )
     expect(data.seriesKeys).toEqual(['Site', 'Sem origem'])
     expect(data.seriesKeys).not.toContain('—')
+  })
+})
+
+describe('sales-cycle fields', () => {
+  const leadRows: Row[] = [
+    { team: 'Inside', sellerResponseMinutes: 10, cycleDays: 4 },
+    { team: 'Inside', sellerResponseMinutes: 130, cycleDays: null },
+    { team: 'Field', sellerResponseMinutes: null, cycleDays: 10 },
+  ]
+  const leadChart = (input: Record<string, unknown>) =>
+    ChartConfigSchema.parse({ source: 'leads', ...input })
+
+  it('averages ignoring the leads without the duration', () => {
+    const config = leadChart({
+      chartType: 'aggregate',
+      yField: 'sellerResponseMinutes',
+      aggregation: 'avg',
+    })
+    const total = aggregateTotal(leadRows, config)
+    expect(total).toBe(70)
+    expect(formatAggregate(total, config)).toBe('1h 10min')
+  })
+
+  it('shows day-based cycles as durations and groups by team', () => {
+    const config = leadChart({
+      chartType: 'vertical',
+      xField: 'team',
+      yField: 'cycleDays',
+      aggregation: 'avg',
+    })
+    const data = aggregateChart(leadRows, config)
+    expect([...data.categories].sort()).toEqual(['Field', 'Inside'])
+    expect(data.valueAt('Inside', 'Total')).toBe(4)
+    expect(formatAggregate(10, config)).toBe('10d')
+    expect(formatCell('cycleDays', 3)).toBe('3d')
+    expect(formatCell('daysProposalToClose', 1.5)).toBe('1d 12h')
+    expect(formatCell('minutesToFirstContact', 130)).toBe('2h 10min')
+    expect(formatCell('cycleDays', null)).toBe('—')
+  })
+
+  it('sums the monthly value of the active contracts (MRR)', () => {
+    const contracts: Row[] = [
+      { status: 'Ativo', isActive: true, monthlyValue: 1000 },
+      { status: 'Ativo', isActive: true, monthlyValue: 500 },
+      { status: 'Expirado', isActive: false, monthlyValue: 900 },
+      { status: 'Ativo', isActive: true, monthlyValue: null },
+    ]
+    const config = ChartConfigSchema.parse({
+      source: 'crm-contracts',
+      chartType: 'aggregate',
+      yField: 'monthlyValue',
+      aggregation: 'sum',
+    })
+    for (const filter of [
+      { field: 'isActive', operator: 'equals', value: 'true' },
+      { field: 'isActive', operator: 'equals', value: 'Sim' },
+      { field: 'status', operator: 'equals', value: 'Ativo' },
+    ] as const) {
+      expect(aggregateTotal(contracts, { ...config, filters: [filter] })).toBe(
+        1500,
+      )
+    }
+  })
+
+  it('counts stage moves by destination stage', () => {
+    const events: Row[] = [
+      { toStage: 'Proposta enviada' },
+      { toStage: 'Proposta enviada' },
+      { toStage: 'Venda realizada' },
+    ]
+    const data = aggregateChart(
+      events,
+      ChartConfigSchema.parse({
+        source: 'crm-lead-stage-events',
+        chartType: 'vertical',
+        xField: 'toStage',
+        aggregation: 'count',
+      }),
+    )
+    expect(data.valueAt('Proposta enviada', 'Total')).toBe(2)
+    expect(data.valueAt('Venda realizada', 'Total')).toBe(1)
+  })
+
+  it('lists the new fields and the stage-event source for the CRM', () => {
+    const keys = (source: 'leads' | 'opportunities' | 'crm-contracts') =>
+      VIEW_SOURCE_FIELDS[source].map((field) => field.key)
+    expect(keys('leads')).toEqual(
+      expect.arrayContaining([
+        'team',
+        'firstContactAt',
+        'minutesToFirstContact',
+        'sellerResponseMinutes',
+        'proposalSentAt',
+        'daysFirstContactToProposal',
+        'daysProposalToClose',
+        'cycleDays',
+        'daysToClose',
+      ]),
+    )
+    expect(keys('opportunities')).toContain('team')
+    expect(keys('crm-contracts')).toContain('monthlyValue')
+    expect(VIEW_SOURCE_LABELS['crm-lead-stage-events']).toBe(
+      'Histórico de etapas dos leads',
+    )
+    expect(SOURCE_MODULE['crm-lead-stage-events']).toBe('CRM')
+    expect(VIEW_SOURCES).toContain('crm-lead-stage-events')
+    expect(sourceResource('crm-lead-stage-events')).toBe(
+      'crm/dashboards/sources/crm-lead-stage-events',
+    )
+    expect(sourceResource('leads')).toBe('crm/dashboards/sources/crm-leads')
+    expect(sourceResource('opportunities')).toBe(
+      'crm/dashboards/sources/crm-opportunities',
+    )
   })
 })
