@@ -23,7 +23,7 @@ export interface WorkflowIssue {
 const blank = (value: string | undefined | null): boolean =>
   !value || value.trim().length === 0
 
-function nodeIssues(node: CrmWorkflowNode): string[] {
+export function nodeIssues(node: CrmWorkflowNode): string[] {
   const data = node.data
   const out: string[] = []
   switch (data.type) {

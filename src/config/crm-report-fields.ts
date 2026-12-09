@@ -44,7 +44,7 @@ export const CRM_REPORT_FIELDS: Record<CrmReportSource, CrmReportFieldDef[]> = {
     { key: 'emails', label: 'E-mails', type: 'text' },
     { key: 'company', label: 'Empresa', type: 'text' },
     { key: 'source', label: 'Origem', type: 'text' },
-    { key: 'status', label: 'Status', type: 'text' },
+    { key: 'stage', label: 'Status de lead', type: 'text' },
     { key: 'score', label: 'Score', type: 'number' },
     { key: 'createdAt', label: 'Criado em', type: 'date' },
   ],

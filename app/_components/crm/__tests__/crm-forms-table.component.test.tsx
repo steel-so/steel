@@ -64,16 +64,33 @@ function setup(extra: Parameters<typeof mockFetch>[0] = []) {
 }
 
 describe('<CrmFormsTable />', () => {
-  it('creates a draft form and opens the builder', async () => {
+  it('asks for the name, then creates the form and opens the builder', async () => {
     const spy = setup()
-    fireEvent.click(screen.getByRole('button', { name: /novo formulário/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Novo formulário' }))
+    fireEvent.change(await screen.findByLabelText('Nome'), {
+      target: { value: '  Contato pelo site  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar e abrir' }))
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith('/acme/crm/forms/fm9'),
     )
-    expect(fetchBody(spy, /crm\/forms$/)).toEqual({ name: 'Novo formulário' })
+    expect(fetchBody(spy, /crm\/forms$/)).toEqual({ name: 'Contato pelo site' })
   })
 
-  it('reports a creation failure and re-enables the button', async () => {
+  it('does not create a form without a name', async () => {
+    const spy = setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Novo formulário' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Criar e abrir' }),
+    )
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith('Informe o nome do formulário'),
+    )
+    expect(fetchBody(spy, /crm\/forms$/)).toBeUndefined()
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('reports a creation failure and keeps the dialog usable', async () => {
     setup([
       {
         method: 'POST',
@@ -82,17 +99,21 @@ describe('<CrmFormsTable />', () => {
         error: 'Limite de formulários atingido',
       },
     ])
-    const btn = screen.getByRole('button', {
-      name: /novo formulário/i,
+    fireEvent.click(screen.getByRole('button', { name: 'Novo formulário' }))
+    fireEvent.change(await screen.findByLabelText('Nome'), {
+      target: { value: 'Contato' },
+    })
+    const confirm = screen.getByRole('button', {
+      name: 'Criar e abrir',
     }) as HTMLButtonElement
-    fireEvent.click(btn)
+    fireEvent.click(confirm)
     await waitFor(() =>
       expect(notify.error).toHaveBeenCalledWith(
         'Limite de formulários atingido',
       ),
     )
     expect(push).not.toHaveBeenCalled()
-    expect(btn.disabled).toBe(false)
+    expect(confirm.disabled).toBe(false)
   })
 
   it('opens and closes the stats panel for a record', async () => {

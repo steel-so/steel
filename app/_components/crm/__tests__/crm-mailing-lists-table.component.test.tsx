@@ -151,9 +151,7 @@ describe('<CrmMailingListsTable /> create', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }))
 
     await waitFor(() =>
-      expect(notify.success).toHaveBeenCalledWith(
-        'Lista criada. Agora é só adicionar os contatos.',
-      ),
+      expect(notify.success).toHaveBeenCalledWith('Lista criada'),
     )
     expect(fetchBody(spy, /crm\/mailing-lists$/)).toEqual({
       name: 'Newsletter',
@@ -161,6 +159,8 @@ describe('<CrmMailingListsTable /> create', () => {
     await waitFor(() =>
       expect(screen.queryByPlaceholderText('Ex: Clientes VIP')).toBeNull(),
     )
+    const urls = spy.mock.calls.map(([input]) => String(input))
+    expect(urls.filter((url) => url.includes('mailing-lists//'))).toEqual([])
   })
 })
 

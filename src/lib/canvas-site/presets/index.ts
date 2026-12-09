@@ -104,6 +104,7 @@ function template(
   description: string,
   kit: SiteKitId,
   sections: Array<SiteSectionType | SiteElementSectionType>,
+  tweakTheme?: (theme: SiteTheme) => void,
 ): SiteTemplate {
   return {
     id,
@@ -111,7 +112,11 @@ function template(
     description,
     kit,
     sections,
-    theme: () => structuredClone(SITE_KITS[kit].theme),
+    theme: () => {
+      const theme = structuredClone(SITE_KITS[kit].theme)
+      tweakTheme?.(theme)
+      return theme
+    },
     document: () =>
       toDocument(sections.map((type) => templateSection(type, SITE_KITS[kit]))),
   }
@@ -198,6 +203,11 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       'newsletter',
       'footer',
     ],
+    (theme) => {
+      theme.colors.primary = '#0f766e'
+      theme.colors.accent = '#d97706'
+      theme.colors.dark = '#0b2a2e'
+    },
   ),
   template(
     'loja',

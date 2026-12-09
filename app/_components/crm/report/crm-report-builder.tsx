@@ -242,7 +242,7 @@ function CrmReportBuilderInner({
               download
             >
               <SteelIcon icon={Download04Icon} strokeWidth={2} />
-              Excel
+              Excel (.xls)
             </a>
           }
         />

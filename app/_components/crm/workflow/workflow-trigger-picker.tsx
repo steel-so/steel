@@ -30,7 +30,10 @@ import {
   type TriggerConfigField,
   type TriggerFamily,
 } from '@/src/lib/crm-workflow/triggers'
-import type { CrmWorkflowTriggerData } from '@/src/schemas/crm-workflow.schema'
+import type {
+  CrmWorkflowBaseTriggerType,
+  CrmWorkflowTriggerData,
+} from '@/src/schemas/crm-workflow.schema'
 
 type IconType = typeof PlayIcon
 
@@ -78,6 +81,48 @@ export function systemTriggerMeta(type: string): {
     description: entry.description,
     icon: iconOf(entry),
   }
+}
+
+/** Default data of a base (non-automation) trigger. */
+export function defaultTriggerData(
+  type: CrmWorkflowBaseTriggerType,
+): CrmWorkflowTriggerData {
+  switch (type) {
+    case 'record-is-created':
+    case 'record-is-deleted':
+      return { type, entity: 'person' }
+    case 'record-is-updated':
+    case 'record-is-created-or-updated':
+      return { type, entity: 'person', fields: [] }
+    case 'launch-manually':
+      return { type, inputs: [] }
+    case 'on-a-schedule':
+      return { type, cron: '0 9 * * *', timezone: 'America/Sao_Paulo' }
+    case 'webhook':
+      return { type, token: makeWebhookToken() }
+    case 'newsletter-subscribed':
+    case 'newsletter-unsubscribed':
+    case 'newsletter-issue-opened':
+    case 'newsletter-link-clicked':
+      return { type }
+  }
+}
+
+function makeWebhookToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+}
+
+/** Default data of any trigger type, base or automation. */
+export function defaultDataForTriggerType(
+  type: string,
+): CrmWorkflowTriggerData | null {
+  if (isSystemTriggerType(type)) {
+    const entry = findTriggerEntry(type)
+    return entry ? triggerDataOf(entry) : null
+  }
+  return defaultTriggerData(type as CrmWorkflowBaseTriggerType)
 }
 
 /** Trigger data (to store in the workflow) of a registry entry. */

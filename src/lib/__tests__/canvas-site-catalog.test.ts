@@ -211,6 +211,15 @@ describe('presets', () => {
 })
 
 describe('templates', () => {
+  it('gives the B2B and consulting templates distinct themes', () => {
+    const byId = (id: string) =>
+      SITE_TEMPLATES.find((template) => template.id === id)
+    const empresa = byId('empresa')?.theme()
+    const consultoria = byId('consultoria')?.theme()
+    expect(empresa?.colors.primary).toBeDefined()
+    expect(consultoria?.colors.primary).not.toBe(empresa?.colors.primary)
+  })
+
   it('ships 6 valid full-page templates with their theme', () => {
     expect(SITE_TEMPLATES).toHaveLength(6)
     for (const template of SITE_TEMPLATES) {
