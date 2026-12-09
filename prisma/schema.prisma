@@ -3206,6 +3206,8 @@ model CrmLead {
   /// Canal de entrada (WhatsApp, Instagram, Site, Indicação etc.) — separado
   /// de `source`, que é texto livre para detalhe/campanha específica.
   channel           String?
+  /// Campanha de marketing que trouxe o lead (texto livre, ex.: utm_campaign).
+  campaign          String?
   /// Etapa do funil (Recebido -> Venda realizada/perdida). Movimentos manuais
   /// vão para qualquer etapa; a automação só avança — ver CrmLeadService e
   /// CrmLeadAutomationService.

@@ -59,6 +59,7 @@ const LEAD_COLUMNS = {
   linkedin: ['linkedin'],
   source: ['source', 'origem'],
   channel: ['channel', 'canal'],
+  campaign: ['campaign', 'campanha', 'utm_campaign'],
 } as const
 
 export const V1_LEAD_IMPORT_DEFAULT_SOURCE = 'Importação de arquivo'
@@ -86,6 +87,7 @@ function leadFromRecord(
     linkedin: pick(LEAD_COLUMNS.linkedin),
     source: pick(LEAD_COLUMNS.source) ?? defaultSource,
     channel: pick(LEAD_COLUMNS.channel),
+    campaign: pick(LEAD_COLUMNS.campaign),
   }
 }
 

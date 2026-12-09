@@ -40,6 +40,7 @@ const ALIASES: Record<Field, string[]> = {
   linkedin: ['linkedin', 'linkedin_url'],
   source: ['origem', 'source', 'fonte'],
   channel: ['canal', 'channel'],
+  campaign: ['campanha', 'campaign', 'utm_campaign'],
   cnpj: ['cnpj'],
   domain: ['dominio', 'domain', 'site', 'website', 'url'],
   employees: [
@@ -62,6 +63,7 @@ const FIELDS: Record<CrmImportEntity, Field[]> = {
     'linkedin',
     'source',
     'channel',
+    'campaign',
   ],
   people: ['name', 'email', 'phone', 'company', 'jobTitle', 'city', 'linkedin'],
   companies: [

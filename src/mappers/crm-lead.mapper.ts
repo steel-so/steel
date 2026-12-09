@@ -39,6 +39,7 @@ export function toCrmLeadDTO(lead: CrmLead): CrmLeadDTO {
     linkedin: lead.linkedin,
     source: lead.source,
     channel: lead.channel,
+    campaign: lead.campaign,
     stage: lead.stage,
     score: lead.score,
     temperature: lead.temperature,

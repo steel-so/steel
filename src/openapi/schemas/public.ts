@@ -114,6 +114,7 @@ export const CrmLeadDTO = dto(
     linkedin: z.string().nullable(),
     source: z.string().nullable().meta({ example: 'site' }),
     channel: z.string().nullable().meta({ example: 'API' }),
+    campaign: z.string().nullable().meta({ example: 'black-friday-2026' }),
     stage: z.enum(CRM_LEAD_STAGES),
     score: z
       .number()
