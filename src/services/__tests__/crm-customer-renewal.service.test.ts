@@ -6,6 +6,7 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/workspace-module-access.repository')
 vi.mock('@/src/repositories/crm-customer-growth.repository')

@@ -42,6 +42,7 @@ import {
   runCrmWorkflow,
 } from '@/src/services/crm-workflow-runner'
 import { assertModuleEnabled, assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmWorkflowLifecycleService } from './crm-workflow-lifecycle.service'
 
 function emptyDefinition(): CrmWorkflowDefinition {
@@ -103,6 +104,13 @@ export const CrmWorkflowService = {
       action: 'create',
       actorId,
       targetId: created.value.id,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'workflow',
+      event: 'created',
+      record: created.value,
     })
     return ok(toCrmWorkflowDTO(created.value))
   },
@@ -179,6 +187,14 @@ export const CrmWorkflowService = {
       targetId: workflowId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'workflow',
+      event: 'updated',
+      record: updated.value,
+      fields: Object.keys(dto),
+    })
     return ok(toCrmWorkflowDTO(updated.value))
   },
 
@@ -204,6 +220,13 @@ export const CrmWorkflowService = {
       action: 'delete',
       actorId,
       targetId: workflowId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'workflow',
+      event: 'deleted',
+      record: existing.value,
     })
     return ok(undefined)
   },

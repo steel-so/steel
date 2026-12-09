@@ -23,6 +23,7 @@ import { DocumentCrmRepository } from '@/src/repositories/document-crm.repositor
 import { DEFAULT_DOCUMENT_SETTINGS } from '@/src/schemas/document.schema'
 import type { CrmDocumentSummaryDTO } from '@/types/crm-document-summary'
 import { assertMember, assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmSettingsService } from './crm-settings.service'
 
 /**
@@ -263,6 +264,13 @@ export const DocumentCrmService = {
         leadId: input.leadId ?? null,
         opportunityId: input.opportunityId ?? null,
       },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'created',
+      record: created.value,
     })
     void indexSearchDocument('crm-document', workspaceId, created.value.id)
     return ok(toCrmDocumentSummaryDTO(created.value))

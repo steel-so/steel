@@ -110,7 +110,7 @@ describe('recordCrmActivity()', () => {
     })
 
     expect(mockedActivityRepo.record).toHaveBeenCalledWith(
-      expect.objectContaining({ summary: 'criou Anotação' }),
+      expect.objectContaining({ summary: 'criou Nota' }),
     )
   })
 
@@ -151,6 +151,68 @@ describe('recordCrmActivity()', () => {
         companyId: undefined,
         opportunityId: undefined,
         summary: 'atualizou Pessoa',
+      }),
+    )
+  })
+
+  it('should record a lead stage change with the transition', async () => {
+    mockedActivityRepo.record.mockResolvedValue(ok({} as never))
+
+    await recordCrmActivity({
+      workspaceId: 'ws1',
+      actorUserId: 'u1',
+      entity: 'lead',
+      event: 'stage_changed',
+      record: { id: 'l1', name: 'Ana' },
+      fields: ['NEW → WON'],
+    })
+
+    expect(mockedActivityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'STAGE_CHANGED',
+        entity: 'lead',
+        entityId: 'l1',
+        summary: 'mudou de etapa Lead Ana (NEW → WON)',
+      }),
+    )
+  })
+
+  it('should list only changed field names for a settings update', async () => {
+    mockedActivityRepo.record.mockResolvedValue(ok({} as never))
+
+    await recordCrmActivity({
+      workspaceId: 'ws1',
+      actorUserId: 'u1',
+      entity: 'settings',
+      event: 'updated',
+      record: { id: 'ws1' },
+      fields: ['currency', 'timezone'],
+    })
+
+    expect(mockedActivityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UPDATED',
+        entity: 'settings',
+        summary: 'atualizou Configuração (currency, timezone)',
+      }),
+    )
+  })
+
+  it('should record workflow activation', async () => {
+    mockedActivityRepo.record.mockResolvedValue(ok({} as never))
+
+    await recordCrmActivity({
+      workspaceId: 'ws1',
+      actorUserId: 'u1',
+      entity: 'workflow',
+      event: 'activated',
+      record: { id: 'w1', name: 'Boas-vindas' },
+    })
+
+    expect(mockedActivityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ACTIVATED',
+        summary: 'ativou Automação Boas-vindas',
       }),
     )
   })

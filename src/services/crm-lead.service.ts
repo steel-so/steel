@@ -81,6 +81,7 @@ import type {
 } from '@/types/crm-lead'
 import type { CrmPersonDTO } from '@/types/crm-person'
 import { assertModuleEnabled, assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { syncLeadContacts } from './crm-lead-contact-sync'
 import { ensureCustomerForWonLead } from './crm-lead-customer-hook'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
@@ -551,6 +552,14 @@ export const CrmLeadService = {
     // Na criação manual o usuário precisa saber que o lead já existe.
     if (!result.value.created) return err(crmLeadDuplicate())
 
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'lead',
+      event: 'created',
+      record: result.value.lead,
+    })
+
     return ok(result.value.lead)
   },
 
@@ -657,6 +666,14 @@ export const CrmLeadService = {
       targetId: leadId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'lead',
+      event: 'updated',
+      record: result.value,
+      fields: Object.keys(dto),
+    })
 
     emitLeadUpdated(
       workspaceId,
@@ -714,6 +731,13 @@ export const CrmLeadService = {
       action: 'delete',
       actorId,
       targetId: leadId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'lead',
+      event: 'deleted',
+      record: existing.value,
     })
 
     void dispatchCrmWorkflowRecordEvent({

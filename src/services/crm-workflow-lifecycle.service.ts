@@ -33,6 +33,7 @@ import type {
   PauseCrmWorkflowDTO,
 } from '@/src/schemas/crm-workflow.schema'
 import { assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import {
   resumeCrmWorkflowAfterDelay,
   resumeCrmWorkflowHeld,
@@ -81,6 +82,21 @@ function audit(
     actorId,
     targetId: workflowId,
     meta: { lifecycle: action, ...meta },
+  })
+}
+
+function recordLifecycle(
+  actorId: string,
+  workspaceId: string,
+  workflow: { id: string; name: string },
+  event: 'activated' | 'deactivated',
+) {
+  void recordCrmActivity({
+    workspaceId,
+    actorUserId: actorId,
+    entity: 'workflow',
+    event,
+    record: workflow,
   })
 }
 
@@ -187,6 +203,7 @@ export const CrmWorkflowLifecycleService = {
       version: activated.value.activated?.version,
       changeNote: dto.changeNote ?? null,
     })
+    recordLifecycle(actorId, workspaceId, reloaded.value, 'activated')
     return ok(toCrmWorkflowDTO(reloaded.value))
   },
 
@@ -218,6 +235,7 @@ export const CrmWorkflowLifecycleService = {
       status: 'PAUSED',
       inFlight: dto.inFlight,
     })
+    recordLifecycle(actorId, workspaceId, updated.value, 'deactivated')
     return ok(toCrmWorkflowDTO(updated.value))
   },
 
@@ -251,6 +269,7 @@ export const CrmWorkflowLifecycleService = {
       status: 'ACTIVE',
       resumedRuns: resumed,
     })
+    recordLifecycle(actorId, workspaceId, updated.value, 'activated')
     return ok(toCrmWorkflowDTO(updated.value))
   },
 
@@ -284,6 +303,7 @@ export const CrmWorkflowLifecycleService = {
       reason: dto.reason ?? null,
       canceledRuns,
     })
+    recordLifecycle(actorId, workspaceId, updated.value, 'deactivated')
     return ok({ ...toCrmWorkflowDTO(updated.value), canceledRuns })
   },
 

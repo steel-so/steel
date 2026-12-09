@@ -290,7 +290,7 @@ describe('CrmNoteService', () => {
         expect.objectContaining({
           action: 'DELETED',
           entityId: 'n1',
-          summary: 'removeu Anotação Ligar',
+          summary: 'removeu Nota Ligar',
         }),
       )
       expect(mockedDispatch).toHaveBeenCalledWith(

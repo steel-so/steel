@@ -30,6 +30,7 @@ import type {
   CrmCommunicationBlockListDTO,
 } from '@/types/crm-communication-block'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmCommunicationBlockService } from './crm-communication-block.service'
 
 const ENTITY = 'crm_communication_block'
@@ -118,6 +119,13 @@ export const CrmCommunicationBlockAdminService = {
         channelScope: dto.channelScope,
       },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'communication_block',
+      event: 'created',
+      record: { id: created.value.id, name: dto.kind },
+    })
     await emitCommunicationBlockEvent({
       workspaceId,
       action: 'blocked',
@@ -189,6 +197,14 @@ export const CrmCommunicationBlockAdminService = {
         alreadyBlocked: preview.alreadyBlocked,
       },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'communication_block',
+      event: 'imported',
+      record: { id: workspaceId, name: 'em lote' },
+      fields: [`${created.value} registros`],
+    })
     await emitCommunicationBlockEvent({
       workspaceId,
       action: 'imported',
@@ -253,6 +269,13 @@ export const CrmCommunicationBlockAdminService = {
       actorId,
       targetId: blockId,
       meta: { workspaceId, change: 'unblock', reason: dto.reason },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'communication_block',
+      event: 'deleted',
+      record: { id: blockId, name: found.value.kind },
     })
     await emitCommunicationBlockEvent({
       workspaceId,

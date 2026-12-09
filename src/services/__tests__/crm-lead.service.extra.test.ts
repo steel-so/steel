@@ -15,6 +15,7 @@ import { crmProposalNotFound, databaseError, notFound } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 import type { UpdateCrmLeadDTO } from '@/src/schemas/crm-lead.schema'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
 }))

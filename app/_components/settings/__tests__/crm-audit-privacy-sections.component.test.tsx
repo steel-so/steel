@@ -58,6 +58,30 @@ describe('<CrmAuditLogSection />', () => {
     expect(rows[0].textContent).toContain('—')
   })
 
+  it('shows entity labels in pt-BR', async () => {
+    mockFetch([
+      {
+        match: ACTIVITIES,
+        data: [
+          activity('a1', '2026-09-01T10:00:00.000Z', {
+            entity: 'opportunity',
+          }),
+          activity('a2', '2026-09-02T10:00:00.000Z', {
+            entity: 'custom_field',
+            action: 'ACTIVATED',
+          }),
+        ],
+      },
+    ])
+    render(<CrmAuditLogSection workspaceId={WS} />)
+    await screen.findByText('Resumo a1')
+
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[0].textContent).toContain('Campo customizado')
+    expect(rows[0].textContent).toContain('Ativado')
+    expect(rows[1].textContent).toContain('Oportunidade')
+  })
+
   it('caps the log at the 100 most recent entries', async () => {
     const many = Array.from({ length: 120 }, (_, i) =>
       activity(`a${i}`, new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString()),

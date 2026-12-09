@@ -6,6 +6,7 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { notFound } from '@/src/errors'
 import { ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
 }))
