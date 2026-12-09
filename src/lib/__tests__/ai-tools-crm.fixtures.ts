@@ -66,6 +66,7 @@ export function lead(over: Partial<CrmLeadDTO> = {}): CrmLeadDTO {
     linkedin: null,
     source: 'Site',
     channel: null,
+    campaign: null,
     stage: 'RECEIVED',
     score: 10,
     temperature: 'COLD',

@@ -223,6 +223,78 @@ describe('CrmDashboardService', () => {
     })
   })
 
+  describe('update() with dashboard filters', () => {
+    const settings = {
+      pages: ['Tela 1'],
+      filters: [
+        {
+          kind: 'field' as const,
+          key: 'campaign',
+          field: 'campaign',
+          label: 'Campanha',
+        },
+        { kind: 'period' as const, key: 'period', label: 'Período' },
+      ],
+    }
+
+    it('should store the filters in the settings and audit the change', async () => {
+      asRole('MEMBER')
+      mockedDashboardRepo.findById.mockResolvedValue(ok(dashboard()))
+      mockedDashboardRepo.update.mockResolvedValue(
+        ok(createFakeCrmDashboard({ id: 'd1', settings })),
+      )
+
+      const dto = expectOk(
+        await CrmDashboardService.update('u1', 'ws1', 'd1', { settings }),
+      )
+      expect(dto.settings.filters).toEqual(settings.filters)
+      expect(mockedDashboardRepo.update).toHaveBeenCalledWith('d1', {
+        title: undefined,
+        updatedById: 'u1',
+        settings,
+      })
+      expect(mockedAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'update',
+          meta: { fields: ['settings'] },
+        }),
+      )
+    })
+
+    it('should not let a VIEWER configure the filters', async () => {
+      asRole('VIEWER')
+      expectErr(
+        await CrmDashboardService.update('u1', 'ws1', 'd1', { settings }),
+        'FORBIDDEN',
+      )
+      expect(mockedDashboardRepo.update).not.toHaveBeenCalled()
+    })
+
+    it('should serve the filters to a VIEWER, who only applies them', async () => {
+      asRole('VIEWER')
+      mockedDashboardRepo.findById.mockResolvedValue(
+        ok(createFakeCrmDashboard({ id: 'd1', module: 'CRM', settings })),
+      )
+      const dto = expectOk(await CrmDashboardService.get('u1', 'ws1', 'd1'))
+      expect(dto.settings.filters).toEqual(settings.filters)
+    })
+
+    it('should serve a dashboard saved before the filters existed', async () => {
+      asRole('MEMBER')
+      mockedDashboardRepo.findById.mockResolvedValue(
+        ok(
+          createFakeCrmDashboard({
+            id: 'd1',
+            module: 'CRM',
+            settings: { pages: ['Antiga'], rotateSeconds: 30 },
+          }),
+        ),
+      )
+      const dto = expectOk(await CrmDashboardService.get('u1', 'ws1', 'd1'))
+      expect(dto.settings).toEqual({ pages: ['Antiga'] })
+    })
+  })
+
   describe('remove()', () => {
     it('should deny a MEMBER (members cannot delete dashboards)', async () => {
       asRole('MEMBER')

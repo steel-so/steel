@@ -564,3 +564,106 @@ describe('toCrmLeadStageEventDashboardRow', () => {
     })
   })
 })
+
+describe('product, company and campaign on the dashboard rows', () => {
+  const teams = new Map<string, string>()
+
+  it('lists the products of an opportunity once, with the inherited lead data', () => {
+    const row = toCrmOpportunityDashboardRow(
+      {
+        id: 'o1',
+        workspaceId: 'ws1',
+        name: 'Deal',
+        ownerId: null,
+        createdAt: d('2026-10-01T00:00:00.000Z'),
+        updatedAt: d('2026-10-01T00:00:00.000Z'),
+        product: { name: 'Plano Pro' },
+        lineItems: [{ name: 'Plano Pro' }, { name: 'Setup' }],
+        company: { name: 'Acme' },
+        lead: { campaign: 'Black Friday', channel: 'Site', segment: 'SaaS' },
+      } as never,
+      teams,
+    )
+    expect(row).toMatchObject({
+      product: ['Plano Pro', 'Setup'],
+      company: 'Acme',
+      campaign: 'Black Friday',
+      channel: 'Site',
+      segment: 'SaaS',
+    })
+    expect(row).not.toHaveProperty('lineItems')
+  })
+
+  it('has empty values for an opportunity without product, company or lead', () => {
+    const row = toCrmOpportunityDashboardRow(
+      {
+        id: 'o2',
+        workspaceId: 'ws1',
+        name: 'Deal',
+        ownerId: null,
+        createdAt: d('2026-10-01T00:00:00.000Z'),
+        updatedAt: d('2026-10-01T00:00:00.000Z'),
+        product: null,
+        lineItems: [],
+        company: null,
+        lead: null,
+      } as never,
+      teams,
+    )
+    expect(row).toMatchObject({
+      product: [],
+      company: null,
+      campaign: null,
+      channel: null,
+      segment: null,
+    })
+  })
+
+  it('takes the products of a proposal and of a contract from their deal', () => {
+    const deal = {
+      product: null,
+      lineItems: [{ name: 'Suporte 24h' }],
+    }
+    const proposalRow = toCrmProposalDashboardRow(
+      {
+        id: 'p1',
+        name: 'P',
+        status: 'DRAFT',
+        responsibleId: 'u1',
+        validUntil: null,
+        sentAt: null,
+        acceptedAt: null,
+        expiredAt: null,
+        createdAt: d('2026-10-01T12:00:00.000Z'),
+        responsible: { name: 'Ana' },
+        company: null,
+        contact: null,
+        opportunity: { name: 'Negócio', amount: dec(1), ...deal },
+        sections: [],
+        views: [],
+      } as never,
+      NOW,
+    )
+    expect(proposalRow.product).toEqual(['Suporte 24h'])
+    const contractRow = toCrmContractDashboardRow(
+      {
+        id: 'c1',
+        name: 'C',
+        status: 'ACTIVE',
+        ownerId: null,
+        value: dec(1),
+        startDate: d('2026-01-01T00:00:00.000Z'),
+        endDate: d('2026-12-01T00:00:00.000Z'),
+        autoRenews: false,
+        renewalOpportunityId: null,
+        renewalCreatedAt: null,
+        createdAt: d('2026-01-01T00:00:00.000Z'),
+        company: { name: 'Acme' },
+        opportunity: deal,
+      } as never,
+      new Map(),
+      NOW,
+    )
+    expect(contractRow.product).toEqual(['Suporte 24h'])
+  })
+})
