@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import {
@@ -52,28 +52,29 @@ export function CrmHookVaultTable({
   workspaceId: string
   slug: string
 }) {
-  const list = useCrmResourceList<CrmHookVaultItemDTO>(
-    workspaceId,
-    'hook-vault',
-  )
-  const { items, isLoading, error, isRetrying, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmHookVaultItemDTO>(workspaceId, 'hook-vault')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='hook-vault'
-      createTitle='hook'
+      title='Hooks'
+      noun={{ singular: 'hook', plural: 'hooks' }}
+      columns={COLUMNS}
       lookups={lookups}
+      items={items}
       isLoading={isLoading}
       error={error}
       retrying={isRetrying}
-      searchPlaceholder='Buscar hooks…'
       refetch={refetch}
+      searchPlaceholder='Buscar hooks…'
+      emptyLabel='Você ainda não guardou hooks.'
+      newLabel='Novo hook'
+      panel={{}}
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }

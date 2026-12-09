@@ -2,9 +2,10 @@
 
 import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CrmFormStatsPanel } from '@/app/_components/crm/crm-form-stats-panel'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -103,7 +104,6 @@ export function CrmFormsTable({
   const { items, isLoading, error, isRetrying, refetch } =
     useCrmResourceList<CrmFormDTO>(workspaceId, 'forms')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
   const [creating, setCreating] = useState(false)
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
@@ -130,23 +130,33 @@ export function CrmFormsTable({
 
   return (
     <>
-      <DataTable
-        columns={columns}
-        data={items}
+      <CrmResourceTable
         workspaceId={workspaceId}
         slug={slug}
         resource='forms'
-        createTitle='formulário'
+        title='Formulários'
+        noun={{ singular: 'formulário', plural: 'formulários' }}
+        columns={COLUMNS}
         lookups={lookups}
+        items={items}
         isLoading={isLoading}
         error={error}
         retrying={isRetrying}
-        searchPlaceholder='Buscar formulários…'
         refetch={refetch}
-        disableInlineCreate
-        headerAction={
+        searchPlaceholder='Buscar formulários…'
+        emptyLabel='Você ainda não tem formulários.'
+        onOpen={setStatsForm}
+        rowActions={(form) => [
+          {
+            key: 'builder',
+            label: 'Editar no construtor',
+            onSelect: () => router.push(`/${slug}/crm/forms/${form.id}`),
+          },
+        ]}
+        primary={
           <Button
             size='sm'
+            data-tour='crm-table-new'
             onClick={() => {
               setName('')
               setNaming(true)
@@ -156,7 +166,7 @@ export function CrmFormsTable({
             Novo formulário
           </Button>
         }
-        onOpenRecord={(record) => setStatsForm(record)}
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
       />
       <Dialog open={naming} onOpenChange={setNaming}>
         <DialogContent className='sm:max-w-md'>

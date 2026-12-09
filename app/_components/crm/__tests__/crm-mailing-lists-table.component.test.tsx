@@ -17,29 +17,25 @@ const notify = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; name: string }[]
-    headerAction?: React.ReactNode
-    onOpenRecord?: (r: { id: string }) => void
-  }) => (
-    <div>
-      {props.headerAction}
-      {props.data.map((row) => (
-        <button
-          key={row.id}
-          type='button'
-          onClick={() => props.onOpenRecord?.(row)}
-        >
-          abrir {row.name}
-        </button>
-      ))}
-    </div>
-  ),
-}))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
 
 const LIST = {
   id: 'l1',
@@ -171,9 +167,7 @@ async function chooseMenuItem(name: RegExp) {
 
 describe('<CrmMailingListsTable /> detail', () => {
   async function openDetail() {
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Clientes VIP' }),
-    )
+    fireEvent.click(await screen.findByText('Clientes VIP'))
     return screen.findByText('ana@acme.com')
   }
 
@@ -201,9 +195,7 @@ describe('<CrmMailingListsTable /> detail', () => {
 
   it('shows the empty members state', async () => {
     setup([{ match: '/mailing-lists/l1/members', data: [] }])
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Clientes VIP' }),
-    )
+    fireEvent.click(await screen.findByText('Clientes VIP'))
     expect(
       await screen.findByText(
         /Esta lista ainda não tem contatos\. Use as abas acima/,

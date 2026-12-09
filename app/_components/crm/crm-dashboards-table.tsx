@@ -1,7 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { useRouter } from 'next/navigation'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import {
@@ -19,7 +20,6 @@ const COLUMNS: GridColumn[] = [
     kind: 'text',
     required: true,
     primary: true,
-    linkView: true,
     placeholder: 'Painel sem título',
   },
   {
@@ -40,24 +40,34 @@ export function CrmDashboardsTable({
   workspaceId: string
   slug: string
 }) {
-  const list = useCrmResourceList<CrmDashboardDTO>(workspaceId, 'dashboards')
-  const { items, isLoading, error, refetch } = list
+  const router = useRouter()
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmDashboardDTO>(workspaceId, 'dashboards')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
+  const openDashboard = (dashboard: CrmDashboardDTO) =>
+    router.push(`/${slug}/crm/dashboards/${dashboard.id}`)
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='dashboards'
-      createTitle='painel'
+      title='Painéis'
+      noun={{ singular: 'painel', plural: 'painéis' }}
+      columns={COLUMNS}
       lookups={lookups}
+      items={items}
       isLoading={isLoading}
       error={error}
-      searchPlaceholder='Buscar painéis…'
+      retrying={isRetrying}
       refetch={refetch}
+      searchPlaceholder='Buscar painéis…'
+      emptyLabel='Você ainda não tem painéis.'
+      newLabel='Novo painel'
+      onCreated={openDashboard}
+      onOpen={openDashboard}
+      renameField='title'
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }

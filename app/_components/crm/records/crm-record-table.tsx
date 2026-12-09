@@ -3,9 +3,16 @@
 import {
   ArrowDown01Icon,
   ArrowUp01Icon,
+  MoreHorizontalIcon,
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { type ReactNode, useMemo, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { TableNoResults } from '@/app/_components/crm/table/table-no-results'
 import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
@@ -15,6 +22,7 @@ import {
   TableToolbar,
   type TableToolbarAnchors,
 } from '@/app/_components/crm/table/table-toolbar'
+import { useHorizontalWheelScroll } from '@/app/_components/crm/table/use-horizontal-wheel-scroll'
 import {
   TABLE_PAGE_SIZES,
   useTablePagination,
@@ -23,6 +31,12 @@ import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -92,7 +106,61 @@ export function sortRecords<T>(
     .map((entry) => entry.row)
 }
 
-type RecordRow = { id: string; name: string; avatarUrl?: string | null }
+type RecordRow = { id: string }
+
+/** One entry of a row's "Ações" menu. */
+export type RecordRowAction<T> = {
+  key: string
+  label: string
+  onSelect: (row: T) => void
+  destructive?: boolean
+}
+
+const NO_ROWS_CHECKED: ReadonlySet<string> = new Set()
+
+/** Accessible name of a row: its `name`, else its id. */
+function defaultRowLabel(row: RecordRow): string {
+  const name = (row as { name?: unknown }).name
+  return typeof name === 'string' && name ? name : row.id
+}
+
+function RecordRowActions<T>({
+  row,
+  label,
+  actions,
+}: {
+  row: T
+  label: string
+  actions: RecordRowAction<T>[]
+}) {
+  if (actions.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            aria-label={`Ações de ${label}`}
+          />
+        }
+      >
+        <SteelIcon icon={MoreHorizontalIcon} strokeWidth={2} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end'>
+        {actions.map((action) => (
+          <DropdownMenuItem
+            key={action.key}
+            variant={action.destructive ? 'destructive' : 'default'}
+            onClick={() => action.onSelect(row)}
+          >
+            {action.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 /** Wires the selection bar's "Excluir" to the resource's DELETE endpoint. */
 export type RecordBulkDelete = {
@@ -101,6 +169,16 @@ export type RecordBulkDelete = {
   resource: string
   noun: RecordNoun
   onDeleted: () => void
+  /** Also adds "Excluir" to each row's "Ações" menu (single record). */
+  rowDelete?: boolean
+}
+
+/** Anchors the CRM guided tours target on a table's toolbar. */
+export const CRM_TABLE_TOUR_ANCHORS: TableToolbarAnchors = {
+  search: { 'data-tour': 'crm-table-search' },
+  filter: { 'data-tour': 'crm-table-filter' },
+  sort: { 'data-tour': 'crm-table-sort' },
+  new: { 'data-tour': 'crm-table-new' },
 }
 
 function RecordSelectionBar({
@@ -199,6 +277,9 @@ export function CrmRecordTable<T extends RecordRow>({
   columns,
   selectedId,
   onSelect,
+  onOpen,
+  rowLabel = defaultRowLabel,
+  rowActions,
   search,
   onSearch,
   searchPlaceholder,
@@ -207,13 +288,17 @@ export function CrmRecordTable<T extends RecordRow>({
   chips,
   onNew,
   newLabel,
+  primary,
   options,
   onClearFilters,
   isLoading,
   emptyLabel,
+  emptyState,
+  alternateView,
   error,
   retrying,
   onRetry,
+  serverPaging,
   checked,
   onCheckedChange,
   tourAnchors,
@@ -224,7 +309,18 @@ export function CrmRecordTable<T extends RecordRow>({
   rows: T[]
   columns: RecordColumn<T>[]
   selectedId?: string | null
-  onSelect: (id: string) => void
+  /** Row click opens the record side panel (Leads, Contatos, Clientes). */
+  onSelect?: (id: string) => void
+  /**
+   * Row click (or Enter on the focused row) hands over the whole row, for
+   * screens that navigate or open their own dialog instead of a panel.
+   * Wins over `onSelect`; without either the rows are not clickable.
+   */
+  onOpen?: (row: T) => void
+  /** Accessible name of a row in its checkbox and actions menu; defaults to `name`. */
+  rowLabel?: (row: T) => string
+  /** Entries of the trailing "Ações" menu; the column is absent when omitted. */
+  rowActions?: (row: T) => RecordRowAction<T>[]
   search: string
   onSearch: (value: string) => void
   searchPlaceholder: string
@@ -234,18 +330,26 @@ export function CrmRecordTable<T extends RecordRow>({
   chips?: ReactNode
   onNew?: () => void
   newLabel?: string
+  /** Replaces the "Novo" button, for flows that need their own trigger. */
+  primary?: ReactNode
+  /** Secondary toolbar actions: import, export, view switches. */
   options?: ReactNode
   /** Resets search and filters; defaults to clearing the search. */
   onClearFilters?: () => void
   isLoading: boolean
   emptyLabel: string
+  /** Replaces `emptyLabel` when the list is empty, e.g. with a call to action. */
+  emptyState?: ReactNode
+  /** Replaces the table and its footer (kanban, cards); the toolbar stays. */
+  alternateView?: ReactNode
   /** Load failure message; shows a retry state instead of the empty hint. */
   error?: string | null
   /** True while a rate-limited request is being tried again. */
   retrying?: boolean
   onRetry?: () => void
-  checked: Set<string>
-  onCheckedChange: (next: Set<string>) => void
+  /** Row selection; without both props the table has no checkbox column. */
+  checked?: Set<string>
+  onCheckedChange?: (next: Set<string>) => void
   /** Guided-tour anchors for the toolbar parts and the table body. */
   tourAnchors?: TableToolbarAnchors
   /** Enables "Excluir" in the bar shown while rows are selected. */
@@ -257,7 +361,9 @@ export function CrmRecordTable<T extends RecordRow>({
       : '',
     'DELETE',
   )
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  useHorizontalWheelScroll(scrollRef)
+  const [confirmIds, setConfirmIds] = useState<string[] | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [sort, setSort] = useState<TableSort | null>(null)
   const sortableColumns = useMemo(
@@ -280,32 +386,64 @@ export function CrmRecordTable<T extends RecordRow>({
     title,
     `${search}|${activeFilters ?? 0}`,
   )
-  const pageRows = pagination.pageRows
-  const showPagination = pagination.show
+  const serverPageCount = serverPaging
+    ? Math.max(Math.ceil(serverPaging.total / serverPaging.pageSize), 1)
+    : 0
+  const pageRows = serverPaging ? sortedRows : pagination.pageRows
+  const showPagination = serverPaging ? serverPageCount > 1 : pagination.show
+  const selectable = checked !== undefined && onCheckedChange !== undefined
+  const checkedIds = checked ?? NO_ROWS_CHECKED
   const allChecked =
-    pageRows.length > 0 && pageRows.every((row) => checked.has(row.id))
+    pageRows.length > 0 && pageRows.every((row) => checkedIds.has(row.id))
+  const updateChecked = (next: Set<string>) => onCheckedChange?.(next)
   const toggle = (id: string, on: boolean) => {
-    const next = new Set(checked)
+    const next = new Set(checkedIds)
     if (on) next.add(id)
     else next.delete(id)
-    onCheckedChange(next)
+    updateChecked(next)
   }
 
-  const selectedIds = rows.filter((row) => checked.has(row.id)).map((r) => r.id)
+  const selectedIds = rows
+    .filter((row) => checkedIds.has(row.id))
+    .map((r) => r.id)
+  const mayDelete = Boolean(bulkDelete && canDelete)
+  const menuActions = (row: T): RecordRowAction<T>[] => [
+    ...(rowActions?.(row) ?? []),
+    ...(mayDelete && bulkDelete?.rowDelete
+      ? [
+          {
+            key: 'delete',
+            label: 'Excluir',
+            destructive: true,
+            onSelect: (target: T) => setConfirmIds([target.id]),
+          },
+        ]
+      : []),
+  ]
+  const hasRowMenu = Boolean(rowActions ?? (mayDelete && bulkDelete?.rowDelete))
+  const openRow = (row: T) => {
+    if (onOpen) onOpen(row)
+    else onSelect?.(row.id)
+  }
+  const clickable = Boolean(onOpen ?? onSelect)
+  const onRowKeyDown = (event: KeyboardEvent, row: T) => {
+    if (event.key !== 'Enter' || event.target !== event.currentTarget) return
+    openRow(row)
+  }
 
   const confirmDelete = async () => {
-    if (!bulkDelete) return
+    if (!bulkDelete || !confirmIds) return
     setDeleting(true)
     const result = await deleteCrmResources(
       bulkDelete.workspaceId,
       bulkDelete.resource,
-      selectedIds,
+      confirmIds,
     )
     setDeleting(false)
-    setConfirmOpen(false)
-    const remaining = new Set(checked)
+    setConfirmIds(null)
+    const remaining = new Set(checkedIds)
     for (const id of result.deleted) remaining.delete(id)
-    onCheckedChange(remaining)
+    updateChecked(remaining)
     if (result.deleted.length > 0) {
       const { singular, plural } = bulkDelete.noun
       notify.success(
@@ -340,32 +478,33 @@ export function CrmRecordTable<T extends RecordRow>({
         anchors={tourAnchors}
         actions={options}
         primary={
-          onNew ? (
+          primary ??
+          (onNew ? (
             <Button size='sm' onClick={onNew} {...tourAnchors?.new}>
               <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
               {newLabel}
             </Button>
-          ) : null
+          ) : null)
         }
       />
       {chips}
-      {selectedIds.length > 0 ? (
+      {selectable && selectedIds.length > 0 ? (
         <RecordSelectionBar
           count={selectedIds.length}
           noun={
             bulkDelete?.noun ?? { singular: 'registro', plural: 'registros' }
           }
-          onClear={() => onCheckedChange(new Set())}
-          onDelete={
-            bulkDelete && canDelete ? () => setConfirmOpen(true) : undefined
-          }
+          onClear={() => updateChecked(new Set())}
+          onDelete={mayDelete ? () => setConfirmIds(selectedIds) : undefined}
         />
       ) : null}
       {bulkDelete ? (
         <RecordDeleteDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          count={selectedIds.length}
+          open={confirmIds !== null}
+          onOpenChange={(open) => {
+            if (!open) setConfirmIds(null)
+          }}
+          count={confirmIds?.length ?? 0}
           noun={bulkDelete.noun}
           pending={deleting}
           onConfirm={() => void confirmDelete()}
@@ -376,8 +515,14 @@ export function CrmRecordTable<T extends RecordRow>({
           Muitas requisições em pouco tempo. Tentando de novo…
         </p>
       ) : null}
-      <div {...tourAnchors?.board} className='min-h-0 flex-1 overflow-auto'>
-        {isLoading ? (
+      <div
+        ref={scrollRef}
+        {...tourAnchors?.board}
+        className='min-h-0 flex-1 overflow-auto'
+      >
+        {alternateView ? (
+          alternateView
+        ) : isLoading ? (
           <div className='space-y-2 p-4'>
             {['a', 'b', 'c', 'd', 'e', 'f'].map((key) => (
               <Skeleton key={key} className='h-12 w-full' />
@@ -395,27 +540,31 @@ export function CrmRecordTable<T extends RecordRow>({
         ) : rows.length === 0 && (search.trim() || activeFilters) ? (
           <TableNoResults onClear={onClearFilters ?? (() => onSearch(''))} />
         ) : rows.length === 0 ? (
-          <p className='p-8 text-center text-muted-foreground text-sm'>
-            {emptyLabel}
-          </p>
+          (emptyState ?? (
+            <p className='p-8 text-center text-muted-foreground text-sm'>
+              {emptyLabel}
+            </p>
+          ))
         ) : (
           <Table>
             <TableHeader className={TABLE_HEADER_CLASS}>
               <TableRow>
-                <TableHead className='w-10 pl-4'>
-                  <Checkbox
-                    aria-label='Selecionar todos da página'
-                    checked={allChecked}
-                    onCheckedChange={(on) => {
-                      const next = new Set(checked)
-                      for (const row of pageRows) {
-                        if (on) next.add(row.id)
-                        else next.delete(row.id)
-                      }
-                      onCheckedChange(next)
-                    }}
-                  />
-                </TableHead>
+                {selectable ? (
+                  <TableHead className='w-10 pl-4'>
+                    <Checkbox
+                      aria-label='Selecionar todos da página'
+                      checked={allChecked}
+                      onCheckedChange={(on) => {
+                        const next = new Set(checkedIds)
+                        for (const row of pageRows) {
+                          if (on) next.add(row.id)
+                          else next.delete(row.id)
+                        }
+                        updateChecked(next)
+                      }}
+                    />
+                  </TableHead>
+                ) : null}
                 {columns.map((column) => (
                   <TableHead key={column.key} className={column.className}>
                     {column.sortValue ? (
@@ -442,6 +591,11 @@ export function CrmRecordTable<T extends RecordRow>({
                     )}
                   </TableHead>
                 ))}
+                {hasRowMenu ? (
+                  <TableHead className='w-10 pr-4'>
+                    <span className='sr-only'>Ações</span>
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -449,42 +603,69 @@ export function CrmRecordTable<T extends RecordRow>({
                 <TableRow
                   key={row.id}
                   data-state={row.id === selectedId ? 'selected' : undefined}
-                  className='cursor-pointer'
-                  onClick={() => onSelect(row.id)}
+                  className={clickable ? 'cursor-pointer' : undefined}
+                  tabIndex={onOpen ? 0 : undefined}
+                  onClick={clickable ? () => openRow(row) : undefined}
+                  onKeyDown={
+                    onOpen ? (event) => onRowKeyDown(event, row) : undefined
+                  }
                 >
-                  <TableCell
-                    className='pl-4'
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <Checkbox
-                      aria-label={`Selecionar ${row.name}`}
-                      checked={checked.has(row.id)}
-                      onCheckedChange={(on) => toggle(row.id, !!on)}
-                    />
-                  </TableCell>
+                  {selectable ? (
+                    <TableCell
+                      className='pl-4'
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Checkbox
+                        aria-label={`Selecionar ${rowLabel(row)}`}
+                        checked={checkedIds.has(row.id)}
+                        onCheckedChange={(on) => toggle(row.id, !!on)}
+                      />
+                    </TableCell>
+                  ) : null}
                   {columns.map((column) => (
                     <TableCell key={column.key} className={column.className}>
                       {column.cell(row)}
                     </TableCell>
                   ))}
+                  {hasRowMenu ? (
+                    <TableCell
+                      className='pr-4'
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <RecordRowActions
+                        row={row}
+                        label={rowLabel(row)}
+                        actions={menuActions(row)}
+                      />
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
       </div>
-      {showPagination && !isLoading && rows.length > 0 ? (
+      {showPagination && !alternateView && !isLoading && rows.length > 0 ? (
         <TablePagination
           selectedCount={selectedIds.length}
-          totalCount={rows.length}
+          totalCount={serverPaging ? serverPaging.total : rows.length}
           selectionLabel='selecionado(s)'
           hideEmptySelection
-          pageIndex={pagination.pageIndex}
-          pageCount={pagination.pageCount}
-          pageSize={pagination.pageSize}
-          pageSizes={pagination.pageSizes}
+          pageIndex={
+            serverPaging ? serverPaging.page - 1 : pagination.pageIndex
+          }
+          pageCount={serverPaging ? serverPageCount : pagination.pageCount}
+          pageSize={serverPaging ? serverPaging.pageSize : pagination.pageSize}
+          pageSizes={
+            serverPaging ? [serverPaging.pageSize] : pagination.pageSizes
+          }
+          hidePageSize={serverPaging !== undefined}
           onPageSizeChange={pagination.onPageSizeChange}
-          onPageChange={pagination.onPageChange}
+          onPageChange={(index) =>
+            serverPaging
+              ? serverPaging.onPageChange(index + 1)
+              : pagination.onPageChange(index)
+          }
         />
       ) : null}
     </div>

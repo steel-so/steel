@@ -1,11 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type FetchRoute,
   fetchBody,
   mockFetch,
   renderWithQuery,
 } from '@/src/__tests__/component-utils'
+import '@/src/__tests__/helpers/dom-matchers'
 import { CrmOpportunitiesTable } from '../crm-opportunities-table'
 
 const notify = vi.hoisted(() => ({
@@ -79,6 +80,8 @@ async function createFromDialog(label: string, value: string) {
 }
 
 describe('<CrmOpportunitiesTable />', { timeout: 15_000 }, () => {
+  beforeEach(() => window.localStorage.clear())
+
   it('resolves pipeline, stage, company, contact and owner names', async () => {
     mockFetch(baseRoutes())
     renderTable()
@@ -106,7 +109,7 @@ describe('<CrmOpportunitiesTable />', { timeout: 15_000 }, () => {
     renderTable()
     await screen.findByText('Nada por aqui ainda')
 
-    fireEvent.click(screen.getAllByText(/^Nov[oa] oportunidade$/)[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nova oportunidade' }))
     await createFromDialog('Nome', 'Renovação Beta')
 
     await waitFor(() =>
@@ -123,7 +126,7 @@ describe('<CrmOpportunitiesTable />', { timeout: 15_000 }, () => {
       'tr',
     ) as HTMLElement
 
-    fireEvent.click(within(row).getByLabelText('Abrir detalhes'))
+    fireEvent.click(within(row).getByText('Renovação anual — Acme'))
 
     expect(
       (await screen.findAllByText('Produtos e serviços')).length,
@@ -137,29 +140,21 @@ describe('<CrmOpportunitiesTable />', { timeout: 15_000 }, () => {
     expect(screen.getByText('Gerar proposta')).toBeTruthy()
   })
 
-  it('parses a pt-BR decimal amount typed inline', async () => {
-    const fetchSpy = mockFetch([
-      ...baseRoutes(),
-      {
-        method: 'PATCH',
-        match: '/crm/opportunities/o1',
-        data: { ...OPPORTUNITY, amount: 1234.5 },
-      },
-    ])
+  it('opens the panel from the ?record link', async () => {
+    window.history.replaceState(null, '', '/?record=o1')
+    mockFetch(baseRoutes())
     renderTable()
-    const row = (await screen.findByText('Renovação anual — Acme')).closest(
-      'tr',
-    ) as HTMLElement
 
-    fireEvent.click(within(row).getByText(/R\$\s?48\.000/))
-    const input = within(row).getByDisplayValue('48000')
-    fireEvent.change(input, { target: { value: '1234,5' } })
-    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(await screen.findByText('Gerar proposta')).toBeInTheDocument()
+    window.history.replaceState(null, '', '/')
+  })
 
-    await waitFor(() =>
-      expect(fetchBody(fetchSpy, '/crm/opportunities/o1', 'PATCH')).toEqual({
-        amount: 1234.5,
-      }),
-    )
+  it('opens the create dialog from the ?new link', async () => {
+    window.history.replaceState(null, '', '/?new=1')
+    mockFetch(baseRoutes())
+    renderTable()
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    window.history.replaceState(null, '', '/')
   })
 })

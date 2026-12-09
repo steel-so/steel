@@ -134,8 +134,9 @@ describe('<CrmCustomFieldsPanel />', () => {
 
   it('deletes a field', async () => {
     const spy = setup()
-    const row = (await screen.findByText('cnpj')).closest('tr') as HTMLElement
-    fireEvent.click(row.querySelector('button') as HTMLElement)
+    await screen.findByText('cnpj')
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de CNPJ' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remover' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Remover' }))
     await waitFor(() =>
       expect(notify.success).toHaveBeenCalledWith('Campo removido'),

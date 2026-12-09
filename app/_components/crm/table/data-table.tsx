@@ -47,10 +47,7 @@ import {
   RecordFilter,
   type RecordFilterOption,
 } from '@/app/_components/crm/records/crm-record-list'
-import {
-  type CreateExtraField,
-  CreateRecordDialog,
-} from '@/app/_components/crm/table/create-record-dialog'
+import { CreateRecordDialog } from '@/app/_components/crm/table/create-record-dialog'
 import {
   buildGridColumns,
   type GridColumn,
@@ -68,6 +65,7 @@ import {
 import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useHorizontalWheelScroll } from '@/app/_components/crm/table/use-horizontal-wheel-scroll'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import {
   focusedRow,
@@ -727,9 +725,7 @@ export function DataTable<TData extends WithId>({
   headerExtra,
   onOpenRecord,
   renderRecordExtra,
-  createExtra,
   kanban,
-  beforePatch,
 }: {
   columns: GridColumn[]
   data: TData[]
@@ -770,20 +766,6 @@ export function DataTable<TData extends WithId>({
    * items de uma oportunidade). Recebe o registro aberto.
    */
   renderRecordExtra?: (record: TData) => React.ReactNode
-  /**
-   * Extra field in the create dialog, stored under `key` in the POST payload
-   * (ex.: products/services linked to a new opportunity).
-   */
-  createExtra?: CreateExtraField
-  /**
-   * Gate for every inline/kanban edit: may ask the user for more data and
-   * resolve to the fields to send, or `null` to cancel the edit (e.g. the
-   * loss reason dialog when a deal is moved to a LOST stage).
-   */
-  beforePatch?: (
-    id: string,
-    fields: Record<string, unknown>,
-  ) => Promise<Record<string, unknown> | null>
   /**
    * Habilita a opção de visualização em Kanban (além da tabela) — colunas
    * fixas de um campo categórico (ex.: status). Arrastar um card entre
@@ -896,6 +878,7 @@ export function DataTable<TData extends WithId>({
 
   /** Roda do mouse vertical → rolagem horizontal da tabela (sem segurar Shift). */
   const tableScrollRef = React.useRef<HTMLDivElement>(null)
+  useHorizontalWheelScroll(tableScrollRef)
   React.useEffect(() => {
     const el = tableScrollRef.current
     if (!el) return
@@ -963,16 +946,7 @@ export function DataTable<TData extends WithId>({
     [workspaceId, resource, refetch, newRowId],
   )
 
-  const patch = React.useCallback(
-    (id: string, fields: Record<string, unknown>) => {
-      if (!beforePatch) return applyPatch(id, fields)
-      void beforePatch(id, fields).then((resolved) => {
-        if (resolved) applyPatch(id, resolved)
-        else refetch()
-      })
-    },
-    [beforePatch, applyPatch, refetch],
-  )
+  const patch = applyPatch
 
   const removeRow = React.useCallback(
     (id: string) => {
@@ -1694,7 +1668,6 @@ export function DataTable<TData extends WithId>({
         workspaceId={workspaceId}
         slug={slug}
         onCreate={createRecord}
-        extra={createExtra}
       />
 
       {/* Painel lateral de detalhes/edição do registro */}

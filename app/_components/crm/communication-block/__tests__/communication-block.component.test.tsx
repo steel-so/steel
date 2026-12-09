@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchBody,
@@ -50,6 +50,11 @@ function page(items: CrmCommunicationBlockDTO[]) {
   return { items, total: items.length, page: 1, pageSize: 50 }
 }
 
+async function findBlockRows() {
+  await screen.findByRole('columnheader', { name: /Valor/ })
+  return screen.getAllByRole('row').slice(1)
+}
+
 // Base UI only commits a mouse selection that started on the item itself,
 // so a pointerdown must precede the click.
 async function chooseOption(trigger: HTMLElement, option: string) {
@@ -83,7 +88,7 @@ describe('CommunicationBlockPanel', () => {
     ])
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
 
-    const rows = await screen.findAllByTestId('block-row')
+    const rows = await findBlockRows()
     expect(rows).toHaveLength(2)
     expect(rows[0].textContent).toContain('fulano@empresa.com')
     expect(rows[0].textContent).toContain('Reclamação')
@@ -190,8 +195,11 @@ describe('CommunicationBlockPanel', () => {
 
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Desbloquear fulano@empresa.com',
+        name: 'Ações de fulano@empresa.com',
       }),
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Desbloquear' }),
     )
     const confirm = await screen.findByRole('button', {
       name: 'Confirmar desbloqueio',
@@ -260,12 +268,16 @@ describe('CommunicationBlockPanel', () => {
       },
     ])
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
-    await screen.findAllByTestId('block-row')
+    await findBlockRows()
 
     fireEvent.click(screen.getByRole('button', { name: /^Ordenar/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Valor' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Valor',
+      }),
+    )
 
-    const rows = screen.getAllByTestId('block-row')
+    const rows = await findBlockRows()
     expect(rows[0].textContent).toContain('alfa@empresa.com')
     expect(rows[1].textContent).toContain('zeta@empresa.com')
   })
@@ -275,12 +287,14 @@ describe('CommunicationBlockPanel', () => {
     mockFetch([{ match: API, data: page([block()]) }])
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
 
-    await screen.findByTestId('block-row')
+    await screen.findByText('fulano@empresa.com')
     expect(
       screen.queryByRole('button', { name: /Bloquear contato/ }),
     ).toBeNull()
     expect(screen.queryByRole('button', { name: /Importar CSV/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Desbloquear/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /^Ações de fulano/ }),
+    ).toBeNull()
     expect(
       screen.getByText('Só administradores podem alterar a lista.'),
     ).toBeTruthy()

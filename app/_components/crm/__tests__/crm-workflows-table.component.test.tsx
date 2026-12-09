@@ -16,29 +16,25 @@ vi.mock('next/navigation', () => ({
 
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/notify', () => ({ notify }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; name: string }[]
-    headerAction?: React.ReactNode
-    onOpenRecord?: (r: { id: string }) => void
-  }) => (
-    <div>
-      {props.headerAction}
-      {props.data.map((row) => (
-        <button
-          key={row.id}
-          type='button'
-          onClick={() => props.onOpenRecord?.(row)}
-        >
-          abrir {row.name}
-        </button>
-      ))}
-    </div>
-  ),
-}))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
 
 function setup(extra: Parameters<typeof mockFetch>[0] = []) {
   const spy = mockFetch([
@@ -61,9 +57,7 @@ async function openDialog() {
 describe('<CrmWorkflowsTable />', () => {
   it('opens an existing workflow in the canvas', async () => {
     setup()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Boas-vindas' }),
-    )
+    fireEvent.click(await screen.findByText('Boas-vindas'))
     expect(push).toHaveBeenCalledWith('/acme/crm/workflows/wf1')
   })
 

@@ -1,13 +1,12 @@
-'use client'
-
-import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
-import { useState } from 'react'
-import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
-import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
-import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
-import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
-import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
-import { useTableView } from '@/app/_components/crm/table/use-table-view'
+import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { useMemo, useState } from 'react'
+import {
+  CRM_TABLE_TOUR_ANCHORS,
+  CrmRecordTable,
+  type RecordColumn,
+} from '@/app/_components/crm/records/crm-record-table'
+import { useRecordSearch } from '@/app/_components/crm/records/use-record-search'
+import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -31,14 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { notify } from '@/lib/notify'
 import {
   useCreateCrmCustomField,
@@ -46,6 +37,7 @@ import {
   useDeleteCrmCustomField,
 } from '@/src/hooks/use-crm-custom-field'
 import type {
+  CrmCustomFieldDefinitionDTO,
   CrmCustomFieldEntityDTO,
   CrmCustomFieldTypeDTO,
 } from '@/types/crm-custom-field'
@@ -80,25 +72,46 @@ const TYPE_LABELS: Record<CrmCustomFieldTypeDTO, string> = {
   CEP: 'CEP',
 }
 
+const FIELD_COLUMNS: RecordColumn<CrmCustomFieldDefinitionDTO>[] = [
+  {
+    key: 'key',
+    header: 'Chave',
+    cell: (field) => field.key,
+    sortValue: (field) => field.key,
+  },
+  {
+    key: 'label',
+    header: 'Rótulo',
+    cell: (field) => field.label,
+    sortValue: (field) => field.label,
+  },
+  {
+    key: 'type',
+    header: 'Tipo',
+    cell: (field) => TYPE_LABELS[field.type],
+    sortValue: (field) => TYPE_LABELS[field.type],
+  },
+]
+
+const fieldSearchText = (field: CrmCustomFieldDefinitionDTO) =>
+  `${field.key} ${field.label} ${TYPE_LABELS[field.type]}`
+
 export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
   const [entity, setEntity] = useState<CrmCustomFieldEntityDTO>('COMPANY')
-  const { data: fields, isLoading } = useCrmCustomFields(workspaceId, entity)
+  const fieldsQuery = useCrmCustomFields(workspaceId, entity)
+  const { data: fields, isLoading, refetch } = fieldsQuery
+  const tableState = queryTableState(fieldsQuery)
   const deleteField = useDeleteCrmCustomField(workspaceId)
   const entityLabel = ENTITY_LABELS[entity].toLowerCase()
   const canCreate = useCan('custom-fields', 'CREATE')
   const canDelete = useCan('custom-fields', 'DELETE')
-  const view = useTableView(
-    fields ?? [],
-    [
-      { key: 'key', label: 'Chave', value: (field) => field.key },
-      { key: 'label', label: 'Rótulo', value: (field) => field.label },
-      {
-        key: 'type',
-        label: 'Tipo',
-        value: (field) => TYPE_LABELS[field.type],
-      },
-    ],
-    (field) => `${field.key} ${field.label} ${TYPE_LABELS[field.type]}`,
+  const [removing, setRemoving] = useState<CrmCustomFieldDefinitionDTO | null>(
+    null,
+  )
+  const items = useMemo(() => fields ?? [], [fields])
+  const { search, setSearch, filtered } = useRecordSearch(
+    items,
+    fieldSearchText,
   )
 
   async function handleDelete(definitionId: string) {
@@ -110,102 +123,79 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
     }
   }
 
-  const pager = usePagedTableView(view, 'custom-fields')
-
   return (
-    <div className='flex h-full min-h-0 flex-col gap-3'>
-      <div className='flex items-center justify-between'>
-        <Select
-          items={ENTITIES.map((e) => ({
-            value: e,
-            label: ENTITY_LABELS[e],
-          }))}
-          value={entity}
-          onValueChange={(value) => setEntity(value as CrmCustomFieldEntityDTO)}
-        >
-          <SelectTrigger className='w-48'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {ENTITIES.map((e) => (
-                <SelectItem key={e} value={e}>
-                  {ENTITY_LABELS[e]}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        {canCreate ? (
-          <CreateCrmCustomFieldDialog
-            workspaceId={workspaceId}
-            entity={entity}
-          />
-        ) : null}
-      </div>
-      <TableToolbar
-        className='px-0 py-0'
-        search={view.search}
-        onSearch={view.setSearch}
+    <div className='flex h-full min-h-0 flex-col'>
+      <CrmRecordTable
+        title='Campos customizados'
+        total={items.length}
+        rows={filtered}
+        columns={FIELD_COLUMNS}
+        rowLabel={(field) => field.label}
+        rowActions={() =>
+          canDelete
+            ? [
+                {
+                  key: 'remove',
+                  label: 'Remover',
+                  destructive: true,
+                  onSelect: setRemoving,
+                },
+              ]
+            : []
+        }
+        search={search}
+        onSearch={setSearch}
         searchPlaceholder='Buscar campos'
-        sortOptions={view.sortOptions}
-        sort={view.sort}
-        onSortChange={view.setSort}
+        options={
+          <Select
+            items={ENTITIES.map((e) => ({
+              value: e,
+              label: ENTITY_LABELS[e],
+            }))}
+            value={entity}
+            onValueChange={(value) =>
+              setEntity(value as CrmCustomFieldEntityDTO)
+            }
+          >
+            <SelectTrigger className='w-48' aria-label='Tipo de registro'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {ENTITIES.map((e) => (
+                  <SelectItem key={e} value={e}>
+                    {ENTITY_LABELS[e]}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        }
+        primary={
+          canCreate ? (
+            <CreateCrmCustomFieldDialog
+              workspaceId={workspaceId}
+              entity={entity}
+            />
+          ) : null
+        }
+        isLoading={isLoading}
+        emptyLabel={`Nenhum campo personalizado para ${entityLabel}`}
+        error={tableState.error}
+        retrying={tableState.retrying}
+        onRetry={() => void refetch()}
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
       />
-      <div className='min-h-0 flex-1 overflow-y-auto'>
-        <Table containerClassName='overflow-x-visible'>
-          <TableHeader className={TABLE_HEADER_CLASS}>
-            <TableRow>
-              <TableHead>Chave</TableHead>
-              <TableHead>Rótulo</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead className='w-10' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!isLoading && fields?.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={4}
-                  className='text-center text-muted-foreground'
-                >
-                  Nenhum campo personalizado para {entityLabel}
-                </TableCell>
-              </TableRow>
-            )}
-            {view.noResults && (
-              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
-            )}
-            {pager.pageRows.map((field) => (
-              <TableRow key={field.id}>
-                <TableCell>{field.key}</TableCell>
-                <TableCell>{field.label}</TableCell>
-                <TableCell>{TYPE_LABELS[field.type]}</TableCell>
-                <TableCell>
-                  {canDelete ? (
-                    <ConfirmAction
-                      trigger={
-                        <Button
-                          variant='ghost'
-                          size='icon-xs'
-                          aria-label={`Remover campo ${field.label}`}
-                        >
-                          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-                        </Button>
-                      }
-                      title={`Remover o campo "${field.label}"?`}
-                      description='Os valores já preenchidos neste campo deixam de aparecer nos registros. Não é possível desfazer.'
-                      confirmLabel='Remover'
-                      onConfirm={() => handleDelete(field.id)}
-                    />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <PagedTableFooter pagination={pager} />
+      <ConfirmAction
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={`Remover o campo "${removing?.label ?? ''}"?`}
+        description='Os valores já preenchidos neste campo deixam de aparecer nos registros. Não é possível desfazer.'
+        confirmLabel='Remover'
+        onConfirm={() => (removing ? handleDelete(removing.id) : undefined)}
+      />
     </div>
   )
 }

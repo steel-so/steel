@@ -1,13 +1,12 @@
-'use client'
-
-import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
-import { useState } from 'react'
-import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
-import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
-import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
-import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
-import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
-import { useTableView } from '@/app/_components/crm/table/use-table-view'
+import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { useMemo, useState } from 'react'
+import {
+  CRM_TABLE_TOUR_ANCHORS,
+  CrmRecordTable,
+  type RecordColumn,
+} from '@/app/_components/crm/records/crm-record-table'
+import { useRecordSearch } from '@/app/_components/crm/records/use-record-search'
+import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -29,14 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { notify } from '@/lib/notify'
 import {
   useCreateCrmCalendarEvent,
@@ -50,6 +41,9 @@ import {
   useDeleteCrmEmailMessage,
 } from '@/src/hooks/use-crm-email-sync'
 import type {
+  CrmCalendarEventDTO,
+  CrmEmailAccountDTO,
+  CrmEmailMessageDTO,
   CrmEmailProviderDTO,
   CrmMailDirectionDTO,
 } from '@/types/crm-email-sync'
@@ -83,25 +77,107 @@ export function CrmEmailSyncPanel({ workspaceId }: { workspaceId: string }) {
   )
 }
 
+const TABLE_FRAME =
+  'flex max-h-[28rem] min-h-0 flex-col overflow-hidden rounded-lg border border-border'
+
+const providerLabel = (provider: string) =>
+  PROVIDER_LABELS[provider] ?? provider
+const directionLabel = (direction: CrmMailDirectionDTO) =>
+  direction === 'OUTBOUND' ? 'Enviado' : 'Recebido'
+
+const ACCOUNT_COLUMNS: RecordColumn<CrmEmailAccountDTO>[] = [
+  {
+    key: 'provider',
+    header: 'Provedor',
+    cell: (account) => providerLabel(account.provider),
+    sortValue: (account) => providerLabel(account.provider),
+  },
+  {
+    key: 'email',
+    header: 'E-mail',
+    cell: (account) => account.email,
+    sortValue: (account) => account.email,
+  },
+]
+
+const accountSearchText = (account: CrmEmailAccountDTO) =>
+  `${providerLabel(account.provider)} ${account.email}`
+
 function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
-  const { data: accounts, isLoading } = useCrmEmailAccounts(workspaceId)
-  const view = useTableView(
-    accounts ?? [],
-    [
-      {
-        key: 'provider',
-        label: 'Provedor',
-        value: (account) =>
-          PROVIDER_LABELS[account.provider] ?? account.provider,
-      },
-      { key: 'email', label: 'E-mail', value: (account) => account.email },
-    ],
-    (account) =>
-      `${PROVIDER_LABELS[account.provider] ?? account.provider} ${account.email}`,
+  const accountsQuery = useCrmEmailAccounts(workspaceId)
+  const { data: accounts, isLoading, refetch } = accountsQuery
+  const tableState = queryTableState(accountsQuery)
+  const items = useMemo(() => accounts ?? [], [accounts])
+  const { search, setSearch, filtered } = useRecordSearch(
+    items,
+    accountSearchText,
   )
   const deleteAccount = useDeleteCrmEmailAccount(workspaceId)
-  const canCreate = useCan('email', 'CREATE')
   const canDelete = useCan('email', 'DELETE')
+  const [removing, setRemoving] = useState<CrmEmailAccountDTO | null>(null)
+
+  async function handleDelete(accountId: string) {
+    try {
+      await deleteAccount.mutateAsync(accountId)
+      notify.success('Conta removida')
+    } catch (err) {
+      notify.error(err)
+    }
+  }
+
+  return (
+    <div className='flex flex-col gap-3'>
+      <p className='text-muted-foreground text-xs'>
+        Registrar uma conta não conecta a caixa de entrada: serve só para
+        agrupar os e-mails e eventos que você lançar manualmente.
+      </p>
+      <div className={TABLE_FRAME}>
+        <CrmRecordTable
+          title='Contas de e-mail'
+          total={items.length}
+          rows={filtered}
+          columns={ACCOUNT_COLUMNS}
+          rowLabel={(account) => account.email}
+          rowActions={() =>
+            canDelete
+              ? [
+                  {
+                    key: 'remove',
+                    label: 'Remover',
+                    destructive: true,
+                    onSelect: setRemoving,
+                  },
+                ]
+              : []
+          }
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder='Buscar contas'
+          primary={<CreateAccountDialog workspaceId={workspaceId} />}
+          isLoading={isLoading}
+          emptyLabel='Nenhuma conta registrada'
+          error={tableState.error}
+          retrying={tableState.retrying}
+          onRetry={() => void refetch()}
+          tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+        />
+      </div>
+      <ConfirmAction
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title='Remover esta conta?'
+        description='A conta deixa de ser listada aqui. Não é possível desfazer.'
+        confirmLabel='Remover'
+        onConfirm={() => (removing ? handleDelete(removing.id) : undefined)}
+      />
+    </div>
+  )
+}
+
+function CreateAccountDialog({ workspaceId }: { workspaceId: string }) {
+  const canCreate = useCan('email', 'CREATE')
   const [open, setOpen] = useState(false)
   const [provider, setProvider] = useState<CrmEmailProviderDTO>('GMAIL')
   const [email, setEmail] = useState('')
@@ -124,196 +200,188 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
     }
   }
 
-  async function handleDelete(accountId: string) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            variant='default'
+            disabled={!canCreate}
+            title={
+              canCreate
+                ? undefined
+                : 'Você não tem permissão para adicionar registros de e-mail'
+            }
+          >
+            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+            Nova conta
+          </Button>
+        }
+      />
+      <DialogContent className='w-full sm:max-w-md'>
+        <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
+          <FieldGroup>
+            <Field>
+              <Select
+                items={[
+                  { value: 'GMAIL', label: 'Gmail' },
+                  { value: 'OUTLOOK', label: 'Outlook' },
+                ]}
+                value={provider}
+                onValueChange={(value) =>
+                  setProvider(value as CrmEmailProviderDTO)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value='GMAIL'>Gmail</SelectItem>
+                    <SelectItem value='OUTLOOK'>Outlook</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <Input
+                placeholder='E-mail'
+                type='email'
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+          </FieldGroup>
+          <div className='flex justify-end gap-2'>
+            <DialogClose
+              render={
+                <Button
+                  variant='outline'
+                  size='sm'
+                  type='button'
+                  onClick={handleClose}
+                >
+                  Cancelar
+                </Button>
+              }
+            />
+            <Button
+              size='sm'
+              type='submit'
+              disabled={createAccount.isPending || !email}
+            >
+              {createAccount.isPending ? 'Criando...' : 'Registrar'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const MESSAGE_COLUMNS: RecordColumn<CrmEmailMessageDTO>[] = [
+  {
+    key: 'direction',
+    header: 'Direção',
+    cell: (message) => (
+      <Badge variant={message.direction === 'OUTBOUND' ? 'default' : 'outline'}>
+        {directionLabel(message.direction)}
+      </Badge>
+    ),
+    sortValue: (message) => directionLabel(message.direction),
+  },
+  {
+    key: 'from',
+    header: 'De',
+    cell: (message) => message.fromEmail,
+    sortValue: (message) => message.fromEmail,
+  },
+  {
+    key: 'to',
+    header: 'Para',
+    cell: (message) => message.toEmails.join(', ') || '-',
+    sortValue: (message) => message.toEmails.join(', '),
+  },
+]
+
+const messageSearchText = (message: CrmEmailMessageDTO) =>
+  `${message.fromEmail} ${message.toEmails.join(' ')} ${directionLabel(message.direction)}`
+
+function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
+  const messagesQuery = useCrmEmailMessages(workspaceId)
+  const { data: messages, isLoading, refetch } = messagesQuery
+  const tableState = queryTableState(messagesQuery)
+  const items = useMemo(() => messages ?? [], [messages])
+  const { search, setSearch, filtered } = useRecordSearch(
+    items,
+    messageSearchText,
+  )
+  const deleteMessage = useDeleteCrmEmailMessage(workspaceId)
+  const canDelete = useCan('email', 'DELETE')
+  const [removing, setRemoving] = useState<CrmEmailMessageDTO | null>(null)
+
+  async function handleDelete(messageId: string) {
     try {
-      await deleteAccount.mutateAsync(accountId)
-      notify.success('Conta removida')
+      await deleteMessage.mutateAsync(messageId)
+      notify.success('Registro removido')
     } catch (err) {
       notify.error(err)
     }
   }
 
-  const pager = usePagedTableView(view, 'email-accounts')
-
   return (
     <div className='flex flex-col gap-3'>
-      <div className='flex items-center justify-between'>
-        <h3 className='font-medium text-sm'>Contas de e-mail</h3>
-        <Dialog
-          open={open}
-          onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
-        >
-          <DialogTrigger
-            render={
-              <Button
-                variant='default'
-                disabled={!canCreate}
-                title={
-                  canCreate
-                    ? undefined
-                    : 'Você não tem permissão para adicionar registros de e-mail'
-                }
-              >
-                <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                Nova conta
-              </Button>
-            }
-          />
-          <DialogContent className='w-full sm:max-w-md'>
-            <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
-              <FieldGroup>
-                <Field>
-                  <Select
-                    items={[
-                      { value: 'GMAIL', label: 'Gmail' },
-                      { value: 'OUTLOOK', label: 'Outlook' },
-                    ]}
-                    value={provider}
-                    onValueChange={(value) =>
-                      setProvider(value as CrmEmailProviderDTO)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value='GMAIL'>Gmail</SelectItem>
-                        <SelectItem value='OUTLOOK'>Outlook</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <Input
-                    placeholder='E-mail'
-                    type='email'
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </Field>
-              </FieldGroup>
-              <div className='flex justify-end gap-2'>
-                <DialogClose
-                  render={
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      type='button'
-                      onClick={handleClose}
-                    >
-                      Cancelar
-                    </Button>
-                  }
-                />
-                <Button
-                  size='sm'
-                  type='submit'
-                  disabled={createAccount.isPending || !email}
-                >
-                  {createAccount.isPending ? 'Criando...' : 'Registrar'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+      <div className={TABLE_FRAME}>
+        <CrmRecordTable
+          title='E-mails registrados'
+          total={items.length}
+          rows={filtered}
+          columns={MESSAGE_COLUMNS}
+          rowLabel={(message) => message.fromEmail}
+          rowActions={() =>
+            canDelete
+              ? [
+                  {
+                    key: 'remove',
+                    label: 'Remover',
+                    destructive: true,
+                    onSelect: setRemoving,
+                  },
+                ]
+              : []
+          }
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder='Buscar e-mails'
+          primary={<CreateMessageDialog workspaceId={workspaceId} />}
+          isLoading={isLoading}
+          emptyLabel='Nenhum e-mail registrado'
+          error={tableState.error}
+          retrying={tableState.retrying}
+          onRetry={() => void refetch()}
+          tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+        />
       </div>
-      <p className='text-muted-foreground text-xs'>
-        Registrar uma conta não conecta a caixa de entrada: serve só para
-        agrupar os e-mails e eventos que você lançar manualmente.
-      </p>
-      <TableToolbar
-        className='px-0 py-0'
-        search={view.search}
-        onSearch={view.setSearch}
-        searchPlaceholder='Buscar contas'
-        sortOptions={view.sortOptions}
-        sort={view.sort}
-        onSortChange={view.setSort}
+      <ConfirmAction
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title='Remover este e-mail?'
+        description='O registro do e-mail sai do CRM. Não é possível desfazer.'
+        confirmLabel='Remover'
+        onConfirm={() => (removing ? handleDelete(removing.id) : undefined)}
       />
-      <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-        <Table containerClassName='overflow-x-visible'>
-          <TableHeader className={TABLE_HEADER_CLASS}>
-            <TableRow>
-              <TableHead>Provedor</TableHead>
-              <TableHead>E-mail</TableHead>
-              <TableHead className='w-10' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!isLoading && accounts?.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={3}
-                  className='text-center text-muted-foreground'
-                >
-                  Nenhuma conta registrada
-                </TableCell>
-              </TableRow>
-            )}
-            {view.noResults && (
-              <TableNoResultsRow colSpan={3} onClear={view.clearSearch} />
-            )}
-            {pager.pageRows.map((account) => (
-              <TableRow key={account.id}>
-                <TableCell>
-                  {PROVIDER_LABELS[account.provider] ?? account.provider}
-                </TableCell>
-                <TableCell>{account.email}</TableCell>
-                <TableCell>
-                  {canDelete ? (
-                    <ConfirmAction
-                      trigger={
-                        <Button
-                          variant='ghost'
-                          size='icon-xs'
-                          aria-label={`Remover a conta ${account.email}`}
-                        >
-                          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-                        </Button>
-                      }
-                      title='Remover esta conta?'
-                      description='A conta deixa de ser listada aqui. Não é possível desfazer.'
-                      confirmLabel='Remover'
-                      onConfirm={() => handleDelete(account.id)}
-                    />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <PagedTableFooter pagination={pager} />
     </div>
   )
 }
 
-function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
-  const { data: messages, isLoading } = useCrmEmailMessages(workspaceId)
-  const view = useTableView(
-    messages ?? [],
-    [
-      {
-        key: 'direction',
-        label: 'Direção',
-        value: (message) =>
-          message.direction === 'OUTBOUND' ? 'Enviado' : 'Recebido',
-      },
-      { key: 'from', label: 'De', value: (message) => message.fromEmail },
-      {
-        key: 'to',
-        label: 'Para',
-        value: (message) => message.toEmails.join(', '),
-      },
-    ],
-    (message) =>
-      `${message.fromEmail} ${message.toEmails.join(' ')} ${message.direction === 'OUTBOUND' ? 'Enviado' : 'Recebido'}`,
-  )
-  const deleteMessage = useDeleteCrmEmailMessage(workspaceId)
+function CreateMessageDialog({ workspaceId }: { workspaceId: string }) {
   const canCreate = useCan('email', 'CREATE')
-  const canDelete = useCan('email', 'DELETE')
   const [open, setOpen] = useState(false)
   const [direction, setDirection] = useState<CrmMailDirectionDTO>('OUTBOUND')
   const [fromEmail, setFromEmail] = useState('')
@@ -343,198 +411,204 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
     }
   }
 
-  async function handleDelete(messageId: string) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            variant='default'
+            disabled={!canCreate}
+            title={
+              canCreate
+                ? undefined
+                : 'Você não tem permissão para adicionar registros de e-mail'
+            }
+          >
+            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+            Registrar e-mail
+          </Button>
+        }
+      />
+      <DialogContent className='w-full sm:max-w-md'>
+        <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
+          <FieldGroup>
+            <Field>
+              <Select
+                items={[
+                  { value: 'OUTBOUND', label: 'Enviado' },
+                  { value: 'INBOUND', label: 'Recebido' },
+                ]}
+                value={direction}
+                onValueChange={(value) =>
+                  setDirection(value as CrmMailDirectionDTO)
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value='OUTBOUND'>Enviado</SelectItem>
+                    <SelectItem value='INBOUND'>Recebido</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <Input
+                placeholder='De'
+                type='email'
+                value={fromEmail}
+                onChange={(e) => setFromEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <Field>
+              <Input
+                placeholder='Para'
+                type='email'
+                value={toEmail}
+                onChange={(e) => setToEmail(e.target.value)}
+              />
+            </Field>
+          </FieldGroup>
+          <div className='flex justify-end gap-2'>
+            <DialogClose
+              render={
+                <Button
+                  variant='outline'
+                  size='sm'
+                  type='button'
+                  onClick={handleClose}
+                >
+                  Cancelar
+                </Button>
+              }
+            />
+            <Button
+              size='sm'
+              type='submit'
+              disabled={createMessage.isPending || !fromEmail}
+            >
+              {createMessage.isPending ? 'Salvando...' : 'Registrar'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+const EVENT_COLUMNS: RecordColumn<CrmCalendarEventDTO>[] = [
+  {
+    key: 'title',
+    header: 'Título',
+    cell: (event) => (
+      <>
+        {event.title}
+        {event.kind === 'DEMO' ? (
+          <span className='ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-blue-600 text-xs'>
+            {event.status === 'CANCELED'
+              ? 'Demonstração cancelada'
+              : event.status === 'DONE'
+                ? 'Demonstração concluída'
+                : 'Demonstração'}
+          </span>
+        ) : null}
+      </>
+    ),
+    sortValue: (event) => event.title,
+  },
+  {
+    key: 'startsAt',
+    header: 'Início',
+    cell: (event) => new Date(event.startsAt).toLocaleString(),
+    sortValue: (event) => new Date(event.startsAt),
+  },
+  {
+    key: 'endsAt',
+    header: 'Fim',
+    cell: (event) => new Date(event.endsAt).toLocaleString(),
+    sortValue: (event) => new Date(event.endsAt),
+  },
+]
+
+const eventSearchText = (event: CrmCalendarEventDTO) => event.title
+
+function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
+  const eventsQuery = useCrmCalendarEvents(workspaceId)
+  const { data: events, isLoading, refetch } = eventsQuery
+  const tableState = queryTableState(eventsQuery)
+  const items = useMemo(() => events ?? [], [events])
+  const { search, setSearch, filtered } = useRecordSearch(
+    items,
+    eventSearchText,
+  )
+  const deleteEvent = useDeleteCrmCalendarEvent(workspaceId)
+  const canDelete = useCan('email', 'DELETE')
+  const [removing, setRemoving] = useState<CrmCalendarEventDTO | null>(null)
+
+  async function handleDelete(eventId: string) {
     try {
-      await deleteMessage.mutateAsync(messageId)
-      notify.success('Registro removido')
+      await deleteEvent.mutateAsync(eventId)
+      notify.success('Evento removido')
     } catch (err) {
       notify.error(err)
     }
   }
 
-  const pager = usePagedTableView(view, 'email-messages')
-
   return (
     <div className='flex flex-col gap-3'>
-      <div className='flex items-center justify-between'>
-        <h3 className='font-medium text-sm'>E-mails registrados</h3>
-        <Dialog
-          open={open}
-          onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
-        >
-          <DialogTrigger
-            render={
-              <Button
-                variant='default'
-                disabled={!canCreate}
-                title={
-                  canCreate
-                    ? undefined
-                    : 'Você não tem permissão para adicionar registros de e-mail'
-                }
-              >
-                <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                Registrar e-mail
-              </Button>
-            }
-          />
-          <DialogContent className='w-full sm:max-w-md'>
-            <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
-              <FieldGroup>
-                <Field>
-                  <Select
-                    items={[
-                      { value: 'OUTBOUND', label: 'Enviado' },
-                      { value: 'INBOUND', label: 'Recebido' },
-                    ]}
-                    value={direction}
-                    onValueChange={(value) =>
-                      setDirection(value as CrmMailDirectionDTO)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectItem value='OUTBOUND'>Enviado</SelectItem>
-                        <SelectItem value='INBOUND'>Recebido</SelectItem>
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field>
-                  <Input
-                    placeholder='De'
-                    type='email'
-                    value={fromEmail}
-                    onChange={(e) => setFromEmail(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field>
-                  <Input
-                    placeholder='Para'
-                    type='email'
-                    value={toEmail}
-                    onChange={(e) => setToEmail(e.target.value)}
-                  />
-                </Field>
-              </FieldGroup>
-              <div className='flex justify-end gap-2'>
-                <DialogClose
-                  render={
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      type='button'
-                      onClick={handleClose}
-                    >
-                      Cancelar
-                    </Button>
-                  }
-                />
-                <Button
-                  size='sm'
-                  type='submit'
-                  disabled={createMessage.isPending || !fromEmail}
-                >
-                  {createMessage.isPending ? 'Salvando...' : 'Registrar'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+      <div className={TABLE_FRAME}>
+        <CrmRecordTable
+          title='Agenda'
+          total={items.length}
+          rows={filtered}
+          columns={EVENT_COLUMNS}
+          rowLabel={(event) => event.title}
+          rowActions={() =>
+            canDelete
+              ? [
+                  {
+                    key: 'remove',
+                    label: 'Remover',
+                    destructive: true,
+                    onSelect: setRemoving,
+                  },
+                ]
+              : []
+          }
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder='Buscar eventos'
+          primary={<CreateEventDialog workspaceId={workspaceId} />}
+          isLoading={isLoading}
+          emptyLabel='Nenhum evento'
+          error={tableState.error}
+          retrying={tableState.retrying}
+          onRetry={() => void refetch()}
+          tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+        />
       </div>
-      <TableToolbar
-        className='px-0 py-0'
-        search={view.search}
-        onSearch={view.setSearch}
-        searchPlaceholder='Buscar e-mails'
-        sortOptions={view.sortOptions}
-        sort={view.sort}
-        onSortChange={view.setSort}
+      <ConfirmAction
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title='Remover este evento?'
+        description='O evento sai do calendário do CRM. Não é possível desfazer.'
+        confirmLabel='Remover'
+        onConfirm={() => (removing ? handleDelete(removing.id) : undefined)}
       />
-      <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-        <Table containerClassName='overflow-x-visible'>
-          <TableHeader className={TABLE_HEADER_CLASS}>
-            <TableRow>
-              <TableHead>Direção</TableHead>
-              <TableHead>De</TableHead>
-              <TableHead>Para</TableHead>
-              <TableHead className='w-10' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!isLoading && messages?.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={4}
-                  className='text-center text-muted-foreground'
-                >
-                  Nenhum e-mail registrado
-                </TableCell>
-              </TableRow>
-            )}
-            {view.noResults && (
-              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
-            )}
-            {pager.pageRows.map((message) => (
-              <TableRow key={message.id}>
-                <TableCell>
-                  <Badge
-                    variant={
-                      message.direction === 'OUTBOUND' ? 'default' : 'outline'
-                    }
-                  >
-                    {message.direction === 'OUTBOUND' ? 'Enviado' : 'Recebido'}
-                  </Badge>
-                </TableCell>
-                <TableCell>{message.fromEmail}</TableCell>
-                <TableCell>{message.toEmails.join(', ') || '-'}</TableCell>
-                <TableCell>
-                  {canDelete ? (
-                    <ConfirmAction
-                      trigger={
-                        <Button
-                          variant='ghost'
-                          size='icon-xs'
-                          aria-label='Remover e-mail'
-                        >
-                          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-                        </Button>
-                      }
-                      title='Remover este e-mail?'
-                      description='O registro do e-mail sai do CRM. Não é possível desfazer.'
-                      confirmLabel='Remover'
-                      onConfirm={() => handleDelete(message.id)}
-                    />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <PagedTableFooter pagination={pager} />
     </div>
   )
 }
 
-function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
-  const { data: events, isLoading } = useCrmCalendarEvents(workspaceId)
-  const view = useTableView(
-    events ?? [],
-    [
-      { key: 'title', label: 'Título', value: (event) => event.title },
-      { key: 'startsAt', label: 'Início', value: (event) => event.startsAt },
-      { key: 'endsAt', label: 'Fim', value: (event) => event.endsAt },
-    ],
-    (event) => event.title,
-  )
-  const deleteEvent = useDeleteCrmCalendarEvent(workspaceId)
+function CreateEventDialog({ workspaceId }: { workspaceId: string }) {
   const canCreate = useCan('email', 'CREATE')
-  const canDelete = useCan('email', 'DELETE')
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
   const [startsAt, setStartsAt] = useState('')
@@ -564,172 +638,78 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
     }
   }
 
-  async function handleDelete(eventId: string) {
-    try {
-      await deleteEvent.mutateAsync(eventId)
-      notify.success('Evento removido')
-    } catch (err) {
-      notify.error(err)
-    }
-  }
-
-  const pager = usePagedTableView(view, 'calendar-events')
-
   return (
-    <div className='flex flex-col gap-3'>
-      <div className='flex items-center justify-between'>
-        <h3 className='font-medium text-sm'>Agenda</h3>
-        <Dialog
-          open={open}
-          onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
-        >
-          <DialogTrigger
-            render={
-              <Button
-                variant='default'
-                disabled={!canCreate}
-                title={
-                  canCreate
-                    ? undefined
-                    : 'Você não tem permissão para adicionar registros de e-mail'
-                }
-              >
-                <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                Novo evento
-              </Button>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => (v ? setOpen(true) : handleClose())}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            variant='default'
+            disabled={!canCreate}
+            title={
+              canCreate
+                ? undefined
+                : 'Você não tem permissão para adicionar registros de e-mail'
             }
-          />
-          <DialogContent className='w-full sm:max-w-md'>
-            <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
-              <FieldGroup>
-                <Field>
-                  <Input
-                    placeholder='Título'
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field>
-                  <Input
-                    type='datetime-local'
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                    required
-                  />
-                </Field>
-                <Field>
-                  <Input
-                    type='datetime-local'
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                    required
-                  />
-                </Field>
-              </FieldGroup>
-              <div className='flex justify-end gap-2'>
-                <DialogClose
-                  render={
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      type='button'
-                      onClick={handleClose}
-                    >
-                      Cancelar
-                    </Button>
-                  }
-                />
-                <Button
-                  size='sm'
-                  type='submit'
-                  disabled={
-                    createEvent.isPending || !title || !startsAt || !endsAt
-                  }
-                >
-                  {createEvent.isPending ? 'Criando...' : 'Criar evento'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
-      <TableToolbar
-        className='px-0 py-0'
-        search={view.search}
-        onSearch={view.setSearch}
-        searchPlaceholder='Buscar eventos'
-        sortOptions={view.sortOptions}
-        sort={view.sort}
-        onSortChange={view.setSort}
+          >
+            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+            Novo evento
+          </Button>
+        }
       />
-      <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-        <Table containerClassName='overflow-x-visible'>
-          <TableHeader className={TABLE_HEADER_CLASS}>
-            <TableRow>
-              <TableHead>Título</TableHead>
-              <TableHead>Início</TableHead>
-              <TableHead>Fim</TableHead>
-              <TableHead className='w-10' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!isLoading && events?.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={4}
-                  className='text-center text-muted-foreground'
+      <DialogContent className='w-full sm:max-w-md'>
+        <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
+          <FieldGroup>
+            <Field>
+              <Input
+                placeholder='Título'
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </Field>
+            <Field>
+              <Input
+                type='datetime-local'
+                value={startsAt}
+                onChange={(e) => setStartsAt(e.target.value)}
+                required
+              />
+            </Field>
+            <Field>
+              <Input
+                type='datetime-local'
+                value={endsAt}
+                onChange={(e) => setEndsAt(e.target.value)}
+                required
+              />
+            </Field>
+          </FieldGroup>
+          <div className='flex justify-end gap-2'>
+            <DialogClose
+              render={
+                <Button
+                  variant='outline'
+                  size='sm'
+                  type='button'
+                  onClick={handleClose}
                 >
-                  Nenhum evento
-                </TableCell>
-              </TableRow>
-            )}
-            {view.noResults && (
-              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
-            )}
-            {pager.pageRows.map((event) => (
-              <TableRow key={event.id}>
-                <TableCell>
-                  {event.title}
-                  {event.kind === 'DEMO' ? (
-                    <span className='ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-blue-600 text-xs'>
-                      {event.status === 'CANCELED'
-                        ? 'Demonstração cancelada'
-                        : event.status === 'DONE'
-                          ? 'Demonstração concluída'
-                          : 'Demonstração'}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  {new Date(event.startsAt).toLocaleString()}
-                </TableCell>
-                <TableCell>{new Date(event.endsAt).toLocaleString()}</TableCell>
-                <TableCell>
-                  {canDelete ? (
-                    <ConfirmAction
-                      trigger={
-                        <Button
-                          variant='ghost'
-                          size='icon-xs'
-                          aria-label='Remover evento'
-                        >
-                          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-                        </Button>
-                      }
-                      title='Remover este evento?'
-                      description='O evento sai do calendário do CRM. Não é possível desfazer.'
-                      confirmLabel='Remover'
-                      onConfirm={() => handleDelete(event.id)}
-                    />
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <PagedTableFooter pagination={pager} />
-    </div>
+                  Cancelar
+                </Button>
+              }
+            />
+            <Button
+              size='sm'
+              type='submit'
+              disabled={createEvent.isPending || !title || !startsAt || !endsAt}
+            >
+              {createEvent.isPending ? 'Criando...' : 'Criar evento'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

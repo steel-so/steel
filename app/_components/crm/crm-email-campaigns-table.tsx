@@ -9,7 +9,8 @@ import {
 } from '@/app/_components/crm/crm-email-campaign-recipient-picker'
 import { EmailEditorShell } from '@/app/_components/crm/email-editor-shell'
 import { EmailSenderPicker } from '@/app/_components/crm/email-sender-picker'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import {
@@ -153,26 +154,26 @@ export function CrmEmailCampaignsTable({
   const { items, isLoading, error, isRetrying, refetch } =
     useCrmResourceList<CrmEmailCampaignDTO>(workspaceId, 'email-campaigns')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
   const [viewing, setViewing] = useState<string | 'new' | null>(null)
 
   return (
     <>
-      <DataTable
-        columns={columns}
-        data={items}
+      <CrmResourceTable
         workspaceId={workspaceId}
         slug={slug}
         resource='email-campaigns'
-        createTitle='campanha'
+        title='Campanhas'
+        noun={{ singular: 'campanha', plural: 'campanhas' }}
+        columns={COLUMNS}
         lookups={lookups}
+        items={items}
         isLoading={isLoading}
         error={error}
         retrying={isRetrying}
-        searchPlaceholder='Buscar campanhas…'
         refetch={refetch}
-        disableInlineCreate
-        headerAction={
+        searchPlaceholder='Buscar campanhas…'
+        emptyLabel='Você ainda não tem campanhas.'
+        primary={
           <Button
             size='sm'
             onClick={() => setViewing('new')}
@@ -182,7 +183,8 @@ export function CrmEmailCampaignsTable({
             Nova campanha
           </Button>
         }
-        onOpenRecord={(record) => setViewing(record.id)}
+        onOpen={(campaign) => setViewing(campaign.id)}
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
       />
 
       <CampaignSheet

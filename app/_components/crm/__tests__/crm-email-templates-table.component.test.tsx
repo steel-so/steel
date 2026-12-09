@@ -6,30 +6,31 @@ import { CrmEmailTemplatesTable } from '../crm-email-templates-table'
 const WS = 'ws_1'
 
 const push = vi.hoisted(() => vi.fn())
-const opened = vi.hoisted(() => ({ results: [] as unknown[] }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; name: string; kind: string }[]
-    onOpenRecord?: (record: unknown) => unknown
-  }) => (
-    <ul>
-      {props.data.map((r) => (
-        <li key={r.id} data-kind={r.kind}>
-          <button
-            type='button'
-            onClick={() => opened.results.push(props.onOpenRecord?.(r))}
-          >
-            {r.name}
-          </button>
-        </li>
-      ))}
-    </ul>
+vi.mock('@/app/_components/crm/table/record-panel', () => ({
+  RecordPanel: (props: { record: { name: string } }) => (
+    <aside aria-label='Painel do registro'>{props.record.name}</aside>
   ),
 }))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
 
 function setup() {
   mockFetch([
@@ -78,24 +79,24 @@ describe('<CrmEmailTemplatesTable />', () => {
     expect(push).toHaveBeenCalledWith('/acme/crm/email-templates/t1')
   })
 
-  it('marks drag-and-drop (v2) templates with the "Novo editor" kind', async () => {
+  it('marks drag-and-drop (v2) templates and opens them in the editor', async () => {
     setup()
     const v2 = await screen.findByText('Promoção arrastar e soltar')
-    expect(v2.closest('li')?.dataset.kind).toBe('CANVAS')
-    expect(
-      screen.getByText('Newsletter visual').closest('li')?.dataset.kind,
-    ).toBe('BUILDER')
+    expect(screen.getByText('Arrastar e soltar')).toBeTruthy()
+    expect(screen.getByText('Modelo antigo')).toBeTruthy()
+    expect(screen.getByText('Código HTML')).toBeTruthy()
     push.mockClear()
     fireEvent.click(v2)
     expect(push).toHaveBeenCalledWith('/acme/crm/email-templates/t3')
   })
 
-  it('keeps the default record panel for free-HTML templates', async () => {
+  it('opens the record panel for free-HTML templates', async () => {
     setup()
     push.mockClear()
-    opened.results = []
     fireEvent.click(await screen.findByText('HTML antigo'))
     expect(push).not.toHaveBeenCalled()
-    expect(opened.results).toEqual([false])
+    expect(
+      (await screen.findByLabelText('Painel do registro')).textContent,
+    ).toBe('HTML antigo')
   })
 })
