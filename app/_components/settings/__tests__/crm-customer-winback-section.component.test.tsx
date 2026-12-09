@@ -65,6 +65,13 @@ function setup(privileged: boolean) {
 }
 
 describe('<CrmCustomerWinbackSection />', () => {
+  it('should show "Nenhuma" instead of the raw sentinel value', async () => {
+    setup(true)
+    const trigger = await screen.findByRole('combobox')
+    expect(trigger.textContent).toContain('Nenhuma')
+    expect(trigger.textContent).not.toContain('__none__')
+  })
+
   it('should start disabled with the save button off', async () => {
     setup(true)
     const toggle = await screen.findByRole('switch')

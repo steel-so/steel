@@ -87,6 +87,38 @@ describe('<CrmPipelinesPanel />', () => {
     expect(fetchBody(spy, /crm\/pipelines$/)).toEqual({ name: 'Renovações' })
   })
 
+  it('titles the new pipeline dialog', async () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: /novo funil/i }))
+    expect(
+      await screen.findByRole('heading', { name: 'Novo funil' }),
+    ).toBeTruthy()
+  })
+
+  it('lists won and lost stages after the open ones', async () => {
+    setup([
+      {
+        match: '/pipelines/pp1/stages',
+        data: [
+          { id: 'w', name: 'Ganho', probability: 100, category: 'WON' },
+          { id: 'l', name: 'Perdido', probability: 0, category: 'LOST' },
+          { id: 'o', name: 'Nova etapa', probability: 0, category: 'OPEN' },
+        ],
+      },
+    ])
+    await screen.findByText('Nova etapa')
+    const names = ['Nova etapa', 'Ganho', 'Perdido'].map((n) =>
+      screen.getByText(n),
+    )
+    const [open, won, lost] = names
+    expect(
+      open.compareDocumentPosition(won) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      won.compareDocumentPosition(lost) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('adds a stage and clears the input', async () => {
     const spy = setup()
     await screen.findByText('Prospecção')

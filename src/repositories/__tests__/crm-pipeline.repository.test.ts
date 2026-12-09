@@ -92,6 +92,62 @@ describe('CrmPipelineStageRepository', () => {
     })
   })
 
+  describe('create() with closing stages', () => {
+    it('should insert a new open stage before won and lost stages', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const pipeline = await seedCrmPipeline(workspace.id, user.id)
+      const open = await seedCrmPipelineStage(pipeline.id, {
+        name: 'Aberta',
+        position: 0,
+      })
+      const won = await seedCrmPipelineStage(pipeline.id, {
+        name: 'Ganho',
+        category: 'WON',
+        position: 1,
+      })
+      const lost = await seedCrmPipelineStage(pipeline.id, {
+        name: 'Perdido',
+        category: 'LOST',
+        position: 2,
+      })
+
+      const created = expectOk(
+        await CrmPipelineStageRepository.create({
+          pipelineId: pipeline.id,
+          name: 'Nova',
+        }),
+      )
+
+      expect(created.position).toBe(1)
+      const list = expectOk(
+        await CrmPipelineStageRepository.listByPipeline(pipeline.id),
+      )
+      expect(list.map((s) => s.id)).toEqual([
+        open.id,
+        created.id,
+        won.id,
+        lost.id,
+      ])
+      expect(list.map((s) => s.position)).toEqual([0, 1, 2, 3])
+    })
+
+    it('should append a new closing stage at the end', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const pipeline = await seedCrmPipeline(workspace.id, user.id)
+      await seedCrmPipelineStage(pipeline.id, { category: 'WON', position: 0 })
+
+      const created = expectOk(
+        await CrmPipelineStageRepository.create({
+          pipelineId: pipeline.id,
+          name: 'Cancelado',
+          category: 'LOST',
+        }),
+      )
+
+      expect(created.position).toBe(1)
+    })
+  })
+
   describe('listByPipeline()', () => {
     it('should list stages ordered by position', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])

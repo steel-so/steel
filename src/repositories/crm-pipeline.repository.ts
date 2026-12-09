@@ -151,11 +151,33 @@ export const CrmPipelineStageRepository = {
     color?: string
   }): Promise<Result<CrmPipelineStage>> {
     try {
-      const position = await prisma.crmPipelineStage.count({
-        where: { pipelineId: data.pipelineId },
-      })
-      const stage = await prisma.crmPipelineStage.create({
-        data: { ...data, position },
+      const stage = await prisma.$transaction(async (tx) => {
+        const isClosing = data.category && data.category !== 'OPEN'
+        const firstClosing = isClosing
+          ? null
+          : await tx.crmPipelineStage.findFirst({
+              where: {
+                pipelineId: data.pipelineId,
+                category: { in: ['WON', 'LOST'] },
+              },
+              orderBy: { position: 'asc' },
+            })
+        if (firstClosing) {
+          await tx.crmPipelineStage.updateMany({
+            where: {
+              pipelineId: data.pipelineId,
+              position: { gte: firstClosing.position },
+            },
+            data: { position: { increment: 1 } },
+          })
+          return tx.crmPipelineStage.create({
+            data: { ...data, position: firstClosing.position },
+          })
+        }
+        const position = await tx.crmPipelineStage.count({
+          where: { pipelineId: data.pipelineId },
+        })
+        return tx.crmPipelineStage.create({ data: { ...data, position } })
       })
       return ok(stage)
     } catch (error) {

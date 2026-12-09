@@ -6,7 +6,7 @@ export const crmPipelinesTour: TourDefinition = {
   module: 'crm',
   title: 'Pipelines',
   description: 'Crie funis de vendas e defina as etapas de cada um.',
-  route: '/crm/pipelines',
+  route: '/crm/settings/pipelines',
   docsHref: '/docs/crm/oportunidades-e-funis',
   steps: [
     {

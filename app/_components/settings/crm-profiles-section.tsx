@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Muted } from '@/components/typography/text/muted'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -292,8 +292,7 @@ export function CrmProfilesSection({
 
   return (
     <Card>
-      <CardHeader className='flex flex-row items-center justify-between'>
-        <CardTitle>Perfis de acesso</CardTitle>
+      <CardHeader className='flex flex-row items-center justify-end'>
         <CreateProfileDialog
           workspaceId={workspaceId}
           basePath={basePath}

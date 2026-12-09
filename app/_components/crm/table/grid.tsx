@@ -138,7 +138,7 @@ function relationHref(kind: RelationKind, slug: string): string | null {
     case 'opportunities':
       return `/${slug}/crm/opportunities`
     case 'pipelines':
-      return `/${slug}/crm/pipelines`
+      return `/${slug}/crm/settings/pipelines`
     default:
       // Usuários e etapas não têm página de listagem dedicada.
       return null

@@ -10,6 +10,9 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Field, FieldGroup } from '@/components/ui/field'
@@ -158,6 +161,13 @@ function CreateCrmPipelineDialog({ workspaceId }: { workspaceId: string }) {
       />
       <DialogContent className='w-full sm:max-w-md'>
         <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
+          <DialogHeader>
+            <DialogTitle>Novo funil</DialogTitle>
+            <DialogDescription>
+              Um funil agrupa as etapas pelas quais leads e oportunidades
+              passam.
+            </DialogDescription>
+          </DialogHeader>
           <FieldGroup>
             <Field>
               <Input
@@ -195,6 +205,15 @@ function CreateCrmPipelineDialog({ workspaceId }: { workspaceId: string }) {
   )
 }
 
+/** Ganho e Perdido sempre por último, mantendo a ordem das demais etapas. */
+function openStagesFirst(stages: CrmPipelineStageDTO[]) {
+  const isClosing = (stage: CrmPipelineStageDTO) => stage.category !== 'OPEN'
+  return [
+    ...stages.filter((stage) => !isClosing(stage)),
+    ...stages.filter(isClosing),
+  ]
+}
+
 function CrmPipelineStagesList({
   workspaceId,
   pipelineId,
@@ -214,6 +233,7 @@ function CrmPipelineStagesList({
   const canEdit = useCan('pipelines', 'EDIT')
   const canDelete = useCan('pipelines', 'DELETE')
   const [stageName, setStageName] = useState('')
+  const orderedStages = stages ? openStagesFirst(stages) : undefined
 
   async function handleCreateStage(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -269,7 +289,7 @@ function CrmPipelineStagesList({
             Nenhuma etapa cadastrada
           </p>
         )}
-        {stages?.map((stage) => (
+        {orderedStages?.map((stage) => (
           <CrmPipelineStageRow
             key={stage.id}
             stage={stage}

@@ -10,6 +10,9 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Field, FieldGroup } from '@/components/ui/field'
@@ -220,6 +223,12 @@ function CreateCrmCustomFieldDialog({
       />
       <DialogContent className='w-full sm:max-w-md'>
         <form onSubmit={handleSubmit} className='flex flex-col gap-4 p-4'>
+          <DialogHeader>
+            <DialogTitle>Novo campo</DialogTitle>
+            <DialogDescription>
+              Crie um campo extra para guardar um dado que o CRM não tem.
+            </DialogDescription>
+          </DialogHeader>
           <FieldGroup>
             <Field>
               <Input

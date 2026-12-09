@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
 import { Muted } from '@/components/typography/text/muted'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Field,
   FieldDescription,
@@ -96,9 +96,6 @@ export function CrmGoalsSettingsSection({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Avisos de metas</CardTitle>
-      </CardHeader>
       <CardContent className='flex flex-col gap-4'>
         {isLoading || !settings ? (
           <Muted>Carregando...</Muted>

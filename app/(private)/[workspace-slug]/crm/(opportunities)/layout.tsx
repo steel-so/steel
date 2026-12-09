@@ -25,7 +25,7 @@ export default async function CrmOpportunitiesLayout({
           {
             label: 'Oportunidades',
             href: `${base}/opportunities`,
-            activePaths: [`${base}/pipelines`, `${base}/forecast`],
+            activePaths: [`${base}/forecast`],
             icon: TargetDollarIcon,
           },
           {
