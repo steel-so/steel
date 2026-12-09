@@ -74,6 +74,7 @@ import { WorkflowLifecycleMenu } from '@/app/_components/crm/workflow/workflow-l
 import { WorkflowRunsDrawer } from '@/app/_components/crm/workflow/workflow-runs-drawer'
 import {
   defaultTriggerData,
+  LEAD_TRIGGER_PRESETS,
   systemTriggerMeta,
   WorkflowTriggerPickerGroups,
 } from '@/app/_components/crm/workflow/workflow-trigger-picker'
@@ -1139,50 +1140,6 @@ function buildEdges(def: CrmWorkflowDefinition): Edge[] {
 }
 
 /* ============================ defaults ================================= */
-
-/** Atalhos do painel de leads: mesmo contrato de trigger (entity `lead` +
- * `leadEvent`), só pré-configurados para os eventos do pipeline. */
-const LEAD_TRIGGER_PRESETS: {
-  label: string
-  icon: IconType
-  data: CrmWorkflowTriggerData
-}[] = [
-  {
-    label: 'Lead criado',
-    icon: PlusSignIcon,
-    data: { type: 'record-is-created', entity: 'lead' },
-  },
-  {
-    label: 'Etapa do lead alterada',
-    icon: GitBranchIcon,
-    data: {
-      type: 'record-is-updated',
-      entity: 'lead',
-      fields: [],
-      leadEvent: 'stage-changed',
-    },
-  },
-  {
-    label: 'Lead ganho',
-    icon: CheckmarkCircle02Icon,
-    data: {
-      type: 'record-is-updated',
-      entity: 'lead',
-      fields: [],
-      leadEvent: 'won',
-    },
-  },
-  {
-    label: 'Lead perdido',
-    icon: Cancel01Icon,
-    data: {
-      type: 'record-is-updated',
-      entity: 'lead',
-      fields: [],
-      leadEvent: 'lost',
-    },
-  },
-]
 
 function triggerSubtitle(trigger: CrmWorkflowTriggerData): string | null {
   if (!('entity' in trigger) || trigger.entity !== 'lead') return null

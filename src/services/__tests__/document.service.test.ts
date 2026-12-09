@@ -17,6 +17,7 @@ vi.mock('@/lib/axiom/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }))
 vi.mock('@/src/repositories/membership.repository')
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/document.repository')
 vi.mock('@/src/repositories/document-event.repository')
 vi.mock('@/src/repositories/document-response.repository')
@@ -42,6 +43,7 @@ import {
   validateDocumentContent,
 } from '@/src/lib/canvas-document/catalog'
 import { getDocumentStarter } from '@/src/lib/canvas-document/starters'
+import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import { CrmCompanyRepository } from '@/src/repositories/crm-company.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
@@ -70,6 +72,7 @@ const validate = vi.mocked(validateDocumentContent)
 const emptyContent = vi.mocked(createEmptyDocumentContent)
 const starter = vi.mocked(getDocumentStarter)
 const audit = vi.mocked(auditMutation)
+const activityRepo = vi.mocked(CrmActivityRepository)
 
 const DAY_MS = 86_400_000
 const LIST_QUERY = { isTemplate: false, page: 1, pageSize: 25 }
@@ -209,6 +212,15 @@ describe('DocumentService.create()', () => {
       expect.objectContaining({ type: 'CREATED', documentId: 'new' }),
     ])
     expect(settings.resolve).not.toHaveBeenCalled()
+    expect(activityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        actorUserId: 'u1',
+        action: 'CREATED',
+        entity: 'document',
+        entityId: 'new',
+      }),
+    )
   })
 
   it('gives a proposal the default validity of the CRM', async () => {
@@ -492,6 +504,31 @@ describe('DocumentService.update()', () => {
       settings: { showToc: true, allowDownload: false, layout: 'web' },
     })
     expect(data.status).toBeUndefined()
+    expect(activityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UPDATED',
+        entity: 'document',
+        summary: expect.stringContaining(
+          '(title, settings, theme, linkEnabled)',
+        ),
+      }),
+    )
+  })
+
+  it('records an archive as a status change in the audit log', async () => {
+    documentRepo.findById.mockResolvedValue(
+      ok(createFakeDocumentFull({ status: 'DRAFT' })),
+    )
+    expectOk(
+      await DocumentService.update('u1', 'ws1', 'd1', { status: 'ARCHIVED' }),
+    )
+    expect(activityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UPDATED',
+        entity: 'document',
+        summary: expect.stringContaining('(status)'),
+      }),
+    )
   })
 
   it('returns not found for a missing document', async () => {
@@ -762,6 +799,23 @@ describe('DocumentService.duplicate()', () => {
 })
 
 describe('DocumentService.remove()', () => {
+  it('records the deletion in the CRM audit log', async () => {
+    asRole('OWNER')
+    documentRepo.findById.mockResolvedValue(
+      ok(createFakeDocumentFull({ id: 'd1', title: 'Contrato' })),
+    )
+    documentRepo.softDelete.mockResolvedValue(ok(undefined))
+    expectOk(await DocumentService.remove('u1', 'ws1', 'd1'))
+    expect(activityRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'DELETED',
+        entity: 'document',
+        entityId: 'd1',
+        summary: 'removeu Documento Contrato',
+      }),
+    )
+  })
+
   it('propagates not found and database errors', async () => {
     asRole('OWNER')
     documentRepo.findById.mockResolvedValue(err(documentNotFound()))

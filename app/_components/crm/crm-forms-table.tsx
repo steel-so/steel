@@ -100,10 +100,8 @@ export function CrmFormsTable({
   slug: string
 }) {
   const router = useRouter()
-  const { items, isLoading, refetch } = useCrmResourceList<CrmFormDTO>(
-    workspaceId,
-    'forms',
-  )
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmFormDTO>(workspaceId, 'forms')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const [creating, setCreating] = useState(false)
@@ -141,6 +139,8 @@ export function CrmFormsTable({
         createTitle='formulário'
         lookups={lookups}
         isLoading={isLoading}
+        error={error}
+        retrying={isRetrying}
         searchPlaceholder='Buscar formulários…'
         refetch={refetch}
         disableInlineCreate

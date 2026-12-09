@@ -56,7 +56,7 @@ export function CrmHookVaultTable({
     workspaceId,
     'hook-vault',
   )
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
 
@@ -71,6 +71,7 @@ export function CrmHookVaultTable({
       lookups={lookups}
       isLoading={isLoading}
       error={error}
+      retrying={isRetrying}
       searchPlaceholder='Buscar hooks…'
       refetch={refetch}
     />

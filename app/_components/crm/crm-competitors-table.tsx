@@ -68,7 +68,7 @@ export function CrmCompetitorsTable({
   slug: string
 }) {
   const list = useCrmResourceList<CrmCompetitorDTO>(workspaceId, 'competitors')
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const [isSyncing, setIsSyncing] = useState(false)
@@ -130,6 +130,7 @@ export function CrmCompetitorsTable({
         lookups={lookups}
         isLoading={isLoading}
         error={error}
+        retrying={isRetrying}
         searchPlaceholder='Buscar concorrentes…'
         refetch={refetch}
         renderRecordExtra={(record) => (

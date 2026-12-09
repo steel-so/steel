@@ -94,10 +94,8 @@ export function CrmEmailTemplatesTable({
   workspaceId: string
   slug: string
 }) {
-  const { items, isLoading, refetch } = useCrmResourceList<CrmEmailTemplateDTO>(
-    workspaceId,
-    'email-templates',
-  )
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmEmailTemplateDTO>(workspaceId, 'email-templates')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const rows = useMemo(() => toTemplateRows(items), [items])
@@ -126,6 +124,8 @@ export function CrmEmailTemplatesTable({
           createTitle='template'
           lookups={lookups}
           isLoading={isLoading}
+          error={error}
+          retrying={isRetrying}
           // Templates are created in the editor gallery, never as a blank row.
           disableInlineCreate
           searchPlaceholder='Buscar templates…'

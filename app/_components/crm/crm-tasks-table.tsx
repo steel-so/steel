@@ -130,7 +130,7 @@ export function CrmTasksTable({
   slug: string
 }) {
   const list = useCrmResourceList<CrmTaskDTO>(workspaceId, 'tasks')
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const [onlyOverdue, setOnlyOverdue] = useState(false)
@@ -163,6 +163,7 @@ export function CrmTasksTable({
           lookups={lookups}
           isLoading={isLoading}
           error={error}
+          retrying={isRetrying}
           searchPlaceholder='Buscar tarefas…'
           refetch={refetch}
           kanban={{

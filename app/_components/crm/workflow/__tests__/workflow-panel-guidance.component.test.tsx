@@ -62,6 +62,29 @@ describe('<WorkflowConfigPanel /> guidance', () => {
     )
   })
 
+  it('lists the lead triggers in the trigger select', () => {
+    const onUpdateTrigger = vi.fn()
+    renderTriggerPanel(onUpdateTrigger)
+
+    const labels = Array.from(
+      screen.getByRole('combobox').querySelectorAll('option'),
+    ).map((option) => option.textContent)
+    expect(labels).toEqual(
+      expect.arrayContaining(['Lead criado', 'Lead ganho', 'Lead perdido']),
+    )
+
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'lead-preset:lead-won' },
+    })
+    expect(onUpdateTrigger).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'record-is-updated',
+        entity: 'lead',
+        leadEvent: 'won',
+      }),
+    )
+  })
+
   it('flags a task without a title while the step is edited', () => {
     renderNodePanel({
       type: 'create-task',

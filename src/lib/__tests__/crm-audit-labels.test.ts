@@ -4,6 +4,7 @@ import {
   CRM_AUDIT_EVENT_TO_ACTION,
   crmAuditActionLabel,
   crmAuditEntityLabel,
+  crmAuditSummaryLabel,
 } from '../crm-audit-labels'
 
 describe('crm audit labels', () => {
@@ -37,5 +38,17 @@ describe('crm audit labels', () => {
   it('should keep one label per entity', () => {
     const labels = Object.values(CRM_AUDIT_ENTITY_LABEL)
     expect(new Set(labels).size).toBe(labels.length)
+  })
+
+  it('should translate fields and stage codes in a summary', () => {
+    expect(crmAuditSummaryLabel('atualizou Documento X (title, status)')).toBe(
+      'atualizou Documento X (Título, Status)',
+    )
+    expect(crmAuditSummaryLabel('mudou de etapa Lead (RECEIVED → WON)')).toBe(
+      'mudou de etapa Lead (Lead recebido → Venda realizada)',
+    )
+    expect(crmAuditSummaryLabel('criou Documento Contrato')).toBe(
+      'criou Documento Contrato',
+    )
   })
 })

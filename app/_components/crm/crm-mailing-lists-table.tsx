@@ -68,10 +68,11 @@ export function CrmMailingListsTable({
   workspaceId: string
   slug: string
 }) {
-  const { items, isLoading, refetch } = useCrmResourceList<CrmMailingListDTO>(
-    workspaceId,
-    'mailing-lists?archived=include',
-  )
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmMailingListDTO>(
+      workspaceId,
+      'mailing-lists?archived=include',
+    )
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [])
   const columns = useMemo(() => COLUMNS, [])
   const [scope, setScope] = useState<Scope>('active')
@@ -105,6 +106,8 @@ export function CrmMailingListsTable({
         createTitle='lista'
         lookups={lookups}
         isLoading={isLoading}
+        error={error}
+        retrying={isRetrying}
         searchPlaceholder='Buscar listas…'
         refetch={refetch}
         disableInlineCreate

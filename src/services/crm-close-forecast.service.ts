@@ -16,6 +16,7 @@ import type {
   UpdateCrmCloseDatePolicyDTO,
 } from '@/src/schemas/crm-close-date-policy.schema'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 
 export function toPolicy(row: CloseDatePolicyRow | null): CloseDatePolicy {
   if (!row) return CLOSE_DATE_POLICY_DEFAULTS
@@ -60,6 +61,14 @@ export const CrmCloseForecastService = {
       actorId,
       targetId: workspaceId,
       meta: { ...dto },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'settings',
+      event: 'updated',
+      record: { id: workspaceId },
+      fields: Object.keys(dto),
     })
     return ok(toPolicy(saved.value))
   },
