@@ -6,7 +6,6 @@ import {
   SalesConfigSchema,
   type SalesMetric,
 } from '@/src/schemas/crm-sales-metrics.schema'
-import { ReportKpisBlock, ReportSeriesBlock } from './report-blocks'
 import {
   ConversionBlock,
   DealStatsBlock,
@@ -63,10 +62,6 @@ export function SalesMetricView({
       return <ScoreboardBlock metric={metric} />
     case 'wins-feed':
       return <WinsFeedBlock metric={metric} now={now} />
-    case 'report-kpis':
-      return <ReportKpisBlock metric={metric} />
-    case 'report-series':
-      return <ReportSeriesBlock metric={metric} />
   }
 }
 

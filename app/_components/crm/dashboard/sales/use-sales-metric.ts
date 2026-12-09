@@ -21,10 +21,6 @@ export function salesMetricsQuery(config: SalesConfig): string {
   if (config.pipelineId) params.set('pipelineId', config.pipelineId)
   if (config.stalledDays) params.set('stalledDays', String(config.stalledDays))
   if (config.limit) params.set('limit', String(config.limit))
-  if (config.report) params.set('report', config.report)
-  if (config.metrics?.length) params.set('metrics', config.metrics.join(','))
-  if (config.series) params.set('series', config.series)
-  if (config.reportPeriod) params.set('reportPeriod', config.reportPeriod)
   return params.toString()
 }
 
