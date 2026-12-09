@@ -7,8 +7,10 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
 import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
@@ -68,6 +70,8 @@ export function CrmIntegrationKeysPanel({
     }
   }
 
+  const pager = usePagedTableView(view, 'integration-keys')
+
   return (
     <div className='flex h-full min-h-0 flex-col gap-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -118,7 +122,7 @@ export function CrmIntegrationKeysPanel({
             {view.noResults && (
               <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
-            {view.view.map((key) => (
+            {pager.pageRows.map((key) => (
               <TableRow key={key.id}>
                 <TableCell>{key.name}</TableCell>
                 <TableCell className='font-mono text-xs'>
@@ -151,6 +155,7 @@ export function CrmIntegrationKeysPanel({
           </TableBody>
         </Table>
       </div>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }

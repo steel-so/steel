@@ -3,8 +3,10 @@
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
 import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
@@ -131,6 +133,8 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
     }
   }
 
+  const pager = usePagedTableView(view, 'email-accounts')
+
   return (
     <div className='flex flex-col gap-3'>
       <div className='flex items-center justify-between'>
@@ -251,7 +255,7 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
             {view.noResults && (
               <TableNoResultsRow colSpan={3} onClear={view.clearSearch} />
             )}
-            {view.view.map((account) => (
+            {pager.pageRows.map((account) => (
               <TableRow key={account.id}>
                 <TableCell>
                   {PROVIDER_LABELS[account.provider] ?? account.provider}
@@ -281,6 +285,7 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
           </TableBody>
         </Table>
       </div>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }
@@ -346,6 +351,8 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
       notify.error(err)
     }
   }
+
+  const pager = usePagedTableView(view, 'email-messages')
 
   return (
     <div className='flex flex-col gap-3'>
@@ -472,7 +479,7 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
             {view.noResults && (
               <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
-            {view.view.map((message) => (
+            {pager.pageRows.map((message) => (
               <TableRow key={message.id}>
                 <TableCell>
                   <Badge
@@ -509,6 +516,7 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
           </TableBody>
         </Table>
       </div>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }
@@ -564,6 +572,8 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
       notify.error(err)
     }
   }
+
+  const pager = usePagedTableView(view, 'calendar-events')
 
   return (
     <div className='flex flex-col gap-3'>
@@ -677,7 +687,7 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
             {view.noResults && (
               <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
-            {view.view.map((event) => (
+            {pager.pageRows.map((event) => (
               <TableRow key={event.id}>
                 <TableCell>
                   {event.title}
@@ -719,6 +729,7 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
           </TableBody>
         </Table>
       </div>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }

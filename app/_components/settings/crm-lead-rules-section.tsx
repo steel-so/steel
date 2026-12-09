@@ -2,6 +2,8 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
+import { useTablePagination } from '@/app/_components/crm/table/use-table-pagination'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Muted } from '@/components/typography/text/muted'
@@ -510,6 +512,8 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
     workspaceId,
     'lead-routing-rules',
   )
+  const scoringPager = useTablePagination(scoringRules, 'lead-scoring-rules')
+  const routingPager = useTablePagination(routingRules, 'lead-routing-rules')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const usersById = new Map(
     lookups.options.users.map((u) => [u.value, u.label]),
@@ -565,58 +569,63 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
           ) : scoringRules.length === 0 ? (
             <Muted>Nenhuma regra de pontuação ainda.</Muted>
           ) : (
-            <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-              <Table containerClassName='overflow-x-visible'>
-                <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
-                  <TableRow>
-                    <TableHead>Condição</TableHead>
-                    <TableHead>Pontos</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className='text-right'>Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {scoringRules.map((rule) => (
-                    <TableRow key={rule.id}>
-                      <TableCell>
-                        <ConditionSummary
-                          field={rule.field}
-                          operator={rule.operator}
-                          value={rule.value}
-                          includeWelcome={rule.includeWelcome}
-                        />
-                      </TableCell>
-                      <TableCell>{rule.points}</TableCell>
-                      <TableCell>
-                        <Badge variant={rule.active ? 'default' : 'secondary'}>
-                          {rule.active ? 'Ativa' : 'Inativa'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className='text-right'>
-                        {canDelete ? (
-                          <ConfirmAction
-                            trigger={
-                              <Button
-                                variant='ghost'
-                                size='icon-sm'
-                                aria-label='Excluir regra'
-                              >
-                                <SteelIcon
-                                  icon={Delete02Icon}
-                                  strokeWidth={2}
-                                />
-                              </Button>
-                            }
-                            title='Excluir esta regra?'
-                            description='A pontuação deixa de ser aplicada a novos leads. Pontos já somados continuam como estão. Não é possível desfazer.'
-                            onConfirm={() => handleDeleteScoring(rule.id)}
-                          />
-                        ) : null}
-                      </TableCell>
+            <div className='flex flex-col gap-2'>
+              <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
+                <Table containerClassName='overflow-x-visible'>
+                  <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+                    <TableRow>
+                      <TableHead>Condição</TableHead>
+                      <TableHead>Pontos</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className='text-right'>Ações</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {scoringPager.pageRows.map((rule) => (
+                      <TableRow key={rule.id}>
+                        <TableCell>
+                          <ConditionSummary
+                            field={rule.field}
+                            operator={rule.operator}
+                            value={rule.value}
+                            includeWelcome={rule.includeWelcome}
+                          />
+                        </TableCell>
+                        <TableCell>{rule.points}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={rule.active ? 'default' : 'secondary'}
+                          >
+                            {rule.active ? 'Ativa' : 'Inativa'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className='text-right'>
+                          {canDelete ? (
+                            <ConfirmAction
+                              trigger={
+                                <Button
+                                  variant='ghost'
+                                  size='icon-sm'
+                                  aria-label='Excluir regra'
+                                >
+                                  <SteelIcon
+                                    icon={Delete02Icon}
+                                    strokeWidth={2}
+                                  />
+                                </Button>
+                              }
+                              title='Excluir esta regra?'
+                              description='A pontuação deixa de ser aplicada a novos leads. Pontos já somados continuam como estão. Não é possível desfazer.'
+                              onConfirm={() => handleDeleteScoring(rule.id)}
+                            />
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <PagedTableFooter pagination={scoringPager} />
             </div>
           )}
         </CardContent>
@@ -643,59 +652,64 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
           ) : routingRules.length === 0 ? (
             <Muted>Nenhuma regra de roteamento ainda.</Muted>
           ) : (
-            <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-              <Table containerClassName='overflow-x-visible'>
-                <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
-                  <TableRow>
-                    <TableHead>Condição</TableHead>
-                    <TableHead>Responsável</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className='text-right'>Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {routingRules.map((rule) => (
-                    <TableRow key={rule.id}>
-                      <TableCell>
-                        <ConditionSummary
-                          field={rule.field}
-                          operator={rule.operator}
-                          value={rule.value}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {usersById.get(rule.ownerId) ?? rule.ownerId}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={rule.active ? 'default' : 'secondary'}>
-                          {rule.active ? 'Ativa' : 'Inativa'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className='text-right'>
-                        {canDelete ? (
-                          <ConfirmAction
-                            trigger={
-                              <Button
-                                variant='ghost'
-                                size='icon-sm'
-                                aria-label='Excluir regra'
-                              >
-                                <SteelIcon
-                                  icon={Delete02Icon}
-                                  strokeWidth={2}
-                                />
-                              </Button>
-                            }
-                            title='Excluir esta regra?'
-                            description='Novos leads deixam de ser atribuídos por esta regra. Não é possível desfazer.'
-                            onConfirm={() => handleDeleteRouting(rule.id)}
-                          />
-                        ) : null}
-                      </TableCell>
+            <div className='flex flex-col gap-2'>
+              <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
+                <Table containerClassName='overflow-x-visible'>
+                  <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+                    <TableRow>
+                      <TableHead>Condição</TableHead>
+                      <TableHead>Responsável</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className='text-right'>Ações</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {routingPager.pageRows.map((rule) => (
+                      <TableRow key={rule.id}>
+                        <TableCell>
+                          <ConditionSummary
+                            field={rule.field}
+                            operator={rule.operator}
+                            value={rule.value}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          {usersById.get(rule.ownerId) ?? rule.ownerId}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={rule.active ? 'default' : 'secondary'}
+                          >
+                            {rule.active ? 'Ativa' : 'Inativa'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className='text-right'>
+                          {canDelete ? (
+                            <ConfirmAction
+                              trigger={
+                                <Button
+                                  variant='ghost'
+                                  size='icon-sm'
+                                  aria-label='Excluir regra'
+                                >
+                                  <SteelIcon
+                                    icon={Delete02Icon}
+                                    strokeWidth={2}
+                                  />
+                                </Button>
+                              }
+                              title='Excluir esta regra?'
+                              description='Novos leads deixam de ser atribuídos por esta regra. Não é possível desfazer.'
+                              onConfirm={() => handleDeleteRouting(rule.id)}
+                            />
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <PagedTableFooter pagination={routingPager} />
             </div>
           )}
         </CardContent>

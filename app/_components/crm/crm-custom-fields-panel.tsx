@@ -3,8 +3,10 @@
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
 import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
@@ -108,6 +110,8 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
     }
   }
 
+  const pager = usePagedTableView(view, 'custom-fields')
+
   return (
     <div className='flex h-full min-h-0 flex-col gap-3'>
       <div className='flex items-center justify-between'>
@@ -172,7 +176,7 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
             {view.noResults && (
               <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
-            {view.view.map((field) => (
+            {pager.pageRows.map((field) => (
               <TableRow key={field.id}>
                 <TableCell>{field.key}</TableCell>
                 <TableCell>{field.label}</TableCell>
@@ -201,6 +205,7 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
           </TableBody>
         </Table>
       </div>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }

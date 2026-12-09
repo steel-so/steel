@@ -1,7 +1,9 @@
 'use client'
 
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -50,6 +52,8 @@ export function ApolloHistoryTab({ workspaceId }: { workspaceId: string }) {
       `${item.source === 'SEARCH' ? 'Busca' : 'Lista da Apollo'} ${IMPORT_STATUS_LABELS[item.status]} ${formatDateTime(item.createdAt)}`,
   )
 
+  const pager = usePagedTableView(view, 'apollo-history')
+
   if (imports.isLoading) {
     return (
       <p className='text-muted-foreground text-sm'>Carregando histórico…</p>
@@ -97,7 +101,7 @@ export function ApolloHistoryTab({ workspaceId }: { workspaceId: string }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {view.view.map((item) => (
+          {pager.pageRows.map((item) => (
             <TableRow key={item.id}>
               <TableCell className='whitespace-nowrap'>
                 {formatDateTime(item.createdAt)}
@@ -139,6 +143,7 @@ export function ApolloHistoryTab({ workspaceId }: { workspaceId: string }) {
           ))}
         </TableBody>
       </Table>
+      <PagedTableFooter pagination={pager} />
     </div>
   )
 }
