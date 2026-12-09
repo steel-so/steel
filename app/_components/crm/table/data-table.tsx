@@ -69,6 +69,7 @@ import {
   type CrmTableFeatures,
   crmTableFeatures,
 } from '@/app/_components/crm/table/table-features'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import {
@@ -551,9 +552,7 @@ function ColumnFilterControl<TData extends WithId>({
   }
   return (
     <div className='grid gap-1.5'>
-      <span className='font-mono text-[10px] text-muted-foreground uppercase tracking-wide'>
-        {label}
-      </span>
+      <span className='font-medium text-muted-foreground text-xs'>{label}</span>
       <Input
         value={value}
         onChange={(e) => column.setFilterValue(e.target.value)}
@@ -1474,7 +1473,7 @@ export function DataTable<TData extends WithId>({
               className={cn('table-fixed', isEmpty && 'h-full min-w-full')}
               style={{ width: table.getTotalSize() }}
             >
-              <TableHeader className='sticky top-0 z-10 bg-background [&_th]:h-11 [&_th]:font-mono [&_th]:font-normal [&_th]:text-[11px] [&_th]:text-muted-foreground [&_th]:uppercase [&_th]:tracking-wide'>
+              <TableHeader className={TABLE_HEADER_CLASS}>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map((header) => {

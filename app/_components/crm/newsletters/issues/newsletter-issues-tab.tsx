@@ -12,6 +12,9 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -196,6 +199,26 @@ export function NewsletterIssuesTab({
   }
 
   const data = issues.data
+  const view = useTableView(
+    data?.items ?? [],
+    [
+      { key: 'number', label: 'Nº', value: (issue) => issue.number },
+      { key: 'subject', label: 'Assunto', value: (issue) => issue.subject },
+      {
+        key: 'status',
+        label: 'Status',
+        value: (issue) => ISSUE_STATUS_LABEL[issue.status],
+      },
+      {
+        key: 'sentAt',
+        label: 'Envio',
+        value: (issue) =>
+          issue.sentAt ?? issue.sendingStartedAt ?? issue.scheduledAt,
+      },
+      { key: 'sent', label: 'Enviados', value: (issue) => issue.stats?.sent },
+    ],
+    (issue) => `${issue.subject} ${issue.slug}`,
+  )
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
   return (
@@ -223,26 +246,34 @@ export function NewsletterIssuesTab({
         newsletterId={newsletterId}
       />
 
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div className='min-w-0'>
-          <h2 className='font-medium text-base'>Edições</h2>
-          <p className='text-muted-foreground text-sm'>
-            Cada edição é numerada quando o envio começa.
-          </p>
-        </div>
-        <Button
-          onClick={() => setCreating({})}
-          data-testid='new-issue'
-          data-tour='newsletter-new-issue'
-        >
-          <SteelIcon icon={Add01Icon} strokeWidth={2} />
-          Nova edição
-        </Button>
-      </div>
+      <TableToolbar
+        className='px-0 py-0'
+        title='Edições'
+        count={data?.total}
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar edições'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+        primary={
+          <Button
+            onClick={() => setCreating({})}
+            data-testid='new-issue'
+            data-tour='newsletter-new-issue'
+          >
+            <SteelIcon icon={Add01Icon} strokeWidth={2} />
+            Nova edição
+          </Button>
+        }
+      />
+      <p className='-mt-2 text-muted-foreground text-sm'>
+        Cada edição é numerada quando o envio começa.
+      </p>
 
       <div className='overflow-x-auto rounded-xl border'>
         <Table>
-          <TableHeader>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead className='w-14'>Nº</TableHead>
               <TableHead>Assunto</TableHead>
@@ -282,7 +313,7 @@ export function NewsletterIssuesTab({
                 </TableCell>
               </TableRow>
             ) : data && data.items.length > 0 ? (
-              data.items.map((issue) => (
+              view.view.map((issue) => (
                 <IssueRow
                   key={issue.id}
                   issue={issue}

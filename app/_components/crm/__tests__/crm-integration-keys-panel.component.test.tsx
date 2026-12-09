@@ -55,6 +55,29 @@ describe('<CrmIntegrationKeysPanel />', () => {
     expect(revoked.querySelector('button')).toBeNull()
   })
 
+  it('searches and sorts the keys from the shared table toolbar', async () => {
+    setup()
+    await screen.findByText('Zapier')
+
+    fireEvent.change(screen.getByLabelText('Buscar chaves'), {
+      target: { value: 'zap' },
+    })
+    expect(screen.getByText('Zapier')).toBeTruthy()
+    expect(screen.queryByText('Antiga')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Buscar chaves'), {
+      target: { value: '' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Ordenar/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Nome' }))
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.textContent)
+    expect(names[0]).toContain('Antiga')
+    expect(names[1]).toContain('Zapier')
+  })
+
   it('revokes an active key', async () => {
     const spy = setup()
     const row = (await screen.findByText('Zapier')).closest('tr') as HTMLElement

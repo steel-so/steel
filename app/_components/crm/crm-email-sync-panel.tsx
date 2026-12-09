@@ -2,6 +2,9 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -79,6 +82,20 @@ export function CrmEmailSyncPanel({ workspaceId }: { workspaceId: string }) {
 
 function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
   const { data: accounts, isLoading } = useCrmEmailAccounts(workspaceId)
+  const view = useTableView(
+    accounts ?? [],
+    [
+      {
+        key: 'provider',
+        label: 'Provedor',
+        value: (account) =>
+          PROVIDER_LABELS[account.provider] ?? account.provider,
+      },
+      { key: 'email', label: 'E-mail', value: (account) => account.email },
+    ],
+    (account) =>
+      `${PROVIDER_LABELS[account.provider] ?? account.provider} ${account.email}`,
+  )
   const deleteAccount = useDeleteCrmEmailAccount(workspaceId)
   const canCreate = useCan('email', 'CREATE')
   const canDelete = useCan('email', 'DELETE')
@@ -202,9 +219,18 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
         Registrar uma conta não conecta a caixa de entrada: serve só para
         agrupar os e-mails e eventos que você lançar manualmente.
       </p>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar contas'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Provedor</TableHead>
               <TableHead>E-mail</TableHead>
@@ -222,7 +248,7 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
-            {accounts?.map((account) => (
+            {view.view.map((account) => (
               <TableRow key={account.id}>
                 <TableCell>
                   {PROVIDER_LABELS[account.provider] ?? account.provider}
@@ -258,6 +284,25 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
 
 function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
   const { data: messages, isLoading } = useCrmEmailMessages(workspaceId)
+  const view = useTableView(
+    messages ?? [],
+    [
+      {
+        key: 'direction',
+        label: 'Direção',
+        value: (message) =>
+          message.direction === 'OUTBOUND' ? 'Enviado' : 'Recebido',
+      },
+      { key: 'from', label: 'De', value: (message) => message.fromEmail },
+      {
+        key: 'to',
+        label: 'Para',
+        value: (message) => message.toEmails.join(', '),
+      },
+    ],
+    (message) =>
+      `${message.fromEmail} ${message.toEmails.join(' ')} ${message.direction === 'OUTBOUND' ? 'Enviado' : 'Recebido'}`,
+  )
   const deleteMessage = useDeleteCrmEmailMessage(workspaceId)
   const canCreate = useCan('email', 'CREATE')
   const canDelete = useCan('email', 'DELETE')
@@ -392,9 +437,18 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
           </DialogContent>
         </Dialog>
       </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar e-mails'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Direção</TableHead>
               <TableHead>De</TableHead>
@@ -413,7 +467,7 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
-            {messages?.map((message) => (
+            {view.view.map((message) => (
               <TableRow key={message.id}>
                 <TableCell>
                   <Badge
@@ -456,6 +510,15 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
 
 function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
   const { data: events, isLoading } = useCrmCalendarEvents(workspaceId)
+  const view = useTableView(
+    events ?? [],
+    [
+      { key: 'title', label: 'Título', value: (event) => event.title },
+      { key: 'startsAt', label: 'Início', value: (event) => event.startsAt },
+      { key: 'endsAt', label: 'Fim', value: (event) => event.endsAt },
+    ],
+    (event) => event.title,
+  )
   const deleteEvent = useDeleteCrmCalendarEvent(workspaceId)
   const canCreate = useCan('email', 'CREATE')
   const canDelete = useCan('email', 'DELETE')
@@ -577,9 +640,18 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
           </DialogContent>
         </Dialog>
       </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar eventos'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Título</TableHead>
               <TableHead>Início</TableHead>
@@ -598,7 +670,7 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
-            {events?.map((event) => (
+            {view.view.map((event) => (
               <TableRow key={event.id}>
                 <TableCell>
                   {event.title}

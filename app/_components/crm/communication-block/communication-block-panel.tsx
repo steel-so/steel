@@ -6,10 +6,14 @@ import {
   Upload01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +23,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -53,15 +65,45 @@ import type {
   CrmCommunicationBlockSourceDTO,
 } from '@/types/crm-communication-block'
 
-const SELECT_CLASS =
-  'h-8 rounded-md border border-input bg-background px-2 text-sm'
+const ALL = 'ALL_VALUES'
 
-function optionsOf(labels: Record<string, string>) {
-  return Object.entries(labels).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ))
+function itemsOf(labels: Record<string, string>) {
+  return Object.entries(labels).map(([value, label]) => ({ value, label }))
+}
+
+function LabelSelect({
+  ariaLabel,
+  items,
+  value,
+  onChange,
+  className,
+}: {
+  ariaLabel: string
+  items: { value: string; label: string }[]
+  value: string
+  onChange: (value: string) => void
+  className?: string
+}) {
+  return (
+    <Select
+      items={items}
+      value={value}
+      onValueChange={(next) => onChange(String(next))}
+    >
+      <SelectTrigger aria-label={ariaLabel} className={className ?? 'w-full'}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
 }
 
 function statusOf(block: CrmCommunicationBlockDTO): string {
@@ -95,6 +137,37 @@ export function CommunicationBlockPanel({
   const items = data?.items ?? []
   const page = data?.page ?? 1
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+
+  const view = useTableView(
+    items,
+    [
+      { key: 'kind', label: 'Tipo', value: (b) => BLOCK_KIND_LABEL[b.kind] },
+      { key: 'value', label: 'Valor', value: (b) => b.value },
+      {
+        key: 'channel',
+        label: 'Canal',
+        value: (b) => BLOCK_SCOPE_LABEL[b.channelScope],
+      },
+      {
+        key: 'reason',
+        label: 'Motivo',
+        value: (b) => BLOCK_REASON_LABEL[b.reason],
+      },
+      {
+        key: 'source',
+        label: 'Origem',
+        value: (b) => BLOCK_SOURCE_LABEL[b.source],
+      },
+      { key: 'status', label: 'Situação', value: (b) => statusOf(b) },
+    ],
+    () => '',
+  )
+  const activeFilters = [
+    filters.kind,
+    filters.reason,
+    filters.source,
+    filters.includeRemoved,
+  ].filter(Boolean).length
 
   function setFilter(patch: CrmCommunicationBlockFilters) {
     setFilters((current) => ({ ...current, ...patch, page: 1 }))
@@ -146,73 +219,88 @@ export function CommunicationBlockPanel({
         </div>
       </div>
 
-      <div className='flex flex-wrap items-center gap-2'>
-        <Input
-          aria-label='Buscar na lista de bloqueio'
-          placeholder='Buscar e-mail, telefone ou domínio'
-          className='h-8 w-64'
-          value={filters.search ?? ''}
-          onChange={(event) =>
-            setFilter({ search: event.target.value || undefined })
-          }
-        />
-        <select
-          aria-label='Filtrar por tipo'
-          className={SELECT_CLASS}
-          value={filters.kind ?? ''}
-          onChange={(event) =>
-            setFilter({
-              kind: (event.target.value ||
-                undefined) as CrmCommunicationBlockKindDTO,
-            })
-          }
-        >
-          <option value=''>Todos os tipos</option>
-          {optionsOf(BLOCK_KIND_LABEL)}
-        </select>
-        <select
-          aria-label='Filtrar por motivo'
-          className={SELECT_CLASS}
-          value={filters.reason ?? ''}
-          onChange={(event) =>
-            setFilter({
-              reason: (event.target.value ||
-                undefined) as CrmCommunicationBlockReasonDTO,
-            })
-          }
-        >
-          <option value=''>Todos os motivos</option>
-          {optionsOf(BLOCK_REASON_LABEL)}
-        </select>
-        <select
-          aria-label='Filtrar por origem'
-          className={SELECT_CLASS}
-          value={filters.source ?? ''}
-          onChange={(event) =>
-            setFilter({
-              source: (event.target.value ||
-                undefined) as CrmCommunicationBlockSourceDTO,
-            })
-          }
-        >
-          <option value=''>Todas as origens</option>
-          {optionsOf(BLOCK_SOURCE_LABEL)}
-        </select>
-        <label className='flex items-center gap-1.5 text-xs'>
-          <input
-            type='checkbox'
-            checked={filters.includeRemoved ?? false}
-            onChange={(event) =>
-              setFilter({ includeRemoved: event.target.checked })
-            }
-          />
-          Mostrar removidos
-        </label>
-      </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={filters.search ?? ''}
+        onSearch={(value) => setFilter({ search: value || undefined })}
+        searchPlaceholder='Buscar e-mail, telefone ou domínio'
+        activeFilters={activeFilters}
+        onClearFilters={() =>
+          setFilters((current) => ({
+            page: 1,
+            search: current.search,
+          }))
+        }
+        filters={
+          <>
+            <LabelSelect
+              ariaLabel='Filtrar por tipo'
+              items={[
+                { value: ALL, label: 'Todos os tipos' },
+                ...itemsOf(BLOCK_KIND_LABEL),
+              ]}
+              value={filters.kind ?? ALL}
+              onChange={(value) =>
+                setFilter({
+                  kind:
+                    value === ALL
+                      ? undefined
+                      : (value as CrmCommunicationBlockKindDTO),
+                })
+              }
+            />
+            <LabelSelect
+              ariaLabel='Filtrar por motivo'
+              items={[
+                { value: ALL, label: 'Todos os motivos' },
+                ...itemsOf(BLOCK_REASON_LABEL),
+              ]}
+              value={filters.reason ?? ALL}
+              onChange={(value) =>
+                setFilter({
+                  reason:
+                    value === ALL
+                      ? undefined
+                      : (value as CrmCommunicationBlockReasonDTO),
+                })
+              }
+            />
+            <LabelSelect
+              ariaLabel='Filtrar por origem'
+              items={[
+                { value: ALL, label: 'Todas as origens' },
+                ...itemsOf(BLOCK_SOURCE_LABEL),
+              ]}
+              value={filters.source ?? ALL}
+              onChange={(value) =>
+                setFilter({
+                  source:
+                    value === ALL
+                      ? undefined
+                      : (value as CrmCommunicationBlockSourceDTO),
+                })
+              }
+            />
+            <div className='flex items-center gap-2 text-sm'>
+              <Checkbox
+                aria-label='Mostrar removidos'
+                checked={filters.includeRemoved ?? false}
+                onCheckedChange={(checked) =>
+                  setFilter({ includeRemoved: checked === true })
+                }
+              />
+              <span>Mostrar removidos</span>
+            </div>
+          </>
+        }
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
 
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Tipo</TableHead>
               <TableHead>Valor</TableHead>
@@ -234,7 +322,7 @@ export function CommunicationBlockPanel({
                 </TableCell>
               </TableRow>
             )}
-            {items.map((block) => (
+            {view.view.map((block) => (
               <TableRow key={block.id} data-testid='block-row'>
                 <TableCell>{BLOCK_KIND_LABEL[block.kind]}</TableCell>
                 <TableCell className='font-mono text-xs'>
@@ -366,18 +454,15 @@ function AddBlockDialog({
               Nenhuma mensagem será enviada a este alvo. Nada é apagado.
             </DialogDescription>
           </DialogHeader>
-          <select
-            aria-label='Tipo do bloqueio'
-            className={SELECT_CLASS}
+          <LabelSelect
+            ariaLabel='Tipo do bloqueio'
+            items={itemsOf(BLOCK_KIND_LABEL)}
             value={kind}
-            onChange={(event) => {
-              const next = event.target.value as CrmCommunicationBlockKindDTO
-              setKind(next)
+            onChange={(next) => {
+              setKind(next as CrmCommunicationBlockKindDTO)
               setScope('ALL')
             }}
-          >
-            {optionsOf(BLOCK_KIND_LABEL)}
-          </select>
+          />
           <Input
             aria-label='Valor a bloquear'
             placeholder={
@@ -391,32 +476,25 @@ function AddBlockDialog({
             onChange={(event) => setValue(event.target.value)}
             required
           />
-          <select
-            aria-label='Canal bloqueado'
-            className={SELECT_CLASS}
+          <LabelSelect
+            ariaLabel='Canal bloqueado'
+            items={[
+              { value: 'ALL', label: BLOCK_SCOPE_LABEL.ALL },
+              kind === 'PHONE'
+                ? { value: 'WHATSAPP', label: BLOCK_SCOPE_LABEL.WHATSAPP }
+                : { value: 'EMAIL', label: BLOCK_SCOPE_LABEL.EMAIL },
+            ]}
             value={scope}
-            onChange={(event) =>
-              setScope(event.target.value as CrmCommunicationBlockScopeDTO)
-            }
-          >
-            <option value='ALL'>{BLOCK_SCOPE_LABEL.ALL}</option>
-            {kind !== 'PHONE' && (
-              <option value='EMAIL'>{BLOCK_SCOPE_LABEL.EMAIL}</option>
-            )}
-            {kind === 'PHONE' && (
-              <option value='WHATSAPP'>{BLOCK_SCOPE_LABEL.WHATSAPP}</option>
-            )}
-          </select>
-          <select
-            aria-label='Motivo do bloqueio'
-            className={SELECT_CLASS}
+            onChange={(next) => setScope(next as CrmCommunicationBlockScopeDTO)}
+          />
+          <LabelSelect
+            ariaLabel='Motivo do bloqueio'
+            items={itemsOf(BLOCK_REASON_LABEL)}
             value={reason}
-            onChange={(event) =>
-              setReason(event.target.value as CrmCommunicationBlockReasonDTO)
+            onChange={(next) =>
+              setReason(next as CrmCommunicationBlockReasonDTO)
             }
-          >
-            {optionsOf(BLOCK_REASON_LABEL)}
-          </select>
+          />
           <Textarea
             aria-label='Observação'
             placeholder='Observação (opcional)'

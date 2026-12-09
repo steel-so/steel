@@ -2,6 +2,9 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -61,6 +64,29 @@ export function CrmSocialConnectionsSection({
   const deleteConnection = useDeleteCrmSocialConnection(workspaceId)
   const canCreate = useCan('social', 'CREATE')
   const canDelete = useCan('social', 'DELETE')
+  const view = useTableView(
+    connections ?? [],
+    [
+      {
+        key: 'platform',
+        label: 'Plataforma',
+        value: (connection) => connection.platform,
+      },
+      {
+        key: 'account',
+        label: 'Conta',
+        value: (connection) =>
+          connection.accountName ?? connection.externalAccountId,
+      },
+      {
+        key: 'status',
+        label: 'Status',
+        value: (connection) => connection.status,
+      },
+    ],
+    (connection) =>
+      `${connection.platform} ${connection.accountName ?? ''} ${connection.externalAccountId} ${connection.status}`,
+  )
 
   async function handleDelete(connectionId: string) {
     try {
@@ -83,9 +109,18 @@ export function CrmSocialConnectionsSection({
         formulário abaixo é o cadastro manual legado, para contas já autorizadas
         fora do Steel.
       </p>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar conexões'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Plataforma</TableHead>
               <TableHead>Conta</TableHead>
@@ -104,7 +139,7 @@ export function CrmSocialConnectionsSection({
                 </TableCell>
               </TableRow>
             )}
-            {connections?.map((connection) => (
+            {view.view.map((connection) => (
               <TableRow key={connection.id}>
                 <TableCell>{connection.platform}</TableCell>
                 <TableCell>

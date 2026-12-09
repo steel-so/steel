@@ -5,11 +5,13 @@ import {
   Download04Icon,
   MailSend02Icon,
   MoreHorizontalIcon,
-  Search01Icon,
   Upload04Icon,
   UserAdd01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useEffect, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import {
   AlertDialog,
@@ -282,118 +284,152 @@ export function NewsletterSubscribersTab({
     })
   }
 
+  const view = useTableView(
+    page.data?.items ?? [],
+    [
+      { key: 'email', label: 'E-mail', value: (item) => item.email },
+      { key: 'name', label: 'Nome', value: (item) => item.name },
+      {
+        key: 'status',
+        label: 'Situação',
+        value: (item) => SUBSCRIBER_STATUS_LABEL[item.status],
+      },
+      {
+        key: 'source',
+        label: 'Origem',
+        value: (item) => SUBSCRIBER_SOURCE_LABEL[item.source],
+      },
+      {
+        key: 'since',
+        label: 'Desde',
+        value: (item) => item.confirmedAt ?? item.createdAt,
+      },
+      {
+        key: 'lastOpenedAt',
+        label: 'Última abertura',
+        value: (item) => item.lastOpenedAt,
+      },
+    ],
+    () => '',
+  )
   const data = page.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <div className='flex min-w-0 flex-col gap-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-          <div className='relative w-full min-w-0 sm:w-64'>
-            <SteelIcon
-              icon={Search01Icon}
-              size={16}
-              className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder='Buscar por e-mail ou nome'
-              className='pl-8'
-              aria-label='Buscar assinantes'
-            />
-          </div>
-          <Select
-            value={filters.status ?? ALL}
-            onValueChange={(value) =>
-              setFilters({
-                ...filters,
-                page: 1,
-                status:
-                  value === ALL
-                    ? undefined
-                    : (value as CrmNewsletterSubscriberStatusValue),
-              })
-            }
-          >
-            <SelectTrigger className='w-full sm:w-52' aria-label='Situação'>
-              <SelectValue>
-                {(value: string) =>
-                  value === ALL
-                    ? 'Todas as situações'
-                    : SUBSCRIBER_STATUS_LABEL[
-                        value as CrmNewsletterSubscriberStatusValue
-                      ]
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Todas as situações</SelectItem>
-              {CRM_NEWSLETTER_SUBSCRIBER_STATUSES.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {SUBSCRIBER_STATUS_LABEL[status]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={filters.source ?? ALL}
-            onValueChange={(value) =>
-              setFilters({
-                ...filters,
-                page: 1,
-                source:
-                  value === ALL
-                    ? undefined
-                    : (value as CrmNewsletterSubscriberSourceValue),
-              })
-            }
-          >
-            <SelectTrigger className='w-full sm:w-44' aria-label='Origem'>
-              <SelectValue>
-                {(value: string) =>
-                  value === ALL
-                    ? 'Todas as origens'
-                    : SUBSCRIBER_SOURCE_LABEL[
-                        value as CrmNewsletterSubscriberSourceValue
-                      ]
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>Todas as origens</SelectItem>
-              {CRM_NEWSLETTER_SUBSCRIBER_SOURCES.map((source) => (
-                <SelectItem key={source} value={source}>
-                  {SUBSCRIBER_SOURCE_LABEL[source]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            variant='outline'
-            render={
-              <a
-                href={crmNewsletterExportUrl(workspaceId, newsletter.id)}
-                download
-              />
-            }
-          >
-            <SteelIcon icon={Download04Icon} /> Exportar
-          </Button>
-          <Button
-            variant='outline'
-            disabled={archived}
-            onClick={() => setImportOpen(true)}
-          >
-            <SteelIcon icon={Upload04Icon} /> Importar
-          </Button>
-          <Button disabled={archived} onClick={() => setAddOpen(true)}>
-            <SteelIcon icon={UserAdd01Icon} /> Adicionar
-          </Button>
-        </div>
-      </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={searchInput}
+        onSearch={setSearchInput}
+        searchPlaceholder='Buscar assinantes'
+        activeFilters={(filters.status ? 1 : 0) + (filters.source ? 1 : 0)}
+        onClearFilters={() =>
+          setFilters({
+            ...filters,
+            page: 1,
+            status: undefined,
+            source: undefined,
+          })
+        }
+        filters={
+          <>
+            <Select
+              value={filters.status ?? ALL}
+              onValueChange={(value) =>
+                setFilters({
+                  ...filters,
+                  page: 1,
+                  status:
+                    value === ALL
+                      ? undefined
+                      : (value as CrmNewsletterSubscriberStatusValue),
+                })
+              }
+            >
+              <SelectTrigger className='w-full' aria-label='Situação'>
+                <SelectValue>
+                  {(value: string) =>
+                    value === ALL
+                      ? 'Todas as situações'
+                      : SUBSCRIBER_STATUS_LABEL[
+                          value as CrmNewsletterSubscriberStatusValue
+                        ]
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Todas as situações</SelectItem>
+                {CRM_NEWSLETTER_SUBSCRIBER_STATUSES.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {SUBSCRIBER_STATUS_LABEL[status]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={filters.source ?? ALL}
+              onValueChange={(value) =>
+                setFilters({
+                  ...filters,
+                  page: 1,
+                  source:
+                    value === ALL
+                      ? undefined
+                      : (value as CrmNewsletterSubscriberSourceValue),
+                })
+              }
+            >
+              <SelectTrigger className='w-full' aria-label='Origem'>
+                <SelectValue>
+                  {(value: string) =>
+                    value === ALL
+                      ? 'Todas as origens'
+                      : SUBSCRIBER_SOURCE_LABEL[
+                          value as CrmNewsletterSubscriberSourceValue
+                        ]
+                  }
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>Todas as origens</SelectItem>
+                {CRM_NEWSLETTER_SUBSCRIBER_SOURCES.map((source) => (
+                  <SelectItem key={source} value={source}>
+                    {SUBSCRIBER_SOURCE_LABEL[source]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        }
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+        actions={
+          <>
+            <Button
+              variant='outline'
+              render={
+                <a
+                  href={crmNewsletterExportUrl(workspaceId, newsletter.id)}
+                  download
+                />
+              }
+            >
+              <SteelIcon icon={Download04Icon} /> Exportar
+            </Button>
+            <Button
+              variant='outline'
+              disabled={archived}
+              onClick={() => setImportOpen(true)}
+            >
+              <SteelIcon icon={Upload04Icon} /> Importar
+            </Button>
+            <Button disabled={archived} onClick={() => setAddOpen(true)}>
+              <SteelIcon icon={UserAdd01Icon} /> Adicionar
+            </Button>
+          </>
+        }
+      />
 
       {archived ? (
         <p className='text-muted-foreground text-sm'>
@@ -413,7 +449,7 @@ export function NewsletterSubscribersTab({
       ) : (
         <div className='overflow-x-auto rounded-xl border'>
           <Table>
-            <TableHeader>
+            <TableHeader className={TABLE_HEADER_CLASS}>
               <TableRow>
                 <TableHead>E-mail</TableHead>
                 <TableHead>Nome</TableHead>
@@ -425,7 +461,7 @@ export function NewsletterSubscribersTab({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.items.map((subscriber) => (
+              {view.view.map((subscriber) => (
                 <TableRow key={subscriber.id}>
                   <TableCell className='max-w-64 truncate font-medium'>
                     {subscriber.email}

@@ -1,5 +1,8 @@
 'use client'
 
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -20,6 +23,32 @@ import {
 /** "Histórico de importações": counts and credits, polled while one runs. */
 export function ApolloHistoryTab({ workspaceId }: { workspaceId: string }) {
   const imports = useCrmApolloImports(workspaceId)
+  const view = useTableView(
+    imports.data ?? [],
+    [
+      { key: 'createdAt', label: 'Início', value: (item) => item.createdAt },
+      {
+        key: 'source',
+        label: 'Origem',
+        value: (item) =>
+          item.source === 'SEARCH' ? 'Busca' : 'Lista da Apollo',
+      },
+      {
+        key: 'status',
+        label: 'Situação',
+        value: (item) => IMPORT_STATUS_LABELS[item.status],
+      },
+      { key: 'created', label: 'Criados', value: (item) => item.createdCount },
+      { key: 'failed', label: 'Falhas', value: (item) => item.failedCount },
+      {
+        key: 'credits',
+        label: 'Créditos',
+        value: (item) => item.creditsConsumed,
+      },
+    ],
+    (item) =>
+      `${item.source === 'SEARCH' ? 'Busca' : 'Lista da Apollo'} ${IMPORT_STATUS_LABELS[item.status]} ${formatDateTime(item.createdAt)}`,
+  )
 
   if (imports.isLoading) {
     return (
@@ -44,60 +73,73 @@ export function ApolloHistoryTab({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Início</TableHead>
-          <TableHead>Origem</TableHead>
-          <TableHead>Situação</TableHead>
-          <TableHead className='text-right'>Pedidos</TableHead>
-          <TableHead className='text-right'>Criados</TableHead>
-          <TableHead className='text-right'>Ignorados</TableHead>
-          <TableHead className='text-right'>Falhas</TableHead>
-          <TableHead className='text-right'>Créditos</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((item) => (
-          <TableRow key={item.id}>
-            <TableCell className='whitespace-nowrap'>
-              {formatDateTime(item.createdAt)}
-            </TableCell>
-            <TableCell>
-              {item.source === 'SEARCH' ? 'Busca' : 'Lista da Apollo'}
-            </TableCell>
-            <TableCell>
-              <div className='flex min-w-0 flex-col gap-1'>
-                <Badge variant={IMPORT_STATUS_VARIANT[item.status]}>
-                  {IMPORT_STATUS_LABELS[item.status]}
-                </Badge>
-                {item.error ? (
-                  <span className='max-w-64 break-words text-destructive text-xs'>
-                    {item.error}
+    <div className='flex flex-col'>
+      <TableToolbar
+        className='px-0 pt-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar importações'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
+      <Table>
+        <TableHeader className={TABLE_HEADER_CLASS}>
+          <TableRow>
+            <TableHead>Início</TableHead>
+            <TableHead>Origem</TableHead>
+            <TableHead>Situação</TableHead>
+            <TableHead className='text-right'>Pedidos</TableHead>
+            <TableHead className='text-right'>Criados</TableHead>
+            <TableHead className='text-right'>Ignorados</TableHead>
+            <TableHead className='text-right'>Falhas</TableHead>
+            <TableHead className='text-right'>Créditos</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {view.view.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell className='whitespace-nowrap'>
+                {formatDateTime(item.createdAt)}
+              </TableCell>
+              <TableCell>
+                {item.source === 'SEARCH' ? 'Busca' : 'Lista da Apollo'}
+              </TableCell>
+              <TableCell>
+                <div className='flex min-w-0 flex-col gap-1'>
+                  <Badge variant={IMPORT_STATUS_VARIANT[item.status]}>
+                    {IMPORT_STATUS_LABELS[item.status]}
+                  </Badge>
+                  {item.error ? (
+                    <span className='max-w-64 break-words text-destructive text-xs'>
+                      {item.error}
+                    </span>
+                  ) : null}
+                </div>
+              </TableCell>
+              <TableCell className='text-right'>
+                {item.requestedCount}
+              </TableCell>
+              <TableCell className='text-right'>{item.createdCount}</TableCell>
+              <TableCell className='text-right'>
+                {item.skippedCount}
+                <SkipReasons reasons={item.skipReasons} />
+              </TableCell>
+              <TableCell className='text-right'>{item.failedCount}</TableCell>
+              <TableCell className='text-right'>
+                {item.creditsConsumed}
+                {item.revealPhones ? (
+                  <span className='block text-muted-foreground text-xs'>
+                    {item.phonesReceived} com telefone · {item.phonesRequested}{' '}
+                    consultados
                   </span>
                 ) : null}
-              </div>
-            </TableCell>
-            <TableCell className='text-right'>{item.requestedCount}</TableCell>
-            <TableCell className='text-right'>{item.createdCount}</TableCell>
-            <TableCell className='text-right'>
-              {item.skippedCount}
-              <SkipReasons reasons={item.skipReasons} />
-            </TableCell>
-            <TableCell className='text-right'>{item.failedCount}</TableCell>
-            <TableCell className='text-right'>
-              {item.creditsConsumed}
-              {item.revealPhones ? (
-                <span className='block text-muted-foreground text-xs'>
-                  {item.phonesReceived} com telefone · {item.phonesRequested}{' '}
-                  consultados
-                </span>
-              ) : null}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   )
 }
 

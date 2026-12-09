@@ -7,11 +7,22 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useId, useMemo, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { notify } from '@/lib/notify'
 import {
   siteSearchApi,
@@ -26,7 +37,10 @@ import {
   SEARCH_AI_FIELDS,
   type SearchAiField,
 } from '@/src/schemas/site-search.schema'
-import type { SiteSearchAiOptimizeDTO } from '@/types/site-search'
+import type {
+  SiteSearchAiOptimizeDTO,
+  SiteSearchReportDTO,
+} from '@/types/site-search'
 import { AiSuggestionsDialog } from './ai-suggestions-dialog'
 import { PILLAR_HINTS, ScoreBar, ScoreRing, StatusIcon } from './search-ui'
 
@@ -66,6 +80,24 @@ export function SearchReport({
   const [running, setRunning] = useState(false)
   const [suggestions, setSuggestions] =
     useState<SiteSearchAiOptimizeDTO | null>(null)
+  const view = useTableView(
+    report.data?.pages ?? [],
+    [
+      { key: 'title', label: 'Página', value: (page) => page.title },
+      ...SEARCH_PILLARS.map((pillar) => ({
+        key: pillar,
+        label: SEARCH_PILLAR_LABELS[pillar],
+        value: (page: SiteSearchReportDTO['pages'][number]) =>
+          page.scores[pillar],
+      })),
+      {
+        key: 'issues',
+        label: 'Pontos a melhorar',
+        value: (page) => page.issues,
+      },
+    ],
+    (page) => `${page.title} ${page.path}`,
+  )
 
   if (report.isLoading) {
     return (
@@ -230,12 +262,24 @@ export function SearchReport({
             </div>
           ) : null}
         </div>
+        <TableToolbar
+          className='px-0 py-0'
+          search={view.search}
+          onSearch={view.setSearch}
+          searchPlaceholder='Buscar páginas'
+          sortOptions={view.sortOptions}
+          sort={view.sort}
+          onSortChange={view.setSort}
+        />
         <div className='relative w-full min-w-0 overflow-x-auto rounded-lg border'>
-          <table className='w-full min-w-[640px] text-sm'>
-            <thead className='bg-muted/40 text-left text-muted-foreground text-xs'>
-              <tr>
+          <Table
+            containerClassName='overflow-x-visible'
+            className='min-w-[640px]'
+          >
+            <TableHeader className={TABLE_HEADER_CLASS}>
+              <TableRow>
                 {canEdit ? (
-                  <th className='w-10 px-3 py-2'>
+                  <TableHead className='w-10 px-3 py-2'>
                     <Checkbox
                       aria-label='Selecionar páginas'
                       checked={allSelected}
@@ -251,25 +295,27 @@ export function SearchReport({
                         )
                       }
                     />
-                  </th>
+                  </TableHead>
                 ) : null}
-                <th className='px-3 py-2 font-medium'>Página</th>
+                <TableHead className='px-3 py-2 font-medium'>Página</TableHead>
                 {SEARCH_PILLARS.map((pillar) => (
-                  <th key={pillar} className='px-3 py-2 font-medium'>
+                  <TableHead key={pillar} className='px-3 py-2 font-medium'>
                     {SEARCH_PILLAR_LABELS[pillar]}
-                  </th>
+                  </TableHead>
                 ))}
-                <th className='px-3 py-2 font-medium'>Pontos a melhorar</th>
-                <th className='w-10 px-3 py-2'>
+                <TableHead className='px-3 py-2 font-medium'>
+                  Pontos a melhorar
+                </TableHead>
+                <TableHead className='w-10 px-3 py-2'>
                   <span className='sr-only'>Abrir</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.pages.map((page) => (
-                <tr key={page.id} className='border-t'>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {view.view.map((page) => (
+                <TableRow key={page.id}>
                   {canEdit ? (
-                    <td className='px-3 py-2'>
+                    <TableCell className='px-3 py-2'>
                       <Checkbox
                         aria-label={`Selecionar ${page.title}`}
                         checked={selected.has(page.id)}
@@ -277,26 +323,26 @@ export function SearchReport({
                           toggle(page.id, value === true)
                         }
                       />
-                    </td>
+                    </TableCell>
                   ) : null}
-                  <td className='max-w-56 px-3 py-2'>
+                  <TableCell className='max-w-56 px-3 py-2'>
                     <p className='truncate font-medium'>{page.title}</p>
                     <p className='truncate text-muted-foreground text-xs'>
                       {page.path}
                     </p>
-                  </td>
+                  </TableCell>
                   {SEARCH_PILLARS.map((pillar) => (
-                    <td key={pillar} className='px-3 py-2'>
+                    <TableCell key={pillar} className='px-3 py-2'>
                       <ScoreBar
                         score={page.scores[pillar]}
                         label={`${SEARCH_PILLAR_LABELS[pillar]} de ${page.title}`}
                       />
-                    </td>
+                    </TableCell>
                   ))}
-                  <td className='px-3 py-2 text-muted-foreground text-xs tabular-nums'>
+                  <TableCell className='px-3 py-2 text-muted-foreground text-xs tabular-nums'>
                     {page.issues}
-                  </td>
-                  <td className='px-3 py-2'>
+                  </TableCell>
+                  <TableCell className='px-3 py-2'>
                     <Button
                       size='icon-sm'
                       variant='ghost'
@@ -310,11 +356,11 @@ export function SearchReport({
                     >
                       <SteelIcon icon={PencilEdit02Icon} className='size-4' />
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </section>
 

@@ -2,6 +2,9 @@
 
 import { Database01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEAD_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,6 +28,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { notify } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 import {
   LIVE_CNPJ_RUN_STATUSES,
   useCancelCnpjRun,
@@ -57,6 +61,22 @@ export function CnpjBulkDialog({
   const cancel = useCancelCnpjRun(workspaceId)
   const live = runs.data?.some((run) =>
     LIVE_CNPJ_RUN_STATUSES.includes(run.status),
+  )
+
+  const view = useTableView(
+    runs.data ?? [],
+    [
+      { key: 'createdAt', label: 'Início', value: (run) => run.createdAt },
+      {
+        key: 'status',
+        label: 'Situação',
+        value: (run) => RUN_STATUS_LABELS[run.status],
+      },
+      { key: 'processed', label: 'Progresso', value: (run) => run.processed },
+      { key: 'enriched', label: 'Atualizadas', value: (run) => run.enriched },
+      { key: 'failed', label: 'Falhas', value: (run) => run.failed },
+    ],
+    (run) => `${formatMoment(run.createdAt)} ${RUN_STATUS_LABELS[run.status]}`,
   )
 
   function submit() {
@@ -151,22 +171,39 @@ export function CnpjBulkDialog({
 
         {runs.data && runs.data.length > 0 ? (
           <div className='overflow-x-auto'>
+            <TableToolbar
+              className='px-0 pt-0'
+              search={view.search}
+              onSearch={view.setSearch}
+              searchPlaceholder='Buscar consultas'
+              sortOptions={view.sortOptions}
+              sort={view.sort}
+              onSortChange={view.setSort}
+            />
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Início</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead className='text-right'>Progresso</TableHead>
-                  <TableHead className='text-right'>Atualizadas</TableHead>
-                  <TableHead className='text-right'>Sem registro</TableHead>
-                  <TableHead className='text-right'>Falhas</TableHead>
+                  <TableHead className={TABLE_HEAD_CLASS}>Início</TableHead>
+                  <TableHead className={TABLE_HEAD_CLASS}>Situação</TableHead>
+                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                    Progresso
+                  </TableHead>
+                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                    Atualizadas
+                  </TableHead>
+                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                    Sem registro
+                  </TableHead>
+                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                    Falhas
+                  </TableHead>
                   <TableHead className='w-px'>
                     <span className='sr-only'>Ações</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {runs.data.map((run) => (
+                {view.view.map((run) => (
                   <TableRow key={run.id}>
                     <TableCell className='whitespace-nowrap'>
                       {formatMoment(run.createdAt)}
