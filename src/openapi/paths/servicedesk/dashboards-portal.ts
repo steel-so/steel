@@ -80,6 +80,16 @@ export const sdDashboardsPortalRoutes: RouteConfig[] = [
     errors: ERRORS,
   },
   {
+    method: 'get',
+    path: DASHBOARD,
+    tags: [PANELS],
+    summary: 'Obter painel',
+    description: `Um painel do ServiceDesk, com as configurações (páginas e filtros). Só painéis do ServiceDesk (ids do CRM/Comunicação respondem 404). ${access('VIEW')}`,
+    params: DASHBOARD_PARAMS,
+    responses: { 200: { description: 'Painel.', schema: SdDashboardDTO } },
+    errors: [...ERRORS, NOT_FOUND],
+  },
+  {
     method: 'patch',
     path: DASHBOARD,
     tags: [PANELS],

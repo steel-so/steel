@@ -87,6 +87,18 @@ export const dashboardRoutes: RouteConfig[] = [
     errors: permErrors('dashboards', 'CREATE'),
   },
   {
+    method: 'get',
+    path: DASHBOARD,
+    tags: [TAG],
+    summary: 'Obter dashboard',
+    description: `Um dashboard com as configurações (páginas e filtros). ${BY_ID_NOTE} ${perm('dashboards', 'VIEW')}`,
+    params: DASHBOARD_PARAMS,
+    responses: {
+      200: { description: 'Dashboard.', schema: WhatsAppDashboardDTO },
+    },
+    errors: byIdErrors('dashboards', 'VIEW', 'CrmDashboard'),
+  },
+  {
     method: 'patch',
     path: DASHBOARD,
     tags: [TAG],
