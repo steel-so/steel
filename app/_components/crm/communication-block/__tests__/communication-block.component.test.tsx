@@ -99,6 +99,27 @@ describe('CommunicationBlockPanel', () => {
     ).toBeTruthy()
   })
 
+  it('should offer to clear the filters when a search matches nothing', async () => {
+    const spy = mockFetch([{ match: API, data: page([]) }])
+    renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
+    await screen.findByText('Nenhum contato na lista de bloqueio')
+
+    fireEvent.change(
+      screen.getByPlaceholderText('Buscar e-mail, telefone ou domínio'),
+      { target: { value: 'zzz' } },
+    )
+    expect(
+      await screen.findByText('Nenhum resultado para a busca ou filtros'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Nenhum contato na lista de bloqueio')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(
+      await screen.findByText('Nenhum contato na lista de bloqueio'),
+    ).toBeTruthy()
+    expect(spy).toHaveBeenCalled()
+  })
+
   it('should send the chosen filters to the API', async () => {
     const spy = mockFetch([{ match: API, data: page([]) }])
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)

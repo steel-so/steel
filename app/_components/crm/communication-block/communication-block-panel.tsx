@@ -7,6 +7,7 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
@@ -169,6 +170,8 @@ export function CommunicationBlockPanel({
     filters.includeRemoved,
   ].filter(Boolean).length
 
+  const isFiltered = activeFilters > 0 || Boolean(filters.search)
+
   function setFilter(patch: CrmCommunicationBlockFilters) {
     setFilters((current) => ({ ...current, ...patch, page: 1 }))
   }
@@ -312,7 +315,13 @@ export function CommunicationBlockPanel({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {!isLoading && items.length === 0 && (
+            {!isLoading && items.length === 0 && isFiltered && (
+              <TableNoResultsRow
+                colSpan={7}
+                onClear={() => setFilters({ page: 1 })}
+              />
+            )}
+            {!isLoading && items.length === 0 && !isFiltered && (
               <TableRow>
                 <TableCell
                   colSpan={7}
