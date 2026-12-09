@@ -87,7 +87,6 @@ export function CrmPipelineSettingsSection({
   const [notifyOwner, setNotifyOwner] = useState(true)
   const [renewalLeadDays, setRenewalLeadDays] = useState('60')
   const [renewalAutoCreate, setRenewalAutoCreate] = useState(true)
-  const [reportsForAll, setReportsForAll] = useState(false)
 
   useEffect(() => {
     if (!settings) return
@@ -103,7 +102,6 @@ export function CrmPipelineSettingsSection({
     setNotifyOwner(settings.funnelNotifyOwner)
     setRenewalLeadDays(String(settings.renewalLeadDays))
     setRenewalAutoCreate(settings.renewalAutoCreateOpportunity)
-    setReportsForAll(settings.reportsMemberVisibility === 'ALL')
   }, [settings])
 
   const perDay = Number(maxPerDay)
@@ -140,7 +138,6 @@ export function CrmPipelineSettingsSection({
       inactive !== settings.customerInactiveAfterDays ||
       renewalLead !== settings.renewalLeadDays ||
       renewalAutoCreate !== settings.renewalAutoCreateOpportunity ||
-      reportsForAll !== (settings.reportsMemberVisibility === 'ALL') ||
       notifyExpiry !== settings.notifyProposalExpiry ||
       automationEnabled !== settings.funnelAutomationEnabled ||
       maxStage !== settings.funnelAutomationMaxStage ||
@@ -196,7 +193,6 @@ export function CrmPipelineSettingsSection({
         renewalLeadDays: renewalLead,
         renewalAutoCreateOpportunity: renewalAutoCreate,
         workflowRunRetentionDays: retention,
-        reportsMemberVisibility: reportsForAll ? 'ALL' : 'OWN',
       })
       notify.success('Configurações salvas')
     } catch (err) {
@@ -463,23 +459,6 @@ export function CrmPipelineSettingsSection({
                   estão em andamento ficam.
                 </FieldDescription>
               </Field>
-              <Field orientation='horizontal'>
-                <Switch
-                  id='crm-reports-member-visibility'
-                  checked={reportsForAll}
-                  onCheckedChange={(checked) =>
-                    setReportsForAll(checked === true)
-                  }
-                  disabled={!isPrivileged}
-                />
-                <FieldLabel htmlFor='crm-reports-member-visibility'>
-                  Membros veem o desempenho comercial de toda a equipe
-                </FieldLabel>
-              </Field>
-              <FieldDescription>
-                Desligado, cada membro vê só a própria linha nos relatórios de
-                desempenho. Proprietários e administradores sempre veem todos.
-              </FieldDescription>
             </FieldGroup>
 
             {isPrivileged ? (

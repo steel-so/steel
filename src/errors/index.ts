@@ -173,8 +173,6 @@ export {
   crmQuotaNotFound,
   crmReportInvalidSource,
   crmReportNotFound,
-  crmReportProtected,
-  crmReportTooLarge,
   crmSalesWidgetUnsupported,
   crmScheduledPostAlreadyPublished,
   crmScheduledPostInvalid,

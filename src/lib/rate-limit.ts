@@ -29,11 +29,6 @@ const EXPORT_DURATION_SECONDS = 24 * 60 * 60
 const UPLOAD_POINTS = 10
 const UPLOAD_DURATION_SECONDS = 60
 
-// CRM > Relatórios downloads (CSV/Excel/PDF): each one runs the whole report
-// and renders a file, so it gets a tighter budget than the generic API one.
-const CRM_REPORT_EXPORT_POINTS = 20
-const CRM_REPORT_EXPORT_DURATION_SECONDS = 10 * 60
-
 const WHATSAPP_SEND_POINTS = 20
 const WHATSAPP_SEND_DURATION_SECONDS = 60
 
@@ -213,15 +208,6 @@ export const sdPortalWriteLimiter = new RateLimiterRedis({
   keyPrefix: 'rl:sd:portal:write',
   points: SD_PORTAL_WRITE_POINTS,
   duration: SD_PORTAL_WRITE_DURATION_SECONDS,
-})
-
-export const crmReportExportLimiter = new RateLimiterRedis({
-  storeClient: redis,
-  storeType: 'redis',
-  useRedisPackage: true,
-  keyPrefix: 'rl:crm:report:export',
-  points: CRM_REPORT_EXPORT_POINTS,
-  duration: CRM_REPORT_EXPORT_DURATION_SECONDS,
 })
 
 export const aiMessageLimiter = new RateLimiterRedis({

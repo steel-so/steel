@@ -615,14 +615,6 @@ export const crmReportInvalidSource = (
   message = 'Fonte de dados do relatório não suportada',
 ): AppError => appError('CRM_REPORT_INVALID_SOURCE', message)
 
-export const crmReportProtected = (
-  message = 'Os relatórios padrão não podem ser excluídos. Duplique para criar a sua versão.',
-): AppError => appError('CRM_REPORT_PROTECTED', message)
-
-export const crmReportTooLarge = (
-  message = 'O relatório tem linhas demais para exportar. Reduza o período ou aplique filtros.',
-): AppError => appError('CRM_REPORT_TOO_LARGE', message)
-
 export const crmDashboardNotFound = (): AppError =>
   appError('CRM_DASHBOARD_NOT_FOUND', 'Dashboard não encontrado')
 
