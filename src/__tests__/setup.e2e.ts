@@ -15,17 +15,34 @@ beforeEach(async () => {
   if (keys.length > 0) await redis.del(keys)
 })
 
+const TRUNCATE_ATTEMPTS = 6
+
+function isDeadlock(error: unknown): boolean {
+  return /40P01|deadlock detected/i.test(String(error))
+}
+
+// The app under test keeps writing from background work (audit, cache,
+// timeline) while the tables are truncated; Postgres then picks the truncate
+// as the deadlock victim. The victim is rolled back whole, so retrying is safe.
 afterEach(async () => {
-  await prisma.$executeRawUnsafe(`
-    TRUNCATE TABLE
-      sessions, accounts, verifications,
-      subscriptions, memberships, workspaces,
-      consent_events, users,
-      incident_updates, incidents,
-      health_checks, component_dailies,
-      backups, admin_audit_logs, admin_operations
-    CASCADE
-  `)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await prisma.$executeRawUnsafe(`
+        TRUNCATE TABLE
+          sessions, accounts, verifications,
+          subscriptions, memberships, workspaces,
+          consent_events, users,
+          incident_updates, incidents,
+          health_checks, component_dailies,
+          backups, admin_audit_logs, admin_operations
+        CASCADE
+      `)
+      return
+    } catch (error) {
+      if (!isDeadlock(error) || attempt >= TRUNCATE_ATTEMPTS) throw error
+      await new Promise((resolve) => setTimeout(resolve, 150 * attempt))
+    }
+  }
 })
 
 afterAll(async () => {
