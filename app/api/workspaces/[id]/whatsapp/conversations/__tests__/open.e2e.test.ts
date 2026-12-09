@@ -228,9 +228,23 @@ describe('lead buttons: POST /api/workspaces/[id]/crm/leads/[leadId]/whatsapp', 
         channel: 'WHATSAPP',
         outcome: 'ATTEMPTED',
         contactedWith: '+5511988887777',
-        note: `Conversa ${opened.conversationId}`,
+        note: `Conversa aberta ${opened.conversationId}`,
       }),
     ])
+  })
+
+  it('should not add another attempt when the same open chat is clicked again', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    await seedConnection(workspace.id, user.id)
+    const leadId = await seedLead(workspace.id, user.cookie)
+    const url = `/api/workspaces/${workspace.id}/crm/leads/${leadId}/whatsapp`
+
+    expect((await postJson(url, {}, user.cookie)).status).toBe(200)
+    expect((await postJson(url, {}, user.cookie)).status).toBe(200)
+
+    expect(
+      await prisma.crmLeadContactAttempt.count({ where: { leadId } }),
+    ).toBe(1)
   })
 
   it('should log a call press as a phone attempt', async () => {
@@ -254,7 +268,7 @@ describe('lead buttons: POST /api/workspaces/[id]/crm/leads/[leadId]/whatsapp', 
     ])
   })
 
-  it('should not log anything when the chat is refused', async () => {
+  it('should record the refusal as an attempt when the chat is blocked', async () => {
     const { user, workspace } = await authenticatedOwner()
     const connection = await seedConnection(workspace.id, user.id)
     const leadId = await seedLead(workspace.id, user.cookie)
@@ -274,8 +288,10 @@ describe('lead buttons: POST /api/workspaces/[id]/crm/leads/[leadId]/whatsapp', 
       user.cookie,
     )
     expect(res.status).toBe(409)
-    expect(
-      await prisma.crmLeadContactAttempt.count({ where: { leadId } }),
-    ).toBe(0)
+    const attempts = await prisma.crmLeadContactAttempt.findMany({
+      where: { leadId },
+    })
+    expect(attempts).toHaveLength(1)
+    expect(attempts[0].note).toMatch(/^Bloqueada: /)
   })
 })

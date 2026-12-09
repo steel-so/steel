@@ -2,12 +2,12 @@ import 'server-only'
 import { auditMutation } from '@/lib/axiom/audit'
 import { validationError } from '@/src/errors'
 import { toStoredPhone } from '@/src/lib/phone-br'
+import { err, ok, type Result } from '@/src/lib/result'
 import {
   BLOCKED_ATTEMPT_NOTE,
   CONTACT_ATTEMPT_DEDUPE_MS,
   OPEN_CONVERSATION_NOTE,
 } from '@/src/lib/whatsapp/lead-contact'
-import { err, ok, type Result } from '@/src/lib/result'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { assertModuleEnabled, assertModuleMember } from './authz'
 import {
