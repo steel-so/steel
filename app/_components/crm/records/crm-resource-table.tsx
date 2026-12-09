@@ -101,6 +101,8 @@ export type ResourceTableView<T> = {
   patch: (id: string, fields: Record<string, unknown>) => void
   /** Opens the record panel (no-op without `panel`). */
   open: (id: string) => void
+  select: (id: string | null) => void
+  replace: (row: T) => void
 }
 
 /**
@@ -138,10 +140,10 @@ export function CrmResourceTable<T extends WithId>({
   options,
   primary,
   alternateView,
+  rowFilter,
   tourAnchors,
   createExtra,
   beforePatch,
-  rowFilter,
 }: {
   workspaceId: string
   slug: string
@@ -180,8 +182,10 @@ export function CrmResourceTable<T extends WithId>({
   options?: ReactNode
   /** Replaces the "Novo" button for flows with their own trigger. */
   primary?: ReactNode
-  /** Replaces the table (kanban, cards); a function receives the filtered rows and `patch`/`open`. */
+  /** Replaces the table (kanban, cards); a function receives the filtered rows and the `patch`/`open`/`select`/`replace` hooks. */
   alternateView?: ReactNode | ((view: ResourceTableView<T>) => ReactNode)
+  /** Extra row filter kept inside the table, so local edits survive toggling it. */
+  rowFilter?: (row: T) => boolean
   tourAnchors?: TableToolbarAnchors
   /** Extra widget of the create dialog, sent in the POST under `createExtra.key`. */
   createExtra?: CreateExtraField
@@ -193,8 +197,6 @@ export function CrmResourceTable<T extends WithId>({
     id: string,
     fields: Record<string, unknown>,
   ) => Promise<Record<string, unknown> | null>
-  /** Extra row predicate for the screen's own `filters`; keep it memoized. */
-  rowFilter?: (row: T) => boolean
 }) {
   const [rows, setRows] = useState(items)
   useEffect(() => setRows(items), [items])
@@ -310,6 +312,11 @@ export function CrmResourceTable<T extends WithId>({
   ]
   const hasMenu = Boolean(renameField ?? rowActions)
 
+  const replaceRow = (updated: T) =>
+    setRows((current) =>
+      current.map((row) => (row.id === updated.id ? updated : row)),
+    )
+
   const selected = panel ? rows.find((row) => row.id === selectedId) : undefined
   const clearFilters = () => {
     setSearch('')
@@ -347,6 +354,8 @@ export function CrmResourceTable<T extends WithId>({
                 open: (id) => {
                   if (panel) select(id)
                 },
+                select,
+                replace: replaceRow,
               })
             : alternateView
         }
