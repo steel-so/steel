@@ -38,7 +38,7 @@ export function createFakeCrmDashboardDTO(
     createdById: createId(),
     updatedById: null,
     position: 0,
-    settings: { pages: ['Tela 1'], rotateSeconds: 0 },
+    settings: { pages: ['Tela 1'] },
     createdAt: now,
     updatedAt: now,
     ...overrides,
