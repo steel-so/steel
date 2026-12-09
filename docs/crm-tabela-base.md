@@ -60,7 +60,7 @@ Painéis secundários que desenham tabela à mão (listas de apoio do CRM) migra
 1. Troque `DataTable` por `CrmResourceTable` (ou, se a tela tem estado próprio demais, por `CrmRecordTable` + `useState` de busca/seleção como em `crm-lead-workspace.tsx`).
 2. Mantenha `COLUMNS: GridColumn[]` (todos os campos) em nível de módulo; em telas largas passe `listKeys` com as colunas da lista. A identidade estável importa: `CreateRecordDialog` reinicia o rascunho quando `columns` muda). Marque `primary`/`required` nas colunas que o diálogo de criação pede; `readonly` e `readonly-date` ficam só na tabela e no painel (somente leitura).
 3. `items` precisa ser estável (hook de lista, ou `useMemo` sobre `data` do TanStack Query); o componente guarda uma cópia local para criar/editar/excluir sem refetch.
-4. Decida o clique: `panel={{ renderExtra? }}` para painel de campos; `onOpen` para navegar ou abrir diálogo/sheet próprio;.
+4. Decida o clique: `panel={{ renderExtra? }}` para painel de campos; `onOpen` para navegar ou abrir diálogo/sheet próprio.
 5. `headerAction` vira `primary`; `headerExtra` vira `options`; `disableInlineCreate` vira simplesmente não passar `newLabel`. `refetch` de TanStack Query: passe `() => void refetch()`; `error`/`retrying` vêm de `queryTableState`.
 6. Passe `tourAnchors={CRM_TABLE_TOUR_ANCHORS}` e confira os tours da tela em `src/lib/tours/definitions/crm/`.
 7. Testes: apague o mock de `@/app/_components/crm/table/data-table`, use o `fetch` simulado (`mockFetch`) e mocke `useCrmWorkspaceLookups` devolvendo `{ lookups: { maps, options } }` completo (os sete tipos). Para painéis mocke `@/app/_components/crm/table/record-panel`. Não clique opções de `Select` Radix; menus de linha funcionam com `fireEvent.click` no gatilho "Ações de <nome>".
