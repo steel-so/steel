@@ -18,7 +18,10 @@ import {
 } from '@/app/_components/crm/section/crm-metric-card'
 import { SteelIcon } from '@/components/icon/icon'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCrmScheduledPosts } from '@/src/hooks/use-crm-social'
+import {
+  useCrmConnectedPlatforms,
+  useCrmScheduledPosts,
+} from '@/src/hooks/use-crm-social'
 import { useCrmFacebookOverview } from '@/src/hooks/use-crm-social-facebook'
 import { useCrmInstagramOverview } from '@/src/hooks/use-crm-social-instagram'
 import { useCrmTiktokOverview } from '@/src/hooks/use-crm-social-tiktok'
@@ -51,10 +54,20 @@ export function CrmSocialOverview({
   workspaceId: string
   base: string
 }) {
-  const instagram = useCrmInstagramOverview(workspaceId)
-  const facebook = useCrmFacebookOverview(workspaceId)
-  const youtube = useCrmYoutubeOverview(workspaceId)
-  const tiktok = useCrmTiktokOverview(workspaceId)
+  const { platforms, isLoading: connectionsLoading } =
+    useCrmConnectedPlatforms(workspaceId)
+  const instagram = useCrmInstagramOverview(workspaceId, undefined, {
+    enabled: platforms.has('INSTAGRAM'),
+  })
+  const facebook = useCrmFacebookOverview(workspaceId, undefined, {
+    enabled: platforms.has('FACEBOOK'),
+  })
+  const youtube = useCrmYoutubeOverview(workspaceId, {
+    enabled: platforms.has('YOUTUBE'),
+  })
+  const tiktok = useCrmTiktokOverview(workspaceId, {
+    enabled: platforms.has('TIKTOK'),
+  })
   const scheduled = useCrmScheduledPosts(workspaceId)
 
   const networks: Network[] = [
@@ -63,8 +76,8 @@ export function CrmSocialOverview({
       label: 'Instagram',
       href: `${base}/instagram`,
       icon: InstagramIcon,
-      color: 'var(--chart-1)',
-      loading: instagram.isLoading,
+      color: '#E4405F',
+      loading: instagram.isLoading || connectionsLoading,
       account: instagram.data ? `@${instagram.data.username}` : undefined,
       followers: instagram.data?.followersCount,
       posts: instagram.data?.mediaCount,
@@ -74,8 +87,8 @@ export function CrmSocialOverview({
       label: 'Facebook',
       href: `${base}/facebook`,
       icon: Facebook01Icon,
-      color: 'var(--chart-2)',
-      loading: facebook.isLoading,
+      color: '#1877F2',
+      loading: facebook.isLoading || connectionsLoading,
       account: facebook.data?.name,
       followers: facebook.data?.followersCount,
     },
@@ -84,8 +97,8 @@ export function CrmSocialOverview({
       label: 'YouTube',
       href: `${base}/youtube`,
       icon: YoutubeIcon,
-      color: 'var(--chart-3)',
-      loading: youtube.isLoading,
+      color: '#FF0000',
+      loading: youtube.isLoading || connectionsLoading,
       account: youtube.data?.title,
       followers: youtube.data?.subscriberCount,
       posts: youtube.data?.videoCount,
@@ -95,8 +108,8 @@ export function CrmSocialOverview({
       label: 'TikTok',
       href: `${base}/tiktok`,
       icon: TiktokIcon,
-      color: 'var(--chart-4)',
-      loading: tiktok.isLoading,
+      color: '#FE2C55',
+      loading: tiktok.isLoading || connectionsLoading,
       account: tiktok.data?.displayName,
       followers: tiktok.data?.followerCount,
       posts: tiktok.data?.videoCount,

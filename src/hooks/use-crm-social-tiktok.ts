@@ -59,7 +59,10 @@ function tiktokEngagementKey(workspaceId: string) {
   return ['crm-tiktok-engagement', workspaceId] as const
 }
 
-export function useCrmTiktokOverview(workspaceId: string) {
+export function useCrmTiktokOverview(
+  workspaceId: string,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: tiktokOverviewKey(workspaceId),
     queryFn: () =>
@@ -67,7 +70,7 @@ export function useCrmTiktokOverview(workspaceId: string) {
         `/api/workspaces/${workspaceId}/crm/social/tiktok/overview`,
         'Erro ao buscar conta do TikTok',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })

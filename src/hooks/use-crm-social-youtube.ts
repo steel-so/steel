@@ -76,7 +76,10 @@ function youtubeVideosKey(workspaceId: string) {
   return ['crm-youtube-videos', workspaceId] as const
 }
 
-export function useCrmYoutubeOverview(workspaceId: string) {
+export function useCrmYoutubeOverview(
+  workspaceId: string,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: youtubeOverviewKey(workspaceId),
     queryFn: () =>
@@ -84,7 +87,7 @@ export function useCrmYoutubeOverview(workspaceId: string) {
         `/api/workspaces/${workspaceId}/crm/social/youtube/overview`,
         'Erro ao buscar canal do YouTube',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })

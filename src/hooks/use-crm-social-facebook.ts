@@ -94,6 +94,7 @@ function shouldRetry(failureCount: number, error: unknown) {
 export function useCrmFacebookOverview(
   workspaceId: string,
   connectionId?: string,
+  options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: overviewKey(workspaceId, connectionId),
@@ -106,7 +107,7 @@ export function useCrmFacebookOverview(
         undefined,
         'Erro ao buscar a Página do Facebook',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: shouldRetry,
   })

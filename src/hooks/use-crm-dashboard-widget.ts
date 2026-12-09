@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type {
   CreateCrmDashboardWidgetDTO,
   UpdateCrmDashboardWidgetDTO,
@@ -32,7 +33,7 @@ export function useCrmDashboardWidgets(
     setIsLoading(true)
     setError(null)
     try {
-      const res = await fetch(base(workspaceId, dashboardId, basePath))
+      const res = await fetchWithRetry(base(workspaceId, dashboardId, basePath))
       const json = (await res.json()) as ApiResponse<CrmDashboardWidgetDTO[]>
       if (!res.ok || !json.success || !json.data) {
         setError(json?.message ?? 'Não foi possível carregar os widgets.')

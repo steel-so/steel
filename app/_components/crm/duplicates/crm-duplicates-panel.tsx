@@ -199,13 +199,18 @@ export function CrmDuplicatesPanel({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className='flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4'>
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <p className='max-w-2xl text-muted-foreground text-sm'>
-          O Steel procura todo dia pessoas e empresas repetidas (nome parecido,
-          mesmo telefone, e-mail, CNPJ ou domínio) e também confere cada
-          cadastro novo. Mesclar mantém um registro e leva para ele as notas,
-          tarefas, oportunidades e atividades do outro.
-        </p>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='space-y-1'>
+          <h1 className='font-heading font-semibold text-2xl tracking-tight'>
+            Duplicados
+          </h1>
+          <p className='max-w-2xl text-muted-foreground text-sm'>
+            O Steel procura todo dia pessoas e empresas repetidas (nome
+            parecido, mesmo telefone, e-mail, CNPJ ou domínio) e também confere
+            cada cadastro novo. Mesclar mantém um registro e leva para ele as
+            notas, tarefas, oportunidades e atividades do outro.
+          </p>
+        </div>
         <Button onClick={runScan} disabled={scan.isPending}>
           <SteelIcon icon={Search01Icon} />
           {scan.isPending ? 'Procurando…' : 'Procurar duplicados'}

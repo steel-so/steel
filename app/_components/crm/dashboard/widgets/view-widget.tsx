@@ -9,6 +9,7 @@ import {
   viewRows,
   withDerivedFields,
 } from '@/app/_components/crm/dashboard/widget-data'
+import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
 import {
   sourceNeedsLookups,
   sourceResource,
@@ -42,7 +43,7 @@ export function ViewWidget({
     () => (tvToken && widgetId ? { token: tvToken, widgetId } : undefined),
     [tvToken, widgetId],
   )
-  const { items, isLoading } = useDashboardRows(
+  const { items, isLoading, error, reload } = useDashboardRows(
     workspaceId,
     sourceResource(config.source),
     refreshKey,
@@ -80,6 +81,10 @@ export function ViewWidget({
         Carregando…
       </div>
     )
+  }
+
+  if (error && items.length === 0) {
+    return <WidgetError message={error} onRetry={reload} />
   }
 
   if (rows.length === 0) {

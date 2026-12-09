@@ -20,8 +20,12 @@ import { SteelIcon } from '@/components/icon/icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { useCrmBanners } from '@/src/hooks/use-crm-banners'
-import { useCrmGoogleReviewsSummary } from '@/src/hooks/use-crm-google-presence'
+import {
+  useCrmGoogleConnection,
+  useCrmGoogleReviewsSummary,
+} from '@/src/hooks/use-crm-google-presence'
 import { useCrmSites, useSiteForms } from '@/src/hooks/use-crm-sites'
+import { useCrmConnectedPlatforms } from '@/src/hooks/use-crm-social'
 import {
   useCrmGoogleAdsInsights,
   useCrmGoogleAdsOverview,
@@ -48,10 +52,21 @@ export function CrmSiteOverview({
   const sites = useCrmSites(workspaceId)
   const forms = useSiteForms(workspaceId)
   const banners = useCrmBanners(workspaceId)
-  const reviews = useCrmGoogleReviewsSummary(workspaceId, true)
-  const analytics = useCrmGoogleAnalyticsInsights(workspaceId, '28d')
-  const adsOverview = useCrmGoogleAdsOverview(workspaceId)
-  const ads = useCrmGoogleAdsInsights(workspaceId, '30d')
+  const { platforms } = useCrmConnectedPlatforms(workspaceId)
+  const googleConnection = useCrmGoogleConnection(workspaceId)
+  const reviews = useCrmGoogleReviewsSummary(
+    workspaceId,
+    googleConnection.data?.connected === true,
+  )
+  const hasAnalytics = platforms.has('GOOGLE_ANALYTICS')
+  const hasAds = platforms.has('GOOGLE_ADS')
+  const analytics = useCrmGoogleAnalyticsInsights(workspaceId, '28d', {
+    enabled: hasAnalytics,
+  })
+  const adsOverview = useCrmGoogleAdsOverview(workspaceId, {
+    enabled: hasAds,
+  })
+  const ads = useCrmGoogleAdsInsights(workspaceId, '30d', { enabled: hasAds })
 
   const siteList = sites.data ?? []
   const published = siteList.filter((site) => site.status === 'PUBLISHED')
@@ -144,7 +159,13 @@ export function CrmSiteOverview({
             <Skeleton className='h-64 w-full' />
           ) : (
             <p className='py-20 text-center text-muted-foreground text-sm'>
-              Conecte o Google Analytics para ver o tráfego.
+              Conecte o Google Analytics para ver o tráfego.{' '}
+              <Link
+                href={`${base}/site/google-analytics`}
+                className='font-medium text-foreground underline underline-offset-2'
+              >
+                Conectar
+              </Link>
             </p>
           )}
         </CrmDashboardCard>

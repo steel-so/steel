@@ -6,6 +6,7 @@ import {
   SalesConfigSchema,
   type SalesMetric,
 } from '@/src/schemas/crm-sales-metrics.schema'
+import { WidgetError } from '../widget-error'
 import {
   ConversionBlock,
   DealStatsBlock,
@@ -74,7 +75,7 @@ function SalesWidgetBody({
   workspaceId: string
   widgetId?: string
 }) {
-  const { metric, error, isLoading } = useSalesMetric(
+  const { metric, error, isLoading, reload } = useSalesMetric(
     config,
     workspaceId,
     widgetId,
@@ -83,7 +84,7 @@ function SalesWidgetBody({
   const now = useMinuteClock()
 
   if (metric) return <SalesMetricView metric={metric} now={now} />
-  if (error) return <SalesEmpty title={error} />
+  if (error) return <WidgetError message={error} onRetry={reload} />
   if (isLoading) return <SalesEmpty title='Carregando…' />
   return null
 }

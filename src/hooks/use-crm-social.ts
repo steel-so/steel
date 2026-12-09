@@ -33,6 +33,20 @@ export function useCrmSocialConnections(
   })
 }
 
+/**
+ * Platforms with a usable connection, so overview screens only call the
+ * network endpoints that can answer (no 404 for the ones never connected).
+ */
+export function useCrmConnectedPlatforms(workspaceId: string) {
+  const query = useCrmSocialConnections(workspaceId)
+  const platforms = new Set(
+    (query.data ?? [])
+      .filter((connection) => connection.status === 'CONNECTED')
+      .map((connection) => connection.platform),
+  )
+  return { platforms, isLoading: query.isLoading }
+}
+
 export function useSetCrmSocialConnectionPrimary(workspaceId: string) {
   const queryClient = useQueryClient()
 

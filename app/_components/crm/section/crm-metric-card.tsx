@@ -36,7 +36,7 @@ export function CrmMetricCard({
       )}
     >
       <div className='flex items-center justify-between gap-2'>
-        <span className='truncate font-medium text-muted-foreground text-xs'>
+        <span className='min-w-0 font-medium text-muted-foreground text-xs leading-tight'>
           {label}
         </span>
         <span className='flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>

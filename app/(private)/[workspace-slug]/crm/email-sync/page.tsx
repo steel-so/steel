@@ -45,7 +45,10 @@ export default async function CrmEmailSyncPage({
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>
-      <div className='h-full min-h-0 flex-1 overflow-y-scroll p-6'>
+      <div className='flex h-full min-h-0 flex-1 flex-col gap-4 overflow-y-scroll p-6'>
+        <h1 className='font-heading font-semibold text-2xl tracking-tight'>
+          Registro manual de e-mails
+        </h1>
         <CrmEmailSyncPanel workspaceId={membership.value.workspaceId} />
       </div>
     </div>

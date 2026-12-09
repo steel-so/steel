@@ -117,6 +117,7 @@ function shouldRetry(failureCount: number, error: unknown) {
 export function useCrmInstagramOverview(
   workspaceId: string,
   connectionId?: string,
+  options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: overviewKey(workspaceId, connectionId),
@@ -129,7 +130,7 @@ export function useCrmInstagramOverview(
         undefined,
         'Erro ao buscar o perfil do Instagram',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: shouldRetry,
   })
