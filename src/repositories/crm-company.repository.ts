@@ -52,6 +52,18 @@ export const CrmCompanyRepository = {
     }
   },
 
+  async search(
+    where: Prisma.CrmCompanyWhereInput,
+    orderBy: Prisma.CrmCompanyOrderByWithRelationInput[],
+    take: number,
+  ): Promise<Result<CrmCompany[]>> {
+    try {
+      return ok(await prisma.crmCompany.findMany({ where, orderBy, take }))
+    } catch (error) {
+      return err(dbError('Failed to search CRM companies', error))
+    }
+  },
+
   async findByCnpj(
     workspaceId: string,
     cnpj: string,
