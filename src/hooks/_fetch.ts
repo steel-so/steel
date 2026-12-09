@@ -3,7 +3,6 @@ import {
   formatFieldErrors,
   readFieldErrors,
 } from '@/src/lib/api-field-errors'
-import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type { SuccessResponse } from '@/types/http-response'
 
 /**
@@ -96,7 +95,7 @@ export async function apiFetch<T>(
   init?: RequestInit,
   fallbackError = 'Algo deu errado',
 ): Promise<T> {
-  const res = await fetchWithRetry(input, init)
+  const res = await fetch(input, init)
   if (!res.ok) await throwApiError(res, fallbackError)
   const json: SuccessResponse<T> = await res.json()
   return json.data

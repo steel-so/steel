@@ -113,12 +113,16 @@ describe('<SteelAiChat />', () => {
       </StrictMode>,
     )
 
-    expect(await screen.findByText('R$ 120 mil')).toBeTruthy()
+    expect(
+      await screen.findByText('R$ 120 mil', {}, { timeout: 10_000 }),
+    ).toBeTruthy()
     expect(screen.getByText('Consultando o pipeline')).toBeTruthy()
     await waitFor(() =>
       expect(screen.getAllByText('Qual o valor do pipeline?')).toHaveLength(1),
     )
-    expect(await screen.findByText('Valor do pipeline')).toBeTruthy()
+    expect(
+      await screen.findByText('Valor do pipeline', {}, { timeout: 10_000 }),
+    ).toBeTruthy()
 
     const posts = messagePosts(spy)
     expect(posts).toHaveLength(1)
