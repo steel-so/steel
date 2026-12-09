@@ -24,6 +24,48 @@ Em **Painéis**, monte quadros com widgets:
 - Oportunidades ganham os campos **ganha em** e **na etapa desde**, e os leads
   ganham **resultado**, **valor fechado**, **fechado em** e **motivo da perda**.
 
+### Ciclo de vendas, equipe e receita recorrente
+
+Os campos abaixo funcionam em **Agregação** (média, soma, contagem), em
+gráficos agrupados e em filtros. Quando o valor não pode ser calculado (por
+exemplo, um lead sem contato), o lead fica de fora da média. Durações aparecem
+como "2h 10min" ou "3d".
+
+**Leads**
+
+| Campo | Fórmula |
+| --- | --- |
+| **1º contato em** | Data da primeira tentativa de contato registrada no lead |
+| **Minutos até o 1º contato** | 1º contato menos a criação do lead (nunca negativo) |
+| **Tempo de resposta do vendedor (min)** | O mesmo valor de "Minutos até o 1º contato" |
+| **Proposta enviada em** | Primeira proposta ou documento enviado do lead ou das suas oportunidades |
+| **Dias do 1º contato até a proposta** | Proposta enviada menos 1º contato |
+| **Dias da proposta até o fechamento** | Fechado em menos proposta enviada (só leads fechados) |
+| **Ciclo de venda (dias)** | Fechado em menos criação do lead (só leads fechados) |
+| **Dias até o fechamento** | O mesmo valor de "Ciclo de venda (dias)" |
+| **Equipe** | Equipe do responsável |
+
+Para o ciclo só das vendas ganhas, filtre **Resultado do fechamento** igual a
+"Venda realizada".
+
+**Equipe** também existe em **Oportunidades** e na fonte **Histórico de etapas
+dos leads**. Quem está em mais de uma equipe aparece na primeira por ordem
+alfabética, para que o agrupamento por equipe não divida o vendedor.
+
+**Histórico de etapas dos leads** traz uma linha por mudança de etapa (as
+desfeitas ficam de fora): lead, etapa de origem e de destino, modo, origem da
+mudança, quem mudou, responsável e equipe. A conversão por etapa é a contagem
+de mudanças por **Etapa de destino** (gráfico de barras agrupado por ela) em
+relação ao total de leads.
+
+**Contratos** ganham **Valor mensal**. O contrato não guarda a periodicidade de
+cobrança, então o valor mensal é o próprio **Valor** do contrato. A receita
+recorrente (MRR) é a **Soma** de "Valor mensal" com o filtro **Ativo** igual a
+"Sim" (ou **Status** igual a "Ativo").
+
+O tempo de resposta no WhatsApp já existe nas conversas e nos atendimentos, em
+**Tempo até a 1ª resposta** e **Tempo médio de resposta**.
+
 ### Gráfico em funil
 
 O **funil** mostra quantos itens chegam em cada etapa e a conversão entre

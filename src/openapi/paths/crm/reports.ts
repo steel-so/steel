@@ -8,7 +8,10 @@ import {
   UpdateCrmDashboardSchema,
   UpdateCrmDashboardWidgetSchema,
 } from '@/src/schemas/crm-dashboard.schema'
-import { CRM_DASHBOARD_SOURCES } from '@/src/schemas/crm-dashboard-source.schema'
+import {
+  CRM_DASHBOARD_ENRICHED_SOURCES,
+  CRM_DASHBOARD_SOURCES,
+} from '@/src/schemas/crm-dashboard-source.schema'
 import {
   CreateCrmReportSchema,
   UpdateCrmReportSchema,
@@ -295,13 +298,16 @@ export const crmReportsRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Dados de uma fonte dos dashboards',
     description: describe(
-      'Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde e campanhas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace; não são servidas no modo TV.',
+      'Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde, campanhas e mudanças de etapa dos leads; `crm-leads` e `crm-opportunities` trazem as linhas das listas de leads e oportunidades com a equipe do responsável e, nos leads, as durações do ciclo de vendas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace; não são servidas no modo TV.',
       crmAccess('dashboards', 'VIEW'),
     ),
     params: {
       source: {
         description: 'Fonte de dados.',
-        schema: { type: 'string', enum: [...CRM_DASHBOARD_SOURCES] },
+        schema: {
+          type: 'string',
+          enum: [...CRM_DASHBOARD_SOURCES, ...CRM_DASHBOARD_ENRICHED_SOURCES],
+        },
       },
     },
     responses: {
