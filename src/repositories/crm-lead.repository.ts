@@ -401,6 +401,26 @@ export const CrmLeadRepository = {
     }
   },
 
+  async findRecentConversationAttempt(
+    leadId: string,
+    conversationId: string,
+    since: Date,
+  ): Promise<Result<CrmLeadContactAttempt | null>> {
+    try {
+      const attempt = await prisma.crmLeadContactAttempt.findFirst({
+        where: {
+          leadId,
+          note: { contains: conversationId },
+          occurredAt: { gte: since },
+        },
+        orderBy: { occurredAt: 'desc' },
+      })
+      return ok(attempt)
+    } catch (error) {
+      return err(dbError('Failed to find CRM lead contact attempt', error))
+    }
+  },
+
   async listContactAttempts(
     leadId: string,
   ): Promise<Result<CrmLeadContactAttempt[]>> {

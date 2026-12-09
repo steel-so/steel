@@ -80,6 +80,8 @@ beforeEach(() => {
   start.mockResolvedValue(ok({ id: 'conv1' } as never))
   blocks.assertCanSend.mockResolvedValue(ok(undefined))
   blocklist.assertNotBlocked.mockResolvedValue(ok(undefined))
+  leadRepo.findRecentConversationAttempt.mockResolvedValue(ok(null))
+  leadRepo.createContactAttempt.mockResolvedValue(ok({} as never))
 })
 
 describe('pickLeadConnection', () => {
@@ -213,6 +215,35 @@ describe('CrmLeadWhatsappService.open', () => {
     ).toBe('FORBIDDEN')
   })
 
+  it('records the first open of a conversation as a neutral attempt in progress', async () => {
+    expectOk(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'))
+    expect(leadRepo.createContactAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leadId: 'l1',
+        channel: 'WHATSAPP',
+        outcome: 'ATTEMPTED',
+        contactedWith: '+5511988887777',
+        note: 'Conversa aberta conv1',
+      }),
+    )
+  })
+
+  it('does not add another attempt for the same conversation within 30 minutes', async () => {
+    leadRepo.findRecentConversationAttempt.mockResolvedValue(
+      ok({ id: 'a1' } as never),
+    )
+    const result = expectOk(
+      await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'),
+    )
+    expect(result.conversationId).toBe('conv1')
+    expect(leadRepo.findRecentConversationAttempt).toHaveBeenCalledWith(
+      'l1',
+      'conv1',
+      expect.any(Date),
+    )
+    expect(leadRepo.createContactAttempt).not.toHaveBeenCalled()
+  })
+
   it('logs a chat on the lead timeline as a WhatsApp attempt', async () => {
     expectOk(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'))
     expect(timeline).toHaveBeenCalledWith(
@@ -243,7 +274,7 @@ describe('CrmLeadWhatsappService.open', () => {
     )
   })
 
-  it('refuses a chat with a contact blocked on the number, without logging', async () => {
+  it('refuses a chat with a contact blocked on the number and records the refusal', async () => {
     blocks.assertCanSend.mockResolvedValue(
       err({ code: 'WHATSAPP_CONTACT_BLOCKED', message: 'x' } as never),
     )
@@ -252,6 +283,20 @@ describe('CrmLeadWhatsappService.open', () => {
     ).toBe('WHATSAPP_CONTACT_BLOCKED')
     expect(start).not.toHaveBeenCalled()
     expect(timeline).not.toHaveBeenCalled()
+    expect(leadRepo.createContactAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leadId: 'l1',
+        channel: 'WHATSAPP',
+        outcome: 'ATTEMPTED',
+        note: 'Bloqueada: x',
+      }),
+    )
+  })
+
+  it('does not record an attempt when the refusal is not a block', async () => {
+    start.mockResolvedValue(err({ code: 'FORBIDDEN', message: 'x' } as never))
+    expectErr(await CrmLeadWhatsappService.open('u1', 'ws1', 'l1'))
+    expect(leadRepo.createContactAttempt).not.toHaveBeenCalled()
   })
 
   it('reports a broadcast opt-out but still opens the conversation', async () => {
