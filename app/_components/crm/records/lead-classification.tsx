@@ -21,7 +21,7 @@ import {
   TEMPERATURES,
 } from './crm-lead-temperature'
 
-async function patchLead(
+export async function patchLead(
   workspaceId: string,
   leadId: string,
   patch: Record<string, unknown>,
