@@ -11,7 +11,6 @@ import { prisma } from '@/src/lib/prisma'
 const SEGMENTS = [
   'leads',
   'cadences',
-  'duplicates',
   'renewals',
   'opportunities',
   'companies',

@@ -1,6 +1,5 @@
 import {
   Building03Icon,
-  Copy01Icon,
   UserGroupIcon,
   UserMultipleIcon,
   UserSearch01Icon,
@@ -48,11 +47,6 @@ export default async function CrmRelationshipLayout({
             label: 'Empresas',
             href: `${base}/companies`,
             icon: Building03Icon,
-          },
-          {
-            label: 'Duplicados',
-            href: `${base}/duplicates`,
-            icon: Copy01Icon,
           },
         ]}
       />

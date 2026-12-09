@@ -140,7 +140,6 @@ export default async function CrmLayout({
                   `${base}/people`,
                   `${base}/customers`,
                   `${base}/companies`,
-                  `${base}/duplicates`,
                 ]}
               >
                 Relacionamento
