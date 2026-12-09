@@ -36,8 +36,8 @@ function formatFollowers(count: number): string {
 /**
  * Cadastro rápido de concorrente: busca nome, avatar, bio e seguidores a
  * partir do handle (Instagram/YouTube), usando o token da conta já
- * conectada no workspace. Fica fora do `DataTable` genérico para não
- * acoplar essa UX especial ao grid compartilhado por outros recursos do CRM.
+ * conectada no workspace. Fica fora do diálogo de criação da tabela para
+ * não acoplar essa UX especial ao fluxo compartilhado por outros recursos.
  */
 export function CrmCompetitorQuickAdd({
   workspaceId,

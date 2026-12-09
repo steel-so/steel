@@ -23,7 +23,7 @@ Toda lista do CRM usa `CrmRecordTable` (`app/_components/crm/records/crm-record-
 - `emptyState`: nó no lugar do `emptyLabel`. `alternateView`: nó no lugar da tabela e do rodapé (kanban, cards); a barra continua.
 - `checked`/`onCheckedChange` passam a ser opcionais: sem eles não há coluna de checkbox.
 - `RecordColumn.sortValue` define a coluna ordenável (cabeçalho clicável e item no popover Ordenar). Não há modo "ordenado no servidor": todas as listas carregam o recurso inteiro e ordenam/filtram/paginam no cliente.
-- `CRM_TABLE_TOUR_ANCHORS`: `data-tour` dos tours (`crm-table-search`, `-filter`, `-sort`, `-new`). Passe em `tourAnchors`. Obs.: o tour de Contatos (`people.ts`) ainda aponta `crm-table-columns`, que não existe mais na tabela base.
+- `CRM_TABLE_TOUR_ANCHORS`: `data-tour` dos tours (`crm-table-search`, `-filter`, `-sort`, `-new`). Passe em `tourAnchors`. 
 
 ## Auditoria
 
@@ -41,7 +41,7 @@ Recursos do `DataTable` que sumem em todas as telas, com a troca:
 | Painéis (`crm-dashboards-table`) **migrada** | lista (hook), cliente | criar por diálogo, edição inline do título, link "abrir visualização" | painel de edição do título | **Não** | Clique abre `/crm/dashboards/:id`; criar já abre o painel novo; "Renomear" no menu da linha. |
 | Relatórios (`crm-reports-table`) **migrada** | TanStack Query, cliente | `disableInlineCreate`, `headerAction` (diálogo com modelos), `onOpenRecord` navega | navega ao construtor | **Não** | `primary` = diálogo existente (âncora `crm-reports-new`); `onOpen` navega; sem renomear (nome era somente leitura). |
 | Hook vault (`crm-hook-vault-table`) **migrada** | lista (hook), cliente | criar por diálogo, edição inline de 4 campos | painel padrão | **Sim** | `panel={{}}`; 4 campos editáveis, bom para painel. |
-| Empresas | lista, cliente; colunas de campos personalizados | `headerExtra` (importar, CNPJ em massa), `renderRecordExtra` (360, saúde, enriquecimento, documentos, timelines) | painel padrão com extras | **Sim** | `panel={{ renderExtra }}` leva os extras como estão; `options` = importar + CNPJ; campos personalizados entram via `customFieldColumns` em `columns`; achatar `customFields` nas linhas como hoje. |
+| Empresas **migrada** | lista, cliente; colunas de campos personalizados | `headerExtra` (importar, CNPJ em massa), `renderRecordExtra` (360, saúde, enriquecimento, documentos, timelines) | painel padrão com extras | **Sim** | `panel={{ renderExtra }}` leva os extras como estão; `options` = importar + CNPJ; campos personalizados entram via `customFieldColumns` em `columns`; achatar `customFields` nas linhas como hoje. |
 | Oportunidades | lista, cliente | `createExtra` (itens da oportunidade), `beforePatch` (motivo de perda), `kanban`, filtros produto/perda/funil, reabrir | painel com extras | **Sim** | Maior. `filters` para produto/perda; kanban via `alternateView` + alternância em `options`; `createExtra` e `beforePatch` não existem no `CrmResourceTable`: estender `CrmResourceTable`/`RecordPanel` (a etapa passa a mudar pelo painel e o kanban). Fazer por último. |
 | Tarefas | lista, cliente | `kanban` por status, toggle "Follow-ups atrasados" | painel padrão | **Sim** | Toggle em `chips`/`options`; kanban em `alternateView`. |
 | Produtos | lista, cliente | filtro Produto/Serviço (`headerExtra`) | painel padrão | **Sim** | Filtro vira `filters` ou botões em `options`; pré-filtrar `items`. |
@@ -51,7 +51,7 @@ Recursos do `DataTable` que sumem em todas as telas, com a troca:
 | Campanhas de e-mail | lista, cliente | `headerAction`, `onOpenRecord` abre sheet com compositor | sheet de campanha | **Não** (sheet próprio) | `onOpen` abre o `CampaignSheet` existente; `primary` = "Nova campanha". |
 | Templates de e-mail | lista, cliente; linhas via `toTemplateRows` | `disableInlineCreate`, link "Novo template"; `onOpenRecord` navega se BUILDER/CANVAS, senão painel | misto | **Misto** | `onOpen` navega para BUILDER/CANVAS e `select` abre o painel para HTML livre: usar `panel` + `onOpen` condicional (estender `CrmResourceTable` para aceitar `onOpen` devolvendo `false`). Anchor `email-templates-table` no contêiner. |
 | Listas de contatos (mailing) | lista, cliente | tabs Ativas/Arquivadas/Todas, `headerAction`, sheet próprio | sheet de detalhe da lista | **Não** (sheet próprio) | Tabs em `options`; `onOpen` abre o sheet; "Nova lista" em `primary`. |
-| Concorrentes | lista, cliente | quick-add, "Sincronizar agora", `renderRecordExtra` (métricas) | painel com métricas | **Sim** | `panel={{ renderExtra }}`; botões em `options`/`primary` (substitui o bloco acima da tabela). |
+| Concorrentes **migrada** | lista, cliente | quick-add, "Sincronizar agora", `renderRecordExtra` (métricas) | painel com métricas | **Sim** | `panel={{ renderExtra }}`; botões em `options`/`primary` (substitui o bloco acima da tabela). |
 
 Painéis secundários que desenham tabela à mão (listas de apoio do CRM) migram para `CrmRecordTable` com `rows` e `columns` próprios quando a lista for navegável; listas de leitura dentro de abas ou sheets, sem busca nem seleção, podem manter o markup.
 
