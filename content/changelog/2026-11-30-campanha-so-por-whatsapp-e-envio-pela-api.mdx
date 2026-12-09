@@ -1,0 +1,43 @@
+---
+title: "30 de novembro de 2026: campanha só por WhatsApp, arquivar campanhas e envio de mensagens pela API"
+slug: campanha-so-por-whatsapp-e-envio-pela-api
+date: 2026-11-30
+summary: Uma campanha pode dispensar o e-mail e ir só por WhatsApp. A lista de campanhas permite arquivar e excluir, o lead mostra tudo a que está ligado, e a API v1 envia texto e mídia pelo WhatsApp.
+tags: [CRM, COMUNICACAO, PLATAFORMA]
+version: 2026.11.30.3
+---
+
+## Campanha só por WhatsApp
+
+Na campanha, o canal **e-mail** pode ser desligado. Sem ele, o assistente deixa de
+pedir remetente, assunto, modelo e base legal de e-mail, monta o público só pelo
+WhatsApp, começa a enviar sem esperar o atraso do e-mail e esconde as prévias e
+os resultados de e-mail. Pelo menos um canal precisa ficar ligado.
+
+O assistente também fica mais firme: ele não deixa avançar enquanto uma etapa
+anterior tem pendências e volta para a primeira etapa incompleta.
+
+## Arquivar e excluir campanhas
+
+O grupo do menu passa a se chamar **Campanhas**. Na lista, filtre por **Todas**,
+**Enviadas** ou **Arquivadas**, e use em cada cartão o botão de arquivar e o de
+excluir.
+
+## Tudo o que o lead tem, no painel do lead
+
+O painel lateral do lead ganhou a seção **Links**: empresa (vincular e
+desvincular), pessoa convertida, oportunidades (várias por lead), propostas,
+campanhas, produtos de interesse, notas, pontuação e origem.
+
+## WhatsApp: robô do outro lado
+
+Quando o Steel percebe que quem responde é outro robô (diz que é automático,
+repete mensagens ou responde em cadência de máquina), ele desliga a IA daquela
+conversa, coloca na fila de uma pessoa e não envia nada.
+
+## API v1: enviar texto e mídia
+
+A API v1 e o MCP passam a enviar **texto** e **mídia** pelo WhatsApp, com os mesmos
+destinos do envio de modelo. A janela de 24 horas da Meta e o pedido de não
+receber são checados antes. A referência da API em /dev/api carrega por grupo, bem
+mais rápido.
