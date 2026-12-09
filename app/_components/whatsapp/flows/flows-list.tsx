@@ -345,9 +345,9 @@ export function FlowsList({
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <ZapPageTitle title='Formulários (Flows)'>
-          Telas nativas do WhatsApp enviadas na conversa ou por template. A
-          resposta fica no contato e pode criar um lead no CRM.
+        <ZapPageTitle title='Formulários'>
+          Formulários (Flows): telas nativas do WhatsApp enviadas na conversa ou
+          por template. A resposta fica no contato e pode criar um lead no CRM.
         </ZapPageTitle>
         {canManage ? (
           <Button onClick={() => setCreating(true)}>

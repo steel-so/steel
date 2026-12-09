@@ -45,7 +45,7 @@ export default async function ZapTeamsPage({
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>
-      <div className='w-full p-6 max-sm:p-4'>
+      <div className='w-full p-6'>
         <WhatsappTeamsPage workspaceId={membership.value.workspaceId} />
       </div>
     </div>

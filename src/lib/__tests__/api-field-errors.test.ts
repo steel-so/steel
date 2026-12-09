@@ -65,8 +65,14 @@ describe('readFieldErrors', () => {
 describe('formatFieldErrors', () => {
   it('writes "campo: motivo" joined by a middle dot', () => {
     expect(
-      formatFieldErrors({ name: ['Obrigatório', 'x'], email: ['Inválido'] }),
-    ).toBe('name: Obrigatório · email: Inválido')
+      formatFieldErrors({ foo: ['Obrigatório', 'x'], bar: ['Inválido'] }),
+    ).toBe('foo: Obrigatório · bar: Inválido')
+  })
+
+  it('translates known API field names to pt-BR labels', () => {
+    expect(formatFieldErrors({ waId: ['Número inválido'] })).toBe(
+      'Telefone: número inválido',
+    )
   })
 
   it('omits the field label for root issues', () => {

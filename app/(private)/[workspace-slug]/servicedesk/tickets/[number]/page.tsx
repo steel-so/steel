@@ -6,16 +6,25 @@ import { loadSdDirectoryContext } from '@/app/_components/servicedesk/directory/
 import { SdPageShell } from '@/app/_components/servicedesk/shell/sd-page-shell'
 import { SdTicketCrumb } from '@/app/_components/servicedesk/ticket/sd-ticket-crumb'
 import { SdTicketScreen } from '@/app/_components/servicedesk/ticket/sd-ticket-screen'
+import { getAuthSession } from '@/src/lib/auth-session'
+import { SdTicketService } from '@/src/services/sd-ticket.service'
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ number: string }>
+  params: Promise<{ 'workspace-slug': string; number: string }>
 }): Promise<Metadata> {
-  const { number } = await params
-  const ref = decodeURIComponent(number).toUpperCase()
+  const { 'workspace-slug': slug, number } = await params
+  const ref = decodeURIComponent(number)
+  const ctx = await loadSdDirectoryContext(slug)
+  const session = await getAuthSession()
+  const ticket =
+    ctx && session.ok
+      ? await SdTicketService.get(session.value.user.id, ctx.workspaceId, ref)
+      : null
+  const code = ticket?.ok ? ticket.value.code : ref.toUpperCase()
   return {
-    title: `Chamado ${ref} | ServiceDesk | Steel`,
+    title: `${code} | ServiceDesk | Steel`,
     description: 'Tela do chamado do ServiceDesk',
   }
 }

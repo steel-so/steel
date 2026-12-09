@@ -104,4 +104,11 @@ describe('formatting', () => {
     ])
     expect(describeDiff(null, null)).toEqual([])
   })
+
+  it('translates block reason and origin to pt-BR', () => {
+    expect(describeDiff(null, { reason: 'Spam', origin: 'STEEL' })).toEqual([
+      { label: 'Motivo', before: '—', after: 'Spam' },
+      { label: 'Origem do bloqueio', before: '—', after: 'Steel' },
+    ])
+  })
 })

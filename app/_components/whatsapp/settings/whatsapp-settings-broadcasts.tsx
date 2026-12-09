@@ -1062,12 +1062,9 @@ export function WhatsappSettingsBroadcasts({
     <div className='space-y-4'>
       <WhatsappSettingsMarketingLite workspaceId={workspaceId} />
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <ZapPageTitle
-          title='Listas de transmissão'
-          data-tour='zap-broadcasts-intro'
-        >
-          Envie a mesma mensagem para vários contatos, com espaçamento
-          automático entre os envios
+        <ZapPageTitle title='Transmissões' data-tour='zap-broadcasts-intro'>
+          Listas de transmissão: envie a mesma mensagem para vários contatos,
+          com espaçamento automático entre os envios
         </ZapPageTitle>
         <div
           className='flex flex-wrap items-center gap-2'

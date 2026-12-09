@@ -62,6 +62,32 @@ export const FIELD_LABELS: Record<string, string> = {
   retryAt: 'Retomar em',
   broadcastOptedOutAt: 'Descadastro de transmissões',
   broadcastOptOutSource: 'Origem do descadastro',
+  reason: 'Motivo',
+  origin: 'Origem do bloqueio',
+  status: 'Status',
+  stopReason: 'Motivo da parada',
+  interestLevel: 'Nível de interesse',
+  consentAt: 'Consentimento em',
+  list: 'Lista',
+  email: 'E-mail',
+  referrer: 'Referência',
+  decisionMakerRole: 'Papel na decisão',
+}
+
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  origin: { STEEL: 'Steel', PROVIDER: 'Provedor do WhatsApp' },
+  source: {
+    KEYWORD: 'Palavra-chave',
+    AI: 'IA',
+    MANUAL: 'Manual',
+    PROVIDER: 'Provedor do WhatsApp',
+    DISQUALIFIED: 'Desqualificado',
+  },
+  broadcastOptOutSource: {
+    KEYWORD: 'Palavra-chave',
+    AI: 'IA',
+    MANUAL: 'Manual',
+  },
 }
 
 export function fieldLabel(field: string): string {
@@ -182,6 +208,17 @@ export function formatDateTimeSp(date: Date): string {
   return SP_FORMAT.format(date).replace(',', '')
 }
 
+function formatFieldValue(
+  field: string,
+  value: TimelineJson | undefined,
+): string {
+  if (typeof value === 'string') {
+    const translated = VALUE_LABELS[field]?.[value]
+    if (translated) return translated
+  }
+  return formatValue(value)
+}
+
 /** `Cargo: Gerente → Diretor` lines of a before/after pair. */
 export function describeDiff(
   before: TimelineJson | null,
@@ -194,7 +231,7 @@ export function describeDiff(
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])]
   return keys.map((key) => ({
     label: fieldLabel(key),
-    before: formatValue(b[key]),
-    after: formatValue(a[key]),
+    before: formatFieldValue(key, b[key]),
+    after: formatFieldValue(key, a[key]),
   }))
 }

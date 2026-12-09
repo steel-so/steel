@@ -60,11 +60,36 @@ function normalize(value: unknown): FieldErrors | null {
   return Object.keys(result).length > 0 ? result : null
 }
 
-/** "campo: motivo · outro: motivo" (first reason per field). */
+const FIELD_LABELS: Record<string, string> = {
+  waId: 'Telefone',
+  phone: 'Telefone',
+  phoneNumber: 'Telefone',
+  name: 'Nome',
+  email: 'E-mail',
+  title: 'Título',
+  body: 'Mensagem',
+  description: 'Descrição',
+  document: 'Documento',
+  cnpj: 'CNPJ',
+  cpf: 'CPF',
+}
+
+function labelOf(field: string): string | null {
+  return FIELD_LABELS[field] ?? null
+}
+
+/**
+ * "Rótulo: motivo · outro: motivo" (first reason per field). Known API field
+ * names read as pt-BR labels (`waId` -> "Telefone"); unknown ones stay as is.
+ */
 export function formatFieldErrors(fieldErrors: FieldErrors): string {
   return Object.entries(fieldErrors)
-    .map(([field, messages]) =>
-      field === '_' ? messages[0] : `${field}: ${messages[0]}`,
-    )
+    .map(([field, messages]) => {
+      if (field === '_') return messages[0]
+      const label = labelOf(field)
+      if (!label) return `${field}: ${messages[0]}`
+      const reason = messages[0]
+      return `${label}: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`
+    })
     .join(' · ')
 }

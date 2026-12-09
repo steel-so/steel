@@ -83,8 +83,8 @@ export function CrmRecordShell({
   const current = tabs.find((tab) => tab.id === activeTab) ?? tabs[0]
 
   return (
-    <div className='flex h-full min-h-0 w-full'>
-      <aside className='flex w-72 shrink-0 flex-col border-r border-border/70 bg-muted/20'>
+    <div className='flex h-full min-h-0 w-full flex-col overflow-y-auto md:flex-row md:overflow-visible'>
+      <aside className='order-2 flex w-full shrink-0 flex-col border-border/70 border-t bg-muted/20 md:order-1 md:w-72 md:border-t-0 md:border-r'>
         <div className='flex flex-col items-center gap-3 px-5 pt-7 pb-5 text-center'>
           {avatarUrl ? (
             <img
@@ -219,13 +219,13 @@ export function CrmRecordShell({
             </button>
           ))}
         </div>
-        <div className='min-h-0 flex-1 overflow-y-auto p-5'>
+        <div className='p-5 md:min-h-0 md:flex-1 md:overflow-y-auto'>
           {side === 'info' ? info : activity}
         </div>
       </aside>
 
-      <section className='flex min-w-0 flex-1 flex-col overflow-y-auto'>
-        <div className='space-y-3 px-8 pt-6'>
+      <section className='order-1 flex min-w-0 shrink-0 flex-col md:order-2 md:flex-1 md:shrink md:overflow-y-auto'>
+        <div className='space-y-3 px-4 pt-6 md:px-8'>
           <Link
             href={backHref}
             className='inline-flex items-center gap-1.5 text-muted-foreground text-sm transition-colors hover:text-foreground'
@@ -243,7 +243,7 @@ export function CrmRecordShell({
           ) : null}
         </div>
 
-        <div className='mt-4 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-8'>
+        <div className='mt-4 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-4 md:px-8'>
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -274,7 +274,9 @@ export function CrmRecordShell({
           ))}
           <span aria-hidden className='w-2 shrink-0' />
         </div>
-        <div className='flex-1 space-y-5 px-8 py-6'>{current?.content}</div>
+        <div className='flex-1 space-y-5 px-4 py-6 md:px-8'>
+          {current?.content}
+        </div>
       </section>
     </div>
   )

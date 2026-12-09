@@ -30,6 +30,12 @@ export function contactAttemptDetail(a: {
 }): string {
   const label = contactAttemptOutcomeLabel(a)
   if (label === 'sem retorno') return 'Tentativa sem retorno'
+  if (label === 'bloqueada') {
+    const reason = a.note
+      ?.slice(BLOCKED_ATTEMPT_NOTE.length)
+      .replace(/^:\s*/, '')
+    if (reason?.trim()) return `Bloqueada: ${reason.trim()}`
+  }
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
