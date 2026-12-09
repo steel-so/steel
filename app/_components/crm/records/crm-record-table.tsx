@@ -5,8 +5,9 @@ import {
   ArrowUp01Icon,
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { TableNoResults } from '@/app/_components/crm/table/table-no-results'
+import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import {
   nextSort,
@@ -44,6 +45,20 @@ export type RecordColumn<T> = {
   cell: (row: T) => ReactNode
   /** Makes the column sortable: the value rows are compared by. */
   sortValue?: (row: T) => RecordSortValue
+}
+
+export const RECORD_PAGE_SIZES = [10, 25, 50, 100]
+const DEFAULT_PAGE_SIZE = 25
+
+const pageSizeKey = (title: string) => `crm-table-page-size:${title}`
+
+function readPageSize(title: string): number {
+  try {
+    const stored = Number(window.localStorage.getItem(pageSizeKey(title)))
+    return RECORD_PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE
+  } catch {
+    return DEFAULT_PAGE_SIZE
+  }
 }
 
 const collator = new Intl.Collator('pt-BR', {
@@ -268,7 +283,37 @@ export function CrmRecordTable<T extends RecordRow>({
         : rows,
     [rows, columns, sort],
   )
-  const allChecked = rows.length > 0 && rows.every((row) => checked.has(row.id))
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [pageIndex, setPageIndex] = useState(0)
+  useEffect(() => {
+    setPageSize(readPageSize(title))
+  }, [title])
+  const resetKey = `${search}|${activeFilters ?? 0}|${rows.length}`
+  const [seenResetKey, setSeenResetKey] = useState(resetKey)
+  if (seenResetKey !== resetKey) {
+    setSeenResetKey(resetKey)
+    setPageIndex(0)
+  }
+  const pageCount = Math.max(Math.ceil(sortedRows.length / pageSize), 1)
+  const currentPage = Math.min(pageIndex, pageCount - 1)
+  const pageRows = useMemo(
+    () =>
+      sortedRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
+    [sortedRows, currentPage, pageSize],
+  )
+  const changePageSize = (size: number) => {
+    setPageSize(size)
+    setPageIndex(0)
+    try {
+      window.localStorage.setItem(pageSizeKey(title), String(size))
+    } catch {
+      // storage unavailable: the choice just lasts for this session
+    }
+  }
+  const showPagination =
+    pageCount > 1 || sortedRows.length > RECORD_PAGE_SIZES[0]
+  const allChecked =
+    pageRows.length > 0 && pageRows.every((row) => checked.has(row.id))
   const toggle = (id: string, on: boolean) => {
     const next = new Set(checked)
     if (on) next.add(id)
@@ -389,13 +434,16 @@ export function CrmRecordTable<T extends RecordRow>({
               <TableRow>
                 <TableHead className='w-10 pl-4'>
                   <Checkbox
-                    aria-label='Selecionar todos'
+                    aria-label='Selecionar todos da página'
                     checked={allChecked}
-                    onCheckedChange={(on) =>
-                      onCheckedChange(
-                        on ? new Set(rows.map((row) => row.id)) : new Set(),
-                      )
-                    }
+                    onCheckedChange={(on) => {
+                      const next = new Set(checked)
+                      for (const row of pageRows) {
+                        if (on) next.add(row.id)
+                        else next.delete(row.id)
+                      }
+                      onCheckedChange(next)
+                    }}
                   />
                 </TableHead>
                 {columns.map((column) => (
@@ -427,7 +475,7 @@ export function CrmRecordTable<T extends RecordRow>({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedRows.map((row) => (
+              {pageRows.map((row) => (
                 <TableRow
                   key={row.id}
                   data-state={row.id === selectedId ? 'selected' : undefined}
@@ -455,6 +503,20 @@ export function CrmRecordTable<T extends RecordRow>({
           </Table>
         )}
       </div>
+      {showPagination && !isLoading && rows.length > 0 ? (
+        <TablePagination
+          selectedCount={selectedIds.length}
+          totalCount={rows.length}
+          selectionLabel='selecionado(s)'
+          hideEmptySelection
+          pageIndex={currentPage}
+          pageCount={pageCount}
+          pageSize={pageSize}
+          pageSizes={RECORD_PAGE_SIZES}
+          onPageSizeChange={changePageSize}
+          onPageChange={setPageIndex}
+        />
+      ) : null}
     </div>
   )
 }

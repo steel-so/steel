@@ -21,10 +21,6 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   ArrowDown01Icon,
-  ArrowLeft01Icon,
-  ArrowLeftDoubleIcon,
-  ArrowRight01Icon,
-  ArrowRightDoubleIcon,
   ArrowUp01Icon,
   Cancel01Icon,
   Delete02Icon,
@@ -69,6 +65,7 @@ import {
   type CrmTableFeatures,
   crmTableFeatures,
 } from '@/app/_components/crm/table/table-features'
+import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
@@ -106,13 +103,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -1650,80 +1640,16 @@ export function DataTable<TData extends WithId>({
 
       {/* Pagination */}
       {viewMode === 'kanban' && kanban ? null : (
-        <div className='flex shrink-0 items-center justify-between gap-4 border-t px-4 py-2 text-muted-foreground text-xs'>
-          <div className='hidden lg:block'>
-            <span className='font-medium text-foreground tabular-nums'>
-              {table.getFilteredSelectedRowModel().rows.length}
-            </span>{' '}
-            de{' '}
-            <span className='tabular-nums'>
-              {table.getFilteredRowModel().rows.length}
-            </span>{' '}
-            linha(s) selecionada(s).
-          </div>
-          <div className='ml-auto flex items-center gap-4'>
-            <Select
-              value={`${pagination.pageSize}`}
-              onValueChange={(value) => table.setPageSize(Number(value))}
-            >
-              <SelectTrigger
-                size='sm'
-                aria-label='Linhas por página'
-                className='w-16'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[10, 20, 30, 50].map((size) => (
-                  <SelectItem key={size} value={`${size}`}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span>
-              Página {pagination.pageIndex + 1} de {table.getPageCount() || 1}
-            </span>
-            <div className='flex items-center gap-0.5'>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => table.setPageIndex(0)}
-                disabled={!table.getCanPreviousPage()}
-              >
-                <span className='sr-only'>Primeira página</span>
-                <SteelIcon icon={ArrowLeftDoubleIcon} strokeWidth={2} />
-              </Button>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => table.previousPage()}
-                disabled={!table.getCanPreviousPage()}
-              >
-                <span className='sr-only'>Página anterior</span>
-                <SteelIcon icon={ArrowLeft01Icon} strokeWidth={2} />
-              </Button>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => table.nextPage()}
-                disabled={!table.getCanNextPage()}
-              >
-                <span className='sr-only'>Próxima página</span>
-                <SteelIcon icon={ArrowRight01Icon} strokeWidth={2} />
-              </Button>
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                disabled={!table.getCanNextPage()}
-              >
-                <span className='sr-only'>Última página</span>
-                <SteelIcon icon={ArrowRightDoubleIcon} strokeWidth={2} />
-              </Button>
-            </div>
-          </div>
-        </div>
+        <TablePagination
+          selectedCount={table.getFilteredSelectedRowModel().rows.length}
+          totalCount={table.getFilteredRowModel().rows.length}
+          pageIndex={pagination.pageIndex}
+          pageCount={table.getPageCount()}
+          pageSize={pagination.pageSize}
+          pageSizes={[10, 20, 30, 50]}
+          onPageSizeChange={(size) => table.setPageSize(size)}
+          onPageChange={(index) => table.setPageIndex(index)}
+        />
       )}
 
       <AlertDialog
