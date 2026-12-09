@@ -3,7 +3,8 @@
 import { Add01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { WORKFLOW_TEMPLATES } from '@/app/_components/crm/workflow/workflow-templates'
@@ -27,7 +28,6 @@ import {
   useUpdateCrmWorkflowDraft,
 } from '@/src/hooks/use-crm-workflow'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
-import type { CrmWorkflowDTO } from '@/src/schemas/crm-workflow.schema'
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-muted text-muted-foreground',
@@ -83,7 +83,6 @@ export function CrmWorkflowsTable({
   const { data: workflows, isLoading, refetch } = workflowsQuery
   const tableState = queryTableState(workflowsQuery)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [])
-  const columns = React.useMemo(() => COLUMNS, [])
   // The failure and in-flight counters come nested in `stats`; the grid reads flat keys.
   const rows = React.useMemo(
     () =>
@@ -98,26 +97,28 @@ export function CrmWorkflowsTable({
   )
 
   return (
-    <DataTable
-      columns={columns}
-      data={rows}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='workflows'
-      createTitle='workflow'
+      title='Workflows'
+      noun={{ singular: 'workflow', plural: 'workflows' }}
+      columns={COLUMNS}
       lookups={lookups}
+      items={rows}
       isLoading={isLoading}
       error={tableState.error}
       retrying={tableState.retrying}
+      refetch={() => void refetch()}
       searchPlaceholder='Buscar workflows…'
-      refetch={refetch}
-      disableInlineCreate
-      headerAction={
+      emptyLabel='Você ainda não tem workflows.'
+      primary={
         <CreateCrmWorkflowDialog workspaceId={workspaceId} slug={slug} />
       }
-      onOpenRecord={(record: CrmWorkflowDTO) =>
-        router.push(`/${slug}/crm/workflows/${record.id}`)
+      onOpen={(workflow) =>
+        router.push(`/${slug}/crm/workflows/${workflow.id}`)
       }
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }
