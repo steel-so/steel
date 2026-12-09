@@ -16,14 +16,26 @@ const notify = vi.hoisted(() => ({
   warning: vi.fn(),
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: { headerAction?: React.ReactNode }) => (
-    <div>{props.headerAction}</div>
-  ),
-}))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
+
 // The sender picker has its own test (email-sender-picker.component.test).
 vi.mock('@/app/_components/crm/email-sender-picker', () => ({
   EmailSenderPicker: (props: {
