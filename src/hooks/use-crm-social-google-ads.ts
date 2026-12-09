@@ -41,7 +41,10 @@ function googleAdsInsightsKey(
   return ['crm-google-ads-insights', workspaceId, range] as const
 }
 
-export function useCrmGoogleAdsOverview(workspaceId: string) {
+export function useCrmGoogleAdsOverview(
+  workspaceId: string,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: googleAdsOverviewKey(workspaceId),
     queryFn: () =>
@@ -49,7 +52,7 @@ export function useCrmGoogleAdsOverview(workspaceId: string) {
         `/api/workspaces/${workspaceId}/crm/social/google_ads/overview`,
         'Erro ao buscar conta do Google Ads',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })
@@ -58,6 +61,7 @@ export function useCrmGoogleAdsOverview(workspaceId: string) {
 export function useCrmGoogleAdsInsights(
   workspaceId: string,
   range: CrmSocialGoogleAdsInsightsRange,
+  options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: googleAdsInsightsKey(workspaceId, range),
@@ -66,7 +70,7 @@ export function useCrmGoogleAdsInsights(
         `/api/workspaces/${workspaceId}/crm/social/google_ads/insights?range=${range}`,
         'Erro ao buscar insights do Google Ads',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })

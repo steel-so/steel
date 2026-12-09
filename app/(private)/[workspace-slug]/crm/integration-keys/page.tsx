@@ -48,7 +48,10 @@ export default async function CrmIntegrationKeysPage({
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>
-      <div className='min-h-0 flex-1 p-6'>
+      <div className='flex min-h-0 flex-1 flex-col gap-4 p-6'>
+        <h1 className='font-heading font-semibold text-2xl tracking-tight'>
+          Chaves de API
+        </h1>
         <CrmIntegrationKeysPanel workspaceId={membership.value.workspaceId} />
       </div>
     </div>

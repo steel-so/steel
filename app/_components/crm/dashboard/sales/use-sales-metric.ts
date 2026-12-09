@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { useDashboardDisplay } from '@/app/_components/crm/dashboard/dashboard-display'
+import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type {
   SalesConfig,
   SalesMetric,
@@ -36,7 +37,7 @@ export function salesMetricUrl(
 }
 
 async function load(url: string): Promise<SalesMetric> {
-  const response = await fetch(url)
+  const response = await fetchWithRetry(url)
   const json = (await response.json().catch(() => null)) as Envelope | null
   if (!response.ok || !json?.success || !json.data) {
     throw new Error(
@@ -59,13 +60,19 @@ export function useSalesMetric(
   workspaceId: string,
   widgetId?: string,
   pollMs?: number,
-): { metric: SalesMetric | null; error: string | null; isLoading: boolean } {
+): {
+  metric: SalesMetric | null
+  error: string | null
+  isLoading: boolean
+  reload: () => void
+} {
   const { refreshKey, tvToken } = useDashboardDisplay()
   const url = salesMetricUrl(config, { workspaceId, tvToken, widgetId })
   const [metric, setMetric] = React.useState<SalesMetric | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
   const [tick, setTick] = React.useState(0)
+  const reload = React.useCallback(() => setTick((value) => value + 1), [])
 
   React.useEffect(() => {
     if (!pollMs) return
@@ -93,5 +100,5 @@ export function useSalesMetric(
     }
   }, [url, refreshKey, tick])
 
-  return { metric, error, isLoading }
+  return { metric, error, isLoading, reload }
 }

@@ -125,7 +125,6 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
             render={
               <Button
                 variant='default'
-                size='xs'
                 disabled={!canCreate}
                 title={
                   canCreate
@@ -311,7 +310,6 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
             render={
               <Button
                 variant='default'
-                size='xs'
                 disabled={!canCreate}
                 title={
                   canCreate
@@ -509,7 +507,6 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
             render={
               <Button
                 variant='default'
-                size='xs'
                 disabled={!canCreate}
                 title={
                   canCreate

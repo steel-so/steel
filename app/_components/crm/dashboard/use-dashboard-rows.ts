@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type { Row } from './widget-data'
 
 /** Workspace routes answer the rows; the TV link answers `{ rows }`. */
@@ -17,7 +18,7 @@ const SHARE_MS = 5_000
 const cache = new Map<string, Entry>()
 
 async function load(url: string): Promise<Row[]> {
-  const response = await fetch(url)
+  const response = await fetchWithRetry(url)
   const json = (await response.json()) as ApiResponse
   if (!response.ok || !json.success || !json.data) {
     throw new Error(json?.message ?? 'Não foi possível carregar os dados.')
@@ -64,11 +65,18 @@ export function useDashboardRows(
   path: string,
   refreshKey = 0,
   tv?: TvRowsSource,
-): { items: Row[]; isLoading: boolean; error: string | null } {
+): {
+  items: Row[]
+  isLoading: boolean
+  error: string | null
+  reload: () => void
+} {
   const [items, setItems] = React.useState<Row[]>([])
   const [isLoading, setIsLoading] = React.useState(Boolean(path))
   const [error, setError] = React.useState<string | null>(null)
   const loadedPath = React.useRef<string | null>(null)
+  const [attempt, setAttempt] = React.useState(0)
+  const reload = React.useCallback(() => setAttempt((n) => n + 1), [])
 
   const tvToken = tv?.token
   const tvWidgetId = tv?.widgetId
@@ -83,7 +91,8 @@ export function useDashboardRows(
       ? `/api/crm/tv/${tvToken}/widgets/${tvWidgetId}`
       : `/api/workspaces/${workspaceId}/${path}`
     // Troca de fonte limpa a tela; refresh da mesma fonte, não.
-    if (loadedPath.current !== url) setIsLoading(true)
+    if (loadedPath.current !== url || attempt > 0) setIsLoading(true)
+    setError(null)
     fetchDashboardRows(url, refreshKey)
       .then((rows) => {
         if (!active) return
@@ -101,7 +110,7 @@ export function useDashboardRows(
     return () => {
       active = false
     }
-  }, [workspaceId, path, refreshKey, tvToken, tvWidgetId])
+  }, [workspaceId, path, refreshKey, tvToken, tvWidgetId, attempt])
 
-  return { items, isLoading, error }
+  return { items, isLoading, error, reload }
 }

@@ -20,6 +20,7 @@ import {
 } from '@/app/_components/crm/dashboard/compact-layout'
 import { DashboardScreens } from '@/app/_components/crm/dashboard/tv/dashboard-screens'
 import { TvLinkDialog } from '@/app/_components/crm/dashboard/tv/tv-link-dialog'
+import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
 import { WidgetPanel } from '@/app/_components/crm/dashboard/widget-panel'
 import {
   pageOfWidget,
@@ -81,6 +82,8 @@ export function DashboardCanvas({
     widgets: allWidgets,
     setWidgets,
     isLoading,
+    error: widgetsError,
+    refetch: refetchWidgets,
   } = useCrmDashboardWidgets(workspaceId, dashboardId, basePath)
   const { width, containerRef, mounted } = useContainerWidth()
   // Telas e modo TV são do CRM (o painel de Vendas vive lá).
@@ -349,7 +352,15 @@ export function DashboardCanvas({
         data-tour='crm-dashboard-grid'
         className='min-h-0 flex-1 overflow-auto p-3'
       >
-        {widgets.length === 0 && !isLoading ? (
+        {widgetsError && allWidgets.length === 0 && !isLoading ? (
+          <WidgetError
+            message={widgetsError}
+            onRetry={() => void refetchWidgets()}
+            className='h-[60vh]'
+          />
+        ) : null}
+
+        {widgets.length === 0 && !isLoading && !widgetsError ? (
           <div className='flex h-[60vh] flex-col items-center justify-center gap-3 text-center'>
             <p className='text-muted-foreground text-sm'>
               {pageCount > 1

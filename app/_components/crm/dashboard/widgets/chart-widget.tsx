@@ -22,6 +22,7 @@ import {
   refLabelsOf,
   withDerivedFields,
 } from '@/app/_components/crm/dashboard/widget-data'
+import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
 import {
   lookupModuleOf,
   sourceNeedsLookups,
@@ -102,9 +103,11 @@ function useChartRows(
 ): {
   items: Row[]
   isLoading: boolean
+  error: string | null
+  reload: () => void
 } {
   const path = source === 'socials' ? '' : sourceResource(source)
-  const { items, isLoading } = useDashboardRows(
+  const { items, isLoading, error, reload } = useDashboardRows(
     workspaceId,
     path,
     refreshKey,
@@ -114,8 +117,10 @@ function useChartRows(
     () => withDerivedFields(source, items),
     [source, items],
   )
-  if (source === 'socials') return { items: [], isLoading: false }
-  return { items: derived, isLoading }
+  if (source === 'socials') {
+    return { items: [], isLoading: false, error: null, reload }
+  }
+  return { items: derived, isLoading, error, reload }
 }
 
 /**
@@ -209,7 +214,7 @@ export function ChartWidget({
     () => (tvToken && widgetId ? { token: tvToken, widgetId } : undefined),
     [tvToken, widgetId],
   )
-  const { items, isLoading } = useChartRows(
+  const { items, isLoading, error, reload } = useChartRows(
     workspaceId,
     config.source,
     refreshKey,
@@ -239,6 +244,9 @@ export function ChartWidget({
   )
 
   if (isLoading) return <Empty message='Carregando…' />
+  if (error && items.length === 0) {
+    return <WidgetError message={error} onRetry={reload} />
+  }
 
   if (config.source === 'socials' && config.platforms.length === 0) {
     return <Empty message='Selecione ao menos uma rede no painel.' />

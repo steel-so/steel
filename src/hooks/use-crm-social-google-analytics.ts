@@ -41,7 +41,10 @@ function googleAnalyticsInsightsKey(
   return ['crm-google-analytics-insights', workspaceId, range] as const
 }
 
-export function useCrmGoogleAnalyticsOverview(workspaceId: string) {
+export function useCrmGoogleAnalyticsOverview(
+  workspaceId: string,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: googleAnalyticsOverviewKey(workspaceId),
     queryFn: () =>
@@ -49,7 +52,7 @@ export function useCrmGoogleAnalyticsOverview(workspaceId: string) {
         `/api/workspaces/${workspaceId}/crm/social/google_analytics/overview`,
         'Erro ao buscar propriedade do Google Analytics',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })
@@ -58,6 +61,7 @@ export function useCrmGoogleAnalyticsOverview(workspaceId: string) {
 export function useCrmGoogleAnalyticsInsights(
   workspaceId: string,
   range: CrmSocialGoogleAnalyticsInsightsRange,
+  options: { enabled?: boolean } = {},
 ) {
   return useQuery({
     queryKey: googleAnalyticsInsightsKey(workspaceId, range),
@@ -66,7 +70,7 @@ export function useCrmGoogleAnalyticsInsights(
         `/api/workspaces/${workspaceId}/crm/social/google_analytics/insights?range=${range}`,
         'Erro ao buscar insights do Google Analytics',
       ),
-    enabled: !!workspaceId,
+    enabled: !!workspaceId && (options.enabled ?? true),
     staleTime: 30 * 1000,
     retry: false,
   })

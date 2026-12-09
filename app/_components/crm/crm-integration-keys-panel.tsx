@@ -180,7 +180,7 @@ function CreateCrmIntegrationKeyDialog({
     >
       <DialogTrigger
         render={
-          <Button variant='default' size='xs'>
+          <Button variant='default'>
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
             Nova chave
           </Button>
