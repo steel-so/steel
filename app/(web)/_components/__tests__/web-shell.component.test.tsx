@@ -191,8 +191,6 @@ const OUT = [
   '(public)/unsubscribe/',
   // Newsletter confirm/unsubscribe/preferences links (ADR 0054).
   '(public)/newsletter/',
-  // Sales TV link: full-screen dashboard for the sales-room TV.
-  '(public)/tv/',
   // Deal room shared with a customer (nov: crm-deals C8): focused public page.
   '(public)/sala/',
   // Public link of a document (ADR 0063): the sender's brand, no Steel shell.

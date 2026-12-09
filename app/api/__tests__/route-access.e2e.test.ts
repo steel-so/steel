@@ -74,7 +74,6 @@ const REVIEWED_PUBLIC: Record<string, string> = {
   '/api/servicedesk/portal': 'portal magic link + own session cookie',
   '/api/wiki/public': 'published page token',
   '/api/sites': 'published site runtime and beacon',
-  '/api/crm/tv': 'TV link token',
   '/api/mcp': 'OAuth bearer token',
   '/api/v1': 'personal access token',
   '/api/widget':

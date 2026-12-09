@@ -34,11 +34,7 @@ import {
   siteSlugFromPath,
 } from '@/src/lib/sites/host'
 import { PATHNAME_REQUEST_HEADER } from '@/src/lib/request-path'
-import {
-  isPublicBioPath,
-  isPublicTvPath,
-  TV_REQUEST_HEADER,
-} from '@/src/lib/tv-request'
+import { BIO_REQUEST_HEADER, isPublicBioPath } from '@/src/lib/bio-request'
 import {
   newsletterArchivePage,
   newsletterNotFoundHtml,
@@ -113,9 +109,6 @@ const PUBLIC_ROUTES = [
   // Site chat widget (E1): the pasted script and its public endpoints, no
   // session. A public key plus the allowed-origins list is the credential.
   '/steel-widget.js', '/api/widget',
-  // CRM dashboard on a TV (sales room): read-only link, no session (the
-  // random token in the URL is the credential; revoking it cuts the screen).
-  '/tv', '/api/crm/tv',
   // CRM > Link da bio: the public page `/b/<slug>`, its tracked redirect
   // `/b/<slug>/l/<id>` and the view beacon. No session; the slug is the address.
   '/b', '/api/b',
@@ -400,10 +393,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // Only the proxy says what is a site request.
   requestHeaders.delete(SITE_REQUEST_HEADER)
   requestHeaders.delete(SITE_VIA_HOST_HEADER)
-  // Only the proxy says what is a public TV page (no cookie banner there).
-  requestHeaders.delete(TV_REQUEST_HEADER)
-  if (isPublicTvPath(pathname) || isPublicBioPath(pathname)) {
-    requestHeaders.set(TV_REQUEST_HEADER, '1')
+  // Only the proxy says what is a public bio page (no cookie banner there).
+  requestHeaders.delete(BIO_REQUEST_HEADER)
+  if (isPublicBioPath(pathname)) {
+    requestHeaders.set(BIO_REQUEST_HEADER, '1')
   }
   // Only the proxy says which path was hit (IP-restricted entry log).
   requestHeaders.set(PATHNAME_REQUEST_HEADER, pathname)
