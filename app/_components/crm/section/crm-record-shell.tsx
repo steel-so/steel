@@ -98,9 +98,15 @@ export function CrmRecordShell({
             </span>
           )}
           <div className='w-full min-w-0 space-y-1'>
-            <h2 className='font-heading font-semibold text-lg leading-tight tracking-tight'>
-              {name}
-            </h2>
+            {headline ? (
+              <h2 className='font-heading font-semibold text-lg leading-tight tracking-tight'>
+                {name}
+              </h2>
+            ) : (
+              <h1 className='font-heading font-semibold text-lg leading-tight tracking-tight'>
+                {name}
+              </h1>
+            )}
             {subtitle ? (
               <p className='line-clamp-2 text-muted-foreground text-sm'>
                 {subtitle}
@@ -226,18 +232,18 @@ export function CrmRecordShell({
           >
             <SteelIcon icon={ArrowLeft01Icon} size={16} strokeWidth={2} />
             {backLabel}
-            <span aria-hidden>/</span>
-            <span className='text-foreground'>{name}</span>
           </Link>
-          <h1 className='font-heading font-semibold text-3xl tracking-tight'>
-            {headline ?? name}
-          </h1>
+          {headline ? (
+            <h1 className='font-heading font-semibold text-3xl tracking-tight'>
+              {headline}
+            </h1>
+          ) : null}
           {meta ? (
             <div className='text-muted-foreground text-sm'>{meta}</div>
           ) : null}
         </div>
 
-        <div className='mt-5 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-8'>
+        <div className='mt-4 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-8'>
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -245,7 +251,7 @@ export function CrmRecordShell({
               aria-pressed={current?.id === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'relative flex h-11 items-center gap-1.5 whitespace-nowrap font-medium text-sm transition-colors',
+                'relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap font-medium text-sm transition-colors',
                 current?.id === tab.id
                   ? 'text-foreground'
                   : 'text-muted-foreground hover:text-foreground',
@@ -266,6 +272,7 @@ export function CrmRecordShell({
               />
             </button>
           ))}
+          <span aria-hidden className='w-2 shrink-0' />
         </div>
         <div className='flex-1 space-y-5 px-8 py-6'>{current?.content}</div>
       </section>

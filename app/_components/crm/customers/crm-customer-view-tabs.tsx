@@ -1,36 +1,34 @@
 'use client'
 
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
 
-const TABS = [
-  { id: 'customers', label: 'Clientes', path: 'customers' },
-  { id: 'renewals', label: 'Renovações', path: 'customers/renewals' },
-] as const
+const VIEWS = {
+  customers: { label: 'Clientes', path: 'customers' },
+  renewals: { label: 'Renovações', path: 'customers/renewals' },
+} as const
 
-/** Switch between the customers table and the renewals board. */
+type ViewId = keyof typeof VIEWS
+
+/**
+ * Link to the other customers view (the top "Clientes" tab already covers the
+ * current one): from the table to the renewals board and back.
+ */
 export function CrmCustomerViewTabs({
   slug,
   active,
 }: {
   slug: string
-  active: (typeof TABS)[number]['id']
+  active: ViewId
 }) {
+  const other: ViewId = active === 'customers' ? 'renewals' : 'customers'
   return (
-    <nav aria-label='Visões de clientes' className='flex items-center gap-1'>
-      {TABS.map((tab) => (
-        <Link
-          key={tab.id}
-          href={`/${slug}/crm/${tab.path}`}
-          aria-current={active === tab.id ? 'page' : undefined}
-          className={cn(
-            'rounded-md px-2.5 py-1 text-sm transition-colors hover:bg-muted',
-            active === tab.id && 'bg-muted font-medium',
-          )}
-        >
-          {tab.label}
-        </Link>
-      ))}
+    <nav aria-label='Visões de clientes' className='flex items-center'>
+      <Link
+        href={`/${slug}/crm/${VIEWS[other].path}`}
+        className='rounded-md px-2.5 py-1 text-sm transition-colors hover:bg-muted'
+      >
+        {active === 'customers' ? 'Renovações' : '← Clientes'}
+      </Link>
     </nav>
   )
 }

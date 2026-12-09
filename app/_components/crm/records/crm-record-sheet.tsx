@@ -30,10 +30,12 @@ export type RecordSheetNote = {
 function SheetBlock({
   title,
   count,
+  action,
   children,
 }: {
   title: string
   count: number
+  action?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -42,6 +44,7 @@ function SheetBlock({
         <h3 className='font-medium text-sm'>{title}</h3>
         <span className='rounded bg-amber-300 px-1.5 text-xs'>{count}</span>
       </div>
+      {action}
       {children}
     </section>
   )
@@ -63,6 +66,8 @@ export function CrmRecordSheet({
   notes,
   noteTotal,
   extra,
+  noteAction,
+  activityAction,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -78,6 +83,10 @@ export function CrmRecordSheet({
   notes: RecordSheetNote[]
   noteTotal: number
   extra?: ReactNode
+  /** Control beside the Notas heading (e.g. "Nova nota"). */
+  noteAction?: ReactNode
+  /** Control beside the Últimas atividades heading (e.g. "Nova tarefa"). */
+  activityAction?: ReactNode
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -160,7 +169,11 @@ export function CrmRecordSheet({
 
         {extra}
 
-        <SheetBlock title='Últimas atividades' count={activities.length}>
+        <SheetBlock
+          title='Últimas atividades'
+          count={activities.length}
+          action={activityAction}
+        >
           {activities.length === 0 ? (
             <p className='text-muted-foreground text-sm'>
               Nenhuma atividade registrada.
@@ -193,7 +206,7 @@ export function CrmRecordSheet({
           )}
         </SheetBlock>
 
-        <SheetBlock title='Notas' count={noteTotal}>
+        <SheetBlock title='Notas' count={noteTotal} action={noteAction}>
           {notes.length === 0 ? (
             <p className='text-muted-foreground text-sm'>Nenhuma nota.</p>
           ) : (

@@ -32,6 +32,7 @@ import {
   formatRecordDate,
   formatRecordDateTime,
 } from './crm-record-format'
+import { RecordNoteComposer, RecordTaskButton } from './crm-record-quick-add'
 
 const TASK_STATUS = {
   TODO: 'A fazer',
@@ -238,46 +239,81 @@ export function CrmPersonRecord({
           id: 'tasks',
           label: 'Tarefas',
           count: pendingTasks.length,
-          content:
-            taskList.length === 0 ? (
-              <CrmRecordEmpty>Nenhuma tarefa para este contato.</CrmRecordEmpty>
-            ) : (
-              <div className='space-y-2'>
-                {taskList.map((task) => (
-                  <CrmRecordRow
-                    key={task.id}
-                    title={task.title}
-                    description={
-                      task.dueDate
-                        ? `Vence em ${formatRecordDate(task.dueDate)}`
-                        : undefined
-                    }
-                    trailing={TASK_STATUS[task.status]}
-                    href={`${base}/tasks`}
-                  />
-                ))}
+          content: (
+            <div className='space-y-3'>
+              <div className='flex'>
+                <RecordTaskButton
+                  workspaceId={workspaceId}
+                  target={{ personId }}
+                  recordName={data.name}
+                  queryKeys={[
+                    ['crm-person-record-tasks', workspaceId, personId],
+                  ]}
+                />
               </div>
-            ),
+              {taskList.length === 0 ? (
+                <CrmRecordEmpty>
+                  Nenhuma tarefa para este contato.
+                </CrmRecordEmpty>
+              ) : (
+                <div className='space-y-2'>
+                  {taskList.map((task) => (
+                    <CrmRecordRow
+                      key={task.id}
+                      title={task.title}
+                      description={
+                        task.dueDate
+                          ? `Vence em ${formatRecordDate(task.dueDate)}`
+                          : undefined
+                      }
+                      trailing={TASK_STATUS[task.status]}
+                      href={`${base}/tasks`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ),
         },
         {
           id: 'notes',
           label: 'Notas',
           count: noteList.length,
-          content:
-            noteList.length === 0 ? (
-              <CrmRecordEmpty>Nenhuma nota neste contato.</CrmRecordEmpty>
-            ) : (
-              <div className='space-y-2'>
-                {noteList.map((note) => (
-                  <CrmRecordRow
-                    key={note.id}
-                    title={note.title ?? 'Sem título'}
-                    description={note.body?.slice(0, 140)}
-                    trailing={formatRecordDate(note.createdAt)}
-                  />
-                ))}
+          content: (
+            <div className='space-y-3'>
+              <div className='flex flex-wrap items-start gap-2'>
+                <RecordNoteComposer
+                  workspaceId={workspaceId}
+                  target={{ personId }}
+                  queryKeys={[
+                    ['crm-person-record-notes', workspaceId, personId],
+                  ]}
+                />
+                <RecordTaskButton
+                  workspaceId={workspaceId}
+                  target={{ personId }}
+                  recordName={data.name}
+                  queryKeys={[
+                    ['crm-person-record-tasks', workspaceId, personId],
+                  ]}
+                />
               </div>
-            ),
+              {noteList.length === 0 ? (
+                <CrmRecordEmpty>Nenhuma nota neste contato.</CrmRecordEmpty>
+              ) : (
+                <div className='space-y-2'>
+                  {noteList.map((note) => (
+                    <CrmRecordRow
+                      key={note.id}
+                      title={note.title ?? 'Sem título'}
+                      description={note.body?.slice(0, 140)}
+                      trailing={formatRecordDate(note.createdAt)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ),
         },
         {
           id: 'emails',

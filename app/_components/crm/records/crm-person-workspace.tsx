@@ -29,6 +29,7 @@ import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import type { CrmPersonDTO } from '@/types/crm-person'
 import { formatRecordDate } from './crm-record-format'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
+import { RecordNoteComposer, RecordTaskButton } from './crm-record-quick-add'
 import { CrmRecordSheet } from './crm-record-sheet'
 import {
   CrmRecordTable,
@@ -332,6 +333,21 @@ function PersonSheet({
       activities={activities}
       notes={notes.data ?? []}
       noteTotal={notes.data?.length ?? 0}
+      noteAction={
+        <RecordNoteComposer
+          workspaceId={workspaceId}
+          target={{ personId: person.id }}
+          queryKeys={[['crm-person-record-notes', workspaceId, person.id]]}
+        />
+      }
+      activityAction={
+        <RecordTaskButton
+          workspaceId={workspaceId}
+          target={{ personId: person.id }}
+          recordName={person.name}
+          queryKeys={[['crm-person-record-tasks', workspaceId, person.id]]}
+        />
+      }
     />
   )
 }

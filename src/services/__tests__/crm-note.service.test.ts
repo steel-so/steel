@@ -137,6 +137,7 @@ describe('CrmNoteService', () => {
           title: 'Ligar',
           body: 'Pauta',
           companyId: 'c1',
+          leadId: 'l1',
         }),
       )
 
@@ -147,6 +148,7 @@ describe('CrmNoteService', () => {
           createdById: 'u1',
           title: 'Ligar',
           companyId: 'c1',
+          leadId: 'l1',
         }),
       )
       expect(mockedAudit).toHaveBeenCalledWith(

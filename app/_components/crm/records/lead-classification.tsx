@@ -152,7 +152,7 @@ export function LeadClassificationPanel({
   }
 
   return (
-    <div className='flex flex-col gap-3 rounded-lg border p-3 text-sm'>
+    <div className='mx-5 mb-4 flex flex-col gap-3 rounded-lg border p-3 text-sm'>
       <div className='flex items-center justify-between gap-2'>
         <span className='font-medium'>Classificação</span>
         <LeadTemperatureSelect
