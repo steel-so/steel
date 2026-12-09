@@ -56,24 +56,6 @@ export const CrmOpportunityRepository = {
     }
   },
 
-  /** Natural-language search (C10): a prebuilt `where`/`orderBy`, capped. */
-  async search(
-    where: Prisma.CrmOpportunityWhereInput,
-    orderBy: Prisma.CrmOpportunityOrderByWithRelationInput[],
-    take: number,
-  ): Promise<Result<CrmOpportunity[]>> {
-    try {
-      const opportunities = await prisma.crmOpportunity.findMany({
-        where,
-        orderBy,
-        take,
-      })
-      return ok(opportunities)
-    } catch (error) {
-      return err(dbError('Failed to search CRM opportunities', error))
-    }
-  },
-
   /** Oportunidades vivas com etapa incluída, para o forecast. */
   async listOpenAndWonWithStage(
     workspaceId: string,

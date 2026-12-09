@@ -85,39 +85,6 @@ Pela API: `POST /api/workspaces/{id}/crm/opportunities/{opportunityId}/reopen`
 `GET .../{opportunityId}/reopenings` para o histórico. Oportunidades que não
 estão perdidas respondem `409 CRM_OPPORTUNITY_REOPEN_NOT_ALLOWED`.
 
-### Buscar com uma pergunta
-
-Em **Oportunidades**, a barra acima da tabela aceita uma pergunta em português,
-sem filtros para montar. Escreva, por exemplo:
-
-- "negócios parados há 15 dias acima de 10 mil"
-- "meus negócios que fecham este mês"
-- "em negociação sem responsável"
-- "perdidos criados nos últimos 30 dias, do maior para o menor"
-
-Clique em **Perguntar**. A tabela mostra só as oportunidades que atendem e,
-logo abaixo da barra, as frases de **como o Steel entendeu** a pergunta
-("Em andamento", "Valor a partir de R$ 10.000", "Parados há 15 dias ou
-mais"). Se a leitura não for a que você queria, reescreva a pergunta; **Limpar**
-volta à lista completa.
-
-O que dá para perguntar: situação (em andamento, ganhos ou perdidos), faixa de
-valor, tempo sem atualização, data de criação, data de fechamento (próximos
-dias, atrasada ou sem data), probabilidade, responsável (você ou ninguém), etapa
-e um trecho do nome ou da origem. "Parado" significa sem nenhuma alteração no
-negócio há aquele tempo. Sem dizer a situação, a busca olha só o que está em
-andamento.
-
-<Callout type='nota'>
-  A IA recebe apenas o texto da pergunta, nunca os dados do CRM, e a busca vê
-  só o que você já pode ver. Cada pergunta consome a cota mensal da Steel IA e
-  exige o assistente do CRM ligado no plano.
-</Callout>
-
-A mesma barra existe em **Leads**, **Pessoas** e **Empresas**; veja os
-exemplos em [Leads](/docs/crm/leads) e em
-[Pessoas e empresas](/docs/crm/pessoas-e-empresas).
-
 ### Data de fechamento e valor ponderado
 
 No alto da ficha, **Fechamento previsto** mostra a data esperada e o **Valor

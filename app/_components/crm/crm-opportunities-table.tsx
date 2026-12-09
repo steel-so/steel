@@ -4,11 +4,6 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { CrmCloseForecastSummary } from '@/app/_components/crm/crm-close-forecast-summary'
 import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
-import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
-import {
-  applyNlResult,
-  type CrmNlAnyResult,
-} from '@/app/_components/crm/crm-nl-search-result'
 import { CrmOpportunityLineItems } from '@/app/_components/crm/crm-opportunity-line-items'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { DealRoomPanel } from '@/app/_components/crm/deals/deal-room-panel'
@@ -201,7 +196,6 @@ export function CrmOpportunitiesTable({
   const lossResolver = useRef<
     ((value: OpportunityLossInput | null) => void) | null
   >(null)
-  const [nlResult, setNlResult] = useState<CrmNlAnyResult | null>(null)
   const canEdit = useCan('opportunities', 'EDIT')
   const columns = useMemo<GridColumn[]>(
     () => [
@@ -290,7 +284,7 @@ export function CrmOpportunitiesTable({
   )
   const rows = useMemo(
     () =>
-      applyNlResult(items, nlResult)
+      items
         .filter(
           (item) =>
             (!productFilter || item.productId === productFilter) &&
@@ -300,7 +294,7 @@ export function CrmOpportunitiesTable({
           ...item,
           ...(item.customFields ?? {}),
         })),
-    [items, nlResult, productFilter, lossFilter],
+    [items, productFilter, lossFilter],
   )
 
   // Moving a deal into a LOST stage (grid cell, kanban drag or panel) asks
@@ -350,7 +344,6 @@ export function CrmOpportunitiesTable({
           onReopened={refetch}
         />
       ) : null}
-      <CrmNlSearchBar workspaceId={workspaceId} onResult={setNlResult} />
       <div className='min-h-0 flex-1'>
         <DataTable
           columns={columns}

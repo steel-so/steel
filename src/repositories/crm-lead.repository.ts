@@ -63,19 +63,6 @@ function stageEventData(
 }
 
 export const CrmLeadRepository = {
-  /** Natural-language search (C10): a prebuilt `where`/`orderBy`, capped. */
-  async search(
-    where: Prisma.CrmLeadWhereInput,
-    orderBy: Prisma.CrmLeadOrderByWithRelationInput[],
-    take: number,
-  ): Promise<Result<CrmLead[]>> {
-    try {
-      return ok(await prisma.crmLead.findMany({ where, orderBy, take }))
-    } catch (error) {
-      return err(dbError('Failed to search CRM leads', error))
-    }
-  },
-
   async listByWorkspace(
     workspaceId: string,
     filters?: {
