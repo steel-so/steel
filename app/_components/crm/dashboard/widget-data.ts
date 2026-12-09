@@ -1,3 +1,4 @@
+import { VIEW_SOURCE_FIELDS } from '@/app/_components/crm/dashboard/widget-meta'
 import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import {
   WA_BROADCAST_STATUS_LABELS,
@@ -207,7 +208,22 @@ export function withDerivedFields(
   }))
 }
 
-const SINGLE_SERIES = 'Total'
+export const SINGLE_SERIES = 'Total'
+const EMPTY_VALUE = '—'
+
+/** Nome descritivo de um valor vazio do campo: "Sem origem", nunca "—". */
+export function emptyValueLabel(
+  source: ChartSource | ViewSource,
+  field: string,
+): string {
+  const fields = (
+    VIEW_SOURCE_FIELDS as Partial<
+      Record<string, { key: string; label: string }[]>
+    >
+  )[source]
+  const label = fields?.find((item) => item.key === field)?.label
+  return label ? `Sem ${label.toLowerCase()}` : 'Sem valor'
+}
 const DAY_MS = 86_400_000
 
 /* --------------------------------- período --------------------------------- */
@@ -371,6 +387,17 @@ function resultOf(acc: Acc, mode: Mode): number {
   }
 }
 
+function seriesLabelOf(
+  config: ChartConfig,
+  raw: unknown,
+  labels?: RefLabels,
+): string {
+  const text = formatCell(config.groupBy as string, raw, labels).trim()
+  return text === '' || text === EMPTY_VALUE
+    ? emptyValueLabel(config.source, config.groupBy as string)
+    : text
+}
+
 export type ChartData = {
   categories: string[]
   seriesKeys: string[]
@@ -417,7 +444,7 @@ export function aggregateChart(
       : null
     const category = bucket ? bucket.label : formatCell(xField, raw, labels)
     const series = config.groupBy
-      ? formatCell(config.groupBy, row[config.groupBy], labels)
+      ? seriesLabelOf(config, row[config.groupBy], labels)
       : SINGLE_SERIES
     seriesSet.add(series)
     let inner = accs.get(category)
