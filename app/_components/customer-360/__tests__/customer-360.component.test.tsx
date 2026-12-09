@@ -87,6 +87,7 @@ const DATA: Customer360DTO = {
     {
       id: 't1',
       number: 42,
+      code: 'INC-000042',
       title: 'Sem internet',
       type: 'INCIDENT',
       phaseName: 'Em andamento',
@@ -158,7 +159,7 @@ describe('Customer360Panel', () => {
     expect(screen.getByText(/Risco alto · saúde 20\/100/)).toBeTruthy()
     expect(screen.getByText('Bia Lima')).toBeTruthy()
     expect(screen.getByText('Renovação anual')).toBeTruthy()
-    expect(screen.getByText(/#42 · Sem internet/)).toBeTruthy()
+    expect(screen.getByText(/INC-000042 · Sem internet/)).toBeTruthy()
     expect(screen.getByText('SLA estourado')).toBeTruthy()
     expect(screen.getByText('Proposta comercial')).toBeTruthy()
     expect(screen.getByText('Lead aberto')).toBeTruthy()

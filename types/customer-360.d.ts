@@ -63,6 +63,8 @@ export interface Customer360LeadDTO {
 export interface Customer360TicketDTO {
   id: string
   number: number
+  /** Display key, e.g. `REQ-000001`. */
+  code: string
   title: string
   type: string
   phaseName: string

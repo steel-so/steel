@@ -117,6 +117,19 @@ describe('description', () => {
     expect(html).not.toContain('<script>')
   })
 
+  it('links the origin back to the conversation when given an href', () => {
+    const html = buildSourceDescriptionHtml({
+      ...input,
+      note: null,
+      details: [],
+      messages: [],
+      originHref: '/acme/zap?conversa=c1',
+    })
+    expect(html).toBe(
+      '<p><strong>Origem:</strong> <a href="/acme/zap?conversa=c1">Conversa do WhatsApp</a> — Ana &lt;script&gt;</p>',
+    )
+  })
+
   it('omits optional blocks', () => {
     const html = buildSourceDescriptionHtml({
       ...input,

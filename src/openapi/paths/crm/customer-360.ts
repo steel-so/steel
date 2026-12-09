@@ -86,6 +86,7 @@ const Customer360DTO = dto(
       z.object({
         id: z.string(),
         number: z.number().int(),
+        code: z.string(),
         title: z.string(),
         type: z.string(),
         phaseName: z.string(),

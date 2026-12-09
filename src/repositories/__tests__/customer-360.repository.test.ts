@@ -495,7 +495,7 @@ describe('sections', () => {
           null,
         ),
       ),
-    ).toEqual({ rows: [], open: 0 })
+    ).toMatchObject({ rows: [], open: 0 })
   })
 
   it('lists conversations by phone variant', async () => {

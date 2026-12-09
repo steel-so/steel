@@ -133,6 +133,8 @@ export interface SourceDescriptionInput {
   note?: string | null
   messages: SourceMessageLine[]
   timeZone: string
+  /** Link back to the origin (HTML only): the conversation under `/zap`. */
+  originHref?: string | null
 }
 
 const ORIGIN_LABEL: Record<SdTicketSourceKind, string> = {
@@ -160,8 +162,12 @@ export function buildSourceDescriptionHtml(
       html.push(`<p>${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
     }
   }
+  const origin = ORIGIN_LABEL[input.source]
+  const originHtml = input.originHref
+    ? `<a href="${escapeHtml(input.originHref)}">${origin}</a>`
+    : origin
   html.push(
-    `<p><strong>Origem:</strong> ${ORIGIN_LABEL[input.source]} — ${escapeHtml(input.sourceLabel)}</p>`,
+    `<p><strong>Origem:</strong> ${originHtml} — ${escapeHtml(input.sourceLabel)}</p>`,
   )
   if (input.details.length > 0) {
     html.push(

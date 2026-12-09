@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SD_TICKET_PREFIXES } from '@/src/lib/servicedesk/ticket-code'
 import {
   toCustomer360CallDTO,
   toCustomer360CompanyDTO,
@@ -149,11 +150,18 @@ describe('customer 360 mapper', () => {
       priority: { name: 'Alta' },
     }
     expect(toCustomer360TicketDTO(row)).toMatchObject({
+      code: 'INC-000007',
       open: true,
       slaBreached: false,
       priorityName: 'Alta',
       resolutionDueAt: iso,
     })
+    expect(
+      toCustomer360TicketDTO(row, {
+        ...DEFAULT_SD_TICKET_PREFIXES,
+        INCIDENT: 'TKT',
+      }).code,
+    ).toBe('TKT-000007')
     expect(
       toCustomer360TicketDTO({
         ...row,

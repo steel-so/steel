@@ -1834,3 +1834,96 @@ describe('<WhatsappConversationView /> · usability guards', () => {
     ).toBe(false)
   })
 })
+
+describe('<WhatsappConversationView /> · empty thread and ticket event', () => {
+  it('explains an empty conversation instead of leaving it blank', async () => {
+    setup([], [])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation()}
+      />,
+    )
+    expect(await screen.findByText('Nenhuma mensagem ainda')).toBeTruthy()
+    expect(
+      screen.getByText('Escreva abaixo para começar o atendimento.'),
+    ).toBeTruthy()
+  })
+
+  it('shows the ticket created from the conversation in the timeline', async () => {
+    setup([
+      { match: '/ai/capabilities', data: { modules: ['SERVICE_DESK'] } },
+      {
+        match: '/servicedesk/tickets/by-source?',
+        data: [
+          {
+            id: 'tk1',
+            number: 1,
+            code: 'REQ-000001',
+            title: 'Sem acesso',
+            type: 'SERVICE_REQUEST',
+            phaseName: 'Nova',
+            phaseCategory: 'NEW',
+            open: true,
+            createdAt: '2026-01-01T13:00:00.000Z',
+            href: '/acme/servicedesk/tickets/1',
+          },
+        ],
+      },
+    ])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation()}
+      />,
+    )
+    expect(
+      await screen.findByText(/criado a partir desta conversa/),
+    ).toBeTruthy()
+    expect(screen.queryByText('Nenhuma mensagem ainda')).toBeNull()
+  })
+})
+
+describe('<WhatsappConversationView /> · narrow header', () => {
+  it('moves the secondary actions into the "Mais ações" menu', async () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({
+        width: 400,
+        height: 40,
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 400,
+        bottom: 40,
+        toJSON: () => ({}),
+      })
+    try {
+      setup()
+      renderWithQuery(
+        <WhatsappConversationView
+          workspaceId='ws_1'
+          conversation={conversation()}
+        />,
+      )
+      expect(
+        screen.getByRole('button', { name: 'Ligar para o contato' }).className,
+      ).toContain('hidden')
+      expect(
+        screen.getByRole('button', { name: 'Transferir conversa' }).className,
+      ).not.toContain('hidden')
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Mais ações da conversa' }),
+      )
+      expect(
+        await screen.findByRole('menuitem', { name: 'Ligar para o contato' }),
+      ).toBeTruthy()
+      expect(
+        screen.getByRole('menuitem', { name: 'Iniciar chamada de vídeo' }),
+      ).toBeTruthy()
+    } finally {
+      rect.mockRestore()
+    }
+  })
+})

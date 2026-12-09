@@ -9,6 +9,7 @@ import {
 import { can } from '@/src/lib/permissions'
 import { toStoredPhone } from '@/src/lib/phone-br'
 import { err, ok, type Result } from '@/src/lib/result'
+import { resolveSdTicketPrefixes } from '@/src/lib/servicedesk/ticket-code'
 import { canSeeConversation } from '@/src/lib/whatsapp/conversation-scope'
 import {
   toCustomer360CallDTO,
@@ -180,7 +181,7 @@ export const Customer360Service = {
         gated(canLeads, [], () =>
           Customer360Repository.listLeads(workspaceId, who),
         ),
-        gated(sd.ok, { rows: [], open: 0 }, () =>
+        gated(sd.ok, { rows: [], open: 0, ticketPrefixes: null }, () =>
           Customer360Repository.listTickets(workspaceId, who, conversationId),
         ),
         gated(zapScope !== null, [], () =>
@@ -200,6 +201,7 @@ export const Customer360Service = {
     if (!calls.ok) return calls
     if (!documents.ok) return documents
 
+    const ticketPrefixes = resolveSdTicketPrefixes(tickets.value.ticketPrefixes)
     const visibleConversations = zapScope
       ? conversations.value
           .filter((conversation) => canSeeConversation(zapScope, conversation))
@@ -218,7 +220,9 @@ export const Customer360Service = {
       health: health.value ? toCustomer360HealthDTO(health.value) : null,
       opportunities: opportunities.value.map(toCustomer360OpportunityDTO),
       leads: leads.value.map(toCustomer360LeadDTO),
-      tickets: tickets.value.rows.map(toCustomer360TicketDTO),
+      tickets: tickets.value.rows.map((row) =>
+        toCustomer360TicketDTO(row, ticketPrefixes),
+      ),
       openTickets: tickets.value.open,
       conversations: visibleConversations.map(toCustomer360ConversationDTO),
       calls: calls.value.map(toCustomer360CallDTO),

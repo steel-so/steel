@@ -509,7 +509,7 @@ export const Customer360Repository = {
         deletedAt: null,
         OR: anchors,
       }
-      const [rows, open] = await Promise.all([
+      const [rows, open, settings] = await Promise.all([
         prisma.sdTicket.findMany({
           where,
           select: {
@@ -533,8 +533,16 @@ export const Customer360Repository = {
         prisma.sdTicket.count({
           where: { ...where, closedAt: null, resolvedAt: null },
         }),
+        prisma.sdSettings.findUnique({
+          where: { workspaceId },
+          select: { ticketPrefixes: true },
+        }),
       ])
-      return ok({ rows, open })
+      return ok({
+        rows,
+        open,
+        ticketPrefixes: settings?.ticketPrefixes ?? null,
+      })
     } catch (error) {
       return err(dbError('Failed to list the customer tickets', error))
     }
