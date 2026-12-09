@@ -298,6 +298,7 @@ export function CrmRecordTable<T extends RecordRow>({
   error,
   retrying,
   onRetry,
+  serverPaging,
   checked,
   onCheckedChange,
   tourAnchors,
@@ -385,8 +386,11 @@ export function CrmRecordTable<T extends RecordRow>({
     title,
     `${search}|${activeFilters ?? 0}`,
   )
-  const pageRows = pagination.pageRows
-  const showPagination = pagination.show
+  const serverPageCount = serverPaging
+    ? Math.max(Math.ceil(serverPaging.total / serverPaging.pageSize), 1)
+    : 0
+  const pageRows = serverPaging ? sortedRows : pagination.pageRows
+  const showPagination = serverPaging ? serverPageCount > 1 : pagination.show
   const selectable = checked !== undefined && onCheckedChange !== undefined
   const checkedIds = checked ?? NO_ROWS_CHECKED
   const allChecked =
@@ -644,15 +648,24 @@ export function CrmRecordTable<T extends RecordRow>({
       {showPagination && !alternateView && !isLoading && rows.length > 0 ? (
         <TablePagination
           selectedCount={selectedIds.length}
-          totalCount={rows.length}
+          totalCount={serverPaging ? serverPaging.total : rows.length}
           selectionLabel='selecionado(s)'
           hideEmptySelection
-          pageIndex={pagination.pageIndex}
-          pageCount={pagination.pageCount}
-          pageSize={pagination.pageSize}
-          pageSizes={pagination.pageSizes}
+          pageIndex={
+            serverPaging ? serverPaging.page - 1 : pagination.pageIndex
+          }
+          pageCount={serverPaging ? serverPageCount : pagination.pageCount}
+          pageSize={serverPaging ? serverPaging.pageSize : pagination.pageSize}
+          pageSizes={
+            serverPaging ? [serverPaging.pageSize] : pagination.pageSizes
+          }
+          hidePageSize={serverPaging !== undefined}
           onPageSizeChange={pagination.onPageSizeChange}
-          onPageChange={pagination.onPageChange}
+          onPageChange={(index) =>
+            serverPaging
+              ? serverPaging.onPageChange(index + 1)
+              : pagination.onPageChange(index)
+          }
         />
       ) : null}
     </div>

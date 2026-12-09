@@ -28,6 +28,7 @@ export function TablePagination({
   pageSizes,
   onPageSizeChange,
   onPageChange,
+  hidePageSize = false,
 }: {
   selectedCount: number
   totalCount: number
@@ -40,6 +41,8 @@ export function TablePagination({
   pageSizes: number[]
   onPageSizeChange: (size: number) => void
   onPageChange: (index: number) => void
+  /** For lists paged by the server, where the page size is fixed. */
+  hidePageSize?: boolean
 }) {
   const lastIndex = Math.max(pageCount - 1, 0)
   const canPrevious = pageIndex > 0
@@ -55,25 +58,27 @@ export function TablePagination({
         </div>
       )}
       <div className='ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
-        <Select
-          value={`${pageSize}`}
-          onValueChange={(value) => onPageSizeChange(Number(value))}
-        >
-          <SelectTrigger
-            size='sm'
-            aria-label='Linhas por página'
-            className='w-16'
+        {hidePageSize ? null : (
+          <Select
+            value={`${pageSize}`}
+            onValueChange={(value) => onPageSizeChange(Number(value))}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {pageSizes.map((size) => (
-              <SelectItem key={size} value={`${size}`}>
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              size='sm'
+              aria-label='Linhas por página'
+              className='w-16'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {pageSizes.map((size) => (
+                <SelectItem key={size} value={`${size}`}>
+                  {size}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <span>
           Página {pageIndex + 1} de {pageCount || 1}
         </span>

@@ -193,8 +193,6 @@ export function CommunicationBlockPanel({
   const tableState = queryTableState(blocksQuery)
 
   const items = useMemo(() => data?.items ?? [], [data])
-  const page = data?.page ?? 1
-  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
   const activeFilters = [
     filters.kind,
@@ -348,33 +346,20 @@ export function CommunicationBlockPanel({
           error={tableState.error}
           retrying={tableState.retrying}
           onRetry={() => void refetch()}
+          serverPaging={
+            data
+              ? {
+                  page: data.page,
+                  pageSize: data.pageSize,
+                  total: data.total,
+                  onPageChange: (next) =>
+                    setFilters((current) => ({ ...current, page: next })),
+                }
+              : undefined
+          }
           tourAnchors={CRM_TABLE_TOUR_ANCHORS}
         />
       </div>
-
-      {data && data.total > data.pageSize ? (
-        <div className='flex items-center justify-end gap-2 text-xs'>
-          <Button
-            variant='outline'
-            size='xs'
-            disabled={page <= 1}
-            onClick={() => setFilters((c) => ({ ...c, page: page - 1 }))}
-          >
-            Anterior
-          </Button>
-          <span>
-            {page} de {lastPage}
-          </span>
-          <Button
-            variant='outline'
-            size='xs'
-            disabled={page >= lastPage}
-            onClick={() => setFilters((c) => ({ ...c, page: page + 1 }))}
-          >
-            Próxima
-          </Button>
-        </div>
-      ) : null}
 
       <AddBlockDialog
         workspaceId={workspaceId}
