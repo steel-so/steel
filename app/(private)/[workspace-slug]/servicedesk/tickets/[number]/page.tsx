@@ -2,9 +2,9 @@ import { Ticket01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { HeaderBreadcrumbCrumb } from '@/app/_components/header/breadcrumb-page'
 import { loadSdDirectoryContext } from '@/app/_components/servicedesk/directory/sd-directory-context'
 import { SdPageShell } from '@/app/_components/servicedesk/shell/sd-page-shell'
+import { SdTicketCrumb } from '@/app/_components/servicedesk/ticket/sd-ticket-crumb'
 import { SdTicketScreen } from '@/app/_components/servicedesk/ticket/sd-ticket-screen'
 
 export async function generateMetadata({
@@ -41,11 +41,7 @@ export default async function SdTicketPage({
       title='Chamados'
       icon={Ticket01Icon}
       isAgent={ctx.isAgent}
-      crumbs={
-        <HeaderBreadcrumbCrumb title={ref.toUpperCase()}>
-          <span className='text-muted-foreground'>/</span>
-        </HeaderBreadcrumbCrumb>
-      }
+      crumbs={<SdTicketCrumb workspaceId={ctx.workspaceId} ticketRef={ref} />}
     >
       <Suspense>
         <SdTicketScreen

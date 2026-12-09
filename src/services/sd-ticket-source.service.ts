@@ -485,8 +485,10 @@ async function listLinks(
 function descriptionInput(
   source: ResolvedSource,
   note: string | null | undefined,
+  originHref: string | null = null,
 ) {
   return {
+    originHref,
     source: source.kind,
     sourceLabel: source.label,
     details: source.details,
@@ -638,6 +640,8 @@ export const SdTicketSourceService = {
 
     const match = await matchRequester(workspaceId, s)
     if (!match.ok) return match
+    const ctx = await context(workspaceId)
+    if (!ctx.ok) return ctx
 
     const created = await SdTicketService.create(actorId, workspaceId, {
       type: dto.type,
@@ -648,7 +652,15 @@ export const SdTicketSourceService = {
           label: s.label,
           lastCustomerText: s.lastCustomerText,
         }),
-      description: buildSourceDescriptionHtml(descriptionInput(s, dto.note)),
+      description: buildSourceDescriptionHtml(
+        descriptionInput(
+          s,
+          dto.note,
+          s.kind === 'conversation'
+            ? `/${ctx.value.slug}/zap?conversa=${s.id}`
+            : null,
+        ),
+      ),
       channel: s.channel,
       contactId: match.value.contact?.id,
       customerId: match.value.customer?.id,
@@ -669,12 +681,10 @@ export const SdTicketSourceService = {
       await afterLinked(actorId, workspaceId, ticket, s)
     }
 
-    const ctx = await context(workspaceId)
     const row = await SdTicketSourceRepository.findLinkedTicket(
       workspaceId,
       ticket.id,
     )
-    if (!ctx.ok) return ctx
     if (!row.ok) return row
     if (!row.value) return err(sdTicketSourceNotFound())
 

@@ -209,7 +209,7 @@ export function TicketRows({
           <Row
             icon={Ticket01Icon}
             href={`/${slug}/servicedesk/tickets/${ticket.number}`}
-            title={`#${ticket.number} · ${ticket.title}`}
+            title={`${ticket.code} · ${ticket.title}`}
             meta={[
               TICKET_TYPE_LABEL[ticket.type] ?? ticket.type,
               ticket.phaseName,

@@ -20,9 +20,20 @@ import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import {
+  Fragment,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { PhoneCallCard } from '@/app/_components/phone-calls/phone-call-card'
-import { CreateTicketFromSourceButton } from '@/app/_components/servicedesk/ticket-source/create-ticket-from-source-button'
+import {
+  CreateTicketFromSourceButton,
+  useHasServiceDesk,
+} from '@/app/_components/servicedesk/ticket-source/create-ticket-from-source-button'
 import { SdConversationTicketsBar } from '@/app/_components/servicedesk/ticket-source/sd-linked-tickets'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import { AskSteelAiButton } from '@/app/_components/steel-ai-ask/ask-steel-ai-button'
@@ -62,6 +73,7 @@ import {
   type PhoneCallTaskTarget,
   usePhoneCalls,
 } from '@/src/hooks/use-phone-calls'
+import { useSdTicketsBySource } from '@/src/hooks/use-sd-ticket-source'
 import { useUser } from '@/src/hooks/use-user'
 import {
   useWhatsAppBoletoCharges,
@@ -104,6 +116,7 @@ import {
 } from '@/src/hooks/use-whatsapp-teams'
 import { canSeeConversation } from '@/src/lib/whatsapp/conversation-scope'
 import { serviceWindowState } from '@/src/lib/whatsapp/service-window'
+import type { SdTicketSourceLinkDTO } from '@/types/sd-ticket-source'
 import type { WhatsAppBoletoChargeDTO } from '@/types/whatsapp-boleto'
 import type { WhatsAppConnectionDTO } from '@/types/whatsapp-connection'
 import type {
@@ -141,6 +154,29 @@ import {
 import { WhatsappTeamBadge } from './whatsapp-team-badge'
 import { WhatsappVideoCallDialog } from './whatsapp-video-call-dialog'
 
+/** Below this header width the secondary actions move into "Mais ações".
+ * The header is measured, not the window: the customer panel takes width
+ * from the chat on a wide screen. */
+const HEADER_WIDE_PX = 768
+
+function useIsNarrow(ref: RefObject<HTMLElement | null>): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const measure = (width: number) =>
+      setNarrow(width > 0 && width < HEADER_WIDE_PX)
+    measure(element.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) =>
+      measure(entry.contentRect.width),
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return narrow
+}
+
 const STATUS_LABEL: Record<WhatsAppConversationDTO['status'], string> = {
   NEW: 'Nova',
   IN_PROGRESS: 'Em atendimento',
@@ -153,6 +189,7 @@ type TimelineItem =
   | { kind: 'call'; at: string; call: PhoneCallRecordDTO }
   | { kind: 'pix'; at: string; charge: WhatsAppPixChargeDTO }
   | { kind: 'boleto'; at: string; charge: WhatsAppBoletoChargeDTO }
+  | { kind: 'ticket'; at: string; ticket: SdTicketSourceLinkDTO }
 
 /** Live call states stay in the header banner, not in the timeline. */
 const LIVE_CALL_STATUSES = new Set(['QUEUED', 'DIALING', 'IN_PROGRESS'])
@@ -166,6 +203,7 @@ function buildTimeline(
   calls: PhoneCallRecordDTO[] = [],
   pixCharges: WhatsAppPixChargeDTO[] = [],
   boletoCharges: WhatsAppBoletoChargeDTO[] = [],
+  tickets: SdTicketSourceLinkDTO[] = [],
 ): TimelineItem[] {
   const oldest = messages[0]?.createdAt
   const items: TimelineItem[] = [
@@ -197,6 +235,13 @@ function buildTimeline(
         kind: 'boleto' as const,
         at: charge.createdAt,
         charge,
+      })),
+    ...tickets
+      .filter((ticket) => !oldest || ticket.createdAt >= oldest)
+      .map((ticket) => ({
+        kind: 'ticket' as const,
+        at: ticket.createdAt,
+        ticket,
       })),
   ]
   return items.sort((a, b) => a.at.localeCompare(b.at))
@@ -247,6 +292,8 @@ export function WhatsappConversationView({
   const [replyTarget, setReplyTarget] = useState<WhatsAppMessageDTO | null>(
     null,
   )
+  const headerRef = useRef<HTMLDivElement>(null)
+  const narrow = useIsNarrow(headerRef)
   const roomName = `steel-${conversation.id}`
   const params = useParams<{ 'workspace-slug'?: string }>()
   const slug = params?.['workspace-slug'] ?? ''
@@ -282,6 +329,13 @@ export function WhatsappConversationView({
     workspaceId,
     conversation.id,
     boletoEnabled,
+  )
+  const hasServiceDesk = useHasServiceDesk(workspaceId)
+  const linkedTickets = useSdTicketsBySource(
+    workspaceId,
+    'conversation',
+    conversation.id,
+    hasServiceDesk,
   )
   const startPhoneCall = useStartWhatsAppPhoneCall(workspaceId)
   const phoneCall = useWhatsAppPhoneCall(workspaceId, conversation.id)
@@ -452,6 +506,7 @@ export function WhatsappConversationView({
         Array.isArray(calls.data) ? calls.data : [],
         pixCharges.data ?? [],
         boletoCharges.data ?? [],
+        linkedTickets.data ?? [],
       ),
     [
       messages.data,
@@ -459,6 +514,7 @@ export function WhatsappConversationView({
       calls.data,
       pixCharges.data,
       boletoCharges.data,
+      linkedTickets.data,
     ],
   )
 
@@ -595,7 +651,10 @@ export function WhatsappConversationView({
 
   return (
     <div className='flex h-full min-w-0 flex-1 flex-col'>
-      <div className='flex items-center justify-between gap-3 border-b px-4 py-3 max-lg:pl-2'>
+      <div
+        ref={headerRef}
+        className='flex min-w-0 items-center justify-between gap-2 overflow-hidden border-b px-4 py-3 max-lg:pl-2'
+      >
         {onBack ? (
           // Below `lg` the list and the chat take turns: this goes back.
           <Button
@@ -613,9 +672,9 @@ export function WhatsappConversationView({
             render={
               <button
                 type='button'
-                className='flex items-center gap-2.5 rounded-md text-left'
+                className='flex min-w-0 items-center gap-2.5 rounded-md text-left'
               >
-                <Avatar>
+                <Avatar className='shrink-0'>
                   <AvatarImage
                     src={conversation.contactAvatarUrl ?? undefined}
                   />
@@ -624,7 +683,7 @@ export function WhatsappConversationView({
                   </AvatarFallback>
                 </Avatar>
                 <div className='min-w-0'>
-                  <p className='flex items-center gap-1.5 font-medium text-sm'>
+                  <p className='flex min-w-0 items-center gap-1.5 font-medium text-sm'>
                     <span className='truncate'>
                       {contactTitle(conversation)}
                     </span>
@@ -634,7 +693,7 @@ export function WhatsappConversationView({
                       conversationId={conversation.id}
                     />
                   </p>
-                  <p className='text-muted-foreground text-xs'>
+                  <p className='truncate text-muted-foreground text-xs'>
                     {contactSubtitle(conversation)}
                     <span data-testid='conversation-assignee'>
                       {' · '}
@@ -721,7 +780,7 @@ export function WhatsappConversationView({
             ) : null}
           </PopoverContent>
         </Popover>
-        <div className='flex items-center gap-1'>
+        <div className='flex shrink-0 items-center gap-1'>
           {canEdit &&
             (isClosed ? (
               <Button
@@ -750,12 +809,14 @@ export function WhatsappConversationView({
               kind: 'conversation',
               label: contactTitle(conversation),
             }}
+            className={narrow ? 'hidden' : undefined}
           />
           {pixEnabled && canCreate && (
             <Button
               variant='ghost'
               size='icon-sm'
               aria-label='Cobrar via Pix'
+              className={narrow ? 'hidden' : undefined}
               title={
                 conversation.aiActive
                   ? 'Remova a conversa do atendimento da IA para cobrar'
@@ -776,6 +837,7 @@ export function WhatsappConversationView({
               variant='ghost'
               size='icon-sm'
               aria-label='Enviar boleto'
+              className={narrow ? 'hidden' : undefined}
               title={
                 conversation.aiActive
                   ? 'Remova a conversa do atendimento da IA para cobrar'
@@ -796,6 +858,7 @@ export function WhatsappConversationView({
               variant='ghost'
               size='icon-sm'
               aria-label='Contexto do cliente'
+              className={narrow ? 'hidden' : undefined}
               aria-pressed={contextOpen === true}
               title={
                 contextOpen
@@ -812,6 +875,7 @@ export function WhatsappConversationView({
               variant='ghost'
               size='icon-sm'
               aria-label='Ligar para o contato'
+              className={narrow ? 'hidden' : undefined}
               title={
                 !conversation.contactHasPhone
                   ? 'Este contato não tem telefone para ligar'
@@ -834,6 +898,7 @@ export function WhatsappConversationView({
               variant='ghost'
               size='icon-sm'
               aria-label='Enviar pesquisa de satisfação'
+              className={narrow ? 'hidden' : undefined}
               title='Enviar pesquisa de satisfação'
               onClick={() => setSurveyOpen(true)}
             >
@@ -844,6 +909,8 @@ export function WhatsappConversationView({
             variant='ghost'
             size='icon-sm'
             aria-label='Iniciar chamada de vídeo'
+            title='Iniciar chamada de vídeo'
+            className={narrow ? 'hidden' : undefined}
             onClick={handleStartCall}
           >
             <SteelIcon icon={ComputerVideoCallIcon} size={18} />
@@ -857,6 +924,7 @@ export function WhatsappConversationView({
                     size='icon-sm'
                     aria-label='Mover para outra equipe'
                     title='Equipe da conversa'
+                    className={narrow ? 'hidden' : undefined}
                   >
                     <SteelIcon icon={UserGroup03Icon} size={18} />
                   </Button>
@@ -900,6 +968,7 @@ export function WhatsappConversationView({
                   size='icon-sm'
                   aria-label='Baixar conversa'
                   title='Baixar conversa'
+                  className={narrow ? 'hidden' : undefined}
                 >
                   <SteelIcon icon={Download01Icon} size={18} />
                 </Button>
@@ -927,6 +996,7 @@ export function WhatsappConversationView({
                   variant='ghost'
                   size='icon-sm'
                   aria-label='Transferir conversa'
+                  title='Transferir conversa'
                   data-tour='zap-conversation-transfer'
                 >
                   <SteelIcon icon={UserSwitchIcon} size={18} />
@@ -975,7 +1045,7 @@ export function WhatsappConversationView({
             sourceId={conversation.id}
             iconOnly
           />
-          {canBlock || canUnblock ? (
+          {narrow || canBlock || canUnblock ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -990,22 +1060,126 @@ export function WhatsappConversationView({
                 }
               />
               <DropdownMenuContent align='end'>
-                {canBlock ? (
-                  <DropdownMenuItem
-                    variant='destructive'
-                    onClick={() => setBlockOpen(true)}
-                  >
-                    <SteelIcon icon={UserBlock01Icon} size={16} />
-                    Bloquear contato
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem
-                    disabled={unblockContact.isPending}
-                    onClick={handleUnblock}
-                  >
-                    Desbloquear contato
-                  </DropdownMenuItem>
-                )}
+                {narrow ? (
+                  <DropdownMenuGroup>
+                    {pixEnabled && canCreate ? (
+                      <DropdownMenuItem
+                        disabled={
+                          conversation.aiActive || isClosed || outsideHours
+                        }
+                        onClick={() => setPixOpen(true)}
+                      >
+                        <SteelIcon icon={MoneyReceive01Icon} size={16} />
+                        Cobrar via Pix
+                      </DropdownMenuItem>
+                    ) : null}
+                    {boletoEnabled && canCreate ? (
+                      <DropdownMenuItem
+                        disabled={
+                          conversation.aiActive || isClosed || outsideHours
+                        }
+                        onClick={() => setBoletoOpen(true)}
+                      >
+                        <SteelIcon icon={Invoice01Icon} size={16} />
+                        Enviar boleto
+                      </DropdownMenuItem>
+                    ) : null}
+                    {onToggleContext ? (
+                      <DropdownMenuItem onClick={onToggleContext}>
+                        <SteelIcon icon={SidebarRightIcon} size={16} />
+                        {contextOpen
+                          ? 'Ocultar o contexto do cliente'
+                          : 'Contexto do cliente'}
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canEdit ? (
+                      <DropdownMenuItem
+                        disabled={
+                          startPhoneCall.isPending ||
+                          !conversation.contactHasPhone
+                        }
+                        onClick={handlePhoneCall}
+                      >
+                        <SteelIcon icon={Call02Icon} size={16} />
+                        Ligar para o contato
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canEdit ? (
+                      <DropdownMenuItem onClick={() => setSurveyOpen(true)}>
+                        <SteelIcon icon={StarIcon} size={16} />
+                        Enviar pesquisa de satisfação
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuItem onClick={handleStartCall}>
+                      <SteelIcon icon={ComputerVideoCallIcon} size={16} />
+                      Iniciar chamada de vídeo
+                    </DropdownMenuItem>
+                    {teamTargets.length > 0 || canClearTeam ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>
+                          Mover para a equipe
+                        </DropdownMenuLabel>
+                        {teamTargets.map((team) => (
+                          <DropdownMenuItem
+                            key={team.id}
+                            disabled={
+                              setTeam.isPending ||
+                              team.id === conversation.teamId
+                            }
+                            onClick={() => handleSetTeam(team.id)}
+                          >
+                            {team.name}
+                            {team.id === conversation.teamId ? ' (atual)' : ''}
+                          </DropdownMenuItem>
+                        ))}
+                        {canClearTeam ? (
+                          <DropdownMenuItem
+                            disabled={setTeam.isPending}
+                            onClick={() => handleSetTeam(null)}
+                          >
+                            Tirar da equipe
+                          </DropdownMenuItem>
+                        ) : null}
+                      </>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Baixar conversa</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => handleDownload('txt')}>
+                      <SteelIcon icon={Download01Icon} size={16} />
+                      Texto (.txt)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleDownload('csv')}>
+                      <SteelIcon icon={Download01Icon} size={16} />
+                      Planilha (.csv)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleDownload('pdf')}>
+                      <SteelIcon icon={Download01Icon} size={16} />
+                      PDF só com o texto (.pdf)
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                ) : null}
+                {canBlock || canUnblock ? (
+                  <>
+                    {narrow ? <DropdownMenuSeparator /> : null}
+                    {canBlock ? (
+                      <DropdownMenuItem
+                        variant='destructive'
+                        onClick={() => setBlockOpen(true)}
+                      >
+                        <SteelIcon icon={UserBlock01Icon} size={16} />
+                        Bloquear contato
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        disabled={unblockContact.isPending}
+                        onClick={handleUnblock}
+                      >
+                        Desbloquear contato
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
@@ -1133,6 +1307,19 @@ export function WhatsappConversationView({
       )}
 
       <MessageScroller dependencyKey={timeline.length}>
+        {timeline.length === 0 && !messages.isLoading ? (
+          <div
+            data-testid='conversation-empty'
+            className='flex flex-col items-center gap-1 py-24 text-center'
+          >
+            <p className='font-medium text-sm'>Nenhuma mensagem ainda</p>
+            <p className='max-w-xs text-muted-foreground text-xs'>
+              {isClosed
+                ? 'Reabra a conversa para escrever ao contato.'
+                : 'Escreva abaixo para começar o atendimento.'}
+            </p>
+          </div>
+        ) : null}
         {timeline.map((item) =>
           item.kind === 'event' ? (
             <WhatsappConversationEventChip
@@ -1155,6 +1342,11 @@ export function WhatsappConversationView({
               charge={item.charge}
               canManage={canEdit}
               className='mx-auto max-w-xl'
+            />
+          ) : item.kind === 'ticket' ? (
+            <WhatsappTicketCreatedChip
+              key={`ticket-${item.ticket.id}`}
+              ticket={item.ticket}
             />
           ) : item.kind === 'call' ? (
             <PhoneCallCard
@@ -1321,6 +1513,34 @@ export function WhatsappConversationView({
       </div>
     )
   }
+}
+
+/** Timeline marker for a ServiceDesk ticket opened from this conversation. */
+function WhatsappTicketCreatedChip({
+  ticket,
+}: {
+  ticket: SdTicketSourceLinkDTO
+}) {
+  return (
+    <div className='my-2 flex justify-center'>
+      <div className='max-w-[80%] rounded-md bg-muted px-3 py-1.5 text-center text-muted-foreground text-xs'>
+        <p>
+          Chamado{' '}
+          <Link
+            href={ticket.href}
+            title={ticket.title}
+            className='font-medium text-primary hover:underline'
+          >
+            {ticket.code}
+          </Link>{' '}
+          criado a partir desta conversa ·{' '}
+          {format(new Date(ticket.createdAt), "dd/MM 'às' HH:mm", {
+            locale: ptBR,
+          })}
+        </p>
+      </div>
+    </div>
+  )
 }
 
 /** "Empresa" line of the contact popover, read from the CRM when it opens. */

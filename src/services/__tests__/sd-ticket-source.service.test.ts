@@ -365,6 +365,9 @@ describe('SdTicketSourceService.create', () => {
       }),
     )
     expect(createTicket.mock.calls[0][2].description).toContain('<blockquote>')
+    expect(createTicket.mock.calls[0][2].description).toContain(
+      '<a href="/acme/zap?conversa=conv1">Conversa do WhatsApp</a>',
+    )
     expect(sourceRepo.setLinks).toHaveBeenCalledWith('tk1', {
       whatsappConversationId: 'conv1',
       crmPersonId: 'p1',

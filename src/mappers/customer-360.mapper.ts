@@ -1,5 +1,11 @@
 import type { CrmHealthLevel, Prisma } from '@prisma/client'
 import { HEALTH_LEVEL_LABEL } from '@/src/lib/crm-health/core'
+import {
+  DEFAULT_SD_TICKET_PREFIXES,
+  formatSdTicketCode,
+  type SdTicketPrefixes,
+  type SdTicketTypeKey,
+} from '@/src/lib/servicedesk/ticket-code'
 import type {
   Customer360CompanyRow,
   Customer360PersonRow,
@@ -91,23 +97,27 @@ export const toCustomer360LeadDTO = (row: {
   createdAt: row.createdAt.toISOString(),
 })
 
-export const toCustomer360TicketDTO = (row: {
-  id: string
-  number: number
-  title: string
-  type: string
-  createdAt: Date
-  closedAt: Date | null
-  resolvedAt: Date | null
-  resolutionDueAt: Date | null
-  resolutionBreached: boolean
-  firstResponseBreached: boolean
-  csatScore: number | null
-  phase: { name: string; category: string }
-  priority: { name: string } | null
-}): Customer360TicketDTO => ({
+export const toCustomer360TicketDTO = (
+  row: {
+    id: string
+    number: number
+    title: string
+    type: string
+    createdAt: Date
+    closedAt: Date | null
+    resolvedAt: Date | null
+    resolutionDueAt: Date | null
+    resolutionBreached: boolean
+    firstResponseBreached: boolean
+    csatScore: number | null
+    phase: { name: string; category: string }
+    priority: { name: string } | null
+  },
+  prefixes: SdTicketPrefixes = DEFAULT_SD_TICKET_PREFIXES,
+): Customer360TicketDTO => ({
   id: row.id,
   number: row.number,
+  code: formatSdTicketCode(row.type as SdTicketTypeKey, row.number, prefixes),
   title: row.title,
   type: row.type,
   phaseName: row.phase.name,
