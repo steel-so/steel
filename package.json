@@ -138,7 +138,7 @@
     "@radix-ui/react-toolbar": "^1.2.1",
     "@react-email/editor": "1.7.10",
     "@react-email/render": "2.1.0",
-    "@react-pdf/renderer": "^4.9.2",
+    "@react-pdf/renderer": "4.6.0",
     "@scalar/nextjs-api-reference": "^0.10.20",
     "@sentry/nextjs": "^10.78.0",
     "@shadcn/react": "^0.3.1",
