@@ -58,6 +58,7 @@ import type {
   WhatsAppTeamMemberDTO,
   WhatsAppTeamRoleDTO,
 } from '@/types/whatsapp-team'
+import { getQueryStatus, QueryStatusView } from './query-error-state'
 import { ZapPageTitle } from './zap-page-title'
 
 type MemberChoice = WhatsAppTeamRoleDTO | 'NONE'
@@ -391,11 +392,19 @@ export function WhatsappTeamsPage({ workspaceId }: { workspaceId: string }) {
         ) : null}
       </div>
 
-      {teams.isLoading ? (
-        <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
-          <Skeleton className='h-40 w-full' />
-          <Skeleton className='h-40 w-full' />
-        </div>
+      {getQueryStatus(teams) !== 'ready' ? (
+        <QueryStatusView
+          query={teams}
+          fallback='Não foi possível carregar as equipes.'
+          skeleton={
+            <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-3'>
+              <Skeleton className='h-40 w-full' />
+              <Skeleton className='h-40 w-full' />
+            </div>
+          }
+        >
+          {null}
+        </QueryStatusView>
       ) : sorted.length === 0 ? (
         <div className='flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center'>
           <SteelIcon

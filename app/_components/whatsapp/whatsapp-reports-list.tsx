@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
 import {
   CRM_REPORT_FIELDS,
@@ -36,6 +37,7 @@ import {
   useDeleteCrmReport,
 } from '@/src/hooks/use-crm-report'
 import type { CrmReportSource } from '@/src/schemas/crm-report.schema'
+import { QueryStatusView } from './query-error-state'
 import { ZapPageTitle } from './zap-page-title'
 
 const WHATSAPP_REPORT_SOURCES: CrmReportSource[] = [
@@ -56,7 +58,8 @@ export function WhatsappReportsList({
   slug: string
 }) {
   const router = useRouter()
-  const { data: reports, isLoading } = useCrmReports(workspaceId, 'whatsapp')
+  const reportsQuery = useCrmReports(workspaceId, 'whatsapp')
+  const reports = reportsQuery.data
   const createReport = useCreateCrmReport(workspaceId, 'whatsapp')
   const deleteReport = useDeleteCrmReport(workspaceId, 'whatsapp')
 
@@ -153,47 +156,53 @@ export function WhatsappReportsList({
         </Dialog>
       </div>
 
-      <div className='divide-y rounded-md border'>
-        {(reports ?? []).map((report) => (
-          <div
-            key={report.id}
-            className='flex items-center justify-between gap-2 px-4 py-3'
-          >
-            <button
-              type='button'
-              className='flex min-w-0 flex-1 items-center gap-2 text-left text-sm hover:underline'
-              onClick={() => router.push(`/${slug}/zap/reports/${report.id}`)}
+      <QueryStatusView
+        query={reportsQuery}
+        fallback='Não foi possível carregar os relatórios.'
+        skeleton={<Skeleton className='h-16 w-full' />}
+      >
+        <div className='divide-y rounded-md border'>
+          {(reports ?? []).map((report) => (
+            <div
+              key={report.id}
+              className='flex items-center justify-between gap-2 px-4 py-3'
             >
-              <span className='truncate'>{report.name}</span>
-              {sourceLabel(report.source) !== report.name ? (
-                <Badge variant='outline' className='shrink-0'>
-                  {sourceLabel(report.source)}
-                </Badge>
-              ) : null}
-            </button>
-            <ConfirmAction
-              trigger={
-                <Button
-                  size='icon-xs'
-                  variant='ghost'
-                  aria-label='Remover relatório'
-                >
-                  <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-                </Button>
-              }
-              title={`Remover o relatório "${report.name}"?`}
-              description='O relatório e a configuração dele são apagados. Não dá para desfazer.'
-              confirmLabel='Remover'
-              onConfirm={() => handleDelete(report.id)}
-            />
-          </div>
-        ))}
-        {!isLoading && (reports ?? []).length === 0 && (
-          <p className='px-4 py-6 text-center text-muted-foreground text-sm'>
-            Nenhum relatório criado ainda.
-          </p>
-        )}
-      </div>
+              <button
+                type='button'
+                className='flex min-w-0 flex-1 items-center gap-2 text-left text-sm hover:underline'
+                onClick={() => router.push(`/${slug}/zap/reports/${report.id}`)}
+              >
+                <span className='truncate'>{report.name}</span>
+                {sourceLabel(report.source) !== report.name ? (
+                  <Badge variant='outline' className='shrink-0'>
+                    {sourceLabel(report.source)}
+                  </Badge>
+                ) : null}
+              </button>
+              <ConfirmAction
+                trigger={
+                  <Button
+                    size='icon-xs'
+                    variant='ghost'
+                    aria-label='Remover relatório'
+                  >
+                    <SteelIcon icon={Delete02Icon} strokeWidth={2} />
+                  </Button>
+                }
+                title={`Remover o relatório "${report.name}"?`}
+                description='O relatório e a configuração dele são apagados. Não dá para desfazer.'
+                confirmLabel='Remover'
+                onConfirm={() => handleDelete(report.id)}
+              />
+            </div>
+          ))}
+          {(reports ?? []).length === 0 && (
+            <p className='px-4 py-6 text-center text-muted-foreground text-sm'>
+              Nenhum relatório criado ainda.
+            </p>
+          )}
+        </div>
+      </QueryStatusView>
     </div>
   )
 }

@@ -1,14 +1,18 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { FeatureKey } from '@/src/config/features'
-import { useFeature } from '@/src/hooks/use-feature-flags'
+import { useWorkspaceFeatures } from '@/src/hooks/use-feature-flags'
+import { QueryStatusView } from './whatsapp/query-error-state'
 
 /**
  * Esconde UI de uma feature desligada para o workspace (catálogo em
  * src/config/features.ts). É só apresentação — o bloqueio real está no
- * service (`assertFeature`). Enquanto carrega, não renderiza nada para não
- * piscar a UI de algo que pode estar desligado.
+ * service (`assertFeature`). Enquanto carrega (ou tenta de novo depois de um
+ * 429) mostra um esqueleto e o estado de nova tentativa, e se a leitura falhar
+ * mostra o erro com "Tentar de novo": nunca uma página em branco nem um falso
+ * "não está disponível".
  */
 export function FeatureGate({
   workspaceId,
@@ -21,9 +25,16 @@ export function FeatureGate({
   children: ReactNode
   fallback?: ReactNode
 }) {
-  const { enabled, isLoading } = useFeature(workspaceId, feature)
-  if (isLoading) return null
-  return enabled ? children : fallback
+  const features = useWorkspaceFeatures(workspaceId)
+  return (
+    <QueryStatusView
+      query={features}
+      fallback='Não foi possível carregar as funcionalidades do workspace.'
+      skeleton={<Skeleton className='h-40 w-full' />}
+    >
+      {features.data?.[feature] ? children : fallback}
+    </QueryStatusView>
+  )
 }
 
 /** Aviso padrão para páginas inteiras de uma feature desligada. */

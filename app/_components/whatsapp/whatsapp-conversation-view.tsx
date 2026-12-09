@@ -67,6 +67,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
 import { feedbackKey, useMyAiFeedback } from '@/src/hooks/use-ai-feedback'
 import {
@@ -132,6 +133,7 @@ import { WhatsappBlockContactDialog } from './contact-block/whatsapp-block-conta
 import { WhatsappContactBlockedBanner } from './contact-block/whatsapp-contact-blocked-banner'
 import { WhatsappPixChargeCard } from './pix/whatsapp-pix-charge-card'
 import { WhatsappPixChargeDialog } from './pix/whatsapp-pix-charge-dialog'
+import { getQueryStatus, QueryStatusView } from './query-error-state'
 import { SendSurveyDialog } from './surveys/send-survey-dialog'
 import { WhatsappAdReferralBanner } from './whatsapp-ad-referral-banner'
 import { WhatsappAiBanner } from './whatsapp-ai-banner'
@@ -141,6 +143,7 @@ import {
   WHATSAPP_COMPOSER_INPUT_ID,
   WhatsappComposer,
 } from './whatsapp-composer'
+import { conversationAssigneeLabel } from './whatsapp-conversation-assignee'
 import { WhatsappConversationEventChip } from './whatsapp-conversation-event-chip'
 import { WhatsappHandoffBanner } from './whatsapp-handoff-banner'
 import { WhatsappInsightsBanner } from './whatsapp-insights-banner'
@@ -386,6 +389,12 @@ export function WhatsappConversationView({
         (member) => member.id === conversation.assignedUserId,
       )
     : null
+  const assigneeLabel = conversationAssigneeLabel({
+    assignedUserId: conversation.assignedUserId,
+    assignee,
+    membersLoaded: assignableMembers.data !== undefined,
+    currentUserId: currentUser.data?.id,
+  })
   const assignConversation = useAssignWhatsAppConversation(
     workspaceId,
     conversation.id,
@@ -695,18 +704,12 @@ export function WhatsappConversationView({
                   </p>
                   <p className='truncate text-muted-foreground text-xs'>
                     {contactSubtitle(conversation)}
-                    <span data-testid='conversation-assignee'>
-                      {' · '}
-                      {conversation.assignedUserId
-                        ? assignee
-                          ? `Com ${
-                              assignee.id === currentUser.data?.id
-                                ? 'você'
-                                : assignee.name
-                            }`
-                          : 'Com outro atendente'
-                        : 'Sem responsável (na fila)'}
-                    </span>
+                    {assigneeLabel ? (
+                      <span data-testid='conversation-assignee'>
+                        {' · '}
+                        {assigneeLabel}
+                      </span>
+                    ) : null}
                   </p>
                 </div>
               </button>
@@ -1307,7 +1310,23 @@ export function WhatsappConversationView({
       )}
 
       <MessageScroller dependencyKey={timeline.length}>
-        {timeline.length === 0 && !messages.isLoading ? (
+        {getQueryStatus(messages) !== 'ready' ? (
+          <QueryStatusView
+            query={messages}
+            fallback='Não foi possível carregar as mensagens.'
+            className='flex flex-wrap items-center gap-3 p-4'
+            skeleton={
+              <div className='space-y-3 p-4'>
+                <Skeleton className='h-10 w-2/3' />
+                <Skeleton className='ml-auto h-10 w-1/2' />
+                <Skeleton className='h-10 w-3/5' />
+              </div>
+            }
+          >
+            {null}
+          </QueryStatusView>
+        ) : null}
+        {timeline.length === 0 && getQueryStatus(messages) === 'ready' ? (
           <div
             data-testid='conversation-empty'
             className='flex flex-col items-center gap-1 py-24 text-center'

@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useSurveyList } from '@/src/hooks/use-satisfaction-surveys'
-import { QueryErrorState } from '../query-error-state'
+import { getQueryStatus, QueryStatusView } from '../query-error-state'
 import {
   CHANNEL_LABEL,
   formatSurveyDate,
@@ -30,15 +30,15 @@ export function WhatsappSurveyResponses({
   const [page, setPage] = useState(1)
   const list = useSurveyList(workspaceId, { page })
 
-  if (list.isLoading) return <Skeleton className='m-6 h-64' />
-  if (list.isError) {
+  if (getQueryStatus(list) !== 'ready') {
     return (
-      <QueryErrorState
-        error={list.error}
-        retrying={list.isFetching}
-        onRetry={() => list.refetch()}
+      <QueryStatusView
+        query={list}
         fallback='Não foi possível carregar os envios.'
-      />
+        skeleton={<Skeleton className='m-6 h-64' />}
+      >
+        {null}
+      </QueryStatusView>
     )
   }
   const data = list.data
