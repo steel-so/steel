@@ -5,6 +5,7 @@ import {
   createFilteredRowModel,
   createPaginatedRowModel,
   createSortedRowModel,
+  filterFn_equalsString,
   filterFn_includesString,
   globalFilteringFeature,
   metaHelper,
@@ -46,7 +47,7 @@ export interface CrmGridTableMeta {
  * TanStack Table v9 features of the CRM grid: client-side filtering (per
  * column and global search), sorting, pagination, row selection, column
  * visibility and sizes. Only the sort/filter functions the grid resolves by
- * name are registered: `includesString` for filters, and the ones the
+ * name are registered: `includesString` (text) and `equalsString` (closed lists) for filters, and the ones the
  * `auto` sort picks for strings and dates (numbers fall back to `basic`).
  */
 export const crmTableFeatures = tableFeatures({
@@ -60,7 +61,10 @@ export const crmTableFeatures = tableFeatures({
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
-  filterFns: { includesString: filterFn_includesString },
+  filterFns: {
+    equalsString: filterFn_equalsString,
+    includesString: filterFn_includesString,
+  },
   sortFns: {
     alphanumeric: sortFn_alphanumeric,
     text: sortFn_text,

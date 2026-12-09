@@ -214,6 +214,67 @@ describe('<DataTable /> (CRM grid on TanStack Table v9)', () => {
   })
 })
 
+describe('<DataTable /> toolbar', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  it('sorts from the Ordenar popover', async () => {
+    renderTable()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ordenar/ }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Nome' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Decrescente' }))
+
+    expect(renderedNames()[0]).toBe('Pessoa 25')
+  })
+
+  it('filters a closed list by exact option from the Filtrar popover', async () => {
+    const columns: GridColumn[] = [
+      ...COLUMNS,
+      {
+        key: 'status',
+        header: 'Situação',
+        kind: 'select',
+        options: [
+          { value: 'OPEN', label: 'Aberto' },
+          { value: 'REOPEN', label: 'Reaberto' },
+        ],
+      },
+    ]
+    const rows = [1, 2, 3, 4].map((n) => ({
+      id: `s${n}`,
+      name: `Pessoa 0${n}`,
+      city: 'Recife',
+      status: n % 2 === 0 ? 'REOPEN' : 'OPEN',
+    }))
+    render(
+      <DataTable
+        columns={columns}
+        data={rows}
+        workspaceId='ws1'
+        slug='acme'
+        resource='people'
+        createTitle='pessoa'
+        lookups={LOOKUPS}
+        refetch={vi.fn()}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Aberto' }))
+
+    expect(renderedNames()).toEqual(['Pessoa 01', 'Pessoa 03'])
+  })
+
+  it('has no "Adicionar novo" row: the toolbar button creates', () => {
+    renderTable()
+
+    expect(screen.queryByText('Adicionar novo')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nova pessoa' })).toBeTruthy()
+  })
+})
+
 describe('<DataTable /> persisted view state', () => {
   beforeEach(() => window.localStorage.clear())
 

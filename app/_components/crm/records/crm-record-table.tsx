@@ -1,20 +1,20 @@
 'use client'
 
 import {
-  FilterIcon,
+  ArrowDown01Icon,
+  ArrowUp01Icon,
   PlusSignIcon,
-  Search01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import type { ReactNode } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
+import {
+  nextSort,
+  type TableSort,
+  TableToolbar,
+  type TableToolbarAnchors,
+} from '@/app/_components/crm/table/table-toolbar'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -28,11 +28,54 @@ import { cn } from '@/lib/utils'
 import { clampScore } from './crm-lead-temperature'
 import { RecordAvatar } from './crm-record-list'
 
+export type RecordSortValue = string | number | Date | null | undefined
+
 export type RecordColumn<T> = {
   key: string
   header: string
   className?: string
   cell: (row: T) => ReactNode
+  /** Makes the column sortable: the value rows are compared by. */
+  sortValue?: (row: T) => RecordSortValue
+}
+
+const collator = new Intl.Collator('pt-BR', {
+  numeric: true,
+  sensitivity: 'base',
+})
+
+function comparable(value: RecordSortValue): string | number | null {
+  if (value instanceof Date) {
+    const time = value.getTime()
+    return Number.isNaN(time) ? null : time
+  }
+  if (value === undefined || value === '') return null
+  return value
+}
+
+/** Stable sort; empty values always go last, whatever the direction. */
+export function sortRecords<T>(
+  rows: T[],
+  column: RecordColumn<T> | undefined,
+  direction: 'asc' | 'desc',
+): T[] {
+  const read = column?.sortValue
+  if (!read) return rows
+  const sign = direction === 'asc' ? 1 : -1
+  return rows
+    .map((row, index) => ({ row, index, value: comparable(read(row)) }))
+    .sort((a, b) => {
+      if (a.value === null || b.value === null) {
+        if (a.value === b.value) return a.index - b.index
+        return a.value === null ? 1 : -1
+      }
+      const order =
+        typeof a.value === 'number' && typeof b.value === 'number'
+          ? a.value - b.value
+          : collator.compare(String(a.value), String(b.value))
+      return order === 0 ? a.index - b.index : order * sign
+    })
+    .map((entry) => entry.row)
 }
 
 type RecordRow = { id: string; name: string; avatarUrl?: string | null }
@@ -88,9 +131,6 @@ export function RecordContactCell({
   )
 }
 
-type TourPart = 'search' | 'filter' | 'new' | 'board'
-type TourAnchor = { 'data-tour': string }
-
 export function CrmRecordTable<T extends RecordRow>({
   title,
   total,
@@ -134,8 +174,24 @@ export function CrmRecordTable<T extends RecordRow>({
   checked: Set<string>
   onCheckedChange: (next: Set<string>) => void
   /** Guided-tour anchors for the toolbar parts and the table body. */
-  tourAnchors?: Partial<Record<TourPart, TourAnchor>>
+  tourAnchors?: TableToolbarAnchors
 }) {
+  const [sort, setSort] = useState<TableSort | null>(null)
+  const sortableColumns = useMemo(
+    () => columns.filter((column) => column.sortValue),
+    [columns],
+  )
+  const sortedRows = useMemo(
+    () =>
+      sort
+        ? sortRecords(
+            rows,
+            columns.find((column) => column.key === sort.key),
+            sort.direction,
+          )
+        : rows,
+    [rows, columns, sort],
+  )
   const allChecked = rows.length > 0 && rows.every((row) => checked.has(row.id))
   const toggle = (id: string, on: boolean) => {
     const next = new Set(checked)
@@ -146,56 +202,32 @@ export function CrmRecordTable<T extends RecordRow>({
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-3'>
-        <h2 className='font-heading font-semibold text-lg'>{title}</h2>
-        <span className='rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] text-primary'>
-          {total}
-        </span>
-        <div {...tourAnchors?.search} className='relative ml-2 min-w-48 flex-1'>
-          <SteelIcon
-            icon={Search01Icon}
-            strokeWidth={2}
-            className='-translate-y-1/2 absolute top-1/2 left-2.5 size-4 text-muted-foreground'
-          />
-          <Input
-            value={search}
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-            className='h-8 pl-8'
-          />
-        </div>
-        {filters ? (
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant='outline'
-                  size='sm'
-                  aria-label='Filtrar'
-                  {...tourAnchors?.filter}
-                  className='relative gap-1.5'
-                >
-                  <SteelIcon icon={FilterIcon} strokeWidth={2} />
-                  {activeFilters ? (
-                    <span className='text-xs'>{activeFilters}</span>
-                  ) : null}
-                </Button>
-              }
-            />
-            <PopoverContent align='end' className='w-64'>
-              <div className='grid gap-3'>{filters}</div>
-            </PopoverContent>
-          </Popover>
-        ) : null}
-        {options}
-        {onNew ? (
-          <Button size='sm' onClick={onNew} {...tourAnchors?.new}>
-            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-            {newLabel}
-          </Button>
-        ) : null}
-      </div>
+      <TableToolbar
+        className='border-b'
+        title={title}
+        count={total}
+        search={search}
+        onSearch={onSearch}
+        searchPlaceholder={searchPlaceholder}
+        filters={filters}
+        activeFilters={activeFilters}
+        sortOptions={sortableColumns.map((column) => ({
+          key: column.key,
+          label: column.header,
+        }))}
+        sort={sort}
+        onSortChange={setSort}
+        anchors={tourAnchors}
+        actions={options}
+        primary={
+          onNew ? (
+            <Button size='sm' onClick={onNew} {...tourAnchors?.new}>
+              <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+              {newLabel}
+            </Button>
+          ) : null
+        }
+      />
       {chips}
       <div {...tourAnchors?.board} className='min-h-0 flex-1 overflow-auto'>
         {isLoading ? (
@@ -231,13 +263,34 @@ export function CrmRecordTable<T extends RecordRow>({
                       column.className,
                     )}
                   >
-                    {column.header}
+                    {column.sortValue ? (
+                      <button
+                        type='button'
+                        onClick={() => setSort(nextSort(sort, column.key))}
+                        className='-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase outline-none hover:text-foreground'
+                      >
+                        {column.header}
+                        {sort?.key === column.key ? (
+                          <SteelIcon
+                            icon={
+                              sort.direction === 'asc'
+                                ? ArrowUp01Icon
+                                : ArrowDown01Icon
+                            }
+                            strokeWidth={2}
+                            className='size-3'
+                          />
+                        ) : null}
+                      </button>
+                    ) : (
+                      column.header
+                    )}
                   </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {sortedRows.map((row) => (
                 <TableRow
                   key={row.id}
                   data-state={row.id === selectedId ? 'selected' : undefined}

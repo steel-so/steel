@@ -247,6 +247,7 @@ export function CrmLeadWorkspace({
         key: 'name',
         header: 'Nome',
         className: 'min-w-48',
+        sortValue: (lead) => lead.name,
         cell: (lead) => (
           <div className='flex items-center gap-2'>
             <RecordNameCell name={lead.name} />
@@ -257,6 +258,7 @@ export function CrmLeadWorkspace({
       {
         key: 'phone',
         header: 'Telefone',
+        sortValue: (lead) => lead.phones[0],
         cell: (lead) => (
           <RecordContactCell
             primary={lead.phones[0]}
@@ -267,6 +269,7 @@ export function CrmLeadWorkspace({
       {
         key: 'email',
         header: 'E-mail',
+        sortValue: (lead) => lead.emails[0],
         cell: (lead) => (
           <RecordContactCell
             primary={lead.emails[0]}
@@ -277,11 +280,14 @@ export function CrmLeadWorkspace({
       {
         key: 'company',
         header: 'Empresa',
+        sortValue: (lead) => lead.company,
         cell: (lead) => lead.company ?? '—',
       },
       {
         key: 'owner',
         header: 'Vendedor responsável',
+        sortValue: (lead) =>
+          lead.ownerId ? lookups.maps.users[lead.ownerId] : null,
         cell: (lead) => {
           const name = lead.ownerId ? lookups.maps.users[lead.ownerId] : null
           return name ? (
@@ -312,6 +318,7 @@ export function CrmLeadWorkspace({
       {
         key: 'progress',
         header: 'Progresso',
+        sortValue: (lead) => leadProgress(lead.stage),
         cell: (lead) => <RecordProgressBar value={leadProgress(lead.stage)} />,
       },
       {
@@ -328,6 +335,7 @@ export function CrmLeadWorkspace({
       {
         key: 'stage',
         header: 'Estágio',
+        sortValue: (lead) => STAGE_LABELS[lead.stage],
         cell: (lead) => (
           <div
             onClick={(event) => event.stopPropagation()}

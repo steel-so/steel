@@ -1327,6 +1327,13 @@ function EditableCell<T extends WithId>({
   return editor
 }
 
+/** Colunas de valor fechado: filtram por igualdade (lista), não por trecho. */
+const EXACT_FILTER_KINDS = new Set<GridColumn['kind']>([
+  'select',
+  'relation',
+  'boolean',
+])
+
 /** Converte as colunas declarativas em `ColumnDef` do TanStack Table. */
 export function buildGridColumns<T extends WithId>(
   cols: GridColumn[],
@@ -1337,7 +1344,9 @@ export function buildGridColumns<T extends WithId>(
       id: col.key,
       header: col.header,
       size: DATA_COL_WIDTH,
-      filterFn: 'includesString' as const,
+      filterFn: (EXACT_FILTER_KINDS.has(col.kind)
+        ? 'equalsString'
+        : 'includesString') as 'equalsString' | 'includesString',
       meta: { kind: col.kind },
       cell: ({
         row,

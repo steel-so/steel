@@ -117,6 +117,7 @@ export function CrmCustomerWorkspace({
         key: 'name',
         header: 'Nome',
         className: 'min-w-48',
+        sortValue: (customer) => customer.name,
         cell: (customer) => (
           <div className='flex items-center gap-2'>
             <RecordNameCell name={customer.name} avatarUrl={customer.avatar} />
@@ -127,21 +128,25 @@ export function CrmCustomerWorkspace({
       {
         key: 'phone',
         header: 'Telefone',
+        sortValue: (customer) => customer.phone,
         cell: (customer) => <RecordContactCell primary={customer.phone} />,
       },
       {
         key: 'email',
         header: 'E-mail',
+        sortValue: (customer) => customer.email,
         cell: (customer) => <RecordContactCell primary={customer.email} />,
       },
       {
         key: 'company',
         header: 'Empresa',
+        sortValue: (customer) => customer.companyName,
         cell: (customer) => customer.companyName ?? '—',
       },
       {
         key: 'status',
         header: 'Status',
+        sortValue: (customer) => customer.status,
         cell: (customer) => <CustomerStatusBadge status={customer.status} />,
       },
       {
@@ -153,6 +158,7 @@ export function CrmCustomerWorkspace({
       {
         key: 'value',
         header: 'Valor (MRR / total)',
+        sortValue: (customer) => customer.totalValue,
         className: 'whitespace-nowrap',
         cell: (customer) =>
           formatCustomerValue(customer.mrr, customer.totalValue),
@@ -160,12 +166,14 @@ export function CrmCustomerWorkspace({
       {
         key: 'nextDue',
         header: 'Próximo vencimento',
+        sortValue: (customer) => customer.nextDueAt,
         className: 'whitespace-nowrap',
         cell: (customer) => formatRecordDate(customer.nextDueAt) ?? '—',
       },
       {
         key: 'owner',
         header: 'Responsável',
+        sortValue: (customer) => ownerName(customer),
         cell: (customer) => {
           const name = ownerName(customer)
           return name ? (
@@ -181,6 +189,7 @@ export function CrmCustomerWorkspace({
       {
         key: 'since',
         header: 'Cliente desde',
+        sortValue: (customer) => customer.customerSince,
         className: 'whitespace-nowrap',
         cell: (customer) => formatRecordDate(customer.customerSince) ?? '—',
       },
