@@ -60,8 +60,8 @@ const TEMPERATURE_LABELS: [string, string][] = [
 ]
 
 const CLOSE_RESULT_LABELS: [string, string][] = [
-  ['WON', CRM_LEAD_STAGE_LABELS.WON],
-  ['LOST', CRM_LEAD_STAGE_LABELS.LOST],
+  ['WON', 'Ganha'],
+  ['LOST', 'Perdida'],
 ]
 
 const BOOLEAN_LABELS: [string, string][] = [

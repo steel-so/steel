@@ -1,3 +1,4 @@
+import '@/src/__tests__/helpers/dom-matchers'
 import { BulbIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
@@ -30,9 +31,12 @@ describe('<CrmSidePanel />', () => {
 
   it('stacks below 768px and sits beside the content from md up', () => {
     const { container } = renderPanel()
-    expect(container.firstElementChild).toHaveClass('flex-col', 'md:flex-row')
+    const root = container.firstElementChild
+    expect(root).toHaveClass('flex-col')
+    expect(root).toHaveClass('md:flex-row')
     const panel = container.querySelector('[data-slot="crm-side-panel"]')
-    expect(panel).toHaveClass('w-full', 'md:w-[26rem]')
-    expect(panel).not.toHaveClass('w-[26rem]')
+    expect(panel).toHaveClass('w-full')
+    expect(panel).toHaveClass('md:w-[26rem]')
+    expect(panel?.classList.contains('w-[26rem]')).toBe(false)
   })
 })

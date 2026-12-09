@@ -1,3 +1,4 @@
+import '@/src/__tests__/helpers/dom-matchers'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { FilterEditor } from '@/app/_components/crm/dashboard/widget-panel'
