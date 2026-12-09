@@ -137,6 +137,23 @@ describe('<WhatsappSettingsService />', () => {
     )
   })
 
+  it('shows an empty state when there is nobody to notify', async () => {
+    setup(settings(), [
+      {
+        match: '/api/workspaces/ws_1/whatsapp/assignable-members',
+        data: [],
+      },
+    ])
+    renderWithQuery(<WhatsappSettingsService workspaceId='ws_1' />)
+    await hoursInput('24')
+
+    expect(
+      await screen.findByText(
+        'Nenhum membro no workspace para receber o aviso.',
+      ),
+    ).toBeTruthy()
+  })
+
   it('hides the alert options when the rule is turned off', async () => {
     setup(settings())
     renderWithQuery(<WhatsappSettingsService workspaceId='ws_1' />)

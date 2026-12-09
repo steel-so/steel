@@ -78,6 +78,16 @@ describe('<WhatsappContactsPage />', () => {
     expect(await screen.findByText('Nenhum contato cadastrado.')).toBeTruthy()
   })
 
+  it('shows an error with a retry when the list is rate limited', async () => {
+    mockFetch([{ match: BASE, status: 429 }])
+    renderWithQuery(<WhatsappContactsPage workspaceId='ws_1' />)
+
+    expect(
+      await screen.findByText(/Muitas requisições em pouco tempo/),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy()
+  })
+
   it('searches server-side as the user types', async () => {
     const fetchSpy = setup()
     renderWithQuery(<WhatsappContactsPage workspaceId='ws_1' />)

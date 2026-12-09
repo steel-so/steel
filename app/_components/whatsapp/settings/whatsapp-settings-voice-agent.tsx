@@ -185,7 +185,7 @@ export function WhatsappSettingsVoiceAgent({
       : 0
 
   return (
-    <section className='max-w-2xl space-y-6'>
+    <section className='w-full space-y-6'>
       <form onSubmit={handleSubmit} className='space-y-4'>
         <div>
           <h2 className='font-semibold text-base'>Atendente de voz (URA)</h2>

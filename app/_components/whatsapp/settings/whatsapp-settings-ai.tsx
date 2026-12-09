@@ -85,7 +85,7 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
 
   if (aiConfig.isError) {
     return (
-      <div className='max-w-lg space-y-2'>
+      <div className='w-full space-y-2'>
         <p className='text-destructive text-sm'>
           {aiConfig.error instanceof Error && aiConfig.error.message
             ? aiConfig.error.message
@@ -100,7 +100,7 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className='max-w-lg space-y-4'>
+    <form onSubmit={handleSubmit} className='w-full space-y-4'>
       <div>
         <h3 className='font-medium text-sm'>Configurar IA</h3>
         <p className='text-muted-foreground text-xs'>

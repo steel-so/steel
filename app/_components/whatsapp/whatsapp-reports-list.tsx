@@ -36,12 +36,17 @@ import {
   useDeleteCrmReport,
 } from '@/src/hooks/use-crm-report'
 import type { CrmReportSource } from '@/src/schemas/crm-report.schema'
+import { ZapPageTitle } from './zap-page-title'
 
 const WHATSAPP_REPORT_SOURCES: CrmReportSource[] = [
   'whatsapp_conversation',
   'whatsapp_ai_campaign',
   'whatsapp_broadcast',
 ]
+
+function sourceLabel(source: string) {
+  return CRM_REPORT_SOURCE_LABELS[source as CrmReportSource] ?? source
+}
 
 export function WhatsappReportsList({
   workspaceId,
@@ -88,13 +93,10 @@ export function WhatsappReportsList({
 
   return (
     <div className='space-y-4 p-6'>
-      <div className='flex items-center justify-between'>
-        <div>
-          <h3 className='font-medium text-sm'>Relatórios</h3>
-          <p className='text-muted-foreground text-xs'>
-            Relatórios sobre conversas e transmissões do WhatsApp
-          </p>
-        </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <ZapPageTitle title='Relatórios'>
+          Relatórios sobre conversas e transmissões do WhatsApp
+        </ZapPageTitle>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger
             render={
@@ -163,10 +165,11 @@ export function WhatsappReportsList({
               onClick={() => router.push(`/${slug}/zap/reports/${report.id}`)}
             >
               <span className='truncate'>{report.name}</span>
-              <Badge variant='outline' className='shrink-0'>
-                {CRM_REPORT_SOURCE_LABELS[report.source as CrmReportSource] ??
-                  report.source}
-              </Badge>
+              {sourceLabel(report.source) !== report.name ? (
+                <Badge variant='outline' className='shrink-0'>
+                  {sourceLabel(report.source)}
+                </Badge>
+              ) : null}
             </button>
             <ConfirmAction
               trigger={

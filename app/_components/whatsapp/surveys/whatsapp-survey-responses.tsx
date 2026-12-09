@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useSurveyList } from '@/src/hooks/use-satisfaction-surveys'
+import { QueryErrorState } from '../query-error-state'
 import {
   CHANNEL_LABEL,
   formatSurveyDate,
@@ -31,7 +32,14 @@ export function WhatsappSurveyResponses({
 
   if (list.isLoading) return <Skeleton className='m-6 h-64' />
   if (list.isError) {
-    return <p className='p-6 text-sm text-destructive'>{list.error.message}</p>
+    return (
+      <QueryErrorState
+        error={list.error}
+        retrying={list.isFetching}
+        onRetry={() => list.refetch()}
+        fallback='Não foi possível carregar os envios.'
+      />
+    )
   }
   const data = list.data
   if (!data || data.items.length === 0) {

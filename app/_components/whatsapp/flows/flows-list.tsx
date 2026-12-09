@@ -46,6 +46,7 @@ import { CATEGORY_LABEL } from '@/src/lib/whatsapp/flows/editor-model'
 import type { FlowPreset } from '@/src/schemas/whatsapp-flow.schema'
 import type { WhatsAppFlowListItemDTO } from '@/types/whatsapp-flow'
 import { SimpleSelect } from '../chatbots/chatbot-select'
+import { ZapPageTitle } from '../zap-page-title'
 import { FlowStatusBadge } from './flow-ui'
 
 const CRM_FORM = 'CRM_FORM'
@@ -344,13 +345,10 @@ export function FlowsList({
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <h1 className='font-semibold text-xl'>Formulários (Flows)</h1>
-          <p className='text-muted-foreground text-sm'>
-            Telas nativas do WhatsApp enviadas na conversa ou por template. A
-            resposta fica no contato e pode criar um lead no CRM.
-          </p>
-        </div>
+        <ZapPageTitle title='Formulários (Flows)'>
+          Telas nativas do WhatsApp enviadas na conversa ou por template. A
+          resposta fica no contato e pode criar um lead no CRM.
+        </ZapPageTitle>
         {canManage ? (
           <Button onClick={() => setCreating(true)}>
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />

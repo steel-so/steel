@@ -24,7 +24,7 @@ export function WhatsappSettingsArchive({
   const data = overview.data
   return (
     <section
-      className='max-w-3xl space-y-4'
+      className='w-full space-y-4'
       aria-labelledby='whatsapp-archive-title'
     >
       <div className='space-y-1'>

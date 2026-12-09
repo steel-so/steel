@@ -66,7 +66,7 @@ export function WhatsappSettingsAiMedia({
     !!file && name.trim().length >= 2 && whenToSend.trim().length >= 5
 
   return (
-    <div className='max-w-lg space-y-4' data-tour='zap-ai-media'>
+    <div className='w-full space-y-4' data-tour='zap-ai-media'>
       <div>
         <h3 className='font-medium text-sm'>Imagens e vídeos da IA</h3>
         <p className='text-muted-foreground text-xs'>

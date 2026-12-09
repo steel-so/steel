@@ -23,7 +23,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -45,6 +44,8 @@ import type {
   WhatsAppAiCampaignDTO,
   WhatsAppAiCampaignStatusDTO,
 } from '@/types/whatsapp-ai-campaign'
+import { TableQueryStateRow } from '../query-error-state'
+import { ZapPageTitle } from '../zap-page-title'
 import {
   AI_CAMPAIGN_STATUS_LABEL,
   AiCampaignStatusBadge,
@@ -295,14 +296,14 @@ export function WhatsappAiCampaignsPage({
 
   return (
     <div className='space-y-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <div data-tour='zap-ai-campaigns-intro'>
-          <h3 className='font-medium text-sm'>Campanhas de IA</h3>
-          <p className='text-muted-foreground text-xs'>
-            A IA envia um template a um grupo de contatos, conversa com quem
-            responder e executa as ações que você definir
-          </p>
-        </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <ZapPageTitle
+          title='Campanhas de IA'
+          data-tour='zap-ai-campaigns-intro'
+        >
+          A IA envia um template a um grupo de contatos, conversa com quem
+          responder e executa as ações que você definir
+        </ZapPageTitle>
         {canCreate ? (
           <Button
             size='sm'
@@ -358,24 +359,21 @@ export function WhatsappAiCampaignsPage({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {campaigns.isLoading
-              ? [1, 2, 3].map((key) => (
-                  <TableRow key={key}>
-                    <TableCell colSpan={6}>
-                      <Skeleton className='h-8 w-full' />
-                    </TableCell>
-                  </TableRow>
-                ))
-              : visible.map((campaign) => (
-                  <CampaignRow
-                    key={campaign.id}
-                    campaign={campaign}
-                    workspaceId={workspaceId}
-                    slug={slug}
-                    canEdit={canEdit}
-                  />
-                ))}
-            {!campaigns.isLoading && visible.length === 0 ? (
+            <TableQueryStateRow
+              query={campaigns}
+              colSpan={6}
+              fallback='Não foi possível carregar as campanhas.'
+            />
+            {visible.map((campaign) => (
+              <CampaignRow
+                key={campaign.id}
+                campaign={campaign}
+                workspaceId={workspaceId}
+                slug={slug}
+                canEdit={canEdit}
+              />
+            ))}
+            {campaigns.data && visible.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}

@@ -31,11 +31,13 @@ import { translateTemplateRejection } from '@/src/lib/whatsapp/template-rejectio
 import type { WhatsAppTemplateDTO } from '@/types/whatsapp-template'
 import { WhatsappButtonsSummary } from '../buttons/whatsapp-buttons-editor'
 import { CreateTemplateDialog } from '../create-template-dialog'
+import { TableQueryStateRow } from '../query-error-state'
 import { TemplateButtonsSheet } from '../template-buttons-sheet'
 import {
   TemplateQualityBadge,
   TemplateStatusBadge,
 } from '../template-quality-badge'
+import { ZapPageTitle } from '../zap-page-title'
 
 const CATEGORY_LABEL: Record<string, string> = {
   UTILITY: 'Utilidade',
@@ -72,14 +74,11 @@ export function WhatsappSettingsTemplates({
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div data-tour='zap-templates-intro'>
-          <h3 className='font-medium text-sm'>Templates da Meta</h3>
-          <p className='text-muted-foreground text-xs'>
-            Modelos de mensagem aprovados pela Meta, usados para falar com
-            clientes fora da janela de 24 horas. Sincronize para trazer os da
-            sua conta.
-          </p>
-        </div>
+        <ZapPageTitle title='Templates da Meta' data-tour='zap-templates-intro'>
+          Modelos de mensagem aprovados pela Meta, usados para falar com
+          clientes fora da janela de 24 horas. Sincronize para trazer os da sua
+          conta.
+        </ZapPageTitle>
         <div
           className='flex flex-wrap items-center gap-2'
           data-tour='zap-templates-actions'
@@ -220,6 +219,11 @@ export function WhatsappSettingsTemplates({
                 </TableRow>
               )
             })}
+            <TableQueryStateRow
+              query={templates}
+              colSpan={canManage ? 6 : 5}
+              fallback='Não foi possível carregar os templates.'
+            />
             {templates.data?.length === 0 && (
               <TableRow>
                 <TableCell

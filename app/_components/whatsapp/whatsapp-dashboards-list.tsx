@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { notify } from '@/lib/notify'
 import { useResourceList } from '@/src/hooks/use-crm-resource-list'
 import type { CrmDashboardDTO } from '@/types/crm-dashboard'
+import { ZapPageTitle } from './zap-page-title'
 
 export function WhatsappDashboardsList({
   workspaceId,
@@ -82,14 +83,11 @@ export function WhatsappDashboardsList({
 
   return (
     <div className='space-y-4 p-6'>
-      <div className='flex items-center justify-between'>
-        <div data-tour='zap-dashboards-intro'>
-          <h3 className='font-medium text-sm'>Painéis</h3>
-          <p className='text-muted-foreground text-xs'>
-            Dashboards customizados sobre conversas, sentimento e transmissões
-            do WhatsApp
-          </p>
-        </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <ZapPageTitle title='Painéis' data-tour='zap-dashboards-intro'>
+          Dashboards customizados sobre conversas, sentimento e transmissões do
+          WhatsApp
+        </ZapPageTitle>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger
             render={

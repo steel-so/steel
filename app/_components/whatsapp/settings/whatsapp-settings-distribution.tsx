@@ -115,7 +115,7 @@ export function WhatsappSettingsDistribution({
   }
 
   return (
-    <form onSubmit={handleSubmit} className='max-w-lg space-y-8'>
+    <form onSubmit={handleSubmit} className='w-full space-y-8'>
       <section className='space-y-4'>
         <div>
           <h3 className='font-medium text-sm'>Conversas sem atendente</h3>

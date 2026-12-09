@@ -387,7 +387,7 @@ export function WhatsappSettingsSla({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <div className='max-w-2xl space-y-4'>
+    <div className='w-full space-y-4'>
       <div>
         <p className='font-medium text-sm'>SLA do atendimento</p>
         <p className='text-muted-foreground text-xs'>

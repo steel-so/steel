@@ -144,7 +144,7 @@ export function WhatsappSettingsService({
   }
 
   return (
-    <form onSubmit={handleSubmit} className='max-w-lg space-y-8'>
+    <form onSubmit={handleSubmit} className='w-full space-y-8'>
       <section className='space-y-4'>
         <div>
           <h3 className='font-medium text-sm'>Fechamento automático</h3>
@@ -253,6 +253,11 @@ export function WhatsappSettingsService({
                 Nenhum selecionado = todos os proprietários e administradores.
               </p>
               <div className='max-h-48 space-y-1 overflow-y-auto rounded-md border p-2'>
+                {members.data?.length === 0 ? (
+                  <p className='py-2 text-center text-muted-foreground text-sm'>
+                    Nenhum membro no workspace para receber o aviso.
+                  </p>
+                ) : null}
                 {(members.data ?? []).map((member) => (
                   <label
                     key={member.id}
