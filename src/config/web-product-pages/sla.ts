@@ -368,9 +368,9 @@ export const slaPage: ProductPage = {
         },
       },
       {
-        title: 'Dashboards e modo TV',
+        title: 'Dashboards',
         description:
-          'SLA cumprido, em risco e violado na parede da operação, atualizando sozinho.',
+          'SLA cumprido, em risco e violado à vista de toda a operação.',
         href: '/features/dashboards',
         visual: {
           kind: 'stats',

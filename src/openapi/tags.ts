@@ -419,7 +419,7 @@ export const TAG_GROUPS = [
       {
         name: 'ServiceDesk · Painéis',
         description:
-          'Painéis customizáveis (motor de dashboards com fontes de chamados, custos, eventos e artigos): contagem, soma, média, % de SLA, MTTR, backlog, criados × resolvidos, CSAT. Padrões "Dashboard analítico" e "KPIs (TV)"; modo TV em tela cheia. Só agentes.',
+          'Painéis customizáveis (motor de dashboards com fontes de chamados, custos, eventos e artigos): contagem, soma, média, % de SLA, MTTR, backlog, criados × resolvidos, CSAT. Padrões "Dashboard analítico" e "KPIs". Só agentes.',
       },
       {
         name: 'ServiceDesk · WhatsApp',
@@ -555,11 +555,6 @@ export const TAG_GROUPS = [
         name: 'CRM público · Link da bio',
         description:
           'Registro anônimo de visitas nas páginas de link da bio publicadas (sem sessão; o endereço da página é o acesso).',
-      },
-      {
-        name: 'CRM público · Modo TV',
-        description:
-          'Painel do CRM no telão da equipe de vendas: link somente leitura, sem login (o token é o acesso; revogar corta a tela).',
       },
       {
         name: 'CRM público · Sala de negociação',

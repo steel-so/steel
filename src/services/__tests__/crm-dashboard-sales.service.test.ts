@@ -48,10 +48,10 @@ function asRole(role: Role) {
 
 beforeEach(() => asRole('MEMBER'))
 
-describe('"Vendas — TV" template', () => {
-  const template = DASHBOARD_TEMPLATE_DATA['sales-tv']
+describe('"Vendas" template', () => {
+  const template = DASHBOARD_TEMPLATE_DATA.sales
 
-  it('has valid sales configs on two screens of at most 8 blocks', () => {
+  it('has valid sales configs on two screens', () => {
     expect(template.settings.pages).toHaveLength(2)
     for (const widget of template.widgets) {
       expect(widget.type).toBe('SALES')
@@ -92,28 +92,28 @@ describe('"Vendas — TV" template', () => {
 describe('CrmDashboardService.createFromTemplate()', () => {
   it('creates the dashboard with its screens and widgets', async () => {
     dashboards.create.mockResolvedValue(
-      ok(createFakeCrmDashboard({ id: 'd9', title: 'Vendas — TV' })),
+      ok(createFakeCrmDashboard({ id: 'd9', title: 'Vendas' })),
     )
     widgets.create.mockResolvedValue(ok(createFakeCrmDashboardWidget()))
     const dto = expectOk(
       await CrmDashboardService.createFromTemplate('u1', 'ws1', {
-        template: 'sales-tv',
+        template: 'sales',
       }),
     )
     expect(dto.id).toBe('d9')
     expect(dashboards.create).toHaveBeenCalledWith({
       workspaceId: 'ws1',
       createdById: 'u1',
-      title: 'Vendas — TV',
+      title: 'Vendas',
       module: 'CRM',
-      settings: DASHBOARD_TEMPLATE_DATA['sales-tv'].settings,
+      settings: DASHBOARD_TEMPLATE_DATA.sales.settings,
     })
     expect(widgets.create).toHaveBeenCalledTimes(10)
     expect(widgets.create).toHaveBeenCalledWith(
       expect.objectContaining({ dashboardId: 'd9', type: 'SALES', page: 1 }),
     )
     expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ meta: { template: 'sales-tv' } }),
+      expect.objectContaining({ meta: { template: 'sales' } }),
     )
   })
 
@@ -124,16 +124,16 @@ describe('CrmDashboardService.createFromTemplate()', () => {
     widgets.create.mockResolvedValue(err(databaseError()))
     expectOk(
       await CrmDashboardService.createFromTemplate('u1', 'ws1', {
-        template: 'sales-tv',
-        title: 'TV da sala',
+        template: 'sales',
+        title: 'Vendas da sala',
       }),
     )
     expect(dashboards.create).toHaveBeenCalledWith(
-      expect.objectContaining({ title: 'TV da sala' }),
+      expect.objectContaining({ title: 'Vendas da sala' }),
     )
     expect(logger.error).toHaveBeenCalledWith(
       'crm_dashboard.template.widget_failed',
-      expect.objectContaining({ template: 'sales-tv' }),
+      expect.objectContaining({ template: 'sales' }),
     )
   })
 
@@ -141,7 +141,7 @@ describe('CrmDashboardService.createFromTemplate()', () => {
     asRole('VIEWER')
     expectErr(
       await CrmDashboardService.createFromTemplate('u1', 'ws1', {
-        template: 'sales-tv',
+        template: 'sales',
       }),
       'FORBIDDEN',
     )
@@ -149,7 +149,7 @@ describe('CrmDashboardService.createFromTemplate()', () => {
     dashboards.create.mockResolvedValue(err(databaseError()))
     expectErr(
       await CrmDashboardService.createFromTemplate('u1', 'ws1', {
-        template: 'sales-tv',
+        template: 'sales',
       }),
       'DATABASE_ERROR',
     )
@@ -163,12 +163,12 @@ describe('CrmDashboardService.get()', () => {
         createFakeCrmDashboard({
           id: 'd1',
           module: 'CRM',
-          settings: { pages: ['A', 'B'], rotateSeconds: 20 },
+          settings: { pages: ['A', 'B'] },
         }),
       ),
     )
     const dto = expectOk(await CrmDashboardService.get('u1', 'ws1', 'd1'))
-    expect(dto.settings).toEqual({ pages: ['A', 'B'], rotateSeconds: 20 })
+    expect(dto.settings).toEqual({ pages: ['A', 'B'] })
   })
 
   it('falls back to one screen for broken settings', async () => {
@@ -176,7 +176,7 @@ describe('CrmDashboardService.get()', () => {
       ok(createFakeCrmDashboard({ module: 'CRM', settings: { pages: 'x' } })),
     )
     const dto = expectOk(await CrmDashboardService.get('u1', 'ws1', 'd1'))
-    expect(dto.settings).toEqual({ pages: ['Tela 1'], rotateSeconds: 0 })
+    expect(dto.settings).toEqual({ pages: ['Tela 1'] })
   })
 
   it('hides ServiceDesk dashboards from the CRM route', async () => {
@@ -248,7 +248,7 @@ describe('screens and sales widgets', () => {
       ok(createFakeCrmDashboard({ module: 'CRM' })),
     )
     dashboards.update.mockResolvedValue(ok(createFakeCrmDashboard()))
-    const settings = { pages: ['Metas', 'Funil'], rotateSeconds: 45 }
+    const settings = { pages: ['Metas', 'Funil'] }
     expectOk(await CrmDashboardService.update('u1', 'ws1', 'd1', { settings }))
     expect(dashboards.update).toHaveBeenCalledWith('d1', {
       title: undefined,
@@ -346,7 +346,7 @@ describe('screens and sales widgets', () => {
       ok(
         createFakeCrmDashboard({
           module: 'CRM',
-          settings: { pages: ['A', 'B'], rotateSeconds: 30 },
+          settings: { pages: ['A', 'B'] },
         }),
       ),
     )
@@ -360,7 +360,7 @@ describe('screens and sales widgets', () => {
     expectOk(await CrmDashboardService.duplicate('u1', 'ws1', 'd1'))
     expect(dashboards.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        settings: { pages: ['A', 'B'], rotateSeconds: 30 },
+        settings: { pages: ['A', 'B'] },
       }),
     )
     expect(widgets.create).toHaveBeenCalledWith(

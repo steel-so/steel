@@ -69,8 +69,7 @@ export const CrmDashboardDTO = dto(
     updatedById: z.string().nullable(),
     position: z.number(),
     settings: CrmDashboardSettingsSchema.meta({
-      description:
-        'Telas do painel (`pages`, 1 a 3 títulos) e rotação do modo TV (`rotateSeconds`, 0 = sem rotação).',
+      description: 'Telas do painel (`pages`, 1 a 3 títulos).',
     }),
     createdAt: dateTime(),
     updatedAt: dateTime(),
@@ -138,57 +137,10 @@ export const CrmDashboardLookupsDTO = dto(
   }),
 )
 
-export const CrmDashboardTvLinkDTO = dto(
-  'CrmDashboardTvLink',
-  z.object({
-    id: z.string(),
-    dashboardId: z.string(),
-    name: z.string().meta({ example: 'TV da sala de vendas' }),
-    path: z.string().meta({
-      description: 'Caminho da tela, `/tv/<token>`.',
-      example: '/tv/9Qm2xL7aP0bC4dE6fG8hJ1kL3mN5pQ7r',
-    }),
-    createdById: z.string(),
-    lastUsedAt: dateTime().nullable(),
-    revokedAt: dateTime().nullable(),
-    createdAt: dateTime(),
-  }),
-)
-
 export const CrmSalesMetricDTO = dto(
   'CrmSalesMetric',
   SalesMetricSchema.meta({
     description:
       'Métrica do kit de Vendas; o formato depende de `kind` (meta, ranking, pipeline, previsão, conversão, ticket/ciclo, parados, propostas, placar do dia, vitórias).',
-  }),
-)
-
-export const CrmDashboardTvBootDTO = dto(
-  'CrmDashboardTvBoot',
-  z.object({
-    module: z.enum(['CRM', 'COMMUNICATION']).meta({
-      description: 'Módulo do painel por trás do link.',
-    }),
-    workspaceName: z.string(),
-    timeZone: z.string().meta({ example: 'America/Sao_Paulo' }),
-    dashboard: z.object({
-      id: z.string(),
-      title: z.string(),
-      settings: CrmDashboardSettingsSchema,
-    }),
-    widgets: z.array(CrmDashboardWidgetDTO),
-    lookups: CrmDashboardLookupsDTO,
-  }),
-)
-
-export const CrmDashboardTvWidgetDataDTO = dto(
-  'CrmDashboardTvWidgetData',
-  z.object({
-    type: z.enum(['SALES', 'ROWS']),
-    metric: CrmSalesMetricDTO.optional(),
-    rows: z.array(z.record(z.string(), z.unknown())).optional().meta({
-      description:
-        'Linhas da fonte do gráfico/tabela, sem dados de contato (e-mail, telefone, endereço, documentos e campos personalizados).',
-    }),
   }),
 )

@@ -194,7 +194,6 @@ export {
   crmTaskNotFound,
   crmTextAiFailed,
   crmTrackedCompetitorNotFound,
-  crmTvLinkNotFound,
   crmWorkflowCanceled,
   crmWorkflowExecutionFailed,
   crmWorkflowInvalidDefinition,

@@ -691,7 +691,7 @@ describe('ServiceDesk dashboards (module SERVICE_DESK)', () => {
       id: 'sd1',
       workspaceId: 'ws1',
       module: 'SERVICE_DESK',
-      title: 'KPIs (TV)',
+      title: 'KPIs',
     })
 
   it('lists for agents with sd-dashboards and refuses requesters', async () => {

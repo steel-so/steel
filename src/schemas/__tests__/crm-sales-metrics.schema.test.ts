@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   CreateCrmDashboardFromTemplateSchema,
-  CreateCrmDashboardTvLinkSchema,
   CreateCrmDashboardWidgetSchema,
   CrmDashboardSettingsSchema,
   CrmDashboardWidgetLayoutBatchSchema,
@@ -81,14 +80,13 @@ describe('SalesMetricSchema', () => {
 })
 
 describe('dashboard screens', () => {
-  it('defaults to one screen without rotation', () => {
+  it('defaults to one screen', () => {
     expect(CrmDashboardSettingsSchema.parse({})).toEqual({
       pages: ['Tela 1'],
-      rotateSeconds: 0,
     })
   })
 
-  it('takes 1 to 3 screens and a rotation of 0 or 10–600 s', () => {
+  it('takes 1 to 3 screens', () => {
     expect(CrmDashboardSettingsSchema.safeParse({ pages: [] }).success).toBe(
       false,
     )
@@ -96,38 +94,23 @@ describe('dashboard screens', () => {
       CrmDashboardSettingsSchema.safeParse({ pages: ['a', 'b', 'c', 'd'] })
         .success,
     ).toBe(false)
-    expect(
-      CrmDashboardSettingsSchema.safeParse({ rotateSeconds: 5 }).success,
-    ).toBe(false)
-    expect(
-      CrmDashboardSettingsSchema.safeParse({ rotateSeconds: 601 }).success,
-    ).toBe(false)
-    expect(
-      CrmDashboardSettingsSchema.safeParse({ rotateSeconds: 30 }).success,
-    ).toBe(true)
   })
 
   it('parseDashboardSettings falls back on broken JSON', () => {
-    expect(parseDashboardSettings(null)).toEqual({
-      pages: ['Tela 1'],
-      rotateSeconds: 0,
-    })
-    expect(parseDashboardSettings({ pages: 1 })).toEqual({
-      pages: ['Tela 1'],
-      rotateSeconds: 0,
-    })
-    expect(
-      parseDashboardSettings({ pages: ['A', 'B'], rotateSeconds: 60 }),
-    ).toEqual({
+    expect(parseDashboardSettings(null)).toEqual({ pages: ['Tela 1'] })
+    expect(parseDashboardSettings({ pages: 1 })).toEqual({ pages: ['Tela 1'] })
+    expect(parseDashboardSettings({ pages: ['A', 'B'] })).toEqual({
       pages: ['A', 'B'],
-      rotateSeconds: 60,
     })
+    expect(parseDashboardSettings({ pages: ['A'], rotateSeconds: 60 })).toEqual(
+      { pages: ['A'] },
+    )
   })
 
   it('accepts settings in the dashboard update', () => {
     expect(
       UpdateCrmDashboardSchema.parse({ settings: { pages: ['A'] } }).settings,
-    ).toEqual({ pages: ['A'], rotateSeconds: 0 })
+    ).toEqual({ pages: ['A'] })
   })
 })
 
@@ -172,19 +155,12 @@ describe('sales widgets and screens on widgets', () => {
   })
 })
 
-describe('TV links and templates', () => {
-  it('names a TV link "TV" by default', () => {
-    expect(CreateCrmDashboardTvLinkSchema.parse({})).toEqual({ name: 'TV' })
+describe('templates', () => {
+  it('only knows the sales template', () => {
     expect(
-      CreateCrmDashboardTvLinkSchema.safeParse({ name: '  ' }).success,
-    ).toBe(false)
-  })
-
-  it('only knows the sales-tv template', () => {
-    expect(
-      CreateCrmDashboardFromTemplateSchema.parse({ template: 'sales-tv' }),
+      CreateCrmDashboardFromTemplateSchema.parse({ template: 'sales' }),
     ).toEqual({
-      template: 'sales-tv',
+      template: 'sales',
     })
     expect(
       CreateCrmDashboardFromTemplateSchema.safeParse({ template: 'x' }).success,

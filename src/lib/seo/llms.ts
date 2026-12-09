@@ -18,7 +18,7 @@ const PRODUCT_OVERVIEW = `## O que é o Steel
 
 O Steel é a plataforma multi-tenant da Stratus Telecom que junta três módulos num só workspace, com a Steel AI trabalhando nos três:
 
-- **ServiceDesk (ITIL 4):** incidentes, requisições de serviço, mudanças (com CAB) e problemas; matriz impacto × urgência; SLA e OLA sobre calendários úteis; catálogo de serviços; CMDB; base de conhecimento com KCS; portal do solicitante; aprovação por e-mail; painéis com modo TV; relatórios de SLA agendados.
+- **ServiceDesk (ITIL 4):** incidentes, requisições de serviço, mudanças (com CAB) e problemas; matriz impacto × urgência; SLA e OLA sobre calendários úteis; catálogo de serviços; CMDB; base de conhecimento com KCS; portal do solicitante; aprovação por e-mail; painéis; relatórios de SLA agendados.
 - **CRM:** leads com pontuação e roteamento, pessoas, empresas, funis e oportunidades, propostas com modelos, produtos, previsão de vendas e metas, campanhas de e-mail, landing pages, formulários, workflows e redes sociais.
 - **Comunicação (WhatsApp Business):** conexões pela Meta Cloud API ou Z-API, caixa de entrada em tempo real, contatos, grupos, templates, respostas rápidas, disparos em massa e resposta automática e análise de sentimento por IA.
 - **Steel AI:** assistente com modos Ask (consulta), Build (propõe ações e pede confirmação) e Autopilot; Steel Agents que rodam por agenda, evento ou sob demanda; skills e memória. O provedor (OpenAI ou Anthropic) é escolhido por workspace.

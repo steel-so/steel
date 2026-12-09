@@ -5,8 +5,7 @@ export const dashboardsTour: TourDefinition = {
   version: 1,
   module: 'servicedesk',
   title: 'Painéis',
-  description:
-    'Indicadores de SLA, backlog e satisfação, inclusive no modo TV.',
+  description: 'Indicadores de SLA, backlog e satisfação.',
   route: '/servicedesk/dashboards',
   docsHref: '/docs/servicedesk/paineis-e-relatorios',
   steps: [
@@ -25,7 +24,7 @@ export const dashboardsTour: TourDefinition = {
     {
       target: 'sd-dashboards-grid',
       title: 'Seus painéis',
-      body: 'Clique num painel para abrir. O botão Modo TV de cada cartão exibe o painel em tela cheia, ideal para o telão. O menu do cartão duplica, renomeia ou exclui.',
+      body: 'Clique num painel para abrir. O menu do cartão duplica, renomeia ou exclui.',
       placement: 'top',
     },
   ],

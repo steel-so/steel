@@ -43,8 +43,8 @@ export const WA_DASHBOARD_ATTENDANCE_SELECT = {
   team: NAME,
   aiCampaign: NAME,
   connection: { select: { label: true, provider: true } },
-  // Only the attendances source carries the contact's name and number (the
-  // TV link strips them): the table of who is waiting needs to name them.
+  // Only the attendances source carries the contact's name and number: the
+  // table of who is waiting needs to name them.
   contact: { select: { name: true, waId: true } },
 } as const satisfies Prisma.WhatsAppConversationSelect
 

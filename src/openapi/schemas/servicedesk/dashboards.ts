@@ -9,7 +9,7 @@ export const SdDashboardDTO = dto(
   'SdDashboard',
   z.object({
     id: z.string(),
-    title: z.string().meta({ example: 'KPIs (TV)' }),
+    title: z.string().meta({ example: 'KPIs' }),
     workspaceId: z.string(),
     module: z.literal('SERVICE_DESK'),
     createdById: z.string(),

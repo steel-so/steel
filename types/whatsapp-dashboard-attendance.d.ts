@@ -4,9 +4,8 @@
  * Labels come in pt-BR (the widget engine groups/filters by text). `*Pct`
  * fields are 0 or 100 (or `null` when they do not apply): their **average**
  * is the rate. Times are in minutes. No row carries the contact's name,
- * phone or any message text, so the sources are safe for a TV. The one
- * exception is `whatsapp-attendances`, whose `contactName` and
- * `contactPhone` are removed from the rows of a TV link.
+ * phone or any message text. The one exception is `whatsapp-attendances`,
+ * whose rows carry `contactName` and `contactPhone`.
  */
 
 /** Positivo, Neutro, Negativo, Sem classificação. */
@@ -28,7 +27,7 @@ export interface WaAttendanceDashboardRow {
   provider: string
   /**
    * Name and number of the contact. Personal data: shown to the logged-in
-   * dashboards only, never on a TV link.
+   * dashboards only.
    */
   contactName: string | null
   /** `+55 11 99999-0000`; `null` for a contact without a phone. */

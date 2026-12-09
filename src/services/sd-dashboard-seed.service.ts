@@ -7,7 +7,11 @@ import {
   CrmDashboardWidgetRepository,
 } from '@/src/repositories/crm-dashboard.repository'
 import type { CreateCrmDashboardWidgetDTO } from '@/src/schemas/crm-dashboard.schema'
-import { SD_DEFAULT_DASHBOARDS } from './sd-dashboard-seed-data'
+import {
+  SD_DEFAULT_DASHBOARDS,
+  SD_KPI_DASHBOARD_TITLE,
+  SD_LEGACY_KPI_DASHBOARD_TITLE,
+} from './sd-dashboard-seed-data'
 
 export interface SdDashboardSeedSummary {
   /** Títulos criados agora (os que já existiam são pulados). */
@@ -61,7 +65,7 @@ async function createIfMissing(
 }
 
 /**
- * Dashboards padrão do ServiceDesk ("Dashboard analítico" e "KPIs (TV)"),
+ * Dashboards padrão do ServiceDesk ("Dashboard analítico" e "KPIs"),
  * semeados ao liberar o módulo, no "Restaurar padrões" e pelo backfill
  * `pnpm seed:servicedesk`. Idempotente por título: o que já existe (mesmo
  * renomeado de volta) não é recriado nem alterado. Sem autorização — quem
@@ -84,6 +88,9 @@ export const SdDashboardSeedService = {
       return existing
     }
     const titles = new Set(existing.value.map((d) => d.title))
+    if (titles.has(SD_LEGACY_KPI_DASHBOARD_TITLE)) {
+      titles.add(SD_KPI_DASHBOARD_TITLE)
+    }
 
     const created: string[] = []
     for (const spec of SD_DEFAULT_DASHBOARDS) {

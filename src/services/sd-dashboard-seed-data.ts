@@ -7,7 +7,7 @@ import {
 
 /**
  * Os dois dashboards padrão do ServiceDesk, semeados na liberação do módulo
- * (grid de 12 colunas; no modo TV as linhas se ajustam à altura da tela).
+ * (grid de 12 colunas).
  * Todos usam as fontes `sd-*` (campos em `types/sd-dashboard.d.ts`).
  */
 
@@ -31,7 +31,9 @@ const OPEN = { field: 'isOpen', operator: 'equals', value: 'true' } as const
 const RESOLVED_30D = { period: '30d', periodField: 'resolvedAt' } as const
 
 export const SD_ANALYTIC_DASHBOARD_TITLE = 'Dashboard analítico'
-export const SD_TV_DASHBOARD_TITLE = 'KPIs (TV)'
+export const SD_KPI_DASHBOARD_TITLE = 'KPIs'
+/** Título antigo do painel de KPIs: o que já o tem não ganha outro. */
+export const SD_LEGACY_KPI_DASHBOARD_TITLE = 'KPIs (TV)'
 
 const RED = '#ef4444'
 const AMBER = '#f59e0b'
@@ -287,7 +289,7 @@ export const SD_ANALYTIC_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
   ),
 ]
 
-export const SD_TV_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
+export const SD_KPI_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
   // Linha 1 — fila agora
   chart(
     {
@@ -430,5 +432,5 @@ export const SD_TV_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
 
 export const SD_DEFAULT_DASHBOARDS = [
   { title: SD_ANALYTIC_DASHBOARD_TITLE, widgets: SD_ANALYTIC_WIDGETS },
-  { title: SD_TV_DASHBOARD_TITLE, widgets: SD_TV_WIDGETS },
+  { title: SD_KPI_DASHBOARD_TITLE, widgets: SD_KPI_WIDGETS },
 ] as const

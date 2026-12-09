@@ -5,7 +5,7 @@ import { dbError } from './db-error'
 
 /**
  * Leituras em massa para as fontes dos dashboards do ServiceDesk (painéis
- * analíticos e modo TV). Só Prisma: o recorte (janela, teto) vem do service
+ * analíticos). Só Prisma: o recorte (janela, teto) vem do service
  * e o achatamento/derivação (SLA, MTTR, rótulos) fica no mapper.
  */
 

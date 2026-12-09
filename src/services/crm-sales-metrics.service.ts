@@ -669,7 +669,7 @@ export const CrmSalesMetricsService = {
 
   /**
    * Computes one metric for a workspace that was already authorized (the
-   * route via {@link CrmSalesMetricsService.get}, the TV via its token).
+   * route via {@link CrmSalesMetricsService.get}).
    */
   async compute(
     workspaceId: string,
