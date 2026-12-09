@@ -1,13 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { CnpjBulkDialog } from '@/app/_components/crm/cnpj/cnpj-bulk-dialog'
 import { CompanyEnrichmentPanel } from '@/app/_components/crm/cnpj/company-enrichment-panel'
-import { CrmNlSearchBar } from '@/app/_components/crm/crm-nl-search-bar'
-import {
-  applyNlResult,
-  type CrmNlAnyResult,
-} from '@/app/_components/crm/crm-nl-search-result'
 import { CrmRecordTimeline } from '@/app/_components/crm/crm-record-timeline'
 import { CustomerHealthPanel } from '@/app/_components/crm/health/health-panel'
 import { CrmImportButton } from '@/app/_components/crm/import/crm-import-dialog'
@@ -176,23 +171,17 @@ export function CrmCompaniesTable({
   )
   // Achata `customFields.cf_<id>` para o topo do registro — as colunas
   // dinâmicas leem `row.original[col.key]` (`cf_<id>`) diretamente.
-  const [nlResult, setNlResult] = useState<CrmNlAnyResult | null>(null)
   const rows = useMemo(
     () =>
-      applyNlResult(items, nlResult).map((item) => ({
+      items.map((item) => ({
         ...item,
         ...(item.customFields ?? {}),
       })),
-    [items, nlResult],
+    [items],
   )
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <CrmNlSearchBar
-        workspaceId={workspaceId}
-        entity='companies'
-        onResult={setNlResult}
-      />
       <div className='min-h-0 flex-1'>
         <DataTable
           columns={columns}

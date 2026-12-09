@@ -16,7 +16,7 @@ export const crmPeopleTour: TourDefinition = {
     {
       target: 'crm-table-search',
       title: 'Buscar',
-      body: 'Digite um nome para achar o registro. Se preferir, pergunte em português na barra acima da tabela e o Steel monta o filtro por você.',
+      body: 'Digite um nome para achar o registro.',
       placement: 'bottom',
     },
     {

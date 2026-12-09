@@ -146,7 +146,6 @@ export {
   crmNewsletterWelcomeStepLimitReached,
   crmNewsletterWelcomeStepNotFound,
   crmNewsletterWhatsappUnavailable,
-  crmNlSearchFailed,
   crmNoteNotFound,
   crmOpportunityDuplicateProduct,
   crmOpportunityLineItemNotFound,

@@ -16,7 +16,7 @@ export const crmOpportunitiesTour: TourDefinition = {
     {
       target: 'crm-table-search',
       title: 'Buscar oportunidades',
-      body: 'Digite parte do nome para achar uma oportunidade. Se preferir, pergunte em português na barra acima, como "negócios acima de 10 mil".',
+      body: 'Digite parte do nome para achar uma oportunidade.',
       placement: 'bottom',
     },
     {
