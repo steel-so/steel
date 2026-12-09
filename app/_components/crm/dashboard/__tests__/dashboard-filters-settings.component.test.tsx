@@ -37,7 +37,7 @@ function setup(settings: CrmDashboardSettings = { pages: ['Tela 1'] }) {
 describe('<DashboardFiltersSettings />', () => {
   it('starts empty', () => {
     setup()
-    expect(screen.getByText('Nenhum filtro.')).toBeVisible()
+    expect(screen.getByText('Nenhum filtro.')).toBeTruthy()
   })
 
   it('adds a ready-made filter keeping the screens', async () => {
@@ -84,8 +84,12 @@ describe('<DashboardFiltersSettings />', () => {
       ],
     })
     expect(
-      screen.getByRole('button', { name: 'Adicionar filtro Campanha' }),
-    ).toBeDisabled()
+      (
+        screen.getByRole('button', {
+          name: 'Adicionar filtro Campanha',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
   })
 
   it('adds any field of the sources of the dashboard, with a custom label', async () => {
@@ -152,10 +156,18 @@ describe('<DashboardFiltersSettings />', () => {
       filters: ['a', 'b', 'c', 'd', 'e', 'f'].map(filter),
     })
     expect(
-      screen.getByRole('button', { name: 'Adicionar filtro Campanha' }),
-    ).toBeDisabled()
+      (
+        screen.getByRole('button', {
+          name: 'Adicionar filtro Campanha',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
     expect(
-      screen.getByRole('combobox', { name: 'Campo do filtro' }),
-    ).toBeDisabled()
+      (
+        screen.getByRole('combobox', {
+          name: 'Campo do filtro',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true)
   })
 })

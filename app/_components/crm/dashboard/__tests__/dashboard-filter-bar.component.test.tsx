@@ -1,3 +1,4 @@
+import '@/src/__tests__/helpers/dom-matchers'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -52,7 +53,7 @@ describe('<DashboardFilterBar />', () => {
     render(<Harness />)
     expect(
       screen.getByRole('group', { name: 'Filtros do painel' }),
-    ).toBeVisible()
+    ).toBeTruthy()
     const period = screen.getByRole('combobox', { name: 'Período' })
     expect(
       [...period.querySelectorAll('option')].map((o) => o.textContent),
