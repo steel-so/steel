@@ -3,7 +3,8 @@
 import { Add01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { SteelIcon } from '@/components/icon/icon'
@@ -139,29 +140,29 @@ export function CrmReportsTable({
   const { data: reports, isLoading, refetch } = reportsQuery
   const tableState = queryTableState(reportsQuery)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = React.useMemo(() => COLUMNS, [])
+  const items = React.useMemo(() => reports ?? [], [reports])
 
   return (
-    <DataTable
-      columns={columns}
-      data={reports ?? []}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='reports'
-      createTitle='relatório'
+      title='Relatórios'
+      noun={{ singular: 'relatório', plural: 'relatórios' }}
+      columns={COLUMNS}
       lookups={lookups}
+      items={items}
       isLoading={isLoading}
       error={tableState.error}
       retrying={tableState.retrying}
+      refetch={() => void refetch()}
       searchPlaceholder='Buscar relatórios…'
-      refetch={refetch}
-      disableInlineCreate
-      headerAction={
-        <CreateCrmReportDialog workspaceId={workspaceId} slug={slug} />
+      emptyLabel='Você ainda não tem relatórios.'
+      primary={<CreateCrmReportDialog workspaceId={workspaceId} slug={slug} />}
+      onOpen={(report: CrmReportDTO) =>
+        router.push(`/${slug}/crm/reports/${report.id}`)
       }
-      onOpenRecord={(record: CrmReportDTO) =>
-        router.push(`/${slug}/crm/reports/${record.id}`)
-      }
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }

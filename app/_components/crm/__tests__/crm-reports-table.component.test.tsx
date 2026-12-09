@@ -17,29 +17,25 @@ vi.mock('next/navigation', () => ({
 
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/notify', () => ({ notify }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; name: string }[]
-    headerAction?: React.ReactNode
-    onOpenRecord?: (r: { id: string }) => void
-  }) => (
-    <div>
-      {props.headerAction}
-      {props.data.map((row) => (
-        <button
-          key={row.id}
-          type='button'
-          onClick={() => props.onOpenRecord?.(row)}
-        >
-          abrir {row.name}
-        </button>
-      ))}
-    </div>
-  ),
-}))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
 
 function setup(extra: Parameters<typeof mockFetch>[0] = []) {
   const spy = mockFetch([
@@ -62,10 +58,32 @@ async function openDialog() {
 describe('<CrmReportsTable />', () => {
   it('opens an existing report in the builder', async () => {
     setup()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Pipeline mensal' }),
-    )
+    fireEvent.click(await screen.findByText('Pipeline mensal'))
     expect(push).toHaveBeenCalledWith('/acme/crm/reports/rp1')
+  })
+
+  it('shows the source of each report as a label', async () => {
+    setup()
+    await screen.findByText('Pipeline mensal')
+    expect(screen.getByText('Oportunidades')).toBeTruthy()
+  })
+
+  it('filters the list from the search box', async () => {
+    setup([
+      {
+        match: '/crm/reports',
+        data: [
+          { id: 'rp1', name: 'Pipeline mensal', source: 'opportunity' },
+          { id: 'rp2', name: 'Contatos por cidade', source: 'person' },
+        ],
+      },
+    ])
+    await screen.findByText('Pipeline mensal')
+    fireEvent.change(screen.getByLabelText('Buscar relatórios…'), {
+      target: { value: 'cidade' },
+    })
+    expect(screen.queryByText('Pipeline mensal')).toBeNull()
+    expect(screen.getByText('Contatos por cidade')).toBeTruthy()
   })
 
   it('defaults the source to companies and requires a name', async () => {
