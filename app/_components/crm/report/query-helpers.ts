@@ -135,3 +135,28 @@ export function reconcile(query: CrmReportQuery): CrmReportQuery {
   }
   return { ...base, sort }
 }
+
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
+
+const cellDateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+/** Célula do preview: datas ISO em `dd/MM/yyyy HH:mm` (fuso do navegador), vazio como "—". */
+export function formatReportCell(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (Array.isArray(value)) return value.join(', ')
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
+  if (typeof value === 'string' && ISO_DATE_TIME.test(value)) {
+    const date = new Date(value)
+    if (!Number.isNaN(date.getTime())) {
+      return cellDateTimeFormat.format(date).replace(',', '')
+    }
+  }
+  return String(value)
+}

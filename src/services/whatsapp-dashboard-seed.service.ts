@@ -27,6 +27,10 @@ const CAMPANHAS_TITLE = 'Campanhas'
 const TEMPOS_TITLE = 'Tempos de atendimento'
 const CONVERSAS_REPORT_NAME = 'Conversas do WhatsApp'
 const TRANSMISSOES_REPORT_NAME = 'Transmissões do WhatsApp'
+const OPEN_CONVERSATIONS_TITLE = 'Conversas em aberto'
+const LEGACY_UNREAD_TITLE = 'Conversas com mensagens não lidas'
+const LONGEST_WAIT_TITLE = 'Maior espera agora'
+const LONGEST_WAIT_ALERT_MINUTES = 15
 
 type Layout = { x: number; y: number; w: number; h: number }
 
@@ -121,7 +125,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
   viewWidget(
     {
       source: 'whatsapp-conversations',
-      title: 'Conversas com mensagens não lidas',
+      title: OPEN_CONVERSATIONS_TITLE,
       fields: [
         'contactName',
         'contactWaId',
@@ -130,7 +134,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
         'status',
         'lastMessageAt',
       ],
-      filters: [{ field: 'unreadCount', operator: 'not_equals', value: '0' }],
+      filters: [{ field: 'status', operator: 'not_equals', value: 'CLOSED' }],
       sort: [{ field: 'lastMessageAt', direction: 'desc' }],
     },
     { x: 0, y: 10, w: 12, h: 6 },
@@ -255,13 +259,13 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-attendances',
-      title: 'Maior espera agora',
+      title: LONGEST_WAIT_TITLE,
       yField: 'waitingMinutes',
       aggregation: 'max',
       valueFormat: 'duration',
       color: '#dc2626',
-      colorAbove: 15,
-      xAxisName: 'Maior espera agora',
+      colorAbove: LONGEST_WAIT_ALERT_MINUTES,
+      xAxisName: LONGEST_WAIT_TITLE,
     },
     { x: 6, y: 0, w: 3, h: 4 },
   ),
@@ -377,6 +381,70 @@ const TRANSMISSOES_REPORT: Omit<CreateCrmReportDTO, 'name'> = {
   sort: { field: 'createdAt', direction: 'desc' },
 }
 
+type StoredConfig = Record<string, unknown>
+
+function isRecord(value: unknown): value is StoredConfig {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isLegacyUnreadFilter(filters: unknown): boolean {
+  if (!Array.isArray(filters) || filters.length !== 1) return false
+  const [filter] = filters
+  return (
+    isRecord(filter) &&
+    filter.field === 'unreadCount' &&
+    filter.operator === 'not_equals' &&
+    filter.value === '0'
+  )
+}
+
+/** Config corrigida de um widget semeado numa versão antiga, ou `null` se já está certa. */
+export function patchedWidgetConfig(config: unknown): StoredConfig | null {
+  if (!isRecord(config)) return null
+  const label = config.title ?? config.xAxisName
+  if (
+    label === LONGEST_WAIT_TITLE &&
+    config.chartType === 'aggregate' &&
+    config.colorAbove === undefined
+  ) {
+    return { ...config, colorAbove: LONGEST_WAIT_ALERT_MINUTES }
+  }
+  if (
+    config.source === 'whatsapp-conversations' &&
+    config.title !== undefined &&
+    config.title !== LEGACY_UNREAD_TITLE
+  ) {
+    return null
+  }
+  if (
+    config.source === 'whatsapp-conversations' &&
+    isLegacyUnreadFilter(config.filters)
+  ) {
+    return {
+      ...config,
+      title: OPEN_CONVERSATIONS_TITLE,
+      filters: [{ field: 'status', operator: 'not_equals', value: 'CLOSED' }],
+    }
+  }
+  return null
+}
+
+/** Widgets de dashboards semeados antes das correções: idempotente, só mexe no que ainda está antigo. */
+async function patchSeededWidgets(dashboardId: string): Promise<Result<void>> {
+  const widgets =
+    await CrmDashboardWidgetRepository.listByDashboard(dashboardId)
+  if (!widgets.ok) return widgets
+  for (const widget of widgets.value) {
+    const config = patchedWidgetConfig(widget.config)
+    if (!config) continue
+    const updated = await CrmDashboardWidgetRepository.update(widget.id, {
+      config: config as Prisma.InputJsonValue,
+    })
+    if (!updated.ok) return updated
+  }
+  return ok(undefined)
+}
+
 async function createDashboardIfMissing(
   workspaceId: string,
   actorId: string,
@@ -388,9 +456,8 @@ async function createDashboardIfMissing(
     'COMMUNICATION',
   )
   if (!existing.ok) return existing
-  if (existing.value.some((dashboard) => dashboard.title === title)) {
-    return ok(undefined)
-  }
+  const current = existing.value.find((dashboard) => dashboard.title === title)
+  if (current) return patchSeededWidgets(current.id)
 
   const dashboard = await CrmDashboardRepository.create({
     workspaceId,
@@ -432,7 +499,8 @@ async function createDashboardIfMissing(
 
 /**
  * Reports seeded before the agent's name was a column list the raw user id
- * (`assignedUserId`): swap it for the name, once.
+ * (`assignedUserId`): swap it for the name (dropping the id when the name is
+ * already there), once.
  */
 async function showAgentName(report: {
   id: string
@@ -440,9 +508,13 @@ async function showAgentName(report: {
 }): Promise<Result<void>> {
   if (!Array.isArray(report.columns)) return ok(undefined)
   if (!report.columns.includes('assignedUserId')) return ok(undefined)
-  const columns = report.columns.map((column) =>
-    column === 'assignedUserId' ? 'assignedUserName' : column,
-  )
+  const columns = [
+    ...new Set(
+      report.columns.map((column) =>
+        column === 'assignedUserId' ? 'assignedUserName' : column,
+      ),
+    ),
+  ]
   const updated = await CrmReportRepository.update(report.id, {
     columns: columns as Prisma.InputJsonValue,
   })

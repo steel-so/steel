@@ -22,6 +22,7 @@ import {
   integerTicks,
   type Row,
   refLabelsOf,
+  SINGLE_SERIES,
   withDerivedFields,
 } from '@/app/_components/crm/dashboard/widget-data'
 import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
@@ -82,6 +83,7 @@ function nivoTheme(fontSize: number) {
 }
 
 const THEME = nivoTheme(11)
+const DURATION_TICKS = 4
 
 function Empty({ message }: { message: string }) {
   return (
@@ -140,6 +142,7 @@ export function AggregateTile({
   // Sem título próprio, o cabeçalho do widget já mostra o rótulo do número.
   const highlight =
     config.color &&
+    value > 0 &&
     (config.colorAbove === undefined || value > config.colorAbove)
       ? config.color
       : undefined
@@ -148,7 +151,7 @@ export function AggregateTile({
     <div className='flex h-full flex-col items-center justify-center text-muted-foreground'>
       <span
         data-testid='aggregate-value'
-        className='font-heading font-semibold text-4xl text-foreground tabular-nums leading-none'
+        className='whitespace-nowrap font-heading font-semibold text-3xl text-foreground tabular-nums leading-none sm:text-4xl'
         style={highlight ? { color: highlight } : undefined}
       >
         {isDuration ? null : config.prefix}
@@ -417,6 +420,8 @@ function StandardChartWidget({
     config.yMax === undefined
       ? integerTicks(data, config.stacked)
       : null
+  // Durações são rótulos largos ('1h 40min'): poucas marcas para não se sobreporem.
+  const durationTickCount = durationUnit !== null ? DURATION_TICKS : undefined
   const categoryLegend = config.xAxisName || undefined
   const valueLegend = config.yAxisName || undefined
   /** Nome do eixo que fica embaixo/à esquerda (barra horizontal inverte os dois). */
@@ -449,6 +454,10 @@ function StandardChartWidget({
   const leftMargin = TICK_SPACE_Y + (leftAxisName ? AXIS_NAME_SPACE_Y : 0)
   const axisLeftLegendOffset = -(TICK_SPACE_Y + AXIS_NAME_SPACE_Y / 2 + 4)
 
+  const seriesName = (series: string) =>
+    series === SINGLE_SERIES
+      ? config.yAxisName || config.title || series
+      : series
   const seriesLegend = legendItemsOf(data.seriesKeys, COLORS, config)
 
   /* --------------------------------- funnel -------------------------------- */
@@ -549,7 +558,7 @@ function StandardChartWidget({
             legendPosition: 'middle',
             legendOffset: axisLeftLegendOffset,
             format: durationTick,
-            tickValues: countTicks ?? undefined,
+            tickValues: countTicks ?? durationTickCount,
           }}
           gridYValues={countTicks ?? undefined}
           yFormat={durationTick}
@@ -558,7 +567,7 @@ function StandardChartWidget({
             <ChartTooltip
               color={point.seriesColor}
               title={String(point.data.xFormatted)}
-              label={String(point.seriesId)}
+              label={seriesName(String(point.seriesId))}
               value={String(point.data.yFormatted)}
             />
           )}
@@ -602,7 +611,9 @@ function StandardChartWidget({
           legendPosition: 'middle',
           legendOffset: axisBottomLegendOffset,
           format: isHorizontal ? durationTick : undefined,
-          tickValues: isHorizontal ? (countTicks ?? undefined) : undefined,
+          tickValues: isHorizontal
+            ? (countTicks ?? durationTickCount)
+            : undefined,
         }}
         axisLeft={{
           tickSize: 0,
@@ -611,7 +622,9 @@ function StandardChartWidget({
           legendPosition: 'middle',
           legendOffset: axisLeftLegendOffset,
           format: isHorizontal ? undefined : durationTick,
-          tickValues: isHorizontal ? undefined : (countTicks ?? undefined),
+          tickValues: isHorizontal
+            ? undefined
+            : (countTicks ?? durationTickCount),
         }}
         gridYValues={isHorizontal ? undefined : (countTicks ?? undefined)}
         gridXValues={isHorizontal ? (countTicks ?? undefined) : undefined}
@@ -620,7 +633,7 @@ function StandardChartWidget({
           <ChartTooltip
             color={color}
             title={String(indexValue)}
-            label={String(id)}
+            label={seriesName(String(id))}
             value={formattedValue}
           />
         )}

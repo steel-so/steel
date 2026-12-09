@@ -11,6 +11,7 @@ import * as React from 'react'
 import {
   type AvailableRelation,
   availableRelations,
+  formatReportCell,
   makeAlias,
   outputColumns,
   queryFields,
@@ -185,7 +186,7 @@ function CrmReportBuilderInner({
 
   return (
     <div className='flex h-full flex-col'>
-      <header className='flex h-14 shrink-0 items-center gap-2 border-b px-3'>
+      <header className='flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2'>
         <Button
           variant='ghost'
           size='icon-sm'
@@ -199,7 +200,7 @@ function CrmReportBuilderInner({
           onChange={(e) => setName(e.target.value)}
           placeholder='Relatório sem título'
           aria-label='Nome do relatório'
-          className='min-w-0 flex-1 bg-transparent font-semibold text-sm outline-none placeholder:text-muted-foreground/60'
+          className='min-w-0 flex-1 basis-3/5 bg-transparent font-semibold text-sm outline-none sm:basis-0 placeholder:text-muted-foreground/60'
         />
         <span className='mr-1 text-muted-foreground text-xs tabular-nums'>
           {status === 'saving'
@@ -865,7 +866,7 @@ function PreviewSection({
                   <tr key={i} className='border-t'>
                     {data.columns.map((col) => (
                       <td key={col.key} className='px-3 py-1.5'>
-                        {formatCell(row[col.key])}
+                        {formatReportCell(row[col.key])}
                       </td>
                     ))}
                   </tr>
@@ -1103,11 +1104,4 @@ function setAggAlias(
       idx === i ? { ...a, alias } : a,
     ),
   }))
-}
-
-function formatCell(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—'
-  if (Array.isArray(value)) return value.join(', ')
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
-  return String(value)
 }

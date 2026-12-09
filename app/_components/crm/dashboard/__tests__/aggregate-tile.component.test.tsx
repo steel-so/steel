@@ -20,7 +20,11 @@ function colorOf(value: number, input: Record<string, unknown>) {
 
 describe('<AggregateTile />', () => {
   it('keeps the highlight color on while there is no threshold', () => {
-    expect(colorOf(0, {})).not.toBe('')
+    expect(colorOf(3, {})).not.toBe('')
+  })
+
+  it('never highlights a zero, with or without a threshold', () => {
+    expect(colorOf(0, {})).toBe('')
   })
 
   it('highlights only above its threshold', () => {
