@@ -6,8 +6,8 @@ import {
   Upload01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
-import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'

@@ -508,7 +508,9 @@ describe('DocumentService.update()', () => {
       expect.objectContaining({
         action: 'UPDATED',
         entity: 'document',
-        summary: expect.stringContaining('(title, settings, theme, linkEnabled)'),
+        summary: expect.stringContaining(
+          '(title, settings, theme, linkEnabled)',
+        ),
       }),
     )
   })

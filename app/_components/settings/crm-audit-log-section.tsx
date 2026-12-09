@@ -104,12 +104,17 @@ export function CrmAuditLogSection({ workspaceId }: { workspaceId: string }) {
                       </TableCell>
                       <TableCell>{crmAuditEntityLabel(item.entity)}</TableCell>
                       <TableCell>
-                        <Badge className='whitespace-nowrap' variant='secondary'>
+                        <Badge
+                          className='whitespace-nowrap'
+                          variant='secondary'
+                        >
                           {crmAuditActionLabel(item.action)}
                         </Badge>
                       </TableCell>
                       <TableCell className='text-muted-foreground text-sm'>
-                        {item.summary ? crmAuditSummaryLabel(item.summary) : '—'}
+                        {item.summary
+                          ? crmAuditSummaryLabel(item.summary)
+                          : '—'}
                       </TableCell>
                     </TableRow>
                   ))}
