@@ -265,7 +265,7 @@ describe('Leads page (browser)', () => {
     await openAs(user.cookie, `/${workspace.slug}/crm/leads`, async (page) => {
       await page.getByRole('row', { name: /Carlos Lima/ }).waitFor()
 
-      await page.getByRole('button', { name: 'Filtrar' }).click()
+      await page.getByRole('button', { name: 'Filtrar', exact: true }).click()
       await page.getByRole('button', { name: 'Acme', exact: true }).click()
 
       await page.getByRole('row', { name: /Jane Doe/ }).waitFor()

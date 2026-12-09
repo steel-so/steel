@@ -100,6 +100,7 @@ export function CrmPersonWorkspace({
         key: 'name',
         header: 'Nome',
         className: 'min-w-48',
+        sortValue: (person) => person.name,
         cell: (person) => (
           <div className='flex items-center gap-2'>
             <RecordNameCell name={person.name} avatarUrl={person.avatar} />
@@ -110,6 +111,7 @@ export function CrmPersonWorkspace({
       {
         key: 'phone',
         header: 'Telefone',
+        sortValue: (person) => person.phones[0],
         cell: (person) => (
           <RecordContactCell
             primary={person.phones[0]}
@@ -120,6 +122,7 @@ export function CrmPersonWorkspace({
       {
         key: 'email',
         header: 'E-mail',
+        sortValue: (person) => person.emails[0],
         cell: (person) => (
           <RecordContactCell
             primary={person.emails[0]}
@@ -130,13 +133,25 @@ export function CrmPersonWorkspace({
       {
         key: 'company',
         header: 'Empresa',
+        sortValue: (person) => companyOf(person),
         cell: (person) => companyOf(person) ?? '—',
       },
-      { key: 'jobTitle', header: 'Cargo', cell: (p) => p.jobTitle ?? '—' },
-      { key: 'city', header: 'Cidade', cell: (p) => p.city ?? '—' },
+      {
+        key: 'jobTitle',
+        header: 'Cargo',
+        sortValue: (p) => p.jobTitle,
+        cell: (p) => p.jobTitle ?? '—',
+      },
+      {
+        key: 'city',
+        header: 'Cidade',
+        sortValue: (p) => p.city,
+        cell: (p) => p.city ?? '—',
+      },
       {
         key: 'owner',
         header: 'Responsável',
+        sortValue: (person) => lookups.maps.users[person.createdById],
         cell: (person) => {
           const name = lookups.maps.users[person.createdById]
           return name ? (
@@ -152,6 +167,7 @@ export function CrmPersonWorkspace({
       {
         key: 'createdAt',
         header: 'Criado em',
+        sortValue: (person) => person.createdAt,
         cell: (person) => formatRecordDate(person.createdAt) ?? '—',
       },
     ],

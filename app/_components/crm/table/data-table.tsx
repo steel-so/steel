@@ -26,7 +26,6 @@ import {
   ArrowRight01Icon,
   ArrowRightDoubleIcon,
   ArrowUp01Icon,
-  ArrowUpDownIcon,
   Cancel01Icon,
   Delete02Icon,
   Drag01Icon,
@@ -34,7 +33,6 @@ import {
   InboxIcon,
   KanbanIcon,
   PlusSignIcon,
-  Search01Icon,
   Table01Icon,
   ViewOffIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
@@ -49,6 +47,10 @@ import {
   useTable,
 } from '@tanstack/react-table'
 import * as React from 'react'
+import {
+  RecordFilter,
+  type RecordFilterOption,
+} from '@/app/_components/crm/records/crm-record-list'
 import {
   type CreateExtraField,
   CreateRecordDialog,
@@ -67,6 +69,7 @@ import {
   type CrmTableFeatures,
   crmTableFeatures,
 } from '@/app/_components/crm/table/table-features'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import {
   focusedRow,
@@ -219,7 +222,7 @@ const ACTIONS_COL_SIZE = 44
 
 /** Fundo opaco das colunas fixas (cobre o conteúdo que rola atrás). */
 const STICKY_BODY_BG =
-  'bg-card group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted'
+  'bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted'
 
 /** Deslocamento `left` das colunas fixas (drag, select, nome/título). */
 function stickyLeftFor(id: string, primaryKey: string | null): number | null {
@@ -374,7 +377,7 @@ function DraggableRow<TData extends WithId>({
           <TableCell
             key={cell.id}
             style={cellStyle(cell.column.getSize(), left)}
-            className={cn('align-middle', left != null && STICKY_BODY_BG)}
+            className={cn('py-3 align-middle', left != null && STICKY_BODY_BG)}
           >
             {cell.column.id === 'drag' ? (
               <DragHandle
@@ -521,11 +524,62 @@ function CalcFooterCell<TData extends WithId>({
   )
 }
 
+type FilterOptionsFor<TData extends WithId> = (
+  column: Column<CrmTableFeatures, TData>,
+) => RecordFilterOption[] | null
+
+/** Closed lists (select, relation, boolean) filter by option; the rest by text. */
+function ColumnFilterControl<TData extends WithId>({
+  column,
+  filterOptionsFor,
+}: {
+  column: Column<CrmTableFeatures, TData>
+  filterOptionsFor: FilterOptionsFor<TData>
+}) {
+  const label = columnLabel(column)
+  const value = (column.getFilterValue() as string | undefined) ?? ''
+  const options = filterOptionsFor(column)
+  if (options) {
+    return (
+      <RecordFilter
+        label={label}
+        value={value}
+        options={options}
+        onChange={(next) => column.setFilterValue(next || undefined)}
+      />
+    )
+  }
+  return (
+    <div className='grid gap-1.5'>
+      <span className='font-mono text-[10px] text-muted-foreground uppercase tracking-wide'>
+        {label}
+      </span>
+      <Input
+        value={value}
+        onChange={(e) => column.setFilterValue(e.target.value)}
+        placeholder={`Filtrar ${label}…`}
+        className='h-8'
+      />
+    </div>
+  )
+}
+
+/** Kinds whose stored value is not worth filtering by text. */
+const UNFILTERABLE_KINDS = new Set<ColumnKind>([
+  'richtext',
+  'emailhtml',
+  'custom',
+])
+
+const CLOSED_LIST_KINDS = new Set<ColumnKind>(['select', 'relation', 'boolean'])
+
 /** Dropdown do cabeçalho: filtro, ordenação e ocultar — acionam as funções. */
 function HeaderMenu<TData extends WithId>({
   column,
+  filterOptionsFor,
 }: {
   column: Column<CrmTableFeatures, TData>
+  filterOptionsFor: FilterOptionsFor<TData>
 }) {
   const label = columnLabel(column)
   const sorted = column.getIsSorted()
@@ -553,17 +607,10 @@ function HeaderMenu<TData extends WithId>({
         className='w-56 gap-2 p-2 normal-case tracking-normal'
       >
         {column.getCanFilter() ? (
-          <div className='grid gap-1'>
-            <span className='font-medium text-muted-foreground text-xs'>
-              Filtrar
-            </span>
-            <Input
-              value={(column.getFilterValue() as string) ?? ''}
-              onChange={(e) => column.setFilterValue(e.target.value)}
-              placeholder={`Filtrar ${label}…`}
-              className='h-8'
-            />
-          </div>
+          <ColumnFilterControl
+            column={column}
+            filterOptionsFor={filterOptionsFor}
+          />
         ) : null}
         {column.getCanSort() ? (
           <div className='grid gap-1'>
@@ -1112,6 +1159,53 @@ export function DataTable<TData extends WithId>({
   const visibleLeafColumns = table.getVisibleLeafColumns()
   const primaryKey = columns.find((c) => c.primary)?.key ?? null
   const hasActiveChips = columnFilters.length > 0 || sorting.length > 0
+  const filterOptionsFor: FilterOptionsFor<TData> = (column) => {
+    const grid = columns.find((c) => c.key === column.id)
+    if (!grid) return null
+    if (grid.kind === 'boolean') {
+      return [
+        { value: 'true', label: 'Sim' },
+        { value: 'false', label: 'Não' },
+      ]
+    }
+    if (grid.kind === 'select') {
+      return grid.options?.length
+        ? grid.options.map(({ value, label }) => ({ value, label }))
+        : null
+    }
+    if (grid.kind === 'relation') {
+      const names = new Set<string>()
+      for (const row of table.getCoreRowModel().rows) {
+        const name = row.getValue(column.id)
+        if (typeof name === 'string' && name) names.add(name)
+      }
+      return [...names]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+        .map((name) => ({ value: name, label: name }))
+    }
+    return null
+  }
+  const filterColumns = dataColumns
+    .filter(
+      (column) =>
+        column.getCanFilter() &&
+        !UNFILTERABLE_KINDS.has(column.columnDef.meta?.kind),
+    )
+    .sort(
+      (a, b) =>
+        Number(CLOSED_LIST_KINDS.has(b.columnDef.meta?.kind)) -
+        Number(CLOSED_LIST_KINDS.has(a.columnDef.meta?.kind)),
+    )
+  const sortOptions = dataColumns
+    .filter((column) => column.getCanSort())
+    .map((column) => ({ key: column.id, label: columnLabel(column) }))
+  const firstSort = sorting[0]
+  const toolbarSort = firstSort
+    ? {
+        key: firstSort.id,
+        direction: firstSort.desc ? ('desc' as const) : ('asc' as const),
+      }
+    : null
   const isEmpty = !isLoading && table.getRowModel().rows.length === 0
   const hasActiveFilters = columnFilters.length > 0 || globalFilter !== ''
   const emptyKind: 'error' | 'filtered' | 'empty' = error
@@ -1189,204 +1283,112 @@ export function DataTable<TData extends WithId>({
   })
 
   return (
-    <div ref={rootRef} className='flex h-full min-h-0 flex-col gap-3 p-4'>
-      {/* Toolbar */}
-      <div className='flex shrink-0 flex-wrap items-center gap-2'>
-        <div data-tour='crm-table-search' className='relative mr-auto'>
-          <SteelIcon
-            icon={Search01Icon}
-            strokeWidth={2}
-            className='-translate-y-1/2 absolute top-1/2 left-2.5 size-4 text-muted-foreground'
-          />
-          <Input
-            ref={searchRef}
-            value={globalFilter}
-            onChange={(e) => setGlobalFilter(e.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-            className='h-8 w-56 pl-8'
-          />
-        </div>
-
-        {/* Filter */}
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                variant='outline'
-                size='sm'
-                data-shortcut-filters
-                data-tour='crm-table-filter'
-              >
-                <SteelIcon icon={FilterIcon} strokeWidth={2} />
-                Filtrar
-                {columnFilters.length > 0 ? (
-                  <span className='ml-1 rounded bg-primary px-1 text-primary-foreground text-xs'>
-                    {columnFilters.length}
-                  </span>
-                ) : null}
-              </Button>
-            }
-          />
-          <PopoverContent align='end' className='w-72'>
-            <div className='grid gap-3'>
-              <p className='font-medium text-sm'>Filtrar por coluna</p>
-              {dataColumns
-                .filter((column) => column.getCanFilter())
-                .map((column) => (
-                  <div key={column.id} className='grid gap-1'>
-                    <span className='text-muted-foreground text-xs'>
-                      {columnLabel(column)}
-                    </span>
-                    <Input
-                      value={(column.getFilterValue() as string) ?? ''}
-                      onChange={(e) => column.setFilterValue(e.target.value)}
-                      placeholder={`Filtrar ${columnLabel(column)}…`}
-                      className='h-8'
-                    />
-                  </div>
-                ))}
-              <Button
-                variant='ghost'
-                size='sm'
-                onClick={() => table.resetColumnFilters()}
-                disabled={columnFilters.length === 0}
-              >
-                <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
-                Limpar filtros
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
-
-        {/* Sort */}
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button variant='outline' size='sm'>
-                <SteelIcon icon={ArrowUpDownIcon} strokeWidth={2} />
-                Ordenar
-                {sorting.length > 0 ? (
-                  <span className='ml-1 rounded bg-primary px-1 text-primary-foreground text-xs'>
-                    {sorting.length}
-                  </span>
-                ) : null}
-              </Button>
-            }
-          />
-          <PopoverContent align='end' className='w-72'>
-            <div className='grid gap-2'>
-              <p className='font-medium text-sm'>Ordenar por</p>
-              {dataColumns
-                .filter((column) => column.getCanSort())
-                .map((column) => {
-                  const sorted = column.getIsSorted()
-                  return (
-                    <div
-                      key={column.id}
-                      className='flex items-center justify-between gap-2'
-                    >
-                      <span className='truncate text-sm'>
-                        {columnLabel(column)}
-                      </span>
-                      <div className='flex gap-1'>
-                        <Button
-                          variant={sorted === 'asc' ? 'default' : 'outline'}
-                          size='xs'
-                          onClick={() => column.toggleSorting(false)}
-                        >
-                          Asc
-                        </Button>
-                        <Button
-                          variant={sorted === 'desc' ? 'default' : 'outline'}
-                          size='xs'
-                          onClick={() => column.toggleSorting(true)}
-                        >
-                          Desc
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })}
-              <Button
-                variant='ghost'
-                size='sm'
-                onClick={() => table.resetSorting()}
-                disabled={sorting.length === 0}
-              >
-                <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
-                Limpar ordenação
-              </Button>
-            </div>
-          </PopoverContent>
-        </Popover>
-
-        {/* Columns visibility */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant='outline' size='sm' data-tour='crm-table-columns'>
-                Colunas
-                <SteelIcon icon={ArrowDown01Icon} strokeWidth={2} />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align='end' className='w-48'>
-            {dataColumns
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
+    <div ref={rootRef} className='flex h-full min-h-0 flex-col'>
+      <TableToolbar
+        search={globalFilter}
+        onSearch={setGlobalFilter}
+        searchPlaceholder={searchPlaceholder}
+        searchRef={searchRef}
+        filters={
+          filterColumns.length > 0
+            ? filterColumns.map((column) => (
+                <ColumnFilterControl
                   key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(value) =>
-                    column.toggleVisibility(Boolean(value))
-                  }
+                  column={column}
+                  filterOptionsFor={filterOptionsFor}
+                />
+              ))
+            : null
+        }
+        activeFilters={columnFilters.length}
+        onClearFilters={() => table.resetColumnFilters()}
+        filterTriggerProps={{ 'data-shortcut-filters': true }}
+        sortOptions={sortOptions}
+        sort={toolbarSort}
+        onSortChange={(next) =>
+          setSorting(
+            next ? [{ id: next.key, desc: next.direction === 'desc' }] : [],
+          )
+        }
+        anchors={{
+          search: { 'data-tour': 'crm-table-search' },
+          filter: { 'data-tour': 'crm-table-filter' },
+          sort: { 'data-tour': 'crm-table-sort' },
+        }}
+        actions={
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant='outline'
+                    size='icon-sm'
+                    aria-label='Colunas'
+                    title='Colunas'
+                    data-tour='crm-table-columns'
+                  >
+                    <SteelIcon icon={ViewOffIcon} strokeWidth={2} />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align='end' className='w-48'>
+                {dataColumns
+                  .filter((column) => column.getCanHide())
+                  .map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.id}
+                      checked={column.getIsVisible()}
+                      onCheckedChange={(value) =>
+                        column.toggleVisibility(Boolean(value))
+                      }
+                    >
+                      {columnLabel(column)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {kanban ? (
+              <div
+                data-tour='crm-table-views'
+                className='flex items-center gap-0.5 rounded-md border p-0.5'
+              >
+                <Button
+                  type='button'
+                  variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+                  size='icon-sm'
+                  onClick={() => setViewMode('table')}
+                  aria-label='Visualizar em tabela'
                 >
-                  {columnLabel(column)}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {kanban ? (
-          <div
-            data-tour='crm-table-views'
-            className='flex items-center gap-0.5 rounded-md border p-0.5'
-          >
-            <Button
-              type='button'
-              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-              size='icon-sm'
-              onClick={() => setViewMode('table')}
-              aria-label='Visualizar em tabela'
-            >
-              <SteelIcon icon={Table01Icon} strokeWidth={2} />
-            </Button>
-            <Button
-              type='button'
-              variant={viewMode === 'kanban' ? 'secondary' : 'ghost'}
-              size='icon-sm'
-              onClick={() => setViewMode('kanban')}
-              aria-label='Visualizar em kanban'
-            >
-              <SteelIcon icon={KanbanIcon} strokeWidth={2} />
-            </Button>
-          </div>
-        ) : null}
-
-        {headerExtra}
-        {headerAction ??
+                  <SteelIcon icon={Table01Icon} strokeWidth={2} />
+                </Button>
+                <Button
+                  type='button'
+                  variant={viewMode === 'kanban' ? 'secondary' : 'ghost'}
+                  size='icon-sm'
+                  onClick={() => setViewMode('kanban')}
+                  aria-label='Visualizar em kanban'
+                >
+                  <SteelIcon icon={KanbanIcon} strokeWidth={2} />
+                </Button>
+              </div>
+            ) : null}
+            {headerExtra}
+          </>
+        }
+        primary={
+          headerAction ??
           (disableInlineCreate ? null : (
             <Button size='sm' onClick={addRow} data-tour='crm-table-new'>
               <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
               {newRecordLabel(createTitle)}
             </Button>
-          ))}
-      </div>
+          ))
+        }
+      />
 
       {/* Filtros e ordenação ativos */}
       {hasActiveChips ? (
-        <div className='flex shrink-0 flex-wrap items-center gap-1.5'>
+        <div className='flex shrink-0 flex-wrap items-center gap-1.5 px-4 pb-3'>
           {columnFilters.map((f) => {
             const col = table.getColumn(f.id)
             const name = col ? columnLabel(col) : f.id
@@ -1457,7 +1459,7 @@ export function DataTable<TData extends WithId>({
       ) : (
         <div
           ref={tableScrollRef}
-          className='@container no-scrollbar min-h-0 flex-1 overflow-auto rounded-xl border bg-card/40 shadow-xs'
+          className='@container min-h-0 flex-1 overflow-auto'
           style={{ scrollPaddingLeft: DRAG_COL_SIZE + SELECT_COL_SIZE }}
         >
           <DndContext
@@ -1472,7 +1474,7 @@ export function DataTable<TData extends WithId>({
               className={cn('table-fixed', isEmpty && 'h-full min-w-full')}
               style={{ width: table.getTotalSize() }}
             >
-              <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md [&_th]:h-11 [&_th]:font-medium [&_th]:text-muted-foreground [&_th]:text-xs [&_th]:uppercase [&_th]:tracking-wider'>
+              <TableHeader className='sticky top-0 z-10 bg-background [&_th]:h-11 [&_th]:font-mono [&_th]:font-normal [&_th]:text-[11px] [&_th]:text-muted-foreground [&_th]:uppercase [&_th]:tracking-wide'>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map((header) => {
@@ -1484,10 +1486,13 @@ export function DataTable<TData extends WithId>({
                           key={header.id}
                           colSpan={header.colSpan}
                           style={cellStyle(header.getSize(), left)}
-                          className={cn(left != null && 'bg-card')}
+                          className={cn(left != null && 'bg-background')}
                         >
                           {header.isPlaceholder ? null : isData ? (
-                            <HeaderMenu column={header.column} />
+                            <HeaderMenu
+                              column={header.column}
+                              filterOptionsFor={filterOptionsFor}
+                            />
                           ) : (
                             flexRender(
                               header.column.columnDef.header,
@@ -1513,7 +1518,7 @@ export function DataTable<TData extends WithId>({
                           <TableCell
                             key={column.id}
                             style={cellStyle(column.getSize(), left)}
-                            className={cn(left != null && 'bg-card')}
+                            className={cn(left != null && 'bg-background')}
                           >
                             <Skeleton
                               className='h-4 rounded'
@@ -1527,42 +1532,20 @@ export function DataTable<TData extends WithId>({
                     </TableRow>
                   ))
                 ) : table.getRowModel().rows.length ? (
-                  <>
-                    <SortableContext
-                      items={dataIds}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      {table.getRowModel().rows.map((row) => (
-                        <DraggableRow
-                          key={row.id}
-                          row={row}
-                          onDelete={removeRow}
-                          canDelete={canDelete}
-                          primaryKey={primaryKey}
-                        />
-                      ))}
-                    </SortableContext>
-                    {disableInlineCreate ? null : (
-                      <TableRow className='hover:bg-transparent'>
-                        <TableCell
-                          colSpan={visibleLeafColumns.length}
-                          className='p-0'
-                        >
-                          <div className='sticky left-0 w-fit'>
-                            <Button
-                              variant='ghost'
-                              size='sm'
-                              className='m-1 text-muted-foreground'
-                              onClick={addRow}
-                            >
-                              <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                              Adicionar novo
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </>
+                  <SortableContext
+                    items={dataIds}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {table.getRowModel().rows.map((row) => (
+                      <DraggableRow
+                        key={row.id}
+                        row={row}
+                        onDelete={removeRow}
+                        canDelete={canDelete}
+                        primaryKey={primaryKey}
+                      />
+                    ))}
+                  </SortableContext>
                 ) : (
                   <TableRow className='hover:bg-transparent'>
                     <TableCell
@@ -1614,7 +1597,7 @@ export function DataTable<TData extends WithId>({
                 )}
               </TableBody>
               {!isLoading && table.getRowModel().rows.length ? (
-                <TableFooter className='sticky bottom-0 z-10 border-t bg-card/85 backdrop-blur-md'>
+                <TableFooter className='sticky bottom-0 z-10 border-t bg-background'>
                   <TableRow className='hover:bg-transparent'>
                     {visibleLeafColumns.map((column) => {
                       const left = stickyLeftFor(column.id, primaryKey)
@@ -1622,7 +1605,7 @@ export function DataTable<TData extends WithId>({
                       return typeof column.accessorFn !== 'undefined' ? (
                         <TableCell
                           key={column.id}
-                          className={cn('p-0', left != null && 'bg-card')}
+                          className={cn('p-0', left != null && 'bg-background')}
                           style={style}
                         >
                           <CalcFooterCell
@@ -1641,7 +1624,7 @@ export function DataTable<TData extends WithId>({
                         <TableCell
                           key={column.id}
                           style={style}
-                          className={cn(left != null && 'bg-card')}
+                          className={cn(left != null && 'bg-background')}
                         />
                       )
                     })}
@@ -1655,8 +1638,8 @@ export function DataTable<TData extends WithId>({
 
       {/* Pagination */}
       {viewMode === 'kanban' && kanban ? null : (
-        <div className='flex shrink-0 items-center justify-between gap-4'>
-          <div className='hidden text-muted-foreground text-sm lg:block'>
+        <div className='flex shrink-0 items-center justify-between gap-4 border-t px-4 py-2 text-muted-foreground text-xs'>
+          <div className='hidden lg:block'>
             <span className='font-medium text-foreground tabular-nums'>
               {table.getFilteredSelectedRowModel().rows.length}
             </span>{' '}
@@ -1666,31 +1649,32 @@ export function DataTable<TData extends WithId>({
             </span>{' '}
             linha(s) selecionada(s).
           </div>
-          <div className='flex items-center gap-6'>
-            <div className='flex items-center gap-2'>
-              <span className='text-sm'>Linhas por página</span>
-              <Select
-                value={`${pagination.pageSize}`}
-                onValueChange={(value) => table.setPageSize(Number(value))}
+          <div className='ml-auto flex items-center gap-4'>
+            <Select
+              value={`${pagination.pageSize}`}
+              onValueChange={(value) => table.setPageSize(Number(value))}
+            >
+              <SelectTrigger
+                size='sm'
+                aria-label='Linhas por página'
+                className='w-16'
               >
-                <SelectTrigger size='sm' className='w-18'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[10, 20, 30, 50].map((size) => (
-                    <SelectItem key={size} value={`${size}`}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <span className='text-sm'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[10, 20, 30, 50].map((size) => (
+                  <SelectItem key={size} value={`${size}`}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span>
               Página {pagination.pageIndex + 1} de {table.getPageCount() || 1}
             </span>
-            <div className='flex items-center gap-1'>
+            <div className='flex items-center gap-0.5'>
               <Button
-                variant='outline'
+                variant='ghost'
                 size='icon-sm'
                 onClick={() => table.setPageIndex(0)}
                 disabled={!table.getCanPreviousPage()}
@@ -1699,7 +1683,7 @@ export function DataTable<TData extends WithId>({
                 <SteelIcon icon={ArrowLeftDoubleIcon} strokeWidth={2} />
               </Button>
               <Button
-                variant='outline'
+                variant='ghost'
                 size='icon-sm'
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
@@ -1708,7 +1692,7 @@ export function DataTable<TData extends WithId>({
                 <SteelIcon icon={ArrowLeft01Icon} strokeWidth={2} />
               </Button>
               <Button
-                variant='outline'
+                variant='ghost'
                 size='icon-sm'
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
@@ -1717,7 +1701,7 @@ export function DataTable<TData extends WithId>({
                 <SteelIcon icon={ArrowRight01Icon} strokeWidth={2} />
               </Button>
               <Button
-                variant='outline'
+                variant='ghost'
                 size='icon-sm'
                 onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                 disabled={!table.getCanNextPage()}

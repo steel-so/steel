@@ -5,7 +5,7 @@ import {
   PlusSignIcon,
   Search01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -96,6 +96,8 @@ export type RecordListItem = {
 
 export type RecordFilterOption = { value: string; label: string }
 
+const FILTER_SEARCH_THRESHOLD = 8
+
 export function RecordFilter({
   label,
   value,
@@ -107,25 +109,49 @@ export function RecordFilter({
   options: RecordFilterOption[]
   onChange: (value: string) => void
 }) {
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLocaleLowerCase('pt-BR')
+  const visible = needle
+    ? options.filter((option) =>
+        option.label.toLocaleLowerCase('pt-BR').includes(needle),
+      )
+    : options
+  const shown = [...(needle ? [] : [{ value: '', label: 'Todos' }]), ...visible]
+
   return (
-    <div className='grid gap-1'>
+    <div className='grid gap-1.5'>
       <span className='font-mono text-[10px] text-muted-foreground uppercase tracking-wide'>
         {label}
       </span>
-      <div className='flex max-h-44 flex-col overflow-y-auto'>
-        {[{ value: '', label: 'Todos' }, ...options].map((option) => (
+      {options.length > FILTER_SEARCH_THRESHOLD ? (
+        <Input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder='Buscar...'
+          aria-label={`Buscar em ${label}`}
+          className='h-7 text-xs'
+        />
+      ) : null}
+      <div className='grid max-h-48 content-start gap-0.5 overflow-y-auto'>
+        {shown.map((option) => (
           <button
             key={option.value}
             type='button'
             onClick={() => onChange(option.value)}
+            title={option.label}
             className={cn(
-              'truncate rounded px-2 py-1 text-left text-sm hover:bg-muted',
+              'shrink-0 truncate rounded px-2 py-1.5 text-left text-sm hover:bg-muted',
               value === option.value && 'bg-muted font-medium',
             )}
           >
             {option.label}
           </button>
         ))}
+        {shown.length === 0 ? (
+          <span className='px-2 py-1.5 text-muted-foreground text-xs'>
+            Nenhum resultado
+          </span>
+        ) : null}
       </div>
     </div>
   )
@@ -220,7 +246,7 @@ export function CrmRecordList({
                 </Button>
               }
             />
-            <PopoverContent align='end' className='w-64'>
+            <PopoverContent align='end' className='w-72'>
               <div className='grid gap-3'>{filters}</div>
             </PopoverContent>
           </Popover>

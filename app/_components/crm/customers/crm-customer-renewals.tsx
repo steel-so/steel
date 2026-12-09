@@ -155,6 +155,7 @@ export function CrmCustomerRenewals({
     {
       key: 'customer',
       header: 'Cliente',
+      sortValue: (row) => row.customerName,
       className: 'min-w-44',
       cell: (row) => (
         <Link
@@ -169,6 +170,7 @@ export function CrmCustomerRenewals({
     {
       key: 'contract',
       header: 'Contrato',
+      sortValue: (row) => row.contractName,
       className: 'min-w-40',
       cell: (row) => (
         <div className='flex min-w-0 flex-col'>
@@ -182,12 +184,14 @@ export function CrmCustomerRenewals({
     {
       key: 'value',
       header: 'Valor',
+      sortValue: (row) => row.value,
       className: 'whitespace-nowrap',
       cell: (row) => formatBrl(row.value) ?? '—',
     },
     {
       key: 'due',
       header: 'Vencimento',
+      sortValue: (row) => row.dueAt,
       className: 'whitespace-nowrap',
       cell: (row) => (
         <div className='flex items-center gap-2'>
@@ -214,6 +218,7 @@ export function CrmCustomerRenewals({
     {
       key: 'owner',
       header: 'Responsável',
+      sortValue: (row) => row.ownerName,
       cell: (row) =>
         row.ownerName ? (
           <div className='flex items-center gap-2'>
@@ -227,6 +232,7 @@ export function CrmCustomerRenewals({
     {
       key: 'status',
       header: 'Renovação',
+      sortValue: (row) => CRM_RENEWAL_STATUS_LABELS[row.renewalStatus],
       className: 'min-w-40',
       cell: (row) => (
         <span
