@@ -1,3 +1,5 @@
+'use client'
+
 import { useMemo, useState } from 'react'
 
 /** Client-side text search for lists rendered by `CrmRecordTable`. */

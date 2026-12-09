@@ -347,6 +347,14 @@ export function CrmRecordTable<T extends RecordRow>({
   /** True while a rate-limited request is being tried again. */
   retrying?: boolean
   onRetry?: () => void
+  /** For lists paged by the API: `rows` is one page and the footer drives `onPageChange`. */
+  serverPaging?: {
+    /** One-based. */
+    page: number
+    pageSize: number
+    total: number
+    onPageChange: (page: number) => void
+  }
   /** Row selection; without both props the table has no checkbox column. */
   checked?: Set<string>
   onCheckedChange?: (next: Set<string>) => void

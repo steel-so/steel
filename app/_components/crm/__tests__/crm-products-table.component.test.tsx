@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type FetchRoute,
   fetchBody,
@@ -59,6 +59,10 @@ async function createFromDialog(label: string, value: string) {
 }
 
 describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
   it('renders price, billing label and the active switch', async () => {
     mockFetch(baseRoutes())
     renderTable()

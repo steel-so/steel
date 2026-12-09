@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockFetch, renderWithQuery } from '@/src/__tests__/component-utils'
 import '@/src/__tests__/helpers/dom-matchers'
 import { CrmCompetitorsTable } from '../crm-competitors-table'
@@ -70,6 +70,10 @@ function setup(extra: Parameters<typeof mockFetch>[0] = []) {
 }
 
 describe('<CrmCompetitorsTable />', { timeout: 15_000 }, () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
   it('lists competitors and opens the metrics panel on row click', async () => {
     setup()
     expect(await screen.findByText('Instagram')).toBeInTheDocument()

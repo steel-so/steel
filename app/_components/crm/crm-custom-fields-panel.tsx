@@ -1,3 +1,5 @@
+'use client'
+
 import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useMemo, useState } from 'react'
 import {

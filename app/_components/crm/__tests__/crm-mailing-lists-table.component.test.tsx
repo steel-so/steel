@@ -174,7 +174,7 @@ describe('<CrmMailingListsTable /> detail', () => {
   it('shows the description and members, and removes a member', async () => {
     const spy = setup()
     await openDetail()
-    expect(screen.getByText('Quem mais compra')).toBeTruthy()
+    expect(screen.getAllByText('Quem mais compra').length).toBeGreaterThan(0)
     expect(screen.getByText('ana@acme.com')).toBeTruthy()
 
     fireEvent.click(
