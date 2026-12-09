@@ -132,7 +132,7 @@ export function RecordFilter({
           className='h-7 text-xs'
         />
       ) : null}
-      <div className='grid max-h-48 content-start gap-0.5 overflow-y-auto'>
+      <div className='flex max-h-48 flex-col gap-0.5 overflow-y-auto'>
         {shown.map((option) => (
           <button
             key={option.value}
@@ -140,7 +140,7 @@ export function RecordFilter({
             onClick={() => onChange(option.value)}
             title={option.label}
             className={cn(
-              'shrink-0 truncate rounded px-2 py-1.5 text-left text-sm hover:bg-muted',
+              'min-h-8 shrink-0 truncate rounded px-2 py-1.5 text-left text-sm hover:bg-muted',
               value === option.value && 'bg-muted font-medium',
             )}
           >

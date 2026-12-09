@@ -81,7 +81,7 @@ function SortPopover({
       />
       <PopoverContent align='end' className='w-72 gap-3'>
         <p className='font-medium text-sm'>Ordenar por</p>
-        <div className='grid max-h-48 content-start gap-0.5 overflow-y-auto'>
+        <div className='flex max-h-48 flex-col gap-0.5 overflow-y-auto'>
           {options.map((option) => (
             <button
               key={option.key}
@@ -94,7 +94,7 @@ function SortPopover({
                 })
               }
               className={cn(
-                'shrink-0 truncate rounded px-2 py-1.5 text-left text-sm hover:bg-muted',
+                'min-h-8 shrink-0 truncate rounded px-2 py-1.5 text-left text-sm hover:bg-muted',
                 sort?.key === option.key && 'bg-muted font-medium',
               )}
             >
