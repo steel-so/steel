@@ -3,6 +3,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatFieldErrors, readFieldErrors } from '@/src/lib/api-field-errors'
 
+export const RATE_LIMITED_MESSAGE =
+  'Muitas requisições. Tente de novo em instantes'
+
+const MAX_RATE_LIMIT_WAIT_MS = 5000
+
+function rateLimitWaitMs(response: Response): number {
+  const header = response.headers?.get?.('Retry-After') ?? null
+  const seconds = header === null ? Number.NaN : Number(header)
+  const wait = seconds >= 0 ? seconds * 1000 : MAX_RATE_LIMIT_WAIT_MS
+  return Math.min(wait, MAX_RATE_LIMIT_WAIT_MS)
+}
+
 type ApiResponse<T> = {
   success: boolean
   data?: T
@@ -18,13 +30,26 @@ export function useResourceList<T>(workspaceId: string, path: string) {
   const [items, setItems] = useState<T[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isRetrying, setIsRetrying] = useState(false)
 
   const refetch = useCallback(async () => {
     if (!workspaceId || !path) return
     setIsLoading(true)
     setError(null)
     try {
-      const response = await fetch(`/api/workspaces/${workspaceId}/${path}`)
+      const url = `/api/workspaces/${workspaceId}/${path}`
+      let response = await fetch(url)
+      if (response.status === 429) {
+        setIsRetrying(true)
+        await new Promise((resolve) =>
+          setTimeout(resolve, rateLimitWaitMs(response)),
+        )
+        response = await fetch(url)
+      }
+      if (response.status === 429) {
+        setError(RATE_LIMITED_MESSAGE)
+        return
+      }
       const json = (await response.json()) as ApiResponse<T[]>
       if (!response.ok || !json.success || !json.data) {
         setError(json?.message ?? 'Não foi possível carregar os dados.')
@@ -34,6 +59,7 @@ export function useResourceList<T>(workspaceId: string, path: string) {
     } catch {
       setError('Erro de rede. Tente novamente.')
     } finally {
+      setIsRetrying(false)
       setIsLoading(false)
     }
   }, [workspaceId, path])
@@ -42,7 +68,7 @@ export function useResourceList<T>(workspaceId: string, path: string) {
     refetch()
   }, [refetch])
 
-  return { items, isLoading, error, refetch }
+  return { items, isLoading, error, refetch, isRetrying }
 }
 
 /**
@@ -50,7 +76,7 @@ export function useResourceList<T>(workspaceId: string, path: string) {
  * (`/api/workspaces/<workspaceId>/crm/<resource>`), com refetch manual.
  */
 export function useCrmResourceList<T>(workspaceId: string, resource: string) {
-  return useResourceList<T>(workspaceId, `crm/${resource}`)
+  return useResourceList<T>(workspaceId, resource ? `crm/${resource}` : '')
 }
 
 export type MutationResult<T> = {
@@ -60,7 +86,8 @@ export type MutationResult<T> = {
   message?: string
 }
 
-function readError(json: unknown): string {
+function readError(json: unknown, status?: number): string {
+  if (status === 429) return RATE_LIMITED_MESSAGE
   const data = json as { message?: string; error?: unknown }
   const fieldErrors = readFieldErrors(data?.error)
   if (fieldErrors) return formatFieldErrors(fieldErrors)
@@ -82,9 +109,9 @@ export async function createCrmResource<T>(
         body: JSON.stringify(payload),
       },
     )
-    const json = await response.json()
-    if (!response.ok || !json.success) {
-      return { ok: false, message: readError(json) }
+    const json = await response.json().catch(() => null)
+    if (!response.ok || !json?.success) {
+      return { ok: false, message: readError(json, response.status) }
     }
     return { ok: true, data: json.data as T }
   } catch {
@@ -108,9 +135,9 @@ export async function updateCrmResource<T>(
         body: JSON.stringify(patch),
       },
     )
-    const json = await response.json()
-    if (!response.ok || !json.success) {
-      return { ok: false, message: readError(json) }
+    const json = await response.json().catch(() => null)
+    if (!response.ok || !json?.success) {
+      return { ok: false, message: readError(json, response.status) }
     }
     return { ok: true, data: json.data as T }
   } catch {
@@ -129,13 +156,38 @@ export async function deleteCrmResource(
       `/api/workspaces/${workspaceId}/crm/${resource}/${id}`,
       { method: 'DELETE' },
     )
-    const json = await response.json()
-    if (!response.ok || !json.success) {
-      return { ok: false, message: readError(json) }
+    const json = await response.json().catch(() => null)
+    if (!response.ok || !json?.success) {
+      return { ok: false, message: readError(json, response.status) }
     }
     return { ok: true }
   } catch {
     return { ok: false, message: 'Erro de rede. Tente novamente.' }
+  }
+}
+
+export type BulkDeleteResult = {
+  deleted: string[]
+  failed: number
+  /** Mensagem da primeira falha, para o toast. */
+  message?: string
+}
+
+/** Remove vários registros, um DELETE por id; segue após falhas e as conta. */
+export async function deleteCrmResources(
+  workspaceId: string,
+  resource: string,
+  ids: string[],
+): Promise<BulkDeleteResult> {
+  const results = await Promise.all(
+    ids.map((id) => deleteCrmResource(workspaceId, resource, id)),
+  )
+  const deleted = ids.filter((_, index) => results[index].ok)
+  const firstFailure = results.find((result) => !result.ok)
+  return {
+    deleted,
+    failed: ids.length - deleted.length,
+    message: firstFailure?.message,
   }
 }
 

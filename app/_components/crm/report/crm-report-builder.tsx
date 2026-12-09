@@ -200,7 +200,7 @@ function CrmReportBuilderInner({
           onChange={(e) => setName(e.target.value)}
           placeholder='Relatório sem título'
           aria-label='Nome do relatório'
-          className='min-w-0 flex-1 basis-3/5 bg-transparent font-semibold text-sm outline-none sm:basis-0 placeholder:text-muted-foreground/60'
+          className='min-w-0 flex-1 basis-[calc(100%-3rem)] bg-transparent font-semibold text-sm outline-none sm:basis-0 placeholder:text-muted-foreground/60'
         />
         <span className='mr-1 text-muted-foreground text-xs tabular-nums'>
           {status === 'saving'

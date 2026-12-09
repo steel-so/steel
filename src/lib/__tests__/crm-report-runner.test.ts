@@ -238,3 +238,53 @@ describe('lead report fields', () => {
     expect(keys).not.toContain('status')
   })
 })
+
+describe('lead stage labels', () => {
+  const query: CrmJoinQuery = {
+    mode: 'join',
+    datasets: [{ alias: 'lead', source: 'lead', filters: [] }],
+    joins: [],
+    columns: ['lead.name', 'lead.stage'],
+  }
+
+  it('should show the stage in pt-BR instead of the enum value', () => {
+    const result = runCrmReportQuery(query, {
+      lead: [
+        { name: 'Ana', stage: 'WON' },
+        { name: 'Bia', stage: 'IN_SERVICE' },
+        { name: 'Caio', stage: 'LEGACY' },
+      ],
+    })
+    expect(result.rows.map((row) => row['lead.stage'])).toEqual([
+      'Venda realizada',
+      'Em atendimento',
+      'LEGACY',
+    ])
+  })
+
+  it('should label a grouped stage and still filter on the stored value', () => {
+    const result = runCrmReportQuery(
+      {
+        ...query,
+        datasets: [
+          {
+            alias: 'lead',
+            source: 'lead',
+            filters: [{ field: 'stage', operator: 'equals', value: 'LOST' }],
+          },
+        ],
+        group: {
+          by: ['lead.stage'],
+          aggregations: [{ fn: 'count', alias: 'count' }],
+        },
+      },
+      {
+        lead: [
+          { name: 'Ana', stage: 'WON' },
+          { name: 'Bia', stage: 'LOST' },
+        ],
+      },
+    )
+    expect(result.rows).toEqual([{ 'lead.stage': 'Venda perdida', count: 1 }])
+  })
+})

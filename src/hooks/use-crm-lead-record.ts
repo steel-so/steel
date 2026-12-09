@@ -4,6 +4,7 @@ import type {
   CrmLeadDTO,
   CrmLeadMeetingDTO,
 } from '@/types/crm-lead'
+import type { CrmTaskDTO } from '@/types/crm-task'
 import { apiFetch } from './_fetch'
 
 const lead = (workspaceId: string, leadId: string, path = '') =>
@@ -42,5 +43,15 @@ export function useCrmLeadRecord(workspaceId: string, leadId: string) {
       ),
     enabled,
   })
-  return { record, attempts, meetings }
+  const tasks = useQuery({
+    queryKey: ['crm-lead-record-tasks', workspaceId, leadId],
+    queryFn: () =>
+      apiFetch<CrmTaskDTO[]>(
+        `/api/workspaces/${workspaceId}/crm/tasks?leadId=${leadId}`,
+        undefined,
+        'Erro ao buscar tarefas',
+      ),
+    enabled,
+  })
+  return { record, attempts, meetings, tasks }
 }

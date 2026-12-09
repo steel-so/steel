@@ -4,6 +4,7 @@ import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/crm-notification-limits.repository')
 vi.mock('@/src/repositories/crm-notification-preference.repository')
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('../authz', () => ({
   assertModuleMember: vi.fn(),
@@ -12,6 +13,7 @@ vi.mock('../authz', () => ({
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { CRM_NOTIFICATION_KIND_IDS } from '@/src/lib/crm-notification-catalog'
+import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import { CrmNotificationLimitsRepository } from '@/src/repositories/crm-notification-limits.repository'
 import { CrmNotificationPreferenceRepository } from '@/src/repositories/crm-notification-preference.repository'
 import { assertModuleMember, assertModulePrivileged } from '../authz'
@@ -284,6 +286,14 @@ describe('CrmNotificationLimitsService', () => {
     })
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ entity: 'crm_notification_limits' }),
+    )
+    expect(vi.mocked(CrmActivityRepository).record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        actorUserId: 'u1',
+        action: 'UPDATED',
+        entity: 'settings',
+      }),
     )
   })
 

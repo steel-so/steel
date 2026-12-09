@@ -51,6 +51,7 @@ import {
 import {
   defaultDataForTriggerType,
   isSystemTriggerData,
+  LEAD_TRIGGER_PRESETS,
   WorkflowSystemTriggerFields,
 } from './workflow-trigger-picker'
 
@@ -169,6 +170,8 @@ const TRIGGER_ENTITY_LABELS: Record<
   lead: 'Lead',
 }
 
+const LEAD_PRESET_PREFIX = 'lead-preset:'
+
 const LEAD_EVENT_LABELS: Record<CrmWorkflowLeadEvent, string> = {
   'stage-changed': 'Etapa alterada',
   won: 'Fechado como ganho',
@@ -197,8 +200,19 @@ function TriggerForm({
             ...Object.entries(WORKFLOW_TRIGGER_LABELS).map(
               ([value, label]) => ({ value, label }),
             ),
+            ...LEAD_TRIGGER_PRESETS.map((preset) => ({
+              value: `${LEAD_PRESET_PREFIX}${preset.id}`,
+              label: preset.label,
+            })),
           ]}
           onChange={(type) => {
+            if (type.startsWith(LEAD_PRESET_PREFIX)) {
+              const preset = LEAD_TRIGGER_PRESETS.find(
+                (p) => `${LEAD_PRESET_PREFIX}${p.id}` === type,
+              )
+              if (preset) onChange(preset.data)
+              return
+            }
             const next = type ? defaultDataForTriggerType(type) : null
             if (next) onChange(next)
           }}

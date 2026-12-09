@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { createCrmResource } from '@/src/hooks/use-crm-resource-list'
+import { dateOnlyToIso } from '@/src/lib/date-only'
 
 export type RecordLinkTarget = { leadId: string } | { personId: string }
 
@@ -78,7 +79,7 @@ export function RecordNoteComposer({
   }
 
   return (
-    <div className='grid gap-2 rounded-xl border border-border/70 p-3'>
+    <div className='grid w-full gap-2 rounded-xl border border-border/70 p-3'>
       <Input
         aria-label='Título da nota'
         placeholder='Título (opcional)'
@@ -131,7 +132,7 @@ export function RecordTaskButton({
       ...target,
       title: title.trim(),
       kind: 'TASK',
-      ...(dueDate ? { dueDate } : {}),
+      ...(dueDate ? { dueDate: dateOnlyToIso(dueDate) ?? undefined } : {}),
     })
     setSaving(false)
     if (!result.ok) {

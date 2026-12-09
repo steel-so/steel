@@ -53,6 +53,7 @@ import type {
   DocumentVersionDTO,
 } from '@/types/document'
 import { assertMember, assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmSettingsService } from './crm-settings.service'
 import { emitEntityWebhook } from './webhook-entity-events'
 
@@ -327,6 +328,13 @@ export const DocumentService = {
       },
     })
     const created = toDocumentDTO(result.value)
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'created',
+      record: { id: created.id, name: created.title },
+    })
     void emitEntityWebhook(workspaceId, actorId, {
       entity: 'document',
       action: 'created',
@@ -414,6 +422,19 @@ export const DocumentService = {
       meta: { workspaceId, fields: Object.keys(dto) },
     })
     const updated = toDocumentDTO(result.value)
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'updated',
+      record: { id: updated.id, name: updated.title },
+      fields:
+        data.status === 'ARCHIVED'
+          ? ['status']
+          : Object.entries(dto)
+              .filter(([, value]) => value !== undefined)
+              .map(([key]) => key),
+    })
     void emitEntityWebhook(workspaceId, actorId, {
       entity: 'document',
       action: 'updated',
@@ -501,7 +522,15 @@ export const DocumentService = {
       targetId: result.value.id,
       meta: { workspaceId, fromDocumentId: source.id, asTemplate },
     })
-    return ok(toDocumentDTO(result.value))
+    const duplicated = toDocumentDTO(result.value)
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'created',
+      record: { id: duplicated.id, name: duplicated.title },
+    })
+    return ok(duplicated)
   },
 
   async remove(
@@ -524,6 +553,13 @@ export const DocumentService = {
       actorId,
       targetId: documentId,
       meta: { workspaceId },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'deleted',
+      record: { id: documentId, name: existing.value.title },
     })
     void emitEntityWebhook(workspaceId, actorId, {
       entity: 'document',

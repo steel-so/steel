@@ -150,10 +150,8 @@ export function CrmEmailCampaignsTable({
   workspaceId: string
   slug: string
 }) {
-  const { items, isLoading, refetch } = useCrmResourceList<CrmEmailCampaignDTO>(
-    workspaceId,
-    'email-campaigns',
-  )
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmEmailCampaignDTO>(workspaceId, 'email-campaigns')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const [viewing, setViewing] = useState<string | 'new' | null>(null)
@@ -169,6 +167,8 @@ export function CrmEmailCampaignsTable({
         createTitle='campanha'
         lookups={lookups}
         isLoading={isLoading}
+        error={error}
+        retrying={isRetrying}
         searchPlaceholder='Buscar campanhas…'
         refetch={refetch}
         disableInlineCreate

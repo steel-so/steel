@@ -8,7 +8,9 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/lib/axiom/audit')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-close-forecast.repository')
+vi.mock('@/src/repositories/crm-activity.repository')
 
+import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import { CrmCloseForecastRepository } from '@/src/repositories/crm-close-forecast.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
@@ -126,6 +128,15 @@ describe('CrmCloseForecastService.updatePolicy', () => {
       expect.objectContaining({
         closeDateLateStageProbability: 70,
         updatedById: 'u1',
+      }),
+    )
+    expect(vi.mocked(CrmActivityRepository).record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        actorUserId: 'u1',
+        action: 'UPDATED',
+        entity: 'settings',
+        summary: 'atualizou Configuração (lateStageProbability)',
       }),
     )
   })

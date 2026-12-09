@@ -730,6 +730,7 @@ export function DataTable<TData extends WithId>({
   searchPlaceholder = 'Pesquisar…',
   isLoading = false,
   error = null,
+  retrying = false,
   refetch,
   disableInlineCreate = false,
   headerAction,
@@ -752,8 +753,10 @@ export function DataTable<TData extends WithId>({
   lookups: Lookups
   searchPlaceholder?: string
   isLoading?: boolean
-  /** Mensagem de erro do carregamento da lista (mostra "Tentar novamente"). */
+  /** Mensagem de erro do carregamento da lista (mostra "Tentar de novo"). */
   error?: string | null
+  /** A lista está sendo buscada de novo depois de um 429: mostra um aviso calmo. */
+  retrying?: boolean
   /** Recarrega a lista do servidor (usado para resync em caso de erro). */
   refetch: () => void
   /**
@@ -1288,6 +1291,14 @@ export function DataTable<TData extends WithId>({
 
   return (
     <div ref={rootRef} className='flex h-full min-h-0 flex-col'>
+      {retrying ? (
+        <p
+          role='status'
+          className='border-b bg-muted/40 px-4 py-2 text-muted-foreground text-xs'
+        >
+          Muitas requisições em pouco tempo. Tentando de novo...
+        </p>
+      ) : null}
       <TableToolbar
         search={globalFilter}
         onSearch={setGlobalFilter}
@@ -1579,7 +1590,7 @@ export function DataTable<TData extends WithId>({
                         </div>
                         {emptyKind === 'error' ? (
                           <Button size='sm' className='mt-1' onClick={refetch}>
-                            Tentar novamente
+                            Tentar de novo
                           </Button>
                         ) : null}
                         {emptyKind === 'filtered' ? (

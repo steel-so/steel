@@ -425,7 +425,7 @@ export function CrmLeadRecord({
             count: noteTotal,
             content: (
               <div className='space-y-3'>
-                <div className='flex flex-wrap items-start gap-2'>
+                <div className='flex flex-col items-start gap-2'>
                   <RecordNoteComposer
                     workspaceId={workspaceId}
                     target={{ leadId }}
@@ -435,7 +435,10 @@ export function CrmLeadRecord({
                     workspaceId={workspaceId}
                     target={{ leadId }}
                     recordName={lead.name}
-                    queryKeys={[['crm-lead-record', workspaceId, leadId]]}
+                    queryKeys={[
+                      ['crm-lead-record', workspaceId, leadId],
+                      ['crm-lead-record-tasks', workspaceId, leadId],
+                    ]}
                   />
                 </div>
                 {(data?.notes.latest.length ?? 0) === 0 ? (
@@ -445,7 +448,7 @@ export function CrmLeadRecord({
                     {data?.notes.latest.map((note) => (
                       <CrmRecordRow
                         key={note.id}
-                        title={note.title ?? 'Sem título'}
+                        title={note.title ?? note.preview ?? 'Sem título'}
                         trailing={formatRecordDate(note.createdAt)}
                       />
                     ))}

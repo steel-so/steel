@@ -23,9 +23,11 @@ import { notify } from '@/lib/notify'
 import { useCrmPersonRecord } from '@/src/hooks/use-crm-person-record'
 import {
   createCrmResource,
+  deleteCrmResource,
   useCrmResourceList,
 } from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
+import { noteExcerpt } from '@/src/lib/crm-note-excerpt'
 import type { CrmPersonDTO } from '@/types/crm-person'
 import { formatRecordDate } from './crm-record-format'
 import { RecordAvatar, RecordFilter } from './crm-record-list'
@@ -37,6 +39,7 @@ import {
   RecordContactCell,
   RecordNameCell,
 } from './crm-record-table'
+import { PersonCityFact } from './person-fact-editors'
 import { useSelectedRecord } from './use-selected-record'
 
 export function CrmPersonWorkspace({
@@ -51,6 +54,7 @@ export function CrmPersonWorkspace({
     isLoading,
     error,
     refetch,
+    isRetrying,
   } = useCrmResourceList<CrmPersonDTO>(workspaceId, 'people')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [
     'companies',
@@ -201,16 +205,23 @@ export function CrmPersonWorkspace({
         searchPlaceholder='Buscar contatos…'
         isLoading={isLoading}
         emptyLabel={
-          error
-            ? `Não foi possível carregar os contatos. ${error}`
-            : people.length === 0
-              ? 'Você ainda não tem contatos.'
-              : 'Nenhum contato encontrado.'
+          people.length === 0
+            ? 'Você ainda não tem contatos.'
+            : 'Nenhum contato encontrado.'
         }
+        error={error}
+        retrying={isRetrying}
+        onRetry={refetch}
         onNew={() => setCreateOpen(true)}
         newLabel='Novo contato'
         checked={checked}
         onCheckedChange={setChecked}
+        bulkDelete={{
+          workspaceId,
+          resource: 'people',
+          noun: { singular: 'contato', plural: 'contatos' },
+          onDeleted: refetch,
+        }}
         onClearFilters={() => {
           setSearch('')
           setCompanyId('')
@@ -239,7 +250,8 @@ export function CrmPersonWorkspace({
           slug={slug}
           person={selected}
           company={companyOf(selected)}
-          ownerName={lookups.maps.users[selected.createdById]}
+          creatorName={lookups.maps.users[selected.createdById]}
+          onChanged={refetch}
           onClose={() => select(null)}
         />
       ) : null}
@@ -252,14 +264,16 @@ function PersonSheet({
   slug,
   person,
   company,
-  ownerName,
+  creatorName,
+  onChanged,
   onClose,
 }: {
   workspaceId: string
   slug: string
   person: CrmPersonDTO
   company?: string
-  ownerName?: string
+  creatorName?: string
+  onChanged: () => void
   onClose: () => void
 }) {
   const { notes, tasks, emails } = useCrmPersonRecord(workspaceId, person.id)
@@ -329,13 +343,26 @@ function PersonSheet({
         },
       ]}
       facts={[
-        { label: 'Responsável', value: ownerName },
+        { label: 'Criado por', value: creatorName },
         { label: 'Empresa', value: company },
         { label: 'Cargo', value: person.jobTitle },
-        { label: 'Cidade', value: person.city },
+        {
+          label: 'Cidade',
+          value: person.city,
+          editor: (
+            <PersonCityFact
+              workspaceId={workspaceId}
+              person={person}
+              onChanged={onChanged}
+            />
+          ),
+        },
       ]}
       activities={activities}
-      notes={notes.data ?? []}
+      notes={(notes.data ?? []).map((note) => ({
+        ...note,
+        preview: noteExcerpt(note.body),
+      }))}
       noteTotal={notes.data?.length ?? 0}
       noteAction={
         <RecordNoteComposer
@@ -344,6 +371,24 @@ function PersonSheet({
           queryKeys={[['crm-person-record-notes', workspaceId, person.id]]}
         />
       }
+      deleteAction={{
+        noun: { singular: 'contato', plural: 'contatos' },
+        run: async () => {
+          const result = await deleteCrmResource(
+            workspaceId,
+            'people',
+            person.id,
+          )
+          if (!result.ok) {
+            notify.error(result.message, 'Erro ao excluir o contato')
+            return false
+          }
+          notify.success('Contato excluído')
+          onChanged()
+          onClose()
+          return true
+        },
+      }}
       activityAction={
         <RecordTaskButton
           workspaceId={workspaceId}

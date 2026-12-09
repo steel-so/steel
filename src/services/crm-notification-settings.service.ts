@@ -23,6 +23,7 @@ import type {
   CrmNotificationPreferenceDTO,
 } from '@/types/crm-notification'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 
 function toLimitsDTO(
   workspaceId: string,
@@ -126,6 +127,14 @@ export const CrmNotificationLimitsService = {
       actorId,
       targetId: workspaceId,
       meta: { ...dto },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'settings',
+      event: 'updated',
+      record: { id: workspaceId },
+      fields: Object.keys(dto),
     })
     return ok(toLimitsDTO(workspaceId, saved.value))
   },

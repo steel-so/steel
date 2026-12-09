@@ -1,3 +1,6 @@
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
+import { FIELD_LABELS } from '@/src/lib/crm-timeline/diff'
+
 export type CrmAuditEvent =
   | 'created'
   | 'updated'
@@ -77,4 +80,72 @@ export function crmAuditEntityLabel(entity: string): string {
 
 export function crmAuditActionLabel(action: string): string {
   return CRM_AUDIT_ACTION_LABEL[action] ?? action
+}
+
+const AUDIT_EXTRA_FIELD_LABELS: Record<string, string> = {
+  title: 'Título',
+  description: 'Descrição',
+  kind: 'Tipo',
+  theme: 'Tema',
+  settings: 'Configurações',
+  linkEnabled: 'Link público',
+  validUntil: 'Validade',
+  leadReopenStage: 'Etapa de reabertura do lead',
+  proposalValidityDays: 'Validade da proposta',
+  notifyProposalExpiry: 'Aviso de proposta vencida',
+  opportunityOwnerStrategy: 'Regras de atribuição do responsável',
+  opportunityOwnerPool: 'Rodízio de responsáveis',
+  customerInactiveAfterDays: 'Dias para cliente inativo',
+  funnelAutomationEnabled: 'Automação do funil',
+  funnelAutomationMaxStage: 'Etapa máxima da automação',
+  funnelAutomationDisabledEvents: 'Eventos desativados da automação',
+  funnelAutomationMaxPerLeadPerDay: 'Limite diário por lead',
+  funnelNotifyOwner: 'Avisar o responsável',
+  goalNotificationsEnabled: 'Avisos de metas',
+  goalAlertThresholds: 'Faixas dos avisos de metas',
+  goalNotifyManagers: 'Avisar gestores sobre metas',
+  customerWinbackEnabled: 'Reconquista de clientes',
+  customerWinbackCampaignId: 'Campanha de reconquista',
+  renewalLeadDays: 'Antecedência das renovações',
+  renewalAutoCreateOpportunity: 'Criar oportunidade de renovação',
+  workflowRunRetentionDays: 'Retenção das execuções',
+  reportsMemberVisibility: 'Visibilidade dos relatórios',
+  warningEnabled: 'Aviso de previsão de fechamento',
+  lateStageProbability: 'Probabilidade de etapa avançada',
+  crmNotificationDailyCapPerUser: 'Limite diário de avisos',
+  crmNotificationQuietStart: 'Início do horário silencioso',
+  crmNotificationQuietEnd: 'Fim do horário silencioso',
+  disabledNotificationKinds: 'Avisos desativados',
+  mandatoryNotificationKinds: 'Avisos obrigatórios',
+}
+
+export function crmAuditFieldLabel(field: string): string {
+  return AUDIT_EXTRA_FIELD_LABELS[field] ?? FIELD_LABELS[field] ?? field
+}
+
+const AUDIT_VALUE_LABELS: Record<string, string> = {
+  ...CRM_LEAD_STAGE_LABELS,
+  ARCHIVED: 'Arquivado',
+  DRAFT: 'Rascunho',
+  SENT: 'Enviado',
+  VIEWED: 'Visualizado',
+  ACCEPTED: 'Aceito',
+  EXPIRED: 'Expirado',
+}
+
+function auditChangeToken(token: string): string {
+  const [from, to] = token.split(' → ')
+  if (to === undefined) return crmAuditFieldLabel(token)
+  return `${AUDIT_VALUE_LABELS[from] ?? from} → ${AUDIT_VALUE_LABELS[to] ?? to}`
+}
+
+/**
+ * Traduz o trecho final "(campo, campo)" ou "(ETAPA → ETAPA)" do resumo para
+ * pt-BR. Vale também para linhas antigas, gravadas com os códigos crus.
+ */
+export function crmAuditSummaryLabel(summary: string): string {
+  const match = /^(.*) \(([^()]+)\)$/.exec(summary)
+  if (!match) return summary
+  const tokens = match[2].split(', ').map(auditChangeToken)
+  return `${match[1]} (${tokens.join(', ')})`
 }
