@@ -4,7 +4,7 @@ import * as React from 'react'
 import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type { Row } from './widget-data'
 
-/** Workspace routes answer the rows; the TV link answers `{ rows }`. */
+/** Workspace routes answer the rows, either bare or as `{ rows }`. */
 type ApiResponse = {
   success: boolean
   data?: Row[] | { rows?: Row[] }
@@ -27,8 +27,8 @@ async function load(url: string): Promise<Row[]> {
 }
 
 /** Busca compartilhada: N widgets da mesma fonte = 1 requisição. */
-export function fetchDashboardRows(url: string, refreshKey = 0) {
-  const key = `${url}#${refreshKey}`
+export function fetchDashboardRows(url: string) {
+  const key = url
   const now = Date.now()
   const hit = cache.get(key)
   if (hit && now - hit.at < SHARE_MS) return hit.promise
@@ -48,23 +48,10 @@ export function clearDashboardRowsCache() {
   cache.clear()
 }
 
-/** Widget aberto pelo link público da TV: os dados vêm pelo token. */
-export interface TvRowsSource {
-  token: string
-  widgetId: string
-}
-
-/**
- * Linhas de uma fonte (`/api/workspaces/<id>/<path>`) para os widgets. Ao
- * mudar `refreshKey` (auto-refresh do modo TV), rebusca mantendo as linhas
- * anteriores na tela até chegarem as novas. Com `tv`, busca as linhas do
- * widget pelo link da TV (sem dados de contato).
- */
+/** Linhas de uma fonte (`/api/workspaces/<id>/<path>`) para os widgets. */
 export function useDashboardRows(
   workspaceId: string,
   path: string,
-  refreshKey = 0,
-  tv?: TvRowsSource,
 ): {
   items: Row[]
   isLoading: boolean
@@ -78,22 +65,17 @@ export function useDashboardRows(
   const [attempt, setAttempt] = React.useState(0)
   const reload = React.useCallback(() => setAttempt((n) => n + 1), [])
 
-  const tvToken = tv?.token
-  const tvWidgetId = tv?.widgetId
-
   React.useEffect(() => {
-    if ((!workspaceId && !tvToken) || !path) {
+    if (!workspaceId || !path) {
       setIsLoading(false)
       return
     }
     let active = true
-    const url = tvToken
-      ? `/api/crm/tv/${tvToken}/widgets/${tvWidgetId}`
-      : `/api/workspaces/${workspaceId}/${path}`
-    // Troca de fonte limpa a tela; refresh da mesma fonte, não.
+    const url = `/api/workspaces/${workspaceId}/${path}`
+    // Troca de fonte limpa a tela; recarregar a mesma fonte, não.
     if (loadedPath.current !== url || attempt > 0) setIsLoading(true)
     setError(null)
-    fetchDashboardRows(url, refreshKey)
+    fetchDashboardRows(url)
       .then((rows) => {
         if (!active) return
         loadedPath.current = url
@@ -110,7 +92,7 @@ export function useDashboardRows(
     return () => {
       active = false
     }
-  }, [workspaceId, path, refreshKey, tvToken, tvWidgetId, attempt])
+  }, [workspaceId, path, attempt])
 
   return { items, isLoading, error, reload }
 }

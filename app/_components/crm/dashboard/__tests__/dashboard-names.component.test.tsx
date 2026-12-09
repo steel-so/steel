@@ -1,6 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { DashboardDisplayProvider } from '@/app/_components/crm/dashboard/dashboard-display'
 import { clearDashboardRowsCache } from '@/app/_components/crm/dashboard/use-dashboard-rows'
 import {
   aggregateChart,
@@ -17,7 +16,7 @@ import {
 } from '@/app/_components/crm/dashboard/widget-meta'
 import { ViewWidget } from '@/app/_components/crm/dashboard/widgets/view-widget'
 import { mockFetch } from '@/src/__tests__/component-utils'
-import { clearDashboardLookupsCache } from '@/src/hooks/use-crm-dashboard-tv'
+import { clearDashboardLookupsCache } from '@/src/hooks/use-dashboard-lookups'
 import {
   ChartConfigSchema,
   ViewConfigSchema,
@@ -187,31 +186,6 @@ describe('names behind ids', () => {
     expect(screen.getByText('gone')).toBeTruthy()
     expect(
       spy.mock.calls.some(([url]) => String(url).includes('/lookups')),
-    ).toBe(true)
-  })
-
-  it('reads rows and names through the TV link without workspace calls', async () => {
-    const spy = mockFetch([
-      {
-        match: '/api/crm/tv/tok/widgets/w1',
-        data: { type: 'ROWS', rows: ROWS },
-      },
-    ])
-    render(
-      <DashboardDisplayProvider variant='tv' tvToken='tok' lookups={LOOKUPS}>
-        <ViewWidget
-          workspaceId=''
-          widgetId='w1'
-          config={ViewConfigSchema.parse({
-            source: 'opportunities',
-            fields: ['name', 'stageId'],
-          })}
-        />
-      </DashboardDisplayProvider>,
-    )
-    expect(await screen.findByText('Ganho')).toBeTruthy()
-    expect(
-      spy.mock.calls.every(([url]) => String(url).startsWith('/api/crm/tv/')),
     ).toBe(true)
   })
 

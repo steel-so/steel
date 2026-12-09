@@ -41,12 +41,10 @@ export function FunnelChart({
   steps: raw,
   config,
   palette,
-  tv,
 }: {
   steps: Step[]
   config: ChartConfig
   palette: string[]
-  tv: boolean
 }) {
   const [active, setActive] = React.useState(0)
   // Without an explicit sort the funnel runs from the largest to the smallest.
@@ -67,7 +65,7 @@ export function FunnelChart({
     b > 0 ? `${Math.round((a / b) * 100)}%` : '—'
 
   return (
-    <div className={cn('flex h-full w-full flex-col gap-3', tv && 'gap-5')}>
+    <div className={'flex h-full w-full flex-col gap-3'}>
       <div className='relative min-h-0 flex-1'>
         <svg
           viewBox='0 0 100 100'
@@ -93,7 +91,6 @@ export function FunnelChart({
             className={cn(
               'absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full',
               'bg-background px-3 py-1 font-semibold text-foreground text-xs shadow-sm',
-              tv && 'px-4 py-1.5 text-base',
             )}
             style={{ left: `${((i + 1) / n) * 100}%` }}
           >
@@ -126,9 +123,7 @@ export function FunnelChart({
                 {s.label}
               </span>
             </div>
-            <div className={cn('font-semibold text-lg', tv && 'text-3xl')}>
-              {fmt(s.value)}
-            </div>
+            <div className={'font-semibold text-lg'}>{fmt(s.value)}</div>
             <div className='truncate text-muted-foreground text-xs'>
               {i === 0 ? 'do total' : `${pct(s.value, first)} da 1ª etapa`}
             </div>

@@ -27,7 +27,6 @@ export function WidgetView({
         <ChartWidget
           workspaceId={workspaceId}
           config={widget.config as ChartConfig}
-          widgetId={widget.id}
         />
       )
     case 'VIEW':
@@ -35,7 +34,6 @@ export function WidgetView({
         <ViewWidget
           workspaceId={workspaceId}
           config={widget.config as ViewConfig}
-          widgetId={widget.id}
         />
       )
     case 'IFRAME':
@@ -43,13 +41,7 @@ export function WidgetView({
     case 'RICH_TEXT':
       return <RichTextWidget config={widget.config as RichTextConfig} />
     case 'SALES':
-      return (
-        <SalesWidget
-          config={widget.config}
-          workspaceId={workspaceId}
-          widgetId={widget.id}
-        />
-      )
+      return <SalesWidget config={widget.config} workspaceId={workspaceId} />
     default:
       return null
   }

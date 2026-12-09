@@ -1,6 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { DashboardDisplayProvider } from '@/app/_components/crm/dashboard/dashboard-display'
 import {
   ConversionBlock,
   DealStatsBlock,
@@ -556,7 +555,6 @@ describe('<SalesWidget />', () => {
     render(
       <SalesWidget
         workspaceId='ws1'
-        widgetId='w1'
         config={{ kind: 'goal', pipelineId: 'p1', limit: 3 }}
       />,
     )
@@ -566,22 +564,6 @@ describe('<SalesWidget />', () => {
     expect(String(spy.mock.calls[0][0])).toBe(
       '/api/workspaces/ws1/crm/sales-metrics?kind=goal&period=month&pipelineId=p1&stalledDays=14&limit=3',
     )
-  })
-
-  it('loads the metric through the TV link', async () => {
-    const spy = mockFetch([
-      {
-        match: '/api/crm/tv/tok/widgets/w1',
-        data: { type: 'SALES', metric: goal() },
-      },
-    ])
-    render(
-      <DashboardDisplayProvider variant='tv' tvToken='tok'>
-        <SalesWidget workspaceId='' widgetId='w1' config={{ kind: 'goal' }} />
-      </DashboardDisplayProvider>,
-    )
-    expect(await screen.findByTestId('sales-goal-won')).toBeTruthy()
-    expect(String(spy.mock.calls[0][0])).toBe('/api/crm/tv/tok/widgets/w1')
   })
 
   it('shows the API error and invalid configs', async () => {

@@ -125,7 +125,7 @@ describe('SdRiskBadge', () => {
 
     expect(badge).not.toBeNull()
     expect(badge?.className).toContain('text-rose-700')
-    // Legível no escuro (modo TV) e no claro.
+    // Legível no escuro e no claro.
     expect(SD_RISK_TONE.HIGH).toContain('dark:text-rose-300')
     expect(SD_RISK_TONE.MEDIUM).toContain('dark:text-amber-300')
     expect(SD_RISK_TONE.LOW).toContain('dark:text-emerald-300')

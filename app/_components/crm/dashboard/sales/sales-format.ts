@@ -71,7 +71,7 @@ export function formatAgo(iso: string, now: Date): string {
   return `há ${days} ${days === 1 ? 'dia' : 'dias'}`
 }
 
-/** Primeiro nome, para frases curtas da TV ("Ana fechou…"). */
+/** Primeiro nome, para frases curtas ("Ana fechou…"). */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name
 }

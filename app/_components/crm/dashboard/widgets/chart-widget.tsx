@@ -8,7 +8,6 @@ import { ResponsiveBar } from '@nivo/bar'
 import { ResponsiveLine } from '@nivo/line'
 import { ResponsivePie } from '@nivo/pie'
 import * as React from 'react'
-import { useDashboardDisplay } from '@/app/_components/crm/dashboard/dashboard-display'
 import { useDashboardRows } from '@/app/_components/crm/dashboard/use-dashboard-rows'
 import {
   aggregateChart,
@@ -38,7 +37,7 @@ import {
 import { FunnelChart } from '@/app/_components/crm/dashboard/widgets/funnel-chart'
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
-import { useDashboardLookups } from '@/src/hooks/use-crm-dashboard-tv'
+import { useDashboardLookups } from '@/src/hooks/use-dashboard-lookups'
 import type { ChartConfig } from '@/src/schemas/crm-dashboard.schema'
 
 const COLORS = [
@@ -48,16 +47,6 @@ const COLORS = [
   '#ec4899',
   '#06b6d4',
   '#a855f7',
-]
-
-/** Paleta mais clara/saturada para o fundo escuro do modo TV. */
-const TV_COLORS = [
-  '#818cf8',
-  '#4ade80',
-  '#fbbf24',
-  '#f472b6',
-  '#22d3ee',
-  '#c084fc',
 ]
 
 /** Tema nivo que herda a cor do texto do container (claro/escuro). */
@@ -86,7 +75,6 @@ function nivoTheme(fontSize: number) {
 }
 
 const THEME = nivoTheme(11)
-const TV_THEME = nivoTheme(16)
 
 function Empty({ message }: { message: string }) {
   return (
@@ -105,8 +93,6 @@ function Empty({ message }: { message: string }) {
 function useChartRows(
   workspaceId: string,
   source: ChartConfig['source'],
-  refreshKey: number,
-  tv?: { token: string; widgetId: string },
 ): {
   items: Row[]
   isLoading: boolean
@@ -117,8 +103,6 @@ function useChartRows(
   const { items, isLoading, error, reload } = useDashboardRows(
     workspaceId,
     path,
-    refreshKey,
-    tv,
   )
   const derived = React.useMemo(
     () => withDerivedFields(source, items),
@@ -131,20 +115,16 @@ function useChartRows(
 }
 
 /**
- * Número único (chart "aggregate"). No modo TV o número escala com o
- * tamanho do bloco (container query) — legível do outro lado da sala em
- * 1080p ou 4K.
+ * Número único (chart "aggregate").
  */
 export function AggregateTile({
   value,
   config,
   changePct,
-  tv,
 }: {
   value: number
   config: ChartConfig
   changePct: number | null
-  tv: boolean
 }) {
   const formatted = formatAggregate(value, config)
   const isDuration = durationUnitSeconds(config) !== null
@@ -155,22 +135,13 @@ export function AggregateTile({
     (config.colorAbove === undefined || value > config.colorAbove)
       ? config.color
       : undefined
-  const caption = tv || !config.title ? null : config.xAxisName
+  const caption = !config.title ? null : config.xAxisName
   return (
-    <div
-      className='flex h-full flex-col items-center justify-center text-muted-foreground'
-      style={tv ? { containerType: 'size' } : undefined}
-    >
+    <div className='flex h-full flex-col items-center justify-center text-muted-foreground'>
       <span
         data-testid='aggregate-value'
-        className={cn(
-          'font-heading font-semibold text-foreground tabular-nums leading-none',
-          !tv && 'text-4xl',
-        )}
-        style={{
-          ...(highlight ? { color: highlight } : {}),
-          ...(tv ? { fontSize: 'min(62cqh, 26cqw)' } : {}),
-        }}
+        className='font-heading font-semibold text-4xl text-foreground tabular-nums leading-none'
+        style={highlight ? { color: highlight } : undefined}
       >
         {isDuration ? null : config.prefix}
         {formatted}
@@ -183,7 +154,7 @@ export function AggregateTile({
         <span
           className={cn(
             'mt-1.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-medium',
-            tv ? 'text-[max(0.9rem,7cqh)]' : 'text-xs',
+            'text-xs',
             isUp
               ? 'bg-emerald-500/15 text-emerald-500'
               : 'bg-rose-500/15 text-rose-500',
@@ -191,7 +162,7 @@ export function AggregateTile({
         >
           <SteelIcon
             icon={isUp ? ArrowUp01Icon : ArrowDown01Icon}
-            className={tv ? 'size-[1em]' : 'size-3'}
+            className='size-3'
           />
           {new Intl.NumberFormat('pt-BR', {
             maximumFractionDigits: 1,
@@ -206,30 +177,16 @@ export function AggregateTile({
 export function ChartWidget({
   workspaceId,
   config,
-  widgetId,
 }: {
   workspaceId: string
   config: ChartConfig
-  /** Id do widget: no link da TV, os dados vêm por ele. */
-  widgetId?: string
 }) {
-  const { variant, refreshKey, tvToken, lookups } = useDashboardDisplay()
-  const tv = variant === 'tv'
-  const theme = tv ? TV_THEME : THEME
-  const palette = tv ? TV_COLORS : COLORS
-  const tvSource = React.useMemo(
-    () => (tvToken && widgetId ? { token: tvToken, widgetId } : undefined),
-    [tvToken, widgetId],
-  )
   const { items, isLoading, error, reload } = useChartRows(
     workspaceId,
     config.source,
-    refreshKey,
-    tvSource,
   )
   const names = useDashboardLookups(
-    tvToken || !sourceNeedsLookups(config.source) ? null : workspaceId,
-    lookups,
+    sourceNeedsLookups(config.source) ? workspaceId : null,
     lookupModuleOf(config.source),
   )
   const labels = React.useMemo(
@@ -271,7 +228,6 @@ export function ChartWidget({
         value={compare ? compare.current : total}
         config={config}
         changePct={compare?.changePct ?? null}
-        tv={tv}
       />
     )
   }
@@ -312,9 +268,8 @@ export function ChartWidget({
    * essa margem. O espaço à esquerda é compartilhado por tick labels do eixo
    * Y e o nome do eixo (axisLeft.legend).
    */
-  const scale = tv ? 1.5 : 1
-  const TICK_SPACE_X = 24 * scale
-  const AXIS_NAME_SPACE_X = 20 * scale
+  const TICK_SPACE_X = 24
+  const AXIS_NAME_SPACE_X = 20
   // Barra horizontal: as categorias (ex.: nomes de agentes) ficam à
   // esquerda — reserva a largura do rótulo mais longo (com teto).
   const longestLabel = data.categories.reduce(
@@ -322,9 +277,9 @@ export function ChartWidget({
     0,
   )
   const TICK_SPACE_Y = isHorizontal
-    ? Math.min(Math.max(32, longestLabel * 6.5 * scale + 12), 220 * scale)
-    : 32 * scale
-  const AXIS_NAME_SPACE_Y = 20 * scale
+    ? Math.min(Math.max(32, longestLabel * 6.5 + 12), 220)
+    : 32
+  const AXIS_NAME_SPACE_Y = 20
 
   const bottomMargin = TICK_SPACE_X + (bottomAxisName ? AXIS_NAME_SPACE_X : 0)
   const axisBottomLegendOffset = TICK_SPACE_X + AXIS_NAME_SPACE_X / 2 + 4
@@ -332,8 +287,7 @@ export function ChartWidget({
   const leftMargin = TICK_SPACE_Y + (leftAxisName ? AXIS_NAME_SPACE_Y : 0)
   const axisLeftLegendOffset = -(TICK_SPACE_Y + AXIS_NAME_SPACE_Y / 2 + 4)
 
-  const tooltipLarge = tv
-  const seriesLegend = legendItemsOf(data.seriesKeys, palette, config)
+  const seriesLegend = legendItemsOf(data.seriesKeys, COLORS, config)
 
   /* --------------------------------- funnel -------------------------------- */
   if (config.chartType === 'funnel') {
@@ -344,8 +298,7 @@ export function ChartWidget({
           value: data.totalOf(label),
         }))}
         config={config}
-        palette={palette}
-        tv={tv}
+        palette={COLORS}
       />
     )
   }
@@ -359,29 +312,28 @@ export function ChartWidget({
     }))
     const pieLegend = legendItemsOf(
       pieData.map((slice) => String(slice.id)),
-      palette,
+      COLORS,
       { legend: config.legend, yAxisName: '' },
     )
     return (
-      <ChartFrame legend={<ChartLegend items={pieLegend} large={tv} />}>
+      <ChartFrame legend={<ChartLegend items={pieLegend} />}>
         <ResponsivePie
           data={pieData}
           margin={{ top: 12, right: 12, bottom: 12, left: 12 }}
           innerRadius={0.5}
           padAngle={1}
           cornerRadius={3}
-          colors={palette}
+          colors={COLORS}
           borderWidth={0}
           enableArcLinkLabels={false}
           enableArcLabels={config.dataLabels}
           arcLabelsTextColor='#fff'
-          theme={theme}
+          theme={THEME}
           tooltip={({ datum }) => (
             <ChartTooltip
               color={datum.color}
               label={String(datum.label)}
               value={datum.formattedValue}
-              large={tooltipLarge}
             />
           )}
         />
@@ -399,16 +351,16 @@ export function ChartWidget({
       })),
     }))
     return (
-      <ChartFrame legend={<ChartLegend items={seriesLegend} large={tv} />}>
+      <ChartFrame legend={<ChartLegend items={seriesLegend} />}>
         <ResponsiveLine
           data={lineData}
           margin={{
-            top: 16 * scale,
-            right: 32 * scale,
+            top: 16,
+            right: 32,
             bottom: bottomMargin,
-            left: leftMargin + 8 * scale,
+            left: leftMargin + 8,
           }}
-          colors={palette}
+          colors={COLORS}
           curve='monotoneX'
           enableArea={config.stacked}
           areaOpacity={0.15}
@@ -439,14 +391,13 @@ export function ChartWidget({
           }}
           gridYValues={countTicks ?? undefined}
           yFormat={durationTick}
-          theme={theme}
+          theme={THEME}
           tooltip={({ point }) => (
             <ChartTooltip
               color={point.seriesColor}
               title={String(point.data.xFormatted)}
               label={String(point.seriesId)}
               value={String(point.data.yFormatted)}
-              large={tooltipLarge}
             />
           )}
         />
@@ -464,7 +415,7 @@ export function ChartWidget({
   })
 
   return (
-    <ChartFrame legend={<ChartLegend items={seriesLegend} large={tv} />}>
+    <ChartFrame legend={<ChartLegend items={seriesLegend} />}>
       <ResponsiveBar
         data={barData}
         keys={data.seriesKeys}
@@ -473,7 +424,7 @@ export function ChartWidget({
         groupMode={config.stacked ? 'stacked' : 'grouped'}
         margin={{ top: 12, right: 16, bottom: bottomMargin, left: leftMargin }}
         padding={0.3}
-        colors={palette}
+        colors={COLORS}
         borderRadius={3}
         enableLabel={config.dataLabels}
         valueFormat={durationTick}
@@ -502,14 +453,13 @@ export function ChartWidget({
         }}
         gridYValues={isHorizontal ? undefined : (countTicks ?? undefined)}
         gridXValues={isHorizontal ? (countTicks ?? undefined) : undefined}
-        theme={theme}
+        theme={THEME}
         tooltip={({ color, indexValue, id, formattedValue }) => (
           <ChartTooltip
             color={color}
             title={String(indexValue)}
             label={String(id)}
             value={formattedValue}
-            large={tooltipLarge}
           />
         )}
       />

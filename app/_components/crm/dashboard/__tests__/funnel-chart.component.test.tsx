@@ -17,14 +17,7 @@ const steps = [
 
 describe('FunnelChart', () => {
   it('orders the steps from the largest to the smallest by default', () => {
-    render(
-      <FunnelChart
-        steps={steps}
-        config={config}
-        palette={['#000']}
-        tv={false}
-      />,
-    )
+    render(<FunnelChart steps={steps} config={config} palette={['#000']} />)
     const labels = screen.getAllByRole('button').map((b) => b.textContent ?? '')
     expect(labels[0]).toContain('Leads')
     expect(labels[1]).toContain('Qualificados')
@@ -32,14 +25,7 @@ describe('FunnelChart', () => {
   })
 
   it('shows the conversion between consecutive steps and from the first', () => {
-    render(
-      <FunnelChart
-        steps={steps}
-        config={config}
-        palette={['#000']}
-        tv={false}
-      />,
-    )
+    render(<FunnelChart steps={steps} config={config} palette={['#000']} />)
     expect(screen.getByText('40%')).toBeTruthy()
     expect(screen.getByText('25%')).toBeTruthy()
     expect(screen.getByText('10% da 1ª etapa')).toBeTruthy()
@@ -54,21 +40,13 @@ describe('FunnelChart', () => {
         ]}
         config={config}
         palette={['#000']}
-        tv={false}
       />,
     )
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 
   it('highlights a card on hover', () => {
-    render(
-      <FunnelChart
-        steps={steps}
-        config={config}
-        palette={['#000']}
-        tv={false}
-      />,
-    )
+    render(<FunnelChart steps={steps} config={config} palette={['#000']} />)
     const card = screen.getAllByRole('button')[1]
     fireEvent.mouseEnter(card)
     expect(card.className).toContain('bg-primary/10')

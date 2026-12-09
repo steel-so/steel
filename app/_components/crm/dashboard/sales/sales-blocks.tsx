@@ -6,7 +6,6 @@ import {
   ChampionIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type * as React from 'react'
-import { useDashboardDisplay } from '@/app/_components/crm/dashboard/dashboard-display'
 import { SteelIcon } from '@/components/icon/icon'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
@@ -35,22 +34,15 @@ import {
 /*
  * Blocos do kit de Vendas. Tudo escala com o tamanho do bloco (container
  * query em `cqmin`): o mesmo componente fica legível num card de 300 px no
- * editor e a 5 m de distância numa TV 1080p ou 4K.
+ * editor e num bloco grande.
  */
 
-/**
- * Tamanho de fonte que acompanha o bloco: `clamp(min, cq·cqmin, max)`. No
- * modo TV os limites crescem (`--sales-scale`): um bloco baixo continua
- * legível a 5 m.
- */
+/** Tamanho de fonte que acompanha o bloco: `clamp(min, cq·cqmin, max)`. */
 function fluid(min: number, cq: number, max: number): React.CSSProperties {
   return {
-    fontSize: `clamp(calc(${min}rem * var(--sales-scale, 1)), ${cq}cqmin, calc(${max}rem * var(--sales-scale, 1)))`,
+    fontSize: `clamp(${min}rem, ${cq}cqmin, ${max}rem)`,
   }
 }
-
-/** Escala dos limites de fonte no modo TV. */
-const TV_SCALE = 1.7
 
 function Shell({
   children,
@@ -59,16 +51,10 @@ function Shell({
   children: React.ReactNode
   className?: string
 }) {
-  const { variant } = useDashboardDisplay()
   return (
     <div
       className={cn('flex h-full min-h-0 flex-col', className)}
-      style={
-        {
-          containerType: 'size',
-          ...(variant === 'tv' ? { '--sales-scale': TV_SCALE } : {}),
-        } as React.CSSProperties
-      }
+      style={{ containerType: 'size' }}
     >
       {children}
     </div>
