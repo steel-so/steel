@@ -68,6 +68,7 @@ import {
 import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useHorizontalWheelScroll } from '@/app/_components/crm/table/use-horizontal-wheel-scroll'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import {
   focusedRow,
@@ -896,6 +897,7 @@ export function DataTable<TData extends WithId>({
 
   /** Roda do mouse vertical → rolagem horizontal da tabela (sem segurar Shift). */
   const tableScrollRef = React.useRef<HTMLDivElement>(null)
+  useHorizontalWheelScroll(tableScrollRef)
   React.useEffect(() => {
     const el = tableScrollRef.current
     if (!el) return

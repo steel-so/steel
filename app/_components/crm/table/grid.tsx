@@ -119,12 +119,12 @@ export const PRIMARY_COL_WIDTH = 320
 
 const NONE = '__none__'
 
-const dateFmt = new Intl.DateTimeFormat('pt-BR', {
+export const dateFmt = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: 'short',
   year: 'numeric',
 })
-const moneyFmt = new Intl.NumberFormat('pt-BR', {
+export const moneyFmt = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
   maximumFractionDigits: 0,
@@ -321,7 +321,10 @@ function BoolToggle({
 }
 
 /** `YYYY-MM-DD` is read as a local calendar day (no UTC shift). */
-function parseDateValue(value: unknown, dateOnly?: boolean): Date | undefined {
+export function parseDateValue(
+  value: unknown,
+  dateOnly?: boolean,
+): Date | undefined {
   if (typeof value !== 'string' || !value) return undefined
   if (dateOnly) {
     const [y, m, d] = value.slice(0, 10).split('-').map(Number)
@@ -727,7 +730,7 @@ function HtmlPanelCell({
 }
 
 /** Coerção segura do valor JSON da célula em `CrmCompanyAddress`. */
-function asAddress(value: unknown): CrmCompanyAddress | null {
+export function asAddress(value: unknown): CrmCompanyAddress | null {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as CrmCompanyAddress
   }
