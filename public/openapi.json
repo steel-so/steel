@@ -44263,7 +44263,7 @@
                         "properties": {
                           "chartType": {
                             "type": "string",
-                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel"]
+                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel", "calculated"]
                           },
                           "source": {
                             "default": "companies",
@@ -44347,6 +44347,250 @@
                           "compareRange": {
                             "type": "string",
                             "enum": ["7d", "30d"]
+                          },
+                          "calculated": {
+                            "type": "object",
+                            "properties": {
+                              "operation": {
+                                "default": "divide",
+                                "type": "string",
+                                "enum": ["divide", "multiply", "subtract", "add"]
+                              },
+                              "a": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "b": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "format": {
+                                "default": "number",
+                                "type": "string",
+                                "enum": ["number", "percent", "currency"]
+                              },
+                              "trend": {
+                                "type": "string",
+                                "enum": ["day", "week", "month"]
+                              }
+                            },
+                            "required": ["a", "b"]
                           },
                           "xField": {
                             "type": "string",
@@ -69479,6 +69723,9 @@
                     "type": "string"
                   },
                   "opportunityId": {
+                    "type": "string"
+                  },
+                  "leadId": {
                     "type": "string"
                   },
                   "mentionedAgentIds": {
@@ -120396,7 +120643,7 @@
                         "properties": {
                           "chartType": {
                             "type": "string",
-                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel"]
+                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel", "calculated"]
                           },
                           "source": {
                             "default": "companies",
@@ -120480,6 +120727,250 @@
                           "compareRange": {
                             "type": "string",
                             "enum": ["7d", "30d"]
+                          },
+                          "calculated": {
+                            "type": "object",
+                            "properties": {
+                              "operation": {
+                                "default": "divide",
+                                "type": "string",
+                                "enum": ["divide", "multiply", "subtract", "add"]
+                              },
+                              "a": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "b": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "format": {
+                                "default": "number",
+                                "type": "string",
+                                "enum": ["number", "percent", "currency"]
+                              },
+                              "trend": {
+                                "type": "string",
+                                "enum": ["day", "week", "month"]
+                              }
+                            },
+                            "required": ["a", "b"]
                           },
                           "xField": {
                             "type": "string",
@@ -167080,7 +167571,7 @@
                         "properties": {
                           "chartType": {
                             "type": "string",
-                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel"]
+                            "enum": ["vertical", "horizontal", "line", "pie", "aggregate", "funnel", "calculated"]
                           },
                           "source": {
                             "default": "companies",
@@ -167164,6 +167655,250 @@
                           "compareRange": {
                             "type": "string",
                             "enum": ["7d", "30d"]
+                          },
+                          "calculated": {
+                            "type": "object",
+                            "properties": {
+                              "operation": {
+                                "default": "divide",
+                                "type": "string",
+                                "enum": ["divide", "multiply", "subtract", "add"]
+                              },
+                              "a": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "b": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "metric"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "companies",
+                                          "people",
+                                          "opportunities",
+                                          "leads",
+                                          "tasks",
+                                          "notes",
+                                          "forms",
+                                          "whatsapp-conversations",
+                                          "whatsapp-broadcasts",
+                                          "whatsapp-ai-campaign-recipients",
+                                          "whatsapp-attendances",
+                                          "whatsapp-conversation-events",
+                                          "whatsapp-sla-cycles",
+                                          "whatsapp-team-members",
+                                          "whatsapp-messages",
+                                          "whatsapp-broadcast-recipients",
+                                          "whatsapp-templates",
+                                          "whatsapp-costs",
+                                          "whatsapp-ai-campaign-actions",
+                                          "whatsapp-calls",
+                                          "whatsapp-charges",
+                                          "whatsapp-appointments",
+                                          "whatsapp-chatbot-sessions",
+                                          "whatsapp-flow-responses",
+                                          "whatsapp-ad-referrals",
+                                          "whatsapp-ad-spends",
+                                          "whatsapp-contacts",
+                                          "sd-tickets",
+                                          "sd-ticket-costs",
+                                          "sd-ticket-events",
+                                          "sd-kb-articles",
+                                          "crm-proposals",
+                                          "crm-contracts",
+                                          "crm-charges",
+                                          "crm-activities",
+                                          "crm-quotas",
+                                          "crm-health",
+                                          "crm-campaigns"
+                                        ]
+                                      },
+                                      "field": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "aggregation": {
+                                        "default": "count",
+                                        "type": "string",
+                                        "enum": ["count", "sum", "avg", "min", "max"]
+                                      },
+                                      "filters": {
+                                        "default": [],
+                                        "maxItems": 20,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "field": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 100
+                                            },
+                                            "operator": {
+                                              "type": "string",
+                                              "enum": ["contains", "equals", "not_equals", "is_empty", "is_not_empty"]
+                                            },
+                                            "value": {
+                                              "default": "",
+                                              "type": "string",
+                                              "maxLength": 500
+                                            }
+                                          },
+                                          "required": ["field", "operator"]
+                                        }
+                                      },
+                                      "period": {
+                                        "type": "string",
+                                        "enum": ["today", "7d", "30d", "90d", "month", "year"]
+                                      },
+                                      "periodField": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": ["kind", "source"]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "manual"
+                                      },
+                                      "value": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": ["kind", "value"]
+                                  }
+                                ]
+                              },
+                              "format": {
+                                "default": "number",
+                                "type": "string",
+                                "enum": ["number", "percent", "currency"]
+                              },
+                              "trend": {
+                                "type": "string",
+                                "enum": ["day", "week", "month"]
+                              }
+                            },
+                            "required": ["a", "b"]
                           },
                           "xField": {
                             "type": "string",
@@ -255357,6 +256092,9 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "code": {
+                  "type": "string"
+                },
                 "title": {
                   "type": "string"
                 },
@@ -255409,6 +256147,7 @@
               "required": [
                 "id",
                 "number",
+                "code",
                 "title",
                 "type",
                 "phaseName",

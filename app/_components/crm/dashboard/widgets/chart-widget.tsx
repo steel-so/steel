@@ -14,6 +14,8 @@ import {
   aggregateChart,
   aggregateCompare,
   aggregateTotal,
+  calculatedTrend,
+  calculatedValue,
   durationUnitSeconds,
   emptyValueLabel,
   formatAggregate,
@@ -39,7 +41,12 @@ import { FunnelChart } from '@/app/_components/crm/dashboard/widgets/funnel-char
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
 import { useDashboardLookups } from '@/src/hooks/use-crm-dashboard-tv'
-import type { ChartConfig } from '@/src/schemas/crm-dashboard.schema'
+import { formatIndicator } from '@/src/lib/calculated-indicator'
+import type {
+  CalculatedConfig,
+  CalculatedOperand,
+  ChartConfig,
+} from '@/src/schemas/crm-dashboard.schema'
 
 const COLORS = [
   '#6366f1',
@@ -107,13 +114,14 @@ function useChartRows(
   source: ChartConfig['source'],
   refreshKey: number,
   tv?: { token: string; widgetId: string },
+  idle = false,
 ): {
   items: Row[]
   isLoading: boolean
   error: string | null
   reload: () => void
 } {
-  const path = source === 'socials' ? '' : sourceResource(source)
+  const path = idle || source === 'socials' ? '' : sourceResource(source)
   const { items, isLoading, error, reload } = useDashboardRows(
     workspaceId,
     path,
@@ -203,14 +211,189 @@ export function AggregateTile({
   )
 }
 
-export function ChartWidget({
+export function ChartWidget(props: {
+  workspaceId: string
+  config: ChartConfig
+  /** Id do widget: no link da TV, os dados vêm por ele. */
+  widgetId?: string
+}) {
+  const { config, workspaceId } = props
+  if (config.chartType === 'calculated') {
+    return config.calculated ? (
+      <CalculatedWidget
+        workspaceId={workspaceId}
+        config={config}
+        calculated={config.calculated}
+      />
+    ) : (
+      <Empty message='Configure os dois operandos do indicador no painel.' />
+    )
+  }
+  return <StandardChartWidget {...props} />
+}
+
+/**
+ * Número único de um "Indicador calculado": mesmo estilo do `AggregateTile`,
+ * com o texto já formatado (número, % ou R$, ou "Sem dados").
+ */
+export function CalculatedTile({
+  text,
+  config,
+  tv,
+}: {
+  text: string
+  config: ChartConfig
+  tv: boolean
+}) {
+  const caption = tv || !config.title ? null : config.xAxisName
+  return (
+    <div
+      className='flex h-full flex-col items-center justify-center text-muted-foreground'
+      style={tv ? { containerType: 'size' } : undefined}
+    >
+      <span
+        data-testid='calculated-value'
+        className={cn(
+          'font-heading font-semibold text-foreground tabular-nums leading-none',
+          !tv && 'text-4xl',
+        )}
+        style={{
+          ...(config.color ? { color: config.color } : {}),
+          ...(tv ? { fontSize: 'min(62cqh, 26cqw)' } : {}),
+        }}
+      >
+        {text}
+      </span>
+      {caption ? (
+        <span className='mt-1 text-xs uppercase tracking-wide'>{caption}</span>
+      ) : null}
+    </div>
+  )
+}
+
+function useOperandRows(
+  workspaceId: string,
+  operand: CalculatedOperand,
+  refreshKey: number,
+  lookups: ReturnType<typeof useDashboardDisplay>['lookups'],
+) {
+  const source = operand.kind === 'metric' ? operand.source : undefined
+  const rows = useChartRows(
+    workspaceId,
+    source ?? 'companies',
+    refreshKey,
+    undefined,
+    source === undefined,
+  )
+  const names = useDashboardLookups(
+    !source || !sourceNeedsLookups(source) ? null : workspaceId,
+    lookups,
+    lookupModuleOf(source ?? 'companies'),
+  )
+  const labels = React.useMemo(
+    () => refLabelsOf(names, source),
+    [names, source],
+  )
+  return { ...rows, labels }
+}
+
+function CalculatedWidget({
+  workspaceId,
+  config,
+  calculated,
+}: {
+  workspaceId: string
+  config: ChartConfig
+  calculated: CalculatedConfig
+}) {
+  const { variant, refreshKey, lookups } = useDashboardDisplay()
+  const tv = variant === 'tv'
+  const a = useOperandRows(workspaceId, calculated.a, refreshKey, lookups)
+  const b = useOperandRows(workspaceId, calculated.b, refreshKey, lookups)
+  const labels = React.useMemo(
+    () => ({ a: a.labels, b: b.labels }),
+    [a.labels, b.labels],
+  )
+  const value = React.useMemo(
+    () => calculatedValue(calculated, a.items, b.items, undefined, labels),
+    [calculated, a.items, b.items, labels],
+  )
+  const trend = React.useMemo(
+    () => calculatedTrend(calculated, a.items, b.items, undefined, labels),
+    [calculated, a.items, b.items, labels],
+  )
+
+  if (a.isLoading || b.isLoading) return <Empty message='Carregando…' />
+  const error = a.error ?? b.error
+  if (error && a.items.length === 0 && b.items.length === 0) {
+    return (
+      <WidgetError
+        message={error}
+        onRetry={() => {
+          a.reload()
+          b.reload()
+        }}
+      />
+    )
+  }
+
+  const format = (n: number | null) =>
+    formatIndicator(n, calculated.format, config.decimals)
+
+  if (calculated.trend) {
+    const points = trend.filter((point) => point.value !== null)
+    if (points.length === 0)
+      return <Empty message='Sem dados para os filtros atuais.' />
+    return (
+      <ChartFrame legend={null}>
+        <ResponsiveLine
+          data={[
+            {
+              id: config.title || 'Indicador calculado',
+              data: points.map((point) => ({
+                x: point.label,
+                y: point.value as number,
+              })),
+            },
+          ]}
+          margin={{ top: 16, right: 32, bottom: 40, left: 56 }}
+          colors={[config.color ?? (tv ? TV_COLORS[0] : COLORS[0])]}
+          curve='monotoneX'
+          pointSize={6}
+          pointColor={{ from: 'color' }}
+          useMesh
+          yScale={{ type: 'linear', min: 'auto', max: 'auto' }}
+          axisBottom={{ tickSize: 0, tickPadding: 8 }}
+          axisLeft={{
+            tickSize: 0,
+            tickPadding: 8,
+            format: (n) => format(Number(n)),
+          }}
+          theme={tv ? TV_THEME : THEME}
+          tooltip={({ point }) => (
+            <ChartTooltip
+              color={point.seriesColor}
+              title={String(point.data.xFormatted)}
+              label={String(point.seriesId)}
+              value={format(Number(point.data.y))}
+              large={tv}
+            />
+          )}
+        />
+      </ChartFrame>
+    )
+  }
+
+  return <CalculatedTile text={format(value)} config={config} tv={tv} />
+}
+
+function StandardChartWidget({
   workspaceId,
   config,
   widgetId,
 }: {
   workspaceId: string
   config: ChartConfig
-  /** Id do widget: no link da TV, os dados vêm por ele. */
   widgetId?: string
 }) {
   const { variant, refreshKey, tvToken, lookups } = useDashboardDisplay()

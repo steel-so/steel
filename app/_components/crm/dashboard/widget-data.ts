@@ -1,4 +1,5 @@
 import { VIEW_SOURCE_FIELDS } from '@/app/_components/crm/dashboard/widget-meta'
+import { applyOperation } from '@/src/lib/calculated-indicator'
 import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import {
   WA_BROADCAST_STATUS_LABELS,
@@ -6,6 +7,8 @@ import {
 } from '@/src/lib/whatsapp/status-labels'
 import type {
   Aggregation,
+  CalculatedConfig,
+  CalculatedOperand,
   ChartConfig,
   ChartSource,
   DateBucket,
@@ -551,7 +554,10 @@ export function integerTicks(
 }
 
 /** Valor único das linhas conforme o modo de agregação. */
-function reduceRows(rows: Row[], config: ChartConfig): number {
+function reduceRows(
+  rows: Row[],
+  config: Pick<ChartConfig, 'aggregation' | 'yField'>,
+): number {
   const mode = effectiveAggregation(config, rows)
   const acc = newAcc()
   for (const row of rows) {
@@ -573,6 +579,127 @@ export function aggregateTotal(
     now,
   )
   return reduceRows(filtered, config)
+}
+
+/* ---------------------------- indicador calculado --------------------------- */
+
+type MetricOperand = Extract<CalculatedOperand, { kind: 'metric' }>
+
+function operandRows(
+  operand: MetricOperand,
+  rows: Row[],
+  now: Date,
+  labels?: RefLabels,
+): Row[] {
+  return applyPeriod(
+    rows.filter((row) => passesFilters(row, operand.filters, labels)),
+    operand,
+    now,
+  )
+}
+
+function reduceOperand(operand: MetricOperand, rows: Row[]): number {
+  return reduceRows(rows, {
+    aggregation: operand.aggregation,
+    yField: operand.field,
+  })
+}
+
+/** Valor de um operando: o número fixo, ou a agregação das linhas filtradas. */
+export function operandValue(
+  operand: CalculatedOperand,
+  rows: Row[],
+  now: Date = new Date(),
+  labels?: RefLabels,
+): number {
+  if (operand.kind === 'manual') return operand.value
+  return reduceOperand(operand, operandRows(operand, rows, now, labels))
+}
+
+/** Resultado do indicador (`null` sem resultado, ex.: divisão por zero). */
+export function calculatedValue(
+  config: CalculatedConfig,
+  rowsA: Row[],
+  rowsB: Row[],
+  now: Date = new Date(),
+  labels?: { a?: RefLabels; b?: RefLabels },
+): number | null {
+  return applyOperation(
+    config.operation,
+    operandValue(config.a, rowsA, now, labels?.a),
+    operandValue(config.b, rowsB, now, labels?.b),
+  )
+}
+
+function operandSeries(
+  operand: MetricOperand,
+  rows: Row[],
+  bucket: DateBucket,
+  now: Date,
+  labels?: RefLabels,
+): Map<string, { label: string; value: number }> {
+  const field = operand.periodField || defaultDateField(operand.source)
+  const groups = new Map<string, { label: string; rows: Row[] }>()
+  for (const row of operandRows(operand, rows, now, labels)) {
+    const found = dateBucketOf(row[field], bucket)
+    if (!found) continue
+    const group = groups.get(found.key) ?? { label: found.label, rows: [] }
+    group.rows.push(row)
+    groups.set(found.key, group)
+  }
+  const series = new Map<string, { label: string; value: number }>()
+  for (const [key, group] of groups) {
+    series.set(key, {
+      label: group.label,
+      value: reduceOperand(operand, group.rows),
+    })
+  }
+  return series
+}
+
+export type CalculatedPoint = {
+  key: string
+  label: string
+  value: number | null
+}
+
+/**
+ * O indicador balde a balde (dia, semana ou mês), em ordem cronológica. Cada
+ * operando agrupa pelo próprio campo de data; o número fixo vale em todos os
+ * baldes. Sem operando medido, não há série.
+ */
+export function calculatedTrend(
+  config: CalculatedConfig,
+  rowsA: Row[],
+  rowsB: Row[],
+  now: Date = new Date(),
+  labels?: { a?: RefLabels; b?: RefLabels },
+): CalculatedPoint[] {
+  const bucket = config.trend
+  if (!bucket) return []
+  const seriesA =
+    config.a.kind === 'metric'
+      ? operandSeries(config.a, rowsA, bucket, now, labels?.a)
+      : null
+  const seriesB =
+    config.b.kind === 'metric'
+      ? operandSeries(config.b, rowsB, bucket, now, labels?.b)
+      : null
+  const labelOf = new Map<string, string>()
+  for (const series of [seriesA, seriesB]) {
+    for (const [key, point] of series ?? []) labelOf.set(key, point.label)
+  }
+  const manualOf = (operand: CalculatedOperand) =>
+    operand.kind === 'manual' ? operand.value : 0
+  return [...labelOf.keys()].sort().map((key) => ({
+    key,
+    label: labelOf.get(key) as string,
+    value: applyOperation(
+      config.operation,
+      seriesA ? (seriesA.get(key)?.value ?? 0) : manualOf(config.a),
+      seriesB ? (seriesB.get(key)?.value ?? 0) : manualOf(config.b),
+    ),
+  }))
 }
 
 const COMPARE_RANGE_DAYS: Record<

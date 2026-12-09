@@ -1,4 +1,8 @@
 import z from 'zod'
+import {
+  CALCULATED_FORMATS,
+  CALCULATED_OPERATIONS,
+} from '@/src/lib/calculated-indicator'
 import { SalesConfigSchema } from '@/src/schemas/crm-sales-metrics.schema'
 import { CRM_SOCIAL_PLATFORMS } from '@/src/schemas/crm-social.schema'
 
@@ -70,6 +74,7 @@ export const CHART_TYPES = [
   'pie',
   'aggregate',
   'funnel',
+  'calculated',
 ] as const
 export type ChartType = (typeof CHART_TYPES)[number]
 
@@ -218,68 +223,124 @@ const dataWindowShape = {
   limit: z.number().int().min(1).max(500).optional(),
 }
 
+/** Agregações de um operando (sem o `auto` legado). */
+export const OPERAND_AGGREGATIONS = [
+  'count',
+  'sum',
+  'avg',
+  'min',
+  'max',
+] as const
+export type OperandAggregation = (typeof OPERAND_AGGREGATIONS)[number]
+
+/** Operando medido: agregação das linhas de uma fonte (filtros + período). */
+const CalculatedMetricOperandSchema = z.strictObject({
+  kind: z.literal('metric'),
+  source: z.enum(VIEW_SOURCES),
+  /** Campo agregado; ausente = contagem de registros. */
+  field: z.string().trim().max(100).optional(),
+  aggregation: z.enum(OPERAND_AGGREGATIONS).default('count'),
+  filters: z.array(ViewFilterSchema).max(20).default([]),
+  period: z.enum(PERIODS).optional(),
+  /** Campo de data do período (e da tendência); padrão `createdAt`. */
+  periodField: z.string().trim().max(100).optional(),
+})
+
+/** Operando fixo digitado à mão (ex.: investimento do mês). */
+const CalculatedManualOperandSchema = z.strictObject({
+  kind: z.literal('manual'),
+  value: z.number().finite(),
+})
+
+export const CalculatedOperandSchema = z.discriminatedUnion('kind', [
+  CalculatedMetricOperandSchema,
+  CalculatedManualOperandSchema,
+])
+export type CalculatedOperand = z.infer<typeof CalculatedOperandSchema>
+export type CalculatedMetricOperand = z.infer<
+  typeof CalculatedMetricOperandSchema
+>
+
+/** "Indicador calculado": `a <operação> b`, exibido como número, % ou R$. */
+export const CalculatedConfigSchema = z.strictObject({
+  operation: z.enum(CALCULATED_OPERATIONS).default('divide'),
+  a: CalculatedOperandSchema,
+  b: CalculatedOperandSchema,
+  format: z.enum(CALCULATED_FORMATS).default('number'),
+  /** Com tendência, mostra o indicador por dia/semana/mês em linha. */
+  trend: z.enum(DATE_BUCKETS).optional(),
+})
+export type CalculatedConfig = z.infer<typeof CalculatedConfigSchema>
+
 /**
  * Customização completa do chart. Os campos relevantes variam por
  * `chartType`; campos não usados pelo tipo são ignorados no render.
  * Agregação do valor: soma quando o campo de valor é numérico, senão
  * contagem.
  */
-export const ChartConfigSchema = z.object({
-  chartType: z.enum(CHART_TYPES),
+export const ChartConfigSchema = z
+  .object({
+    chartType: z.enum(CHART_TYPES),
 
-  // Dados
-  source: z.enum(CHART_SOURCES).default('companies'),
-  filters: z.array(ViewFilterSchema).max(20).default([]),
-  /** Redes a incluir quando source = "socials" (multi-select). */
-  platforms: z.array(z.enum(CRM_SOCIAL_PLATFORMS)).max(6).default([]),
-  /** Só usado quando `chartType === "aggregate"`. */
-  compareRange: CompareRangeSchema.optional(),
+    // Dados
+    source: z.enum(CHART_SOURCES).default('companies'),
+    filters: z.array(ViewFilterSchema).max(20).default([]),
+    /** Redes a incluir quando source = "socials" (multi-select). */
+    platforms: z.array(z.enum(CRM_SOCIAL_PLATFORMS)).max(6).default([]),
+    /** Só usado quando `chartType === "aggregate"`. */
+    compareRange: CompareRangeSchema.optional(),
+    /** Só usado (e obrigatório) quando `chartType === "calculated"`. */
+    calculated: CalculatedConfigSchema.optional(),
 
-  // Eixos / dados
-  xField: z.string().trim().max(100).optional(),
-  yField: z.string().trim().max(100).optional(),
-  groupBy: z.string().trim().max(100).optional(),
-  xSort: SortModeSchema.default('none'),
-  ySort: SortModeSchema.default('none'),
-  omitZero: z.boolean().default(false),
-  cumulative: z.boolean().default(false),
-  yMin: z.number().optional(),
-  yMax: z.number().optional(),
-  hideEmpty: z.boolean().default(false),
+    // Eixos / dados
+    xField: z.string().trim().max(100).optional(),
+    yField: z.string().trim().max(100).optional(),
+    groupBy: z.string().trim().max(100).optional(),
+    xSort: SortModeSchema.default('none'),
+    ySort: SortModeSchema.default('none'),
+    omitZero: z.boolean().default(false),
+    cumulative: z.boolean().default(false),
+    yMin: z.number().optional(),
+    yMax: z.number().optional(),
+    hideEmpty: z.boolean().default(false),
 
-  // Estilo
-  xAxisName: z.string().trim().max(100).default(''),
-  yAxisName: z.string().trim().max(100).default(''),
-  stacked: z.boolean().default(false),
-  dataLabels: z.boolean().default(false),
-  legend: z.boolean().default(true),
-  prefix: z.string().trim().max(20).default(''),
-  suffix: z.string().trim().max(20).default(''),
+    // Estilo
+    xAxisName: z.string().trim().max(100).default(''),
+    yAxisName: z.string().trim().max(100).default(''),
+    stacked: z.boolean().default(false),
+    dataLabels: z.boolean().default(false),
+    legend: z.boolean().default(true),
+    prefix: z.string().trim().max(20).default(''),
+    suffix: z.string().trim().max(20).default(''),
 
-  // Extensões (opcionais — configs antigas continuam iguais)
-  ...dataWindowShape,
-  aggregation: z.enum(AGGREGATIONS).optional(),
-  dateBucket: z.enum(DATE_BUCKETS).optional(),
-  /** Casas decimais do número exibido (padrão: 0 na contagem, até 1 na média). */
-  decimals: z.number().int().min(0).max(4).optional(),
-  /**
-   * Como o valor é exibido. Ausente: campos de tempo (minutos, horas, dias)
-   * viram "45min", "1h 54min", "2d 3h" sozinhos. `duration` força duração
-   * (lê o número como minutos); `number` força o número puro.
-   */
-  valueFormat: z.enum(['number', 'duration']).optional(),
-  /** Cor de destaque do número do "aggregate" (ex.: vermelho p/ violados). */
-  color: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida')
-    .optional(),
-  /**
-   * Limite (na unidade do campo, ex.: minutos) a partir do qual `color`
-   * vale. Ausente: a cor vale sempre; no limite ou abaixo, o número volta à
-   * cor normal.
-   */
-  colorAbove: z.number().optional(),
-})
+    // Extensões (opcionais — configs antigas continuam iguais)
+    ...dataWindowShape,
+    aggregation: z.enum(AGGREGATIONS).optional(),
+    dateBucket: z.enum(DATE_BUCKETS).optional(),
+    /** Casas decimais do número exibido (padrão: 0 na contagem, até 1 na média). */
+    decimals: z.number().int().min(0).max(4).optional(),
+    /**
+     * Como o valor é exibido. Ausente: campos de tempo (minutos, horas, dias)
+     * viram "45min", "1h 54min", "2d 3h" sozinhos. `duration` força duração
+     * (lê o número como minutos); `number` força o número puro.
+     */
+    valueFormat: z.enum(['number', 'duration']).optional(),
+    /** Cor de destaque do número do "aggregate" (ex.: vermelho p/ violados). */
+    color: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida')
+      .optional(),
+    /**
+     * Limite (na unidade do campo, ex.: minutos) a partir do qual `color`
+     * vale. Ausente: a cor vale sempre; no limite ou abaixo, o número volta à
+     * cor normal.
+     */
+    colorAbove: z.number().optional(),
+  })
+  .refine((config) => config.chartType !== 'calculated' || config.calculated, {
+    path: ['calculated'],
+    message: 'Informe os dois operandos do indicador',
+  })
 
 export const ViewConfigSchema = z.object({
   source: z.enum(VIEW_SOURCES),

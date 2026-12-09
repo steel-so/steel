@@ -35,6 +35,9 @@ function describeChart(config: Partial<ChartConfig>): string | null {
     config.xAxisName?.trim() ||
     (source && source !== 'socials' ? fieldLabel(source, config.xField) : null)
   const measure = config.yAxisName?.trim() || sourceLabel
+  if (config.chartType === 'calculated') {
+    return config.xAxisName?.trim() || 'Indicador calculado'
+  }
   if (config.chartType === 'aggregate') {
     return config.xAxisName?.trim() || sourceLabel || null
   }

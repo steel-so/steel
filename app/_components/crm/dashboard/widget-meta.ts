@@ -6,6 +6,7 @@ import {
   ChartLineData01Icon,
   FilterIcon,
   GlobeIcon,
+  PercentCircleIcon,
   PieChartIcon,
   PresentationBarChart01Icon,
   Table01Icon,
@@ -26,6 +27,10 @@ import {
   WA_SOURCE_LABELS,
   WA_SOURCE_PATH,
 } from '@/app/_components/whatsapp/dashboards/wa-source-fields'
+import type {
+  CalculatedFormat,
+  CalculatedOperation,
+} from '@/src/lib/calculated-indicator'
 import type {
   Aggregation,
   ChartSource,
@@ -93,6 +98,8 @@ export function widgetTypesForBasePath(basePath: string): WidgetTypeMeta[] {
 export type ChartTypeMeta = {
   type: ChartType
   label: string
+  /** Frase curta no seletor de formato. */
+  description?: string
   icon: typeof BarChartIcon
 }
 
@@ -107,6 +114,12 @@ export const CHART_TYPE_META: ChartTypeMeta[] = [
   { type: 'pie', label: 'Pizza', icon: PieChartIcon },
   { type: 'aggregate', label: 'Agregação', icon: Calculator01Icon },
   { type: 'funnel', label: 'Funil', icon: FilterIcon },
+  {
+    type: 'calculated',
+    label: 'Indicador calculado',
+    description: 'Divide, multiplica, soma ou subtrai duas métricas.',
+    icon: PercentCircleIcon,
+  },
 ]
 
 export type ViewField = { key: string; label: string }
@@ -369,6 +382,20 @@ export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   avg: 'Média',
   min: 'Mínimo',
   max: 'Máximo',
+}
+
+export const CALCULATED_OPERATION_LABELS: Record<CalculatedOperation, string> =
+  {
+    divide: 'A ÷ B',
+    multiply: 'A × B',
+    subtract: 'A − B',
+    add: 'A + B',
+  }
+
+export const CALCULATED_FORMAT_LABELS: Record<CalculatedFormat, string> = {
+  number: 'Número',
+  percent: 'Percentual (%)',
+  currency: 'Moeda (R$)',
 }
 
 export const DATE_BUCKET_LABELS: Record<DateBucket, string> = {
