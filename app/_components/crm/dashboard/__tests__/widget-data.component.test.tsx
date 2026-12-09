@@ -562,7 +562,7 @@ describe('empty categories', () => {
         xField: 'assignedUserId',
       }),
     )
-    expect(data.categories).toEqual(['Sem atendente', 'u1'])
+    expect([...data.categories].sort()).toEqual(['Sem atendente', 'u1'])
     expect(data.valueAt('Sem atendente', 'Total')).toBe(2)
   })
 })

@@ -100,7 +100,7 @@ describe('<FlowsList />', () => {
     mockFetch([{ match: BASE, status: 500, data: null }])
     renderWithQuery(<FlowsList workspaceId='ws_1' slug='demo' />)
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Não foi possível carregar',
+      'Erro ao buscar os formulários',
     )
   })
 
