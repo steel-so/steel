@@ -88,7 +88,7 @@ const COLUMNS: GridColumn[] = [
     kind: 'text',
     placeholder: 'Resumo do produto ou serviço',
   },
-  { key: 'active', header: 'Ativo', kind: 'boolean' },
+  { key: 'active', header: 'Ativo', kind: 'boolean', defaultValue: true },
   {
     key: 'ownerId',
     header: 'Responsável',

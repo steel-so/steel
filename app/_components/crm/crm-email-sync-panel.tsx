@@ -2,6 +2,7 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
@@ -247,6 +248,9 @@ function CrmEmailAccountsSection({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
+            {view.noResults && (
+              <TableNoResultsRow colSpan={3} onClear={view.clearSearch} />
+            )}
             {view.view.map((account) => (
               <TableRow key={account.id}>
                 <TableCell>
@@ -465,6 +469,9 @@ function CrmEmailMessagesSection({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
+            {view.noResults && (
+              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
+            )}
             {view.view.map((message) => (
               <TableRow key={message.id}>
                 <TableCell>
@@ -666,6 +673,9 @@ function CrmCalendarEventsSection({ workspaceId }: { workspaceId: string }) {
                   Nenhum evento
                 </TableCell>
               </TableRow>
+            )}
+            {view.noResults && (
+              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
             {view.view.map((event) => (
               <TableRow key={event.id}>

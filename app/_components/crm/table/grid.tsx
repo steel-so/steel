@@ -90,8 +90,8 @@ export type GridColumn = {
   /** select: opções fixas (enum) e estilos opcionais por valor (pílula). */
   options?: Option[]
   optionStyles?: Record<string, string>
-  /** select: valor padrão do rascunho (ex.: "NEW"). */
-  defaultValue?: string
+  /** Valor padrão do rascunho: select (ex.: "NEW") ou boolean (padrão false). */
+  defaultValue?: string | boolean
   /** relation: entidade relacionada (resolve nome e link). */
   relationKind?: RelationKind
   /** select/relation podem ser limpos (— nenhum —). */
@@ -1395,7 +1395,7 @@ export function draftInitialValues(
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {}
   for (const col of cols) {
-    if (col.kind === 'boolean') values[col.key] = false
+    if (col.kind === 'boolean') values[col.key] = col.defaultValue === true
     else if (col.kind === 'select' && col.defaultValue)
       values[col.key] = col.defaultValue
   }

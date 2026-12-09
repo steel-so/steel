@@ -254,6 +254,10 @@ export function CrmCustomerWorkspace({
         newLabel='Novo cliente'
         checked={checked}
         onCheckedChange={setChecked}
+        onClearFilters={() => {
+          setSearch('')
+          setOwnerId('')
+        }}
         activeFilters={ownerId ? 1 : 0}
         filters={
           <RecordFilter

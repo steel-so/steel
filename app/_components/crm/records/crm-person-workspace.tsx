@@ -211,6 +211,10 @@ export function CrmPersonWorkspace({
         newLabel='Novo contato'
         checked={checked}
         onCheckedChange={setChecked}
+        onClearFilters={() => {
+          setSearch('')
+          setCompanyId('')
+        }}
         activeFilters={companyId ? 1 : 0}
         filters={
           <RecordFilter

@@ -164,7 +164,9 @@ export function RecordPanel<T extends WithId>({
           >
             <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
           </Button>
-          <SheetTitle className='truncate capitalize'>{title}</SheetTitle>
+          <SheetTitle className='truncate first-letter:uppercase'>
+            {title}
+          </SheetTitle>
           {askKind && typeof recordName === 'string' && recordName ? (
             <AskSteelAiButton
               workspaceId={workspaceId}
