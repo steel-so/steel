@@ -80,6 +80,10 @@ beforeEach(() => {
     configurable: true,
     value: 1920,
   })
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true,
+    value: 1920,
+  })
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
     configurable: true,
     value: 1080,
