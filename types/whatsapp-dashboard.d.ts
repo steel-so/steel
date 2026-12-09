@@ -9,7 +9,7 @@ import type {
  * Rows of the Comunicação (WhatsApp) dashboard sources
  * (`GET /api/workspaces/[id]/whatsapp/dashboards/sources/[source]`).
  * Labels come in pt-BR (the widget engine groups/filters by text). No row
- * carries the contact's name or phone, so the sources are safe for a TV.
+ * carries the contact's name or phone.
  */
 
 /** One row per recipient of an AI campaign. */

@@ -38,14 +38,13 @@ function sales(
 }
 
 /**
- * "Vendas — TV": the sales kit on two screens of at most 6 blocks, sized to
- * read from across the room. Screen 1 is what moves the team every day
- * (goal, ranking, wins, today's scoreboard); screen 2 is the pipeline
- * health the leaders follow. The TV rotates between them every 30 s.
+ * "Vendas": the sales kit on two screens. Screen 1 is what moves the team
+ * every day (goal, ranking, wins, today's scoreboard); screen 2 is the
+ * pipeline health the leaders follow.
  */
-const SALES_TV: DashboardTemplateData = {
-  title: 'Vendas — TV',
-  settings: { pages: ['Metas do mês', 'Pipeline e funil'], rotateSeconds: 30 },
+const SALES: DashboardTemplateData = {
+  title: 'Vendas',
+  settings: { pages: ['Metas do mês', 'Pipeline e funil'] },
   widgets: [
     sales(0, [0, 0, 5, 7], { kind: 'goal', title: 'Meta do mês' }),
     sales(0, [5, 0, 4, 7], {
@@ -89,5 +88,5 @@ export const DASHBOARD_TEMPLATE_DATA: Record<
   DashboardTemplate,
   DashboardTemplateData
 > = {
-  'sales-tv': SALES_TV,
+  sales: SALES,
 }

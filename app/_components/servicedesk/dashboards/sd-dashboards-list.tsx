@@ -8,13 +8,12 @@ import {
   MoreVerticalIcon,
   PencilEdit02Icon,
   PresentationBarChart01Icon,
-  TvSmartIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -52,14 +51,9 @@ type DialogState =
   | { kind: 'delete'; dashboard: CrmDashboardDTO }
   | null
 
-/** `/<slug>/servicedesk/dashboards/<id>` (+ `/tv`). */
-export function sdDashboardHref(
-  slug: string,
-  dashboardId: string,
-  mode?: 'tv',
-): string {
-  const base = `/${slug}/servicedesk/dashboards/${dashboardId}`
-  return mode === 'tv' ? `${base}/tv` : base
+/** `/<slug>/servicedesk/dashboards/<id>`. */
+export function sdDashboardHref(slug: string, dashboardId: string): string {
+  return `/${slug}/servicedesk/dashboards/${dashboardId}`
 }
 
 function DashboardCard({
@@ -146,24 +140,13 @@ function DashboardCard({
           </DropdownMenu>
         ) : null}
       </div>
-      <Link
-        href={sdDashboardHref(slug, dashboard.id, 'tv')}
-        className={buttonVariants({
-          variant: 'outline',
-          size: 'xs',
-          className: 'relative z-10 self-start',
-        })}
-      >
-        <SteelIcon icon={TvSmartIcon} strokeWidth={2} />
-        Modo TV
-      </Link>
     </div>
   )
 }
 
 /**
  * Lista de painéis do ServiceDesk: criar, abrir, duplicar, renomear e
- * excluir. Os dois painéis padrão ("Dashboard analítico" e "KPIs (TV)") são
+ * excluir. Os dois painéis padrão ("Dashboard analítico" e "KPIs") são
  * semeados na liberação do módulo e aparecem aqui como quaisquer outros.
  */
 export function SdDashboardsList({
@@ -252,8 +235,7 @@ export function SdDashboardsList({
         <div data-tour='sd-dashboards-title'>
           <h1 className='font-semibold text-lg'>Painéis</h1>
           <p className='text-muted-foreground text-sm'>
-            Indicadores do ServiceDesk: SLA, backlog, MTTR, CSAT e custos. Abra
-            um painel no modo TV para exibir no telão da operação.
+            Indicadores do ServiceDesk: SLA, backlog, MTTR, CSAT e custos.
           </p>
         </div>
         {canCreate ? (

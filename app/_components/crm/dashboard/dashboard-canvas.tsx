@@ -3,12 +3,9 @@
 import {
   Add01Icon,
   Delete02Icon,
-  Link01Icon,
   PencilEdit02Icon,
   Tick02Icon,
-  Tv01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import Link from 'next/link'
 import * as React from 'react'
 import ReactGridLayout, {
   type Layout,
@@ -18,8 +15,7 @@ import {
   compactLayout,
   isCompactWidth,
 } from '@/app/_components/crm/dashboard/compact-layout'
-import { DashboardScreens } from '@/app/_components/crm/dashboard/tv/dashboard-screens'
-import { TvLinkDialog } from '@/app/_components/crm/dashboard/tv/tv-link-dialog'
+import { DashboardScreens } from '@/app/_components/crm/dashboard/dashboard-screens'
 import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
 import { WidgetPanel } from '@/app/_components/crm/dashboard/widget-panel'
 import {
@@ -28,14 +24,14 @@ import {
 } from '@/app/_components/crm/dashboard/widget-title'
 import { WidgetView } from '@/app/_components/crm/dashboard/widget-view'
 import { SteelIcon } from '@/components/icon/icon'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { ConfirmAction } from '@/components/ui/confirm-action'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import {
   updateCrmDashboardSettings,
   useCrmDashboard,
-} from '@/src/hooks/use-crm-dashboard-tv'
+} from '@/src/hooks/use-crm-dashboard'
 import {
   applyCrmDashboardWidgetLayout,
   deleteCrmDashboardWidget,
@@ -44,12 +40,8 @@ import {
 import {
   type CrmDashboardSettings,
   CrmDashboardSettingsSchema,
-  TV_MAX_BLOCKS_PER_PAGE,
 } from '@/src/schemas/crm-dashboard.schema'
 import type { CrmDashboardWidgetDTO } from '@/types/crm-dashboard'
-
-// Re-exported: the ServiceDesk TV imports the title from here.
-export { pageOfWidget, widgetTitle }
 
 const COLS = 12
 const ROW_HEIGHT = 40
@@ -69,14 +61,11 @@ export function DashboardCanvas({
   workspaceId,
   dashboardId,
   basePath = 'crm',
-  slug,
 }: {
   workspaceId: string
   dashboardId: string
   /** Segmento de módulo da API (`crm` ou `whatsapp`). */
   basePath?: string
-  /** Slug do workspace (link do modo TV). */
-  slug?: string
 }) {
   const {
     widgets: allWidgets,
@@ -86,10 +75,8 @@ export function DashboardCanvas({
     refetch: refetchWidgets,
   } = useCrmDashboardWidgets(workspaceId, dashboardId, basePath)
   const { width, containerRef, mounted } = useContainerWidth()
-  // Telas e modo TV são do CRM (o painel de Vendas vive lá).
+  // As telas são do CRM (o painel de Vendas vive lá).
   const isCrm = basePath === 'crm'
-  // O link da TV existe também nos painéis da Comunicação.
-  const isWhatsapp = basePath === 'whatsapp'
   const { dashboard, setDashboard } = useCrmDashboard(
     isCrm ? workspaceId : '',
     dashboardId,
@@ -114,7 +101,6 @@ export function DashboardCanvas({
 
   const [editMode, setEditMode] = React.useState(false)
   const [panelOpen, setPanelOpen] = React.useState(false)
-  const [tvLinkOpen, setTvLinkOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<CrmDashboardWidgetDTO | null>(
     null,
   )
@@ -288,42 +274,6 @@ export function DashboardCanvas({
             />
           </div>
         ) : null}
-        {isCrm && widgets.length > TV_MAX_BLOCKS_PER_PAGE ? (
-          <span className='text-muted-foreground text-xs'>
-            Na TV, até {TV_MAX_BLOCKS_PER_PAGE} blocos por tela leem bem.
-          </span>
-        ) : null}
-        {isWhatsapp ? (
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setTvLinkOpen(true)}
-          >
-            <SteelIcon icon={Link01Icon} strokeWidth={2} />
-            Link da TV
-          </Button>
-        ) : null}
-        {isCrm && slug ? (
-          <>
-            <Link
-              href={`/${slug}/crm/dashboards/${dashboardId}/tv`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              data-tour='crm-dashboard-tv'
-            >
-              <SteelIcon icon={Tv01Icon} strokeWidth={2} />
-              Modo TV
-            </Link>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => setTvLinkOpen(true)}
-              data-tour='crm-dashboard-tv-link'
-            >
-              <SteelIcon icon={Link01Icon} strokeWidth={2} />
-              Link da TV
-            </Button>
-          </>
-        ) : null}
         <Button
           variant='outline'
           size='sm'
@@ -459,15 +409,6 @@ export function DashboardCanvas({
           )
         }
       />
-      {isCrm || isWhatsapp ? (
-        <TvLinkDialog
-          open={tvLinkOpen}
-          onOpenChange={setTvLinkOpen}
-          workspaceId={workspaceId}
-          dashboardId={dashboardId}
-          basePath={isWhatsapp ? 'whatsapp' : 'crm'}
-        />
-      ) : null}
     </div>
   )
 }

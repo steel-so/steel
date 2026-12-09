@@ -119,7 +119,7 @@ export const PRICING_GROUPS: PricingGroup[] = [
       ),
       all(
         'sd-reports',
-        'Painéis, modo TV e relatórios de SLA agendados',
+        'Painéis e relatórios de SLA agendados',
         'Relatórios em PDF e CSV enviados por e-mail todo mês.',
       ),
       all(

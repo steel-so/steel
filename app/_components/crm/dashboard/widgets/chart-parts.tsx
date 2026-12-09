@@ -32,20 +32,13 @@ export function legendItemsOf(
  * Legenda HTML abaixo do gráfico: quebra em várias linhas, centralizada e
  * fora da área do SVG — não sobrepõe o eixo X por construção.
  */
-export function ChartLegend({
-  items,
-  large,
-}: {
-  items: LegendItem[]
-  large?: boolean
-}) {
+export function ChartLegend({ items }: { items: LegendItem[] }) {
   if (items.length === 0) return null
   return (
     <ul
       data-testid='chart-legend'
       className={cn(
         'flex max-h-24 shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 overflow-y-auto px-2 pt-1 pb-1 text-xs',
-        large && 'max-h-36 gap-x-4 text-base',
       )}
     >
       {items.map((item) => (
@@ -109,13 +102,11 @@ export function ChartTooltip({
   title,
   label,
   value,
-  large,
 }: {
   color?: string
   title?: string
   label: string
   value: string | number
-  large?: boolean
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
 
@@ -153,7 +144,6 @@ export function ChartTooltip({
       data-testid='chart-tooltip'
       className={cn(
         'pointer-events-none fixed top-0 left-0 z-[100] max-w-72 rounded-md border bg-popover px-2.5 py-1.5 text-popover-foreground text-xs shadow-md',
-        large && 'text-base',
       )}
     >
       {title ? <div className='mb-0.5 font-medium'>{title}</div> : null}

@@ -12,30 +12,15 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import {
   type CrmDashboardSettings,
   MAX_DASHBOARD_PAGES,
 } from '@/src/schemas/crm-dashboard.schema'
 
-/** Rotation choices of the TV (seconds; 0 = fixed on the first screen). */
-export const ROTATION_CHOICES = [0, 15, 30, 45, 60, 120] as const
-
-export function rotationLabel(seconds: number): string {
-  if (seconds === 0) return 'Sem rotação'
-  if (seconds < 60) return `A cada ${seconds} s`
-  return `A cada ${seconds / 60} min`
-}
-
 /**
- * Abas das telas do painel (1 a 3) e ajustes do modo TV: nome da tela,
- * remover a tela atual e o intervalo da rotação.
+ * Abas das telas do painel (1 a 3) e ajustes: nome da tela e remover a tela
+ * atual.
  */
 export function DashboardScreens({
   settings,
@@ -76,12 +61,7 @@ export function DashboardScreens({
   function addScreen() {
     if (settings.pages.length >= MAX_DASHBOARD_PAGES) return
     const pages = [...settings.pages, `Tela ${settings.pages.length + 1}`]
-    onChange({
-      ...settings,
-      pages,
-      // A second screen is pointless on a TV without rotation.
-      rotateSeconds: settings.rotateSeconds || 30,
-    })
+    onChange({ ...settings, pages })
     onSelect(pages.length - 1)
   }
 
@@ -130,8 +110,8 @@ export function DashboardScreens({
             <Button
               variant='ghost'
               size='icon-sm'
-              aria-label='Telas e modo TV'
-              title='Telas e modo TV'
+              aria-label='Telas do painel'
+              title='Telas do painel'
             >
               <SteelIcon icon={Settings02Icon} strokeWidth={2} />
             </Button>
@@ -150,30 +130,6 @@ export function DashboardScreens({
                 if (e.key === 'Enter') rename()
               }}
             />
-          </div>
-          <div className='space-y-1.5'>
-            <span className='block text-sm'>Rotação no modo TV</span>
-            <Select
-              value={String(settings.rotateSeconds)}
-              onValueChange={(value) =>
-                onChange({ ...settings, rotateSeconds: Number(value) })
-              }
-            >
-              <SelectTrigger className='w-full' aria-label='Rotação no modo TV'>
-                <span>{rotationLabel(settings.rotateSeconds)}</span>
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                {ROTATION_CHOICES.map((seconds) => (
-                  <SelectItem key={seconds} value={String(seconds)}>
-                    {rotationLabel(seconds)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className='text-muted-foreground text-xs'>
-              A TV alterna entre as telas com widgets. Até 8 blocos por tela
-              leem bem a distância.
-            </p>
           </div>
           {settings.pages.length > 1 ? (
             <Button

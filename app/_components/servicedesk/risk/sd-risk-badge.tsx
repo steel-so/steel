@@ -30,8 +30,8 @@ import {
  *
  * A cor da faixa vive num mapa fechado, no padrão do repositório
  * (`bg-<c>-500/10` + `text-<c>-700 dark:text-<c>-300`): escrita por extenso
- * porque o Tailwind não monta classe dinâmica, e legível no claro, no escuro
- * e no fundo escuro do modo TV. Fora da faixa, só token do tema.
+ * porque o Tailwind não monta classe dinâmica, e legível no claro e no escuro.
+ * Fora da faixa, só token do tema.
  */
 
 export const SD_RISK_TONE: Record<SdTicketRiskDTO['level'], string> = {

@@ -27,8 +27,9 @@ import { SdDashboardSeedService } from '../sd-dashboard-seed.service'
 import {
   SD_ANALYTIC_DASHBOARD_TITLE,
   SD_ANALYTIC_WIDGETS,
-  SD_TV_DASHBOARD_TITLE,
-  SD_TV_WIDGETS,
+  SD_KPI_DASHBOARD_TITLE,
+  SD_KPI_WIDGETS,
+  SD_LEGACY_KPI_DASHBOARD_TITLE,
 } from '../sd-dashboard-seed-data'
 
 const dashboards = vi.mocked(CrmDashboardRepository)
@@ -45,7 +46,7 @@ function created(title: string) {
 }
 
 describe('SdDashboardSeedService.seedDefaults', () => {
-  it('creates the analytic and TV dashboards with every widget', async () => {
+  it('creates the analytic and KPI dashboards with every widget', async () => {
     dashboards.listByWorkspace.mockResolvedValue(ok([]))
     dashboards.create.mockImplementation(async (data) => created(data.title))
     widgets.create.mockResolvedValue(ok(createFakeCrmDashboardWidget()))
@@ -56,7 +57,7 @@ describe('SdDashboardSeedService.seedDefaults', () => {
 
     expect(summary.created).toEqual([
       SD_ANALYTIC_DASHBOARD_TITLE,
-      SD_TV_DASHBOARD_TITLE,
+      SD_KPI_DASHBOARD_TITLE,
     ])
     expect(dashboards.listByWorkspace).toHaveBeenCalledWith(
       'ws1',
@@ -65,11 +66,11 @@ describe('SdDashboardSeedService.seedDefaults', () => {
     expect(dashboards.create).toHaveBeenCalledWith({
       workspaceId: 'ws1',
       createdById: 'u1',
-      title: SD_TV_DASHBOARD_TITLE,
+      title: SD_KPI_DASHBOARD_TITLE,
       module: 'SERVICE_DESK',
     })
     expect(widgets.create).toHaveBeenCalledTimes(
-      SD_ANALYTIC_WIDGETS.length + SD_TV_WIDGETS.length,
+      SD_ANALYTIC_WIDGETS.length + SD_KPI_WIDGETS.length,
     )
     expect(auditMutation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -87,7 +88,7 @@ describe('SdDashboardSeedService.seedDefaults', () => {
     dashboards.listByWorkspace.mockResolvedValue(
       ok([
         createFakeCrmDashboard({ title: SD_ANALYTIC_DASHBOARD_TITLE }),
-        createFakeCrmDashboard({ title: SD_TV_DASHBOARD_TITLE }),
+        createFakeCrmDashboard({ title: SD_KPI_DASHBOARD_TITLE }),
       ]),
     )
     const summary = expectOk(
@@ -96,6 +97,20 @@ describe('SdDashboardSeedService.seedDefaults', () => {
     expect(summary.created).toEqual([])
     expect(dashboards.create).not.toHaveBeenCalled()
     expect(logger.info).not.toHaveBeenCalled()
+  })
+
+  it('does not recreate the KPI dashboard that still has its legacy title', async () => {
+    dashboards.listByWorkspace.mockResolvedValue(
+      ok([
+        createFakeCrmDashboard({ title: SD_ANALYTIC_DASHBOARD_TITLE }),
+        createFakeCrmDashboard({ title: SD_LEGACY_KPI_DASHBOARD_TITLE }),
+      ]),
+    )
+    const summary = expectOk(
+      await SdDashboardSeedService.seedDefaults('ws1', 'u1'),
+    )
+    expect(summary.created).toEqual([])
+    expect(dashboards.create).not.toHaveBeenCalled()
   })
 
   it('recreates only the missing dashboard', async () => {
@@ -107,8 +122,8 @@ describe('SdDashboardSeedService.seedDefaults', () => {
     const summary = expectOk(
       await SdDashboardSeedService.seedDefaults('ws1', 'u1'),
     )
-    expect(summary.created).toEqual([SD_TV_DASHBOARD_TITLE])
-    expect(widgets.create).toHaveBeenCalledTimes(SD_TV_WIDGETS.length)
+    expect(summary.created).toEqual([SD_KPI_DASHBOARD_TITLE])
+    expect(widgets.create).toHaveBeenCalledTimes(SD_KPI_WIDGETS.length)
   })
 
   it('logs a failed widget and keeps going', async () => {
@@ -144,7 +159,7 @@ describe('SdDashboardSeedService.seedDefaults', () => {
 
 describe('seeded widget configs', () => {
   it('are valid for their widget type and only use ServiceDesk sources', () => {
-    for (const widget of [...SD_ANALYTIC_WIDGETS, ...SD_TV_WIDGETS]) {
+    for (const widget of [...SD_ANALYTIC_WIDGETS, ...SD_KPI_WIDGETS]) {
       const schema =
         widget.type === 'CHART' ? ChartConfigSchema : ViewConfigSchema
       const parsed = schema.parse(widget.config)
@@ -154,8 +169,8 @@ describe('seeded widget configs', () => {
     }
   })
 
-  it('cover the TV KPIs requested by the managers', () => {
-    const titles = SD_TV_WIDGETS.map(
+  it('cover the KPIs requested by the managers', () => {
+    const titles = SD_KPI_WIDGETS.map(
       (w) => (w.config as { title?: string }).title,
     )
     expect(titles).toEqual(

@@ -12,10 +12,8 @@ export const CreateCrmDashboardSchema = z.object({
 
 export type CreateCrmDashboardDTO = z.infer<typeof CreateCrmDashboardSchema>
 
-/** A dashboard has 1 to 3 screens (pages); the TV can rotate between them. */
+/** A dashboard has 1 to 3 screens (pages). */
 export const MAX_DASHBOARD_PAGES = 3
-/** Blocks per screen that still read well on a TV across the room. */
-export const TV_MAX_BLOCKS_PER_PAGE = 8
 
 export const CrmDashboardSettingsSchema = z.object({
   /** Screen titles; the count is the number of screens. */
@@ -24,14 +22,6 @@ export const CrmDashboardSettingsSchema = z.object({
     .min(1)
     .max(MAX_DASHBOARD_PAGES)
     .default(['Tela 1']),
-  /** TV rotation between screens, in seconds (0 = no rotation). */
-  rotateSeconds: z
-    .number()
-    .int()
-    .refine((value) => value === 0 || (value >= 10 && value <= 600), {
-      message: 'Use 0 (sem rotação) ou de 10 a 600 segundos',
-    })
-    .default(0),
 })
 
 export type CrmDashboardSettings = z.infer<typeof CrmDashboardSettingsSchema>
@@ -216,7 +206,7 @@ export type Period = (typeof PERIODS)[number]
 
 /** Campos opcionais comuns a chart e view (ausentes = comportamento legado). */
 const dataWindowShape = {
-  /** Título exibido no cabeçalho do widget (e em destaque no modo TV). */
+  /** Título exibido no cabeçalho do widget. */
   title: z.string().trim().max(120).optional(),
   period: z.enum(PERIODS).optional(),
   periodField: z.string().trim().max(100).optional(),
@@ -465,18 +455,10 @@ export type CrmDashboardWidgetLayoutBatchDTO = z.infer<
   typeof CrmDashboardWidgetLayoutBatchSchema
 >
 
-/* ------------------------------ TV and templates ----------------------------- */
-
-export const CreateCrmDashboardTvLinkSchema = z.object({
-  name: z.string().trim().min(1, 'Dê um nome ao link').max(80).default('TV'),
-})
-
-export type CreateCrmDashboardTvLinkDTO = z.infer<
-  typeof CreateCrmDashboardTvLinkSchema
->
+/* -------------------------------- templates -------------------------------- */
 
 /** Ready-made dashboards a workspace can start from in one click. */
-export const DASHBOARD_TEMPLATES = ['sales-tv'] as const
+export const DASHBOARD_TEMPLATES = ['sales'] as const
 export type DashboardTemplate = (typeof DASHBOARD_TEMPLATES)[number]
 
 export const CreateCrmDashboardFromTemplateSchema = z.object({

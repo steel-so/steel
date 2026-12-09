@@ -128,7 +128,7 @@ const PRINCIPLES: Principle[] = [
       },
       {
         type: 'p',
-        text: 'Sem isso, alguém passa horas montando planilha que fica velha no dia seguinte. No Steel, o SLA é medido sobre o calendário útil de cada operação, os dashboards saem dos mesmos dados que o time usa, o modo TV deixa a fila visível na parede e os relatórios de SLA chegam agendados por e-mail. O retrato reflete o que está acontecendo, não o esforço de quem montou o relatório.',
+        text: 'Sem isso, alguém passa horas montando planilha que fica velha no dia seguinte. No Steel, o SLA é medido sobre o calendário útil de cada operação, os dashboards saem dos mesmos dados que o time usa, os relatórios de SLA chegam agendados por e-mail. O retrato reflete o que está acontecendo, não o esforço de quem montou o relatório.',
       },
     ],
   },

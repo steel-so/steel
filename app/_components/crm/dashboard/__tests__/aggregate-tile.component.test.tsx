@@ -13,12 +13,7 @@ const config = (input: Record<string, unknown> = {}) =>
 
 function colorOf(value: number, input: Record<string, unknown>) {
   render(
-    <AggregateTile
-      value={value}
-      config={config(input)}
-      changePct={null}
-      tv={false}
-    />,
+    <AggregateTile value={value} config={config(input)} changePct={null} />,
   )
   return screen.getByTestId('aggregate-value').style.color
 }
@@ -46,7 +41,6 @@ describe('<AggregateTile />', () => {
         value={3}
         config={config({ xAxisName: 'Maior espera agora' })}
         changePct={null}
-        tv={false}
       />,
     )
     expect(screen.queryByText('Maior espera agora')).toBeNull()
@@ -58,7 +52,6 @@ describe('<AggregateTile />', () => {
         value={3}
         config={config({ title: 'Fila', xAxisName: 'Maior espera agora' })}
         changePct={null}
-        tv={false}
       />,
     )
     expect(screen.getByText('Maior espera agora')).toBeTruthy()

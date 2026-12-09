@@ -14,7 +14,7 @@ import {
 
 type Params = { params: Promise<{ id: string }> }
 
-/** Creates a ready-made dashboard (`{ template: 'sales-tv' }`). */
+/** Creates a ready-made dashboard (`{ template: 'sales' }`). */
 export const POST = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)

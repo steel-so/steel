@@ -1,12 +1,11 @@
 import type {
   CrmDashboard,
-  CrmDashboardTvLink,
   CrmDashboardWidget,
   CrmWidgetType,
   ModuleKind,
   Prisma,
 } from '@prisma/client'
-import { crmTvLinkNotFound, notFound } from '@/src/errors'
+import { notFound } from '@/src/errors'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -222,92 +221,6 @@ export const CrmDashboardWidgetRepository = {
       return ok(undefined)
     } catch (error) {
       return err(dbError('Failed to apply CRM dashboard widget layout', error))
-    }
-  },
-}
-
-export const CrmDashboardTvLinkRepository = {
-  async listByDashboard(
-    dashboardId: string,
-  ): Promise<Result<CrmDashboardTvLink[]>> {
-    try {
-      const links = await prisma.crmDashboardTvLink.findMany({
-        where: { dashboardId, revokedAt: null },
-        orderBy: { createdAt: 'desc' },
-      })
-      return ok(links)
-    } catch (error) {
-      return err(dbError('Failed to list CRM dashboard TV links', error))
-    }
-  },
-
-  async findById(
-    id: string,
-    dashboardId: string,
-  ): Promise<Result<CrmDashboardTvLink>> {
-    try {
-      const link = await prisma.crmDashboardTvLink.findFirst({
-        where: { id, dashboardId, revokedAt: null },
-      })
-      if (!link) return err(crmTvLinkNotFound())
-      return ok(link)
-    } catch (error) {
-      return err(dbError('Failed to find CRM dashboard TV link', error))
-    }
-  },
-
-  /** Live link by token, with its dashboard (soft-deleted or not). */
-  async findByToken(
-    token: string,
-  ): Promise<Result<CrmDashboardTvLink & { dashboard: CrmDashboard }>> {
-    try {
-      const link = await prisma.crmDashboardTvLink.findFirst({
-        where: { token, revokedAt: null },
-        include: { dashboard: true },
-      })
-      if (!link) return err(crmTvLinkNotFound())
-      return ok(link)
-    } catch (error) {
-      return err(dbError('Failed to find CRM dashboard TV link', error))
-    }
-  },
-
-  async create(data: {
-    workspaceId: string
-    dashboardId: string
-    token: string
-    name: string
-    createdById: string
-  }): Promise<Result<CrmDashboardTvLink>> {
-    try {
-      const link = await prisma.crmDashboardTvLink.create({ data })
-      return ok(link)
-    } catch (error) {
-      return err(dbError('Failed to create CRM dashboard TV link', error))
-    }
-  },
-
-  async revoke(id: string): Promise<Result<void>> {
-    try {
-      await prisma.crmDashboardTvLink.update({
-        where: { id },
-        data: { revokedAt: new Date() },
-      })
-      return ok(undefined)
-    } catch (error) {
-      return err(dbError('Failed to revoke CRM dashboard TV link', error))
-    }
-  },
-
-  async touch(id: string, at: Date): Promise<Result<void>> {
-    try {
-      await prisma.crmDashboardTvLink.update({
-        where: { id },
-        data: { lastUsedAt: at },
-      })
-      return ok(undefined)
-    } catch (error) {
-      return err(dbError('Failed to touch CRM dashboard TV link', error))
     }
   },
 }

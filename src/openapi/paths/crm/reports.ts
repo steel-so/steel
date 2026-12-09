@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   CreateCrmDashboardFromTemplateSchema,
   CreateCrmDashboardSchema,
-  CreateCrmDashboardTvLinkSchema,
   CreateCrmDashboardWidgetSchema,
   CrmDashboardWidgetLayoutBatchSchema,
   UpdateCrmDashboardSchema,
@@ -23,19 +22,12 @@ import {
   CrmDashboardDTO,
   CrmDashboardLookupsDTO,
   CrmDashboardSourceRowDTO,
-  CrmDashboardTvLinkDTO,
   CrmDashboardWidgetDTO,
   CrmReportDataDTO,
   CrmReportDTO,
   CrmSalesMetricDTO,
 } from '../../schemas/crm/reports'
-import {
-  CRM_ERRORS,
-  CRM_PRIVILEGED_ERRORS,
-  crmAccess,
-  describe,
-  notFoundError,
-} from './shared'
+import { CRM_ERRORS, crmAccess, describe, notFoundError } from './shared'
 
 /**
  * CRM · Relatórios e dashboards — `reports`, `dashboards` e widgets.
@@ -63,10 +55,6 @@ const WIDGET_NOT_FOUND = notFoundError(
   'CrmDashboardWidget',
   'Widget inexistente neste dashboard',
 )
-const TV_LINK_NOT_FOUND: ErrorEntry = {
-  code: 'CRM_TV_LINK_NOT_FOUND',
-  when: 'Link inexistente, já revogado ou de outro dashboard',
-}
 
 const RUN_NOTE =
   'Cada dataset é lido pelo service da fonte com a permissão `VIEW` do usuário (e, para `whatsapp_*`, com o módulo Comunicação habilitado) — sem acesso a uma fonte, a execução falha com o erro dela (`403`).'
@@ -262,7 +250,7 @@ export const crmReportsRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Obter dashboard',
     description: describe(
-      'Título, telas (`settings.pages`) e rotação do modo TV (`settings.rotateSeconds`).',
+      'Título e telas (`settings.pages`).',
       crmAccess('dashboards', 'VIEW'),
     ),
     params: { dashboardId: DASHBOARD_ID },
@@ -298,7 +286,7 @@ export const crmReportsRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Dados de uma fonte dos dashboards',
     description: describe(
-      'Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde, campanhas e mudanças de etapa dos leads; `crm-leads` e `crm-opportunities` trazem as linhas das listas de leads e oportunidades com a equipe do responsável e, nos leads, as durações do ciclo de vendas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace; não são servidas no modo TV.',
+      'Linhas achatadas que os widgets agregam no navegador (contagem, soma, média, baldes de data, período, comparação): propostas, contratos, cobranças, atividades, metas, saúde, campanhas e mudanças de etapa dos leads; `crm-leads` e `crm-opportunities` trazem as linhas das listas de leads e oportunidades com a equipe do responsável e, nos leads, as durações do ciclo de vendas. Histórico de 400 dias (metas e saúde são o estado atual), com teto de linhas por fonte. Só dados do workspace.',
       crmAccess('dashboards', 'VIEW'),
     ),
     params: {
@@ -331,13 +319,13 @@ export const crmReportsRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Criar dashboard a partir de modelo',
     description: describe(
-      '`sales-tv` cria o painel "Vendas — TV": o kit de Vendas em duas telas (metas e ranking; pipeline e funil) que alternam a cada 30 s no modo TV.',
+      '`sales` cria o painel "Vendas": o kit de Vendas em duas telas (metas e ranking; pipeline e funil).',
       crmAccess('dashboards', 'CREATE'),
     ),
     consent: true,
     body: {
       schema: CreateCrmDashboardFromTemplateSchema,
-      example: { template: 'sales-tv' },
+      example: { template: 'sales' },
     },
     responses: {
       201: { description: 'Dashboard criado.', schema: CrmDashboardDTO },
@@ -355,7 +343,7 @@ export const crmReportsRoutes: RouteConfig[] = [
     body: {
       schema: UpdateCrmDashboardSchema,
       example: {
-        settings: { pages: ['Metas', 'Pipeline'], rotateSeconds: 30 },
+        settings: { pages: ['Metas', 'Pipeline'] },
       },
     },
     responses: {
@@ -514,59 +502,5 @@ export const crmReportsRoutes: RouteConfig[] = [
       200: { description: 'Métrica.', schema: CrmSalesMetricDTO },
     },
     errors: CRM_ERRORS,
-  },
-
-  /* ------------------------------- link da TV ------------------------------ */
-  {
-    method: 'get',
-    path: '/workspaces/{id}/crm/dashboards/{dashboardId}/tv-links',
-    tags: TAGS,
-    summary: 'Listar links da TV',
-    description: describe(
-      'Links ativos (não revogados) do modo TV deste dashboard.',
-      crmAccess('privileged'),
-    ),
-    params: { dashboardId: DASHBOARD_ID },
-    responses: {
-      200: {
-        description: 'Links.',
-        schema: z.array(CrmDashboardTvLinkDTO),
-      },
-    },
-    errors: [...CRM_PRIVILEGED_ERRORS, DASHBOARD_NOT_FOUND],
-  },
-  {
-    method: 'post',
-    path: '/workspaces/{id}/crm/dashboards/{dashboardId}/tv-links',
-    tags: TAGS,
-    summary: 'Criar link da TV',
-    description: describe(
-      'Gera um link somente leitura (`/tv/<token>`, 192 bits aleatórios) para abrir o painel numa TV sem login. A tela lê os dados em nome de quem criou o link: se essa pessoa sair do workspace, o link para de funcionar.',
-      crmAccess('privileged'),
-    ),
-    params: { dashboardId: DASHBOARD_ID },
-    consent: true,
-    body: {
-      schema: CreateCrmDashboardTvLinkSchema,
-      example: { name: 'TV da sala de vendas' },
-    },
-    responses: {
-      201: { description: 'Link criado.', schema: CrmDashboardTvLinkDTO },
-    },
-    errors: [...CRM_PRIVILEGED_ERRORS, DASHBOARD_NOT_FOUND],
-  },
-  {
-    method: 'delete',
-    path: '/workspaces/{id}/crm/dashboards/{dashboardId}/tv-links/{linkId}',
-    tags: TAGS,
-    summary: 'Revogar link da TV',
-    description: describe(
-      'A tela que usa o link para na próxima atualização.',
-      crmAccess('privileged'),
-    ),
-    params: { dashboardId: DASHBOARD_ID, linkId: 'ID do link.' },
-    consent: true,
-    responses: { 200: { description: 'Link revogado.', schema: null } },
-    errors: [...CRM_PRIVILEGED_ERRORS, DASHBOARD_NOT_FOUND, TV_LINK_NOT_FOUND],
   },
 ]

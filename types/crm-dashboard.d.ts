@@ -9,7 +9,7 @@ export interface CrmDashboardDTO {
   createdById: string
   updatedById: string | null
   position: number
-  /** Screens (pages) and TV rotation. */
+  /** Screens (pages). */
   settings: CrmDashboardSettings
   createdAt: string
   updatedAt: string
@@ -32,19 +32,6 @@ export interface CrmDashboardWidgetDTO {
   updatedAt: string
 }
 
-/** Read-only TV link of a dashboard (`/tv/<token>`). */
-export interface CrmDashboardTvLinkDTO {
-  id: string
-  dashboardId: string
-  name: string
-  /** Path of the TV page, `/tv/<token>`. */
-  path: string
-  createdById: string
-  lastUsedAt: string | null
-  revokedAt: string | null
-  createdAt: string
-}
-
 /**
  * Names of the ids CRM rows carry (stage, pipeline, owner), so charts and
  * tables show "Proposta enviada" and "Ana Souza" instead of cuid2 ids.
@@ -59,15 +46,4 @@ export interface CrmDashboardLookupsDTO {
     color: string | null
   }[]
   users: { id: string; name: string; image: string | null }[]
-}
-
-/** Everything the public TV page needs to boot (`GET /api/crm/tv/<token>`). */
-export interface CrmDashboardTvBootDTO {
-  /** Module of the dashboard behind the link. */
-  module: 'CRM' | 'COMMUNICATION'
-  workspaceName: string
-  timeZone: string
-  dashboard: Pick<CrmDashboardDTO, 'id' | 'title' | 'settings'>
-  widgets: CrmDashboardWidgetDTO[]
-  lookups: CrmDashboardLookupsDTO
 }

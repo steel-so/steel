@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useDashboardDisplay } from '@/app/_components/crm/dashboard/dashboard-display'
 import { fetchWithRetry } from '@/src/lib/fetch-retry'
 import type {
   SalesConfig,
@@ -25,14 +24,11 @@ export function salesMetricsQuery(config: SalesConfig): string {
   return params.toString()
 }
 
-/** URL of the metric: workspace route, or the widget route of a TV link. */
+/** URL of the metric on the workspace route. */
 export function salesMetricUrl(
   config: SalesConfig,
-  target: { workspaceId: string; tvToken?: string; widgetId?: string },
+  target: { workspaceId: string },
 ): string {
-  if (target.tvToken && target.widgetId) {
-    return `/api/crm/tv/${target.tvToken}/widgets/${target.widgetId}`
-  }
   return `/api/workspaces/${target.workspaceId}/crm/sales-metrics?${salesMetricsQuery(config)}`
 }
 
@@ -51,14 +47,12 @@ async function load(url: string): Promise<SalesMetric> {
 }
 
 /**
- * A metric of the sales kit. Refetches when the TV refreshes
- * (`refreshKey`) or every `pollMs` (wins feed), keeping the last numbers
- * on screen meanwhile.
+ * A metric of the sales kit. Refetches every `pollMs` (wins feed), keeping
+ * the last numbers on screen meanwhile.
  */
 export function useSalesMetric(
   config: SalesConfig,
   workspaceId: string,
-  widgetId?: string,
   pollMs?: number,
 ): {
   metric: SalesMetric | null
@@ -66,8 +60,7 @@ export function useSalesMetric(
   isLoading: boolean
   reload: () => void
 } {
-  const { refreshKey, tvToken } = useDashboardDisplay()
-  const url = salesMetricUrl(config, { workspaceId, tvToken, widgetId })
+  const url = salesMetricUrl(config, { workspaceId })
   const [metric, setMetric] = React.useState<SalesMetric | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [isLoading, setIsLoading] = React.useState(true)
@@ -98,7 +91,7 @@ export function useSalesMetric(
     return () => {
       active = false
     }
-  }, [url, refreshKey, tick])
+  }, [url, tick])
 
   return { metric, error, isLoading, reload }
 }

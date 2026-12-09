@@ -390,7 +390,7 @@ export function WidgetPanel({
 
 /* --------------------------------- passo 1 --------------------------------- */
 
-/** Título vazio vira o nome da métrica (o cabeçalho da TV nunca fica em branco). */
+/** Título vazio vira o nome da métrica (o cabeçalho nunca fica em branco). */
 function withDefaultTitle(config: SalesConfig): Pick<SalesConfig, 'title'> {
   return { title: config.title?.trim() || salesKindMeta(config.kind).label }
 }

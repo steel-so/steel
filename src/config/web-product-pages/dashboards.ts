@@ -8,9 +8,7 @@ import {
   Note01Icon,
   PieChartIcon,
   RefreshIcon,
-  RepeatIcon,
   Table01Icon,
-  Tv01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { ProductPage } from '@/src/schemas/web-product-page.schema'
 
@@ -18,17 +16,17 @@ export const dashboardsPage: ProductPage = {
   slug: 'dashboards',
   kind: 'feature',
   template: 'rhythm',
-  label: 'Dashboards e modo TV',
+  label: 'Dashboards',
   meta: {
-    title: 'Dashboards e modo TV para o time | Steel',
+    title: 'Dashboards para o time | Steel',
     description:
-      'Painéis com gráficos, tabelas e indicadores sobre chamados, vendas e conversas, e um modo TV em tela cheia que se atualiza e alterna sozinho.',
+      'Painéis com gráficos, tabelas e indicadores sobre chamados, vendas e conversas, com widgets que você arrasta, redimensiona e filtra.',
   },
   hero: {
-    eyebrow: 'Dashboards e modo TV',
+    eyebrow: 'Dashboards',
     title: 'A operação inteira num painel que o time inteiro enxerga',
     subtitle:
-      'Monte painéis com gráficos, tabelas e indicadores sobre os dados do ServiceDesk, do CRM e do WhatsApp. Coloque na TV da sala e deixe atualizar sozinho.',
+      'Monte painéis com gráficos, tabelas e indicadores sobre os dados do ServiceDesk, do CRM e do WhatsApp. Todo o time enxerga os mesmos números.',
     window: {
       title: 'ServiceDesk',
       nav: ['Início', 'Chamados', 'Painéis', 'Análise de risco'],
@@ -86,13 +84,13 @@ export const dashboardsPage: ProductPage = {
       {
         title: 'Painéis prontos',
         description:
-          'O ServiceDesk chega com os painéis "Analítico" e "KPIs (TV)" semeados, prontos para usar no primeiro dia.',
+          'O ServiceDesk chega com os painéis "Analítico" e "KPIs" semeados, prontos para usar no primeiro dia.',
         visual: {
           kind: 'list',
           title: 'Painéis do ServiceDesk',
           items: [
             { label: 'Analítico', meta: 'Padrão', tone: 'brand' },
-            { label: 'KPIs (TV)', meta: 'Padrão', tone: 'brand' },
+            { label: 'KPIs', meta: 'Padrão', tone: 'brand' },
             { label: 'Fila do N2', meta: 'Criado pelo time', tone: 'neutral' },
           ],
         },
@@ -116,16 +114,19 @@ export const dashboardsPage: ProductPage = {
   },
   rows: [
     {
-      eyebrow: 'Modo TV',
-      title: 'Na parede da operação, sem ninguém mexer',
+      eyebrow: 'Números ao vivo',
+      title: 'A operação de hoje, sem montar planilha',
       description:
-        'O modo TV abre o painel em tela cheia e se atualiza sozinho. Com vários painéis, ele alterna entre eles no intervalo que você definir.',
+        'Os widgets leem os dados direto da fonte: o painel mostra a fila, o SLA e os resultados do momento, sem ninguém exportar nada.',
       bullets: [
-        { icon: Tv01Icon, text: 'Tela cheia, pensada para leitura de longe' },
-        { icon: RefreshIcon, text: 'Atualização automática dos números' },
+        { icon: RefreshIcon, text: 'Números lidos direto da fonte' },
         {
-          icon: RepeatIcon,
-          text: 'Rodízio entre painéis, com intervalo configurável',
+          icon: DashboardSquare01Icon,
+          text: 'Painéis do ServiceDesk, do CRM e do WhatsApp',
+        },
+        {
+          icon: FilterHorizontalIcon,
+          text: 'Filtros por widget: período, prioridade, cliente',
         },
       ],
       visual: {
@@ -379,8 +380,8 @@ export const dashboardsPage: ProductPage = {
     ],
   },
   cta: {
-    title: 'Ponha os números da operação na parede',
+    title: 'Ponha os números da operação à vista',
     subtitle:
-      'Os painéis padrão já vêm prontos. Abra o modo TV e veja a operação em tempo real.',
+      'Os painéis padrão já vêm prontos. Abra um painel e veja a operação em tempo real.',
   },
 }

@@ -139,7 +139,7 @@ export const WorkspaceModuleAccessService = {
           'Os padrões ITIL do ServiceDesk não foram criados: sem fases, o kanban de chamados fica sem coluna. Use "Restaurar padrões ITIL" em Configurações > Geral do módulo.',
         )
       }
-      // Dashboards padrão (Analítico e KPIs/TV) — também não bloqueiam.
+      // Dashboards padrão (Analítico e KPIs) — também não bloqueiam.
       const dashboards = await SdDashboardSeedService.seedDefaults(
         workspaceId,
         actorId,

@@ -14,7 +14,7 @@ import {
   SelectTrigger,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { useDashboardLookups } from '@/src/hooks/use-crm-dashboard-tv'
+import { useDashboardLookups } from '@/src/hooks/use-dashboard-lookups'
 import {
   SALES_DEFAULT_STALLED_DAYS,
   SALES_PERIODS,
@@ -206,7 +206,7 @@ export function SalesEditor({
       ) : null}
 
       {meta.uses.limit ? (
-        <Field label='Linhas exibidas' hint='Na TV, menos linhas leem melhor.'>
+        <Field label='Linhas exibidas'>
           <Input
             type='number'
             min={1}

@@ -210,13 +210,7 @@ describe('<CalculatedTile /> and <ChartWidget />', () => {
     ChartConfigSchema.parse({ chartType: 'calculated', calculated, ...extra })
 
   it('shows the text of the indicator', () => {
-    render(
-      <CalculatedTile
-        text='12,5%'
-        config={chart({ ...conversion })}
-        tv={false}
-      />,
-    )
+    render(<CalculatedTile text='12,5%' config={chart({ ...conversion })} />)
     expect(screen.getByTestId('calculated-value').textContent).toBe('12,5%')
   })
 

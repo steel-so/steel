@@ -169,8 +169,7 @@ const LOADERS: Record<CrmDashboardSource, Loader> = {
  * Data of the CRM dashboard sources that serve flattened rows. Same gate as
  * the dashboards themselves (CRM module enabled + `dashboards:VIEW`), always
  * scoped to the caller's workspace. The cut is the history of
- * `CRM_DASHBOARD_HISTORY_DAYS` days with a row ceiling per source. These
- * sources are not served on TV links.
+ * `CRM_DASHBOARD_HISTORY_DAYS` days with a row ceiling per source.
  */
 export const CrmDashboardSourceService = {
   async rows(

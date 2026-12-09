@@ -33,18 +33,7 @@ describe('ServiceDesk dashboards pages', () => {
     expect(html).toContain('Painéis')
   })
 
-  it('404s the TV mode of a dashboard that does not exist', async () => {
-    const { user, workspace } = await authenticatedOwner()
-
-    const html = await page(
-      `/${workspace.slug}/servicedesk/dashboards/ghost/tv`,
-      user.cookie,
-    )
-
-    expect(html).toContain(NOT_FOUND)
-  })
-
-  it('renders the editor and the TV mode of a real dashboard', async () => {
+  it('renders the editor of a real dashboard', async () => {
     const { user, workspace } = await authenticatedOwner()
     const dashboard = await prisma.crmDashboard.create({
       data: {
@@ -61,13 +50,6 @@ describe('ServiceDesk dashboards pages', () => {
     )
     expect(editor).not.toContain(NOT_FOUND)
     expect(editor).toContain('KPIs do turno')
-
-    const tv = await page(
-      `/${workspace.slug}/servicedesk/dashboards/${dashboard.id}/tv`,
-      user.cookie,
-    )
-    expect(tv).not.toContain(NOT_FOUND)
-    expect(tv).toContain('Sair do modo TV')
   })
 
   it('hides dashboards of other modules behind the ServiceDesk routes', async () => {

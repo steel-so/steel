@@ -69,16 +69,13 @@ export function SalesMetricView({
 function SalesWidgetBody({
   config,
   workspaceId,
-  widgetId,
 }: {
   config: SalesConfig
   workspaceId: string
-  widgetId?: string
 }) {
   const { metric, error, isLoading, reload } = useSalesMetric(
     config,
     workspaceId,
-    widgetId,
     config.kind === 'wins-feed' ? WINS_POLL_MS : undefined,
   )
   const now = useMinuteClock()
@@ -93,11 +90,9 @@ function SalesWidgetBody({
 export function SalesWidget({
   config,
   workspaceId,
-  widgetId,
 }: {
   config: Record<string, unknown>
   workspaceId: string
-  widgetId?: string
 }) {
   const parsed = React.useMemo(
     () => SalesConfigSchema.safeParse(config),
@@ -106,11 +101,5 @@ export function SalesWidget({
   if (!parsed.success) {
     return <SalesEmpty title='Configuração inválida. Edite o widget.' />
   }
-  return (
-    <SalesWidgetBody
-      config={parsed.data}
-      workspaceId={workspaceId}
-      widgetId={widgetId}
-    />
-  )
+  return <SalesWidgetBody config={parsed.data} workspaceId={workspaceId} />
 }

@@ -1,7 +1,6 @@
 import {
   ArrowLeft01Icon,
   DashboardSquare01Icon,
-  TvSmartIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -58,13 +57,6 @@ export default async function SdDashboardPage({
           <h1 className='min-w-0 flex-1 truncate font-medium text-sm'>
             {dashboard?.title || 'Painel sem título'}
           </h1>
-          <Link
-            href={`${base}/${id}/tv`}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-          >
-            <SteelIcon icon={TvSmartIcon} strokeWidth={2} />
-            Modo TV
-          </Link>
         </div>
         <div className='min-h-0 flex-1'>
           <DashboardCanvas

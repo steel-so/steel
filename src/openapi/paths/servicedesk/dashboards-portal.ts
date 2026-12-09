@@ -62,7 +62,7 @@ export const sdDashboardsPortalRoutes: RouteConfig[] = [
     path: base,
     tags: [PANELS],
     summary: 'Listar painéis',
-    description: `Painéis do ServiceDesk na ordem do usuário. Os padrões "Dashboard analítico" e "KPIs (TV)" são semeados ao liberar o módulo (e no "Restaurar padrões"). ${access('VIEW')}`,
+    description: `Painéis do ServiceDesk na ordem do usuário. Os padrões "Dashboard analítico" e "KPIs" são semeados ao liberar o módulo (e no "Restaurar padrões"). ${access('VIEW')}`,
     responses: {
       200: { description: 'Painéis.', schema: z.array(SdDashboardDTO) },
     },

@@ -84,8 +84,7 @@ export const WIDGET_TYPE_META: WidgetTypeMeta[] = [
   {
     type: 'SALES',
     label: 'Vendas',
-    description:
-      'Meta, ranking, pipeline, vitórias e mais — prontos para a TV.',
+    description: 'Meta, ranking, pipeline, vitórias e mais.',
     icon: Award01Icon,
   },
 ]

@@ -5,7 +5,7 @@ import { SdSeedService } from '@/src/services/sd-seed.service'
 /**
  * Semeia os padrões ITIL do ServiceDesk (fases, matriz de prioridade, SLAs,
  * calendários, catálogo de exemplo, tipos de CI, dashboards Analítico e
- * KPIs/TV...) nos workspaces que já
+ * KPIs...) nos workspaces que já
  * tinham o módulo SERVICE_DESK habilitado antes do seed automático existir.
  * Idempotente — seguro rodar mais de uma vez.
  *

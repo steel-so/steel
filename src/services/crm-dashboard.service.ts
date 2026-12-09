@@ -153,7 +153,7 @@ export async function loadDashboardMemberLookups(
 }
 
 export const CrmDashboardService = {
-  /** One dashboard (title, screens, TV rotation). */
+  /** One dashboard (title and screens). */
   async get(
     actorId: string,
     workspaceId: string,
@@ -191,8 +191,8 @@ export const CrmDashboardService = {
   },
 
   /**
-   * Creates a ready-made CRM dashboard (today: "Vendas — TV", the sales kit
-   * laid out on two screens that rotate on the TV).
+   * Creates a ready-made CRM dashboard (today: "Vendas", the sales kit
+   * laid out on two screens).
    */
   async createFromTemplate(
     actorId: string,

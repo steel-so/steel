@@ -2,10 +2,10 @@ import type { TourDefinition } from '../../../types'
 
 export const crmDashboardBuilderTour: TourDefinition = {
   key: 'crm.dashboards.builder',
-  version: 1,
+  version: 2,
   module: 'crm',
   title: 'Montar um painel',
-  description: 'Adicione widgets, ajuste o layout e use o modo TV.',
+  description: 'Adicione widgets, ajuste o layout e organize em telas.',
   route: '/crm/dashboards/:id',
   openFrom: '/crm/dashboards',
   docsHref: '/docs/crm/paineis-e-relatorios',
@@ -29,19 +29,7 @@ export const crmDashboardBuilderTour: TourDefinition = {
     {
       target: 'crm-dashboard-screens',
       title: 'Telas do painel',
-      body: 'Divida o painel em várias telas para não encher uma só. A engrenagem permite renomear a tela e definir a rotação no modo TV.',
-      placement: 'bottom',
-    },
-    {
-      target: 'crm-dashboard-tv',
-      title: 'Modo TV',
-      body: 'Abre o painel em tela cheia, com as telas alternando sozinhas, ideal para deixar rodando na TV da equipe.',
-      placement: 'bottom',
-    },
-    {
-      target: 'crm-dashboard-tv-link',
-      title: 'Link da TV',
-      body: 'Gere um link para abrir o painel em uma TV sem fazer login. A tela é só leitura e o acesso para quando você revoga o link.',
+      body: 'Divida o painel em várias telas para não encher uma só. A engrenagem permite renomear ou remover a tela.',
       placement: 'bottom',
     },
   ],

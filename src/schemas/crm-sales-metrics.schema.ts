@@ -28,7 +28,7 @@ export const SALES_DEFAULT_STALLED_DAYS = 14
 
 export const SalesConfigSchema = z.object({
   kind: z.enum(SALES_KINDS),
-  /** Header of the widget (and of the TV block). */
+  /** Header of the widget of the block. */
   title: z.string().trim().max(120).optional(),
   period: z.enum(SALES_PERIODS).default('month'),
   /** Pipeline of the pipeline/forecast/stalled widgets (default: all). */
@@ -70,7 +70,7 @@ const SalesPeriodInfoSchema = z.object({
   /** Inclusive first and last civil day, `YYYY-MM-DD`. */
   fromDay: z.string(),
   toDay: z.string(),
-  /** Instant the period ends (exclusive), for the TV countdown. */
+  /** Instant the period ends (exclusive). */
   endsAt: z.string(),
   timeZone: z.string(),
 })

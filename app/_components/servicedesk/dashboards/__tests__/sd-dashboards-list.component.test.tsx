@@ -38,7 +38,7 @@ function renderList(
   routes: Parameters<typeof mockFetch>[0] = [],
   items: CrmDashboardDTO[] = [
     dashboard(),
-    dashboard({ id: 'd2', title: 'KPIs (TV)' }),
+    dashboard({ id: 'd2', title: 'KPIs' }),
   ],
 ) {
   const spy = mockFetch([...routes, { match: LIST_URL, data: items }])
@@ -56,18 +56,14 @@ function renderList(
 }
 
 describe('<SdDashboardsList />', () => {
-  it('lists the dashboards with a link to the editor and to TV mode', async () => {
+  it('lists the dashboards with a link to the editor', async () => {
     renderList()
 
     const editor = await screen.findByRole('link', {
       name: 'Dashboard analítico',
     })
     expect(editor.getAttribute('href')).toBe('/acme/servicedesk/dashboards/d1')
-    expect(screen.getByRole('link', { name: 'KPIs (TV)' })).toBeTruthy()
-    const tv = screen.getAllByRole('link', { name: /Modo TV/ })
-    expect(tv[0]?.getAttribute('href')).toBe(
-      '/acme/servicedesk/dashboards/d1/tv',
-    )
+    expect(screen.getByRole('link', { name: 'KPIs' })).toBeTruthy()
   })
 
   it('shows the empty state and hides the create button without permission', async () => {

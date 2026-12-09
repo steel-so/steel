@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useDashboardDisplay } from '@/app/_components/crm/dashboard/dashboard-display'
 import { useDashboardRows } from '@/app/_components/crm/dashboard/use-dashboard-rows'
 import {
   formatCell,
@@ -25,35 +24,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
-import { useDashboardLookups } from '@/src/hooks/use-crm-dashboard-tv'
+import { useDashboardLookups } from '@/src/hooks/use-dashboard-lookups'
 import type { ViewConfig } from '@/src/schemas/crm-dashboard.schema'
 
 export function ViewWidget({
   workspaceId,
   config,
-  widgetId,
 }: {
   workspaceId: string
   config: ViewConfig
-  /** Id do widget: no link da TV, os dados vêm por ele. */
-  widgetId?: string
 }) {
-  const { variant, refreshKey, tvToken, lookups } = useDashboardDisplay()
-  const tv = variant === 'tv'
-  const tvSource = React.useMemo(
-    () => (tvToken && widgetId ? { token: tvToken, widgetId } : undefined),
-    [tvToken, widgetId],
-  )
   const { items, isLoading, error, reload } = useDashboardRows(
     workspaceId,
     sourceResource(config.source),
-    refreshKey,
-    tvSource,
   )
   const names = useDashboardLookups(
-    tvToken || !sourceNeedsLookups(config.source) ? null : workspaceId,
-    lookups,
+    sourceNeedsLookups(config.source) ? workspaceId : null,
     lookupModuleOf(config.source),
   )
   const labels = React.useMemo(
@@ -64,7 +50,7 @@ export function ViewWidget({
   const fields = React.useMemo(() => {
     const all = VIEW_SOURCE_FIELDS[config.source] ?? []
     if (config.fields.length === 0) return all
-    // Respeita a ordem escolhida na config (a TV mostra as colunas nessa ordem).
+    // Respeita a ordem escolhida na config.
     return config.fields
       .map((key) => all.find((field) => field.key === key))
       .filter((field): field is (typeof all)[number] => Boolean(field))
@@ -95,12 +81,7 @@ export function ViewWidget({
 
   if (rows.length === 0) {
     return (
-      <div
-        className={cn(
-          'flex h-full items-center justify-center text-muted-foreground',
-          tv ? 'text-2xl' : 'text-sm',
-        )}
-      >
+      <div className='flex h-full items-center justify-center text-muted-foreground text-sm'>
         Nenhum registro.
       </div>
     )
@@ -108,17 +89,11 @@ export function ViewWidget({
 
   return (
     <div className='h-full overflow-auto'>
-      <Table
-        containerClassName='overflow-x-visible'
-        className={cn(tv && 'text-[clamp(1rem,1.1vw,2.2rem)]')}
-      >
-        <TableHeader className={cn(TABLE_HEADER_CLASS, tv && 'bg-zinc-900/90')}>
+      <Table containerClassName='overflow-x-visible'>
+        <TableHeader className={TABLE_HEADER_CLASS}>
           <TableRow>
             {fields.map((field) => (
-              <TableHead
-                key={field.key}
-                className={cn('whitespace-nowrap', tv && 'h-auto py-2')}
-              >
+              <TableHead key={field.key} className='whitespace-nowrap'>
                 {field.label}
               </TableHead>
             ))}
@@ -128,10 +103,7 @@ export function ViewWidget({
           {rows.map((row) => (
             <TableRow key={String(row.id)}>
               {fields.map((field) => (
-                <TableCell
-                  key={field.key}
-                  className={cn('whitespace-nowrap', tv && 'py-2.5')}
-                >
+                <TableCell key={field.key} className='whitespace-nowrap'>
                   {formatCell(field.key, row[field.key], labels)}
                 </TableCell>
               ))}
