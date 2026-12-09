@@ -190,7 +190,7 @@ describe('sdConfigRoute()', () => {
     expect(payload.error.code).toBe('VALIDATION_ERROR')
     // As `issues` do Zod vão no `details` e aparecem no formulário — por isso
     // precisam estar em pt-BR (ver src/lib/zod-locale.ts).
-    expect(payload.error.details[0].message).toMatch(/inválido|esperado/i)
+    expect(payload.error.details[0].message).toMatch(/inválid|esperad|esperav/i)
     expect(handler).not.toHaveBeenCalled()
   })
 

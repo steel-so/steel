@@ -55,9 +55,13 @@ class FakeEventSource {
 beforeEach(() => {
   clearDashboardRowsCache()
   vi.stubGlobal('EventSource', FakeEventSource)
-  // jsdom reports 0 for every box; `useContainerWidth` (offsetWidth) and o
+  // jsdom reports 0 for every box; `useContainerWidth` (clientWidth) and o
   // cálculo da altura da linha precisam de uma tela de verdade.
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    value: 1920,
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     value: 1920,
   })

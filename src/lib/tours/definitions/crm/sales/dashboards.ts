@@ -14,12 +14,6 @@ export const crmDashboardsTour: TourDefinition = {
       body: 'Um painel reúne gráficos, tabelas e números que você quer acompanhar de relance. Cada equipe pode ter os seus.',
     },
     {
-      target: 'crm-dashboard-tv-template',
-      title: 'Painel pronto para a TV',
-      body: 'Clique em "Criar Vendas — TV" para gerar de uma vez um painel com meta do mês, ranking e placar do dia, pronto para a sala de vendas.',
-      placement: 'bottom',
-    },
-    {
       target: 'crm-table-search',
       title: 'Buscar painéis',
       body: 'Digite o nome para achar um painel. Clique no nome dele na tabela para abrir.',

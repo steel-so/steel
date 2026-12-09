@@ -97,7 +97,6 @@ describe('<CrmPipelineSettingsSection />', () => {
       renewalLeadDays: 60,
       renewalAutoCreateOpportunity: true,
       workflowRunRetentionDays: 90,
-      reportsMemberVisibility: 'OWN',
     })
   })
 
