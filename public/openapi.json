@@ -69481,6 +69481,9 @@
                   "opportunityId": {
                     "type": "string"
                   },
+                  "leadId": {
+                    "type": "string"
+                  },
                   "mentionedAgentIds": {
                     "maxItems": 5,
                     "type": "array",
@@ -255357,6 +255360,9 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "code": {
+                  "type": "string"
+                },
                 "title": {
                   "type": "string"
                 },
@@ -255409,6 +255415,7 @@
               "required": [
                 "id",
                 "number",
+                "code",
                 "title",
                 "type",
                 "phaseName",
