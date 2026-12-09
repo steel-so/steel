@@ -254,7 +254,7 @@ describe('Lead opportunities (browser)', () => {
         const row = page.getByRole('row', { name: /Vai perder/ })
         await row.waitFor({ state: 'visible' })
         await row.getByText('Vai perder').click()
-        const panel = page.getByRole('dialog', { name: /Vai perder/i })
+        const panel = page.getByRole('dialog', { name: /oportunidade/i })
         await panel.waitFor({ state: 'visible' })
         await panel
           .getByRole('combobox')
