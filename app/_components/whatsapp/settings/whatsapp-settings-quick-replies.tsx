@@ -78,6 +78,7 @@ import {
   WhatsappButtonsEditor,
   WhatsappButtonsSummary,
 } from '../buttons/whatsapp-buttons-editor'
+import { TableQueryStateRow } from '../query-error-state'
 import {
   type PreviewHeader,
   WhatsappBubblePreview,
@@ -444,6 +445,11 @@ export function WhatsappSettingsQuickReplies({
                 </TableRow>
               )
             })}
+            <TableQueryStateRow
+              query={quickReplies}
+              colSpan={5}
+              fallback='Não foi possível carregar as mensagens rápidas.'
+            />
             {quickReplies.data?.length === 0 && (
               <TableRow>
                 <TableCell

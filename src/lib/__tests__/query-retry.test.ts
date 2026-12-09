@@ -8,11 +8,12 @@ const rateLimited = (retryAfterSeconds: number | null) =>
   })
 
 describe('shouldRetryQuery', () => {
-  it('retries a rate limit and a server error, a couple of times', () => {
+  it('retries a rate limit once and a server error a couple of times', () => {
     expect(shouldRetryQuery(0, rateLimited(3))).toBe(true)
+    expect(shouldRetryQuery(1, rateLimited(3))).toBe(false)
     expect(shouldRetryQuery(1, new ApiError('x', null, 500))).toBe(true)
     expect(shouldRetryQuery(0, new TypeError('network'))).toBe(true)
-    expect(shouldRetryQuery(2, rateLimited(3))).toBe(false)
+    expect(shouldRetryQuery(2, new ApiError('x', null, 500))).toBe(false)
   })
 
   it('does not retry other client errors', () => {
@@ -22,9 +23,10 @@ describe('shouldRetryQuery', () => {
 })
 
 describe('queryRetryDelay', () => {
-  it('waits what Retry-After asks, within a cap', () => {
-    expect(queryRetryDelay(0, rateLimited(7))).toBe(7000)
-    expect(queryRetryDelay(0, rateLimited(120))).toBe(30_000)
+  it('waits what Retry-After asks, within a 5 s cap', () => {
+    expect(queryRetryDelay(0, rateLimited(3))).toBe(3000)
+    expect(queryRetryDelay(0, rateLimited(7))).toBe(5000)
+    expect(queryRetryDelay(0, rateLimited(120))).toBe(5000)
     expect(queryRetryDelay(0, rateLimited(null))).toBe(5000)
   })
 

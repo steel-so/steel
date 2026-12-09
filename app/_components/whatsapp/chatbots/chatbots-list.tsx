@@ -52,6 +52,7 @@ import {
 } from '@/src/hooks/use-whatsapp-chatbots'
 import { TRIGGER_LABEL } from '@/src/lib/whatsapp/chatbot/editor-model'
 import type { WhatsAppChatbotListItemDTO } from '@/types/whatsapp-chatbot'
+import { getQueryStatus, QueryStatusView } from '../query-error-state'
 import { ZapPageTitle } from '../zap-page-title'
 import {
   ChatbotSettingsFields,
@@ -374,15 +375,19 @@ export function ChatbotsList({
         ) : null}
       </div>
 
-      {bots.isLoading ? (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          <Skeleton className='h-44 rounded-xl' />
-          <Skeleton className='h-44 rounded-xl' />
-        </div>
-      ) : bots.isError ? (
-        <p role='alert' className='text-destructive text-sm'>
-          Não foi possível carregar os chatbots.
-        </p>
+      {getQueryStatus(bots) !== 'ready' ? (
+        <QueryStatusView
+          query={bots}
+          fallback='Não foi possível carregar os chatbots.'
+          skeleton={
+            <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+              <Skeleton className='h-44 rounded-xl' />
+              <Skeleton className='h-44 rounded-xl' />
+            </div>
+          }
+        >
+          {null}
+        </QueryStatusView>
       ) : (bots.data ?? []).length === 0 ? (
         <div className='rounded-xl border border-dashed p-8 text-center text-muted-foreground text-sm'>
           Nenhum chatbot criado ainda.

@@ -1927,3 +1927,61 @@ describe('<WhatsappConversationView /> · narrow header', () => {
     }
   })
 })
+
+describe('<WhatsappConversationView /> · failed reads', () => {
+  const rateLimited = { status: 429, error: 'Muitas requisições' }
+
+  it('does not claim "outro atendente" when the members failed to load', async () => {
+    setup([{ match: `${API}/assignable-members`, ...rateLimited }])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation({ assignedUserId: 'u_2' })}
+      />,
+    )
+    expect(
+      await screen.findByText('Preciso de ajuda com meu pedido'),
+    ).toBeTruthy()
+    expect(screen.queryByTestId('conversation-assignee')).toBeNull()
+    expect(screen.queryByText(/Com outro atendente/)).toBeNull()
+  })
+
+  it('says "Com você" without waiting for the members', async () => {
+    setup([{ match: `${API}/assignable-members`, ...rateLimited }])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation({ assignedUserId: 'u_1' })}
+      />,
+    )
+    expect(
+      (await screen.findByTestId('conversation-assignee')).textContent,
+    ).toContain('Com você')
+  })
+
+  it('shows the error and a retry instead of an empty thread', async () => {
+    const fetchSpy = setup([{ match: MESSAGES, ...rateLimited }])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation()}
+      />,
+    )
+    const message = await screen.findByText(/Aguarde alguns segundos/)
+    const alert = message.closest<HTMLElement>('[role="alert"]')
+    if (!alert) throw new Error('error state is not an alert')
+    expect(screen.queryByText('Nenhuma mensagem ainda')).toBeNull()
+    const before = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).includes('/messages'),
+    ).length
+    fireEvent.click(
+      within(alert).getByRole('button', { name: 'Tentar de novo' }),
+    )
+    await waitFor(() =>
+      expect(
+        fetchSpy.mock.calls.filter(([url]) => String(url).includes('/messages'))
+          .length,
+      ).toBeGreaterThan(before),
+    )
+  })
+})

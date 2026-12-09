@@ -25,7 +25,7 @@ import type {
   SurveyReportDTO,
   SurveyReportRowDTO,
 } from '@/types/satisfaction-survey'
-import { QueryErrorState } from '../query-error-state'
+import { getQueryStatus, QueryStatusView } from '../query-error-state'
 import {
   formatNumber,
   formatPercent,
@@ -142,19 +142,20 @@ export function WhatsappSurveyResults({
       </div>
       <p className='text-sm text-muted-foreground'>{KIND_HINT[kind]}</p>
 
-      {report.isLoading ? (
-        <div className='space-y-3'>
-          <Skeleton className='h-20 w-full' />
-          <Skeleton className='h-48 w-full' />
-        </div>
-      ) : report.isError ? (
-        <QueryErrorState
-          error={report.error}
-          retrying={report.isFetching}
-          onRetry={() => report.refetch()}
+      {getQueryStatus(report) !== 'ready' ? (
+        <QueryStatusView
+          query={report}
           fallback='Não foi possível carregar os resultados.'
           className='space-y-2'
-        />
+          skeleton={
+            <div className='space-y-3'>
+              <Skeleton className='h-20 w-full' />
+              <Skeleton className='h-48 w-full' />
+            </div>
+          }
+        >
+          {null}
+        </QueryStatusView>
       ) : report.data ? (
         <>
           <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>

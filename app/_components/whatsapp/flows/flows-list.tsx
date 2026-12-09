@@ -46,6 +46,7 @@ import { CATEGORY_LABEL } from '@/src/lib/whatsapp/flows/editor-model'
 import type { FlowPreset } from '@/src/schemas/whatsapp-flow.schema'
 import type { WhatsAppFlowListItemDTO } from '@/types/whatsapp-flow'
 import { SimpleSelect } from '../chatbots/chatbot-select'
+import { getQueryStatus, QueryStatusView } from '../query-error-state'
 import { ZapPageTitle } from '../zap-page-title'
 import { FlowStatusBadge } from './flow-ui'
 
@@ -357,15 +358,19 @@ export function FlowsList({
         ) : null}
       </div>
 
-      {flows.isLoading ? (
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-          <Skeleton className='h-44 rounded-xl' />
-          <Skeleton className='h-44 rounded-xl' />
-        </div>
-      ) : flows.isError ? (
-        <p role='alert' className='text-destructive text-sm'>
-          Não foi possível carregar os formulários.
-        </p>
+      {getQueryStatus(flows) !== 'ready' ? (
+        <QueryStatusView
+          query={flows}
+          fallback='Não foi possível carregar os formulários.'
+          skeleton={
+            <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-3'>
+              <Skeleton className='h-44 rounded-xl' />
+              <Skeleton className='h-44 rounded-xl' />
+            </div>
+          }
+        >
+          {null}
+        </QueryStatusView>
       ) : (flows.data ?? []).length === 0 ? (
         <div className='rounded-xl border border-dashed p-8 text-center text-muted-foreground text-sm'>
           Nenhum formulário criado ainda.
