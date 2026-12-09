@@ -1608,6 +1608,7 @@ export function CreateLeadDialog({
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [source, setSource] = useState('')
+  const [campaign, setCampaign] = useState('')
   const [companyMode, setCompanyMode] = useState<'existing' | 'new'>('existing')
   const [companyId, setCompanyId] = useState('')
   const [cnpj, setCnpj] = useState('')
@@ -1625,6 +1626,7 @@ export function CreateLeadDialog({
     setEmail('')
     setPhone('')
     setSource('')
+    setCampaign('')
     setCompanyMode('existing')
     setCompanyId('')
     setCnpj('')
@@ -1661,6 +1663,7 @@ export function CreateLeadDialog({
         emails: email.trim() ? [email.trim()] : [],
         phones: phone.trim() ? [phone.trim()] : [],
         source: source.trim(),
+        ...(campaign.trim() ? { campaign: campaign.trim() } : {}),
         ...(companyMode === 'existing' && companyId ? { companyId } : {}),
         ...(companyMode === 'new' && newCompanyName
           ? { newCompany: { cnpj: normalizeCnpj(cnpj), name: newCompanyName } }
@@ -1805,6 +1808,21 @@ export function CreateLeadDialog({
             <p className='text-muted-foreground text-[11px]'>
               Serve para saber quais canais trazem mais clientes.
             </p>
+          </div>
+          <div className='grid gap-1.5'>
+            <Label
+              htmlFor='new-lead-campaign'
+              className='text-muted-foreground text-xs'
+            >
+              Campanha
+            </Label>
+            <Input
+              id='new-lead-campaign'
+              value={campaign}
+              maxLength={150}
+              placeholder='Ex.: black-friday-2026'
+              onChange={(e) => setCampaign(e.target.value)}
+            />
           </div>
         </div>
         <div className='flex justify-end gap-2'>

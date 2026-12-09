@@ -83,6 +83,7 @@ import {
   LeadTemperatureSelect,
 } from './lead-classification'
 import {
+  LeadCampaignFact,
   LeadLocationFact,
   LeadOwnerFact,
   LeadSourceFact,
@@ -708,6 +709,17 @@ function LeadSheet({
           value: lead.source,
           editor: (
             <LeadSourceFact
+              workspaceId={workspaceId}
+              lead={lead}
+              onChanged={onChanged}
+            />
+          ),
+        },
+        {
+          label: 'Campanha',
+          value: lead.campaign,
+          editor: (
+            <LeadCampaignFact
               workspaceId={workspaceId}
               lead={lead}
               onChanged={onChanged}

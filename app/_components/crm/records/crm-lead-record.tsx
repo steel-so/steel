@@ -215,6 +215,7 @@ export function CrmLeadRecord({
               { label: 'LinkedIn', value: lead.linkedin },
               { label: 'Origem', value: lead.source },
               { label: 'Canal', value: lead.channel },
+              { label: 'Campanha', value: lead.campaign },
               { label: 'Formulário', value: data?.origin.formName },
               { label: 'Anúncio', value: data?.origin.adHeadline },
               ...(lead.closeResult === 'LOST'
