@@ -40,6 +40,7 @@ import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import { crmOpportunityLossReasonLabel } from '@/src/lib/crm-opportunity-loss-reason'
+import { contactAttemptDetail } from '@/src/lib/whatsapp/lead-contact'
 import {
   formatBrl,
   formatRecordDate,
@@ -117,10 +118,7 @@ export function CrmLeadRecord({
       id: item.id,
       at: item.occurredAt,
       title: `${CHANNEL_LABELS[item.channel]} com ${item.contactedWith}`,
-      detail:
-        item.outcome === 'REACHED'
-          ? 'Conseguiu falar'
-          : 'Tentativa sem retorno',
+      detail: contactAttemptDetail(item),
     })),
     ...meetingList.map((item) => ({
       id: item.id,

@@ -46,7 +46,8 @@ describe('communication blocklist screen (Chromium)', () => {
 
       await page.getByRole('button', { name: /Bloquear contato/ }).click()
       await page.getByLabel('Valor a bloquear').fill('Fulano@Empresa.com')
-      await page.getByLabel('Motivo do bloqueio').selectOption('LEGAL_REQUEST')
+      await page.getByRole('combobox', { name: 'Motivo do bloqueio' }).click()
+      await page.getByRole('option', { name: 'Pedido jurídico' }).click()
       await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
 
       const row = page.getByTestId('block-row')
