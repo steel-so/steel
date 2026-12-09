@@ -308,13 +308,25 @@ export function sourcesForBasePath<S extends ChartSource>(
   basePath: string,
 ): S[] {
   const module = moduleOfBasePath(basePath)
-  return sources.filter((source) => {
-    const owner =
-      source === 'socials' ? 'CRM' : SOURCE_MODULE[source as ViewSource]
-    return module === 'SERVICE_DESK'
-      ? owner === 'SERVICE_DESK'
-      : owner !== 'SERVICE_DESK'
-  })
+  const ownerOf = (source: S) =>
+    source === 'socials' ? 'CRM' : SOURCE_MODULE[source as ViewSource]
+  const visible = sources.filter((source) =>
+    module === 'SERVICE_DESK'
+      ? ownerOf(source) === 'SERVICE_DESK'
+      : ownerOf(source) !== 'SERVICE_DESK',
+  )
+  // Duas fontes com o mesmo nome (ex.: cobranças do CRM e do WhatsApp) viram
+  // uma só opção; fica a do módulo do dashboard, senão a primeira.
+  const byLabel = new Map<string, S>()
+  for (const source of visible) {
+    const label = CHART_SOURCE_LABELS[source]
+    const kept = byLabel.get(label)
+    if (!kept || (ownerOf(kept) !== module && ownerOf(source) === module)) {
+      byLabel.set(label, source)
+    }
+  }
+  const unique = new Set(byLabel.values())
+  return visible.filter((source) => unique.has(source))
 }
 
 /** Caminho de API por fonte (após `/api/workspaces/<id>/`). */

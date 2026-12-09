@@ -7,6 +7,7 @@ import {
   defaultSalesConfig,
   SalesEditor,
 } from '@/app/_components/crm/dashboard/sales/sales-editor'
+import { filterOptionsOf } from '@/app/_components/crm/dashboard/widget-data'
 import {
   AGGREGATION_LABELS,
   CALCULATED_FORMAT_LABELS,
@@ -193,7 +194,7 @@ export function WidgetPanel({
   dashboardId,
   basePath = 'crm',
   editing,
-  nextY,
+  findSlot,
   page = 0,
   onCreated,
   onUpdated,
@@ -205,7 +206,8 @@ export function WidgetPanel({
   /** Segmento de módulo da API (`crm` ou `whatsapp`). */
   basePath?: string
   editing: CrmDashboardWidgetDTO | null
-  nextY: number
+  /** Primeiro espaço livre do grid para um widget do tamanho dado. */
+  findSlot: (size: { w: number; h: number }) => { x: number; y: number }
   /** Tela onde o widget novo entra. */
   page?: number
   onCreated: (widget: CrmDashboardWidgetDTO) => void
@@ -270,8 +272,7 @@ export function WidgetPanel({
           {
             type,
             config: payload,
-            x: 0,
-            y: nextY,
+            ...findSlot({ w, h }),
             w,
             h,
             page,
@@ -636,8 +637,46 @@ function TextField({
   )
 }
 
+/** Valor do filtro: lista dos enums conhecidos do campo, senão texto livre. */
+function FilterValueInput({
+  source,
+  filter,
+  onChange,
+}: {
+  source: ViewSource
+  filter: ViewFilter
+  onChange: (value: string) => void
+}) {
+  const options = filterOptionsOf(source, filter.field)
+  const value = filter.value ?? ''
+  if (!options) {
+    return (
+      <Input
+        value={value}
+        placeholder='Valor'
+        onChange={(e) => onChange(e.target.value)}
+      />
+    )
+  }
+  const selected = options.find((option) => option.value === value)
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v ?? '')}>
+      <SelectTrigger size='sm' className='w-full' aria-label='Valor do filtro'>
+        <span>{selected?.label ?? (value || 'Escolha um valor')}</span>
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false}>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 /** Editor de filtros reutilizado por view e chart (campos do source). */
-function FilterEditor({
+export function FilterEditor({
   source,
   filters,
   onChange,
@@ -685,7 +724,9 @@ function FilterEditor({
                     <FieldSelect
                       source={source}
                       value={filter.field}
-                      onChange={(v) => update(index, { field: v ?? '' })}
+                      onChange={(v) =>
+                        update(index, { field: v ?? '', value: '' })
+                      }
                     />
                   </div>
                   <Button
@@ -715,10 +756,10 @@ function FilterEditor({
                   </SelectContent>
                 </Select>
                 {needsValue ? (
-                  <Input
-                    value={filter.value ?? ''}
-                    placeholder='Valor'
-                    onChange={(e) => update(index, { value: e.target.value })}
+                  <FilterValueInput
+                    source={source}
+                    filter={filter}
+                    onChange={(value) => update(index, { value })}
                   />
                 ) : null}
               </div>

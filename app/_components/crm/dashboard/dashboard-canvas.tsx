@@ -13,6 +13,7 @@ import ReactGridLayout, {
 } from 'react-grid-layout'
 import {
   compactLayout,
+  findFreeSlot,
   isCompactWidth,
 } from '@/app/_components/crm/dashboard/compact-layout'
 import { DashboardScreens } from '@/app/_components/crm/dashboard/dashboard-screens'
@@ -229,8 +230,8 @@ export function DashboardCanvas({
     [editMode, compact, workspaceId, dashboardId, basePath, setWidgets],
   )
 
-  const nextY = React.useMemo(
-    () => widgets.reduce((max, w) => Math.max(max, w.y + w.h), 0),
+  const findSlot = React.useCallback(
+    (size: { w: number; h: number }) => findFreeSlot(widgets, size, COLS),
     [widgets],
   )
 
@@ -262,8 +263,19 @@ export function DashboardCanvas({
   return (
     <div className='flex h-full flex-col'>
       <div className='flex shrink-0 flex-wrap items-center justify-end gap-2 border-b px-4 py-2'>
+        {dashboard?.title ? (
+          <h1
+            title={dashboard.title}
+            className='mr-auto min-w-0 max-w-full truncate font-semibold text-base'
+          >
+            {dashboard.title}
+          </h1>
+        ) : null}
         {isCrm && dashboard ? (
-          <div data-tour='crm-dashboard-screens' className='mr-auto min-w-0'>
+          <div
+            data-tour='crm-dashboard-screens'
+            className={cn('min-w-0', !dashboard.title && 'mr-auto')}
+          >
             <DashboardScreens
               settings={settings}
               current={currentPage}
@@ -403,7 +415,7 @@ export function DashboardCanvas({
         dashboardId={dashboardId}
         basePath={basePath}
         editing={editing}
-        nextY={nextY}
+        findSlot={findSlot}
         page={currentPage}
         onCreated={(widget) => setWidgets((prev) => [...prev, widget])}
         onUpdated={(widget) =>

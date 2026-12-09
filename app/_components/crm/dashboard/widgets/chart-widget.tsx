@@ -18,7 +18,7 @@ import {
   durationUnitSeconds,
   emptyValueLabel,
   formatAggregate,
-  formatDurationSeconds,
+  formatDurationValue,
   integerTicks,
   type Row,
   refLabelsOf,
@@ -411,7 +411,7 @@ function StandardChartWidget({
   const durationTick =
     durationUnit !== null
       ? (value: string | number | Date) =>
-          formatDurationSeconds(Number(value) * durationUnit)
+          formatDurationValue(Number(value), durationUnit)
       : undefined
   // Contagens não têm meio-ponto: marcas inteiras no eixo de valores.
   const countTicks =
