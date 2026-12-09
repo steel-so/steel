@@ -50,6 +50,15 @@ function page(items: CrmCommunicationBlockDTO[]) {
   return { items, total: items.length, page: 1, pageSize: 50 }
 }
 
+// Base UI only commits a mouse selection that started on the item itself,
+// so a pointerdown must precede the click.
+async function chooseOption(trigger: HTMLElement, option: string) {
+  fireEvent.click(trigger)
+  const item = await screen.findByRole('option', { name: option })
+  fireEvent.pointerDown(item, { pointerType: 'mouse' })
+  fireEvent.click(item)
+}
+
 beforeEach(() => {
   privileged.value = true
   vi.clearAllMocks()
@@ -95,9 +104,11 @@ describe('CommunicationBlockPanel', () => {
     renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
     await screen.findByText('Nenhum contato na lista de bloqueio')
 
-    fireEvent.change(screen.getByLabelText('Filtrar por motivo'), {
-      target: { value: 'COMPETITOR' },
-    })
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
+    await chooseOption(
+      await screen.findByRole('combobox', { name: 'Filtrar por motivo' }),
+      'Concorrente',
+    )
     await waitFor(() =>
       expect(
         spy.mock.calls.some(([url]) =>
@@ -106,7 +117,9 @@ describe('CommunicationBlockPanel', () => {
       ).toBe(true),
     )
 
-    fireEvent.click(screen.getByLabelText('Mostrar removidos'))
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Mostrar removidos' }),
+    )
     await waitFor(() =>
       expect(
         spy.mock.calls.some(([url]) =>
@@ -128,9 +141,10 @@ describe('CommunicationBlockPanel', () => {
     fireEvent.change(await screen.findByLabelText('Valor a bloquear'), {
       target: { value: 'fulano@empresa.com' },
     })
-    fireEvent.change(screen.getByLabelText('Motivo do bloqueio'), {
-      target: { value: 'LEGAL_REQUEST' },
-    })
+    await chooseOption(
+      screen.getByRole('combobox', { name: 'Motivo do bloqueio' }),
+      'Pedido jurídico',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Bloquear' }))
 
     await waitFor(() => expect(notify.success).toHaveBeenCalled())
@@ -212,6 +226,27 @@ describe('CommunicationBlockPanel', () => {
 
     fireEvent.click(importButton)
     await waitFor(() => expect(notify.success).toHaveBeenCalled())
+  })
+
+  it('should sort the listed blocks from the Ordenar popover', async () => {
+    mockFetch([
+      {
+        match: API,
+        data: page([
+          block({ id: 'b1', value: 'zeta@empresa.com' }),
+          block({ id: 'b2', value: 'alfa@empresa.com' }),
+        ]),
+      },
+    ])
+    renderWithQuery(<CommunicationBlockPanel workspaceId={WS} />)
+    await screen.findAllByTestId('block-row')
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ordenar/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Valor' }))
+
+    const rows = screen.getAllByTestId('block-row')
+    expect(rows[0].textContent).toContain('alfa@empresa.com')
+    expect(rows[1].textContent).toContain('zeta@empresa.com')
   })
 
   it('should be read-only for a regular member', async () => {

@@ -6,6 +6,9 @@ import {
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -41,6 +44,19 @@ export function CrmIntegrationKeysPanel({
   const { data: keys, isLoading } = useCrmIntegrationKeys(workspaceId)
   const revokeKey = useRevokeCrmIntegrationKey(workspaceId)
   const isPrivileged = useIsPrivileged()
+  const view = useTableView(
+    keys ?? [],
+    [
+      { key: 'name', label: 'Nome', value: (key) => key.name },
+      { key: 'prefix', label: 'Início da chave', value: (key) => key.prefix },
+      {
+        key: 'status',
+        label: 'Status',
+        value: (key) => (key.revokedAt ? 'Revogada' : 'Ativa'),
+      },
+    ],
+    (key) => `${key.name} ${key.prefix}`,
+  )
 
   async function handleRevoke(keyId: string) {
     try {
@@ -68,9 +84,18 @@ export function CrmIntegrationKeysPanel({
           </p>
         )}
       </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar chaves'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Início da chave</TableHead>
@@ -89,7 +114,7 @@ export function CrmIntegrationKeysPanel({
                 </TableCell>
               </TableRow>
             )}
-            {keys?.map((key) => (
+            {view.view.map((key) => (
               <TableRow key={key.id}>
                 <TableCell>{key.name}</TableCell>
                 <TableCell className='font-mono text-xs'>

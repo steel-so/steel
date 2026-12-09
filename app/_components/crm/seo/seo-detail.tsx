@@ -6,10 +6,21 @@ import {
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useSiteSeoDetail } from '@/src/hooks/use-site-seo'
 import {
@@ -62,94 +73,127 @@ function PagesTable({
   onSelect: (next: Set<string>) => void
 }) {
   const limited = data.pages.slice(0, SEO_OPTIMIZE_MAX)
+  const view = useTableView(
+    data.pages,
+    [
+      { key: 'title', label: 'Página', value: (page) => page.title },
+      ...SEARCH_PILLARS.map((pillar) => ({
+        key: pillar,
+        label: SEARCH_PILLAR_LABELS[pillar],
+        value: (page: SiteSeoDetailDTO['pages'][number]) => page.scores[pillar],
+      })),
+      {
+        key: 'issues',
+        label: 'Pontos a melhorar',
+        value: (page) => page.issues,
+      },
+    ],
+    (page) => `${page.title} ${page.path}`,
+  )
   const allSelected =
     limited.length > 0 && limited.every((page) => selected.has(page.id))
   return (
-    <div className='relative w-full min-w-0 overflow-x-auto rounded-lg border'>
-      <table className='w-full min-w-[640px] text-sm'>
-        <thead className='bg-muted/40 text-left text-muted-foreground text-xs'>
-          <tr>
-            {canEdit ? (
-              <th className='w-10 px-3 py-2'>
-                <Checkbox
-                  aria-label='Selecionar páginas'
-                  checked={allSelected}
-                  onCheckedChange={(value) =>
-                    onSelect(
-                      value === true
-                        ? new Set(limited.map((page) => page.id))
-                        : new Set(),
-                    )
-                  }
-                />
-              </th>
-            ) : null}
-            <th className='px-3 py-2 font-medium'>Página</th>
-            {SEARCH_PILLARS.map((pillar) => (
-              <th key={pillar} className='px-3 py-2 font-medium'>
-                {SEARCH_PILLAR_LABELS[pillar]}
-              </th>
-            ))}
-            <th className='px-3 py-2 font-medium'>Pontos a melhorar</th>
-            <th className='px-3 py-2 font-medium'>
-              <span className='sr-only'>Abrir</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.pages.map((page) => (
-            <tr key={page.id} className='border-t'>
+    <>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar páginas'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
+      <div className='relative w-full min-w-0 overflow-x-auto rounded-lg border'>
+        <Table
+          containerClassName='overflow-x-visible'
+          className='min-w-[640px]'
+        >
+          <TableHeader className={TABLE_HEADER_CLASS}>
+            <TableRow>
               {canEdit ? (
-                <td className='px-3 py-2'>
+                <TableHead className='w-10 px-3 py-2'>
                   <Checkbox
-                    aria-label={`Selecionar ${page.title}`}
-                    checked={selected.has(page.id)}
-                    onCheckedChange={(value) => {
-                      const next = new Set(selected)
-                      if (value === true && next.size < SEO_OPTIMIZE_MAX) {
-                        next.add(page.id)
-                      } else next.delete(page.id)
-                      onSelect(next)
-                    }}
+                    aria-label='Selecionar páginas'
+                    checked={allSelected}
+                    onCheckedChange={(value) =>
+                      onSelect(
+                        value === true
+                          ? new Set(limited.map((page) => page.id))
+                          : new Set(),
+                      )
+                    }
                   />
-                </td>
+                </TableHead>
               ) : null}
-              <td className='max-w-56 px-3 py-2'>
-                <p className='truncate font-medium'>{page.title}</p>
-                <p className='truncate text-muted-foreground text-xs'>
-                  {page.path}
-                </p>
-              </td>
+              <TableHead className='px-3 py-2 font-medium'>Página</TableHead>
               {SEARCH_PILLARS.map((pillar) => (
-                <td key={pillar} className='px-3 py-2'>
-                  <ScoreBar
-                    score={page.scores[pillar]}
-                    label={`${SEARCH_PILLAR_LABELS[pillar]} de ${page.title}`}
-                  />
-                </td>
+                <TableHead key={pillar} className='px-3 py-2 font-medium'>
+                  {SEARCH_PILLAR_LABELS[pillar]}
+                </TableHead>
               ))}
-              <td className='px-3 py-2 text-muted-foreground text-xs tabular-nums'>
-                {page.issues}
-              </td>
-              <td className='px-3 py-2'>
-                <Button
-                  size='xs'
-                  variant='outline'
-                  nativeButton={false}
-                  render={
-                    <Link
-                      href={`/${slug}/crm/sites/${data.card.id}?page=${page.id}`}
+              <TableHead className='px-3 py-2 font-medium'>
+                Pontos a melhorar
+              </TableHead>
+              <TableHead className='px-3 py-2 font-medium'>
+                <span className='sr-only'>Abrir</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {view.view.map((page) => (
+              <TableRow key={page.id}>
+                {canEdit ? (
+                  <TableCell className='px-3 py-2'>
+                    <Checkbox
+                      aria-label={`Selecionar ${page.title}`}
+                      checked={selected.has(page.id)}
+                      onCheckedChange={(value) => {
+                        const next = new Set(selected)
+                        if (value === true && next.size < SEO_OPTIMIZE_MAX) {
+                          next.add(page.id)
+                        } else next.delete(page.id)
+                        onSelect(next)
+                      }}
                     />
-                  }
-                >
-                  Editar
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                  </TableCell>
+                ) : null}
+                <TableCell className='max-w-56 px-3 py-2'>
+                  <p className='truncate font-medium'>{page.title}</p>
+                  <p className='truncate text-muted-foreground text-xs'>
+                    {page.path}
+                  </p>
+                </TableCell>
+                {SEARCH_PILLARS.map((pillar) => (
+                  <TableCell key={pillar} className='px-3 py-2'>
+                    <ScoreBar
+                      score={page.scores[pillar]}
+                      label={`${SEARCH_PILLAR_LABELS[pillar]} de ${page.title}`}
+                    />
+                  </TableCell>
+                ))}
+                <TableCell className='px-3 py-2 text-muted-foreground text-xs tabular-nums'>
+                  {page.issues}
+                </TableCell>
+                <TableCell className='px-3 py-2'>
+                  <Button
+                    size='xs'
+                    variant='outline'
+                    nativeButton={false}
+                    render={
+                      <Link
+                        href={`/${slug}/crm/sites/${data.card.id}?page=${page.id}`}
+                      />
+                    }
+                  >
+                    Editar
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   )
 }
 

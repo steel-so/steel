@@ -16,6 +16,7 @@ import {
   sourceResource,
   VIEW_SOURCE_FIELDS,
 } from '@/app/_components/crm/dashboard/widget-meta'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import {
   Table,
   TableBody,
@@ -111,12 +112,7 @@ export function ViewWidget({
         containerClassName='overflow-x-visible'
         className={cn(tv && 'text-[clamp(1rem,1.1vw,2.2rem)]')}
       >
-        <TableHeader
-          className={cn(
-            'sticky top-0 z-10 backdrop-blur-md',
-            tv ? 'bg-zinc-900/90' : 'bg-card/85',
-          )}
-        >
+        <TableHeader className={cn(TABLE_HEADER_CLASS, tv && 'bg-zinc-900/90')}>
           <TableRow>
             {fields.map((field) => (
               <TableHead

@@ -2,6 +2,9 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -81,6 +84,19 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
   const entityLabel = ENTITY_LABELS[entity].toLowerCase()
   const canCreate = useCan('custom-fields', 'CREATE')
   const canDelete = useCan('custom-fields', 'DELETE')
+  const view = useTableView(
+    fields ?? [],
+    [
+      { key: 'key', label: 'Chave', value: (field) => field.key },
+      { key: 'label', label: 'Rótulo', value: (field) => field.label },
+      {
+        key: 'type',
+        label: 'Tipo',
+        value: (field) => TYPE_LABELS[field.type],
+      },
+    ],
+    (field) => `${field.key} ${field.label} ${TYPE_LABELS[field.type]}`,
+  )
 
   async function handleDelete(definitionId: string) {
     try {
@@ -122,9 +138,18 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
           />
         ) : null}
       </div>
+      <TableToolbar
+        className='px-0 py-0'
+        search={view.search}
+        onSearch={view.setSearch}
+        searchPlaceholder='Buscar campos'
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <Table containerClassName='overflow-x-visible'>
-          <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>Chave</TableHead>
               <TableHead>Rótulo</TableHead>
@@ -143,7 +168,7 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             )}
-            {fields?.map((field) => (
+            {view.view.map((field) => (
               <TableRow key={field.id}>
                 <TableCell>{field.key}</TableCell>
                 <TableCell>{field.label}</TableCell>

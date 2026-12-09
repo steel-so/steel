@@ -3,13 +3,15 @@
 import {
   ArrowLeft01Icon,
   InformationCircleIcon,
-  Search01Icon,
   StopCircleIcon,
   ViewIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useState } from 'react'
 import { OptionSelect } from '@/app/_components/crm/email-editor/option-select'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import {
   AlertDialog,
@@ -23,7 +25,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -149,6 +150,19 @@ export function IssueLinksTable({
   links: CrmNewsletterIssueLinkStatDTO[]
   sent: number
 }) {
+  const view = useTableView(
+    links,
+    [
+      { key: 'url', label: 'Link', value: (link) => link.url },
+      { key: 'clicks', label: 'Cliques', value: (link) => link.clicks },
+      {
+        key: 'people',
+        label: 'Pessoas',
+        value: (link) => link.uniqueClickers,
+      },
+    ],
+    (link) => link.url,
+  )
   return (
     <section
       aria-label='Cliques por link'
@@ -162,8 +176,17 @@ export function IssueLinksTable({
         </p>
       ) : (
         <div className='overflow-x-auto'>
+          <TableToolbar
+            className='px-0 pt-0'
+            search={view.search}
+            onSearch={view.setSearch}
+            searchPlaceholder='Buscar links'
+            sortOptions={view.sortOptions}
+            sort={view.sort}
+            onSortChange={view.setSort}
+          />
           <Table>
-            <TableHeader>
+            <TableHeader className={TABLE_HEADER_CLASS}>
               <TableRow>
                 <TableHead>Link</TableHead>
                 <TableHead className='text-right'>Cliques</TableHead>
@@ -172,7 +195,7 @@ export function IssueLinksTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {links.map((link) => (
+              {view.view.map((link) => (
                 <TableRow key={link.url}>
                   <TableCell className='max-w-96'>
                     <a
@@ -225,6 +248,16 @@ function RecipientsSection({
     query,
   )
   const data = recipients.data
+  const view = useTableView(
+    data?.items ?? [],
+    [
+      { key: 'email', label: 'E-mail', value: (row) => row.email },
+      { key: 'status', label: 'Situação', value: (row) => row.status },
+      { key: 'openedAt', label: 'Abriu', value: (row) => row.openedAt },
+      { key: 'clickedAt', label: 'Clicou', value: (row) => row.clickedAt },
+    ],
+    () => '',
+  )
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
   return (
@@ -233,38 +266,23 @@ function RecipientsSection({
       data-tour='newsletter-report-recipients'
       className='flex min-w-0 flex-col gap-3 rounded-xl border p-4'
     >
-      <div className='flex flex-wrap items-center justify-between gap-2'>
-        <h2 className='font-medium text-sm'>
-          Destinatários{' '}
-          {data ? (
-            <span className='text-muted-foreground'>
-              ({formatCount(data.total)})
-            </span>
-          ) : null}
-        </h2>
-        <div className='flex w-full flex-wrap gap-2 sm:w-auto'>
-          <div className='relative min-w-0 flex-1 sm:w-56 sm:flex-none'>
-            <SteelIcon
-              icon={Search01Icon}
-              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              aria-label='Buscar destinatário'
-              placeholder='Buscar e-mail ou nome'
-              className='h-8 pl-8'
-              value={query.search}
-              onChange={(event) =>
-                setQuery((current) => ({
-                  ...current,
-                  page: 1,
-                  search: event.target.value,
-                }))
-              }
-            />
-          </div>
+      <TableToolbar
+        className='px-0 py-0'
+        title='Destinatários'
+        count={data?.total}
+        search={query.search}
+        onSearch={(value) =>
+          setQuery((current) => ({ ...current, page: 1, search: value }))
+        }
+        searchPlaceholder='Buscar e-mail ou nome'
+        activeFilters={query.filter === 'all' ? 0 : 1}
+        onClearFilters={() =>
+          setQuery((current) => ({ ...current, page: 1, filter: 'all' }))
+        }
+        filters={
           <OptionSelect
             label='Filtrar destinatários'
-            className='w-44'
+            className='w-full'
             value={query.filter}
             onChange={(value) =>
               setQuery((current) => ({
@@ -278,11 +296,14 @@ function RecipientsSection({
               label: RECIPIENT_FILTER_LABEL[filter],
             }))}
           />
-        </div>
-      </div>
+        }
+        sortOptions={view.sortOptions}
+        sort={view.sort}
+        onSortChange={view.setSort}
+      />
       <div className='overflow-x-auto'>
         <Table>
-          <TableHeader>
+          <TableHeader className={TABLE_HEADER_CLASS}>
             <TableRow>
               <TableHead>E-mail</TableHead>
               <TableHead>Situação</TableHead>
@@ -307,7 +328,7 @@ function RecipientsSection({
                 </TableCell>
               </TableRow>
             ) : (
-              data.items.map((row) => {
+              view.view.map((row) => {
                 const problem = row.complainedAt
                   ? 'Marcou como spam'
                   : row.bouncedAt

@@ -6,6 +6,7 @@ import {
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type ReactNode, useMemo, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import {
   nextSort,
   type TableSort,
@@ -242,7 +243,7 @@ export function CrmRecordTable<T extends RecordRow>({
           </p>
         ) : (
           <Table>
-            <TableHeader className='sticky top-0 z-10 bg-background'>
+            <TableHeader className={TABLE_HEADER_CLASS}>
               <TableRow>
                 <TableHead className='w-10 pl-4'>
                   <Checkbox
@@ -256,18 +257,12 @@ export function CrmRecordTable<T extends RecordRow>({
                   />
                 </TableHead>
                 {columns.map((column) => (
-                  <TableHead
-                    key={column.key}
-                    className={cn(
-                      'font-mono text-[11px] uppercase tracking-wide',
-                      column.className,
-                    )}
-                  >
+                  <TableHead key={column.key} className={column.className}>
                     {column.sortValue ? (
                       <button
                         type='button'
                         onClick={() => setSort(nextSort(sort, column.key))}
-                        className='-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase outline-none hover:text-foreground'
+                        className='-mx-1 inline-flex items-center gap-1 rounded px-1 outline-none hover:text-foreground'
                       >
                         {column.header}
                         {sort?.key === column.key ? (

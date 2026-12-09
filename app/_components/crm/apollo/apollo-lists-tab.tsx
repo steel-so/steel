@@ -1,6 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
@@ -63,6 +66,21 @@ export function ApolloListsTab({
   )
   const [revealPhones, setRevealPhones] = useState(true)
   const createImport = useCreateCrmApolloImport(workspaceId)
+  const view = useTableView(
+    contacts.data?.contacts ?? [],
+    [
+      { key: 'name', label: 'Nome', value: (contact) => contact.name },
+      { key: 'title', label: 'Cargo', value: (contact) => contact.title },
+      {
+        key: 'company',
+        label: 'Empresa',
+        value: (contact) => contact.organizationName,
+      },
+      { key: 'email', label: 'E-mail', value: (contact) => contact.email },
+    ],
+    (contact) =>
+      `${contact.name} ${contact.title ?? ''} ${contact.organizationName ?? ''} ${contact.email ?? ''}`,
+  )
 
   if (lists.isLoading) {
     return <p className='text-muted-foreground text-sm'>Carregando listas…</p>
@@ -82,6 +100,7 @@ export function ApolloListsTab({
     label: `${list.name} (${list.count.toLocaleString('pt-BR')})`,
   }))
   const rows = contacts.data?.contacts ?? []
+  const shown = view.view
   const importable = (contact: CrmApolloContactDTO) => !!contact.email
 
   function toggle(contact: CrmApolloContactDTO, checked: boolean) {
@@ -96,7 +115,7 @@ export function ApolloListsTab({
   function togglePage(checked: boolean) {
     setSelected((current) => {
       const next = new Map(current)
-      for (const contact of rows.filter(importable)) {
+      for (const contact of shown.filter(importable)) {
         if (checked) next.set(contact.id, contact)
         else next.delete(contact.id)
       }
@@ -149,8 +168,8 @@ export function ApolloListsTab({
   }
 
   const pageSelected =
-    rows.filter(importable).length > 0 &&
-    rows.filter(importable).every((contact) => selected.has(contact.id))
+    shown.filter(importable).length > 0 &&
+    shown.filter(importable).every((contact) => selected.has(contact.id))
 
   return (
     <div className='flex min-w-0 flex-col gap-4'>
@@ -205,8 +224,17 @@ export function ApolloListsTab({
               disabled={contacts.isFetching}
               onPage={setPage}
             />
+            <TableToolbar
+              className='px-0 py-0'
+              search={view.search}
+              onSearch={view.setSearch}
+              searchPlaceholder='Buscar contatos da lista'
+              sortOptions={view.sortOptions}
+              sort={view.sort}
+              onSortChange={view.setSort}
+            />
             <Table>
-              <TableHeader>
+              <TableHeader className={TABLE_HEADER_CLASS}>
                 <TableRow>
                   <TableHead className='w-10'>
                     <Checkbox
@@ -222,7 +250,7 @@ export function ApolloListsTab({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((contact) => (
+                {shown.map((contact) => (
                   <TableRow key={contact.id}>
                     <TableCell>
                       <Checkbox

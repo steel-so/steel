@@ -2,6 +2,7 @@
 
 import { Upload04Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useRef, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -164,7 +165,7 @@ export function NewsletterImportDialog({
             </p>
             <div className='overflow-x-auto rounded-lg border'>
               <Table>
-                <TableHeader>
+                <TableHeader className={TABLE_HEADER_CLASS}>
                   <TableRow>
                     <TableHead>E-mail</TableHead>
                     <TableHead>Nome</TableHead>
@@ -238,7 +239,7 @@ export function NewsletterImportDialog({
             {step.result.rejected.length > 0 ? (
               <div className='max-h-56 overflow-auto rounded-lg border'>
                 <Table>
-                  <TableHeader>
+                  <TableHeader className={TABLE_HEADER_CLASS}>
                     <TableRow>
                       <TableHead>Linha</TableHead>
                       <TableHead>E-mail</TableHead>

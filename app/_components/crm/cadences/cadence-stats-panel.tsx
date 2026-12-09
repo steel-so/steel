@@ -2,6 +2,7 @@
 
 import { ArrowLeft01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -136,7 +137,7 @@ function StatsBody({
         </p>
         <div className='overflow-x-auto rounded-lg border'>
           <Table>
-            <TableHeader>
+            <TableHeader className={TABLE_HEADER_CLASS}>
               <TableRow>
                 <TableHead>Passo</TableHead>
                 <TableHead className='min-w-40'>Chegaram</TableHead>

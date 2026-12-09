@@ -5,6 +5,7 @@ import {
   Upload04Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useRef, useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -219,7 +220,7 @@ export function CrmImportDialog({
             </p>
             <div className='overflow-x-auto rounded-lg border'>
               <Table>
-                <TableHeader>
+                <TableHeader className={TABLE_HEADER_CLASS}>
                   <TableRow>
                     {PREVIEW_COLUMNS[entity].map((col) => (
                       <TableHead key={col.key}>{col.label}</TableHead>
@@ -284,7 +285,7 @@ export function CrmImportDialog({
                 </p>
                 <div className='max-h-56 overflow-auto rounded-lg border'>
                   <Table>
-                    <TableHeader>
+                    <TableHeader className={TABLE_HEADER_CLASS}>
                       <TableRow>
                         <TableHead>Linha</TableHead>
                         <TableHead>Nome</TableHead>

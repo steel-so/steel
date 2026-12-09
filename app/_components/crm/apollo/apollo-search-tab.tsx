@@ -2,6 +2,9 @@
 
 import { Search01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
+import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -149,6 +152,30 @@ export function ApolloSearchTab({
   }
 
   const people = result?.people ?? []
+  const view = useTableView(
+    people,
+    [
+      { key: 'name', label: 'Nome', value: (person) => person.name },
+      { key: 'title', label: 'Cargo', value: (person) => person.title },
+      {
+        key: 'company',
+        label: 'Empresa',
+        value: (person) => person.organizationName,
+      },
+      {
+        key: 'email',
+        label: 'E-mail',
+        value: (person) => (person.hasEmail ? 'Sim' : 'Não'),
+      },
+      {
+        key: 'phone',
+        label: 'Telefone',
+        value: (person) => PHONE_LABEL[person.directPhone],
+      },
+    ],
+    (person) =>
+      `${person.name} ${person.title ?? ''} ${person.organizationName ?? ''}`,
+  )
   const selectable = people.filter((person) => person.hasEmail || revealPhones)
   const pageSelected =
     selectable.length > 0 &&
@@ -257,8 +284,17 @@ export function ApolloSearchTab({
                     : `Selecionar todos os resultados (até ${MAX_IMPORT.toLocaleString('pt-BR')})`}
                 </Button>
               </div>
+              <TableToolbar
+                className='px-0 py-0'
+                search={view.search}
+                onSearch={view.setSearch}
+                searchPlaceholder='Buscar nos resultados'
+                sortOptions={view.sortOptions}
+                sort={view.sort}
+                onSortChange={view.setSort}
+              />
               <Table>
-                <TableHeader>
+                <TableHeader className={TABLE_HEADER_CLASS}>
                   <TableRow>
                     <TableHead className='w-10'>
                       <Checkbox
@@ -275,7 +311,7 @@ export function ApolloSearchTab({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {people.map((person) => (
+                  {view.view.map((person) => (
                     <TableRow key={person.id}>
                       <TableCell>
                         <Checkbox
