@@ -25,6 +25,54 @@ describe('toCrmReportDTO()', () => {
     expect(dto.query).toEqual(query)
   })
 
+  it('should rename the legacy lead status key to stage', () => {
+    const report = createFakeCrmReport({
+      query: {
+        mode: 'join' as const,
+        datasets: [
+          {
+            alias: 'lead',
+            source: 'lead' as const,
+            filters: [
+              { field: 'status', operator: 'equals' as const, value: 'WON' },
+            ],
+          },
+        ],
+        joins: [],
+        columns: ['lead.name', 'lead.status', 'lead.stage'],
+        sort: { field: 'lead.status', direction: 'asc' as const },
+      },
+    })
+    const dto = toCrmReportDTO(report)
+    expect(dto.query).toMatchObject({
+      columns: ['lead.name', 'lead.stage'],
+      sort: { field: 'lead.stage' },
+      datasets: [{ filters: [{ field: 'stage' }] }],
+    })
+  })
+
+  it('should rename the legacy lead status key in an old flat report', () => {
+    const report = createFakeCrmReport({
+      source: 'lead',
+      columns: ['name', 'status'],
+      query: null,
+    })
+    expect(toCrmReportDTO(report).query).toMatchObject({
+      columns: ['lead.name', 'lead.stage'],
+    })
+  })
+
+  it('should leave other sources alone', () => {
+    const report = createFakeCrmReport({
+      source: 'task',
+      columns: ['title', 'status'],
+      query: null,
+    })
+    expect(toCrmReportDTO(report).query).toMatchObject({
+      columns: ['task.title', 'task.status'],
+    })
+  })
+
   it('should synthesize a query from legacy fields when query is null', () => {
     const report = createFakeCrmReport({
       source: 'opportunity',

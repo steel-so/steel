@@ -2,6 +2,7 @@ import {
   CRM_REPORT_SOURCE_LABELS,
   crmReportFieldLabel,
 } from '@/src/config/crm-report-fields'
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
 import {
   CRM_REPORT_SOURCES,
   type CrmJoinQuery,
@@ -260,6 +261,29 @@ function project(
   })
 }
 
+/** Etapas do lead (`WON`, `IN_SERVICE`...) viram o rótulo em pt-BR na saída. */
+function labelLeadStages(
+  query: CrmReportQuery,
+  rows: CrmReportRow[],
+): CrmReportRow[] {
+  if (query.mode !== 'join') return rows
+  const keys = query.datasets
+    .filter((dataset) => dataset.source === 'lead')
+    .map((dataset) => `${dataset.alias}.stage`)
+  if (keys.length === 0) return rows
+  const labels = CRM_LEAD_STAGE_LABELS as Record<string, string>
+  return rows.map((row) => {
+    const out = { ...row }
+    for (const key of keys) {
+      const value = out[key]
+      if (typeof value === 'string' && Object.hasOwn(labels, value)) {
+        out[key] = labels[value]
+      }
+    }
+    return out
+  })
+}
+
 /** Executa a query: combina fontes, agrupa/agrega, ordena e projeta colunas. */
 export function runCrmReportQuery(
   query: CrmReportQuery,
@@ -296,7 +320,7 @@ export function runCrmReportQuery(
 
   const aggregated = query.group ? aggregate(combined, query.group) : combined
   const sorted = sortRows(aggregated, query.sort)
-  const rows = project(sorted, columns)
+  const rows = labelLeadStages(query, project(sorted, columns))
 
   return {
     columns,
