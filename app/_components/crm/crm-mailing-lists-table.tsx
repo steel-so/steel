@@ -7,7 +7,8 @@ import {
   ListDetailPanel,
 } from '@/app/_components/crm/mailing-lists/mailing-list-panels'
 import { RatingBadge } from '@/app/_components/crm/mailing-lists/rating-control'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -74,7 +75,6 @@ export function CrmMailingListsTable({
       'mailing-lists?archived=include',
     )
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [])
-  const columns = useMemo(() => COLUMNS, [])
   const [scope, setScope] = useState<Scope>('active')
   const [viewing, setViewing] = useState<string | 'new' | null>(null)
 
@@ -97,47 +97,44 @@ export function CrmMailingListsTable({
 
   return (
     <>
-      <DataTable
-        columns={columns}
-        data={visible}
+      <CrmResourceTable
         workspaceId={workspaceId}
         slug={slug}
         resource='mailing-lists'
-        createTitle='lista'
+        title='Listas'
+        noun={{ singular: 'lista', plural: 'listas' }}
+        columns={COLUMNS}
         lookups={lookups}
+        items={visible}
         isLoading={isLoading}
         error={error}
         retrying={isRetrying}
-        searchPlaceholder='Buscar listas…'
         refetch={refetch}
-        disableInlineCreate
-        headerAction={
-          <div className='flex items-center gap-2'>
-            <Tabs
-              value={scope}
-              onValueChange={(v) => v && setScope(v as Scope)}
-            >
-              <TabsList>
-                <TabsTrigger value='active'>
-                  Ativas ({counts.active})
-                </TabsTrigger>
-                <TabsTrigger value='archived'>
-                  Arquivadas ({counts.archived})
-                </TabsTrigger>
-                <TabsTrigger value='all'>Todas ({counts.all})</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <Button
-              size='sm'
-              onClick={() => setViewing('new')}
-              data-tour='mailing-lists-new'
-            >
-              <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-              Nova lista
-            </Button>
-          </div>
+        searchPlaceholder='Buscar listas…'
+        emptyLabel='Você ainda não tem listas.'
+        options={
+          <Tabs value={scope} onValueChange={(v) => v && setScope(v as Scope)}>
+            <TabsList>
+              <TabsTrigger value='active'>Ativas ({counts.active})</TabsTrigger>
+              <TabsTrigger value='archived'>
+                Arquivadas ({counts.archived})
+              </TabsTrigger>
+              <TabsTrigger value='all'>Todas ({counts.all})</TabsTrigger>
+            </TabsList>
+          </Tabs>
         }
-        onOpenRecord={(record) => setViewing(record.id)}
+        primary={
+          <Button
+            size='sm'
+            onClick={() => setViewing('new')}
+            data-tour='mailing-lists-new'
+          >
+            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+            Nova lista
+          </Button>
+        }
+        onOpen={(list) => setViewing(list.id)}
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
       />
 
       <Sheet

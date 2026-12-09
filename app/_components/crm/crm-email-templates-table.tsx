@@ -4,7 +4,8 @@ import { MailAdd01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -97,49 +98,46 @@ export function CrmEmailTemplatesTable({
   const { items, isLoading, error, isRetrying, refetch } =
     useCrmResourceList<CrmEmailTemplateDTO>(workspaceId, 'email-templates')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
   const rows = useMemo(() => toTemplateRows(items), [items])
   const router = useRouter()
 
   return (
-    <div className='flex h-full min-h-0 flex-col gap-2'>
-      <div className='flex shrink-0 justify-end'>
-        <Button
-          size='sm'
-          nativeButton={false}
-          data-tour='email-templates-new'
-          render={<Link href={`/${slug}/crm/email-templates/new`} />}
-        >
-          <SteelIcon icon={MailAdd01Icon} strokeWidth={2} />
-          Novo template
-        </Button>
-      </div>
-      <div className='min-h-0 flex-1' data-tour='email-templates-table'>
-        <DataTable
-          columns={columns}
-          data={rows}
-          workspaceId={workspaceId}
-          slug={slug}
-          resource='email-templates'
-          createTitle='template'
-          lookups={lookups}
-          isLoading={isLoading}
-          error={error}
-          retrying={isRetrying}
-          // Templates are created in the editor gallery, never as a blank row.
-          disableInlineCreate
-          searchPlaceholder='Buscar templates…'
-          refetch={refetch}
-          // Visual-builder templates open the editor; free HTML keeps the
-          // default record panel.
-          onOpenRecord={(record) => {
-            if (record.kind !== 'BUILDER' && record.kind !== CANVAS_KIND) {
-              return false
-            }
-            router.push(`/${slug}/crm/email-templates/${record.id}`)
-          }}
-        />
-      </div>
+    <div className='h-full min-h-0' data-tour='email-templates-table'>
+      <CrmResourceTable
+        workspaceId={workspaceId}
+        slug={slug}
+        resource='email-templates'
+        title='Templates'
+        noun={{ singular: 'template', plural: 'templates' }}
+        columns={COLUMNS}
+        lookups={lookups}
+        items={rows}
+        isLoading={isLoading}
+        error={error}
+        retrying={isRetrying}
+        refetch={refetch}
+        searchPlaceholder='Buscar templates…'
+        emptyLabel='Você ainda não tem templates.'
+        primary={
+          <Button
+            size='sm'
+            nativeButton={false}
+            data-tour='email-templates-new'
+            render={<Link href={`/${slug}/crm/email-templates/new`} />}
+          >
+            <SteelIcon icon={MailAdd01Icon} strokeWidth={2} />
+            Novo template
+          </Button>
+        }
+        panel={{}}
+        onOpen={(record) => {
+          if (record.kind !== 'BUILDER' && record.kind !== CANVAS_KIND) {
+            return false
+          }
+          router.push(`/${slug}/crm/email-templates/${record.id}`)
+        }}
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+      />
     </div>
   )
 }

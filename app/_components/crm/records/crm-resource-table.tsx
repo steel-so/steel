@@ -170,8 +170,9 @@ export function CrmResourceTable<T extends WithId>({
   onCreated?: (created: T) => void
   /** Row click opens the record panel; `renderExtra` adds content under its fields. */
   panel?: { renderExtra?: (row: T) => ReactNode }
-  /** Row click hands the row over, e.g. to navigate to its page. */
-  onOpen?: (row: T) => void
+  /** Row click hands the row over, e.g. to navigate to its page; with a `panel`, returning `false` opens the panel instead. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: handlers return nothing, or `false` to defer to the panel
+  onOpen?: (row: T) => void | false
   /** Field (e.g. `title`) renamed from a "Renomear" row action. */
   renameField?: string
   rowActions?: (row: T) => RecordRowAction<T>[]
@@ -332,7 +333,13 @@ export function CrmResourceTable<T extends WithId>({
         columns={tableColumns}
         selectedId={panel ? selectedId : undefined}
         onSelect={panel ? select : undefined}
-        onOpen={onOpen}
+        onOpen={
+          onOpen && panel
+            ? (row) => {
+                if (onOpen(row) === false) select(row.id)
+              }
+            : onOpen
+        }
         rowLabel={rowLabel}
         rowActions={hasMenu ? menuActions : undefined}
         search={search}
