@@ -194,6 +194,7 @@ describe('WhatsAppDashboardSeedService.seedDefaults()', () => {
           module: 'COMMUNICATION',
         }),
         createFakeCrmDashboard({
+          id: 'd3',
           title: 'Campanhas',
           module: 'COMMUNICATION',
         }),
@@ -214,28 +215,34 @@ describe('WhatsAppDashboardSeedService.seedDefaults()', () => {
     })
     mockedWidgetRepo.listByDashboard.mockImplementation(async (id) =>
       ok(
-        id === 'd1'
-          ? [
-              widget('wait', {
-                chartType: 'aggregate',
-                xAxisName: 'Maior espera agora',
-                color: '#dc2626',
-              }),
-              widget('fixed', {
-                chartType: 'aggregate',
-                title: 'Maior espera agora',
-                color: '#dc2626',
-                colorAbove: 30,
-              }),
-            ]
-          : [
-              widget('table', {
-                source: 'whatsapp-conversations',
-                filters: [
-                  { field: 'unreadCount', operator: 'not_equals', value: '0' },
-                ],
-              }),
-            ],
+        id === 'd3'
+          ? []
+          : id === 'd1'
+            ? [
+                widget('wait', {
+                  chartType: 'aggregate',
+                  xAxisName: 'Maior espera agora',
+                  color: '#dc2626',
+                }),
+                widget('fixed', {
+                  chartType: 'aggregate',
+                  title: 'Maior espera agora',
+                  color: '#dc2626',
+                  colorAbove: 30,
+                }),
+              ]
+            : [
+                widget('table', {
+                  source: 'whatsapp-conversations',
+                  filters: [
+                    {
+                      field: 'unreadCount',
+                      operator: 'not_equals',
+                      value: '0',
+                    },
+                  ],
+                }),
+              ],
       ),
     )
     mockedWidgetRepo.update.mockResolvedValue(ok(widget('x', {})))

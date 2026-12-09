@@ -336,7 +336,7 @@ describe('person timeline: lists and opt-out', () => {
     const removal = afterRemove.items.find((i) => i.action === 'list.removed')
     expect(removal?.actor.id).toBe(user.id)
     expect(removal?.diff).toContainEqual({
-      label: 'list',
+      label: 'Lista',
       before: 'Clientes VIP',
       after: '—',
     })
