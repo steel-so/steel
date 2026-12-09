@@ -11,6 +11,7 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import type { ErrorCode } from '@/src/errors/codes'
 import { err, ok, type Result } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-workflow.repository')
 vi.mock('@/src/services/crm-workflow-runner')

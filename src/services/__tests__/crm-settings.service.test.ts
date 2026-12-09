@@ -5,9 +5,11 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-settings.repository')
 
+import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 import { CrmSettingsRepository } from '@/src/repositories/crm-settings.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
@@ -15,6 +17,7 @@ import { CrmSettingsService } from '../crm-settings.service'
 
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
 const mockedSettingsRepo = vi.mocked(CrmSettingsRepository)
+const mockedActivityRepo = vi.mocked(CrmActivityRepository)
 
 function mockRole(role: 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER') {
   mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
@@ -114,6 +117,15 @@ describe('CrmSettingsService', () => {
         proposalValidityDays: 30,
         updatedById: 'u1',
       })
+      expect(mockedActivityRepo.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'ws1',
+          actorUserId: 'u1',
+          action: 'UPDATED',
+          entity: 'settings',
+          summary: 'atualizou Configuração (proposalValidityDays)',
+        }),
+      )
     })
 
     it('should store the goal thresholds distinct and ascending', async () => {

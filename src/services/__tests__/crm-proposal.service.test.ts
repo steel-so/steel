@@ -7,6 +7,7 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/src/services/steel-agent-dispatcher', () => ({
   dispatchSteelAgentEvent: vi.fn(),

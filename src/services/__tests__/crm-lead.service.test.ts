@@ -14,6 +14,7 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { documentTemplateNotFound } from '@/src/errors/app-error'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/services/crm-lead-contact-sync', () => ({
   syncLeadContacts: vi.fn(),
 }))

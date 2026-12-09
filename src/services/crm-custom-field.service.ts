@@ -21,6 +21,7 @@ import type {
   CrmCustomFieldValueDTO,
 } from '@/types/crm-custom-field'
 import { assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 
 const CUSTOM_FIELD_ENTITY_RESOURCE: Record<
   CrmCustomFieldEntity,
@@ -92,6 +93,13 @@ export const CrmCustomFieldDefinitionService = {
       actorId,
       targetId: result.value.id,
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'custom_field',
+      event: 'created',
+      record: { id: result.value.id, name: result.value.label },
+    })
 
     return ok(toCrmCustomFieldDefinitionDTO(result.value))
   },
@@ -127,6 +135,14 @@ export const CrmCustomFieldDefinitionService = {
       targetId: definitionId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'custom_field',
+      event: 'updated',
+      record: { id: result.value.id, name: result.value.label },
+      fields: Object.keys(dto),
+    })
 
     return ok(toCrmCustomFieldDefinitionDTO(result.value))
   },
@@ -157,6 +173,13 @@ export const CrmCustomFieldDefinitionService = {
       action: 'delete',
       actorId,
       targetId: definitionId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'custom_field',
+      event: 'deleted',
+      record: { id: existing.value.id, name: existing.value.label },
     })
 
     return ok(undefined)

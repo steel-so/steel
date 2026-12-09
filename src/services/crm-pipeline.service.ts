@@ -17,6 +17,7 @@ import type {
 } from '@/src/schemas/crm-pipeline.schema'
 import type { CrmPipelineDTO, CrmPipelineStageDTO } from '@/types/crm-pipeline'
 import { assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 
 export const CrmPipelineService = {
   async list(
@@ -70,6 +71,13 @@ export const CrmPipelineService = {
       actorId,
       targetId: result.value.id,
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'created',
+      record: result.value,
+    })
 
     return ok(toCrmPipelineDTO(result.value))
   },
@@ -106,6 +114,14 @@ export const CrmPipelineService = {
       targetId: pipelineId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'updated',
+      record: result.value,
+      fields: Object.keys(dto),
+    })
 
     return ok(toCrmPipelineDTO(result.value))
   },
@@ -135,6 +151,13 @@ export const CrmPipelineService = {
       action: 'delete',
       actorId,
       targetId: pipelineId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'deleted',
+      record: existing.value,
     })
 
     return ok(undefined)
@@ -249,6 +272,14 @@ export const CrmPipelineStageService = {
       actorId,
       targetId: result.value.id,
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'updated',
+      record: { id: result.value.id, name: `etapa ${result.value.name}` },
+      fields: ['etapa criada'],
+    })
 
     return ok(toCrmPipelineStageDTO(result.value))
   },
@@ -288,6 +319,14 @@ export const CrmPipelineStageService = {
       targetId: stageId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'updated',
+      record: { id: result.value.id, name: `etapa ${result.value.name}` },
+      fields: ['etapa', ...Object.keys(dto)],
+    })
 
     return ok(toCrmPipelineStageDTO(result.value))
   },
@@ -324,6 +363,14 @@ export const CrmPipelineStageService = {
       action: 'delete',
       actorId,
       targetId: stageId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'pipeline',
+      event: 'updated',
+      record: { id: existing.value.id, name: `etapa ${existing.value.name}` },
+      fields: ['etapa removida'],
     })
 
     return ok(undefined)

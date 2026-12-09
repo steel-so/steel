@@ -6,6 +6,7 @@ import { normalizeThresholds } from '@/src/schemas/crm-goal.schema'
 import type { UpdateCrmSettingsDTO } from '@/src/schemas/crm-settings.schema'
 import type { CrmSettingsDTO } from '@/types/crm-settings'
 import { assertModuleMember, assertModulePrivileged } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { validateWinbackSettings } from './crm-customer-winback-settings'
 
 /** Valores efetivos usados pelas regras de negócio (salvos ou padrão). */
@@ -83,6 +84,14 @@ export const CrmSettingsService = {
       actorId,
       targetId: workspaceId,
       meta: { ...dto },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'settings',
+      event: 'updated',
+      record: { id: workspaceId },
+      fields: Object.keys(dto),
     })
 
     return ok(toCrmSettingsDTO(workspaceId, result.value))

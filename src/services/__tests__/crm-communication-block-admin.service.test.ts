@@ -5,6 +5,7 @@ import { createFakeMembership } from '@/src/__tests__/factories/membership.facto
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { ok } from '@/src/lib/result'
 
+vi.mock('@/src/repositories/crm-activity.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/lib/axiom/audit')
 vi.mock('../crm-communication-block.service', () => ({

@@ -23,6 +23,7 @@ import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-e
 import type { MoveCrmLeadStageDTO } from '@/src/schemas/crm-lead.schema'
 import type { CrmLeadDTO, CrmLeadStageEventDTO } from '@/types/crm-lead'
 import { assertModuleMember } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import { emitLeadUpdated, resolvePersonForLead } from './crm-lead.service'
 import { ensureCustomerForWonLead } from './crm-lead-customer-hook'
 import { notifyCrmDealClosed } from './crm-notifications'
@@ -311,6 +312,14 @@ export const CrmLeadStageService = {
       actorId,
       targetId: leadId,
       meta: { stageMove: true, from: lead.value.stage, to: dto.stage },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'lead',
+      event: 'stage_changed',
+      record: moved.value,
+      fields: [`${lead.value.stage} → ${dto.stage}`],
     })
     emitLeadUpdated(workspaceId, actorId, lead.value, moved.value, [
       'stage',

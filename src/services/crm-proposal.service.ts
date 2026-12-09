@@ -50,6 +50,7 @@ import {
   assertModuleMember,
   assertModulePrivileged,
 } from './authz'
+import { recordCrmActivity } from './crm-activity-recorder'
 import {
   notifyCrmProposalAccepted,
   notifyCrmProposalExpired,
@@ -242,6 +243,13 @@ export const CrmProposalService = {
       actorId,
       targetId: result.value.id,
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'created',
+      record: result.value,
+    })
 
     void indexSearchDocument('crm-proposal', workspaceId, result.value.id)
     return ok(toCrmProposalDTO(result.value))
@@ -344,6 +352,14 @@ export const CrmProposalService = {
       targetId: proposalId,
       meta: { fields: Object.keys(dto) },
     })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'updated',
+      record: result.value,
+      fields: Object.keys(dto),
+    })
 
     void indexSearchDocument('crm-proposal', workspaceId, proposalId)
     return ok(toCrmProposalDTO(result.value))
@@ -374,6 +390,13 @@ export const CrmProposalService = {
       action: 'delete',
       actorId,
       targetId: proposalId,
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'deleted',
+      record: existing.value,
     })
 
     void indexSearchDocument('crm-proposal', workspaceId, proposalId)
@@ -527,6 +550,13 @@ export const CrmProposalService = {
       actorId,
       targetId: proposalId,
       meta: { status: 'SENT' },
+    })
+    void recordCrmActivity({
+      workspaceId,
+      actorUserId: actorId,
+      entity: 'document',
+      event: 'sent',
+      record: result.value,
     })
 
     void indexSearchDocument('crm-proposal', workspaceId, proposalId)

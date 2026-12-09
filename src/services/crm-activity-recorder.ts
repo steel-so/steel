@@ -1,27 +1,11 @@
+import {
+  CRM_AUDIT_ENTITY_LABEL,
+  CRM_AUDIT_EVENT_TO_ACTION,
+  CRM_AUDIT_EVENT_VERB,
+  type CrmAuditEntity as Entity,
+  type CrmAuditEvent as Event,
+} from '@/src/lib/crm-audit-labels'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
-
-type Event = 'created' | 'updated' | 'deleted'
-type Entity = 'company' | 'person' | 'opportunity' | 'task' | 'note'
-
-const EVENT_TO_ACTION: Record<Event, string> = {
-  created: 'CREATED',
-  updated: 'UPDATED',
-  deleted: 'DELETED',
-}
-
-const ENTITY_LABEL: Record<Entity, string> = {
-  company: 'Empresa',
-  person: 'Pessoa',
-  opportunity: 'Oportunidade',
-  task: 'Tarefa',
-  note: 'Anotação',
-}
-
-const ACTION_LABEL: Record<Event, string> = {
-  created: 'criou',
-  updated: 'atualizou',
-  deleted: 'removeu',
-}
 
 function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
@@ -52,15 +36,19 @@ function buildSummary(
   entity: Entity,
   event: Event,
   record: Record<string, unknown>,
+  fields?: string[],
 ): string {
   const name = str(record.name) ?? str(record.title) ?? ''
-  const base = `${ACTION_LABEL[event]} ${ENTITY_LABEL[entity]}`
-  return name ? `${base} ${name}` : base
+  const base = `${CRM_AUDIT_EVENT_VERB[event]} ${CRM_AUDIT_ENTITY_LABEL[entity]}`
+  const subject = name ? `${base} ${name}` : base
+  return fields?.length ? `${subject} (${fields.join(', ')})` : subject
 }
 
 /**
  * Registra uma atividade de CRUD na timeline. Chamado pelos services de
- * Empresas/Pessoas/Oportunidades/Tarefas/Notas após create/update/delete.
+ * Empresas/Pessoas/Oportunidades/Tarefas/Notas, Leads, Funis, Campos,
+ * Bloqueios, Configurações, Documentos e Automações. `fields` lista só os
+ * nomes dos campos alterados, nunca valores.
  * **Nunca lança** — falha de auditoria não pode derrubar a operação
  * principal; `CrmActivityRepository.record` já engole erros de banco e
  * retorna `Result`, então basta ignorar o resultado.
@@ -71,6 +59,7 @@ export async function recordCrmActivity(params: {
   entity: Entity
   event: Event
   record: object
+  fields?: string[]
 }): Promise<void> {
   const record = params.record as Record<string, unknown>
   const entityId = str(record.id)
@@ -81,12 +70,12 @@ export async function recordCrmActivity(params: {
   await CrmActivityRepository.record({
     workspaceId: params.workspaceId,
     actorUserId: params.actorUserId,
-    action: EVENT_TO_ACTION[params.event],
+    action: CRM_AUDIT_EVENT_TO_ACTION[params.event],
     entity: params.entity,
     entityId,
     companyId: links.companyId,
     personId: links.personId,
     opportunityId: links.opportunityId,
-    summary: buildSummary(params.entity, params.event, record),
+    summary: buildSummary(params.entity, params.event, record, params.fields),
   })
 }
