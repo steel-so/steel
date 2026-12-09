@@ -22,6 +22,7 @@ function EmojiPicker({
         className
       )}
       data-slot="emoji-picker"
+      locale="pt"
       {...props}
     />
   );
@@ -43,6 +44,7 @@ function EmojiPickerSearch({
       <EmojiPickerPrimitive.Search
         className="placeholder:text-muted-foreground flex h-full w-full min-w-0 bg-transparent text-base outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
         data-slot="emoji-picker-search"
+        placeholder="Buscar emoji…"
         {...props}
       />
     </div>
@@ -111,7 +113,7 @@ function EmojiPickerContent({
         className="absolute inset-0 flex items-center justify-center text-muted-foreground text-sm"
         data-slot="emoji-picker-empty"
       >
-        No emoji found.
+        Nenhum emoji encontrado.
       </EmojiPickerPrimitive.Empty>
       <EmojiPickerPrimitive.List
         className="select-none pb-1"
@@ -152,7 +154,7 @@ function EmojiPickerFooter({
             </>
           ) : (
             <span className="text-muted-foreground ml-1.5 flex h-7 items-center truncate text-xs">
-              Select an emoji…
+              Selecione um emoji…
             </span>
           )
         }

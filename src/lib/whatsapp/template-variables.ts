@@ -6,16 +6,19 @@ export interface QuickReplyVariableContext {
 
 export const QUICK_REPLY_VARIABLES: Array<{
   token: string
+  aliases?: string[]
   label: string
   resolve: (ctx: QuickReplyVariableContext) => string
 }> = [
   {
     token: 'nome_cliente',
+    aliases: ['nome', 'cliente'],
     label: 'Nome do cliente',
     resolve: (ctx) => ctx.contactName?.trim() || 'cliente',
   },
   {
     token: 'nome_usuario',
+    aliases: ['atendente'],
     label: 'Seu nome',
     resolve: (ctx) => ctx.userName?.trim() || 'atendente',
   },
@@ -26,14 +29,17 @@ export const QUICK_REPLY_VARIABLES: Array<{
   },
 ]
 
-const QUICK_REPLY_TOKEN_PATTERN = /\{(\w+)\}/g
+const QUICK_REPLY_TOKEN_PATTERN = /\{\{(\w+)\}\}|\{(\w+)\}/g
 
 export function renderQuickReplyBody(
   body: string,
   context: QuickReplyVariableContext,
 ): string {
-  return body.replace(QUICK_REPLY_TOKEN_PATTERN, (match, token) => {
-    const variable = QUICK_REPLY_VARIABLES.find((v) => v.token === token)
+  return body.replace(QUICK_REPLY_TOKEN_PATTERN, (match, double, single) => {
+    const token = double ?? single
+    const variable = QUICK_REPLY_VARIABLES.find(
+      (v) => v.token === token || v.aliases?.includes(token),
+    )
     return variable ? variable.resolve(context) : match
   })
 }

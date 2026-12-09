@@ -371,14 +371,11 @@ export function WhatsappTeamsPage({ workspaceId }: { workspaceId: string }) {
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <ZapPageTitle
-          title='Equipes de atendimento'
-          data-tour='zap-teams-intro'
-        >
-          Cada pessoa vê as conversas atribuídas a ela e a fila da sua equipe.
-          Líderes também acompanham as conversas dos agentes. O dono do
-          workspace vê tudo, assim como administradores que não estão em nenhuma
-          equipe.
+        <ZapPageTitle title='Equipes' data-tour='zap-teams-intro'>
+          Equipes de atendimento: cada pessoa vê as conversas atribuídas a ela e
+          a fila da sua equipe. Líderes também acompanham as conversas dos
+          agentes. O dono do workspace vê tudo, assim como administradores que
+          não estão em nenhuma equipe.
         </ZapPageTitle>
         {canManage ? (
           <Button

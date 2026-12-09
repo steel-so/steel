@@ -803,7 +803,7 @@ export function WhatsappComposer({
               </Button>
             }
           />
-          <PopoverContent className='h-80 w-72 p-0'>
+          <PopoverContent className='h-80 max-h-(--available-height) w-72 max-w-[calc(100vw-2rem)] p-0'>
             <EmojiPicker
               className='h-full'
               onEmojiSelect={({ emoji }) => {

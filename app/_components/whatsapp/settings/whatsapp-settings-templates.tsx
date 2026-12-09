@@ -74,10 +74,10 @@ export function WhatsappSettingsTemplates({
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <ZapPageTitle title='Templates da Meta' data-tour='zap-templates-intro'>
-          Modelos de mensagem aprovados pela Meta, usados para falar com
-          clientes fora da janela de 24 horas. Sincronize para trazer os da sua
-          conta.
+        <ZapPageTitle title='Templates' data-tour='zap-templates-intro'>
+          Templates da Meta: modelos de mensagem aprovados pela Meta, usados
+          para falar com clientes fora da janela de 24 horas. Sincronize para
+          trazer os da sua conta.
         </ZapPageTitle>
         <div
           className='flex flex-wrap items-center gap-2'
