@@ -15,6 +15,7 @@ export type CrmDashboardSourceKey =
   | 'crm-quotas'
   | 'crm-health'
   | 'crm-campaigns'
+  | 'crm-lead-stage-events'
 
 export const CRM_SOURCE_FIELDS: Record<
   CrmDashboardSourceKey,
@@ -55,6 +56,7 @@ export const CRM_SOURCE_FIELDS: Record<
     { key: 'company', label: 'Empresa' },
     { key: 'owner', label: 'Responsável' },
     { key: 'value', label: 'Valor' },
+    { key: 'monthlyValue', label: 'Valor mensal' },
     { key: 'autoRenews', label: 'Renovação automática' },
     { key: 'isActive', label: 'Ativo' },
     { key: 'isRenewed', label: 'Renovado' },
@@ -153,7 +155,44 @@ export const CRM_SOURCE_FIELDS: Record<
     { key: 'startedAt', label: 'Início do envio' },
     { key: 'completedAt', label: 'Concluída em' },
   ],
+  'crm-lead-stage-events': [
+    { key: 'lead', label: 'Lead' },
+    { key: 'fromStage', label: 'Etapa de origem' },
+    { key: 'toStage', label: 'Etapa de destino' },
+    { key: 'mode', label: 'Modo (manual ou automático)' },
+    { key: 'source', label: 'Origem da mudança' },
+    { key: 'actor', label: 'Quem mudou' },
+    { key: 'owner', label: 'Responsável pelo lead' },
+    { key: 'team', label: 'Equipe' },
+    { key: 'createdAt', label: 'Mudou em' },
+  ],
 }
+
+/**
+ * Campos que `leads` e `opportunities` ganham das rotas enriquecidas
+ * (`crm-leads`, `crm-opportunities`): a equipe do responsável e, nos leads, as
+ * durações do ciclo de vendas (vazias quando não dá para calcular, então as
+ * médias ignoram o lead).
+ */
+export const CRM_TEAM_FIELD: CrmSourceField = { key: 'team', label: 'Equipe' }
+
+export const CRM_LEAD_CYCLE_FIELDS: CrmSourceField[] = [
+  CRM_TEAM_FIELD,
+  { key: 'firstContactAt', label: '1º contato em' },
+  { key: 'minutesToFirstContact', label: 'Minutos até o 1º contato' },
+  {
+    key: 'sellerResponseMinutes',
+    label: 'Tempo de resposta do vendedor (min)',
+  },
+  { key: 'proposalSentAt', label: 'Proposta enviada em' },
+  {
+    key: 'daysFirstContactToProposal',
+    label: 'Dias do 1º contato até a proposta',
+  },
+  { key: 'daysProposalToClose', label: 'Dias da proposta até o fechamento' },
+  { key: 'cycleDays', label: 'Ciclo de venda (dias)' },
+  { key: 'daysToClose', label: 'Dias até o fechamento' },
+]
 
 export const CRM_SOURCE_LABELS: Record<CrmDashboardSourceKey, string> = {
   'crm-proposals': 'Propostas (detalhado)',
@@ -163,6 +202,7 @@ export const CRM_SOURCE_LABELS: Record<CrmDashboardSourceKey, string> = {
   'crm-quotas': 'Metas de vendas',
   'crm-health': 'Saúde de clientes e oportunidades',
   'crm-campaigns': 'Campanhas (desempenho)',
+  'crm-lead-stage-events': 'Histórico de etapas dos leads',
 }
 
 export const CRM_SOURCE_PATH: Record<CrmDashboardSourceKey, string> = {
@@ -173,4 +213,5 @@ export const CRM_SOURCE_PATH: Record<CrmDashboardSourceKey, string> = {
   'crm-quotas': 'crm/dashboards/sources/crm-quotas',
   'crm-health': 'crm/dashboards/sources/crm-health',
   'crm-campaigns': 'crm/dashboards/sources/crm-campaigns',
+  'crm-lead-stage-events': 'crm/dashboards/sources/crm-lead-stage-events',
 }

@@ -129,10 +129,13 @@ export function passesFilters(
     const needle = (filter.value ?? '').toLowerCase()
     const hay = text.toLowerCase()
     // "Etapa igual a Proposta enviada" casa pelo nome, não só pelo id.
-    const label =
-      typeof raw === 'string'
-        ? (labels?.[filter.field]?.get(raw)?.toLowerCase() ?? null)
-        : null
+    // "Ativo igual a sim" casa com o `true` da linha.
+    let label: string | null = null
+    if (typeof raw === 'string') {
+      label = labels?.[filter.field]?.get(raw)?.toLowerCase() ?? null
+    } else if (typeof raw === 'boolean') {
+      label = raw ? 'sim' : 'não'
+    }
     switch (filter.operator) {
       case 'contains':
         return hay.includes(needle) || (label?.includes(needle) ?? false)
@@ -648,6 +651,8 @@ export const DURATION_FIELD_SECONDS: Record<string, number> = {
   resolutionTargetMinutes: 60,
   minutesToPay: 60,
   minutesToRespond: 60,
+  minutesToFirstContact: 60,
+  sellerResponseMinutes: 60,
   // segundos
   durationSeconds: 1,
   ringSeconds: 1,
@@ -658,6 +663,10 @@ export const DURATION_FIELD_SECONDS: Record<string, number> = {
   // dias
   ageDays: 86_400,
   durationDays: 86_400,
+  daysFirstContactToProposal: 86_400,
+  daysProposalToClose: 86_400,
+  cycleDays: 86_400,
+  daysToClose: 86_400,
 }
 
 /**

@@ -12,9 +12,11 @@ import {
   TextFontIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import {
+  CRM_LEAD_CYCLE_FIELDS,
   CRM_SOURCE_FIELDS,
   CRM_SOURCE_LABELS,
   CRM_SOURCE_PATH,
+  CRM_TEAM_FIELD,
 } from '@/app/_components/crm/dashboard/crm-source-fields'
 import {
   SD_SOURCE_FIELDS,
@@ -142,6 +144,7 @@ export const VIEW_SOURCE_FIELDS: Record<ViewSource, ViewField[]> = {
     { key: 'wonAt', label: 'Ganha em' },
     { key: 'stageChangedAt', label: 'Última troca de etapa' },
     { key: 'createdAt', label: 'Criado em' },
+    CRM_TEAM_FIELD,
   ],
   leads: [
     { key: 'name', label: 'Nome' },
@@ -157,6 +160,7 @@ export const VIEW_SOURCE_FIELDS: Record<ViewSource, ViewField[]> = {
     { key: 'closedAt', label: 'Fechado em' },
     { key: 'lostReason', label: 'Motivo da perda' },
     { key: 'createdAt', label: 'Criado em' },
+    ...CRM_LEAD_CYCLE_FIELDS,
   ],
   tasks: [
     { key: 'title', label: 'Título' },
@@ -270,6 +274,7 @@ export const SOURCE_MODULE: Record<
   'crm-quotas': 'CRM',
   'crm-health': 'CRM',
   'crm-campaigns': 'CRM',
+  'crm-lead-stage-events': 'CRM',
 }
 
 /** Módulo do dashboard pelo segmento de API (`crm`, `whatsapp`, `servicedesk`). */
@@ -304,8 +309,9 @@ export function sourcesForBasePath<S extends ChartSource>(
 const SOURCE_PATH: Record<ViewSource, string> = {
   companies: 'crm/companies',
   people: 'crm/people',
-  opportunities: 'crm/opportunities',
-  leads: 'crm/leads',
+  // Mesmas linhas das listas, mais a equipe (e o ciclo de vendas nos leads).
+  opportunities: 'crm/dashboards/sources/crm-opportunities',
+  leads: 'crm/dashboards/sources/crm-leads',
   tasks: 'crm/tasks',
   notes: 'crm/notes',
   forms: 'crm/forms',
