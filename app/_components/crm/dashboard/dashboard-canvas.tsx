@@ -3,6 +3,7 @@
 import {
   Add01Icon,
   Delete02Icon,
+  FilterIcon,
   PencilEdit02Icon,
   Tick02Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
@@ -16,6 +17,16 @@ import {
   findFreeSlot,
   isCompactWidth,
 } from '@/app/_components/crm/dashboard/compact-layout'
+import {
+  DashboardFilterBar,
+  useDashboardFilterValues,
+} from '@/app/_components/crm/dashboard/dashboard-filter-bar'
+import { useFilterOptions } from '@/app/_components/crm/dashboard/dashboard-filter-options'
+import {
+  activeFiltersOf,
+  applyDashboardFilters,
+} from '@/app/_components/crm/dashboard/dashboard-filters'
+import { DashboardFiltersDialog } from '@/app/_components/crm/dashboard/dashboard-filters-settings'
 import { DashboardScreens } from '@/app/_components/crm/dashboard/dashboard-screens'
 import { WidgetError } from '@/app/_components/crm/dashboard/widget-error'
 import { WidgetPanel } from '@/app/_components/crm/dashboard/widget-panel'
@@ -24,6 +35,7 @@ import {
   widgetTitle,
 } from '@/app/_components/crm/dashboard/widget-title'
 import { WidgetView } from '@/app/_components/crm/dashboard/widget-view'
+import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { ConfirmAction } from '@/components/ui/confirm-action'
@@ -79,10 +91,33 @@ export function DashboardCanvas({
   // As telas são do CRM (o painel de Vendas vive lá).
   const isCrm = basePath === 'crm'
   const { dashboard, setDashboard } = useCrmDashboard(
-    isCrm ? workspaceId : '',
+    workspaceId,
     dashboardId,
+    basePath,
   )
   const settings = dashboard?.settings ?? DEFAULT_SETTINGS
+  const canConfigure = useCan(
+    basePath === 'servicedesk' ? 'sd-dashboards' : 'dashboards',
+    'EDIT',
+  )
+  const filters = React.useMemo(
+    () => settings.filters ?? [],
+    [settings.filters],
+  )
+  const filterValues = useDashboardFilterValues(filters)
+  const activeFilters = React.useMemo(
+    () => activeFiltersOf(filters, filterValues.values),
+    [filters, filterValues.values],
+  )
+  const filtered = React.useMemo(
+    () =>
+      new Map(
+        allWidgets.map((w) => [w.id, applyDashboardFilters(w, activeFilters)]),
+      ),
+    [allWidgets, activeFilters],
+  )
+  const filterOptions = useFilterOptions(workspaceId, allWidgets, filters)
+  const [filtersOpen, setFiltersOpen] = React.useState(false)
   const pageCount = settings.pages.length
   const [page, setPage] = React.useState(0)
   const currentPage = Math.min(page, pageCount - 1)
@@ -111,7 +146,12 @@ export function DashboardCanvas({
     if (dashboard) setDashboard({ ...dashboard, settings: next })
     try {
       setDashboard(
-        await updateCrmDashboardSettings(workspaceId, dashboardId, next),
+        await updateCrmDashboardSettings(
+          workspaceId,
+          dashboardId,
+          next,
+          basePath,
+        ),
       )
     } catch (error) {
       setDashboard(previous)
@@ -286,6 +326,16 @@ export function DashboardCanvas({
             />
           </div>
         ) : null}
+        {canConfigure ? (
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => setFiltersOpen(true)}
+          >
+            <SteelIcon icon={FilterIcon} strokeWidth={2} />
+            Filtros do painel
+          </Button>
+        ) : null}
         <Button
           variant='outline'
           size='sm'
@@ -308,6 +358,14 @@ export function DashboardCanvas({
           {editMode ? 'Concluir' : 'Editar layout'}
         </Button>
       </div>
+
+      <DashboardFilterBar
+        filters={filters}
+        values={filterValues.values}
+        options={filterOptions}
+        onChange={filterValues.setValue}
+        onClear={filterValues.clear}
+      />
 
       <div
         ref={containerRef}
@@ -370,6 +428,17 @@ export function DashboardCanvas({
                   >
                     {widgetTitle(widget)}
                   </span>
+                  {(filtered.get(widget.id)?.notApplied.length ?? 0) > 0 ? (
+                    <span
+                      title={`Filtro não se aplica: ${filtered
+                        .get(widget.id)
+                        ?.notApplied.map((f) => f.label)
+                        .join(', ')}`}
+                      className='ml-auto shrink-0 rounded border border-border/70 px-1 text-[10px] text-muted-foreground'
+                    >
+                      sem filtro
+                    </span>
+                  ) : null}
                   {editMode ? (
                     <div className='flex items-center gap-0.5'>
                       <Button
@@ -400,13 +469,27 @@ export function DashboardCanvas({
                   ) : null}
                 </div>
                 <div className='min-h-0 flex-1 p-2'>
-                  <WidgetView widget={widget} workspaceId={workspaceId} />
+                  <WidgetView
+                    widget={{
+                      ...widget,
+                      config: filtered.get(widget.id)?.config ?? widget.config,
+                    }}
+                    workspaceId={workspaceId}
+                  />
                 </div>
               </div>
             ))}
           </ReactGridLayout>
         ) : null}
       </div>
+
+      <DashboardFiltersDialog
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        settings={settings}
+        widgets={allWidgets}
+        onChange={(next) => void saveSettings(next)}
+      />
 
       <WidgetPanel
         open={panelOpen}

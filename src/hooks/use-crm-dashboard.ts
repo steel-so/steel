@@ -8,22 +8,25 @@ import type {
 import type { CrmDashboardDTO } from '@/types/crm-dashboard'
 import { apiFetch, apiFetchJson } from './_fetch'
 
-function dashboardsUrl(workspaceId: string): string {
-  return `/api/workspaces/${workspaceId}/crm/dashboards`
+function dashboardsUrl(workspaceId: string, basePath = 'crm'): string {
+  return `/api/workspaces/${workspaceId}/${basePath}/dashboards`
 }
 
-/** One CRM dashboard (title and screens), with refetch. */
-export function useCrmDashboard(workspaceId: string, dashboardId: string) {
+/** One dashboard (title, screens and filters), with refetch. */
+export function useCrmDashboard(
+  workspaceId: string,
+  dashboardId: string,
+  basePath = 'crm',
+) {
   const [dashboard, setDashboard] = useState<CrmDashboardDTO | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refetch = useCallback(async () => {
-    // No workspace = not a CRM dashboard (the WhatsApp ones have no screens).
     if (!workspaceId) return
     try {
       setDashboard(
         await apiFetch<CrmDashboardDTO>(
-          `${dashboardsUrl(workspaceId)}/${dashboardId}`,
+          `${dashboardsUrl(workspaceId, basePath)}/${dashboardId}`,
           undefined,
           'Não foi possível carregar o painel.',
         ),
@@ -32,7 +35,7 @@ export function useCrmDashboard(workspaceId: string, dashboardId: string) {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro de rede.')
     }
-  }, [workspaceId, dashboardId])
+  }, [workspaceId, dashboardId, basePath])
 
   useEffect(() => {
     void refetch()
@@ -45,12 +48,13 @@ export function updateCrmDashboardSettings(
   workspaceId: string,
   dashboardId: string,
   settings: CrmDashboardSettings,
+  basePath = 'crm',
 ): Promise<CrmDashboardDTO> {
   return apiFetchJson<CrmDashboardDTO>(
-    `${dashboardsUrl(workspaceId)}/${dashboardId}`,
+    `${dashboardsUrl(workspaceId, basePath)}/${dashboardId}`,
     'PATCH',
     { settings },
-    'Não foi possível salvar as telas do painel.',
+    'Não foi possível salvar as configurações do painel.',
   )
 }
 
