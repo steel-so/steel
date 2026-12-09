@@ -77,6 +77,11 @@ import {
   LeadClassificationPanel,
   LeadTemperatureSelect,
 } from './lead-classification'
+import {
+  LeadLocationFact,
+  LeadOwnerFact,
+  LeadSourceFact,
+} from './lead-fact-editors'
 import { LeadListFilterChips } from './lead-list-filter-chips'
 import { useRevertTarget } from './use-revert-target'
 import { useSelectedRecord } from './use-selected-record'
@@ -655,11 +660,39 @@ function LeadSheet({
         },
       ]}
       facts={[
-        { label: 'Vendedor responsável', value: ownerName },
-        { label: 'Origem', value: lead.source },
+        {
+          label: 'Vendedor responsável',
+          value: ownerName,
+          editor: (
+            <LeadOwnerFact
+              workspaceId={workspaceId}
+              lead={lead}
+              ownerName={ownerName}
+              onChanged={onChanged}
+            />
+          ),
+        },
+        {
+          label: 'Origem',
+          value: lead.source,
+          editor: (
+            <LeadSourceFact
+              workspaceId={workspaceId}
+              lead={lead}
+              onChanged={onChanged}
+            />
+          ),
+        },
         {
           label: 'Cidade/UF',
           value: [lead.city, lead.state].filter(Boolean).join(' / '),
+          editor: (
+            <LeadLocationFact
+              workspaceId={workspaceId}
+              lead={lead}
+              onChanged={onChanged}
+            />
+          ),
         },
         { label: 'Empresa', value: links.data?.company?.name ?? lead.company },
       ]}

@@ -72,7 +72,7 @@ export function CrmRecordSheet({
   subtitle?: string | null
   avatarUrl?: string | null
   actions: RecordQuickAction[]
-  facts: { label: string; value?: string | null }[]
+  facts: { label: string; value?: string | null; editor?: ReactNode }[]
   progress?: { label: string; value: number; barClassName?: string }
   activities: RecordSheetActivity[]
   notes: RecordSheetNote[]
@@ -131,9 +131,11 @@ export function CrmRecordSheet({
               )}
             >
               <p className='text-[11px] text-muted-foreground'>{fact.label}</p>
-              <p className='truncate font-medium text-sm'>
-                {fact.value || '—'}
-              </p>
+              {fact.editor ?? (
+                <p className='truncate font-medium text-sm'>
+                  {fact.value || '—'}
+                </p>
+              )}
             </div>
           ))}
         </div>
