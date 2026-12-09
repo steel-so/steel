@@ -254,7 +254,7 @@ describe('Lead opportunities (browser)', () => {
         const row = page.getByRole('row', { name: /Vai perder/ })
         await row.waitFor({ state: 'visible' })
         await row.getByText('Vai perder').click()
-        const panel = page.getByLabel('Painel do registro')
+        const panel = page.getByRole('dialog', { name: /Vai perder/i })
         await panel.waitFor({ state: 'visible' })
         await panel
           .getByRole('combobox')
@@ -263,7 +263,9 @@ describe('Lead opportunities (browser)', () => {
         await page.getByRole('option', { name: 'Perdido' }).click()
         await panel.getByRole('button', { name: 'Salvar' }).click()
 
-        const dialog = page.getByRole('dialog')
+        const dialog = page.getByRole('dialog', {
+          name: 'Motivo da perda',
+        })
         await dialog.getByText('Motivo da perda').first().waitFor({
           state: 'visible',
         })
