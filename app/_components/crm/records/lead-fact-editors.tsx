@@ -131,7 +131,10 @@ export function LeadOwnerFact({
   )
 }
 
-/** Origin of the lead, limited to the canonical origins. */
+/**
+ * Origin of the lead, limited to the canonical origins. The service locks it
+ * once filled (CRM_LEAD_ORIGIN_LOCKED), so it is only editable while empty.
+ */
 export function LeadSourceFact({ workspaceId, lead, onChanged }: FactProps) {
   const canEdit = useCan('leads', 'EDIT')
   const [source, setSource] = useState(lead.source ?? '')
@@ -139,7 +142,7 @@ export function LeadSourceFact({ workspaceId, lead, onChanged }: FactProps) {
 
   useEffect(() => setSource(lead.source ?? ''), [lead.source])
 
-  if (!canEdit) return <ReadOnlyFact>{source}</ReadOnlyFact>
+  if (!canEdit || source) return <ReadOnlyFact>{source}</ReadOnlyFact>
 
   const save = async (next: string) => {
     setPending(true)
@@ -154,13 +157,9 @@ export function LeadSourceFact({ workspaceId, lead, onChanged }: FactProps) {
   }
 
   return (
-    <FactMenu label='Alterar origem' shown={source} pending={pending}>
+    <FactMenu label='Definir origem' shown={source} pending={pending}>
       {LEAD_ORIGINS.map((origin) => (
-        <DropdownMenuItem
-          key={origin}
-          disabled={origin === source}
-          onClick={() => void save(origin)}
-        >
+        <DropdownMenuItem key={origin} onClick={() => void save(origin)}>
           {origin}
         </DropdownMenuItem>
       ))}

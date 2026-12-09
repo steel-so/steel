@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { leadProgress } from '@/app/_components/crm/records/crm-lead-temperature'
 import {
@@ -6,6 +12,15 @@ import {
   type RecordColumn,
   sortRecords,
 } from '@/app/_components/crm/records/crm-record-table'
+import { mockFetch } from '@/src/__tests__/component-utils'
+
+const notify = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  info: vi.fn(),
+  warning: vi.fn(),
+}))
+vi.mock('@/lib/notify', () => ({ notify }))
 
 type Row = { id: string; name: string; score: number }
 
@@ -49,7 +64,9 @@ describe('lead progress helper', () => {
   it('derives pipeline progress from the stage', () => {
     expect(leadProgress('RECEIVED')).toBe(0)
     expect(leadProgress('QUALIFIED')).toBe(11)
-    expect(leadProgress('LOST')).toBe(100)
+    expect(leadProgress('AWAITING_APPROVAL')).toBe(78)
+    expect(leadProgress('WON')).toBe(100)
+    expect(leadProgress('LOST')).toBeNull()
   })
 })
 
@@ -139,5 +156,86 @@ describe('CrmRecordTable', () => {
       'c',
       'a',
     ])
+  })
+
+  describe('selection bar', () => {
+    const bulkDelete = (onDeleted = vi.fn()) => ({
+      workspaceId: 'ws_1',
+      resource: 'leads',
+      noun: { singular: 'lead', plural: 'leads' },
+      onDeleted,
+    })
+
+    it('stays hidden until a row is selected', () => {
+      renderTable({ bulkDelete: bulkDelete() })
+      expect(screen.queryByRole('toolbar')).toBeNull()
+    })
+
+    it('shows the count and clears the selection', () => {
+      const props = renderTable({
+        bulkDelete: bulkDelete(),
+        checked: new Set(['a', 'b']),
+      })
+      const bar = within(screen.getByRole('toolbar'))
+      expect(bar.getByText('2 leads selecionados')).toBeTruthy()
+      fireEvent.click(bar.getByRole('button', { name: 'Limpar seleção' }))
+      expect(props.onCheckedChange).toHaveBeenCalledWith(new Set())
+    })
+
+    it('deletes the selected rows after confirming', async () => {
+      const spy = mockFetch([
+        { method: 'DELETE', match: '/crm/leads/a', data: null },
+        { method: 'DELETE', match: '/crm/leads/b', data: null },
+      ])
+      const onDeleted = vi.fn()
+      const props = renderTable({
+        bulkDelete: bulkDelete(onDeleted),
+        checked: new Set(['a', 'b']),
+      })
+      fireEvent.click(
+        within(screen.getByRole('toolbar')).getByRole('button', {
+          name: 'Excluir',
+        }),
+      )
+      const dialog = within(await screen.findByRole('alertdialog'))
+      expect(dialog.getByText('Excluir 2 leads?')).toBeTruthy()
+      expect(spy).not.toHaveBeenCalled()
+      fireEvent.click(dialog.getByRole('button', { name: 'Excluir' }))
+
+      await waitFor(() => expect(onDeleted).toHaveBeenCalled())
+      const urls = spy.mock.calls.map(([url]) => String(url)).sort()
+      expect(urls).toEqual([
+        '/api/workspaces/ws_1/crm/leads/a',
+        '/api/workspaces/ws_1/crm/leads/b',
+      ])
+      expect(props.onCheckedChange).toHaveBeenLastCalledWith(new Set())
+      expect(notify.success).toHaveBeenCalledWith('Excluídos: 2 leads')
+    })
+
+    it('keeps failed rows selected and reports the error', async () => {
+      mockFetch([
+        { method: 'DELETE', match: '/crm/leads/a', data: null },
+        {
+          method: 'DELETE',
+          match: '/crm/leads/b',
+          status: 403,
+          error: 'Sem permissão',
+        },
+      ])
+      const props = renderTable({
+        bulkDelete: bulkDelete(),
+        checked: new Set(['a', 'b']),
+      })
+      fireEvent.click(
+        within(screen.getByRole('toolbar')).getByRole('button', {
+          name: 'Excluir',
+        }),
+      )
+      const dialog = within(await screen.findByRole('alertdialog'))
+      fireEvent.click(dialog.getByRole('button', { name: 'Excluir' }))
+
+      await waitFor(() => expect(notify.error).toHaveBeenCalled())
+      expect(props.onCheckedChange).toHaveBeenLastCalledWith(new Set(['b']))
+    })
   })
 })

@@ -44,6 +44,7 @@ export const CrmLeadLinksDTO = dto(
         z.object({
           id: z.string(),
           title: z.string().nullable(),
+          preview: z.string().nullable(),
           createdAt: z.string(),
         }),
       ),

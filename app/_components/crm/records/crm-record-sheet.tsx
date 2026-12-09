@@ -1,12 +1,22 @@
 'use client'
 
-import { Cancel01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import {
+  Cancel01Icon,
+  MoreHorizontalIcon,
+} from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
+import { RecordDeleteDialog, type RecordNoun } from './crm-record-delete-dialog'
 import { QuickAction, type RecordQuickAction } from './crm-record-detail'
 import { formatRecordDateTime } from './crm-record-format'
 import { RecordAvatar } from './crm-record-list'
@@ -24,6 +34,8 @@ export type RecordSheetActivity = {
 export type RecordSheetNote = {
   id: string
   title: string | null
+  /** Shown in place of the title when the note has none. */
+  preview?: string | null
   createdAt: string
 }
 
@@ -68,6 +80,7 @@ export function CrmRecordSheet({
   extra,
   noteAction,
   activityAction,
+  deleteAction,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -87,7 +100,15 @@ export function CrmRecordSheet({
   noteAction?: ReactNode
   /** Control beside the Últimas atividades heading (e.g. "Nova tarefa"). */
   activityAction?: ReactNode
+  /** Adds an "Excluir" item to the panel menu, behind a confirmation. */
+  deleteAction?: {
+    noun: RecordNoun
+    /** Resolves true when the record was deleted. */
+    run: () => Promise<boolean>
+  }
 }) {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -106,9 +127,50 @@ export function CrmRecordSheet({
             </Button>
             <SheetTitle className='font-heading text-base'>{title}</SheetTitle>
           </div>
-          <Link href={fullHref} className={buttonVariants({ size: 'sm' })}>
-            Ver detalhes
-          </Link>
+          <div className='flex items-center gap-1.5'>
+            {deleteAction ? (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label='Mais ações'
+                      />
+                    }
+                  >
+                    <SteelIcon icon={MoreHorizontalIcon} strokeWidth={2} />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align='end'>
+                    <DropdownMenuItem
+                      variant='destructive'
+                      onClick={() => setConfirmOpen(true)}
+                    >
+                      Excluir {deleteAction.noun.singular}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <RecordDeleteDialog
+                  open={confirmOpen}
+                  onOpenChange={setConfirmOpen}
+                  count={1}
+                  noun={deleteAction.noun}
+                  pending={deleting}
+                  onConfirm={() => {
+                    setDeleting(true)
+                    void deleteAction.run().then((done) => {
+                      setDeleting(false)
+                      if (!done) setConfirmOpen(false)
+                    })
+                  }}
+                />
+              </>
+            ) : null}
+            <Link href={fullHref} className={buttonVariants({ size: 'sm' })}>
+              Ver detalhes
+            </Link>
+          </div>
         </div>
 
         <div className='flex items-center gap-3 px-5 pt-4'>
@@ -216,7 +278,9 @@ export function CrmRecordSheet({
                   key={note.id}
                   className='flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm'
                 >
-                  <span className='truncate'>{note.title ?? 'Sem título'}</span>
+                  <span className='truncate'>
+                    {note.title ?? note.preview ?? 'Sem título'}
+                  </span>
                   <span className='shrink-0 text-muted-foreground text-xs'>
                     {formatRecordDateTime(note.createdAt)}
                   </span>

@@ -243,7 +243,7 @@ export function CrmRecordShell({
           ) : null}
         </div>
 
-        <div className='mt-4 flex gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-border/70 border-b px-4 md:px-8'>
+        <div className='mt-4 flex flex-wrap gap-x-6 border-border/70 border-b px-4 md:px-8'>
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -272,7 +272,6 @@ export function CrmRecordShell({
               />
             </button>
           ))}
-          <span aria-hidden className='w-2 shrink-0' />
         </div>
         <div className='flex-1 space-y-5 px-4 py-6 md:px-8'>
           {current?.content}

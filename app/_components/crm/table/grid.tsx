@@ -114,6 +114,8 @@ export type GridColumn = {
 
 /** Largura uniforme das colunas de dados (px). */
 export const DATA_COL_WIDTH = 200
+/** The primary (name/title) column starts wider so titles are not clipped. */
+export const PRIMARY_COL_WIDTH = 320
 
 const NONE = '__none__'
 
@@ -1343,7 +1345,7 @@ export function buildGridColumns<T extends WithId>(
     const shared = {
       id: col.key,
       header: col.header,
-      size: DATA_COL_WIDTH,
+      size: col.primary ? PRIMARY_COL_WIDTH : DATA_COL_WIDTH,
       filterFn: (EXACT_FILTER_KINDS.has(col.kind)
         ? 'equalsString'
         : 'includesString') as 'equalsString' | 'includesString',
