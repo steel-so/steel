@@ -139,6 +139,31 @@ export async function deleteCrmResource(
   }
 }
 
+export type BulkDeleteResult = {
+  deleted: string[]
+  failed: number
+  /** Mensagem da primeira falha, para o toast. */
+  message?: string
+}
+
+/** Remove vários registros, um DELETE por id; segue após falhas e as conta. */
+export async function deleteCrmResources(
+  workspaceId: string,
+  resource: string,
+  ids: string[],
+): Promise<BulkDeleteResult> {
+  const results = await Promise.all(
+    ids.map((id) => deleteCrmResource(workspaceId, resource, id)),
+  )
+  const deleted = ids.filter((_, index) => results[index].ok)
+  const firstFailure = results.find((result) => !result.ok)
+  return {
+    deleted,
+    failed: ids.length - deleted.length,
+    message: firstFailure?.message,
+  }
+}
+
 /** Persiste a nova ordem (drag-drop) de um recurso. Best-effort. */
 export async function reorderCrmResource(
   workspaceId: string,

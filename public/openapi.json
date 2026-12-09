@@ -241790,11 +241790,14 @@
                     "title": {
                       "type": ["string", "null"]
                     },
+                    "preview": {
+                      "type": ["string", "null"]
+                    },
                     "createdAt": {
                       "type": "string"
                     }
                   },
-                  "required": ["id", "title", "createdAt"]
+                  "required": ["id", "title", "preview", "createdAt"]
                 }
               }
             },

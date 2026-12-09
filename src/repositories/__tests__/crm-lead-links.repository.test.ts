@@ -132,6 +132,7 @@ describe('CrmLeadLinksRepository', () => {
             createdById: user.id,
             leadId: lead.id,
             title: `Nota ${i}`,
+            body: `Corpo ${i}\nsegunda linha`,
           },
         })
       }
@@ -219,6 +220,9 @@ describe('CrmLeadLinksRepository', () => {
       expect(links?.interestProducts.map((p) => p.id)).toEqual([product.id])
       expect(links?.notes.total).toBe(5)
       expect(links?.notes.latest).toHaveLength(3)
+      expect(
+        links?.notes.latest.every((n) => /^Corpo \d$/.test(n.preview ?? '')),
+      ).toBe(true)
       expect(links?.score).toEqual({ total: 15, events: 1 })
       expect(links?.campaigns).toHaveLength(3)
       expect(links?.campaigns.some((c) => c.converted)).toBe(true)

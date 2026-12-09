@@ -42,6 +42,8 @@ export interface CrmLeadLinkCampaignDTO extends CrmLeadLinkRefDTO {
 export interface CrmLeadLinkNoteDTO {
   id: string
   title: string | null
+  /** First line of the body, for notes saved without a title. */
+  preview: string | null
   createdAt: string
 }
 

@@ -14,6 +14,7 @@ import {
   TableToolbar,
   type TableToolbarAnchors,
 } from '@/app/_components/crm/table/table-toolbar'
+import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -26,8 +27,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
+import { deleteCrmResources } from '@/src/hooks/use-crm-resource-list'
+import { CRM_ROUTE_RESOURCE } from '@/src/lib/permissions'
 import { clampScore } from './crm-lead-temperature'
+import { RecordDeleteDialog, type RecordNoun } from './crm-record-delete-dialog'
 import { RecordAvatar } from './crm-record-list'
 
 export type RecordSortValue = string | number | Date | null | undefined
@@ -81,6 +86,53 @@ export function sortRecords<T>(
 }
 
 type RecordRow = { id: string; name: string; avatarUrl?: string | null }
+
+/** Wires the selection bar's "Excluir" to the resource's DELETE endpoint. */
+export type RecordBulkDelete = {
+  workspaceId: string
+  /** CRM route segment, e.g. `leads` or `people`. */
+  resource: string
+  noun: RecordNoun
+  onDeleted: () => void
+}
+
+function RecordSelectionBar({
+  count,
+  noun,
+  onClear,
+  onDelete,
+}: {
+  count: number
+  noun: RecordNoun
+  onClear: () => void
+  onDelete?: () => void
+}) {
+  return (
+    <div
+      role='toolbar'
+      aria-label='Ações da seleção'
+      className='flex items-center gap-3 border-b bg-muted/40 px-4 py-2 text-sm'
+    >
+      <span className='font-medium'>
+        {count} {count === 1 ? noun.singular : noun.plural}{' '}
+        {count === 1 ? 'selecionado' : 'selecionados'}
+      </span>
+      <Button size='sm' variant='ghost' onClick={onClear}>
+        Limpar seleção
+      </Button>
+      {onDelete ? (
+        <Button
+          size='sm'
+          variant='destructive'
+          className='ml-auto'
+          onClick={onDelete}
+        >
+          Excluir
+        </Button>
+      ) : null}
+    </div>
+  )
+}
 
 export function RecordProgressBar({
   value,
@@ -155,6 +207,7 @@ export function CrmRecordTable<T extends RecordRow>({
   checked,
   onCheckedChange,
   tourAnchors,
+  bulkDelete,
 }: {
   title: string
   total: number
@@ -180,7 +233,17 @@ export function CrmRecordTable<T extends RecordRow>({
   onCheckedChange: (next: Set<string>) => void
   /** Guided-tour anchors for the toolbar parts and the table body. */
   tourAnchors?: TableToolbarAnchors
+  /** Enables "Excluir" in the bar shown while rows are selected. */
+  bulkDelete?: RecordBulkDelete
 }) {
+  const canDelete = useCan(
+    bulkDelete
+      ? (CRM_ROUTE_RESOURCE[bulkDelete.resource] ?? bulkDelete.resource)
+      : '',
+    'DELETE',
+  )
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [sort, setSort] = useState<TableSort | null>(null)
   const sortableColumns = useMemo(
     () => columns.filter((column) => column.sortValue),
@@ -203,6 +266,35 @@ export function CrmRecordTable<T extends RecordRow>({
     if (on) next.add(id)
     else next.delete(id)
     onCheckedChange(next)
+  }
+
+  const selectedIds = rows.filter((row) => checked.has(row.id)).map((r) => r.id)
+
+  const confirmDelete = async () => {
+    if (!bulkDelete) return
+    setDeleting(true)
+    const result = await deleteCrmResources(
+      bulkDelete.workspaceId,
+      bulkDelete.resource,
+      selectedIds,
+    )
+    setDeleting(false)
+    setConfirmOpen(false)
+    const remaining = new Set(checked)
+    for (const id of result.deleted) remaining.delete(id)
+    onCheckedChange(remaining)
+    if (result.deleted.length > 0) {
+      const { singular, plural } = bulkDelete.noun
+      notify.success(
+        result.deleted.length === 1
+          ? `Excluído: 1 ${singular}`
+          : `Excluídos: ${result.deleted.length} ${plural}`,
+      )
+      bulkDelete.onDeleted()
+    }
+    if (result.failed > 0) {
+      notify.error(result.message, 'Não foi possível excluir alguns registros')
+    }
   }
 
   return (
@@ -234,6 +326,28 @@ export function CrmRecordTable<T extends RecordRow>({
         }
       />
       {chips}
+      {selectedIds.length > 0 ? (
+        <RecordSelectionBar
+          count={selectedIds.length}
+          noun={
+            bulkDelete?.noun ?? { singular: 'registro', plural: 'registros' }
+          }
+          onClear={() => onCheckedChange(new Set())}
+          onDelete={
+            bulkDelete && canDelete ? () => setConfirmOpen(true) : undefined
+          }
+        />
+      ) : null}
+      {bulkDelete ? (
+        <RecordDeleteDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          count={selectedIds.length}
+          noun={bulkDelete.noun}
+          pending={deleting}
+          onConfirm={() => void confirmDelete()}
+        />
+      ) : null}
       <div {...tourAnchors?.board} className='min-h-0 flex-1 overflow-auto'>
         {isLoading ? (
           <div className='space-y-2 p-4'>

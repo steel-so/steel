@@ -29,8 +29,15 @@ export const TEMPERATURE_TEXT: Record<CrmLeadTemperatureDTO, string> = {
 export const clampScore = (score: number) =>
   Math.min(100, Math.max(0, Math.round(score)))
 
-/** Pipeline progress: the lead's position among the ten funnel stages. */
-export function leadProgress(stage: CrmLeadStageDTO): number {
+/**
+ * Pipeline progress of a lead: its position among the funnel stages. A won
+ * lead is complete (100). A lost lead has no meaningful progress, since the
+ * stage it was lost at is not stored on the lead, so it returns null and the
+ * list shows a dash instead of a misleading bar.
+ */
+export function leadProgress(stage: CrmLeadStageDTO): number | null {
+  if (stage === 'WON') return 100
+  if (stage === 'LOST') return null
   return Math.round(
     (LEAD_STAGES.indexOf(stage) / (LEAD_STAGES.length - 1)) * 100,
   )

@@ -3,6 +3,7 @@ import {
   effectiveProbability,
   weightedAmount,
 } from '@/src/lib/crm-close-forecast'
+import { noteExcerpt } from '@/src/lib/crm-note-excerpt'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import type {
@@ -54,7 +55,7 @@ export const CrmLeadLinksRepository = {
           notes: {
             where: { deletedAt: null },
             orderBy: { createdAt: 'desc' },
-            select: { id: true, title: true, createdAt: true },
+            select: { id: true, title: true, body: true, createdAt: true },
           },
           scoreEvents: { select: { points: true } },
         },
@@ -153,6 +154,7 @@ export const CrmLeadLinksRepository = {
           latest: lead.notes.slice(0, NOTES_PREVIEW).map((n) => ({
             id: n.id,
             title: n.title,
+            preview: noteExcerpt(n.body),
             createdAt: n.createdAt.toISOString(),
           })),
         },

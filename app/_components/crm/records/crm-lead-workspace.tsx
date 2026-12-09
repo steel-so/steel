@@ -48,7 +48,10 @@ import { cn } from '@/lib/utils'
 import { useCrmLeadLinks } from '@/src/hooks/use-crm-lead-links'
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useMoveCrmLeadStage } from '@/src/hooks/use-crm-lead-stage-events'
-import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
+import {
+  deleteCrmResource,
+  useCrmResourceList,
+} from '@/src/hooks/use-crm-resource-list'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import {
   type LeadListFilters,
@@ -326,7 +329,14 @@ export function CrmLeadWorkspace({
         key: 'progress',
         header: 'Progresso',
         sortValue: (lead) => leadProgress(lead.stage),
-        cell: (lead) => <RecordProgressBar value={leadProgress(lead.stage)} />,
+        cell: (lead) => {
+          const progress = leadProgress(lead.stage)
+          return progress === null ? (
+            <span className='text-muted-foreground'>—</span>
+          ) : (
+            <RecordProgressBar value={progress} />
+          )
+        },
       },
       {
         key: 'temperature',
@@ -448,6 +458,12 @@ export function CrmLeadWorkspace({
         }}
         checked={checked}
         onCheckedChange={setChecked}
+        bulkDelete={{
+          workspaceId,
+          resource: 'leads',
+          noun: { singular: 'lead', plural: 'leads' },
+          onDeleted: refetch,
+        }}
         onClearFilters={() => {
           setSearch('')
           setSource('')
@@ -592,7 +608,7 @@ function LeadSheet({
   onChanged: () => void
   onClose: () => void
 }) {
-  const { attempts, meetings } = useCrmLeadRecord(workspaceId, lead.id)
+  const { attempts, meetings, tasks } = useCrmLeadRecord(workspaceId, lead.id)
   const links = useCrmLeadLinks(workspaceId, lead.id)
 
   const activities = [
@@ -614,6 +630,13 @@ function LeadSheet({
       icon: Calendar01Icon,
       title: `Reunião ${item.format === 'ONLINE' ? 'online' : 'presencial'}`,
       detail: item.identifiedNeed,
+    })),
+    ...(tasks.data ?? []).map((task) => ({
+      id: `task-${task.id}`,
+      at: task.dueDate ?? task.createdAt,
+      icon: Calendar01Icon,
+      title: task.title,
+      detail: task.status === 'DONE' ? 'Tarefa concluída' : 'Tarefa pendente',
     })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 
@@ -717,6 +740,20 @@ function LeadSheet({
       }
       activities={activities}
       notes={links.data?.notes.latest ?? []}
+      deleteAction={{
+        noun: { singular: 'lead', plural: 'leads' },
+        run: async () => {
+          const result = await deleteCrmResource(workspaceId, 'leads', lead.id)
+          if (!result.ok) {
+            notify.error(result.message, 'Erro ao excluir o lead')
+            return false
+          }
+          notify.success('Lead excluído')
+          onChanged()
+          onClose()
+          return true
+        },
+      }}
       noteTotal={links.data?.notes.total ?? 0}
       noteAction={
         <RecordNoteComposer
@@ -730,7 +767,10 @@ function LeadSheet({
           workspaceId={workspaceId}
           target={{ leadId: lead.id }}
           recordName={lead.name}
-          queryKeys={[['crm-lead-record', workspaceId, lead.id]]}
+          queryKeys={[
+            ['crm-lead-record', workspaceId, lead.id],
+            ['crm-lead-record-tasks', workspaceId, lead.id],
+          ]}
         />
       }
     />

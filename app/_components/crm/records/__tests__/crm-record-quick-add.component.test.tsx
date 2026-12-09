@@ -110,4 +110,34 @@ describe('RecordTaskButton', () => {
       kind: 'TASK',
     })
   })
+
+  it('sends the due date as local noon so the picked day survives UTC', async () => {
+    const spy = mockFetch([
+      { method: 'POST', match: '/crm/tasks', data: { id: 't2' } },
+    ])
+    renderWithQuery(
+      <RecordTaskButton
+        workspaceId={WS}
+        target={{ leadId: 'l1' }}
+        recordName='QA Lead Alfa'
+        queryKeys={KEYS}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Nova tarefa' }))
+    fireEvent.change(screen.getByLabelText('Título'), {
+      target: { value: 'Ligar' },
+    })
+    fireEvent.change(screen.getByLabelText('Prazo (opcional)'), {
+      target: { value: '2026-12-15' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar tarefa' }))
+
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    const body = fetchBody(spy, /crm\/tasks$/) as { dueDate: string }
+    const due = new Date(body.dueDate)
+    expect([due.getFullYear(), due.getMonth() + 1, due.getDate()]).toEqual([
+      2026, 12, 15,
+    ])
+    expect(due.getHours()).toBe(12)
+  })
 })

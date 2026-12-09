@@ -27,6 +27,7 @@ import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCrmPersonRecord } from '@/src/hooks/use-crm-person-record'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
+import { noteExcerpt } from '@/src/lib/crm-note-excerpt'
 import {
   formatBrl,
   formatRecordDate,
@@ -281,7 +282,7 @@ export function CrmPersonRecord({
           count: noteList.length,
           content: (
             <div className='space-y-3'>
-              <div className='flex flex-wrap items-start gap-2'>
+              <div className='flex flex-col items-start gap-2'>
                 <RecordNoteComposer
                   workspaceId={workspaceId}
                   target={{ personId }}
@@ -305,8 +306,12 @@ export function CrmPersonRecord({
                   {noteList.map((note) => (
                     <CrmRecordRow
                       key={note.id}
-                      title={note.title ?? 'Sem título'}
-                      description={note.body?.slice(0, 140)}
+                      title={
+                        note.title ?? noteExcerpt(note.body) ?? 'Sem título'
+                      }
+                      description={
+                        note.title ? note.body?.slice(0, 140) : undefined
+                      }
                       trailing={formatRecordDate(note.createdAt)}
                     />
                   ))}

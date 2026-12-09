@@ -101,11 +101,27 @@ describe('lead fact editors', () => {
     )
   })
 
-  it('sends the chosen origin', async () => {
+  it('keeps a filled origin read-only, since the service locks it', () => {
     const spy = setup()
     renderWithQuery(
       <div data-testid='cell'>
         <LeadSourceFact workspaceId={WS} lead={lead} onChanged={vi.fn()} />
+      </div>,
+    )
+    expect(cell().getByText('Apollo')).toBeTruthy()
+    expect(cell().queryAllByRole('button')).toHaveLength(0)
+    expect(fetchBody(spy, LEAD_URL, 'PATCH')).toBeUndefined()
+  })
+
+  it('sends the chosen origin while it is still empty', async () => {
+    const spy = setup()
+    renderWithQuery(
+      <div data-testid='cell'>
+        <LeadSourceFact
+          workspaceId={WS}
+          lead={{ ...lead, source: null }}
+          onChanged={vi.fn()}
+        />
       </div>,
     )
     fireEvent.click(cell().getByRole('button', { name: /origem/i }))
