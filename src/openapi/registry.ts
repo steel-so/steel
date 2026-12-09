@@ -337,7 +337,9 @@ export class OpenApiRegistry {
       // `.meta({ id })` no topo: vira componente nomeado + `$ref`.
       const id = schemaId(source)
       if (id) {
-        this.addSchemas({ [id]: converted.schema })
+        if (!(id in converted.defs)) {
+          this.addSchemas({ [id]: converted.schema })
+        }
         return { $ref: `#/components/schemas/${id}` }
       }
       return converted.schema

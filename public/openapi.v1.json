@@ -762,14 +762,7 @@
                     ]
                   },
                   "accountOwnerId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "customFields": {
                     "type": "object",
@@ -1849,7 +1842,7 @@
                     "required": ["cnpj"]
                   }
                 },
-                "required": ["name"]
+                "required": ["name", "source"]
               }
             }
           }
@@ -2551,14 +2544,7 @@
                     ]
                   },
                   "companyId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "customFields": {
                     "type": "object",
@@ -5888,14 +5874,7 @@
                               }
                             },
                             "nextCursor": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
+                              "type": ["string", "null"]
                             }
                           },
                           "required": ["items", "nextCursor"]
@@ -6019,14 +5998,7 @@
                               }
                             },
                             "nextCursor": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
+                              "type": ["string", "null"]
                             }
                           },
                           "required": ["items", "nextCursor"]
@@ -10109,14 +10081,7 @@
             "type": "string"
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -10210,24 +10175,10 @@
             "example": "Em atendimento"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "color": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "category": {
             "type": "string",
@@ -10321,25 +10272,11 @@
             "example": "Empresa Exemplo Ltda"
           },
           "cnpj": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "domain": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "empresa.com.br"
+            "example": "empresa.com.br",
+            "type": ["string", "null"]
           },
           "employees": {
             "anyOf": [
@@ -10354,14 +10291,7 @@
             ]
           },
           "linkedin": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "address": {
             "anyOf": [
@@ -10374,41 +10304,20 @@
             ]
           },
           "arr": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Receita anual recorrente (ARR)."
+            "description": "Receita anual recorrente (ARR).",
+            "type": ["number", "null"]
           },
           "icp": {
             "type": "boolean",
             "description": "Empresa dentro do perfil de cliente ideal."
           },
           "legalName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Razão social (Receita)."
+            "description": "Razão social (Receita).",
+            "type": ["string", "null"]
           },
           "tradeName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Nome fantasia (Receita)."
+            "description": "Nome fantasia (Receita).",
+            "type": ["string", "null"]
           },
           "emails": {
             "type": "array",
@@ -10425,25 +10334,11 @@
             "description": "Telefones da empresa, ex.: `(11) 2395-8400`."
           },
           "cnaeCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "4711302"
+            "example": "4711302",
+            "type": ["string", "null"]
           },
           "cnaeDescription": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "size": {
             "anyOf": [
@@ -10458,47 +10353,19 @@
             "description": "Porte conforme a Receita."
           },
           "legalNature": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "registrationStatus": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Situação cadastral, ex.: `ATIVA`."
+            "description": "Situação cadastral, ex.: `ATIVA`.",
+            "type": ["string", "null"]
           },
           "openedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Início das atividades (`AAAA-MM-DD`)."
+            "description": "Início das atividades (`AAAA-MM-DD`).",
+            "type": ["string", "null"]
           },
           "shareCapital": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Capital social."
+            "description": "Capital social.",
+            "type": ["number", "null"]
           },
           "workspaceId": {
             "type": "string"
@@ -10507,25 +10374,11 @@
             "type": "string"
           },
           "accountOwnerId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Responsável pela conta (usuário)."
+            "description": "Responsável pela conta (usuário).",
+            "type": ["string", "null"]
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "position": {
             "type": "number",
@@ -10638,66 +10491,24 @@
             "example": ["+5511999990000"]
           },
           "company": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "jobTitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "linkedin": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "site"
+            "example": "site",
+            "type": ["string", "null"]
           },
           "channel": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "API"
+            "example": "API",
+            "type": ["string", "null"]
           },
           "stage": {
             "type": "string",
@@ -10721,25 +10532,11 @@
             "description": "Pontuação pelas regras de score do workspace."
           },
           "ownerId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Responsável definido pelas regras de roteamento (`null` = sem dono)."
+            "description": "Responsável definido pelas regras de roteamento (`null` = sem dono).",
+            "type": ["string", "null"]
           },
           "convertedPersonId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "closeResult": {
             "anyOf": [
@@ -10786,34 +10583,13 @@
             ]
           },
           "closedAmount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["number", "null"]
           },
           "lostReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "lostNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "retryAt": {
             "anyOf": [
@@ -10848,14 +10624,7 @@
             "description": "Motivo estruturado da perda, um dos oito das oportunidades (`null` em leads abertos, ganhos ou perdidos antes do motivo estruturado)."
           },
           "lossDetail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "lossResumeAt": {
             "anyOf": [
@@ -10872,14 +10641,7 @@
             "type": "string"
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "position": {
             "type": "number"
@@ -10944,37 +10706,16 @@
             "description": "Tipo: novo negócio, upsell, cross-sell ou renovação."
           },
           "customerId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Cliente a quem a oportunidade pertence."
+            "description": "Cliente a quem a oportunidade pertence.",
+            "type": ["string", "null"]
           },
           "renewalContractId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Contrato que a renovação estende."
+            "description": "Contrato que a renovação estende.",
+            "type": ["string", "null"]
           },
           "amount": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": 48000
+            "example": 48000,
+            "type": ["number", "null"]
           },
           "probability": {
             "anyOf": [
@@ -11009,36 +10750,15 @@
             "type": "string"
           },
           "companyId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "pointOfContactId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Pessoa de contato (id de `CrmPerson`)."
+            "description": "Pessoa de contato (id de `CrmPerson`).",
+            "type": ["string", "null"]
           },
           "ownerId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Responsável."
+            "description": "Responsável.",
+            "type": ["string", "null"]
           },
           "ownerStrategy": {
             "anyOf": [
@@ -11053,14 +10773,7 @@
             "description": "Regra de atribuição automática que escolheu o responsável na criação (carteira, produto ou rodízio); `null` quando foi manual."
           },
           "source": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "workspaceId": {
             "type": "string"
@@ -11069,14 +10782,7 @@
             "type": "string"
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "position": {
             "type": "number"
@@ -11169,55 +10875,20 @@
             "example": ["+5511999990000"]
           },
           "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "jobTitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "linkedin": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "avatar": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "companyId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Empresa vinculada (`null` = sem empresa)."
+            "description": "Empresa vinculada (`null` = sem empresa).",
+            "type": ["string", "null"]
           },
           "workspaceId": {
             "type": "string"
@@ -11226,14 +10897,7 @@
             "type": "string"
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "position": {
             "type": "number",
@@ -11304,14 +10968,7 @@
             "description": "Categoria da etapa: aberta, ganha ou perdida (usada no forecast)."
           },
           "color": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -11479,14 +11136,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "image"]
@@ -11573,15 +11223,8 @@
             ]
           },
           "totalValue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Total das tabelas de preço da versão atual (R$)."
+            "description": "Total das tabelas de preço da versão atual (R$).",
+            "type": ["number", "null"]
           },
           "validUntil": {
             "anyOf": [
@@ -11654,14 +11297,7 @@
             "format": "date-time"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "content": {
             "type": "object",
@@ -11846,14 +11482,7 @@
             ]
           },
           "templateId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "currentVersion": {
             "anyOf": [
@@ -11880,24 +11509,10 @@
             "type": "boolean"
           },
           "acceptedByName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "acceptedByEmail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "declinedAt": {
             "anyOf": [
@@ -11911,14 +11526,7 @@
             ]
           },
           "declineReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "expiredAt": {
             "anyOf": [
@@ -12031,14 +11639,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "image"]
@@ -12125,15 +11726,8 @@
             ]
           },
           "totalValue": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Total das tabelas de preço da versão atual (R$)."
+            "description": "Total das tabelas de preço da versão atual (R$).",
+            "type": ["number", "null"]
           },
           "validUntil": {
             "anyOf": [
@@ -12240,24 +11834,10 @@
             "type": "string"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "role": {
             "type": "string",
@@ -12555,24 +12135,10 @@
             "example": "Rede"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "icon": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "ticketTypes": {
             "type": "array",
@@ -12653,54 +12219,19 @@
             "type": "string"
           },
           "jobTitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "whatsapp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "userId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "user": {
             "anyOf": [
@@ -12717,14 +12248,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "email", "image"]
@@ -12735,14 +12259,7 @@
             ]
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "customFields": {
             "type": "object",
@@ -12763,20 +12280,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "number", "boolean", "null"]
                   }
                 }
               ]
@@ -12852,54 +12356,19 @@
             "type": "string"
           },
           "jobTitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "whatsapp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "userId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "user": {
             "anyOf": [
@@ -12916,14 +12385,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "email", "image"]
@@ -12934,14 +12396,7 @@
             ]
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "customFields": {
             "type": "object",
@@ -12962,20 +12417,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "number", "boolean", "null"]
                   }
                 }
               ]
@@ -13066,149 +12508,51 @@
             "type": "string"
           },
           "tradeName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "document": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "CPF/CNPJ sem máscara."
+            "description": "CPF/CNPJ sem máscara.",
+            "type": ["string", "null"]
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Só dígitos com DDI."
+            "description": "Só dígitos com DDI.",
+            "type": ["string", "null"]
           },
           "whatsapp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "zipCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "street": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "complement": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "district": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "country": {
             "type": "string"
           },
           "ibgeCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "customFields": {
             "type": "object",
@@ -13229,20 +12573,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "number", "boolean", "null"]
                   }
                 }
               ]
@@ -13325,149 +12656,51 @@
             "type": "string"
           },
           "tradeName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "document": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "CPF/CNPJ sem máscara."
+            "description": "CPF/CNPJ sem máscara.",
+            "type": ["string", "null"]
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Só dígitos com DDI."
+            "description": "Só dígitos com DDI.",
+            "type": ["string", "null"]
           },
           "whatsapp": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "zipCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "street": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "complement": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "district": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "city": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "country": {
             "type": "string"
           },
           "ibgeCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "customFields": {
             "type": "object",
@@ -13488,20 +12721,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "number", "boolean", "null"]
                   }
                 }
               ]
@@ -13544,44 +12764,16 @@
                   "type": "string"
                 },
                 "jobTitle": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "email": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "phone": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "whatsapp": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "isPrimary": {
                   "type": "boolean"
@@ -13640,39 +12832,18 @@
             "type": "string"
           },
           "parentId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "title": {
             "type": "string",
             "example": "Como redefinir a senha da VPN"
           },
           "icon": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "🔐"
+            "example": "🔐",
+            "type": ["string", "null"]
           },
           "coverImage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string",
@@ -13685,14 +12856,7 @@
             "description": "`PORTAL`: solicitantes leem quando publicado."
           },
           "categoryId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "tags": {
             "type": "array",
@@ -13719,27 +12883,13 @@
             "example": 4
           },
           "sourceTicketId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Chamado que originou o artigo, quando veio de um."
+            "description": "Chamado que originou o artigo, quando veio de um.",
+            "type": ["string", "null"]
           },
           "reviewIntervalDays": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Validade da revisão deste artigo; `null` usa o padrão do workspace.",
-            "example": 180
+            "example": 180,
+            "type": ["number", "null"]
           },
           "reviewDueAt": {
             "anyOf": [
@@ -13816,24 +12966,10 @@
             "example": 3
           },
           "createdById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "updatedById": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "createdBy": {
             "anyOf": [
@@ -13847,14 +12983,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "image"]
@@ -13876,14 +13005,7 @@
                     "type": "string"
                   },
                   "image": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "image"]
@@ -13905,14 +13027,7 @@
                     "type": "string"
                   },
                   "icon": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "icon"]
@@ -13979,39 +13094,18 @@
             "type": "string"
           },
           "parentId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "title": {
             "type": "string",
             "example": "Como redefinir a senha da VPN"
           },
           "icon": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "example": "🔐"
+            "example": "🔐",
+            "type": ["string", "null"]
           },
           "coverImage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string",
@@ -14024,14 +13118,7 @@
             "description": "`PORTAL`: solicitantes leem quando publicado."
           },
           "categoryId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "tags": {
             "type": "array",
@@ -14058,27 +13145,13 @@
             "example": 4
           },
           "sourceTicketId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Chamado que originou o artigo, quando veio de um."
+            "description": "Chamado que originou o artigo, quando veio de um.",
+            "type": ["string", "null"]
           },
           "reviewIntervalDays": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Validade da revisão deste artigo; `null` usa o padrão do workspace.",
-            "example": 180
+            "example": 180,
+            "type": ["number", "null"]
           },
           "reviewDueAt": {
             "anyOf": [
@@ -14202,14 +13275,7 @@
             "example": "Em andamento"
           },
           "color": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "category": {
             "type": "string",
@@ -14277,25 +13343,11 @@
                 ]
               },
               "remainingMinutes": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Minutos úteis restantes (negativo = atraso)."
+                "description": "Minutos úteis restantes (negativo = atraso).",
+                "type": ["number", "null"]
               },
               "percentUsed": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["number", "null"]
               },
               "state": {
                 "type": "string",
@@ -14319,25 +13371,11 @@
                 ]
               },
               "remainingMinutes": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Minutos úteis restantes (negativo = atraso)."
+                "description": "Minutos úteis restantes (negativo = atraso).",
+                "type": ["number", "null"]
               },
               "percentUsed": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+                "type": ["number", "null"]
               },
               "state": {
                 "type": "string",
@@ -14377,15 +13415,8 @@
             "example": "Servidor de e-mail fora do ar"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "HTML sanitizado."
+            "description": "HTML sanitizado.",
+            "type": ["string", "null"]
           },
           "channel": {
             "type": "string",
@@ -14419,14 +13450,7 @@
                     "maximum": 9007199254740991
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "level", "color"]
@@ -14453,14 +13477,7 @@
                     "maximum": 9007199254740991
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "level", "color"]
@@ -14487,14 +13504,7 @@
                     "maximum": 9007199254740991
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "level", "color"]
@@ -14521,14 +13531,7 @@
                     "maximum": 9007199254740991
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "level", "color"]
@@ -14550,14 +13553,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14579,14 +13575,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14608,14 +13597,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14637,14 +13619,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14666,14 +13641,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14684,14 +13652,7 @@
             ]
           },
           "solution": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "customer": {
             "anyOf": [
@@ -14705,25 +13666,11 @@
                     "type": "string"
                   },
                   "tradeName": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "document": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "CPF/CNPJ (dígitos). `null` para solicitantes."
+                    "description": "CPF/CNPJ (dígitos). `null` para solicitantes.",
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "tradeName", "document"]
@@ -14745,25 +13692,11 @@
                     "type": "string"
                   },
                   "tradeName": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "document": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "CPF/CNPJ (dígitos). `null` para solicitantes."
+                    "description": "CPF/CNPJ (dígitos). `null` para solicitantes.",
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "tradeName", "document"]
@@ -14785,34 +13718,13 @@
                     "type": "string"
                   },
                   "email": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "phone": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "userId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "email", "phone", "userId"]
@@ -14834,14 +13746,7 @@
                     "type": "string"
                   },
                   "code": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name", "code"]
@@ -14863,14 +13768,7 @@
                     "type": "string"
                   },
                   "color": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": ["id", "name"]
@@ -14953,24 +13851,10 @@
             "maximum": 9007199254740991
           },
           "templateId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "whatsappConversationId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "escalationLevel": {
             "type": "integer",
@@ -14988,14 +13872,7 @@
             "additionalProperties": {}
           },
           "slaPolicyId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "firstResponseDueAt": {
             "anyOf": [
@@ -15127,54 +14004,19 @@
             ]
           },
           "implementationPlan": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "rollbackPlan": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "testPlan": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "rootCause": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "workaround": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "knownError": {
             "type": "boolean"
@@ -15191,14 +14033,7 @@
             "description": "Previsão de risco de violação de SLA (worker `servicedesk-risk`, heurística explicável — ADR 0016). `null` sem previsão e para solicitantes."
           },
           "aiSummary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "aiTriage": {},
           "csatScore": {
@@ -15214,14 +14049,7 @@
             ]
           },
           "csatComment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "lastActivityAt": {
             "type": "string",
@@ -15316,15 +14144,8 @@
             "type": "string"
           },
           "messageId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "`null` = enviado e ainda não preso a mensagem."
+            "description": "`null` = enviado e ainda não preso a mensagem.",
+            "type": ["string", "null"]
           },
           "kind": {
             "type": "string",
@@ -15545,14 +14366,7 @@
             "type": "string"
           },
           "image": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           }
         },
         "required": ["id", "name", "email", "image"]
@@ -15587,15 +14401,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15610,15 +14417,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15633,15 +14433,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15656,15 +14449,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15679,15 +14465,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15702,15 +14481,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15725,15 +14497,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15748,15 +14513,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15771,15 +14529,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15794,15 +14545,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15817,15 +14561,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15840,15 +14577,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15863,15 +14593,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15886,15 +14609,8 @@
             }
           },
           "nextCursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Passe em `?cursor=` para a próxima página; `null` = última página."
+            "description": "Passe em `?cursor=` para a próxima página; `null` = última página.",
+            "type": ["string", "null"]
           }
         },
         "required": ["items", "nextCursor"]
@@ -15937,15 +14653,8 @@
             ]
           },
           "responseBody": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Primeiro 1 KB da resposta."
+            "description": "Primeiro 1 KB da resposta.",
+            "type": ["string", "null"]
           },
           "durationMs": {
             "anyOf": [
@@ -15960,16 +14669,9 @@
             ]
           },
           "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "example": "http_500",
-            "description": "`http_<status>`, `timeout`, `network_error: …`, `url_not_allowed: …`, `endpoint_disabled`…"
+            "description": "`http_<status>`, `timeout`, `network_error: …`, `url_not_allowed: …`, `endpoint_disabled`…",
+            "type": ["string", "null"]
           },
           "requestBody": {
             "type": "string",
@@ -16033,14 +14735,7 @@
             "example": "https://erp.example.com/steel"
           },
           "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "events": {
             "type": "array",
@@ -16070,15 +14765,8 @@
             ]
           },
           "disabledReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "`manual` (desligado por alguém) ou `auto` (3 dias falhando)."
+            "description": "`manual` (desligado por alguém) ou `auto` (3 dias falhando).",
+            "type": ["string", "null"]
           },
           "failingSince": {
             "anyOf": [
@@ -16230,14 +14918,7 @@
             "type": "string"
           },
           "mediaUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "mediaType": {
             "anyOf": [
@@ -16251,14 +14932,7 @@
             ]
           },
           "mediaFileName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string",
@@ -16311,26 +14985,12 @@
             "description": "Lista com \"pular números sem WhatsApp\" ligado. Só pula quem já foi verificado."
           },
           "failureReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Motivo da primeira falha de envio (ex.: limite de gasto atingido), quando houver."
+            "description": "Motivo da primeira falha de envio (ex.: limite de gasto atingido), quando houver.",
+            "type": ["string", "null"]
           },
           "pausedReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Por que a lista está `PAUSED` (qualidade Baixa na Meta; começa com \"Envios bloqueados pela qualidade:\"), `null` nos demais casos."
+            "description": "Por que a lista está `PAUSED` (qualidade Baixa na Meta; começa com \"Envios bloqueados pela qualidade:\"), `null` nos demais casos.",
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -16352,14 +15012,7 @@
                   "type": "string"
                 },
                 "contactName": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "contactWaId": {
                   "type": "string",
@@ -16367,29 +15020,15 @@
                   "example": "5511987654321"
                 },
                 "contactHasWhatsapp": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Checagem \"tem WhatsApp?\" do contato: `true`/`false`, ou `null` se não verificado."
+                  "description": "Checagem \"tem WhatsApp?\" do contato: `true`/`false`, ou `null` se não verificado.",
+                  "type": ["boolean", "null"]
                 },
                 "status": {
                   "type": "string",
                   "enum": ["PENDING", "SENT", "FAILED", "SKIPPED", "SKIPPED_NO_WHATSAPP"]
                 },
                 "errorMessage": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "sentAt": {
                   "anyOf": [
@@ -16640,14 +15279,7 @@
             "type": "string"
           },
           "contactName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "contactWaId": {
             "type": "string",
@@ -16655,53 +15287,25 @@
             "example": "5511987654321"
           },
           "contactUsername": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "contactHasPhone": {
             "type": "boolean",
             "description": "Falso quando só o BSUID do contato é conhecido (usuário com username): `contactWaId` traz então o BSUID, sem ligação e sem telefone."
           },
           "contactAvatarUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string",
             "enum": ["NEW", "IN_PROGRESS", "CLOSED"]
           },
           "assignedUserId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "teamId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Equipe da conversa. Sem responsável, a conversa fica na fila dessa equipe."
+            "description": "Equipe da conversa. Sem responsável, a conversa fica na fila dessa equipe.",
+            "type": ["string", "null"]
           },
           "team": {
             "anyOf": [
@@ -16737,15 +15341,8 @@
             "maximum": 9007199254740991
           },
           "avgSentimentScore": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Média de sentimento das mensagens (-1 a 1)."
+            "description": "Média de sentimento das mensagens (-1 a 1).",
+            "type": ["number", "null"]
           },
           "lead": {
             "anyOf": [
@@ -16815,24 +15412,10 @@
                     "enum": ["HIGH", "MEDIUM", "LOW", "NONE"]
                   },
                   "interestProduct": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "interestProductId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": [
@@ -16885,14 +15468,7 @@
             "description": "Última mensagem recebida do contato. Em conexões Meta, a janela de 24h para texto livre conta daqui."
           },
           "lastMessagePreview": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "pinned": {
             "type": "boolean"
@@ -16912,14 +15488,7 @@
             ]
           },
           "closeReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "closeOutcome": {
             "anyOf": [
@@ -17030,72 +15599,30 @@
             ]
           },
           "text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "mediaUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string",
             "enum": ["PENDING", "SENT", "DELIVERED", "READ", "FAILED"]
           },
           "senderUserId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "sentByAi": {
             "type": "boolean"
           },
           "replyToMessageId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "reactionEmoji": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "reactedByContact": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "`true` = reação do contato; `false` = do atendente; `null` = sem reação."
+            "description": "`true` = reação do contato; `false` = do atendente; `null` = sem reação.",
+            "type": ["boolean", "null"]
           },
           "contactPayload": {
             "anyOf": [
@@ -17170,26 +15697,12 @@
             "description": "Botões enviados com a mensagem (OUT: template ou mensagem pronta), sem as ações."
           },
           "buttonPayload": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Clique recebido (IN, tipo `BUTTON`): payload do botão (`stl:t:<templateId>:<botão>` ou `stl:q:<respostaId>:<botão>`) ou o id cru de um botão de fora do Steel."
+            "description": "Clique recebido (IN, tipo `BUTTON`): payload do botão (`stl:t:<templateId>:<botão>` ou `stl:q:<respostaId>:<botão>`) ou o id cru de um botão de fora do Steel.",
+            "type": ["string", "null"]
           },
           "failureReason": {
             "description": "Motivo da falha informado pelo provedor (status `FAILED`), no formato `código: texto`.",
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -17281,15 +15794,8 @@
             ]
           },
           "statusReason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Motivo da reprovação/pausa informado pela Meta."
+            "description": "Motivo da reprovação/pausa informado pela Meta.",
+            "type": ["string", "null"]
           },
           "headerFormat": {
             "anyOf": [
@@ -17303,15 +15809,8 @@
             ]
           },
           "headerMediaUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Cópia da mídia do cabeçalho no storage do Steel — enviada como parâmetro do cabeçalho a cada disparo."
+            "description": "Cópia da mídia do cabeçalho no storage do Steel — enviada como parâmetro do cabeçalho a cada disparo.",
+            "type": ["string", "null"]
           },
           "buttons": {
             "type": "array",
