@@ -139,6 +139,7 @@ export function CrmLeadWorkspace({
     isLoading,
     error,
     refetch,
+    isRetrying,
   } = useCrmResourceList<CrmLeadDTO>(
     workspaceId,
     listQuery ? `leads?${listQuery}` : 'leads',
@@ -442,12 +443,13 @@ export function CrmLeadWorkspace({
         searchPlaceholder='Buscar leads…'
         isLoading={isLoading}
         emptyLabel={
-          error
-            ? `Não foi possível carregar os leads. ${error}`
-            : leads.length === 0
-              ? 'Você ainda não tem leads. Crie um ou importe uma lista.'
-              : 'Nenhum lead encontrado.'
+          leads.length === 0
+            ? 'Você ainda não tem leads. Crie um ou importe uma lista.'
+            : 'Nenhum lead encontrado.'
         }
+        error={error}
+        retrying={isRetrying}
+        onRetry={refetch}
         onNew={() => setCreateOpen(true)}
         newLabel='Novo lead'
         tourAnchors={{

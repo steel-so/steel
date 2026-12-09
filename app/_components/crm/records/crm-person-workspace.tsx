@@ -54,6 +54,7 @@ export function CrmPersonWorkspace({
     isLoading,
     error,
     refetch,
+    isRetrying,
   } = useCrmResourceList<CrmPersonDTO>(workspaceId, 'people')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [
     'companies',
@@ -204,12 +205,13 @@ export function CrmPersonWorkspace({
         searchPlaceholder='Buscar contatos…'
         isLoading={isLoading}
         emptyLabel={
-          error
-            ? `Não foi possível carregar os contatos. ${error}`
-            : people.length === 0
-              ? 'Você ainda não tem contatos.'
-              : 'Nenhum contato encontrado.'
+          people.length === 0
+            ? 'Você ainda não tem contatos.'
+            : 'Nenhum contato encontrado.'
         }
+        error={error}
+        retrying={isRetrying}
+        onRetry={refetch}
         onNew={() => setCreateOpen(true)}
         newLabel='Novo contato'
         checked={checked}

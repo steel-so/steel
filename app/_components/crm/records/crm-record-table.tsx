@@ -204,6 +204,9 @@ export function CrmRecordTable<T extends RecordRow>({
   onClearFilters,
   isLoading,
   emptyLabel,
+  error,
+  retrying,
+  onRetry,
   checked,
   onCheckedChange,
   tourAnchors,
@@ -229,6 +232,11 @@ export function CrmRecordTable<T extends RecordRow>({
   onClearFilters?: () => void
   isLoading: boolean
   emptyLabel: string
+  /** Load failure message; shows a retry state instead of the empty hint. */
+  error?: string | null
+  /** True while a rate-limited request is being tried again. */
+  retrying?: boolean
+  onRetry?: () => void
   checked: Set<string>
   onCheckedChange: (next: Set<string>) => void
   /** Guided-tour anchors for the toolbar parts and the table body. */
@@ -348,12 +356,26 @@ export function CrmRecordTable<T extends RecordRow>({
           onConfirm={() => void confirmDelete()}
         />
       ) : null}
+      {retrying ? (
+        <p className='px-4 py-2 text-muted-foreground text-xs' role='status'>
+          Muitas requisições em pouco tempo. Tentando de novo…
+        </p>
+      ) : null}
       <div {...tourAnchors?.board} className='min-h-0 flex-1 overflow-auto'>
         {isLoading ? (
           <div className='space-y-2 p-4'>
             {['a', 'b', 'c', 'd', 'e', 'f'].map((key) => (
               <Skeleton key={key} className='h-12 w-full' />
             ))}
+          </div>
+        ) : error && rows.length === 0 ? (
+          <div className='flex flex-col items-center gap-2 p-8 text-center'>
+            <p className='text-muted-foreground text-sm'>{error}</p>
+            {onRetry ? (
+              <Button size='sm' onClick={onRetry}>
+                Tentar de novo
+              </Button>
+            ) : null}
           </div>
         ) : rows.length === 0 && (search.trim() || activeFilters) ? (
           <TableNoResults onClear={onClearFilters ?? (() => onSearch(''))} />
