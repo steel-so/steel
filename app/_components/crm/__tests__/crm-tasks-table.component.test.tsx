@@ -1,6 +1,5 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ShortcutsProvider } from '@/app/_components/shortcuts/shortcuts-provider'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import {
   type FetchRoute,
   fetchBody,
@@ -65,14 +64,6 @@ function renderTable() {
   return renderWithQuery(<CrmTasksTable workspaceId='ws1' slug='acme' />)
 }
 
-function storage(): Storage | undefined {
-  try {
-    return window.localStorage ?? undefined
-  } catch {
-    return undefined
-  }
-}
-
 /** Fills the required field of the create dialog and submits it. */
 async function createFromDialog(label: string, value: string) {
   const dialog = await screen.findByRole('dialog')
@@ -86,10 +77,6 @@ async function createFromDialog(label: string, value: string) {
 }
 
 describe('<CrmTasksTable />', { timeout: 15_000 }, () => {
-  beforeEach(() => {
-    storage()?.clear?.()
-  })
-
   it('renders tasks with their status labels in the table view', async () => {
     mockFetch(baseRoutes())
     renderTable()
@@ -112,9 +99,9 @@ describe('<CrmTasksTable />', { timeout: 15_000 }, () => {
       },
     ])
     renderTable()
-    await screen.findByText('Nada por aqui ainda')
+    await screen.findByText('Você ainda não tem tarefas.')
 
-    fireEvent.click(screen.getAllByText(/^Nov[oa] tarefa$/)[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nova tarefa' }))
     await createFromDialog('Título', 'Ligar amanhã')
 
     await waitFor(() =>
@@ -159,84 +146,26 @@ describe('<CrmTasksTable />', { timeout: 15_000 }, () => {
     expect(screen.getByText('tarefa')).toBeTruthy()
   })
 
-  describe('keyboard', () => {
-    function press(key: string, init: KeyboardEventInit = {}) {
-      act(() => {
-        window.dispatchEvent(
-          new KeyboardEvent('keydown', {
-            key,
-            bubbles: true,
-            cancelable: true,
-            ...init,
-          }),
-        )
-      })
-    }
-    function focusedText() {
-      return (document.activeElement as HTMLElement | null)?.textContent ?? ''
-    }
+  it('keeps only overdue follow-ups when the toggle is on', async () => {
+    mockFetch(
+      baseRoutes([
+        task({ id: 't1', title: 'Ligar para o cliente', kind: 'TASK' }),
+        task({
+          id: 't2',
+          title: 'Cobrar retorno',
+          kind: 'FOLLOW_UP',
+          dueDate: '2020-01-01T12:00:00.000Z',
+        }),
+      ]),
+    )
+    renderTable()
+    await screen.findByText('Ligar para o cliente')
 
-    async function renderWithShortcuts(extra: FetchRoute[] = []) {
-      const spy = mockFetch([...extra, ...baseRoutes()])
-      renderWithQuery(
-        <ShortcutsProvider>
-          <CrmTasksTable workspaceId='ws1' slug='acme' />
-        </ShortcutsProvider>,
-      )
-      await screen.findByText('Ligar para o cliente')
-      return spy
-    }
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Follow-ups atrasados' }),
+    )
 
-    it('J/K walk the rows and X selects the one in focus', async () => {
-      await renderWithShortcuts()
-      press('j')
-      const first = focusedText()
-      press('j')
-      expect(focusedText()).not.toBe(first)
-      press('k')
-      expect(focusedText()).toBe(first)
-      press('x')
-      const row = document.activeElement as HTMLElement
-      await waitFor(() =>
-        expect(row.getAttribute('data-state')).toBe('selected'),
-      )
-      press('Escape')
-      await waitFor(() =>
-        expect(row.getAttribute('data-state')).not.toBe('selected'),
-      )
-    })
-
-    it('Enter opens the record panel and U closes it', async () => {
-      await renderWithShortcuts()
-      press('j')
-      press('Enter')
-      expect(await screen.findByText('Salvar')).toBeTruthy()
-      press('u')
-      await waitFor(() => expect(screen.queryByText('Salvar')).toBeNull())
-    })
-
-    it('Shift+C marks the task in focus as done', async () => {
-      const spy = await renderWithShortcuts([
-        { method: 'PATCH', match: /\/crm\/tasks\/t\d$/, data: task({}) },
-      ])
-      press('j')
-      press('C', { shiftKey: true })
-      await waitFor(() =>
-        expect(
-          spy.mock.calls.some(
-            ([url, init]) =>
-              /\/crm\/tasks\/t\d$/.test(String(url)) &&
-              init?.method === 'PATCH' &&
-              String(init.body).includes('"status"'),
-          ),
-        ).toBe(true),
-      )
-    })
-
-    it('V switches to kanban', async () => {
-      await renderWithShortcuts()
-      press('v')
-      await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
-    })
+    expect(screen.getByText('Cobrar retorno')).toBeTruthy()
+    expect(screen.queryByText('Ligar para o cliente')).toBeNull()
   })
 })

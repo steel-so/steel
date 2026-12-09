@@ -12,29 +12,6 @@ vi.mock('next/navigation', () => ({
 
 const notify = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('@/lib/notify', () => ({ notify }))
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; name: string }[]
-    headerAction?: React.ReactNode
-    onOpenRecord?: (r: { id: string; name: string }) => void
-  }) => (
-    <div>
-      {props.headerAction}
-      {props.data.map((row) => (
-        <button
-          key={row.id}
-          type='button'
-          onClick={() => props.onOpenRecord?.(row)}
-        >
-          abrir {row.name}
-        </button>
-      ))}
-    </div>
-  ),
-}))
 vi.mock('@/app/_components/crm/crm-form-stats-panel', () => ({
   CrmFormStatsPanel: (p: {
     formId: string
@@ -54,6 +31,7 @@ function setup(extra: Parameters<typeof mockFetch>[0] = []) {
   const spy = mockFetch([
     ...extra,
     { method: 'POST', match: /crm\/forms$/, data: { id: 'fm9' } },
+    { match: /\/crm\/members$/, data: [] },
     {
       match: '/crm/forms',
       data: [{ id: 'fm1', name: 'Contato site', fields: [] }],
@@ -116,11 +94,17 @@ describe('<CrmFormsTable />', () => {
     expect(confirm.disabled).toBe(false)
   })
 
+  it('lists forms and offers the builder from the row menu', async () => {
+    setup()
+    await screen.findByText('Contato site')
+    fireEvent.click(screen.getByLabelText('Ações de Contato site'))
+    fireEvent.click(await screen.findByText('Editar no construtor'))
+    expect(push).toHaveBeenCalledWith('/acme/crm/forms/fm1')
+  })
+
   it('opens and closes the stats panel for a record', async () => {
     setup()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Contato site' }),
-    )
+    fireEvent.click(await screen.findByText('Contato site'))
     expect(screen.getByText('stats:fm1:Contato site')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'fechar stats' }))
     expect(screen.queryByRole('dialog', { name: 'stats' })).toBeNull()

@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import {
@@ -15,6 +15,15 @@ const LOOKUP_KINDS: LookupKind[] = [
   'people',
   'opportunities',
   'users',
+]
+
+const LIST_KEYS = [
+  'title',
+  'body',
+  'companyId',
+  'personId',
+  'opportunityId',
+  'createdAt',
 ]
 
 const COLUMNS: GridColumn[] = [
@@ -77,25 +86,30 @@ export function CrmNotesTable({
   workspaceId: string
   slug: string
 }) {
-  const list = useCrmResourceList<CrmNoteDTO>(workspaceId, 'notes')
-  const { items, isLoading, error, isRetrying, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmNoteDTO>(workspaceId, 'notes')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='notes'
-      createTitle='nota'
+      title='Notas'
+      noun={{ singular: 'nota', plural: 'notas' }}
+      columns={COLUMNS}
+      listKeys={LIST_KEYS}
       lookups={lookups}
+      items={items}
       isLoading={isLoading}
       error={error}
       retrying={isRetrying}
-      searchPlaceholder='Buscar notas…'
       refetch={refetch}
+      searchPlaceholder='Buscar notas…'
+      emptyLabel='Você ainda não tem notas.'
+      newLabel='Nova nota'
+      panel={{}}
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }

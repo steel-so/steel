@@ -26,6 +26,7 @@ const PRODUCT = {
   sku: 'PRO-001',
   unitPrice: 199.9,
   billingType: 'MONTHLY',
+  kind: 'PRODUCT',
   description: null,
   active: true,
   createdById: 'u1',
@@ -69,12 +70,8 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
     // Grid money cells round to whole reais.
     expect(within(row).getByText(/R\$\s?200$/)).toBeTruthy()
     expect(within(row).getByText('Mensal')).toBeTruthy()
-    const toggle = within(row).getByLabelText('Alternar')
-    expect(toggle.getAttribute('aria-checked')).toBe('true')
-    // Members without a name fall back to their e-mail as label.
-    expect(
-      (await within(row).findAllByText('ana@acme.com')).length,
-    ).toBeGreaterThan(0)
+    expect(within(row).getByText('Sim')).toBeTruthy()
+    expect(within(row).getByText('Produto')).toBeTruthy()
   })
 
   it('creates a product with the default billing type and the active flag on', async () => {
@@ -87,10 +84,14 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
       },
     ])
     renderTable()
-    await screen.findByText('Nada por aqui ainda')
+    await screen.findByText('Você ainda não tem produtos nem serviços.')
 
-    expect(screen.getAllByText(/^Novo produto ou serviço$/)).toHaveLength(1)
-    fireEvent.click(screen.getByText(/^Novo produto ou serviço$/))
+    expect(
+      screen.getAllByRole('button', { name: 'Novo produto ou serviço' }),
+    ).toHaveLength(1)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Novo produto ou serviço' }),
+    )
     await createFromDialog('Nome', 'Plano Basic')
 
     await waitFor(() =>
@@ -103,27 +104,21 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
     )
   })
 
-  it('toggles the active flag inline', async () => {
-    const fetchSpy = mockFetch([
-      ...baseRoutes(),
-      {
-        method: 'PATCH',
-        match: '/crm/products/pr1',
-        data: { ...PRODUCT, active: false },
-      },
-    ])
-    renderTable()
-    const row = (await screen.findByText('Plano Pro')).closest(
-      'tr',
-    ) as HTMLElement
-
-    fireEvent.click(within(row).getByLabelText('Alternar'))
-
-    await waitFor(() =>
-      expect(fetchBody(fetchSpy, '/crm/products/pr1', 'PATCH')).toEqual({
-        active: false,
-      }),
+  it('filters the list by kind from the filter popover', async () => {
+    mockFetch(
+      baseRoutes([
+        { ...PRODUCT, kind: 'PRODUCT' },
+        { ...PRODUCT, id: 'pr2', name: 'Consultoria', kind: 'SERVICE' },
+      ]),
     )
+    renderTable()
+    await screen.findByText('Consultoria')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Serviço' }))
+
+    expect(screen.queryByText('Plano Pro')).toBeNull()
+    expect(screen.getByText('Consultoria')).toBeTruthy()
   })
 
   it('shows loading skeletons before the list resolves', async () => {
@@ -145,9 +140,13 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
         container.querySelectorAll('[data-slot="skeleton"]').length,
       ).toBeGreaterThan(0),
     )
-    expect(screen.queryByText('Nada por aqui ainda')).toBeNull()
+    expect(
+      screen.queryByText('Você ainda não tem produtos nem serviços.'),
+    ).toBeNull()
 
     release([])
-    expect(await screen.findByText('Nada por aqui ainda')).toBeTruthy()
+    expect(
+      await screen.findByText('Você ainda não tem produtos nem serviços.'),
+    ).toBeTruthy()
   })
 })

@@ -1,9 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { useCallback, useState } from 'react'
+import { RecordFilter } from '@/app/_components/crm/records/crm-record-list'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
-import { Button } from '@/components/ui/button'
 import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
 import {
   type LookupKind,
@@ -45,14 +46,12 @@ const KIND_STYLES: Record<CrmCatalogItemKindDTO, string> = {
   PLAN: 'bg-blue-500/15 text-blue-600',
 }
 
-type KindFilter = 'ALL' | CrmCatalogItemKindDTO
+const KIND_OPTIONS = KINDS.map((kind) => ({
+  value: kind,
+  label: KIND_LABELS[kind],
+}))
 
-const KIND_FILTERS: { value: KindFilter; label: string }[] = [
-  { value: 'ALL', label: 'Todos' },
-  { value: 'PRODUCT', label: 'Produtos' },
-  { value: 'SERVICE', label: 'Serviços' },
-  { value: 'PLAN', label: 'Planos' },
-]
+const LIST_KEYS = ['name', 'kind', 'sku', 'unitPrice', 'billingType', 'active']
 
 const COLUMNS: GridColumn[] = [
   {
@@ -121,49 +120,46 @@ export function CrmProductsTable({
   workspaceId: string
   slug: string
 }) {
-  const list = useCrmResourceList<CrmProductDTO>(workspaceId, 'products')
-  const { items, isLoading, error, isRetrying, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmProductDTO>(workspaceId, 'products')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-
-  const [kindFilter, setKindFilter] = useState<KindFilter>('ALL')
-  const columns = useMemo(() => COLUMNS, [])
-  const visible = useMemo(
-    () =>
-      kindFilter === 'ALL'
-        ? items
-        : items.filter((item) => item.kind === kindFilter),
-    [items, kindFilter],
+  const [kind, setKind] = useState('')
+  const byKind = useCallback(
+    (product: CrmProductDTO) => product.kind === kind,
+    [kind],
   )
 
   return (
-    <DataTable
-      columns={columns}
-      data={visible}
+    <CrmResourceTable
       workspaceId={workspaceId}
       slug={slug}
       resource='products'
-      createTitle='produto ou serviço'
+      title='Produtos e serviços'
+      noun={{ singular: 'produto ou serviço', plural: 'produtos e serviços' }}
+      columns={COLUMNS}
+      listKeys={LIST_KEYS}
       lookups={lookups}
+      items={items}
       isLoading={isLoading}
       error={error}
       retrying={isRetrying}
-      searchPlaceholder='Buscar produtos e serviços…'
       refetch={refetch}
-      headerExtra={
-        <div className='flex items-center gap-1'>
-          {KIND_FILTERS.map((f) => (
-            <Button
-              key={f.value}
-              size='sm'
-              variant={kindFilter === f.value ? 'secondary' : 'ghost'}
-              aria-pressed={kindFilter === f.value}
-              onClick={() => setKindFilter(f.value)}
-            >
-              {f.label}
-            </Button>
-          ))}
-        </div>
+      searchPlaceholder='Buscar produtos e serviços…'
+      emptyLabel='Você ainda não tem produtos nem serviços.'
+      newLabel='Novo produto ou serviço'
+      panel={{}}
+      rowFilter={kind ? byKind : undefined}
+      filters={
+        <RecordFilter
+          label='Tipo'
+          value={kind}
+          onChange={setKind}
+          options={KIND_OPTIONS}
+        />
       }
+      activeFilters={kind ? 1 : 0}
+      onClearFilters={() => setKind('')}
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
     />
   )
 }

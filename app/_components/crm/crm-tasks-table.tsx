@@ -1,10 +1,18 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import { KanbanIcon, Table01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { useCallback, useState } from 'react'
+import { CRM_TABLE_TOUR_ANCHORS } from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { CrmKanbanView } from '@/app/_components/crm/table/kanban-view'
+import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
-import { useCrmResourceList } from '@/src/hooks/use-crm-resource-list'
+import { notify } from '@/lib/notify'
+import {
+  updateCrmResource,
+  useCrmResourceList,
+} from '@/src/hooks/use-crm-resource-list'
 import {
   type LookupKind,
   useCrmWorkspaceLookups,
@@ -44,6 +52,23 @@ const KIND_LABEL: Record<CrmTaskKindDTO, string> = {
   FOLLOW_UP: 'Follow-up',
   MEETING: 'Reunião',
 }
+
+const KANBAN_COLUMNS = TASK_STATUSES.map((status) => ({
+  value: status,
+  label: STATUS_LABEL[status],
+  className: STATUS_STYLES[status],
+}))
+
+const LIST_KEYS = [
+  'title',
+  'status',
+  'kind',
+  'dueDate',
+  'assigneeId',
+  'companyId',
+  'personId',
+  'opportunityId',
+]
 
 const COLUMNS: GridColumn[] = [
   {
@@ -129,63 +154,119 @@ export function CrmTasksTable({
   workspaceId: string
   slug: string
 }) {
-  const list = useCrmResourceList<CrmTaskDTO>(workspaceId, 'tasks')
-  const { items, isLoading, error, isRetrying, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } =
+    useCrmResourceList<CrmTaskDTO>(workspaceId, 'tasks')
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
-  const columns = useMemo(() => COLUMNS, [])
+  const [view, setView] = useState<'table' | 'kanban'>('table')
   const [onlyOverdue, setOnlyOverdue] = useState(false)
-  const visible = useMemo(() => {
-    if (!onlyOverdue) return items
-    const now = new Date()
-    return items.filter((task) => isOverdueFollowUp(task, now))
-  }, [items, onlyOverdue])
+  const overdueOnly = useCallback(
+    (task: CrmTaskDTO) => isOverdueFollowUp(task, new Date()),
+    [],
+  )
+
+  const moveTask = async (
+    task: CrmTaskDTO,
+    status: string,
+    replace: (row: CrmTaskDTO) => void,
+  ) => {
+    const result = await updateCrmResource<CrmTaskDTO>(
+      workspaceId,
+      'tasks',
+      task.id,
+      { status },
+    )
+    if (!result.ok || !result.data) {
+      notify.error(result.message ?? 'Não foi possível mover a tarefa.')
+      replace({ ...task })
+      return
+    }
+    replace(result.data)
+  }
 
   return (
-    <div className='flex h-full min-h-0 flex-col'>
-      <div className='flex items-center gap-2 px-4 py-2'>
-        <Button
-          size='xs'
-          variant={onlyOverdue ? 'default' : 'outline'}
-          aria-pressed={onlyOverdue}
-          onClick={() => setOnlyOverdue((cur) => !cur)}
-        >
-          Follow-ups atrasados
-        </Button>
-      </div>
-      <div className='min-h-0 flex-1'>
-        <DataTable
-          columns={columns}
-          data={visible}
-          workspaceId={workspaceId}
-          slug={slug}
-          resource='tasks'
-          createTitle='tarefa'
-          lookups={lookups}
-          isLoading={isLoading}
-          error={error}
-          retrying={isRetrying}
-          searchPlaceholder='Buscar tarefas…'
-          refetch={refetch}
-          kanban={{
-            groupByKey: 'status',
-            columns: TASK_STATUSES.map((s) => ({
-              value: s,
-              label: STATUS_LABEL[s],
-              className: STATUS_STYLES[s],
-            })),
-            renderCard: (record) => (
-              <div className='flex flex-col gap-1'>
-                <span className='truncate font-medium'>{record.title}</span>
-                {record.dueDate ? (
-                  <span className='truncate text-muted-foreground text-xs'>
-                    {new Date(record.dueDate).toLocaleDateString('pt-BR')}
-                  </span>
-                ) : null}
-              </div>
-            ),
-          }}
-        />
-      </div>
-    </div>
+    <CrmResourceTable
+      workspaceId={workspaceId}
+      slug={slug}
+      resource='tasks'
+      title='Tarefas'
+      noun={{ singular: 'tarefa', plural: 'tarefas' }}
+      columns={COLUMNS}
+      listKeys={LIST_KEYS}
+      lookups={lookups}
+      items={items}
+      isLoading={isLoading}
+      error={error}
+      retrying={isRetrying}
+      refetch={refetch}
+      searchPlaceholder='Buscar tarefas…'
+      emptyLabel='Você ainda não tem tarefas.'
+      newLabel='Nova tarefa'
+      panel={{}}
+      rowFilter={onlyOverdue ? overdueOnly : undefined}
+      activeFilters={onlyOverdue ? 1 : 0}
+      onClearFilters={() => setOnlyOverdue(false)}
+      tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+      options={
+        <>
+          <Button
+            size='sm'
+            variant={onlyOverdue ? 'default' : 'outline'}
+            aria-pressed={onlyOverdue}
+            onClick={() => setOnlyOverdue((current) => !current)}
+          >
+            Follow-ups atrasados
+          </Button>
+          <div
+            data-tour='crm-table-views'
+            className='flex items-center gap-0.5 rounded-md border p-0.5'
+          >
+            <Button
+              type='button'
+              variant={view === 'table' ? 'secondary' : 'ghost'}
+              size='icon-sm'
+              onClick={() => setView('table')}
+              aria-label='Visualizar em tabela'
+            >
+              <SteelIcon icon={Table01Icon} strokeWidth={2} />
+            </Button>
+            <Button
+              type='button'
+              variant={view === 'kanban' ? 'secondary' : 'ghost'}
+              size='icon-sm'
+              onClick={() => setView('kanban')}
+              aria-label='Visualizar em kanban'
+            >
+              <SteelIcon icon={KanbanIcon} strokeWidth={2} />
+            </Button>
+          </div>
+        </>
+      }
+      alternateView={
+        view === 'kanban'
+          ? ({ rows, select, replace }) => (
+              <CrmKanbanView
+                items={rows}
+                groupByKey='status'
+                columns={KANBAN_COLUMNS}
+                onCardClick={select}
+                onMove={(id, status) => {
+                  const task = rows.find((row) => row.id === id)
+                  if (task) void moveTask(task, status, replace)
+                }}
+                renderCard={(task) => (
+                  <div className='flex flex-col gap-1'>
+                    <span className='truncate font-medium'>{task.title}</span>
+                    {task.dueDate ? (
+                      <span className='truncate text-muted-foreground text-xs'>
+                        {new Date(task.dueDate).toLocaleDateString('pt-BR')}
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+              />
+            )
+          : undefined
+      }
+    />
   )
 }

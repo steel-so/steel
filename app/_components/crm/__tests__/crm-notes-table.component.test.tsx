@@ -76,9 +76,9 @@ describe('<CrmNotesTable />', { timeout: 15_000 }, () => {
       },
     ])
     renderTable()
-    await screen.findByText('Nada por aqui ainda')
+    await screen.findByText('Você ainda não tem notas.')
 
-    fireEvent.click(screen.getAllByText(/^Nov[oa] nota$/)[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nova nota' }))
 
     // The title is optional, so the create form can be submitted blank.
     const dialog = await screen.findByRole('dialog')
@@ -92,7 +92,7 @@ describe('<CrmNotesTable />', { timeout: 15_000 }, () => {
       expect(fetchBody(fetchSpy, /\/crm\/notes$/)).toEqual({}),
     )
     await waitFor(() =>
-      expect(screen.queryByText('Nada por aqui ainda')).toBeNull(),
+      expect(screen.queryByText('Você ainda não tem notas.')).toBeNull(),
     )
   })
 
@@ -107,9 +107,9 @@ describe('<CrmNotesTable />', { timeout: 15_000 }, () => {
       },
     ])
     renderTable()
-    await screen.findByText('Nada por aqui ainda')
+    await screen.findByText('Você ainda não tem notas.')
 
-    fireEvent.click(screen.getAllByText(/^Nov[oa] nota$/)[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nova nota' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Título'), {
       target: { value: 'x'.repeat(10) },
@@ -123,6 +123,6 @@ describe('<CrmNotesTable />', { timeout: 15_000 }, () => {
       title: 'xxxxxxxxxx',
     })
     expect(screen.getByRole('dialog')).toBeTruthy()
-    expect(screen.getByText('Nada por aqui ainda')).toBeTruthy()
+    expect(screen.getByText('Você ainda não tem notas.')).toBeTruthy()
   })
 })
