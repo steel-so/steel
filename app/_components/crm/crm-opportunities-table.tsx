@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { KanbanIcon, Table01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CrmCloseForecastSummary } from '@/app/_components/crm/crm-close-forecast-summary'
 import { CrmDemoMeetingsSection } from '@/app/_components/crm/crm-demo-meetings-section'
 import { CrmFollowUpsSection } from '@/app/_components/crm/crm-follow-ups-section'
@@ -23,20 +24,20 @@ import {
   LinkedItemsField,
   useCatalogItems,
 } from '@/app/_components/crm/product-service-picker'
-import { DataTable } from '@/app/_components/crm/table/data-table'
+import {
+  CRM_TABLE_TOUR_ANCHORS,
+  type RecordRowAction,
+} from '@/app/_components/crm/records/crm-record-table'
+import { CrmResourceTable } from '@/app/_components/crm/records/crm-resource-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { CrmKanbanView } from '@/app/_components/crm/table/kanban-view'
 import { CrmTimeline } from '@/app/_components/crm/timeline/crm-timeline'
 import { CustomerContactButtons } from '@/app/_components/customer-360/customer-contact-buttons'
 import { RecordDocumentsSection } from '@/app/_components/documents/record-documents-section'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
+import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
 import {
   customFieldColumns,
   useCrmCustomFields,
@@ -52,6 +53,7 @@ import {
   CRM_OPPORTUNITY_LOSS_REASON_OPTIONS,
   crmOpportunityLossReasonLabel,
 } from '@/src/lib/crm-opportunity-loss-reason'
+import type { CrmOpportunityHealthDTO } from '@/types/crm-health'
 import type { CrmOpportunityDTO } from '@/types/crm-opportunity'
 
 const LOOKUP_KINDS: LookupKind[] = [
@@ -138,6 +140,22 @@ const COLUMNS: GridColumn[] = [
   { key: 'updatedAt', header: 'Última atualização', kind: 'readonly-date' },
 ]
 
+/** Columns the list shows; the rest (audit fields, strategy) stay in the panel and the search. */
+const LIST_KEYS = [
+  'name',
+  'amount',
+  'pipelineId',
+  'stageId',
+  'productId',
+  'probability',
+  'closeDate',
+  'companyId',
+  'pointOfContactId',
+  'ownerId',
+  'lineItems',
+  'lossReason',
+]
+
 const OWNER_STRATEGY_HINTS = {
   PORTFOLIO: 'Atribuída por carteira',
   PRODUCT: 'Atribuída por produto',
@@ -148,6 +166,81 @@ const BRL = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 })
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  allLabel,
+  options,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  allLabel: string
+  options: { value: string; label: string }[]
+}) {
+  return (
+    <div className='grid gap-1.5'>
+      <Label className='text-muted-foreground text-xs'>{label}</Label>
+      <select
+        aria-label={`Filtrar por ${label.toLowerCase()}`}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className='h-8 w-full rounded-md border bg-background px-2 text-sm'
+      >
+        <option value=''>{allLabel}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function KanbanCard({
+  record,
+  companyName,
+  deal,
+}: {
+  record: CrmOpportunityDTO
+  companyName?: string
+  deal?: CrmOpportunityHealthDTO
+}) {
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <span className='truncate font-medium'>
+        {record.name || 'Oportunidade sem nome'}
+      </span>
+      {companyName ? (
+        <span className='truncate text-muted-foreground text-xs'>
+          {companyName}
+        </span>
+      ) : null}
+      {record.amount ? (
+        <span className='text-xs tabular-nums'>
+          {BRL.format(record.amount)}
+        </span>
+      ) : null}
+      {deal ? (
+        <>
+          <HealthBadge
+            level={deal.level}
+            levelLabel={deal.levelLabel}
+            riskScore={deal.riskScore}
+            factors={deal.factors}
+            className='self-start'
+          />
+          {deal.level !== 'LOW' ? (
+            <HealthNextAction action={deal.nextAction} />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  )
+}
 
 export function CrmOpportunitiesTable({
   workspaceId,
@@ -160,7 +253,7 @@ export function CrmOpportunitiesTable({
     workspaceId,
     'opportunities',
   )
-  const { items, isLoading, error, isRetrying, refetch } = list
+  const { isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const { data: customFields } = useCrmCustomFields(workspaceId, 'OPPORTUNITY')
 
@@ -186,6 +279,7 @@ export function CrmOpportunitiesTable({
   )
   const [productFilter, setProductFilter] = useState('')
   const [lossFilter, setLossFilter] = useState('')
+  const [pipelineFilter, setPipelineFilter] = useState('')
   const [reopening, setReopening] = useState<{
     id: string
     name: string
@@ -221,14 +315,18 @@ export function CrmOpportunitiesTable({
         kind: 'custom',
         readonly: true,
         renderCell: (row) => (
-          <OpportunityProductsCell
-            workspaceId={workspaceId}
-            opportunityId={row.id as string}
-            lineItems={(row.lineItems as CrmOpportunityDTO['lineItems']) ?? []}
-            catalog={catalog}
-            canEdit={canEdit}
-            onChanged={refetch}
-          />
+          <div role='presentation' onClick={(event) => event.stopPropagation()}>
+            <OpportunityProductsCell
+              workspaceId={workspaceId}
+              opportunityId={row.id as string}
+              lineItems={
+                (row.lineItems as CrmOpportunityDTO['lineItems']) ?? []
+              }
+              catalog={catalog}
+              canEdit={canEdit}
+              onChanged={refetch}
+            />
+          </div>
         ),
       },
       {
@@ -243,35 +341,15 @@ export function CrmOpportunitiesTable({
             </span>
           ) : null,
       },
-      {
-        key: 'reopen',
-        header: 'Ações',
-        kind: 'custom',
-        readonly: true,
-        renderCell: (row) =>
-          canEdit && lostStageIds.has(row.stageId as string) ? (
-            <Button
-              size='xs'
-              variant='outline'
-              aria-label={`Reabrir ${row.name as string}`}
-              onClick={() =>
-                setReopening({ id: row.id as string, name: row.name as string })
-              }
-            >
-              Reabrir
-            </Button>
-          ) : null,
-      },
       ...customFieldColumns(customFields ?? []),
     ],
-    [customFields, workspaceId, catalog, canEdit, refetch, lostStageIds],
+    [customFields, workspaceId, catalog, canEdit, refetch],
   )
   const health = useCrmOpportunityHealthMap(workspaceId)
-  const [pipelineChoice, setPipelineChoice] = useState<string | null>(null)
   // Kanban shows one funnel at a time: dragging only changes the stage, and a
   // stage belongs to a single funnel.
   const kanbanPipeline =
-    pipelines.data?.find((pipeline) => pipeline.id === pipelineChoice) ??
+    pipelines.data?.find((pipeline) => pipeline.id === pipelineFilter) ??
     pipelines.data?.[0] ??
     null
   const kanbanColumns = useMemo(
@@ -282,20 +360,25 @@ export function CrmOpportunitiesTable({
       })),
     [kanbanPipeline],
   )
-  const rows = useMemo(
+  const items = useMemo(
     () =>
-      items
-        .filter(
-          (item) =>
-            (!productFilter || item.productId === productFilter) &&
-            (!lossFilter || item.lossReason === lossFilter),
-        )
-        .map((item) => ({
-          ...item,
-          ...(item.customFields ?? {}),
-        })),
-    [items, productFilter, lossFilter],
+      list.items.map(
+        (item) =>
+          ({ ...item, ...(item.customFields ?? {}) }) as CrmOpportunityDTO,
+      ),
+    [list.items],
   )
+  const rowFilter = useCallback(
+    (row: CrmOpportunityDTO) =>
+      (!productFilter || row.productId === productFilter) &&
+      (!lossFilter || row.lossReason === lossFilter) &&
+      (!pipelineFilter || row.pipelineId === pipelineFilter),
+    [productFilter, lossFilter, pipelineFilter],
+  )
+  const activeFilters =
+    Number(Boolean(productFilter)) +
+    Number(Boolean(lossFilter)) +
+    Number(Boolean(pipelineFilter))
 
   // Moving a deal into a LOST stage (grid cell, kanban drag or panel) asks
   // for the loss reason first; cancelling the dialog cancels the move.
@@ -305,7 +388,7 @@ export function CrmOpportunitiesTable({
         typeof fields.stageId === 'string'
           ? stageInfo.get(fields.stageId)
           : undefined
-      const current = items.find((item) => item.id === id)
+      const current = list.items.find((item) => item.id === id)
       if (!target?.lost || (current && lostStageIds.has(current.stageId))) {
         return Promise.resolve(fields)
       }
@@ -315,7 +398,7 @@ export function CrmOpportunitiesTable({
           resolve(value ? { ...fields, ...value } : null)
       })
     },
-    [stageInfo, items, lostStageIds],
+    [stageInfo, list.items, lostStageIds],
   )
 
   function settleLoss(value: OpportunityLossInput | null) {
@@ -324,8 +407,85 @@ export function CrmOpportunitiesTable({
     setLossPrompt(null)
   }
 
+  const viewStorageKey = `steel:crm-table-view:${workspaceId}:opportunities`
+  const [view, setView] = useState<'table' | 'kanban'>(() => {
+    if (typeof window === 'undefined') return 'table'
+    try {
+      return window.localStorage.getItem(viewStorageKey) === 'kanban'
+        ? 'kanban'
+        : 'table'
+    } catch {
+      return 'table'
+    }
+  })
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(viewStorageKey, view)
+    } catch {
+      // Storage full or blocked: the view just is not remembered.
+    }
+  }, [view, viewStorageKey])
+  const hasKanban = kanbanColumns.length > 0
+
+  const rowActions = useCallback(
+    (row: CrmOpportunityDTO): RecordRowAction<CrmOpportunityDTO>[] =>
+      canEdit && lostStageIds.has(row.stageId)
+        ? [
+            {
+              key: 'reopen',
+              label: 'Reabrir',
+              onSelect: (target) =>
+                setReopening({ id: target.id, name: target.name }),
+            },
+          ]
+        : [],
+    [canEdit, lostStageIds],
+  )
+
+  const listKeys = useMemo(
+    () => [
+      ...LIST_KEYS,
+      ...customFieldColumns(customFields ?? []).map((column) => column.key),
+    ],
+    [customFields],
+  )
+
+  const filters = (
+    <>
+      <FilterSelect
+        label='Produto'
+        value={productFilter}
+        onChange={setProductFilter}
+        allLabel='Todos os produtos'
+        options={catalog.map((product) => ({
+          value: product.id,
+          label: product.name,
+        }))}
+      />
+      <FilterSelect
+        label='Motivo da perda'
+        value={lossFilter}
+        onChange={setLossFilter}
+        allLabel='Todos os motivos'
+        options={CRM_OPPORTUNITY_LOSS_REASON_OPTIONS}
+      />
+      {(pipelines.data?.length ?? 0) > 1 ? (
+        <FilterSelect
+          label='Funil'
+          value={pipelineFilter}
+          onChange={setPipelineFilter}
+          allLabel='Todos os funis'
+          options={(pipelines.data ?? []).map((pipeline) => ({
+            value: pipeline.id,
+            label: pipeline.name,
+          }))}
+        />
+      ) : null}
+    </>
+  )
+
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <>
       <OpportunityLossDialog
         open={lossPrompt !== null}
         stageName={lossPrompt?.stageName}
@@ -344,130 +504,113 @@ export function CrmOpportunitiesTable({
           onReopened={refetch}
         />
       ) : null}
-      <div className='min-h-0 flex-1'>
-        <DataTable
-          columns={columns}
-          data={rows}
-          workspaceId={workspaceId}
-          slug={slug}
-          resource='opportunities'
-          createTitle='oportunidade'
-          createExtra={{
-            key: 'lineItems',
-            label: 'Produtos e serviços',
-            render: ({ value, onChange }) => (
-              <LinkedItemsField
-                workspaceId={workspaceId}
-                value={value}
-                onChange={onChange}
-              />
-            ),
-          }}
-          lookups={lookups}
-          beforePatch={beforePatch}
-          isLoading={isLoading}
-          error={error}
-          retrying={isRetrying}
-          searchPlaceholder='Buscar oportunidades…'
-          refetch={refetch}
-          headerExtra={
-            <>
-              <select
-                aria-label='Filtrar por produto'
-                value={productFilter}
-                onChange={(event) => setProductFilter(event.target.value)}
-                className='h-8 rounded-md border bg-background px-2 text-sm'
+      <CrmResourceTable<CrmOpportunityDTO>
+        workspaceId={workspaceId}
+        slug={slug}
+        resource='opportunities'
+        title='Oportunidades'
+        noun={{ singular: 'oportunidade', plural: 'oportunidades' }}
+        columns={columns}
+        listKeys={listKeys}
+        lookups={lookups}
+        items={items}
+        isLoading={isLoading}
+        error={error}
+        retrying={isRetrying}
+        refetch={refetch}
+        searchPlaceholder='Buscar oportunidades…'
+        emptyLabel='Nada por aqui ainda'
+        newLabel='Nova oportunidade'
+        createExtra={{
+          key: 'lineItems',
+          label: 'Produtos e serviços',
+          render: ({ value, onChange }) => (
+            <LinkedItemsField
+              workspaceId={workspaceId}
+              value={value}
+              onChange={onChange}
+            />
+          ),
+        }}
+        beforePatch={beforePatch}
+        rowFilter={rowFilter}
+        filters={filters}
+        activeFilters={activeFilters}
+        onClearFilters={() => {
+          setProductFilter('')
+          setLossFilter('')
+          setPipelineFilter('')
+        }}
+        rowActions={rowActions}
+        options={
+          hasKanban ? (
+            <div
+              data-tour='crm-table-views'
+              className='flex items-center gap-0.5 rounded-md border p-0.5'
+            >
+              <Button
+                type='button'
+                variant={view === 'table' ? 'secondary' : 'ghost'}
+                size='icon-sm'
+                onClick={() => setView('table')}
+                aria-label='Visualizar em tabela'
               >
-                <option value=''>Todos os produtos</option>
-                {catalog.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label='Filtrar por motivo da perda'
-                value={lossFilter}
-                onChange={(event) => setLossFilter(event.target.value)}
-                className='h-8 rounded-md border bg-background px-2 text-sm'
+                <SteelIcon icon={Table01Icon} strokeWidth={2} />
+              </Button>
+              <Button
+                type='button'
+                variant={view === 'kanban' ? 'secondary' : 'ghost'}
+                size='icon-sm'
+                onClick={() => setView('kanban')}
+                aria-label='Visualizar em kanban'
               >
-                <option value=''>Todos os motivos</option>
-                {CRM_OPPORTUNITY_LOSS_REASON_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              {(pipelines.data?.length ?? 0) > 1 && kanbanPipeline ? (
-                <Select
-                  items={pipelines.data?.map((pipeline) => ({
-                    value: pipeline.id,
-                    label: pipeline.name,
-                  }))}
-                  value={kanbanPipeline.id}
-                  onValueChange={(value) => setPipelineChoice(value as string)}
-                >
-                  <SelectTrigger
-                    aria-label='Funil do kanban'
-                    className='h-8 w-44'
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {pipelines.data?.map((pipeline) => (
-                      <SelectItem key={pipeline.id} value={pipeline.id}>
-                        {pipeline.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : null}
-            </>
-          }
-          kanban={
-            kanbanColumns.length > 0
-              ? {
-                  groupByKey: 'stageId',
-                  columns: kanbanColumns,
-                  renderCard: (record) => {
-                    const deal = health.data?.get(record.id)
-                    return (
-                      <div className='flex flex-col gap-1.5'>
-                        <span className='truncate font-medium'>
-                          {record.name || 'Oportunidade sem nome'}
-                        </span>
-                        {record.companyId ? (
-                          <span className='truncate text-muted-foreground text-xs'>
-                            {lookups.maps.companies[record.companyId] ?? ''}
-                          </span>
-                        ) : null}
-                        {record.amount ? (
-                          <span className='text-xs tabular-nums'>
-                            {BRL.format(record.amount)}
-                          </span>
-                        ) : null}
-                        {deal ? (
-                          <>
-                            <HealthBadge
-                              level={deal.level}
-                              levelLabel={deal.levelLabel}
-                              riskScore={deal.riskScore}
-                              factors={deal.factors}
-                              className='self-start'
-                            />
-                            {deal.level !== 'LOW' ? (
-                              <HealthNextAction action={deal.nextAction} />
-                            ) : null}
-                          </>
-                        ) : null}
-                      </div>
-                    )
-                  },
-                }
-              : undefined
-          }
-          renderRecordExtra={(record) => (
+                <SteelIcon icon={KanbanIcon} strokeWidth={2} />
+              </Button>
+            </div>
+          ) : null
+        }
+        alternateView={
+          hasKanban && view === 'kanban'
+            ? ({ rows, patch, open }) => (
+                <div className='h-full min-h-0 px-4 pb-2'>
+                  <CrmKanbanView
+                    items={rows}
+                    groupByKey='stageId'
+                    columns={kanbanColumns}
+                    renderCard={(record) => (
+                      <KanbanCard
+                        record={record}
+                        companyName={
+                          record.companyId
+                            ? lookups.maps.companies[record.companyId]
+                            : undefined
+                        }
+                        deal={health.data?.get(record.id)}
+                      />
+                    )}
+                    onMove={(id, stageId) => patch(id, { stageId })}
+                    onCardClick={open}
+                  />
+                </div>
+              )
+            : undefined
+        }
+        tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+        panel={{
+          renderExtra: (record) => (
             <div className='flex flex-col gap-5'>
+              {canEdit && lostStageIds.has(record.stageId) ? (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  className='self-start'
+                  onClick={() =>
+                    setReopening({ id: record.id, name: record.name })
+                  }
+                >
+                  Reabrir oportunidade
+                </Button>
+              ) : null}
               <CustomerContactButtons
                 workspaceId={workspaceId}
                 slug={slug}
@@ -536,9 +679,9 @@ export function CrmOpportunitiesTable({
                 entity={{ type: 'OPPORTUNITY', id: record.id }}
               />
             </div>
-          )}
-        />
-      </div>
-    </div>
+          ),
+        }}
+      />
+    </>
   )
 }

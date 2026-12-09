@@ -21,14 +21,14 @@ export const crmOpportunitiesTour: TourDefinition = {
     },
     {
       target: 'crm-table-filter',
-      title: 'Filtrar por coluna',
-      body: 'Filtre por etapa, responsável, empresa ou data de fechamento. Os filtros ficam salvos para você na próxima vez que voltar.',
+      title: 'Filtrar',
+      body: 'Filtre por produto, motivo da perda ou funil. Um filtro ativo aparece como número no botão.',
       placement: 'bottom',
     },
     {
-      target: 'crm-table-columns',
-      title: 'Escolher as colunas',
-      body: 'Mostre ou esconda colunas como Valor, Funil, Etapa e % de fechamento, deixando só o que importa para o seu dia a dia.',
+      target: 'crm-table-sort',
+      title: 'Ordenar',
+      body: 'Ordene por valor, etapa, % de fechamento ou data de fechamento.',
       placement: 'bottom',
     },
     {
