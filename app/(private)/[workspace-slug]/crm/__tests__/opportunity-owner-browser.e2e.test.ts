@@ -32,7 +32,7 @@ describe('Opportunity owner settings (browser)', () => {
       const page = await context.newPage()
       page.setDefaultTimeout(30_000)
       await page.goto(
-        `${BASE_URL}/${workspace.slug}/crm/settings/opportunity-owner`,
+        `${BASE_URL}/${workspace.slug}/crm/settings/opportunities`,
         { waitUntil: 'load' },
       )
 
@@ -41,7 +41,12 @@ describe('Opportunity owner settings (browser)', () => {
       await page.getByRole('checkbox', { name: 'Ana Vendas' }).click()
       await page.getByRole('button', { name: 'Subir Rodízio' }).click()
 
-      await page.getByRole('button', { name: 'Salvar' }).click()
+      await page
+        .locator('[data-slot="card"]', {
+          hasText: 'Responsável das oportunidades',
+        })
+        .getByRole('button', { name: 'Salvar' })
+        .click()
       await page.getByText('Configurações salvas').first().waitFor()
 
       const settings = await (

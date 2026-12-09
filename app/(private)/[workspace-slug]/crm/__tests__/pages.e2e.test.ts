@@ -24,7 +24,6 @@ const SEGMENTS = [
   'tasks/calendar',
   'notes',
   'forms',
-  'custom-fields',
   'email-templates',
   'campaigns',
   'email-campaigns',
