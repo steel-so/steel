@@ -84,7 +84,7 @@ export const webNav = {
       icon: DatabaseIcon,
     },
     {
-      label: 'Dashboards e modo TV',
+      label: 'Dashboards',
       href: '/features/dashboards',
       description: 'Filas, SLA e resultados visíveis para o time',
       icon: PresentationLineChart02Icon,

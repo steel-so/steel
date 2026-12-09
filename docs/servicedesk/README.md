@@ -117,8 +117,7 @@ Modelos: bloco `ServiceDesk` no fim de `prisma/schema.prisma` (tabelas `sd_*`).
   ocorrência por regra e a agenda pula o atraso acumulado. "Gerar agora"
   ignora `skipIfOpen`, carimba `lastRunAt` e não consome a agenda.
 - **Dashboards**: motor do CRM com `module = SERVICE_DESK` e fontes
-  `sd-tickets` etc.; padrões "Analítico" e "KPIs (TV)" semeados; modo TV em
-  tela cheia com auto-refresh.
+  `sd-tickets` etc.; padrões "Analítico" e "KPIs" semeados.
 
 ## Motor de chamados (contratos para as outras fatias)
 
@@ -704,7 +703,7 @@ actorId, input, now?)` é o ponto único de gravação; API em
 | `/ai-comparison` | painel IA vs. técnico: precisão da triagem e do copiloto, aproveitamento por agente, pré-atendimento e consumo da cota |
 | `/risk` | análise de risco: fila por risco (faixa alta/média/baixa) e sugestões de problema a partir de incidentes repetidos |
 | `/inventory` | inventário de ativos: equipamentos (com detalhe de hardware, discos e software), alertas de disco/RAM e catálogo de software |
-| `/dashboards`, `/dashboards/[id]`, `/dashboards/[id]/tv` | painéis |
+| `/dashboards`, `/dashboards/[id]` | painéis |
 | `/settings` | configurações (abas; "Recorrentes" = rotinas preventivas) |
 | `/servicedesk/approval/[token]` (pública, fora do workspace) | aprovar/reprovar |
 
@@ -723,7 +722,7 @@ Contrato compartilhado já pronto (fundação): `src/services/sd-access.ts`,
 | ticket-tabs | `sd-ticket-message`, `-attachment`, `-task`, `-cost`, `-part`, `-approval`, `-signature`, abas do chamado (a de Escalonamento usa o service da fatia tickets), página pública de aprovação |
 | whatsapp-ai | conexão WhatsApp do módulo, webhook → chamado, aba WhatsApp, `sd-ai*` (copiloto, pré-atendimento, triagem) |
 | notifications | `src/config/servicedesk-notifications.ts`, `sd-notification` (schema/mapper/repository/service = motor + preferências), `sd-ticket-follower.service.ts`, `sd-digest.service.ts`, `src/lib/servicedesk/notify.ts`, fila `servicedesk-digest`, aba "Notificações", botão Seguir, menções no composer |
-| dashboards-portal | fontes do dashboard, seeds Analítico/KPIs, modo TV, portal do solicitante |
+| dashboards-portal | fontes do dashboard, seeds Analítico/KPIs, portal do solicitante |
 | monitoring | `sd-monitor-source`, `sd-monitor-alert`, `src/lib/servicedesk/{monitoring,monitor-fields}.ts`, entrada pública `servicedesk/monitoring/[token]`, aba Monitoramento das configurações, bloco de origem na tela do chamado, aba Monitoramento do item da CMDB, fila "Hosts sem item" (`monitor-alerts/[alertId]`) |
 | oncall | `sd-oncall` (schema/mapper/repository/service), `sd-oncall-resolver.ts`, `src/lib/servicedesk/oncall.ts`, API `servicedesk/oncall/**`, aba "Plantão", selo `SdOnCallBadge`, e as ações `notifyOnCall`/`reassignToOnCall` do escalonamento |
 | recurring | `sd-recurring-ticket` (schema/mapper/repository/service) + `sd-recurring-ticket-runner.ts`, `src/lib/servicedesk/recurrence.ts`, fila `servicedesk-recurring`, aba Configurações > Recorrentes, aba "Rotinas" do item de configuração |
@@ -1022,8 +1021,6 @@ Contrato compartilhado já pronto (fundação): `src/services/sd-access.ts`,
 - **Portal**: `/[slug]/servicedesk/portal`. Solicitante é todo membro com
   acesso ao módulo e sem departamento; o menu dele só mostra portal e base de
   conhecimento.
-- **Modo TV**: `/[slug]/servicedesk/dashboards/[id]/tv` (tela cheia, atualiza
-  sozinho; `?rotate=id1,id2&interval=60` alterna painéis).
 
 ## Incidente maior e página de status do cliente (S2)
 

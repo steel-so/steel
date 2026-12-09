@@ -92,9 +92,9 @@ export default function AboutPage() {
               <br />
               Hoje ele já tem um ServiceDesk completo — incidentes, requisições,
               mudanças e problemas, SLA sobre calendário útil, CMDB, base de
-              conhecimento com KCS, portal do solicitante e painéis em modo TV
-              —, um CRM com leads, pipelines, propostas, forecast e campanhas, e
-              o atendimento no WhatsApp pela API oficial da Meta ou pela Z-API.
+              conhecimento com KCS, portal do solicitante e painéis —, um CRM
+              com leads, pipelines, propostas, forecast e campanhas, e o
+              atendimento no WhatsApp pela API oficial da Meta ou pela Z-API.
               <br />O Steel AI amarra tudo: responde sobre o workspace e executa
               ações, sempre pedindo confirmação antes de mudar qualquer coisa.
               <br />O que vem a seguir é continuar construindo junto das equipes

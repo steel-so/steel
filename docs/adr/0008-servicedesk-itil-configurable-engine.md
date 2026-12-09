@@ -45,7 +45,7 @@ Regras de desenho:
    `WorkspaceModuleAccessService` semeia fases por tipo, matriz 3×3,
    prioridades P1–P4, severidades, classificações, calendário 8×5 com
    feriados nacionais, SLA padrão, tipos de CI, e os dois dashboards padrão
-   (Analítico e KPIs/TV). Idempotente.
+   (Analítico e KPIs). Idempotente.
 3. **Agente × solicitante**: além da matriz RBAC (`sd-*`), quem está em ao
    menos um departamento (`SdDepartmentMember`) é **agente** e vê a fila; os
    demais membros com acesso ao módulo são **solicitantes** e usam o portal
