@@ -177,7 +177,9 @@ function filterCandidates(
 ): string[] {
   const text = Array.isArray(raw) ? raw.join(' ') : String(raw ?? '')
   const out = [normalizeText(text)]
-  if (typeof raw === 'string') {
+  if (Array.isArray(raw)) {
+    out.push(...raw.map((item) => normalizeText(String(item ?? ''))))
+  } else if (typeof raw === 'string') {
     const label = labels?.[field]?.get(raw) ?? STATIC_LABELS[field]?.get(raw)
     if (label) out.push(normalizeText(label))
   } else if (typeof raw === 'boolean') {
