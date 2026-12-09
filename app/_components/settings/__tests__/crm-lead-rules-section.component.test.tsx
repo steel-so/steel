@@ -452,7 +452,8 @@ describe('<CrmLeadRulesSection />', () => {
     })
     await screen.findByText('Origem é igual a "Google"')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Excluir regra' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Ações de Origem/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Excluir' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }))
 
     await waitFor(() =>

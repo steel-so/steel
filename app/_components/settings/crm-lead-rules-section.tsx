@@ -1,9 +1,13 @@
 'use client'
 
-import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
-import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
-import { useTablePagination } from '@/app/_components/crm/table/use-table-pagination'
+import {
+  CRM_TABLE_TOUR_ANCHORS,
+  CrmRecordTable,
+  type RecordColumn,
+} from '@/app/_components/crm/records/crm-record-table'
+import { useRecordSearch } from '@/app/_components/crm/records/use-record-search'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Muted } from '@/components/typography/text/muted'
@@ -35,14 +39,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { notify } from '@/lib/notify'
 import {
   createCrmResource,
@@ -495,10 +491,59 @@ function NewRoutingRuleDialog({
   )
 }
 
+const RULE_FRAME =
+  'flex max-h-[28rem] min-h-0 flex-col overflow-hidden rounded-lg border border-border'
+
+const ruleLabel = (field: string, operator: string) =>
+  isEventField(field)
+    ? (EVENT_FIELD_LABEL[field] ?? field)
+    : `${FIELD_LABEL[field] ?? field} ${OPERATOR_LABEL[operator] ?? operator}`
+
+const STATUS_COLUMN = {
+  key: 'status',
+  header: 'Status',
+  cell: (rule: { active: boolean }) => (
+    <Badge variant={rule.active ? 'default' : 'secondary'}>
+      {rule.active ? 'Ativa' : 'Inativa'}
+    </Badge>
+  ),
+  sortValue: (rule: { active: boolean }) => (rule.active ? 'Ativa' : 'Inativa'),
+}
+
+const SCORING_COLUMNS: RecordColumn<CrmLeadScoringRuleDTO>[] = [
+  {
+    key: 'condition',
+    header: 'Condição',
+    cell: (rule) => (
+      <ConditionSummary
+        field={rule.field}
+        operator={rule.operator}
+        value={rule.value}
+        includeWelcome={rule.includeWelcome}
+      />
+    ),
+    sortValue: (rule) => ruleLabel(rule.field, rule.operator),
+  },
+  {
+    key: 'points',
+    header: 'Pontos',
+    cell: (rule) => rule.points,
+    sortValue: (rule) => rule.points,
+  },
+  STATUS_COLUMN,
+]
+
+const scoringSearchText = (rule: CrmLeadScoringRuleDTO) =>
+  `${ruleLabel(rule.field, rule.operator)} ${rule.value ?? ''}`
+
+const routingSearchText = (rule: CrmLeadRoutingRuleDTO) =>
+  `${ruleLabel(rule.field, rule.operator)} ${rule.value ?? ''}`
+
 export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
   const {
     items: scoringRules,
     isLoading: loadingScoring,
+    error: scoringError,
     refetch: refetchScoring,
   } = useCrmResourceList<CrmLeadScoringRuleDTO>(
     workspaceId,
@@ -507,18 +552,45 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
   const {
     items: routingRules,
     isLoading: loadingRouting,
+    error: routingError,
     refetch: refetchRouting,
   } = useCrmResourceList<CrmLeadRoutingRuleDTO>(
     workspaceId,
     'lead-routing-rules',
   )
-  const scoringPager = useTablePagination(scoringRules, 'lead-scoring-rules')
-  const routingPager = useTablePagination(routingRules, 'lead-routing-rules')
+  const scoringSearch = useRecordSearch(scoringRules, scoringSearchText)
+  const routingSearch = useRecordSearch(routingRules, routingSearchText)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const usersById = new Map(
     lookups.options.users.map((u) => [u.value, u.label]),
   )
   const canDelete = useCan('leads', 'DELETE')
+  const [removingScoring, setRemovingScoring] =
+    useState<CrmLeadScoringRuleDTO | null>(null)
+  const [removingRouting, setRemovingRouting] =
+    useState<CrmLeadRoutingRuleDTO | null>(null)
+
+  const routingColumns: RecordColumn<CrmLeadRoutingRuleDTO>[] = [
+    {
+      key: 'condition',
+      header: 'Condição',
+      cell: (rule) => (
+        <ConditionSummary
+          field={rule.field}
+          operator={rule.operator}
+          value={rule.value}
+        />
+      ),
+      sortValue: (rule) => ruleLabel(rule.field, rule.operator),
+    },
+    {
+      key: 'owner',
+      header: 'Responsável',
+      cell: (rule) => usersById.get(rule.ownerId) ?? rule.ownerId,
+      sortValue: (rule) => usersById.get(rule.ownerId) ?? rule.ownerId,
+    },
+    STATUS_COLUMN,
+  ]
 
   async function handleDeleteScoring(id: string) {
     const result = await deleteCrmResource(
@@ -549,7 +621,7 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
   return (
     <div className='space-y-6'>
       <Card>
-        <CardHeader className='flex flex-row items-center justify-between'>
+        <CardHeader>
           <div className='space-y-1'>
             <CardTitle>Pontuação de leads</CardTitle>
             <CardDescription>
@@ -558,81 +630,61 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
               “Origem é igual a Indicação” soma 20 pontos.
             </CardDescription>
           </div>
-          <NewScoringRuleDialog
-            workspaceId={workspaceId}
-            onCreated={refetchScoring}
-          />
         </CardHeader>
         <CardContent>
-          {loadingScoring ? (
-            <Muted>Carregando...</Muted>
-          ) : scoringRules.length === 0 ? (
-            <Muted>Nenhuma regra de pontuação ainda.</Muted>
-          ) : (
-            <div className='flex flex-col gap-2'>
-              <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-                <Table containerClassName='overflow-x-visible'>
-                  <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
-                    <TableRow>
-                      <TableHead>Condição</TableHead>
-                      <TableHead>Pontos</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className='text-right'>Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {scoringPager.pageRows.map((rule) => (
-                      <TableRow key={rule.id}>
-                        <TableCell>
-                          <ConditionSummary
-                            field={rule.field}
-                            operator={rule.operator}
-                            value={rule.value}
-                            includeWelcome={rule.includeWelcome}
-                          />
-                        </TableCell>
-                        <TableCell>{rule.points}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={rule.active ? 'default' : 'secondary'}
-                          >
-                            {rule.active ? 'Ativa' : 'Inativa'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className='text-right'>
-                          {canDelete ? (
-                            <ConfirmAction
-                              trigger={
-                                <Button
-                                  variant='ghost'
-                                  size='icon-sm'
-                                  aria-label='Excluir regra'
-                                >
-                                  <SteelIcon
-                                    icon={Delete02Icon}
-                                    strokeWidth={2}
-                                  />
-                                </Button>
-                              }
-                              title='Excluir esta regra?'
-                              description='A pontuação deixa de ser aplicada a novos leads. Pontos já somados continuam como estão. Não é possível desfazer.'
-                              onConfirm={() => handleDeleteScoring(rule.id)}
-                            />
-                          ) : null}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <PagedTableFooter pagination={scoringPager} />
-            </div>
-          )}
+          <div className={RULE_FRAME}>
+            <CrmRecordTable
+              title='Regras de pontuação'
+              total={scoringRules.length}
+              rows={scoringSearch.filtered}
+              columns={SCORING_COLUMNS}
+              rowLabel={(rule) => ruleLabel(rule.field, rule.operator)}
+              rowActions={() =>
+                canDelete
+                  ? [
+                      {
+                        key: 'delete',
+                        label: 'Excluir',
+                        destructive: true,
+                        onSelect: setRemovingScoring,
+                      },
+                    ]
+                  : []
+              }
+              search={scoringSearch.search}
+              onSearch={scoringSearch.setSearch}
+              searchPlaceholder='Buscar regras de pontuação'
+              primary={
+                <NewScoringRuleDialog
+                  workspaceId={workspaceId}
+                  onCreated={refetchScoring}
+                />
+              }
+              isLoading={loadingScoring}
+              emptyLabel='Nenhuma regra de pontuação ainda.'
+              error={scoringError}
+              onRetry={refetchScoring}
+              tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+            />
+          </div>
+          <ConfirmAction
+            open={removingScoring !== null}
+            onOpenChange={(open) => {
+              if (!open) setRemovingScoring(null)
+            }}
+            title='Excluir esta regra?'
+            description='A pontuação deixa de ser aplicada a novos leads. Pontos já somados continuam como estão. Não é possível desfazer.'
+            onConfirm={() =>
+              removingScoring
+                ? handleDeleteScoring(removingScoring.id)
+                : undefined
+            }
+          />
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader className='flex flex-row items-center justify-between'>
+        <CardHeader>
           <div className='space-y-1'>
             <CardTitle>Roteamento de leads</CardTitle>
             <CardDescription>
@@ -641,77 +693,56 @@ export function CrmLeadRulesSection({ workspaceId }: { workspaceId: string }) {
               “Origem é igual a Site” vai para a Ana.
             </CardDescription>
           </div>
-          <NewRoutingRuleDialog
-            workspaceId={workspaceId}
-            onCreated={refetchRouting}
-          />
         </CardHeader>
         <CardContent>
-          {loadingRouting ? (
-            <Muted>Carregando...</Muted>
-          ) : routingRules.length === 0 ? (
-            <Muted>Nenhuma regra de roteamento ainda.</Muted>
-          ) : (
-            <div className='flex flex-col gap-2'>
-              <div className='max-h-[26rem] overflow-auto rounded-lg border border-border'>
-                <Table containerClassName='overflow-x-visible'>
-                  <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
-                    <TableRow>
-                      <TableHead>Condição</TableHead>
-                      <TableHead>Responsável</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className='text-right'>Ações</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {routingPager.pageRows.map((rule) => (
-                      <TableRow key={rule.id}>
-                        <TableCell>
-                          <ConditionSummary
-                            field={rule.field}
-                            operator={rule.operator}
-                            value={rule.value}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          {usersById.get(rule.ownerId) ?? rule.ownerId}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={rule.active ? 'default' : 'secondary'}
-                          >
-                            {rule.active ? 'Ativa' : 'Inativa'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className='text-right'>
-                          {canDelete ? (
-                            <ConfirmAction
-                              trigger={
-                                <Button
-                                  variant='ghost'
-                                  size='icon-sm'
-                                  aria-label='Excluir regra'
-                                >
-                                  <SteelIcon
-                                    icon={Delete02Icon}
-                                    strokeWidth={2}
-                                  />
-                                </Button>
-                              }
-                              title='Excluir esta regra?'
-                              description='Novos leads deixam de ser atribuídos por esta regra. Não é possível desfazer.'
-                              onConfirm={() => handleDeleteRouting(rule.id)}
-                            />
-                          ) : null}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <PagedTableFooter pagination={routingPager} />
-            </div>
-          )}
+          <div className={RULE_FRAME}>
+            <CrmRecordTable
+              title='Regras de roteamento'
+              total={routingRules.length}
+              rows={routingSearch.filtered}
+              columns={routingColumns}
+              rowLabel={(rule) => ruleLabel(rule.field, rule.operator)}
+              rowActions={() =>
+                canDelete
+                  ? [
+                      {
+                        key: 'delete',
+                        label: 'Excluir',
+                        destructive: true,
+                        onSelect: setRemovingRouting,
+                      },
+                    ]
+                  : []
+              }
+              search={routingSearch.search}
+              onSearch={routingSearch.setSearch}
+              searchPlaceholder='Buscar regras de roteamento'
+              primary={
+                <NewRoutingRuleDialog
+                  workspaceId={workspaceId}
+                  onCreated={refetchRouting}
+                />
+              }
+              isLoading={loadingRouting}
+              emptyLabel='Nenhuma regra de roteamento ainda.'
+              error={routingError}
+              onRetry={refetchRouting}
+              tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+            />
+          </div>
+          <ConfirmAction
+            open={removingRouting !== null}
+            onOpenChange={(open) => {
+              if (!open) setRemovingRouting(null)
+            }}
+            title='Excluir esta regra?'
+            description='Novos leads deixam de ser atribuídos por esta regra. Não é possível desfazer.'
+            onConfirm={() =>
+              removingRouting
+                ? handleDeleteRouting(removingRouting.id)
+                : undefined
+            }
+          />
         </CardContent>
       </Card>
     </div>

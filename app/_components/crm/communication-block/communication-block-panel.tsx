@@ -5,11 +5,13 @@ import {
   PlusSignIcon,
   Upload01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { useState } from 'react'
-import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
-import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
-import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
-import { useTableView } from '@/app/_components/crm/table/use-table-view'
+import { useMemo, useState } from 'react'
+import {
+  CRM_TABLE_TOUR_ANCHORS,
+  CrmRecordTable,
+  type RecordColumn,
+} from '@/app/_components/crm/records/crm-record-table'
+import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { useIsPrivileged } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -32,14 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateBr } from '@/lib/format-br'
 import { notify } from '@/lib/notify'
@@ -115,9 +109,70 @@ function statusOf(block: CrmCommunicationBlockDTO): string {
   return 'Ativo'
 }
 
+const BLOCK_COLUMNS: RecordColumn<CrmCommunicationBlockDTO>[] = [
+  {
+    key: 'kind',
+    header: 'Tipo',
+    cell: (block) => BLOCK_KIND_LABEL[block.kind],
+    sortValue: (block) => BLOCK_KIND_LABEL[block.kind],
+  },
+  {
+    key: 'value',
+    header: 'Valor',
+    className: 'font-mono text-xs',
+    cell: (block) => (
+      <>
+        {block.value}
+        {block.note ? (
+          <span className='block font-sans text-muted-foreground'>
+            {block.note}
+          </span>
+        ) : null}
+      </>
+    ),
+    sortValue: (block) => block.value,
+  },
+  {
+    key: 'channel',
+    header: 'Canal',
+    cell: (block) => BLOCK_SCOPE_LABEL[block.channelScope],
+    sortValue: (block) => BLOCK_SCOPE_LABEL[block.channelScope],
+  },
+  {
+    key: 'reason',
+    header: 'Motivo',
+    cell: (block) => (
+      <Badge variant='outline'>{BLOCK_REASON_LABEL[block.reason]}</Badge>
+    ),
+    sortValue: (block) => BLOCK_REASON_LABEL[block.reason],
+  },
+  {
+    key: 'source',
+    header: 'Origem',
+    cell: (block) => BLOCK_SOURCE_LABEL[block.source],
+    sortValue: (block) => BLOCK_SOURCE_LABEL[block.source],
+  },
+  {
+    key: 'status',
+    header: 'Situação',
+    cell: (block) => (
+      <>
+        {statusOf(block)}
+        {block.removedReason ? (
+          <span className='block text-muted-foreground text-xs'>
+            {block.removedReason}
+          </span>
+        ) : null}
+      </>
+    ),
+    sortValue: statusOf,
+  },
+]
+
 /**
  * CRM > Configurações > Lista de bloqueio. OWNER/ADMIN add, import and
- * unblock; the other members only read.
+ * unblock; the other members only read. Search and filters run on the
+ * server (paged), sorting applies to the loaded page.
  */
 export function CommunicationBlockPanel({
   workspaceId,
@@ -133,44 +188,20 @@ export function CommunicationBlockPanel({
   const [unblocking, setUnblocking] = useState<CrmCommunicationBlockDTO | null>(
     null,
   )
-  const { data, isLoading } = useCrmCommunicationBlocks(workspaceId, filters)
+  const blocksQuery = useCrmCommunicationBlocks(workspaceId, filters)
+  const { data, isLoading, refetch } = blocksQuery
+  const tableState = queryTableState(blocksQuery)
 
-  const items = data?.items ?? []
+  const items = useMemo(() => data?.items ?? [], [data])
   const page = data?.page ?? 1
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
-  const view = useTableView(
-    items,
-    [
-      { key: 'kind', label: 'Tipo', value: (b) => BLOCK_KIND_LABEL[b.kind] },
-      { key: 'value', label: 'Valor', value: (b) => b.value },
-      {
-        key: 'channel',
-        label: 'Canal',
-        value: (b) => BLOCK_SCOPE_LABEL[b.channelScope],
-      },
-      {
-        key: 'reason',
-        label: 'Motivo',
-        value: (b) => BLOCK_REASON_LABEL[b.reason],
-      },
-      {
-        key: 'source',
-        label: 'Origem',
-        value: (b) => BLOCK_SOURCE_LABEL[b.source],
-      },
-      { key: 'status', label: 'Situação', value: (b) => statusOf(b) },
-    ],
-    () => '',
-  )
   const activeFilters = [
     filters.kind,
     filters.reason,
     filters.source,
     filters.includeRemoved,
   ].filter(Boolean).length
-
-  const isFiltered = activeFilters > 0 || Boolean(filters.search)
 
   function setFilter(patch: CrmCommunicationBlockFilters) {
     setFilters((current) => ({ ...current, ...patch, page: 1 }))
@@ -185,194 +216,140 @@ export function CommunicationBlockPanel({
           mensagens manuais; os dados e as conversas recebidas continuam
           guardados.
         </p>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Button
-            variant='outline'
-            size='xs'
-            render={
-              <a
-                href={crmCommunicationBlockExportUrl(workspaceId)}
-                download='lista-de-bloqueio.csv'
+        {isPrivileged ? null : (
+          <p className='text-muted-foreground text-xs'>
+            Só administradores podem alterar a lista.
+          </p>
+        )}
+      </div>
+
+      <div className='min-h-0 flex-1 overflow-hidden rounded-lg border'>
+        <CrmRecordTable
+          title='Lista de bloqueio'
+          total={data?.total ?? items.length}
+          rows={items}
+          columns={BLOCK_COLUMNS}
+          rowLabel={(block) => block.value}
+          rowActions={(block) =>
+            isPrivileged && !block.removedAt
+              ? [
+                  {
+                    key: 'unblock',
+                    label: 'Desbloquear',
+                    onSelect: setUnblocking,
+                  },
+                ]
+              : []
+          }
+          search={filters.search ?? ''}
+          onSearch={(value) => setFilter({ search: value || undefined })}
+          searchPlaceholder='Buscar e-mail, telefone ou domínio'
+          activeFilters={activeFilters}
+          onClearFilters={() => setFilters({ page: 1 })}
+          filters={
+            <>
+              <LabelSelect
+                ariaLabel='Filtrar por tipo'
+                items={[
+                  { value: ALL, label: 'Todos os tipos' },
+                  ...itemsOf(BLOCK_KIND_LABEL),
+                ]}
+                value={filters.kind ?? ALL}
+                onChange={(value) =>
+                  setFilter({
+                    kind:
+                      value === ALL
+                        ? undefined
+                        : (value as CrmCommunicationBlockKindDTO),
+                  })
+                }
               />
-            }
-          >
-            <SteelIcon icon={Download01Icon} strokeWidth={2} />
-            Exportar
-          </Button>
-          {isPrivileged ? (
+              <LabelSelect
+                ariaLabel='Filtrar por motivo'
+                items={[
+                  { value: ALL, label: 'Todos os motivos' },
+                  ...itemsOf(BLOCK_REASON_LABEL),
+                ]}
+                value={filters.reason ?? ALL}
+                onChange={(value) =>
+                  setFilter({
+                    reason:
+                      value === ALL
+                        ? undefined
+                        : (value as CrmCommunicationBlockReasonDTO),
+                  })
+                }
+              />
+              <LabelSelect
+                ariaLabel='Filtrar por origem'
+                items={[
+                  { value: ALL, label: 'Todas as origens' },
+                  ...itemsOf(BLOCK_SOURCE_LABEL),
+                ]}
+                value={filters.source ?? ALL}
+                onChange={(value) =>
+                  setFilter({
+                    source:
+                      value === ALL
+                        ? undefined
+                        : (value as CrmCommunicationBlockSourceDTO),
+                  })
+                }
+              />
+              <div className='flex items-center gap-2 text-sm'>
+                <Checkbox
+                  aria-label='Mostrar removidos'
+                  checked={filters.includeRemoved ?? false}
+                  onCheckedChange={(checked) =>
+                    setFilter({ includeRemoved: checked === true })
+                  }
+                />
+                <span>Mostrar removidos</span>
+              </div>
+            </>
+          }
+          options={
             <>
               <Button
                 variant='outline'
-                size='xs'
-                onClick={() => setImportOpen(true)}
+                size='sm'
+                render={
+                  <a
+                    href={crmCommunicationBlockExportUrl(workspaceId)}
+                    download='lista-de-bloqueio.csv'
+                  />
+                }
               >
-                <SteelIcon icon={Upload01Icon} strokeWidth={2} />
-                Importar CSV
+                <SteelIcon icon={Download01Icon} strokeWidth={2} />
+                Exportar
               </Button>
-              <Button size='xs' onClick={() => setAddOpen(true)}>
+              {isPrivileged ? (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => setImportOpen(true)}
+                >
+                  <SteelIcon icon={Upload01Icon} strokeWidth={2} />
+                  Importar CSV
+                </Button>
+              ) : null}
+            </>
+          }
+          primary={
+            isPrivileged ? (
+              <Button size='sm' onClick={() => setAddOpen(true)}>
                 <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
                 Bloquear contato
               </Button>
-            </>
-          ) : (
-            <p className='text-muted-foreground text-xs'>
-              Só administradores podem alterar a lista.
-            </p>
-          )}
-        </div>
-      </div>
-
-      <TableToolbar
-        className='px-0 py-0'
-        search={filters.search ?? ''}
-        onSearch={(value) => setFilter({ search: value || undefined })}
-        searchPlaceholder='Buscar e-mail, telefone ou domínio'
-        activeFilters={activeFilters}
-        onClearFilters={() =>
-          setFilters((current) => ({
-            page: 1,
-            search: current.search,
-          }))
-        }
-        filters={
-          <>
-            <LabelSelect
-              ariaLabel='Filtrar por tipo'
-              items={[
-                { value: ALL, label: 'Todos os tipos' },
-                ...itemsOf(BLOCK_KIND_LABEL),
-              ]}
-              value={filters.kind ?? ALL}
-              onChange={(value) =>
-                setFilter({
-                  kind:
-                    value === ALL
-                      ? undefined
-                      : (value as CrmCommunicationBlockKindDTO),
-                })
-              }
-            />
-            <LabelSelect
-              ariaLabel='Filtrar por motivo'
-              items={[
-                { value: ALL, label: 'Todos os motivos' },
-                ...itemsOf(BLOCK_REASON_LABEL),
-              ]}
-              value={filters.reason ?? ALL}
-              onChange={(value) =>
-                setFilter({
-                  reason:
-                    value === ALL
-                      ? undefined
-                      : (value as CrmCommunicationBlockReasonDTO),
-                })
-              }
-            />
-            <LabelSelect
-              ariaLabel='Filtrar por origem'
-              items={[
-                { value: ALL, label: 'Todas as origens' },
-                ...itemsOf(BLOCK_SOURCE_LABEL),
-              ]}
-              value={filters.source ?? ALL}
-              onChange={(value) =>
-                setFilter({
-                  source:
-                    value === ALL
-                      ? undefined
-                      : (value as CrmCommunicationBlockSourceDTO),
-                })
-              }
-            />
-            <div className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                aria-label='Mostrar removidos'
-                checked={filters.includeRemoved ?? false}
-                onCheckedChange={(checked) =>
-                  setFilter({ includeRemoved: checked === true })
-                }
-              />
-              <span>Mostrar removidos</span>
-            </div>
-          </>
-        }
-        sortOptions={view.sortOptions}
-        sort={view.sort}
-        onSortChange={view.setSort}
-      />
-
-      <div className='min-h-0 flex-1 overflow-y-auto'>
-        <Table containerClassName='overflow-x-visible'>
-          <TableHeader className={TABLE_HEADER_CLASS}>
-            <TableRow>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Valor</TableHead>
-              <TableHead>Canal</TableHead>
-              <TableHead>Motivo</TableHead>
-              <TableHead>Origem</TableHead>
-              <TableHead>Situação</TableHead>
-              <TableHead className='w-28' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!isLoading && items.length === 0 && isFiltered && (
-              <TableNoResultsRow
-                colSpan={7}
-                onClear={() => setFilters({ page: 1 })}
-              />
-            )}
-            {!isLoading && items.length === 0 && !isFiltered && (
-              <TableRow>
-                <TableCell
-                  colSpan={7}
-                  className='text-center text-muted-foreground'
-                >
-                  Nenhum contato na lista de bloqueio
-                </TableCell>
-              </TableRow>
-            )}
-            {view.view.map((block) => (
-              <TableRow key={block.id} data-testid='block-row'>
-                <TableCell>{BLOCK_KIND_LABEL[block.kind]}</TableCell>
-                <TableCell className='font-mono text-xs'>
-                  {block.value}
-                  {block.note ? (
-                    <span className='block font-sans text-muted-foreground'>
-                      {block.note}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell>{BLOCK_SCOPE_LABEL[block.channelScope]}</TableCell>
-                <TableCell>
-                  <Badge variant='outline'>
-                    {BLOCK_REASON_LABEL[block.reason]}
-                  </Badge>
-                </TableCell>
-                <TableCell>{BLOCK_SOURCE_LABEL[block.source]}</TableCell>
-                <TableCell>
-                  {statusOf(block)}
-                  {block.removedReason ? (
-                    <span className='block text-muted-foreground text-xs'>
-                      {block.removedReason}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  {isPrivileged && !block.removedAt && (
-                    <Button
-                      variant='ghost'
-                      size='xs'
-                      aria-label={`Desbloquear ${block.value}`}
-                      onClick={() => setUnblocking(block)}
-                    >
-                      Desbloquear
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            ) : null
+          }
+          isLoading={isLoading}
+          emptyLabel='Nenhum contato na lista de bloqueio'
+          error={tableState.error}
+          retrying={tableState.retrying}
+          onRetry={() => void refetch()}
+          tourAnchors={CRM_TABLE_TOUR_ANCHORS}
+        />
       </div>
 
       {data && data.total > data.pageSize ? (

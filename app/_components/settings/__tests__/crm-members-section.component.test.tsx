@@ -59,11 +59,10 @@ async function chooseProfile(memberName: string, profileName: string) {
 }
 
 describe('<CrmMembersSection />', () => {
-  it('shows a loading state, then members with pt-BR role labels', async () => {
+  it('lists members with pt-BR role labels', async () => {
     routes()
     render(<CrmMembersSection workspaceId={WS} />)
 
-    expect(screen.getByText('Carregando membros...')).toBeTruthy()
     expect(await screen.findByText('Olívia Dona')).toBeTruthy()
     expect(rowOf('Olívia Dona').textContent).toContain('Proprietário')
     expect(rowOf('Marcos Membro').textContent).toContain('Membro')

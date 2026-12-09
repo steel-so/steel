@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   fetchBody,
@@ -53,6 +53,7 @@ describe('<CrmIntegrationKeysPanel />', () => {
     expect(revoked.textContent).toContain('Revogada')
     expect(active.querySelector('button')).toBeTruthy()
     expect(revoked.querySelector('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ações de Antiga' })).toBeNull()
   })
 
   it('searches and sorts the keys from the shared table toolbar', async () => {
@@ -69,7 +70,11 @@ describe('<CrmIntegrationKeysPanel />', () => {
       target: { value: '' },
     })
     fireEvent.click(screen.getByRole('button', { name: /^Ordenar/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Nome' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Nome',
+      }),
+    )
     const names = screen
       .getAllByRole('row')
       .slice(1)
@@ -80,8 +85,12 @@ describe('<CrmIntegrationKeysPanel />', () => {
 
   it('revokes an active key', async () => {
     const spy = setup()
-    const row = (await screen.findByText('Zapier')).closest('tr') as HTMLElement
-    fireEvent.click(row.querySelector('button') as HTMLElement)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ações de Zapier' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Revogar chave' }),
+    )
     expect(await screen.findByText('Revogar a chave "Zapier"?')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Revogar chave' }))
     await waitFor(() =>
