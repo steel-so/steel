@@ -70,3 +70,27 @@ export function compactLayout(
   }
   return layout
 }
+
+/**
+ * First free spot (top to bottom, left to right) for a new widget of size
+ * `w` × `h` on a `cols`-wide grid, so widgets fill the width instead of
+ * stacking in the left column.
+ */
+export function findFreeSlot(
+  widgets: Pick<CrmDashboardWidgetDTO, 'x' | 'y' | 'w' | 'h'>[],
+  size: { w: number; h: number },
+  cols = FULL,
+): { x: number; y: number } {
+  const w = Math.min(size.w, cols)
+  const collides = (x: number, y: number) =>
+    widgets.some(
+      (o) => x < o.x + o.w && x + w > o.x && y < o.y + o.h && y + size.h > o.y,
+    )
+  const bottom = widgets.reduce((max, o) => Math.max(max, o.y + o.h), 0)
+  for (let y = 0; y <= bottom; y++) {
+    for (let x = 0; x + w <= cols; x++) {
+      if (!collides(x, y)) return { x, y }
+    }
+  }
+  return { x: 0, y: bottom }
+}

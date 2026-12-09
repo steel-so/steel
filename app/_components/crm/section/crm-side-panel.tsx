@@ -19,13 +19,14 @@ export type CrmSidePanelTab = {
   content: ReactNode
 }
 
-const OPEN_WIDTH = 'w-[26rem]'
-const WIDE_WIDTH = 'w-[min(56rem,60vw)]'
+const OPEN_WIDTH = 'md:w-[26rem]'
+const WIDE_WIDTH = 'md:w-[min(56rem,60vw)]'
 
 /**
  * Right-hand panel of a section page. Its tabs are switched in place (no
  * navigation), it can be hidden, and it can grow wide for forms that carry a
- * live preview. Open/wide state is remembered per `storageKey`.
+ * live preview. Below 768px the panel stacks under the page content instead
+ * of sitting beside it. Open/wide state is remembered per `storageKey`.
  */
 export function CrmSidePanel({
   tabs,
@@ -70,8 +71,8 @@ export function CrmSidePanel({
   const isWide = open && wide && canWiden
 
   return (
-    <div className='flex h-full min-h-0 w-full'>
-      <div className='relative min-h-0 min-w-0 flex-1 overflow-y-auto'>
+    <div className='flex h-full min-h-0 w-full flex-col overflow-y-auto md:flex-row md:overflow-visible'>
+      <div className='relative min-w-0 shrink-0 md:min-h-0 md:flex-1 md:shrink md:overflow-y-auto'>
         {children}
         {open ? null : (
           <Button
@@ -89,7 +90,7 @@ export function CrmSidePanel({
         <aside
           data-slot='crm-side-panel'
           className={cn(
-            'flex h-full min-h-0 shrink-0 flex-col border-l border-border/70 bg-muted/20 transition-[width] duration-200',
+            'flex min-h-0 w-full shrink-0 flex-col border-border/70 border-t bg-muted/20 transition-[width] duration-200 md:h-full md:border-t-0 md:border-l',
             isWide ? WIDE_WIDTH : OPEN_WIDTH,
           )}
         >
@@ -139,7 +140,7 @@ export function CrmSidePanel({
               <SteelIcon icon={SidebarRightIcon} strokeWidth={2} />
             </Button>
           </div>
-          <div className='@container min-h-0 flex-1 overflow-y-auto p-4'>
+          <div className='@container min-h-0 flex-1 p-4 md:overflow-y-auto'>
             {tabs.map((tab) => (
               <div
                 key={tab.id}

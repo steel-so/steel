@@ -5,10 +5,13 @@ import {
   aggregateTotal,
   applyPeriod,
   dateBucketOf,
+  filterOptionsOf,
   formatAggregate,
   formatCell,
+  formatDays,
   formatDurationMinutes,
   integerTicks,
+  passesFilters,
   periodStart,
   type Row,
   viewRows,
@@ -465,9 +468,9 @@ describe('sales-cycle fields', () => {
     const data = aggregateChart(leadRows, config)
     expect([...data.categories].sort()).toEqual(['Field', 'Inside'])
     expect(data.valueAt('Inside', 'Total')).toBe(4)
-    expect(formatAggregate(10, config)).toBe('10d')
-    expect(formatCell('cycleDays', 3)).toBe('3d')
-    expect(formatCell('daysProposalToClose', 1.5)).toBe('1d 12h')
+    expect(formatAggregate(10, config)).toBe('10 dias')
+    expect(formatCell('cycleDays', 3)).toBe('3 dias')
+    expect(formatCell('daysProposalToClose', 1.5)).toBe('1,5 dia')
     expect(formatCell('minutesToFirstContact', 130)).toBe('2h 10min')
     expect(formatCell('cycleDays', null)).toBe('—')
   })
@@ -564,5 +567,150 @@ describe('empty categories', () => {
     )
     expect([...data.categories].sort()).toEqual(['Sem atendente', 'u1'])
     expect(data.valueAt('Sem atendente', 'Total')).toBe(2)
+  })
+})
+
+describe('enum filters', () => {
+  const lead = (extra: Row) => ({ id: 'l', ...extra })
+  const filter = (field: string, operator: string, value: string) => [
+    { field, operator, value } as never,
+  ]
+
+  it('matches the pt-BR label typed by hand as well as the raw value', () => {
+    const won = lead({ closeResult: 'WON', temperature: 'HOT' })
+    expect(passesFilters(won, filter('closeResult', 'contains', 'Ganha'))).toBe(
+      true,
+    )
+    expect(passesFilters(won, filter('closeResult', 'equals', 'WON'))).toBe(
+      true,
+    )
+    expect(passesFilters(won, filter('closeResult', 'equals', 'Perdida'))).toBe(
+      false,
+    )
+    expect(passesFilters(won, filter('temperature', 'equals', 'Quente'))).toBe(
+      true,
+    )
+    expect(
+      passesFilters(won, filter('temperature', 'not_equals', 'quente')),
+    ).toBe(false)
+  })
+
+  it('matches booleans by sim/não, with or without accent, and true/false', () => {
+    const active = { isActive: true }
+    expect(passesFilters(active, filter('isActive', 'equals', 'sim'))).toBe(
+      true,
+    )
+    expect(passesFilters(active, filter('isActive', 'equals', 'Não'))).toBe(
+      false,
+    )
+    expect(
+      passesFilters({ isActive: false }, filter('isActive', 'equals', 'nao')),
+    ).toBe(true)
+    expect(passesFilters(active, filter('isActive', 'equals', 'true'))).toBe(
+      true,
+    )
+  })
+
+  it('offers the known options for enum-like fields only', () => {
+    expect(filterOptionsOf('leads', 'closeResult')).toEqual([
+      { value: 'WON', label: 'Ganha' },
+      { value: 'LOST', label: 'Perdida' },
+    ])
+    expect(filterOptionsOf('crm-contracts', 'isActive')).toEqual([
+      { value: 'true', label: 'Sim' },
+      { value: 'false', label: 'Não' },
+    ])
+    expect(
+      filterOptionsOf('leads', 'temperature')?.map((o) => o.label),
+    ).toEqual(['Frio', 'Morno', 'Quente', 'Qualificado'])
+    expect(
+      filterOptionsOf('whatsapp-conversations', 'status')?.map((o) => o.label),
+    ).toContain('Em atendimento')
+    expect(filterOptionsOf('leads', 'name')).toBeNull()
+  })
+
+  it('applies the label match to the operands of a calculated indicator', () => {
+    const rows = [{ closeResult: 'WON' }, { closeResult: 'LOST' }]
+    const config = chart({
+      source: 'leads',
+      chartType: 'aggregate',
+      filters: [{ field: 'closeResult', operator: 'equals', value: 'Ganha' }],
+    })
+    expect(aggregateTotal(rows, config, NOW)).toBe(1)
+  })
+})
+
+describe('chart rows without a date', () => {
+  it('drops rows with an empty date on a date-bucketed x axis', () => {
+    const rows = [
+      { closedAt: iso(daysAgo(1)), closeResult: 'WON' },
+      { closedAt: null, closeResult: null },
+      { closedAt: '', closeResult: 'LOST' },
+    ]
+    const data = aggregateChart(
+      rows,
+      ChartConfigSchema.parse({
+        source: 'leads',
+        chartType: 'line',
+        xField: 'closedAt',
+        dateBucket: 'day',
+        groupBy: 'closeResult',
+      }),
+      NOW,
+      {
+        closeResult: new Map([
+          ['WON', 'Ganha'],
+          ['LOST', 'Perdida'],
+        ]),
+      },
+    )
+    expect(data.categories).toHaveLength(1)
+    expect(data.categories).not.toContain('Sem fechado em')
+    expect(data.seriesKeys).toEqual(['Ganha'])
+  })
+})
+
+describe('day-based durations', () => {
+  it('shows days, hours below one day and never "0min" for a fraction', () => {
+    expect(formatDays(3)).toBe('3 dias')
+    expect(formatDays(1)).toBe('1 dia')
+    expect(formatDays(1.5)).toBe('1,5 dia')
+    expect(formatDays(5 / 24)).toBe('5h')
+    expect(formatDays(0.4)).toBe('10h')
+    expect(formatDays(0.0005)).toBe('1min')
+    expect(formatDays(0)).toBe('0 dias')
+    expect(formatDays(-2)).toBe('-2 dias')
+  })
+
+  it('formats every day-based field as days, in cells and tiles', () => {
+    for (const field of [
+      'cycleDays',
+      'daysToClose',
+      'daysFirstContactToProposal',
+      'daysProposalToClose',
+      'durationDays',
+      'daysToEnd',
+      'ageDays',
+    ]) {
+      expect(formatCell(field, 3)).toBe('3 dias')
+      expect(formatCell(field, 0.2)).toBe('5h')
+      expect(formatAggregate(0.2, { yField: field })).toBe('5h')
+      expect(formatAggregate(4, { yField: field, aggregation: 'avg' })).toBe(
+        '4 dias',
+      )
+    }
+  })
+})
+
+describe('source list', () => {
+  it('lists a source label once, keeping the one of the dashboard module', () => {
+    const crm = sourcesForBasePath(CHART_SOURCES, 'crm')
+    const labels = crm.map((source) => VIEW_SOURCE_LABELS[source as never])
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(crm).toContain('crm-charges')
+    expect(crm).not.toContain('whatsapp-charges')
+    const wa = sourcesForBasePath(CHART_SOURCES, 'whatsapp')
+    expect(wa).toContain('whatsapp-charges')
+    expect(wa).not.toContain('crm-charges')
   })
 })

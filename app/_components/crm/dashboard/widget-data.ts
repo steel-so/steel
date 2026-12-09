@@ -52,6 +52,49 @@ const LEAD_STAGE_LABELS: [string, string][] = Object.entries(
   CRM_LEAD_STAGE_LABELS,
 )
 
+const TEMPERATURE_LABELS: [string, string][] = [
+  ['COLD', 'Frio'],
+  ['WARM', 'Morno'],
+  ['HOT', 'Quente'],
+  ['QUALIFIED', 'Qualificado'],
+]
+
+const CLOSE_RESULT_LABELS: [string, string][] = [
+  ['WON', CRM_LEAD_STAGE_LABELS.WON],
+  ['LOST', CRM_LEAD_STAGE_LABELS.LOST],
+]
+
+const BOOLEAN_LABELS: [string, string][] = [
+  ['true', 'Sim'],
+  ['false', 'Não'],
+]
+
+const BOOLEAN_FIELD = /^(is|has)[A-Z]/
+const BOOLEAN_FIELD_KEYS = new Set(['aiActive', 'aiHandoff', 'autoRenews'])
+
+/**
+ * Rótulos pt-BR dos enums conhecidos de um campo, para o filtro oferecer uma
+ * lista em vez de texto livre. `null` quando o campo não tem enum conhecido.
+ */
+export function filterOptionsOf(
+  source: ChartSource | ViewSource,
+  field: string,
+): { value: string; label: string }[] | null {
+  let entries: [string, string][] | null = null
+  if (BOOLEAN_FIELD.test(field) || BOOLEAN_FIELD_KEYS.has(field)) {
+    entries = BOOLEAN_LABELS
+  } else if (field === 'temperature') {
+    entries = TEMPERATURE_LABELS
+  } else if (field === 'closeResult') {
+    entries = CLOSE_RESULT_LABELS
+  } else if (field === 'stage' && source === 'leads') {
+    entries = LEAD_STAGE_LABELS
+  } else if (field === 'status' && SOURCE_STATUS_LABELS[source]) {
+    entries = Object.entries(SOURCE_STATUS_LABELS[source] ?? {})
+  }
+  return entries?.map(([value, label]) => ({ value, label })) ?? null
+}
+
 /**
  * Status cru (enum do banco) das fontes antigas do WhatsApp. Por fonte, não
  * global: `IN_PROGRESS` é "Em atendimento" numa conversa e outra coisa numa
@@ -91,16 +134,8 @@ export function refLabelsOf(
     createdById: users,
     updatedById: users,
     stage: new Map(LEAD_STAGE_LABELS),
-    temperature: new Map([
-      ['COLD', 'Frio'],
-      ['WARM', 'Morno'],
-      ['HOT', 'Quente'],
-      ['QUALIFIED', 'Qualificado'],
-    ]),
-    closeResult: new Map([
-      ['WON', CRM_LEAD_STAGE_LABELS.WON],
-      ['LOST', CRM_LEAD_STAGE_LABELS.LOST],
-    ]),
+    temperature: new Map(TEMPERATURE_LABELS),
+    closeResult: new Map(CLOSE_RESULT_LABELS),
   }
 }
 
@@ -112,13 +147,43 @@ export function formatCell(
 ): string {
   const unit = DURATION_FIELD_SECONDS[field]
   if (unit !== undefined && typeof value === 'number') {
-    return formatDurationSeconds(value * unit)
+    return formatDurationValue(value, unit)
   }
   if (typeof value === 'string') {
     const label = labels?.[field]?.get(value)
     if (label) return label
   }
   return formatValue(value)
+}
+
+/** Minúsculas sem acento: "Não" e "nao" valem o mesmo na digitação. */
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+const STATIC_LABELS: Record<string, Map<string, string>> = {
+  temperature: new Map(TEMPERATURE_LABELS),
+  closeResult: new Map(CLOSE_RESULT_LABELS),
+}
+
+/**
+ * Textos pelos quais o valor da linha pode ser chamado: o valor cru, o nome do
+ * id ou do enum (pt-BR) e "sim"/"não" para booleanos.
+ */
+function filterCandidates(
+  field: string,
+  raw: unknown,
+  labels?: RefLabels,
+): string[] {
+  const text = Array.isArray(raw) ? raw.join(' ') : String(raw ?? '')
+  const out = [normalizeText(text)]
+  if (typeof raw === 'string') {
+    const label = labels?.[field]?.get(raw) ?? STATIC_LABELS[field]?.get(raw)
+    if (label) out.push(normalizeText(label))
+  } else if (typeof raw === 'boolean') {
+    out.push(raw ? 'sim' : 'nao')
+  }
+  return out
 }
 
 export function passesFilters(
@@ -129,23 +194,15 @@ export function passesFilters(
   return filters.every((filter) => {
     const raw = row[filter.field]
     const text = Array.isArray(raw) ? raw.join(' ') : String(raw ?? '')
-    const needle = (filter.value ?? '').toLowerCase()
-    const hay = text.toLowerCase()
-    // "Etapa igual a Proposta enviada" casa pelo nome, não só pelo id.
-    // "Ativo igual a sim" casa com o `true` da linha.
-    let label: string | null = null
-    if (typeof raw === 'string') {
-      label = labels?.[filter.field]?.get(raw)?.toLowerCase() ?? null
-    } else if (typeof raw === 'boolean') {
-      label = raw ? 'sim' : 'não'
-    }
+    const needle = normalizeText(filter.value ?? '')
+    const candidates = filterCandidates(filter.field, raw, labels)
     switch (filter.operator) {
       case 'contains':
-        return hay.includes(needle) || (label?.includes(needle) ?? false)
+        return candidates.some((c) => c.includes(needle))
       case 'equals':
-        return hay === needle || label === needle
+        return candidates.some((c) => c === needle)
       case 'not_equals':
-        return hay !== needle && label !== needle
+        return !candidates.some((c) => c === needle)
       case 'is_empty':
         return raw === null || raw === undefined || text === ''
       case 'is_not_empty':
@@ -458,6 +515,7 @@ export function aggregateChart(
     const bucket = config.dateBucket
       ? dateBucketOf(raw, config.dateBucket)
       : null
+    if (config.dateBucket && !bucket) continue
     const category = bucket
       ? bucket.label
       : categoryLabelOf(config, xField, raw, labels)
@@ -806,7 +864,15 @@ export const DURATION_FIELD_SECONDS: Record<string, number> = {
   daysProposalToClose: 86_400,
   cycleDays: 86_400,
   daysToClose: 86_400,
+  daysToEnd: 86_400,
+  daysToExpire: 86_400,
+  daysToSend: 86_400,
+  daysToFirstView: 86_400,
+  daysToAccept: 86_400,
+  daysToPay: 86_400,
 }
+
+const SECONDS_PER_DAY = 86_400
 
 /**
  * Segundos por unidade do valor de um widget, ou `null` quando ele é um
@@ -858,6 +924,36 @@ export function formatDurationSeconds(seconds: number): string {
   return `${sign}${parts.join(' ')}`
 }
 
+/**
+ * Dias em texto legível: "3 dias", "1,5 dia". Abaixo de 1 dia vira horas
+ * ("5h") e, abaixo de 1 hora, minutos ("20min"); zero é "0 dias".
+ */
+export function formatDays(days: number): string {
+  const sign = days < 0 ? '-' : ''
+  const abs = Math.abs(days)
+  if (abs >= 1) {
+    const text = new Intl.NumberFormat('pt-BR', {
+      maximumFractionDigits: 1,
+    }).format(abs)
+    return `${sign}${text} ${abs >= 2 ? 'dias' : 'dia'}`
+  }
+  const hours = Math.round(abs * 24)
+  if (hours >= 1) return `${sign}${hours}h`
+  const mins = Math.round(abs * 1440)
+  if (mins >= 1) return `${sign}${mins}min`
+  return abs === 0 ? '0 dias' : `${sign}<1min`
+}
+
+/** Valor de um campo de tempo na unidade dele (`unitSeconds` por unidade). */
+export function formatDurationValue(
+  value: number,
+  unitSeconds: number,
+): string {
+  return unitSeconds === SECONDS_PER_DAY
+    ? formatDays(value)
+    : formatDurationSeconds(value * unitSeconds)
+}
+
 /** Minutos em texto legível (ver `formatDurationSeconds`). */
 export function formatDurationMinutes(minutes: number): string {
   return formatDurationSeconds(minutes * 60)
@@ -875,7 +971,7 @@ export function formatAggregate(
   >,
 ): string {
   const unit = durationUnitSeconds(config)
-  if (unit !== null) return formatDurationSeconds(value * unit)
+  if (unit !== null) return formatDurationValue(value, unit)
   if (config.decimals !== undefined) {
     return new Intl.NumberFormat('pt-BR', {
       minimumFractionDigits: config.decimals,
