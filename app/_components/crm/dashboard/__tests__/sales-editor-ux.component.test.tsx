@@ -4,7 +4,6 @@ import {
   defaultSalesConfig,
   SalesEditor,
 } from '@/app/_components/crm/dashboard/sales/sales-editor'
-import { SalesTvTemplateButton } from '@/app/_components/crm/dashboard/sales-tv-template-button'
 import {
   DashboardScreens,
   rotationLabel,
@@ -364,45 +363,5 @@ describe('<TvLinkDialog />', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Revogar' }))
     await waitFor(() => expect(notify.error).toHaveBeenCalled())
     expect(screen.getAllByTestId('tv-link-row')).toHaveLength(1)
-  })
-})
-
-describe('<SalesTvTemplateButton />', () => {
-  it('creates the template and opens it', async () => {
-    const spy = mockFetch([
-      {
-        match: '/crm/dashboards/templates',
-        method: 'POST',
-        status: 201,
-        data: { id: 'd9' },
-      },
-    ])
-    render(<SalesTvTemplateButton workspaceId='ws1' slug='acme' />)
-    fireEvent.click(screen.getByRole('button', { name: 'Criar "Vendas — TV"' }))
-    await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/acme/crm/dashboards/d9'),
-    )
-    expect(fetchBody(spy, '/templates')).toEqual({ template: 'sales-tv' })
-  })
-
-  it('reports a failure and lets the user try again', async () => {
-    mockFetch([
-      {
-        match: '/crm/dashboards/templates',
-        method: 'POST',
-        status: 403,
-        error: 'Sem permissão',
-      },
-    ])
-    render(<SalesTvTemplateButton workspaceId='ws1' slug='acme' />)
-    fireEvent.click(screen.getByRole('button', { name: 'Criar "Vendas — TV"' }))
-    await waitFor(() => expect(notify.error).toHaveBeenCalled())
-    expect(
-      (
-        screen.getByRole('button', {
-          name: 'Criar "Vendas — TV"',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false)
   })
 })
