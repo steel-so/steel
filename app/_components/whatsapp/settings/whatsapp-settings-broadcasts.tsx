@@ -71,7 +71,9 @@ import { formatBrl } from '../costs/whatsapp-costs-format'
 import { useNumberValidationState } from '../number-validation/use-number-validation-state'
 import { WhatsappNumberValidationProgress } from '../number-validation/whatsapp-number-validation-dialog'
 import { QualityBlockNotice } from '../quality-block-notice'
+import { TableQueryStateRow } from '../query-error-state'
 import { TemplateNameWithQuality } from '../template-quality-badge'
+import { ZapPageTitle } from '../zap-page-title'
 import { BroadcastMediaPreview } from './broadcast-media-preview'
 import { WhatsappBroadcastMarketingMetrics } from './whatsapp-broadcast-marketing-metrics'
 import { WhatsappSettingsMarketingLite } from './whatsapp-settings-marketing-lite'
@@ -1059,16 +1061,16 @@ export function WhatsappSettingsBroadcasts({
   return (
     <div className='space-y-4'>
       <WhatsappSettingsMarketingLite workspaceId={workspaceId} />
-      <div className='flex items-center justify-between'>
-        <div data-tour='zap-broadcasts-intro'>
-          <h3 className='font-medium text-sm'>Listas de transmissão</h3>
-          <p className='text-muted-foreground text-xs'>
-            Envie a mesma mensagem para vários contatos, com espaçamento
-            automático entre os envios
-          </p>
-        </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <ZapPageTitle
+          title='Listas de transmissão'
+          data-tour='zap-broadcasts-intro'
+        >
+          Envie a mesma mensagem para vários contatos, com espaçamento
+          automático entre os envios
+        </ZapPageTitle>
         <div
-          className='flex items-center gap-2'
+          className='flex flex-wrap items-center gap-2'
           data-tour='zap-broadcasts-actions'
         >
           {canManage ? (
@@ -1247,6 +1249,11 @@ export function WhatsappSettingsBroadcasts({
                 </TableCell>
               </TableRow>
             ))}
+            <TableQueryStateRow
+              query={broadcasts}
+              colSpan={4}
+              fallback='Não foi possível carregar as listas de transmissão.'
+            />
             {broadcasts.data?.length === 0 && (
               <TableRow>
                 <TableCell

@@ -180,6 +180,36 @@ describe('lead sources', () => {
     expect(entries[0].snippet).toBe('Pediu proposta')
   })
 
+  it('labels a freshly opened chat as an open conversation, not a miss', async () => {
+    const db = fakeDb({
+      crmLeadContactAttempt: [
+        {
+          id: 'a2',
+          channel: 'WHATSAPP',
+          outcome: 'ATTEMPTED',
+          contactedWith: '+5511988887777',
+          occurredAt: d('2026-12-01T12:00:00Z'),
+          note: 'Conversa aberta conv1',
+          createdById: 'u2',
+        },
+        {
+          id: 'a3',
+          channel: 'WHATSAPP',
+          outcome: 'ATTEMPTED',
+          contactedWith: '+5511988887777',
+          occurredAt: d('2026-12-01T11:00:00Z'),
+          note: 'Bloqueada: contato bloqueado',
+          createdById: 'u2',
+        },
+      ],
+    })
+    const entries = await leadContactSource.fetch(db, scope(), Q)
+    expect(entries.map((e) => e.summary)).toEqual([
+      'WhatsApp com +5511988887777: conversa aberta',
+      'WhatsApp com +5511988887777: bloqueada',
+    ])
+  })
+
   it('score: rebuilds the running total (before/after)', async () => {
     const db = fakeDb({
       crmLeadScoreEvent: [

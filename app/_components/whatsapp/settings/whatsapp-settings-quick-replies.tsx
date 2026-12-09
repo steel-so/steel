@@ -82,6 +82,7 @@ import {
   type PreviewHeader,
   WhatsappBubblePreview,
 } from '../whatsapp-bubble-preview'
+import { ZapPageTitle } from '../zap-page-title'
 
 function previewHeaderOf(
   media: { name: string; url: string } | null,
@@ -376,13 +377,10 @@ export function WhatsappSettingsQuickReplies({
 
   return (
     <div className='space-y-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div>
-          <h3 className='font-medium text-sm'>Mensagens rápidas</h3>
-          <p className='text-muted-foreground text-xs'>
-            Respostas prontas disponíveis no composer da conversa
-          </p>
-        </div>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <ZapPageTitle title='Mensagens rápidas'>
+          Respostas prontas disponíveis no composer da conversa
+        </ZapPageTitle>
         <Button size='sm' onClick={() => setDialog({ quickReply: null })}>
           <SteelIcon icon={PlusSignIcon} strokeWidth={2} size={14} />
           Nova mensagem rápida

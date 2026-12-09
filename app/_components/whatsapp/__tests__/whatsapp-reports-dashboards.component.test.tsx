@@ -59,6 +59,13 @@ describe('<WhatsappReportsList />', () => {
     expect(push).toHaveBeenCalledWith('/acme/zap/reports/r2')
   })
 
+  it('does not repeat the source label when the report carries it as its name', async () => {
+    setup([], [report('r1', 'Conversas do WhatsApp', 'whatsapp_conversation')])
+    renderWithQuery(<WhatsappReportsList workspaceId='ws_1' slug='acme' />)
+
+    expect(await screen.findByText('Conversas do WhatsApp')).toBeTruthy()
+  })
+
   it('shows the empty state once loaded', async () => {
     setup()
     renderWithQuery(<WhatsappReportsList workspaceId='ws_1' slug='acme' />)

@@ -73,7 +73,7 @@ export function WhatsappSettingsCallRecording({
   }
 
   return (
-    <form onSubmit={handleSubmit} className='max-w-lg space-y-4'>
+    <form onSubmit={handleSubmit} className='w-full space-y-4'>
       <div className='flex items-center justify-between gap-3 rounded-md border p-3'>
         <div>
           <p className='font-medium text-sm'>Gravar ligações</p>

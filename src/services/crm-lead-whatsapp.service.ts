@@ -3,6 +3,11 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { validationError } from '@/src/errors'
 import { toStoredPhone } from '@/src/lib/phone-br'
 import { err, ok, type Result } from '@/src/lib/result'
+import {
+  BLOCKED_ATTEMPT_NOTE,
+  CONTACT_ATTEMPT_DEDUPE_MS,
+  OPEN_CONVERSATION_NOTE,
+} from '@/src/lib/whatsapp/lead-contact'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { assertModuleEnabled, assertModuleMember } from './authz'
 import {
@@ -14,6 +19,11 @@ import {
 import { ensureLeadContact } from './crm-lead-contact-sync'
 
 export { pickLeadConnection } from './contact-conversation.service'
+
+const BLOCKED_CODES = new Set([
+  'WHATSAPP_CONTACT_BLOCKED',
+  'CRM_COMMUNICATION_BLOCKED',
+])
 
 export const CrmLeadWhatsappService = {
   /**
@@ -63,7 +73,23 @@ export const CrmLeadWhatsappService = {
       connectionId: input.connectionId,
       intent: input.intent,
     })
-    if (!opened.ok) return opened
+    const contactedWith = phone.startsWith('+') ? phone : `+${phone}`
+    const channel = input.intent === 'call' ? 'PHONE' : 'WHATSAPP'
+    if (!opened.ok) {
+      if (BLOCKED_CODES.has(opened.error.code)) {
+        await CrmLeadRepository.createContactAttempt({
+          leadId,
+          workspaceId,
+          createdById: actorId,
+          contactedWith,
+          channel,
+          outcome: 'ATTEMPTED',
+          occurredAt: new Date(),
+          note: `${BLOCKED_ATTEMPT_NOTE}: ${opened.error.message}`,
+        })
+      }
+      return opened
+    }
 
     auditMutation({
       entity: 'crm_lead',
@@ -72,15 +98,23 @@ export const CrmLeadWhatsappService = {
       targetId: leadId,
       meta: { whatsappConversationId: opened.value.conversationId },
     })
+    const now = new Date()
+    const recent = await CrmLeadRepository.findRecentConversationAttempt(
+      leadId,
+      opened.value.conversationId,
+      new Date(now.getTime() - CONTACT_ATTEMPT_DEDUPE_MS),
+    )
+    if (recent.ok && recent.value) return ok({ ...opened.value, phone })
+
     await CrmLeadRepository.createContactAttempt({
       leadId,
       workspaceId,
       createdById: actorId,
-      contactedWith: phone.startsWith('+') ? phone : `+${phone}`,
-      channel: input.intent === 'call' ? 'PHONE' : 'WHATSAPP',
+      contactedWith,
+      channel,
       outcome: 'ATTEMPTED',
-      occurredAt: new Date(),
-      note: `Conversa ${opened.value.conversationId}`,
+      occurredAt: now,
+      note: `${OPEN_CONVERSATION_NOTE} ${opened.value.conversationId}`,
     })
     await recordContactStarted(workspaceId, actorId, {
       kind: input.intent === 'call' ? 'call' : 'whatsapp',

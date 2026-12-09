@@ -58,6 +58,7 @@ import type {
   WhatsAppTeamMemberDTO,
   WhatsAppTeamRoleDTO,
 } from '@/types/whatsapp-team'
+import { ZapPageTitle } from './zap-page-title'
 
 type MemberChoice = WhatsAppTeamRoleDTO | 'NONE'
 
@@ -370,15 +371,15 @@ export function WhatsappTeamsPage({ workspaceId }: { workspaceId: string }) {
   return (
     <div className='space-y-4'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0' data-tour='zap-teams-intro'>
-          <h3 className='font-medium text-sm'>Equipes de atendimento</h3>
-          <p className='max-w-2xl text-muted-foreground text-xs'>
-            Cada pessoa vê as conversas atribuídas a ela e a fila da sua equipe.
-            Líderes também acompanham as conversas dos agentes. O dono do
-            workspace vê tudo, assim como administradores que não estão em
-            nenhuma equipe.
-          </p>
-        </div>
+        <ZapPageTitle
+          title='Equipes de atendimento'
+          data-tour='zap-teams-intro'
+        >
+          Cada pessoa vê as conversas atribuídas a ela e a fila da sua equipe.
+          Líderes também acompanham as conversas dos agentes. O dono do
+          workspace vê tudo, assim como administradores que não estão em nenhuma
+          equipe.
+        </ZapPageTitle>
         {canManage ? (
           <Button
             size='sm'

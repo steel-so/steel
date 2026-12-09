@@ -154,7 +154,7 @@ export function WhatsappSettingsCloseStatuses({
   }
 
   return (
-    <section className='max-w-lg space-y-4'>
+    <section className='w-full space-y-4'>
       <div>
         <h3 className='font-medium text-sm'>Status de fechamento</h3>
         <p className='text-muted-foreground text-xs'>

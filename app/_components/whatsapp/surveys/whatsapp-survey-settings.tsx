@@ -30,6 +30,7 @@ import type {
   SurveyConfigDTO,
   SurveyKindDTO,
 } from '@/types/satisfaction-survey'
+import { QueryErrorState } from '../query-error-state'
 import { KIND_HINT, KIND_LABEL, TRIGGER_LABEL } from './survey-labels'
 
 const TRIGGER_HELP: Record<SurveyConfigDTO['trigger'], string> = {
@@ -281,7 +282,12 @@ export function WhatsappSurveySettings({
   if (configs.isLoading) return <Skeleton className='m-6 h-96' />
   if (configs.isError) {
     return (
-      <p className='p-6 text-sm text-destructive'>{configs.error.message}</p>
+      <QueryErrorState
+        error={configs.error}
+        retrying={configs.isFetching}
+        onRetry={() => configs.refetch()}
+        fallback='Não foi possível carregar as regras.'
+      />
     )
   }
   return (

@@ -47,7 +47,7 @@ export function WhatsappSettingsNumberCheck({
   }
 
   return (
-    <form onSubmit={handleSubmit} className='max-w-lg space-y-3'>
+    <form onSubmit={handleSubmit} className='w-full space-y-3'>
       <div>
         <p className='font-medium text-sm'>Checagem "tem WhatsApp?"</p>
         <p className='text-muted-foreground text-xs'>

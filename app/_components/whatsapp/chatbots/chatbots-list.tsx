@@ -52,6 +52,7 @@ import {
 } from '@/src/hooks/use-whatsapp-chatbots'
 import { TRIGGER_LABEL } from '@/src/lib/whatsapp/chatbot/editor-model'
 import type { WhatsAppChatbotListItemDTO } from '@/types/whatsapp-chatbot'
+import { ZapPageTitle } from '../zap-page-title'
 import {
   ChatbotSettingsFields,
   type ChatbotSettingsValue,
@@ -361,13 +362,10 @@ export function ChatbotsList({
   return (
     <div className='space-y-6'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <h1 className='font-semibold text-xl'>Chatbots</h1>
-          <p className='text-muted-foreground text-sm'>
-            Fluxos sem código que atendem o contato antes de um atendente ou da
-            IA. Os números abaixo são dos últimos 30 dias.
-          </p>
-        </div>
+        <ZapPageTitle title='Chatbots'>
+          Fluxos sem código que atendem o contato antes de um atendente ou da
+          IA. Os números abaixo são dos últimos 30 dias.
+        </ZapPageTitle>
         {canManage ? (
           <Button onClick={() => setCreating(true)}>
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />

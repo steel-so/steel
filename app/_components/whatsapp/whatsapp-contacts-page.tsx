@@ -57,6 +57,7 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
+import { useDebouncedValue } from '@/src/hooks/use-global-search'
 import {
   useCreateWhatsAppContact,
   useDeleteWhatsAppContact,
@@ -81,7 +82,9 @@ import {
 } from './contact-field-inputs'
 import { WhatsappNumberBadge } from './number-validation/whatsapp-number-badge'
 import { WhatsappNumberValidationDialog } from './number-validation/whatsapp-number-validation-dialog'
+import { TableQueryStateRow } from './query-error-state'
 import { WhatsAppContactImportDialog } from './whatsapp-contact-import-dialog'
+import { ZapPageTitle } from './zap-page-title'
 
 type CheckFilterValue = 'ALL' | WhatsAppCheckFilter
 
@@ -462,9 +465,10 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
   )
   const [checkFilter, setCheckFilter] = useState<CheckFilterValue>('ALL')
   const [validateOpen, setValidateOpen] = useState(false)
+  const debouncedSearch = useDebouncedValue(search, 300)
   const contacts = useWhatsAppContacts(
     workspaceId,
-    search,
+    debouncedSearch,
     checkFilter === 'ALL' ? undefined : checkFilter,
   )
   const fields = useWhatsAppContactFields(workspaceId).data ?? []
@@ -473,7 +477,7 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
   const canCreate = useCan('contacts', 'CREATE')
   const canEdit = useCan('contacts', 'EDIT')
   // With a search or filter on, validate what is on screen; otherwise everyone.
-  const narrowed = search.trim() !== '' || checkFilter !== 'ALL'
+  const narrowed = debouncedSearch.trim() !== '' || checkFilter !== 'ALL'
   const [importOpen, setImportOpen] = useState(false)
   // Opt-out de transmissões é só OWNER/ADMIN (assertModulePrivileged).
   const canManageOptOut = useIsPrivileged()
@@ -482,12 +486,16 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div className='space-y-4'>
-      <div className='flex items-center justify-between gap-3'>
+      <ZapPageTitle title='Contatos'>
+        Quem fala com o workspace pelo WhatsApp: cadastre, importe e valide os
+        números.
+      </ZapPageTitle>
+      <div className='flex flex-wrap items-center gap-3'>
         <Input
           placeholder='Buscar contato'
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className='max-w-xs'
+          className='min-w-40 max-w-xs flex-1'
         />
         <Select
           items={CHECK_FILTER_ITEMS}
@@ -509,7 +517,7 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
             </SelectGroup>
           </SelectContent>
         </Select>
-        <div className='ml-auto flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2 sm:ml-auto'>
           {canEdit ? (
             <Button
               size='sm'
@@ -578,7 +586,7 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
         />
       </div>
 
-      <div className='max-h-[calc(100vh-16rem)] overflow-auto rounded-lg border border-border'>
+      <div className='max-h-[calc(100vh-16rem)] w-full max-w-full overflow-auto rounded-lg border border-border'>
         <Table containerClassName='overflow-x-visible'>
           <TableHeader className='sticky top-0 z-10 bg-card/85 backdrop-blur-md'>
             <TableRow>
@@ -709,13 +717,20 @@ export function WhatsappContactsPage({ workspaceId }: { workspaceId: string }) {
                 </TableCell>
               </TableRow>
             ))}
+            <TableQueryStateRow
+              query={contacts}
+              colSpan={9 + fields.length}
+              fallback='Não foi possível carregar os contatos.'
+            />
             {contacts.data?.length === 0 && (
               <TableRow>
                 <TableCell
                   colSpan={9 + fields.length}
                   className='text-muted-foreground text-sm'
                 >
-                  Nenhum contato cadastrado.
+                  {debouncedSearch.trim() || checkFilter !== 'ALL'
+                    ? 'Nenhum contato encontrado com esse filtro.'
+                    : 'Nenhum contato cadastrado.'}
                 </TableCell>
               </TableRow>
             )}
