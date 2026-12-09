@@ -44,5 +44,16 @@ export function useTableView<T>(
     key: entry.key,
     label: entry.label,
   }))
-  return { search, setSearch, sort, setSort, view, sortOptions }
+  const noResults = needle !== '' && rows.length > 0 && searched.length === 0
+  const clearSearch = () => setSearch('')
+  return {
+    search,
+    setSearch,
+    sort,
+    setSort,
+    view,
+    sortOptions,
+    noResults,
+    clearSearch,
+  }
 }

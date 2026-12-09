@@ -77,7 +77,7 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
     ).toBeGreaterThan(0)
   })
 
-  it('creates a product with the default billing type and inactive flag', async () => {
+  it('creates a product with the default billing type and the active flag on', async () => {
     const fetchSpy = mockFetch([
       ...baseRoutes([]),
       {
@@ -89,7 +89,8 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
     renderTable()
     await screen.findByText('Nada por aqui ainda')
 
-    fireEvent.click(screen.getAllByText(/^Novo produto ou serviço$/)[0])
+    expect(screen.getAllByText(/^Novo produto ou serviço$/)).toHaveLength(1)
+    fireEvent.click(screen.getByText(/^Novo produto ou serviço$/))
     await createFromDialog('Nome', 'Plano Basic')
 
     await waitFor(() =>
@@ -97,7 +98,7 @@ describe('<CrmProductsTable />', { timeout: 15_000 }, () => {
         name: 'Plano Basic',
         billingType: 'ONE_TIME',
         kind: 'PRODUCT',
-        active: false,
+        active: true,
       }),
     )
   })

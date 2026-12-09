@@ -447,6 +447,13 @@ export function CrmLeadWorkspace({
         }}
         checked={checked}
         onCheckedChange={setChecked}
+        onClearFilters={() => {
+          setSearch('')
+          setSource('')
+          setCompany('')
+          setTemperature('')
+          applyListFilters({})
+        }}
         activeFilters={
           (stage ? 1 : 0) +
           (source ? 1 : 0) +

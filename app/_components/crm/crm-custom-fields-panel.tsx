@@ -2,6 +2,7 @@
 
 import { Delete02Icon, PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { TableNoResultsRow } from '@/app/_components/crm/table/table-no-results'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
@@ -167,6 +168,9 @@ export function CrmCustomFieldsPanel({ workspaceId }: { workspaceId: string }) {
                   Nenhum campo personalizado para {entityLabel}
                 </TableCell>
               </TableRow>
+            )}
+            {view.noResults && (
+              <TableNoResultsRow colSpan={4} onClear={view.clearSearch} />
             )}
             {view.view.map((field) => (
               <TableRow key={field.id}>

@@ -6,6 +6,7 @@ import {
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { type ReactNode, useMemo, useState } from 'react'
+import { TableNoResults } from '@/app/_components/crm/table/table-no-results'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import {
   nextSort,
@@ -148,6 +149,7 @@ export function CrmRecordTable<T extends RecordRow>({
   onNew,
   newLabel,
   options,
+  onClearFilters,
   isLoading,
   emptyLabel,
   checked,
@@ -170,6 +172,8 @@ export function CrmRecordTable<T extends RecordRow>({
   onNew?: () => void
   newLabel?: string
   options?: ReactNode
+  /** Resets search and filters; defaults to clearing the search. */
+  onClearFilters?: () => void
   isLoading: boolean
   emptyLabel: string
   checked: Set<string>
@@ -237,6 +241,8 @@ export function CrmRecordTable<T extends RecordRow>({
               <Skeleton key={key} className='h-12 w-full' />
             ))}
           </div>
+        ) : rows.length === 0 && (search.trim() || activeFilters) ? (
+          <TableNoResults onClear={onClearFilters ?? (() => onSearch(''))} />
         ) : rows.length === 0 ? (
           <p className='p-8 text-center text-muted-foreground text-sm'>
             {emptyLabel}

@@ -186,7 +186,7 @@ describe('<DataTable /> (CRM grid on TanStack Table v9)', () => {
     })
 
     expect(
-      await screen.findByText('Nenhum registro com estes filtros'),
+      await screen.findByText('Nenhum resultado para a busca ou filtros'),
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
 
@@ -204,10 +204,38 @@ describe('<DataTable /> (CRM grid on TanStack Table v9)', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a single create button on the empty state', () => {
+    renderEmptyTable()
+
+    expect(screen.getByText('Nada por aqui ainda')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Nova pessoa' })).toHaveLength(
+      1,
+    )
+  })
+
+  it('shows no skeleton while reloading rows that are already known', () => {
+    const { container } = render(
+      <DataTable
+        columns={COLUMNS}
+        data={ROWS}
+        isLoading
+        workspaceId='ws1'
+        slug='acme'
+        resource='people'
+        createTitle='pessoa'
+        lookups={LOOKUPS}
+        refetch={vi.fn()}
+      />,
+    )
+
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0)
+    expect(screen.getByText('Pessoa 01')).toBeTruthy()
+  })
+
   it('opens the create form instead of inserting a placeholder record', () => {
     renderEmptyTable()
 
-    fireEvent.click(screen.getAllByText('Nova pessoa')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nova pessoa' }))
 
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByText('Criar pessoa')).toBeTruthy()

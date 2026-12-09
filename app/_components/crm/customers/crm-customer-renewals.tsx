@@ -341,6 +341,11 @@ export function CrmCustomerRenewals({
           }
           checked={checked}
           onCheckedChange={setChecked}
+          onClearFilters={() => {
+            setSearch('')
+            setStatus('')
+            setOwnerId('')
+          }}
           activeFilters={(status ? 1 : 0) + (ownerId ? 1 : 0)}
           filters={
             <>

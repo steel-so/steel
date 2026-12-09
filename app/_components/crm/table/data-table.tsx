@@ -134,6 +134,7 @@ import {
 import type { Lookups } from '@/src/hooks/use-crm-workspace-lookups'
 import { useRecordParam } from '@/src/hooks/use-record-param'
 import { CRM_ROUTE_RESOURCE } from '@/src/lib/permissions'
+import { NO_RESULTS_MESSAGE } from './table-no-results'
 
 type CalcType =
   | 'none'
@@ -233,7 +234,10 @@ function stickyLeftFor(id: string, primaryKey: string | null): number | null {
   return null
 }
 
-function cellStyle(width: number, left: number | null): React.CSSProperties {
+function cellStyle(
+  width: number | undefined,
+  left: number | null,
+): React.CSSProperties {
   if (left == null) return { width }
   return { width, position: 'sticky', left, zIndex: 2 }
 }
@@ -701,7 +705,7 @@ const CREATE_SHORTCUT: Record<string, string> = {
 
 const EMPTY_TITLE = {
   error: 'Não foi possível carregar a lista',
-  filtered: 'Nenhum registro com estes filtros',
+  filtered: NO_RESULTS_MESSAGE,
   empty: 'Nada por aqui ainda',
 } as const
 
@@ -1205,7 +1209,8 @@ export function DataTable<TData extends WithId>({
         direction: firstSort.desc ? ('desc' as const) : ('asc' as const),
       }
     : null
-  const isEmpty = !isLoading && table.getRowModel().rows.length === 0
+  const showSkeleton = isLoading && rows.length === 0
+  const isEmpty = !showSkeleton && table.getRowModel().rows.length === 0
   const hasActiveFilters = columnFilters.length > 0 || globalFilter !== ''
   const emptyKind: 'error' | 'filtered' | 'empty' = error
     ? 'error'
@@ -1470,8 +1475,8 @@ export function DataTable<TData extends WithId>({
           >
             <Table
               containerClassName={cn('overflow-x-visible', isEmpty && 'h-full')}
-              className={cn('table-fixed', isEmpty && 'h-full min-w-full')}
-              style={{ width: table.getTotalSize() }}
+              className={cn('table-fixed', isEmpty && 'h-full')}
+              style={{ width: '100%', minWidth: table.getTotalSize() }}
             >
               <TableHeader className={TABLE_HEADER_CLASS}>
                 {table.getHeaderGroups().map((headerGroup) => (
@@ -1484,7 +1489,10 @@ export function DataTable<TData extends WithId>({
                         <TableHead
                           key={header.id}
                           colSpan={header.colSpan}
-                          style={cellStyle(header.getSize(), left)}
+                          style={cellStyle(
+                            id === primaryKey ? undefined : header.getSize(),
+                            left,
+                          )}
                           className={cn(left != null && 'bg-background')}
                         >
                           {header.isPlaceholder ? null : isData ? (
@@ -1505,7 +1513,7 @@ export function DataTable<TData extends WithId>({
                 ))}
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {showSkeleton ? (
                   Array.from({ length: 6 }).map((_, rowIndex) => (
                     <TableRow
                       key={`skeleton-${rowIndex}`}
@@ -1584,18 +1592,12 @@ export function DataTable<TData extends WithId>({
                             Limpar filtros
                           </Button>
                         ) : null}
-                        {emptyKind === 'empty' && !disableInlineCreate ? (
-                          <Button size='sm' className='mt-1' onClick={addRow}>
-                            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                            {newRecordLabel(createTitle)}
-                          </Button>
-                        ) : null}
                       </div>
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
-              {!isLoading && table.getRowModel().rows.length ? (
+              {!showSkeleton && table.getRowModel().rows.length ? (
                 <TableFooter className='sticky bottom-0 z-10 border-t bg-background'>
                   <TableRow className='hover:bg-transparent'>
                     {visibleLeafColumns.map((column) => {
