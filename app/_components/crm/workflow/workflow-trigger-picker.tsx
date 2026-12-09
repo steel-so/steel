@@ -1,7 +1,10 @@
 'use client'
 
 import {
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
   Cursor01Icon,
+  GitBranchIcon,
   Mail01Icon,
   MailOpen01Icon,
   type PlayIcon,
@@ -67,6 +70,55 @@ const ENTRY_ICON: Record<string, IconType> = {
 function iconOf(entry: CrmWorkflowTriggerEntry): IconType {
   return ENTRY_ICON[entry.id] ?? FAMILY_ICON[entry.family]
 }
+
+/** Atalhos do painel de leads: mesmo contrato de trigger (entity `lead` +
+ * `leadEvent`), só pré-configurados para os eventos do pipeline. */
+export const LEAD_TRIGGER_PRESETS: {
+  id: string
+  label: string
+  icon: IconType
+  data: CrmWorkflowTriggerData
+}[] = [
+  {
+    id: 'lead-created',
+    label: 'Lead criado',
+    icon: PlusSignIcon,
+    data: { type: 'record-is-created', entity: 'lead' },
+  },
+  {
+    id: 'lead-stage-changed',
+    label: 'Etapa do lead alterada',
+    icon: GitBranchIcon,
+    data: {
+      type: 'record-is-updated',
+      entity: 'lead',
+      fields: [],
+      leadEvent: 'stage-changed',
+    },
+  },
+  {
+    id: 'lead-won',
+    label: 'Lead ganho',
+    icon: CheckmarkCircle02Icon,
+    data: {
+      type: 'record-is-updated',
+      entity: 'lead',
+      fields: [],
+      leadEvent: 'won',
+    },
+  },
+  {
+    id: 'lead-lost',
+    label: 'Lead perdido',
+    icon: Cancel01Icon,
+    data: {
+      type: 'record-is-updated',
+      entity: 'lead',
+      fields: [],
+      leadEvent: 'lost',
+    },
+  },
+]
 
 /** Label, description and icon of a stored trigger the editor card shows. */
 export function systemTriggerMeta(type: string): {
