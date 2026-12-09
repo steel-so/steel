@@ -44,6 +44,9 @@ trustPolicyExclude:
 blockExoticSubdeps: true
 
 overrides:
+  # better-auth pins @better-auth/utils 0.5.0 while infra and oauth-provider
+  # resolve 0.5.1: two @better-auth/core copies made the plugin types clash.
+  '@better-auth/utils': 0.5.1
   # @react-email/ui pulls its own next@16.2.x: force every copy onto the
   # patched release (GHSA-p293-qw3h-jr36 / GHSA-2xp9-vwfh-vxw4 RCE,
   # GHSA-vcvr-r3jv-pc5j next/og RCE, and the 16.4.1 criticals
