@@ -6,6 +6,9 @@
  * **average** is the rate. Dates are ISO strings; day counts are calendar days.
  */
 
+import type { CrmLeadDTO } from '@/types/crm-lead'
+import type { CrmOpportunityDTO } from '@/types/crm-opportunity'
+
 export interface CrmProposalDashboardRow {
   id: string
   name: string
@@ -54,6 +57,11 @@ export interface CrmContractDashboardRow {
   owner: string | null
   ownerId: string | null
   value: number | null
+  /**
+   * Monthly value: the contract has no billing period, so it is `value` as is
+   * (the sum over active contracts is the MRR).
+   */
+  monthlyValue: number | null
   autoRenews: boolean
   isActive: boolean
   isRenewed: boolean
@@ -188,7 +196,66 @@ export interface CrmCampaignDashboardRow {
   completedAt: string | null
 }
 
+/**
+ * Lead list row (`crm/leads`, same keys) plus the sales-cycle fields. Every
+ * duration is `null` when it cannot be computed, so averages skip the lead.
+ */
+export interface CrmLeadCycleFields {
+  /** First contact attempt (`occurredAt`). */
+  firstContactAt: string | null
+  /** First contact − lead creation, in minutes (never negative). */
+  minutesToFirstContact: number | null
+  /** Same value as `minutesToFirstContact`: the seller response time. */
+  sellerResponseMinutes: number | null
+  /** First sent proposal or document of the lead or of its deals. */
+  proposalSentAt: string | null
+  daysFirstContactToProposal: number | null
+  /** Proposal sent to the close (closed leads only). */
+  daysProposalToClose: number | null
+  /** Closing − creation, in days (closed leads only). */
+  cycleDays: number | null
+  /** Same value as `cycleDays`. */
+  daysToClose: number | null
+}
+
+export interface CrmLeadDashboardRow extends CrmLeadDTO, CrmLeadCycleFields {
+  /** First team (alphabetical) of the owner; `null` without owner or team. */
+  team: string | null
+}
+
+/** Opportunity list row (`crm/opportunities`, same keys) plus the team. */
+export interface CrmOpportunityDashboardRow extends CrmOpportunityDTO {
+  team: string | null
+}
+
+/** A non-reverted lead stage move; count by `toStage` for the funnel. */
+export interface CrmLeadStageEventDashboardRow {
+  id: string
+  leadId: string
+  lead: string
+  /** Stage labels (`Lead recebido`, `Em negociação`…). */
+  fromStage: string
+  toStage: string
+  fromStageCode: string
+  toStageCode: string
+  /** Manual, Automático. */
+  mode: string
+  /** Where the move came from (`manual`, `close-won`, `whatsapp`…). */
+  source: string
+  /** Who moved it. */
+  actor: string | null
+  actorId: string | null
+  /** Current owner of the lead. */
+  owner: string | null
+  ownerId: string | null
+  team: string | null
+  createdAt: string
+}
+
 export type CrmDashboardRow =
+  | CrmLeadDashboardRow
+  | CrmOpportunityDashboardRow
+  | CrmLeadStageEventDashboardRow
   | CrmProposalDashboardRow
   | CrmContractDashboardRow
   | CrmChargeDashboardRow

@@ -1,5 +1,8 @@
-import type { CrmQuotaPeriod } from '@prisma/client'
+import type { CrmOpportunity, CrmQuotaPeriod } from '@prisma/client'
 import { periodKeyOf } from '@/src/lib/crm-forecast-period'
+import { CRM_LEAD_STAGE_LABELS } from '@/src/lib/crm-funnel'
+import { toCrmLeadDTO } from '@/src/mappers/crm-lead.mapper'
+import { toCrmOpportunityDTO } from '@/src/mappers/crm-opportunity.mapper'
 import type {
   CrmDashboardActivity,
   CrmDashboardCampaign,
@@ -7,9 +10,11 @@ import type {
   CrmDashboardCharge,
   CrmDashboardContract,
   CrmDashboardCustomerHealth,
+  CrmDashboardLead,
   CrmDashboardOpportunityHealth,
   CrmDashboardProposal,
   CrmDashboardQuota,
+  CrmDashboardStageEvent,
   CrmDashboardWonDeal,
 } from '@/src/repositories/crm-dashboard-source.repository'
 import type {
@@ -18,6 +23,10 @@ import type {
   CrmChargeDashboardRow,
   CrmContractDashboardRow,
   CrmHealthDashboardRow,
+  CrmLeadCycleFields,
+  CrmLeadDashboardRow,
+  CrmLeadStageEventDashboardRow,
+  CrmOpportunityDashboardRow,
   CrmProposalDashboardRow,
   CrmQuotaDashboardRow,
 } from '@/types/crm-dashboard-source'
@@ -183,6 +192,15 @@ export function toCrmProposalDashboardRow(
 
 /* -------------------------------- contracts ------------------------------- */
 
+/**
+ * Value per month. The contract keeps no billing period (only a total
+ * `value` and the dates), so the value is taken as is: the sum over the
+ * active contracts is the MRR.
+ */
+function monthlyValueOf(c: Pick<CrmDashboardContract, 'value'>): number | null {
+  return num(c.value)
+}
+
 export function toCrmContractDashboardRow(
   c: CrmDashboardContract,
   members: Map<string, string>,
@@ -202,6 +220,7 @@ export function toCrmContractDashboardRow(
     owner: c.ownerId ? (members.get(c.ownerId) ?? null) : null,
     ownerId: c.ownerId,
     value: num(c.value),
+    monthlyValue: monthlyValueOf(c),
     autoRenews: c.autoRenews,
     isActive,
     isRenewed: c.status === 'RENEWED',
@@ -493,5 +512,113 @@ export function toCrmEmailCampaignDashboardRow(
     whatsappReadRate: null,
     conversionRate: null,
     ...campaignDates(c),
+  }
+}
+
+/* ------------------------- leads, deals and stage moves ------------------- */
+
+export const CRM_LEAD_STAGE_EVENT_MODE_LABELS: Record<string, string> = {
+  MANUAL: 'Manual',
+  AUTOMATIC: 'Automático',
+}
+
+function minutesBetween(from: Date, to: Date): number {
+  return round(Math.max(to.getTime() - from.getTime(), 0) / 60_000, 1)
+}
+
+function daysNonNegative(from: Date, to: Date): number {
+  return Math.max(daysBetween(from, to), 0)
+}
+
+/** Earliest of the given dates, `null` when there are none. */
+function earliest(dates: (Date | null | undefined)[]): Date | null {
+  let first: Date | null = null
+  for (const date of dates) {
+    if (date && (!first || date < first)) first = date
+  }
+  return first
+}
+
+/**
+ * Sales-cycle fields of a lead. The first contact is the earliest contact
+ * attempt; the proposal is the earliest sent proposal or document linked to
+ * the lead or to one of its deals. A negative span (a backdated attempt) is
+ * clamped to 0; whatever lacks an endpoint is `null`.
+ */
+export function leadCycleFields(lead: CrmDashboardLead): CrmLeadCycleFields {
+  const firstContact = lead.contactAttempts[0]?.occurredAt ?? null
+  const proposalSent = earliest([
+    lead.proposals[0]?.sentAt,
+    lead.documents[0]?.sentAt,
+    ...lead.opportunities.flatMap((deal) => [
+      deal.proposals[0]?.sentAt,
+      deal.documents[0]?.sentAt,
+    ]),
+  ])
+  const closedAt = lead.closedAt
+  const minutes = firstContact
+    ? minutesBetween(lead.createdAt, firstContact)
+    : null
+  const cycle = closedAt ? daysNonNegative(lead.createdAt, closedAt) : null
+
+  return {
+    firstContactAt: iso(firstContact),
+    minutesToFirstContact: minutes,
+    sellerResponseMinutes: minutes,
+    proposalSentAt: iso(proposalSent),
+    daysFirstContactToProposal:
+      firstContact && proposalSent
+        ? daysNonNegative(firstContact, proposalSent)
+        : null,
+    daysProposalToClose:
+      proposalSent && closedAt ? daysNonNegative(proposalSent, closedAt) : null,
+    cycleDays: cycle,
+    daysToClose: cycle,
+  }
+}
+
+export function toCrmLeadDashboardRow(
+  lead: CrmDashboardLead,
+  teams: Map<string, string>,
+): CrmLeadDashboardRow {
+  return {
+    ...toCrmLeadDTO(lead),
+    team: lead.ownerId ? (teams.get(lead.ownerId) ?? null) : null,
+    ...leadCycleFields(lead),
+  }
+}
+
+export function toCrmOpportunityDashboardRow(
+  opportunity: CrmOpportunity,
+  teams: Map<string, string>,
+): CrmOpportunityDashboardRow {
+  return {
+    ...toCrmOpportunityDTO(opportunity),
+    team: opportunity.ownerId ? (teams.get(opportunity.ownerId) ?? null) : null,
+  }
+}
+
+export function toCrmLeadStageEventDashboardRow(
+  event: CrmDashboardStageEvent,
+  members: Map<string, string>,
+  teams: Map<string, string>,
+): CrmLeadStageEventDashboardRow {
+  const ownerId = event.lead.ownerId
+  return {
+    id: event.id,
+    leadId: event.leadId,
+    lead: event.lead.name,
+    fromStage: CRM_LEAD_STAGE_LABELS[event.fromStage] ?? event.fromStage,
+    toStage: CRM_LEAD_STAGE_LABELS[event.toStage] ?? event.toStage,
+    fromStageCode: event.fromStage,
+    toStageCode: event.toStage,
+    mode: CRM_LEAD_STAGE_EVENT_MODE_LABELS[event.mode] ?? event.mode,
+    source: event.source,
+    actor: event.actor?.name ?? null,
+    actorId: event.actorId,
+    owner: ownerId ? (members.get(ownerId) ?? null) : null,
+    ownerId,
+    team: ownerId ? (teams.get(ownerId) ?? null) : null,
+    createdAt: event.createdAt.toISOString(),
   }
 }

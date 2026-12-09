@@ -4,16 +4,22 @@ import type {
   CrmDashboardCharge,
   CrmDashboardContract,
   CrmDashboardCustomerHealth,
+  CrmDashboardLead,
   CrmDashboardProposal,
   CrmDashboardQuota,
+  CrmDashboardStageEvent,
 } from '@/src/repositories/crm-dashboard-source.repository'
 import {
+  leadCycleFields,
   quotaPeriodStart,
   toCrmCampaignDashboardRow,
   toCrmChargeDashboardRow,
   toCrmContractDashboardRow,
   toCrmCustomerHealthDashboardRow,
   toCrmEmailCampaignDashboardRow,
+  toCrmLeadDashboardRow,
+  toCrmLeadStageEventDashboardRow,
+  toCrmOpportunityDashboardRow,
   toCrmProposalDashboardRow,
   toCrmQuotaDashboardRows,
   wonByQuotaPeriod,
@@ -135,6 +141,17 @@ describe('toCrmContractDashboardRow', () => {
       isExpiringSoon: true,
       renewedPct: null,
     })
+  })
+
+  it('takes the monthly value as the contract value, null without one', () => {
+    const members = new Map<string, string>()
+    expect(
+      toCrmContractDashboardRow(contract(), members, NOW).monthlyValue,
+    ).toBe(1000)
+    expect(
+      toCrmContractDashboardRow(contract({ value: null }), members, NOW)
+        .monthlyValue,
+    ).toBeNull()
   })
 
   it('scores renewed and expired contracts', () => {
@@ -337,6 +354,213 @@ describe('campaign rows', () => {
       emailSent: 18,
       emailOpened: null,
       hasWhatsapp: false,
+    })
+  })
+})
+
+function lead(over: Partial<CrmDashboardLead> = {}) {
+  return {
+    id: 'l1',
+    workspaceId: 'ws1',
+    name: 'Lead',
+    emails: [],
+    phones: [],
+    stage: 'WON',
+    score: 0,
+    temperature: 'COLD',
+    ownerId: 'u1',
+    closedAt: d('2026-10-11T00:00:00.000Z'),
+    createdAt: d('2026-10-01T00:00:00.000Z'),
+    updatedAt: d('2026-10-01T00:00:00.000Z'),
+    contactAttempts: [{ occurredAt: d('2026-10-01T02:10:00.000Z') }],
+    proposals: [],
+    documents: [],
+    opportunities: [],
+    ...over,
+  } as unknown as CrmDashboardLead
+}
+
+describe('leadCycleFields', () => {
+  it('computes the response time, the proposal and the cycle', () => {
+    const fields = leadCycleFields(
+      lead({
+        proposals: [{ sentAt: d('2026-10-04T02:10:00.000Z') }],
+      }),
+    )
+    expect(fields).toEqual({
+      firstContactAt: '2026-10-01T02:10:00.000Z',
+      minutesToFirstContact: 130,
+      sellerResponseMinutes: 130,
+      proposalSentAt: '2026-10-04T02:10:00.000Z',
+      daysFirstContactToProposal: 3,
+      daysProposalToClose: 6.9,
+      cycleDays: 10,
+      daysToClose: 10,
+    })
+  })
+
+  it('uses the earliest proposal or document, also through the deals', () => {
+    const fields = leadCycleFields(
+      lead({
+        proposals: [{ sentAt: d('2026-10-06T00:00:00.000Z') }],
+        documents: [{ sentAt: d('2026-10-05T00:00:00.000Z') }],
+        opportunities: [
+          {
+            proposals: [{ sentAt: d('2026-10-03T12:00:00.000Z') }],
+            documents: [],
+          },
+          { proposals: [], documents: [] },
+        ],
+      } as Partial<CrmDashboardLead>),
+    )
+    expect(fields.proposalSentAt).toBe('2026-10-03T12:00:00.000Z')
+  })
+
+  it('leaves every duration null when there is nothing to measure', () => {
+    const fields = leadCycleFields(
+      lead({ contactAttempts: [], closedAt: null }),
+    )
+    expect(fields).toEqual({
+      firstContactAt: null,
+      minutesToFirstContact: null,
+      sellerResponseMinutes: null,
+      proposalSentAt: null,
+      daysFirstContactToProposal: null,
+      daysProposalToClose: null,
+      cycleDays: null,
+      daysToClose: null,
+    })
+  })
+
+  it('has no proposal-to-close or first-contact span while open or untouched', () => {
+    const open = leadCycleFields(
+      lead({
+        closedAt: null,
+        proposals: [{ sentAt: d('2026-10-04T00:00:00.000Z') }],
+      }),
+    )
+    expect(open.daysProposalToClose).toBeNull()
+    expect(open.cycleDays).toBeNull()
+    expect(open.daysFirstContactToProposal).toBe(2.9)
+
+    const untouched = leadCycleFields(
+      lead({
+        contactAttempts: [],
+        proposals: [{ sentAt: d('2026-10-04T00:00:00.000Z') }],
+      }),
+    )
+    expect(untouched.daysFirstContactToProposal).toBeNull()
+    expect(untouched.daysProposalToClose).toBe(7)
+  })
+
+  it('clamps a contact backdated before the lead to zero minutes', () => {
+    const fields = leadCycleFields(
+      lead({
+        contactAttempts: [{ occurredAt: d('2026-09-30T00:00:00.000Z') }],
+      }),
+    )
+    expect(fields.minutesToFirstContact).toBe(0)
+  })
+})
+
+describe('toCrmLeadDashboardRow', () => {
+  it('keeps the list fields and resolves the team of the owner', () => {
+    const teams = new Map([['u1', 'Inside Sales']])
+    const row = toCrmLeadDashboardRow(lead(), teams)
+    expect(row).toMatchObject({
+      id: 'l1',
+      name: 'Lead',
+      ownerId: 'u1',
+      stage: 'WON',
+      team: 'Inside Sales',
+      minutesToFirstContact: 130,
+    })
+  })
+
+  it('has no team without an owner or a membership', () => {
+    const teams = new Map([['u1', 'Inside Sales']])
+    expect(
+      toCrmLeadDashboardRow(lead({ ownerId: null }), teams).team,
+    ).toBeNull()
+    expect(
+      toCrmLeadDashboardRow(lead({ ownerId: 'u2' }), teams).team,
+    ).toBeNull()
+  })
+})
+
+describe('toCrmOpportunityDashboardRow', () => {
+  const opportunity = (ownerId: string | null) =>
+    ({
+      id: 'o1',
+      workspaceId: 'ws1',
+      name: 'Deal',
+      ownerId,
+      createdAt: d('2026-10-01T00:00:00.000Z'),
+      updatedAt: d('2026-10-01T00:00:00.000Z'),
+    }) as never
+
+  it('adds the team of the owner to the list row', () => {
+    const teams = new Map([['u1', 'Field Sales']])
+    expect(
+      toCrmOpportunityDashboardRow(opportunity('u1'), teams),
+    ).toMatchObject({ id: 'o1', ownerId: 'u1', team: 'Field Sales' })
+    expect(
+      toCrmOpportunityDashboardRow(opportunity(null), teams).team,
+    ).toBeNull()
+  })
+})
+
+describe('toCrmLeadStageEventDashboardRow', () => {
+  const event = (over: Partial<CrmDashboardStageEvent> = {}) =>
+    ({
+      id: 'e1',
+      leadId: 'l1',
+      fromStage: 'QUALIFIED',
+      toStage: 'PROPOSAL_SENT',
+      mode: 'AUTOMATIC',
+      source: 'whatsapp',
+      actorId: 'u2',
+      createdAt: d('2026-10-02T00:00:00.000Z'),
+      actor: { name: 'Bia' },
+      lead: { name: 'Lead', ownerId: 'u1' },
+      ...over,
+    }) as CrmDashboardStageEvent
+
+  it('labels the stages and resolves owner, actor and team', () => {
+    const row = toCrmLeadStageEventDashboardRow(
+      event(),
+      new Map([['u1', 'Ana']]),
+      new Map([['u1', 'Inside Sales']]),
+    )
+    expect(row).toMatchObject({
+      fromStage: 'Lead qualificado',
+      toStage: 'Proposta enviada',
+      toStageCode: 'PROPOSAL_SENT',
+      mode: 'Automático',
+      actor: 'Bia',
+      owner: 'Ana',
+      team: 'Inside Sales',
+      createdAt: '2026-10-02T00:00:00.000Z',
+    })
+  })
+
+  it('tolerates a lead without owner and an event without actor', () => {
+    const row = toCrmLeadStageEventDashboardRow(
+      event({
+        actor: null,
+        actorId: null,
+        mode: 'MANUAL',
+        lead: { name: 'Lead', ownerId: null },
+      }),
+      new Map(),
+      new Map(),
+    )
+    expect(row).toMatchObject({
+      mode: 'Manual',
+      actor: null,
+      owner: null,
+      ownerId: null,
+      team: null,
     })
   })
 })

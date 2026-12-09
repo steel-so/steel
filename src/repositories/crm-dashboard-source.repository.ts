@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import type { CrmOpportunity, Prisma } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -146,6 +146,50 @@ export type CrmDashboardOpportunityHealth =
   Prisma.CrmOpportunityHealthGetPayload<{
     select: typeof OPPORTUNITY_HEALTH_SELECT
   }>
+
+/** Oldest sent proposal / document (`sentAt`) of a relation, at most one. */
+const FIRST_SENT = {
+  where: { deletedAt: null, sentAt: { not: null } },
+  select: { sentAt: true },
+  orderBy: { sentAt: 'asc' },
+  take: 1,
+} as const
+
+/** What the sales-cycle fields of a lead are computed from. */
+const LEAD_CYCLE_INCLUDE = {
+  contactAttempts: {
+    select: { occurredAt: true },
+    orderBy: { occurredAt: 'asc' },
+    take: 1,
+  },
+  proposals: FIRST_SENT,
+  documents: FIRST_SENT,
+  opportunities: {
+    where: { deletedAt: null },
+    select: { proposals: FIRST_SENT, documents: FIRST_SENT },
+  },
+} as const satisfies Prisma.CrmLeadInclude
+
+export type CrmDashboardLead = Prisma.CrmLeadGetPayload<{
+  include: typeof LEAD_CYCLE_INCLUDE
+}>
+
+const STAGE_EVENT_SELECT = {
+  id: true,
+  leadId: true,
+  fromStage: true,
+  toStage: true,
+  mode: true,
+  source: true,
+  actorId: true,
+  createdAt: true,
+  actor: NAME,
+  lead: { select: { name: true, ownerId: true } },
+} as const satisfies Prisma.CrmLeadStageEventSelect
+
+export type CrmDashboardStageEvent = Prisma.CrmLeadStageEventGetPayload<{
+  select: typeof STAGE_EVENT_SELECT
+}>
 
 /** Counters of the recipients of a campaign (non-null timestamps). */
 export interface CrmDashboardCampaignCounts {
@@ -487,6 +531,90 @@ export const CrmDashboardSourceRepository = {
       return ok([...byCampaign.values()])
     } catch (error) {
       return err(dbError('Failed to count e-mail campaign recipients', error))
+    }
+  },
+
+  /** Leads with the first contact and first sent proposal of each. */
+  async leads(
+    workspaceId: string,
+    limit: number,
+  ): Promise<Result<CrmDashboardLead[]>> {
+    try {
+      const rows = await prisma.crmLead.findMany({
+        where: { workspaceId, deletedAt: null },
+        include: LEAD_CYCLE_INCLUDE,
+        orderBy: { position: 'asc' },
+        take: limit,
+      })
+      return ok(rows)
+    } catch (error) {
+      return err(dbError('Failed to list CRM leads for dashboards', error))
+    }
+  },
+
+  /** Opportunities of the workspace (the plain list, without line items). */
+  async opportunities(
+    workspaceId: string,
+    limit: number,
+  ): Promise<Result<CrmOpportunity[]>> {
+    try {
+      const rows = await prisma.crmOpportunity.findMany({
+        where: { workspaceId, deletedAt: null },
+        orderBy: { position: 'asc' },
+        take: limit,
+      })
+      return ok(rows)
+    } catch (error) {
+      return err(
+        dbError('Failed to list CRM opportunities for dashboards', error),
+      )
+    }
+  },
+
+  /** Lead stage moves of the window, minus the ones that were undone. */
+  async stageEvents(
+    workspaceId: string,
+    since: Date,
+    limit: number,
+  ): Promise<Result<CrmDashboardStageEvent[]>> {
+    try {
+      const rows = await prisma.crmLeadStageEvent.findMany({
+        where: {
+          workspaceId,
+          revertedAt: null,
+          createdAt: { gte: since },
+          lead: { deletedAt: null },
+        },
+        select: STAGE_EVENT_SELECT,
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      })
+      return ok(rows)
+    } catch (error) {
+      return err(
+        dbError('Failed to list lead stage events for dashboards', error),
+      )
+    }
+  },
+
+  /**
+   * Team of each member (user id → team name). A member in several teams
+   * gets the first one by name, so grouping by team never splits a seller.
+   */
+  async memberTeams(workspaceId: string): Promise<Result<Map<string, string>>> {
+    try {
+      const rows = await prisma.whatsAppTeamMember.findMany({
+        where: { team: { workspaceId } },
+        select: { userId: true, team: { select: { name: true } } },
+        orderBy: { team: { name: 'asc' } },
+      })
+      const teams = new Map<string, string>()
+      for (const row of rows) {
+        if (!teams.has(row.userId)) teams.set(row.userId, row.team.name)
+      }
+      return ok(teams)
+    } catch (error) {
+      return err(dbError('Failed to list team members for dashboards', error))
     }
   },
 

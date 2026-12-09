@@ -37,6 +37,10 @@ beforeEach(() => {
   repo.campaigns.mockResolvedValue(ok({ multichannel: [], email: [] }))
   repo.campaignCounts.mockResolvedValue(ok([]))
   repo.emailCampaignCounts.mockResolvedValue(ok([]))
+  repo.stageEvents.mockResolvedValue(ok([]))
+  repo.leads.mockResolvedValue(ok([]))
+  repo.opportunities.mockResolvedValue(ok([]))
+  repo.memberTeams.mockResolvedValue(ok(new Map([['u1', 'Inside Sales']])))
 })
 
 describe('CrmDashboardSourceService.rows', () => {
@@ -99,6 +103,103 @@ describe('CrmDashboardSourceService.rows', () => {
     expect(logger.warn).toHaveBeenCalledWith(
       'crm.dashboard.source_truncated',
       expect.objectContaining({ source: 'crm-activities' }),
+    )
+  })
+
+  it('serves leads with the cycle fields and the owner team', async () => {
+    repo.leads.mockResolvedValue(
+      ok([
+        {
+          id: 'l1',
+          name: 'Lead',
+          emails: [],
+          phones: [],
+          stage: 'RECEIVED',
+          ownerId: 'u1',
+          closedAt: null,
+          createdAt: new Date('2026-10-01T00:00:00.000Z'),
+          updatedAt: new Date('2026-10-01T00:00:00.000Z'),
+          contactAttempts: [
+            { occurredAt: new Date('2026-10-01T00:30:00.000Z') },
+          ],
+          proposals: [],
+          documents: [],
+          opportunities: [],
+        } as never,
+      ]),
+    )
+    const rows = expectOk(
+      await CrmDashboardSourceService.rows('u1', WS, 'crm-leads', NOW),
+    )
+    expect(repo.leads).toHaveBeenCalledWith(
+      WS,
+      CRM_DASHBOARD_ROW_LIMITS['crm-leads'],
+    )
+    expect(rows[0]).toMatchObject({
+      team: 'Inside Sales',
+      sellerResponseMinutes: 30,
+      cycleDays: null,
+    })
+  })
+
+  it('serves opportunities with the owner team', async () => {
+    repo.opportunities.mockResolvedValue(
+      ok([
+        {
+          id: 'o1',
+          name: 'Deal',
+          ownerId: 'u1',
+          createdAt: NOW,
+          updatedAt: NOW,
+        } as never,
+      ]),
+    )
+    const rows = expectOk(
+      await CrmDashboardSourceService.rows('u1', WS, 'crm-opportunities', NOW),
+    )
+    expect(rows[0]).toMatchObject({ id: 'o1', team: 'Inside Sales' })
+  })
+
+  it('serves the lead stage moves of the window', async () => {
+    repo.stageEvents.mockResolvedValue(
+      ok([
+        {
+          id: 'e1',
+          leadId: 'l1',
+          fromStage: 'RECEIVED',
+          toStage: 'QUALIFIED',
+          mode: 'MANUAL',
+          source: 'manual',
+          actorId: 'u1',
+          createdAt: NOW,
+          actor: { name: 'Ana' },
+          lead: { name: 'Lead', ownerId: 'u1' },
+        } as never,
+      ]),
+    )
+    const rows = expectOk(
+      await CrmDashboardSourceService.rows(
+        'u1',
+        WS,
+        'crm-lead-stage-events',
+        NOW,
+      ),
+    )
+    expect(rows[0]).toMatchObject({
+      toStage: 'Lead qualificado',
+      owner: 'Ana',
+      team: 'Inside Sales',
+    })
+    expect(repo.stageEvents.mock.calls[0][1].getTime()).toBeLessThan(
+      NOW.getTime() - 399 * 86_400_000,
+    )
+  })
+
+  it('propagates a team lookup failure', async () => {
+    repo.memberTeams.mockResolvedValue(err(databaseError('boom')))
+    expectErr(
+      await CrmDashboardSourceService.rows('u1', WS, 'crm-leads', NOW),
+      'DATABASE_ERROR',
     )
   })
 
