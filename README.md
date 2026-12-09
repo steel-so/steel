@@ -25,8 +25,8 @@
     <img src="https://www.react.doctor/share/badge?p=steel&s=84&e=1&w=62&f=31" alt="React Doctor" />
   </a>
 
-  <a href="https://codecov.io/gh/StratusTI/steel">
-    <img src="https://codecov.io/gh/StratusTI/steel/graph/badge.svg?token=3c586d5c-e149-4988-b7ec-480ee0a75864" alt="Codecov" /> <!-- gitleaks:allow — Codecov's badge graph token is meant to be public in READMEs, it's not an API credential -->
+  <a href="https://app.codecov.io/github/steel-so/steel">
+    <img src="https://codecov.io/gh/steel-so/steel/graph/badge.svg" alt="Codecov" />
   </a>
 
   <a href="https://github.com/steel-so/steel/actions/workflows/ci.yml">
