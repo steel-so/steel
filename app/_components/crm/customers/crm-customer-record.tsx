@@ -35,6 +35,7 @@ import {
 import { useCrmLeadRecord } from '@/src/hooks/use-crm-lead-record'
 import { useCrmWorkspaceLookups } from '@/src/hooks/use-crm-workspace-lookups'
 import { CRM_RENEWAL_STATUS_LABELS } from '@/src/lib/crm-customer-renewals'
+import { contactAttemptDetail } from '@/src/lib/whatsapp/lead-contact'
 import type {
   CrmCustomerBillingType,
   CrmCustomerContractDTO,
@@ -325,10 +326,7 @@ function LeadHistory({
       id: item.id,
       at: item.occurredAt,
       title: `${CHANNEL_LABELS[item.channel]} com ${item.contactedWith}`,
-      detail:
-        item.outcome === 'REACHED'
-          ? 'Conseguiu falar'
-          : 'Tentativa sem retorno',
+      detail: contactAttemptDetail(item),
     })),
     ...(meetings.data ?? []).map((item) => ({
       id: item.id,

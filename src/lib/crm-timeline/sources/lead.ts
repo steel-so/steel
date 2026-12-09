@@ -1,7 +1,4 @@
-import {
-  BLOCKED_ATTEMPT_NOTE,
-  OPEN_CONVERSATION_NOTE,
-} from '@/src/lib/whatsapp/lead-contact'
+import { contactAttemptOutcomeLabel } from '@/src/lib/whatsapp/lead-contact'
 import type { TimelineEntry } from '../types'
 import {
   entry,
@@ -147,7 +144,7 @@ export const leadContactSource: TimelineSource = {
           category: 'CONVERSATION',
           action:
             a.outcome === 'REACHED' ? 'contact.reached' : 'contact.attempted',
-          summary: `${CHANNEL_LABELS[a.channel] ?? a.channel} com ${a.contactedWith}: ${attemptOutcomeLabel(a)}`,
+          summary: `${CHANNEL_LABELS[a.channel] ?? a.channel} com ${a.contactedWith}: ${contactAttemptOutcomeLabel(a)}`,
           occurredAt: a.occurredAt,
           actorId: a.createdById,
           origin: 'USER',
@@ -169,16 +166,6 @@ export const leadContactSource: TimelineSource = {
       ),
     ]
   },
-}
-
-function attemptOutcomeLabel(a: {
-  outcome: string
-  note: string | null
-}): string {
-  if (a.outcome === 'REACHED') return 'conseguiu falar'
-  if (a.note?.startsWith(OPEN_CONVERSATION_NOTE)) return 'conversa aberta'
-  if (a.note?.startsWith(BLOCKED_ATTEMPT_NOTE)) return 'bloqueada'
-  return 'sem retorno'
 }
 
 /**

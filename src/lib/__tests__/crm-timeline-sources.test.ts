@@ -182,6 +182,7 @@ describe('lead sources', () => {
 
   it('labels a freshly opened chat as an open conversation, not a miss', async () => {
     const db = fakeDb({
+      crmLeadMeeting: [],
       crmLeadContactAttempt: [
         {
           id: 'a2',

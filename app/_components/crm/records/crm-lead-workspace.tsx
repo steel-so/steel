@@ -57,6 +57,7 @@ import {
 } from '@/src/lib/crm-lead-list-filters'
 import { crmLeadLossLabel } from '@/src/lib/crm-lead-loss'
 import { REVERT_TARGET_MESSAGES } from '@/src/lib/crm-lead-revert'
+import { contactAttemptDetail } from '@/src/lib/whatsapp/lead-contact'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
@@ -605,10 +606,7 @@ function LeadSheet({
             ? Mail01Icon
             : TelephoneIcon,
       title: `${CHANNEL_LABELS[item.channel]} com ${item.contactedWith}`,
-      detail:
-        item.outcome === 'REACHED'
-          ? 'Conseguiu falar'
-          : 'Tentativa sem retorno',
+      detail: contactAttemptDetail(item),
     })),
     ...(meetings.data ?? []).map((item) => ({
       id: item.id,
