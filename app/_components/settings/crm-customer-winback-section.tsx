@@ -97,6 +97,13 @@ export function CrmCustomerWinbackSection({
                 Campanha de recuperação
               </FieldLabel>
               <Select
+                items={[
+                  { value: NONE, label: 'Nenhuma' },
+                  ...campaigns.map((campaign) => ({
+                    value: campaign.id,
+                    label: campaign.name,
+                  })),
+                ]}
                 value={campaignId ?? NONE}
                 onValueChange={(value) =>
                   setCampaignId(value === NONE ? null : (value as string))

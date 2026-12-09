@@ -104,7 +104,7 @@ export function CrmOpportunitiesOverview({
           className='lg:col-span-3'
           action={
             <Link
-              href={`${base}/pipelines`}
+              href={`${base}/settings/pipelines`}
               className='text-muted-foreground text-xs hover:text-foreground'
             >
               Configurar funis

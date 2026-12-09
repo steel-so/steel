@@ -31,7 +31,7 @@ export function SettingsPageFrame({
           </HeaderBreadcrumbCrumb>
         </HeaderBreadcrumbList>
       </HeaderInternalNavigation>
-      <div className='w-full max-w-3xl space-y-6 p-6'>
+      <div className='w-full max-w-4xl space-y-6 p-6'>
         <div>
           <H3>{title}</H3>
           <Muted>{description}</Muted>

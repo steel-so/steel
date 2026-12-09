@@ -2,11 +2,13 @@ import {
   BlockedIcon,
   ChartHistogramIcon,
   FilterIcon,
+  Notification01Icon,
   Route01Icon,
   SecurityLockIcon,
   Shapes01Icon,
   TargetDollarIcon,
   UserMultipleIcon,
+  UserShield01Icon,
   ViewIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import type { ReactNode } from 'react'
@@ -23,7 +25,7 @@ import { CrmPipelineSettingsSection } from '@/app/_components/settings/crm-pipel
 import { CrmPrivacySection } from '@/app/_components/settings/crm-privacy-section'
 import { CrmProfilesSection } from '@/app/_components/settings/crm-profiles-section'
 import { CrmRetentionSettingsSection } from '@/app/_components/settings/crm-retention-settings-section'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 
 type IconType = Parameters<
   typeof import('@/components/icon/icon').SteelIcon
@@ -38,14 +40,20 @@ export interface CrmSettingsSection {
   render: (workspaceId: string) => ReactNode
 }
 
-function Titled({ title, children }: { title: string; children: ReactNode }) {
+function Panel({ children }: { children: ReactNode }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className='flex flex-col gap-2'>
+      <h2 className='font-medium text-muted-foreground text-sm'>{title}</h2>
+      {children}
+    </section>
   )
 }
 
@@ -69,9 +77,9 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: Route01Icon,
     description: 'Funis e etapas de leads e oportunidades.',
     render: (id) => (
-      <Titled title='Funis'>
+      <Panel>
         <CrmPipelinesPanel workspaceId={id} />
-      </Titled>
+      </Panel>
     ),
   },
   {
@@ -94,7 +102,7 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     id: 'goals',
     label: 'Avisos de metas',
     group: 'Funil de vendas',
-    icon: TargetDollarIcon,
+    icon: Notification01Icon,
     description: 'Avisos de progresso, conclusão e risco das metas.',
     render: (id) => <CrmGoalsSettingsSection workspaceId={id} />,
   },
@@ -107,8 +115,12 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
       'Validade de propostas, regras de negócios e responsável automático.',
     render: (id) => (
       <div className='flex flex-col gap-6'>
-        <CrmDealsSettingsSection workspaceId={id} />
-        <CrmOpportunityOwnerSection workspaceId={id} />
+        <Group title='Propostas e negócios'>
+          <CrmDealsSettingsSection workspaceId={id} />
+        </Group>
+        <Group title='Responsável automático'>
+          <CrmOpportunityOwnerSection workspaceId={id} />
+        </Group>
       </div>
     ),
   },
@@ -121,8 +133,12 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
       'Retenção de clientes insatisfeitos e recuperação dos que ficarem inativos.',
     render: (id) => (
       <div className='flex flex-col gap-6'>
-        <CrmRetentionSettingsSection workspaceId={id} />
-        <CrmCustomerWinbackSection workspaceId={id} />
+        <Group title='Retenção'>
+          <CrmRetentionSettingsSection workspaceId={id} />
+        </Group>
+        <Group title='Recuperação'>
+          <CrmCustomerWinbackSection workspaceId={id} />
+        </Group>
       </div>
     ),
   },
@@ -133,16 +149,16 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     icon: Shapes01Icon,
     description: 'Campos extras de leads, pessoas, empresas e oportunidades.',
     render: (id) => (
-      <Titled title='Campos customizados'>
+      <Panel>
         <CrmCustomFieldsPanel workspaceId={id} />
-      </Titled>
+      </Panel>
     ),
   },
   {
     id: 'profiles',
     label: 'Perfis de acesso',
     group: 'Governança',
-    icon: UserMultipleIcon,
+    icon: UserShield01Icon,
     description: 'O que cada perfil enxerga e edita no CRM.',
     render: (id) => <CrmProfilesSection workspaceId={id} />,
   },
@@ -162,9 +178,9 @@ export const CRM_SETTINGS_SECTIONS: CrmSettingsSection[] = [
     description:
       'E-mails, telefones e domínios que a empresa não quer contatar.',
     render: (id) => (
-      <Titled title='Lista de bloqueio'>
+      <Panel>
         <CommunicationBlockPanel workspaceId={id} />
-      </Titled>
+      </Panel>
     ),
   },
   {

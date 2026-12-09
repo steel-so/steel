@@ -28,7 +28,7 @@ export function CrmOnboardingChecklist({
           title: 'Montar o funil de vendas',
           description:
             'As etapas pelas quais cada oportunidade passa, de “novo” até “ganho”.',
-          href: `/${slug}/crm/pipelines`,
+          href: `/${slug}/crm/settings/pipelines`,
           actionLabel: 'Abrir funis',
           done: pipelines.items.length > 0,
           loading: pipelines.isLoading,

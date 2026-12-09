@@ -1,7 +1,7 @@
 'use client'
 
 import { useCookieConsent } from '@/app/_components/user/cookie-consent/provider'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 
 export function CrmPrivacySection() {
@@ -10,9 +10,6 @@ export function CrmPrivacySection() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Privacidade</CardTitle>
-      </CardHeader>
       <CardContent>
         <div className='flex items-center justify-between gap-4'>
           <div className='space-y-1'>
