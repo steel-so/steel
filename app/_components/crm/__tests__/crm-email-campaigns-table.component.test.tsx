@@ -18,34 +18,25 @@ const notify = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
 
-vi.mock('@/src/hooks/use-crm-workspace-lookups', () => ({
-  useCrmWorkspaceLookups: () => ({ lookups: undefined }),
-}))
-
-// The generic grid is covered elsewhere; here it is a thin stub that exposes
-// the header action and lets a test "open" a record row.
-vi.mock('@/app/_components/crm/table/data-table', () => ({
-  DataTable: (props: {
-    data: { id: string; subject: string }[]
-    isLoading: boolean
-    headerAction?: React.ReactNode
-    onOpenRecord?: (r: { id: string }) => void
-  }) => (
-    <div>
-      {props.headerAction}
-      {props.isLoading ? <p>grid-loading</p> : null}
-      {props.data.map((row) => (
-        <button
-          key={row.id}
-          type='button'
-          onClick={() => props.onOpenRecord?.(row)}
-        >
-          abrir {row.subject}
-        </button>
-      ))}
-    </div>
-  ),
-}))
+vi.mock('@/src/hooks/use-crm-workspace-lookups', () => {
+  const kinds = [
+    'users',
+    'companies',
+    'people',
+    'opportunities',
+    'pipelines',
+    'stages',
+    'products',
+  ]
+  return {
+    useCrmWorkspaceLookups: () => ({
+      lookups: {
+        maps: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+        options: Object.fromEntries(kinds.map((kind) => [kind, []])),
+      },
+    }),
+  }
+})
 
 // The sender picker has its own test (email-sender-picker.component.test).
 vi.mock('@/app/_components/crm/email-sender-picker', () => ({
@@ -317,16 +308,15 @@ describe('<CrmEmailCampaignsTable /> detail', () => {
         ],
       },
     ])
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'abrir Promo de junho' }),
-    )
+    fireEvent.click(await screen.findByText('Promo de junho'))
 
-    expect(await screen.findByText('Destinatários (2)')).toBeTruthy()
-    expect(screen.getByText('mkt@acme.com')).toBeTruthy()
-    expect(screen.getByText('Enviada')).toBeTruthy()
-    expect(screen.getByText('Conteúdo da promo')).toBeTruthy()
-    expect(screen.getByText('Enviado')).toBeTruthy()
-    expect(screen.getByText('Falhou')).toBeTruthy()
-    expect(screen.getByText('Caixa cheia')).toBeTruthy()
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(await sheet.findByText('Destinatários (2)')).toBeTruthy()
+    expect(sheet.getByText('mkt@acme.com')).toBeTruthy()
+    expect(sheet.getByText('Enviada')).toBeTruthy()
+    expect(sheet.getByText('Conteúdo da promo')).toBeTruthy()
+    expect(sheet.getByText('Enviado')).toBeTruthy()
+    expect(sheet.getByText('Falhou')).toBeTruthy()
+    expect(sheet.getByText('Caixa cheia')).toBeTruthy()
   })
 })
