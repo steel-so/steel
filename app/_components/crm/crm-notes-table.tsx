@@ -78,7 +78,7 @@ export function CrmNotesTable({
   slug: string
 }) {
   const list = useCrmResourceList<CrmNoteDTO>(workspaceId, 'notes')
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
 
@@ -93,6 +93,7 @@ export function CrmNotesTable({
       lookups={lookups}
       isLoading={isLoading}
       error={error}
+      retrying={isRetrying}
       searchPlaceholder='Buscar notas…'
       refetch={refetch}
     />

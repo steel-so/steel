@@ -122,7 +122,7 @@ export function CrmProductsTable({
   slug: string
 }) {
   const list = useCrmResourceList<CrmProductDTO>(workspaceId, 'products')
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
 
   const [kindFilter, setKindFilter] = useState<KindFilter>('ALL')
@@ -146,6 +146,7 @@ export function CrmProductsTable({
       lookups={lookups}
       isLoading={isLoading}
       error={error}
+      retrying={isRetrying}
       searchPlaceholder='Buscar produtos e serviços…'
       refetch={refetch}
       headerExtra={

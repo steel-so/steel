@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { WORKFLOW_TEMPLATES } from '@/app/_components/crm/workflow/workflow-templates'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -78,7 +79,9 @@ export function CrmWorkflowsTable({
   slug: string
 }) {
   const router = useRouter()
-  const { data: workflows, isLoading, refetch } = useCrmWorkflows(workspaceId)
+  const workflowsQuery = useCrmWorkflows(workspaceId)
+  const { data: workflows, isLoading, refetch } = workflowsQuery
+  const tableState = queryTableState(workflowsQuery)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, [])
   const columns = React.useMemo(() => COLUMNS, [])
   // The failure and in-flight counters come nested in `stats`; the grid reads flat keys.
@@ -104,6 +107,8 @@ export function CrmWorkflowsTable({
       createTitle='workflow'
       lookups={lookups}
       isLoading={isLoading}
+      error={tableState.error}
+      retrying={tableState.retrying}
       searchPlaceholder='Buscar workflows…'
       refetch={refetch}
       disableInlineCreate

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import * as React from 'react'
 import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
+import { queryTableState } from '@/app/_components/crm/table/query-table-state'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import {
@@ -134,7 +135,9 @@ export function CrmReportsTable({
   slug: string
 }) {
   const router = useRouter()
-  const { data: reports, isLoading, refetch } = useCrmReports(workspaceId)
+  const reportsQuery = useCrmReports(workspaceId)
+  const { data: reports, isLoading, refetch } = reportsQuery
+  const tableState = queryTableState(reportsQuery)
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = React.useMemo(() => COLUMNS, [])
 
@@ -148,6 +151,8 @@ export function CrmReportsTable({
       createTitle='relatório'
       lookups={lookups}
       isLoading={isLoading}
+      error={tableState.error}
+      retrying={tableState.retrying}
       searchPlaceholder='Buscar relatórios…'
       refetch={refetch}
       disableInlineCreate

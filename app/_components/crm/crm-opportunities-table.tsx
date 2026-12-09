@@ -160,7 +160,7 @@ export function CrmOpportunitiesTable({
     workspaceId,
     'opportunities',
   )
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const { data: customFields } = useCrmCustomFields(workspaceId, 'OPPORTUNITY')
 
@@ -367,6 +367,7 @@ export function CrmOpportunitiesTable({
           beforePatch={beforePatch}
           isLoading={isLoading}
           error={error}
+          retrying={isRetrying}
           searchPlaceholder='Buscar oportunidades…'
           refetch={refetch}
           headerExtra={

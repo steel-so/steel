@@ -159,7 +159,7 @@ export function CrmCompaniesTable({
   slug: string
 }) {
   const list = useCrmResourceList<CrmCompanyDTO>(workspaceId, 'companies')
-  const { items, isLoading, error, refetch } = list
+  const { items, isLoading, error, isRetrying, refetch } = list
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const { data: customFields } = useCrmCustomFields(workspaceId, 'COMPANY')
   const canEdit = useCan('companies', 'EDIT')
@@ -193,6 +193,7 @@ export function CrmCompaniesTable({
           lookups={lookups}
           isLoading={isLoading}
           error={error}
+          retrying={isRetrying}
           searchPlaceholder='Buscar empresas…'
           refetch={refetch}
           headerExtra={

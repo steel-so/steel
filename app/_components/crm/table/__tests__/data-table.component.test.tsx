@@ -54,7 +54,9 @@ const ROWS = Array.from({ length: 25 }, (_, i) => {
   }
 })
 
-function renderEmptyTable(props: { error?: string | null } = {}) {
+function renderEmptyTable(
+  props: { error?: string | null; retrying?: boolean } = {},
+) {
   const refetch = vi.fn()
   render(
     <DataTable
@@ -200,8 +202,14 @@ describe('<DataTable /> (CRM grid on TanStack Table v9)', () => {
 
     expect(screen.getByText('Não foi possível carregar a lista')).toBeTruthy()
     expect(screen.getByText('Erro de rede. Tente novamente.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a calm banner while a rate-limited list is retried', () => {
+    renderEmptyTable({ retrying: true })
+
+    expect(screen.getByText(/Tentando de novo/)).toBeTruthy()
   })
 
   it('keeps a single create button on the empty state', () => {
