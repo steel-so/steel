@@ -5,7 +5,7 @@ import {
   ArrowUp01Icon,
   PlusSignIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { TableNoResults } from '@/app/_components/crm/table/table-no-results'
 import { TablePagination } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
@@ -15,6 +15,10 @@ import {
   TableToolbar,
   type TableToolbarAnchors,
 } from '@/app/_components/crm/table/table-toolbar'
+import {
+  TABLE_PAGE_SIZES,
+  useTablePagination,
+} from '@/app/_components/crm/table/use-table-pagination'
 import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
@@ -47,19 +51,7 @@ export type RecordColumn<T> = {
   sortValue?: (row: T) => RecordSortValue
 }
 
-export const RECORD_PAGE_SIZES = [10, 25, 50, 100]
-const DEFAULT_PAGE_SIZE = 25
-
-const pageSizeKey = (title: string) => `crm-table-page-size:${title}`
-
-function readPageSize(title: string): number {
-  try {
-    const stored = Number(window.localStorage.getItem(pageSizeKey(title)))
-    return RECORD_PAGE_SIZES.includes(stored) ? stored : DEFAULT_PAGE_SIZE
-  } catch {
-    return DEFAULT_PAGE_SIZE
-  }
-}
+export const RECORD_PAGE_SIZES = TABLE_PAGE_SIZES
 
 const collator = new Intl.Collator('pt-BR', {
   numeric: true,
@@ -283,35 +275,13 @@ export function CrmRecordTable<T extends RecordRow>({
         : rows,
     [rows, columns, sort],
   )
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [pageIndex, setPageIndex] = useState(0)
-  useEffect(() => {
-    setPageSize(readPageSize(title))
-  }, [title])
-  const resetKey = `${search}|${activeFilters ?? 0}|${rows.length}`
-  const [seenResetKey, setSeenResetKey] = useState(resetKey)
-  if (seenResetKey !== resetKey) {
-    setSeenResetKey(resetKey)
-    setPageIndex(0)
-  }
-  const pageCount = Math.max(Math.ceil(sortedRows.length / pageSize), 1)
-  const currentPage = Math.min(pageIndex, pageCount - 1)
-  const pageRows = useMemo(
-    () =>
-      sortedRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize),
-    [sortedRows, currentPage, pageSize],
+  const pagination = useTablePagination(
+    sortedRows,
+    title,
+    `${search}|${activeFilters ?? 0}`,
   )
-  const changePageSize = (size: number) => {
-    setPageSize(size)
-    setPageIndex(0)
-    try {
-      window.localStorage.setItem(pageSizeKey(title), String(size))
-    } catch {
-      // storage unavailable: the choice just lasts for this session
-    }
-  }
-  const showPagination =
-    pageCount > 1 || sortedRows.length > RECORD_PAGE_SIZES[0]
+  const pageRows = pagination.pageRows
+  const showPagination = pagination.show
   const allChecked =
     pageRows.length > 0 && pageRows.every((row) => checked.has(row.id))
   const toggle = (id: string, on: boolean) => {
@@ -509,12 +479,12 @@ export function CrmRecordTable<T extends RecordRow>({
           totalCount={rows.length}
           selectionLabel='selecionado(s)'
           hideEmptySelection
-          pageIndex={currentPage}
-          pageCount={pageCount}
-          pageSize={pageSize}
-          pageSizes={RECORD_PAGE_SIZES}
-          onPageSizeChange={changePageSize}
-          onPageChange={setPageIndex}
+          pageIndex={pagination.pageIndex}
+          pageCount={pagination.pageCount}
+          pageSize={pagination.pageSize}
+          pageSizes={pagination.pageSizes}
+          onPageSizeChange={pagination.onPageSizeChange}
+          onPageChange={pagination.onPageChange}
         />
       ) : null}
     </div>

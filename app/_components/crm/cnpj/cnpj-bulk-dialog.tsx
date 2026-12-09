@@ -2,8 +2,10 @@
 
 import { Database01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
+import { PagedTableFooter } from '@/app/_components/crm/table/table-pagination'
 import { TABLE_HEAD_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
+import { usePagedTableView } from '@/app/_components/crm/table/use-table-pagination'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
@@ -78,6 +80,8 @@ export function CnpjBulkDialog({
     ],
     (run) => `${formatMoment(run.createdAt)} ${RUN_STATUS_LABELS[run.status]}`,
   )
+
+  const pager = usePagedTableView(view, 'cnpj-runs')
 
   function submit() {
     start.mutate(
@@ -170,84 +174,87 @@ export function CnpjBulkDialog({
         </DialogFooter>
 
         {runs.data && runs.data.length > 0 ? (
-          <div className='overflow-x-auto'>
-            <TableToolbar
-              className='px-0 pt-0'
-              search={view.search}
-              onSearch={view.setSearch}
-              searchPlaceholder='Buscar consultas'
-              sortOptions={view.sortOptions}
-              sort={view.sort}
-              onSortChange={view.setSort}
-            />
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className={TABLE_HEAD_CLASS}>Início</TableHead>
-                  <TableHead className={TABLE_HEAD_CLASS}>Situação</TableHead>
-                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
-                    Progresso
-                  </TableHead>
-                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
-                    Atualizadas
-                  </TableHead>
-                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
-                    Sem registro
-                  </TableHead>
-                  <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
-                    Falhas
-                  </TableHead>
-                  <TableHead className='w-px'>
-                    <span className='sr-only'>Ações</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {view.view.map((run) => (
-                  <TableRow key={run.id}>
-                    <TableCell className='whitespace-nowrap'>
-                      {formatMoment(run.createdAt)}
-                    </TableCell>
-                    <TableCell>
-                      <div className='flex flex-col gap-1'>
-                        <Badge variant={RUN_STATUS_VARIANT[run.status]}>
-                          {RUN_STATUS_LABELS[run.status]}
-                        </Badge>
-                        {run.error ? (
-                          <span className='max-w-48 break-words text-destructive text-xs'>
-                            {run.error}
-                          </span>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell className='text-right tabular-nums'>
-                      {run.processed} / {run.total}
-                    </TableCell>
-                    <TableCell className='text-right tabular-nums'>
-                      {run.enriched}
-                    </TableCell>
-                    <TableCell className='text-right tabular-nums'>
-                      {run.notFound + run.invalid}
-                    </TableCell>
-                    <TableCell className='text-right tabular-nums'>
-                      {run.failed}
-                    </TableCell>
-                    <TableCell>
-                      {LIVE_CNPJ_RUN_STATUSES.includes(run.status) ? (
-                        <Button
-                          size='sm'
-                          variant='outline'
-                          disabled={cancel.isPending || run.cancelRequested}
-                          onClick={() => stop(run.id)}
-                        >
-                          {run.cancelRequested ? 'Cancelando…' : 'Cancelar'}
-                        </Button>
-                      ) : null}
-                    </TableCell>
+          <div className='flex flex-col gap-2'>
+            <div className='overflow-x-auto'>
+              <TableToolbar
+                className='px-0 pt-0'
+                search={view.search}
+                onSearch={view.setSearch}
+                searchPlaceholder='Buscar consultas'
+                sortOptions={view.sortOptions}
+                sort={view.sort}
+                onSortChange={view.setSort}
+              />
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className={TABLE_HEAD_CLASS}>Início</TableHead>
+                    <TableHead className={TABLE_HEAD_CLASS}>Situação</TableHead>
+                    <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                      Progresso
+                    </TableHead>
+                    <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                      Atualizadas
+                    </TableHead>
+                    <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                      Sem registro
+                    </TableHead>
+                    <TableHead className={cn(TABLE_HEAD_CLASS, 'text-right')}>
+                      Falhas
+                    </TableHead>
+                    <TableHead className='w-px'>
+                      <span className='sr-only'>Ações</span>
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {pager.pageRows.map((run) => (
+                    <TableRow key={run.id}>
+                      <TableCell className='whitespace-nowrap'>
+                        {formatMoment(run.createdAt)}
+                      </TableCell>
+                      <TableCell>
+                        <div className='flex flex-col gap-1'>
+                          <Badge variant={RUN_STATUS_VARIANT[run.status]}>
+                            {RUN_STATUS_LABELS[run.status]}
+                          </Badge>
+                          {run.error ? (
+                            <span className='max-w-48 break-words text-destructive text-xs'>
+                              {run.error}
+                            </span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {run.processed} / {run.total}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {run.enriched}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {run.notFound + run.invalid}
+                      </TableCell>
+                      <TableCell className='text-right tabular-nums'>
+                        {run.failed}
+                      </TableCell>
+                      <TableCell>
+                        {LIVE_CNPJ_RUN_STATUSES.includes(run.status) ? (
+                          <Button
+                            size='sm'
+                            variant='outline'
+                            disabled={cancel.isPending || run.cancelRequested}
+                            onClick={() => stop(run.id)}
+                          >
+                            {run.cancelRequested ? 'Cancelando…' : 'Cancelar'}
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <PagedTableFooter pagination={pager} />
           </div>
         ) : null}
       </DialogContent>

@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import type { TablePaginationState } from './use-table-pagination'
 
 export function TablePagination({
   selectedCount,
@@ -116,5 +117,27 @@ export function TablePagination({
         </div>
       </div>
     </div>
+  )
+}
+
+/** Footer for lists paged with `useTablePagination`; hidden for short lists. */
+export function PagedTableFooter({
+  pagination,
+}: {
+  pagination: Omit<TablePaginationState<unknown>, 'pageRows'>
+}) {
+  if (!pagination.show) return null
+  return (
+    <TablePagination
+      selectedCount={0}
+      totalCount={pagination.totalCount}
+      hideEmptySelection
+      pageIndex={pagination.pageIndex}
+      pageCount={pagination.pageCount}
+      pageSize={pagination.pageSize}
+      pageSizes={pagination.pageSizes}
+      onPageSizeChange={pagination.onPageSizeChange}
+      onPageChange={pagination.onPageChange}
+    />
   )
 }
