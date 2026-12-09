@@ -8,6 +8,7 @@ import {
   formatAggregate,
   formatCell,
   formatDurationMinutes,
+  integerTicks,
   periodStart,
   type Row,
   viewRows,
@@ -358,5 +359,54 @@ describe('module sources', () => {
     expect(crm).toContain('socials')
     expect(crm).toContain('whatsapp-conversations')
     expect(crm).not.toContain('sd-tickets')
+  })
+})
+
+describe('integerTicks', () => {
+  const counts = (values: Record<string, number>) =>
+    aggregateChart(
+      Object.entries(values).flatMap(([status, n]) =>
+        Array.from({ length: n }, () => ({ status })),
+      ),
+      chart({ chartType: 'vertical', xField: 'status' }),
+    )
+
+  it('marks whole numbers up to the highest count', () => {
+    expect(integerTicks(counts({ a: 1, b: 3 }), false)).toEqual([0, 1, 2, 3])
+    expect(integerTicks(counts({ a: 1 }), false)).toEqual([0, 1])
+  })
+
+  it('thins the marks out for large counts, keeping them whole', () => {
+    expect(integerTicks(counts({ a: 12 }), false)).toEqual([0, 3, 6, 9, 12])
+  })
+
+  it('sums the series of stacked bars', () => {
+    const rows = [
+      { status: 'a', team: 'x' },
+      { status: 'a', team: 'y' },
+      { status: 'a', team: 'y' },
+    ]
+    const data = aggregateChart(
+      rows,
+      chart({ chartType: 'vertical', xField: 'status', groupBy: 'team' }),
+    )
+    expect(integerTicks(data, true)).toEqual([0, 1, 2, 3])
+    expect(integerTicks(data, false)).toEqual([0, 1, 2])
+  })
+
+  it('leaves averages and sums with fractions to the chart', () => {
+    const data = aggregateChart(
+      [
+        { status: 'a', value: 1 },
+        { status: 'a', value: 2 },
+      ],
+      chart({
+        chartType: 'vertical',
+        xField: 'status',
+        yField: 'value',
+        aggregation: 'avg',
+      }),
+    )
+    expect(integerTicks(data, false)).toBeNull()
   })
 })

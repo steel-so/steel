@@ -55,6 +55,8 @@ function formatSeconds(value: number | null): string {
   return value === null ? '—' : formatSlaSpan(value * 1000)
 }
 
+const NO_ANSWERS_HINT = 'Sem respostas avaliadas no período'
+
 function Metric({
   label,
   value,
@@ -122,11 +124,18 @@ function ReportBody({ report }: { report: WhatsAppSlaReportDTO }) {
         <Metric
           label='Tempo médio da primeira resposta'
           value={formatSeconds(firstResponse.averageSeconds)}
+          hint={
+            firstResponse.averageSeconds === null ? NO_ANSWERS_HINT : undefined
+          }
         />
         <Metric
           label='P90 da primeira resposta'
           value={formatSeconds(firstResponse.p90Seconds)}
-          hint='9 de cada 10 respondidas em até'
+          hint={
+            firstResponse.p90Seconds === null
+              ? NO_ANSWERS_HINT
+              : '9 de cada 10 foram respondidas dentro desse tempo'
+          }
         />
         <Metric
           label='Resolução no prazo'

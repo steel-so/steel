@@ -575,6 +575,60 @@ describe('CrmReportService — authz, persistence and data sources', () => {
       ])
     })
 
+    it('should report the status of WhatsApp conversations and broadcasts in Portuguese', async () => {
+      asRole('VIEWER')
+      mockedMembershipRepo.listWithUserByWorkspace.mockResolvedValue(ok([]))
+      mockedReportRepo.findById.mockResolvedValueOnce(
+        ok(
+          report({
+            source: 'whatsapp_conversation',
+            columns: ['status'],
+            query: null,
+          }),
+        ),
+      )
+      vi.mocked(WhatsAppConversationService.list).mockResolvedValue(
+        ok([
+          { id: 'c1', status: 'NEW', assignedUserId: null },
+          { id: 'c2', status: 'IN_PROGRESS', assignedUserId: null },
+          { id: 'c3', status: 'CLOSED', assignedUserId: null },
+        ] as never),
+      )
+
+      const conversations = expectOk(
+        await CrmReportService.runData('u1', 'ws1', 'r1'),
+      )
+      expect(conversations.rows).toEqual([
+        { 'whatsapp_conversation.status': 'Nova' },
+        { 'whatsapp_conversation.status': 'Em atendimento' },
+        { 'whatsapp_conversation.status': 'Encerrada' },
+      ])
+
+      mockedReportRepo.findById.mockResolvedValueOnce(
+        ok(
+          report({
+            source: 'whatsapp_broadcast',
+            columns: ['status'],
+            query: null,
+          }),
+        ),
+      )
+      vi.mocked(WhatsAppBroadcastService.list).mockResolvedValue(
+        ok([
+          { id: 'b1', status: 'DRAFT' },
+          { id: 'b2', status: 'RUNNING' },
+        ] as never),
+      )
+
+      const broadcasts = expectOk(
+        await CrmReportService.runData('u1', 'ws1', 'r1'),
+      )
+      expect(broadcasts.rows).toEqual([
+        { 'whatsapp_broadcast.status': 'Rascunho' },
+        { 'whatsapp_broadcast.status': 'Enviando' },
+      ])
+    })
+
     it('should add the team name and the contact custom fields to WhatsApp conversations', async () => {
       asRole('VIEWER')
       mockedReportRepo.findById.mockResolvedValue(

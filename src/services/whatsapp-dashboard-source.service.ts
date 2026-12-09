@@ -1,5 +1,8 @@
 import { logger } from '@/lib/axiom/logger'
 import { ok, type Result } from '@/src/lib/result'
+import type { WaLegacyTvSource } from '@/src/lib/whatsapp/dashboard-tv-rows'
+import { toWhatsAppBroadcastListDTO } from '@/src/mappers/whatsapp-broadcast.mapper'
+import { toWhatsAppConversationDTO } from '@/src/mappers/whatsapp-conversation.mapper'
 import {
   toWaAttendanceRows,
   toWaConversationEventRows,
@@ -14,6 +17,8 @@ import {
   toWaTemplateRows,
 } from '@/src/mappers/whatsapp-dashboard-messaging.mapper'
 import { toWaAiCampaignRecipientRows } from '@/src/mappers/whatsapp-dashboard-source.mapper'
+import { WhatsAppBroadcastRepository } from '@/src/repositories/whatsapp-broadcast.repository'
+import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppDashboardAttendanceRepository } from '@/src/repositories/whatsapp-dashboard-attendance.repository'
 import { WhatsAppDashboardMessagingRepository } from '@/src/repositories/whatsapp-dashboard-messaging.repository'
 import { WhatsAppDashboardSourceRepository } from '@/src/repositories/whatsapp-dashboard-source.repository'
@@ -184,5 +189,37 @@ export const WhatsAppDashboardSourceService = {
       })
     }
     return rows
+  },
+
+  /**
+   * Rows of the conversations and broadcast lists (the sources of the
+   * default dashboards) for a workspace the caller already authorised.
+   * Same contract as `rowsForWorkspace`: only the TV link calls it, and it
+   * must strip what a public screen cannot show.
+   */
+  async legacyRowsForWorkspace(
+    workspaceId: string,
+    source: WaLegacyTvSource,
+  ): Promise<Result<Record<string, unknown>[]>> {
+    if (source === 'whatsapp-conversations') {
+      const conversations =
+        await WhatsAppConversationRepository.listByWorkspace(workspaceId)
+      if (!conversations.ok) return conversations
+      return ok(
+        conversations.value.map(toWhatsAppConversationDTO) as unknown as Record<
+          string,
+          unknown
+        >[],
+      )
+    }
+    const broadcasts =
+      await WhatsAppBroadcastRepository.listByWorkspace(workspaceId)
+    if (!broadcasts.ok) return broadcasts
+    return ok(
+      broadcasts.value.map(toWhatsAppBroadcastListDTO) as unknown as Record<
+        string,
+        unknown
+      >[],
+    )
   },
 }

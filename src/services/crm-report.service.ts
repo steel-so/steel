@@ -7,6 +7,10 @@ import { formatCustomFieldValue } from '@/src/lib/custom-field-value'
 import { withBrazilianNinthDigit } from '@/src/lib/phone-br'
 import { err, ok, type Result } from '@/src/lib/result'
 import { formatDateTime } from '@/src/lib/whatsapp/conversation-export'
+import {
+  WA_BROADCAST_STATUS_LABELS,
+  WA_CONVERSATION_STATUS_LABELS,
+} from '@/src/lib/whatsapp/status-labels'
 import { toCrmReportDTO } from '@/src/mappers/crm-report.mapper'
 import {
   CrmCustomFieldDefinitionRepository,
@@ -85,11 +89,17 @@ async function withContactFieldColumns<T extends { contactId: string }>(
  * or the conversation's creation when the contact never wrote. The stored
  * `waId` is never changed.
  */
+/** Status of the database enum as the report shows it (unknown ones pass). */
+function statusLabel(labels: Record<string, string>, status?: string) {
+  return status === undefined ? undefined : (labels[status] ?? status)
+}
+
 async function withConversationColumns(
   workspaceId: string,
   conversations: Result<
     {
       id: string
+      status?: string
       assignedUserId: string | null
       contactId: string
       contactWaId?: string
@@ -122,6 +132,7 @@ async function withConversationColumns(
           ? undefined
           : withBrazilianNinthDigit(conversation.contactWaId),
       contactAt: contactAt ? formatDateTime(contactAt) : '',
+      status: statusLabel(WA_CONVERSATION_STATUS_LABELS, conversation.status),
       assignedUserName: conversation.assignedUserId
         ? (names.get(conversation.assignedUserId) ?? 'Ex-membro')
         : 'Sem atendente',
@@ -202,10 +213,19 @@ async function fetchSourceRows(
       )
     case 'whatsapp_ai_campaign':
       return campaignRecipientRows(actorId, workspaceId)
-    case 'whatsapp_broadcast':
-      return WhatsAppBroadcastService.list(actorId, workspaceId) as Promise<
-        Result<CrmReportRow[]>
-      >
+    case 'whatsapp_broadcast': {
+      const broadcasts = await WhatsAppBroadcastService.list(
+        actorId,
+        workspaceId,
+      )
+      if (!broadcasts.ok) return broadcasts
+      return ok(
+        broadcasts.value.map((broadcast) => ({
+          ...broadcast,
+          status: statusLabel(WA_BROADCAST_STATUS_LABELS, broadcast.status),
+        })) as unknown as CrmReportRow[],
+      )
+    }
     default:
       return ok([])
   }

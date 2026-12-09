@@ -10,7 +10,10 @@ import { crmTvLinkNotFound, notFound } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   isWaDashboardSource,
+  isWaLegacyTvSource,
+  pickWaLegacyTvRows,
   pickWaTvRows,
+  type WaLegacyTvSource,
 } from '@/src/lib/whatsapp/dashboard-tv-rows'
 import {
   toCrmDashboardTvLinkDTO,
@@ -36,7 +39,6 @@ import {
 } from '@/src/schemas/crm-sales-metrics.schema'
 import type { WaDashboardSource } from '@/src/schemas/whatsapp-dashboard.schema'
 import type {
-  CrmDashboardLookupsDTO,
   CrmDashboardTvBootDTO,
   CrmDashboardTvLinkDTO,
 } from '@/types/crm-dashboard'
@@ -46,7 +48,10 @@ import {
   assertModulePrivileged,
 } from './authz'
 import { CrmCompanyService } from './crm-company.service'
-import { loadDashboardLookups } from './crm-dashboard.service'
+import {
+  loadDashboardLookups,
+  loadDashboardMemberLookups,
+} from './crm-dashboard.service'
 import { CrmFormService } from './crm-form.service'
 import { CrmLeadService } from './crm-lead.service'
 import { CrmOpportunityService } from './crm-opportunity.service'
@@ -170,10 +175,17 @@ async function listWhatsAppRows(
   return ok(pickWaTvRows(source, rows.value as unknown as Row[]))
 }
 
-const NO_LOOKUPS: CrmDashboardLookupsDTO = {
-  pipelines: [],
-  stages: [],
-  users: [],
+/** Rows of the conversations or broadcasts of a Comunicação link. */
+async function listWhatsAppLegacyRows(
+  workspaceId: string,
+  source: WaLegacyTvSource,
+): Promise<Result<Row[]>> {
+  const rows = await WhatsAppDashboardSourceService.legacyRowsForWorkspace(
+    workspaceId,
+    source,
+  )
+  if (!rows.ok) return rows
+  return ok(pickWaLegacyTvRows(source, rows.value))
 }
 
 export const CrmDashboardTvService = {
@@ -315,13 +327,11 @@ export const CrmDashboardTvService = {
     if (!resolved.ok) return resolved
     const { link, dashboard } = resolved.value
 
-    // Only CRM rows carry stage/pipeline/owner ids; a Comunicação screen
-    // has nothing to translate and exposes no CRM names.
     const [widgets, lookups, workspace, clock] = await Promise.all([
       CrmDashboardWidgetRepository.listByDashboard(dashboard.id),
       dashboard.module === 'CRM'
         ? loadDashboardLookups(link.workspaceId)
-        : Promise.resolve(ok(NO_LOOKUPS)),
+        : loadDashboardMemberLookups(link.workspaceId),
       WorkspaceRepository.findById(link.workspaceId),
       CrmSalesMetricsService.clock(link.workspaceId),
     ])
@@ -392,6 +402,11 @@ export const CrmDashboardTvService = {
     // reads CRM rows and a CRM widget never reads WhatsApp ones.
     const source = parsed.data.source
     if (dashboard.module === 'COMMUNICATION') {
+      if (isWaLegacyTvSource(source)) {
+        const legacy = await listWhatsAppLegacyRows(link.workspaceId, source)
+        if (!legacy.ok) return legacy
+        return ok({ type: 'ROWS', rows: legacy.value })
+      }
       if (!isWaDashboardSource(source)) return ok({ type: 'ROWS', rows: [] })
       const rows = await listWhatsAppRows(link.workspaceId, source, now)
       if (!rows.ok) return rows

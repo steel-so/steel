@@ -1,7 +1,6 @@
 import type {
   WhatsAppAiCampaignActionRunStatus,
   WhatsAppBroadcastRecipientStatus,
-  WhatsAppBroadcastStatus,
   WhatsAppCostCategory,
   WhatsAppCostKind,
   WhatsAppCostSource,
@@ -19,6 +18,7 @@ import {
   deriveTemplateButtons,
   parseStoredButtons,
 } from '@/src/lib/whatsapp/buttons'
+import { WA_BROADCAST_STATUS_LABELS } from '@/src/lib/whatsapp/status-labels'
 import type {
   WaBroadcastRecipientData,
   WaCostData,
@@ -87,18 +87,6 @@ export const WA_SENTIMENT_LABELS: Record<WhatsAppSentiment, string> = {
   POSITIVE: 'Positivo',
   NEUTRAL: 'Neutro',
   NEGATIVE: 'Negativo',
-}
-
-export const WA_BROADCAST_STATUS_LABELS: Record<
-  WhatsAppBroadcastStatus,
-  string
-> = {
-  DRAFT: 'Rascunho',
-  QUEUED: 'Agendada',
-  RUNNING: 'Enviando',
-  PAUSED: 'Pausada',
-  DONE: 'Concluída',
-  FAILED: 'Falhou',
 }
 
 export const WA_BROADCAST_RECIPIENT_STATUS_LABELS: Record<

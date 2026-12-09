@@ -207,6 +207,30 @@ describe('<CrmDashboardTv />', () => {
     )
   })
 
+  it('writes the date in lowercase pt-BR, as a sentence', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-09T12:00:00.000Z'))
+    mockFetch([
+      { match: 'kind=wins-feed', data: { kind: 'wins-feed', rows: [] } },
+    ])
+    render(
+      <CrmDashboardTv
+        title='TV'
+        settings={SETTINGS}
+        widgets={WIDGETS}
+        workspaceId='ws1'
+        timeZone='America/Sao_Paulo'
+      />,
+    )
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_100)
+    })
+    expect(screen.getByTestId('tv-day').textContent).toBe(
+      'quarta-feira, 9 de dezembro',
+    )
+    expect(screen.getByTestId('tv-day').className).not.toContain('capitalize')
+  })
+
   it('celebrates a win that arrives after the first poll', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let rows: (typeof WIN)[] = []

@@ -12,6 +12,10 @@ import ReactGridLayout, {
   type Layout,
   useContainerWidth,
 } from 'react-grid-layout'
+import {
+  compactLayout,
+  isCompactWidth,
+} from '@/app/_components/crm/dashboard/compact-layout'
 import { DashboardDisplayProvider } from '@/app/_components/crm/dashboard/dashboard-display'
 import { winSentence } from '@/app/_components/crm/dashboard/sales/sales-blocks'
 import { SALES_TONE_TEXT } from '@/app/_components/crm/dashboard/sales/sales-tone'
@@ -39,6 +43,7 @@ export const TV_WINS_POLL_MS = 15_000
 export const CELEBRATION_MS = 7_000
 const CURSOR_IDLE_MS = 4_000
 const MIN_ROW_HEIGHT = 24
+const COMPACT_ROW_HEIGHT = 40
 const MARGIN = 14
 
 type Win = SalesMetricOf<'wins-feed'>['rows'][number]
@@ -332,7 +337,7 @@ const CLOCK_TIME = (timeZone: string) =>
 const CLOCK_DAY = (timeZone: string) =>
   new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long',
-    day: '2-digit',
+    day: 'numeric',
     month: 'long',
     timeZone,
   })
@@ -415,22 +420,27 @@ export function CrmDashboardTv({
     return () => window.removeEventListener('resize', sync)
   }, [containerRef])
 
+  // Celular: a tela não cabe inteira; empilha os blocos e rola.
+  const compact = mounted && isCompactWidth(width)
   const layout: Layout = React.useMemo(
     () =>
-      visible.map((widget) => ({
-        i: widget.id,
-        x: widget.x,
-        y: widget.y,
-        w: widget.w,
-        h: widget.h,
-        static: true,
-      })),
-    [visible],
+      compact
+        ? compactLayout(visible).map((item) => ({ ...item, static: true }))
+        : visible.map((widget) => ({
+            i: widget.id,
+            x: widget.x,
+            y: widget.y,
+            w: widget.w,
+            h: widget.h,
+            static: true,
+          })),
+    [visible, compact],
   )
   // A tela inteira cabe na TV: a altura da linha vem da altura útil.
   const rows = visible.reduce((max, w) => Math.max(max, w.y + w.h), 0)
-  const rowHeight =
-    rows > 0 && height > 0
+  const rowHeight = compact
+    ? COMPACT_ROW_HEIGHT
+    : rows > 0 && height > 0
       ? Math.max(MIN_ROW_HEIGHT, (height - MARGIN * (rows + 1)) / rows)
       : 48
 
@@ -498,7 +508,10 @@ export function CrmDashboardTv({
             <span className='sr-only'>Hora atual: </span>
             {now ? time.format(now) : '--:--'}
           </p>
-          <p className='text-muted-foreground text-sm capitalize 2xl:text-lg'>
+          <p
+            data-testid='tv-day'
+            className='text-muted-foreground text-sm 2xl:text-lg'
+          >
             {now ? day.format(now) : ''}
           </p>
         </div>
@@ -532,7 +545,10 @@ export function CrmDashboardTv({
 
       <div
         ref={containerRef}
-        className='relative min-h-0 flex-1 overflow-hidden p-3'
+        className={cn(
+          'relative min-h-0 flex-1 p-3',
+          compact ? 'overflow-y-auto' : 'overflow-hidden',
+        )}
       >
         {visible.length === 0 ? (
           <p className='flex h-full items-center justify-center text-muted-foreground text-xl'>

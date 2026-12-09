@@ -162,17 +162,20 @@ const LOOKUP_TTL_MS = 60_000
 
 export function fetchDashboardLookups(
   workspaceId: string,
+  module: 'CRM' | 'COMMUNICATION' = 'CRM',
 ): Promise<CrmDashboardLookupsDTO> {
   const now = Date.now()
-  const hit = lookupCache.get(workspaceId)
+  const key = `${workspaceId}:${module}`
+  const hit = lookupCache.get(key)
   if (hit && now - hit.at < LOOKUP_TTL_MS) return hit.promise
+  const suffix = module === 'COMMUNICATION' ? '?module=COMMUNICATION' : ''
   const promise = apiFetch<CrmDashboardLookupsDTO>(
-    `${dashboardsUrl(workspaceId)}/lookups`,
+    `${dashboardsUrl(workspaceId)}/lookups${suffix}`,
     undefined,
     'Não foi possível carregar os nomes.',
   )
-  lookupCache.set(workspaceId, { at: now, promise })
-  promise.catch(() => lookupCache.delete(workspaceId))
+  lookupCache.set(key, { at: now, promise })
+  promise.catch(() => lookupCache.delete(key))
   return promise
 }
 
@@ -188,6 +191,7 @@ export function clearDashboardLookupsCache() {
 export function useDashboardLookups(
   workspaceId: string | null,
   initial?: CrmDashboardLookupsDTO,
+  module: 'CRM' | 'COMMUNICATION' = 'CRM',
 ): CrmDashboardLookupsDTO | null {
   const [lookups, setLookups] = useState<CrmDashboardLookupsDTO | null>(
     initial ?? null,
@@ -195,7 +199,7 @@ export function useDashboardLookups(
   useEffect(() => {
     if (initial || !workspaceId) return
     let active = true
-    fetchDashboardLookups(workspaceId)
+    fetchDashboardLookups(workspaceId, module)
       .then((value) => {
         if (active) setLookups(value)
       })
@@ -205,6 +209,6 @@ export function useDashboardLookups(
     return () => {
       active = false
     }
-  }, [workspaceId, initial])
+  }, [workspaceId, initial, module])
   return lookups
 }

@@ -11,7 +11,10 @@ import {
   refLabelsOf,
   viewRows,
 } from '@/app/_components/crm/dashboard/widget-data'
-import { sourceNeedsLookups } from '@/app/_components/crm/dashboard/widget-meta'
+import {
+  lookupModuleOf,
+  sourceNeedsLookups,
+} from '@/app/_components/crm/dashboard/widget-meta'
 import { ViewWidget } from '@/app/_components/crm/dashboard/widgets/view-widget'
 import { mockFetch } from '@/src/__tests__/component-utils'
 import { clearDashboardLookupsCache } from '@/src/hooks/use-crm-dashboard-tv'
@@ -209,6 +212,82 @@ describe('names behind ids', () => {
     expect(await screen.findByText('Ganho')).toBeTruthy()
     expect(
       spy.mock.calls.every(([url]) => String(url).startsWith('/api/crm/tv/')),
+    ).toBe(true)
+  })
+
+  it('names the attendant and the status of the WhatsApp sources', () => {
+    const wa = refLabelsOf(LOOKUPS, 'whatsapp-conversations')
+    expect(formatCell('assignedUserId', 'u1', wa)).toBe('Ana Souza')
+    expect(formatCell('status', 'NEW', wa)).toBe('Nova')
+    expect(formatCell('status', 'IN_PROGRESS', wa)).toBe('Em atendimento')
+    expect(formatCell('status', 'CLOSED', wa)).toBe('Encerrada')
+    expect(formatCell('assignedUserId', null, wa)).toBe('—')
+
+    const broadcasts = refLabelsOf(null, 'whatsapp-broadcasts')
+    expect(formatCell('status', 'DRAFT', broadcasts)).toBe('Rascunho')
+    expect(formatCell('status', 'RUNNING', broadcasts)).toBe('Enviando')
+
+    // The status of a task keeps its own meaning.
+    expect(
+      formatCell('status', 'IN_PROGRESS', refLabelsOf(LOOKUPS, 'tasks')),
+    ).toBe('IN_PROGRESS')
+  })
+
+  it('still filters the WhatsApp status by the stored value', () => {
+    const wa = refLabelsOf(null, 'whatsapp-conversations')
+    const config = ChartConfigSchema.parse({
+      chartType: 'pie',
+      source: 'whatsapp-conversations',
+      xField: 'status',
+      filters: [{ field: 'status', operator: 'not_equals', value: 'CLOSED' }],
+    })
+    const rows = [
+      { id: 'c1', status: 'NEW' },
+      { id: 'c2', status: 'CLOSED' },
+      { id: 'c3', status: 'IN_PROGRESS' },
+    ]
+    expect(aggregateChart(rows, config, new Date(), wa).categories).toEqual([
+      'Nova',
+      'Em atendimento',
+    ])
+  })
+
+  it('fetches names for the Comunicação sources from the Comunicação module', () => {
+    expect(sourceNeedsLookups('whatsapp-conversations')).toBe(true)
+    expect(sourceNeedsLookups('whatsapp-broadcasts')).toBe(true)
+    expect(lookupModuleOf('whatsapp-conversations')).toBe('COMMUNICATION')
+    expect(lookupModuleOf('opportunities')).toBe('CRM')
+    expect(lookupModuleOf('socials')).toBe('CRM')
+  })
+
+  it('shows the agent name and the status label in a WhatsApp table', async () => {
+    const spy = mockFetch([
+      { match: '/crm/dashboards/lookups', data: LOOKUPS },
+      {
+        match: '/whatsapp/conversations',
+        data: [
+          { id: 'c1', status: 'IN_PROGRESS', assignedUserId: 'u1' },
+          { id: 'c2', status: 'NEW', assignedUserId: null },
+        ],
+      },
+    ])
+    render(
+      <ViewWidget
+        workspaceId='ws1'
+        config={ViewConfigSchema.parse({
+          source: 'whatsapp-conversations',
+          fields: ['assignedUserId', 'status'],
+        })}
+      />,
+    )
+    expect(await screen.findByText('Ana Souza')).toBeTruthy()
+    expect(screen.getByText('Em atendimento')).toBeTruthy()
+    expect(screen.getByText('Nova')).toBeTruthy()
+    expect(screen.queryByText('IN_PROGRESS')).toBeNull()
+    expect(
+      spy.mock.calls.some(([url]) =>
+        String(url).includes('/lookups?module=COMMUNICATION'),
+      ),
     ).toBe(true)
   })
 })

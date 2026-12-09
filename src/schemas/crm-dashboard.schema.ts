@@ -273,6 +273,12 @@ export const ChartConfigSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida')
     .optional(),
+  /**
+   * Limite (na unidade do campo, ex.: minutos) a partir do qual `color`
+   * vale. Ausente: a cor vale sempre; no limite ou abaixo, o número volta à
+   * cor normal.
+   */
+  colorAbove: z.number().optional(),
 })
 
 export const ViewConfigSchema = z.object({

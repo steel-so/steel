@@ -37,7 +37,10 @@ vi.mock('@/src/services/crm-form.service', () => ({
   CrmFormService: { list: vi.fn() },
 }))
 vi.mock('@/src/services/whatsapp-dashboard-source.service', () => ({
-  WhatsAppDashboardSourceService: { rowsForWorkspace: vi.fn() },
+  WhatsAppDashboardSourceService: {
+    rowsForWorkspace: vi.fn(),
+    legacyRowsForWorkspace: vi.fn(),
+  },
 }))
 
 import { auditMutation } from '@/lib/axiom/audit'
@@ -65,6 +68,9 @@ const moduleAccess = vi.mocked(WorkspaceModuleAccessRepository)
 const metrics = vi.mocked(CrmSalesMetricsService)
 const audit = vi.mocked(auditMutation)
 const waRows = vi.mocked(WhatsAppDashboardSourceService.rowsForWorkspace)
+const waLegacyRows = vi.mocked(
+  WhatsAppDashboardSourceService.legacyRowsForWorkspace,
+)
 
 const NOW = new Date('2026-11-18T15:00:00.000Z')
 
@@ -227,7 +233,10 @@ describe('resolve() for Comunicação links', () => {
 })
 
 describe('boot() for Comunicação links', () => {
-  it('boots without CRM lookups', async () => {
+  it('boots with the member names only, no CRM pipelines or stages', async () => {
+    salesRepo.listMembers.mockResolvedValue(
+      ok([{ id: 'u1', name: 'Ana Souza', image: null }]),
+    )
     widgets.listByDashboard.mockResolvedValue(
       ok([createFakeCrmDashboardWidget({ id: 'w1', type: 'VIEW' })]),
     )
@@ -239,8 +248,13 @@ describe('boot() for Comunicação links', () => {
     )
     const boot = expectOk(await CrmDashboardTvService.boot('tok'))
     expect(boot.module).toBe('COMMUNICATION')
-    expect(boot.lookups).toEqual({ pipelines: [], stages: [], users: [] })
-    expect(salesRepo.listMembers).not.toHaveBeenCalled()
+    expect(boot.lookups).toEqual({
+      pipelines: [],
+      stages: [],
+      users: [{ id: 'u1', name: 'Ana Souza', image: null }],
+    })
+    expect(salesRepo.listStages).not.toHaveBeenCalled()
+    expect(salesRepo.listPipelines).not.toHaveBeenCalled()
   })
 })
 
@@ -280,20 +294,71 @@ describe('widgetData() for Comunicação links', () => {
     ).toEqual({ type: 'ROWS', rows: [{ id: 'a1', team: 'Bancos' }] })
   })
 
-  it('serves nothing for CRM sources and the old WhatsApp sources', async () => {
-    for (const source of [
-      'opportunities',
-      'people',
-      'whatsapp-conversations',
-      'whatsapp-broadcasts',
-    ]) {
+  it('serves nothing for CRM sources', async () => {
+    for (const source of ['opportunities', 'people']) {
       widgets.findById.mockResolvedValue(ok(viewWidget(source)))
       expect(
         expectOk(await CrmDashboardTvService.widgetData('tok', 'w1')),
       ).toEqual({ type: 'ROWS', rows: [] })
     }
     expect(waRows).not.toHaveBeenCalled()
+    expect(waLegacyRows).not.toHaveBeenCalled()
     expect(CrmOpportunityService.list).not.toHaveBeenCalled()
+  })
+
+  it('serves the conversations of the default dashboards without contact data', async () => {
+    waLegacyRows.mockResolvedValue(
+      ok([
+        {
+          id: 'c1',
+          status: 'NEW',
+          assignedUserId: 'u1',
+          contactName: 'Maria',
+          contactWaId: '5511999990000',
+          lastMessagePreview: 'oi, meu CPF é',
+          unreadCount: 2,
+        },
+      ]),
+    )
+    widgets.findById.mockResolvedValue(ok(viewWidget('whatsapp-conversations')))
+    expect(
+      expectOk(await CrmDashboardTvService.widgetData('tok', 'w1')),
+    ).toEqual({
+      type: 'ROWS',
+      rows: [{ id: 'c1', status: 'NEW', assignedUserId: 'u1', unreadCount: 2 }],
+    })
+    expect(waLegacyRows).toHaveBeenCalledWith('ws1', 'whatsapp-conversations')
+  })
+
+  it('serves the broadcast lists without the message body', async () => {
+    waLegacyRows.mockResolvedValue(
+      ok([
+        { id: 'b1', name: 'Black Friday', status: 'DRAFT', messageBody: 'x' },
+      ]),
+    )
+    widgets.findById.mockResolvedValue(
+      ok(
+        createFakeCrmDashboardWidget({
+          type: 'CHART',
+          config: { chartType: 'pie', source: 'whatsapp-broadcasts' },
+        }),
+      ),
+    )
+    expect(
+      expectOk(await CrmDashboardTvService.widgetData('tok', 'w1')),
+    ).toEqual({
+      type: 'ROWS',
+      rows: [{ id: 'b1', name: 'Black Friday', status: 'DRAFT' }],
+    })
+  })
+
+  it('never reads the legacy sources for a CRM link', async () => {
+    useLinkOn('CRM')
+    widgets.findById.mockResolvedValue(ok(viewWidget('whatsapp-conversations')))
+    expect(
+      expectOk(await CrmDashboardTvService.widgetData('tok', 'w1')),
+    ).toEqual({ type: 'ROWS', rows: [] })
+    expect(waLegacyRows).not.toHaveBeenCalled()
   })
 
   it('refuses the CRM sales kit', async () => {

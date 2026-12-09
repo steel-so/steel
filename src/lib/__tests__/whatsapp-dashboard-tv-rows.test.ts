@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   isWaDashboardSource,
+  isWaLegacyTvSource,
+  pickWaLegacyTvRows,
   pickWaTvRows,
   waTvSafeKeys,
 } from '@/src/lib/whatsapp/dashboard-tv-rows'
@@ -52,5 +54,27 @@ describe('whatsapp dashboard TV rows', () => {
     expect(isWaDashboardSource('whatsapp-conversations')).toBe(false)
     expect(isWaDashboardSource('whatsapp-broadcasts')).toBe(false)
     expect(isWaDashboardSource('leads')).toBe(false)
+  })
+
+  it('recognises the two legacy sources and drops contact data from them', () => {
+    expect(isWaLegacyTvSource('whatsapp-conversations')).toBe(true)
+    expect(isWaLegacyTvSource('whatsapp-broadcasts')).toBe(true)
+    expect(isWaLegacyTvSource('whatsapp-calls')).toBe(false)
+    expect(
+      pickWaLegacyTvRows('whatsapp-conversations', [
+        {
+          id: 'c1',
+          status: 'CLOSED',
+          contactName: 'Maria',
+          contactWaId: '5511',
+          lastMessagePreview: 'oi',
+        },
+      ]),
+    ).toEqual([{ id: 'c1', status: 'CLOSED' }])
+    expect(
+      pickWaLegacyTvRows('whatsapp-broadcasts', [
+        { id: 'b1', name: 'Promo', messageBody: 'oi', sentCount: 3 },
+      ]),
+    ).toEqual([{ id: 'b1', name: 'Promo', sentCount: 3 }])
   })
 })

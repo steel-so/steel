@@ -145,6 +145,44 @@ describe('<WhatsappSlaReport />', () => {
     expect(screen.getByText('—')).toBeTruthy()
   })
 
+  it('explains the P90 as a whole sentence, or says there are no answers', async () => {
+    mockFetch([
+      { match: '/whatsapp/teams', data: [] },
+      { match: REPORT, data: report },
+    ])
+    const { unmount } = renderWithQuery(
+      <WhatsappSlaReport workspaceId='ws_1' />,
+    )
+    expect(
+      await screen.findByText(
+        '9 de cada 10 foram respondidas dentro desse tempo',
+      ),
+    ).toBeTruthy()
+    unmount()
+
+    mockFetch([
+      { match: '/whatsapp/teams', data: [] },
+      {
+        match: REPORT,
+        data: {
+          ...report,
+          firstResponse: {
+            evaluated: 0,
+            withinTarget: 0,
+            withinPercent: null,
+            averageSeconds: null,
+            p90Seconds: null,
+          },
+        },
+      },
+    ])
+    renderWithQuery(<WhatsappSlaReport workspaceId='ws_1' />)
+    expect(
+      (await screen.findAllByText('Sem respostas avaliadas no período')).length,
+    ).toBe(2)
+    expect(screen.queryByText(/respondidas em até/)).toBeNull()
+  })
+
   it('re-queries with the chosen period and links the CSV export', async () => {
     const fetchSpy = mockFetch([
       { match: '/whatsapp/teams', data: [] },

@@ -139,6 +139,19 @@ export async function loadDashboardLookups(
   })
 }
 
+/**
+ * Member names only, for the Comunicação dashboards: they have no CRM
+ * pipelines or stages to translate, and must not expose them. No
+ * authorization: callers check it.
+ */
+export async function loadDashboardMemberLookups(
+  workspaceId: string,
+): Promise<Result<CrmDashboardLookupsDTO>> {
+  const users = await CrmSalesMetricsRepository.listMembers(workspaceId)
+  if (!users.ok) return users
+  return ok({ pipelines: [], stages: [], users: users.value })
+}
+
 export const CrmDashboardService = {
   /** One dashboard (title, screens, TV rotation). */
   async get(
@@ -158,17 +171,23 @@ export const CrmDashboardService = {
     return ok(toCrmDashboardDTO(dashboard.value))
   },
 
-  /** Lookups of the CRM dashboards (stage, pipeline and member names). */
+  /**
+   * Lookups of the dashboards: stage, pipeline and member names for the CRM,
+   * member names only for Comunicação.
+   */
   async lookups(
     actorId: string,
     workspaceId: string,
+    module: 'CRM' | 'COMMUNICATION' = 'CRM',
   ): Promise<Result<CrmDashboardLookupsDTO>> {
-    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+    const membership = await assertModuleMember(actorId, workspaceId, module, {
       resource: 'dashboards',
       action: 'VIEW',
     })
     if (!membership.ok) return membership
-    return loadDashboardLookups(workspaceId)
+    return module === 'CRM'
+      ? loadDashboardLookups(workspaceId)
+      : loadDashboardMemberLookups(workspaceId)
   },
 
   /**

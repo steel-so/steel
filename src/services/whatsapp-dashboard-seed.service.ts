@@ -49,6 +49,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-conversations',
+      title: 'Conversas abertas',
       filters: [{ field: 'status', operator: 'not_equals', value: 'CLOSED' }],
       xAxisName: 'Conversas abertas',
     },
@@ -58,8 +59,9 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-conversations',
+      title: 'Conversas com IA ativa',
       filters: [{ field: 'aiActive', operator: 'equals', value: 'true' }],
-      xAxisName: 'Com IA ativa',
+      xAxisName: 'Conversas com IA ativa',
     },
     { x: 3, y: 0, w: 3, h: 4 },
   ),
@@ -67,9 +69,10 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-conversations',
+      title: 'Transferidas para humano (7 dias)',
       filters: [{ field: 'aiHandoff', operator: 'equals', value: 'true' }],
       compareRange: '7d',
-      xAxisName: 'Transferidas p/ humano (7d)',
+      xAxisName: 'Transferidas para humano (7 dias)',
     },
     { x: 6, y: 0, w: 3, h: 4 },
   ),
@@ -77,8 +80,9 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-conversations',
+      title: 'Conversas nos últimos 30 dias',
       compareRange: '30d',
-      xAxisName: 'Conversas (30 dias)',
+      xAxisName: 'Conversas nos últimos 30 dias',
     },
     { x: 9, y: 0, w: 3, h: 4 },
   ),
@@ -86,6 +90,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'pie',
       source: 'whatsapp-conversations',
+      title: 'Conversas por status',
       xField: 'status',
       xAxisName: 'Status',
     },
@@ -95,6 +100,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'horizontal',
       source: 'whatsapp-conversations',
+      title: 'Conversas por atendente',
       xField: 'assignedUserId',
       xAxisName: 'Atendente',
       yAxisName: 'Conversas',
@@ -105,6 +111,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'line',
       source: 'whatsapp-conversations',
+      title: 'Novas conversas por dia',
       xField: 'createdAt',
       xAxisName: 'Dia',
       yAxisName: 'Novas conversas',
@@ -114,6 +121,7 @@ const ATENDIMENTO_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
   viewWidget(
     {
       source: 'whatsapp-conversations',
+      title: 'Conversas com mensagens não lidas',
       fields: [
         'contactName',
         'contactWaId',
@@ -134,8 +142,9 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-broadcasts',
+      title: 'Transmissões em execução',
       filters: [{ field: 'status', operator: 'equals', value: 'RUNNING' }],
-      xAxisName: 'Em execução',
+      xAxisName: 'Transmissões em execução',
     },
     { x: 0, y: 0, w: 4, h: 4 },
   ),
@@ -143,9 +152,10 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-broadcasts',
+      title: 'Mensagens enviadas (30 dias)',
       yField: 'sentCount',
       compareRange: '30d',
-      xAxisName: 'Enviados (30 dias)',
+      xAxisName: 'Mensagens enviadas (30 dias)',
     },
     { x: 4, y: 0, w: 4, h: 4 },
   ),
@@ -153,9 +163,10 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-broadcasts',
+      title: 'Falhas de envio (30 dias)',
       yField: 'failedCount',
       compareRange: '30d',
-      xAxisName: 'Falhas (30 dias)',
+      xAxisName: 'Falhas de envio (30 dias)',
     },
     { x: 8, y: 0, w: 4, h: 4 },
   ),
@@ -163,6 +174,7 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'pie',
       source: 'whatsapp-broadcasts',
+      title: 'Transmissões por status',
       xField: 'status',
       xAxisName: 'Status',
     },
@@ -172,6 +184,7 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'vertical',
       source: 'whatsapp-broadcasts',
+      title: 'Enviados por transmissão',
       xField: 'name',
       yField: 'sentCount',
       xAxisName: 'Campanha',
@@ -183,6 +196,7 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'line',
       source: 'whatsapp-broadcasts',
+      title: 'Transmissões por data agendada',
       xField: 'scheduledAt',
       xAxisName: 'Data agendada',
       yAxisName: 'Transmissões',
@@ -192,6 +206,7 @@ const CAMPANHAS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
   viewWidget(
     {
       source: 'whatsapp-broadcasts',
+      title: 'Lista de transmissões',
       fields: [
         'name',
         'status',
@@ -215,6 +230,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-attendances',
+      title: 'Tempo médio de resposta',
       yField: 'avgResponseMinutes',
       aggregation: 'avg',
       valueFormat: 'duration',
@@ -226,6 +242,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-attendances',
+      title: 'Tempo médio das conversas abertas',
       yField: 'openMinutes',
       aggregation: 'avg',
       filters: [...OPEN_FILTER],
@@ -238,10 +255,12 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-attendances',
+      title: 'Maior espera agora',
       yField: 'waitingMinutes',
       aggregation: 'max',
       valueFormat: 'duration',
       color: '#dc2626',
+      colorAbove: 15,
       xAxisName: 'Maior espera agora',
     },
     { x: 6, y: 0, w: 3, h: 4 },
@@ -250,6 +269,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'aggregate',
       source: 'whatsapp-attendances',
+      title: 'Duração média das encerradas',
       yField: 'durationMinutes',
       aggregation: 'avg',
       valueFormat: 'duration',
@@ -261,6 +281,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'horizontal',
       source: 'whatsapp-attendances',
+      title: 'Tempo médio de resposta por atendente',
       xField: 'attendant',
       yField: 'avgResponseMinutes',
       aggregation: 'avg',
@@ -274,6 +295,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'horizontal',
       source: 'whatsapp-attendances',
+      title: 'Tempo médio das abertas por atendente',
       xField: 'attendant',
       yField: 'openMinutes',
       aggregation: 'avg',
@@ -288,6 +310,7 @@ const TEMPOS_WIDGETS: CreateCrmDashboardWidgetDTO[] = [
     {
       chartType: 'line',
       source: 'whatsapp-attendances',
+      title: 'Tempo médio de resposta por dia',
       xField: 'createdAt',
       yField: 'avgResponseMinutes',
       aggregation: 'avg',
@@ -326,7 +349,8 @@ const CONVERSAS_REPORT: Omit<CreateCrmReportDTO, 'name'> = {
     'contactWaId',
     'contactAt',
     'status',
-    'assignedUserId',
+    'assignedUserName',
+    'teamName',
     'aiActive',
     'aiHandoff',
     'unreadCount',
@@ -406,6 +430,26 @@ async function createDashboardIfMissing(
   return ok(undefined)
 }
 
+/**
+ * Reports seeded before the agent's name was a column list the raw user id
+ * (`assignedUserId`): swap it for the name, once.
+ */
+async function showAgentName(report: {
+  id: string
+  columns: Prisma.JsonValue
+}): Promise<Result<void>> {
+  if (!Array.isArray(report.columns)) return ok(undefined)
+  if (!report.columns.includes('assignedUserId')) return ok(undefined)
+  const columns = report.columns.map((column) =>
+    column === 'assignedUserId' ? 'assignedUserName' : column,
+  )
+  const updated = await CrmReportRepository.update(report.id, {
+    columns: columns as Prisma.InputJsonValue,
+  })
+  if (!updated.ok) return updated
+  return ok(undefined)
+}
+
 async function createReportIfMissing(
   workspaceId: string,
   actorId: string,
@@ -417,9 +461,8 @@ async function createReportIfMissing(
     'COMMUNICATION',
   )
   if (!existing.ok) return existing
-  if (existing.value.some((report) => report.name === name)) {
-    return ok(undefined)
-  }
+  const current = existing.value.find((report) => report.name === name)
+  if (current) return showAgentName(current)
 
   const report = await CrmReportRepository.create({
     workspaceId,
