@@ -152,6 +152,7 @@ export function useCrmMailingListFacets(workspaceId: string, listId: string) {
         undefined,
         'Erro ao carregar os filtros da lista',
       ),
+    enabled: listId.length > 0,
     staleTime: 15 * 1000,
   })
 }

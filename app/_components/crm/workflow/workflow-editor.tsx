@@ -73,6 +73,7 @@ import {
 import { WorkflowLifecycleMenu } from '@/app/_components/crm/workflow/workflow-lifecycle-menu'
 import { WorkflowRunsDrawer } from '@/app/_components/crm/workflow/workflow-runs-drawer'
 import {
+  defaultTriggerData,
   systemTriggerMeta,
   WorkflowTriggerPickerGroups,
 } from '@/app/_components/crm/workflow/workflow-trigger-picker'
@@ -360,7 +361,7 @@ function TriggerNodeView({ data, selected }: NodeProps<TriggerXyNode>) {
         if (e.key === 'Enter') data.onClick()
       }}
       className={cn(
-        'group relative w-[260px] rounded-xl border bg-card p-3 text-card-foreground shadow-sm transition-all hover:border-primary/40 hover:shadow-md',
+        'group relative w-[300px] rounded-xl border bg-card p-3 text-card-foreground shadow-sm transition-all hover:border-primary/40 hover:shadow-md',
         selected && 'border-primary ring-2 ring-primary/30',
       )}
     >
@@ -373,10 +374,10 @@ function TriggerNodeView({ data, selected }: NodeProps<TriggerXyNode>) {
           <SteelIcon icon={meta?.icon ?? PlayIcon} strokeWidth={2} size={18} />
         </div>
         <div className='min-w-0'>
-          <div className='truncate font-semibold text-sm'>
+          <div className='line-clamp-2 break-words font-semibold text-sm leading-tight'>
             {meta?.label ?? 'Escolha o que inicia o workflow'}
           </div>
-          <div className='truncate text-muted-foreground text-xs'>
+          <div className='line-clamp-2 break-words text-muted-foreground text-xs'>
             {(trigger && triggerSubtitle(trigger)) ??
               meta?.description ??
               'Clique para configurar'}
@@ -634,7 +635,19 @@ function WorkflowEditorInner({
       },
       data: defaultNodeData(type),
     }
-    persist({ ...definition, nodes: [...definition.nodes, newNode] })
+    const connectToTrigger =
+      definition.nodes.length === 0 &&
+      !definition.edges.some((e) => e.source === 'trigger')
+    persist({
+      ...definition,
+      nodes: [...definition.nodes, newNode],
+      edges: connectToTrigger
+        ? [
+            ...definition.edges,
+            { id: `e_trigger_${id}`, source: 'trigger', target: id },
+          ]
+        : definition.edges,
+    })
     setSelected(id)
   }
 
@@ -784,7 +797,19 @@ function WorkflowEditorInner({
         >
           <Background gap={20} size={1} />
           <Controls showInteractive={false} />
-          <MiniMap pannable zoomable className='!bg-muted/40' />
+          <MiniMap
+            pannable
+            zoomable
+            className='!bg-card rounded-md border'
+            nodeColor={(node) =>
+              node.id === 'trigger'
+                ? 'var(--primary)'
+                : 'var(--muted-foreground)'
+            }
+            nodeStrokeWidth={0}
+            nodeBorderRadius={4}
+            maskColor='color-mix(in oklab, var(--muted) 60%, transparent)'
+          />
         </ReactFlow>
       </div>
 
@@ -1170,30 +1195,6 @@ function triggerSubtitle(trigger: CrmWorkflowTriggerData): string | null {
   return preset?.label ?? 'Lead'
 }
 
-function defaultTriggerData(
-  type: CrmWorkflowBaseTriggerType,
-): CrmWorkflowTriggerData {
-  switch (type) {
-    case 'record-is-created':
-    case 'record-is-deleted':
-      return { type, entity: 'person' }
-    case 'record-is-updated':
-    case 'record-is-created-or-updated':
-      return { type, entity: 'person', fields: [] }
-    case 'launch-manually':
-      return { type, inputs: [] }
-    case 'on-a-schedule':
-      return { type, cron: '0 9 * * *', timezone: 'America/Sao_Paulo' }
-    case 'webhook':
-      return { type, token: makeWebhookToken() }
-    case 'newsletter-subscribed':
-    case 'newsletter-unsubscribed':
-    case 'newsletter-issue-opened':
-    case 'newsletter-link-clicked':
-      return { type }
-  }
-}
-
 function defaultNodeData(type: CrmWorkflowNodeType): CrmWorkflowNodeData {
   switch (type) {
     case 'create-record':
@@ -1263,10 +1264,4 @@ function defaultNodeData(type: CrmWorkflowNodeType): CrmWorkflowNodeData {
     case 'notify':
       return { type, audience: 'OWNER', title: '', body: '' }
   }
-}
-
-function makeWebhookToken(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
 }

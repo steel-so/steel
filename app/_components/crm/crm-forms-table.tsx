@@ -8,6 +8,16 @@ import { DataTable } from '@/app/_components/crm/table/data-table'
 import type { GridColumn } from '@/app/_components/crm/table/grid'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { notify } from '@/lib/notify'
 import {
   createCrmResource,
@@ -97,15 +107,23 @@ export function CrmFormsTable({
   const { lookups } = useCrmWorkspaceLookups(workspaceId, LOOKUP_KINDS)
   const columns = useMemo(() => COLUMNS, [])
   const [creating, setCreating] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
   const [statsForm, setStatsForm] = useState<CrmFormDTO | null>(null)
 
   async function onCreate() {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      notify.error('Informe o nome do formulário')
+      return
+    }
     setCreating(true)
     const res = await createCrmResource<CrmFormDTO>(workspaceId, 'forms', {
-      name: 'Novo formulário',
+      name: trimmed,
     })
     setCreating(false)
     if (res.ok && res.data) {
+      setNaming(false)
       router.push(`/${slug}/crm/forms/${res.data.id}`)
     } else {
       notify.error(res.message ?? 'Não foi possível criar o formulário.')
@@ -127,13 +145,48 @@ export function CrmFormsTable({
         refetch={refetch}
         disableInlineCreate
         headerAction={
-          <Button size='sm' onClick={onCreate} disabled={creating}>
+          <Button
+            size='sm'
+            onClick={() => {
+              setName('')
+              setNaming(true)
+            }}
+          >
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
             Novo formulário
           </Button>
         }
         onOpenRecord={(record) => setStatsForm(record)}
       />
+      <Dialog open={naming} onOpenChange={setNaming}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>Novo formulário</DialogTitle>
+          </DialogHeader>
+          <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='crm-form-name'>Nome</Label>
+            <Input
+              id='crm-form-name'
+              value={name}
+              placeholder='Contato pelo site'
+              maxLength={200}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !creating) onCreate()
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant='outline' />}>
+              Cancelar
+            </DialogClose>
+            <Button onClick={onCreate} disabled={creating}>
+              {creating ? 'Criando…' : 'Criar e abrir'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {statsForm ? (
         <CrmFormStatsPanel
           open

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SheetClose } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
+import { nodeIssues } from '@/src/lib/crm-workflow/validation'
 import {
   CRM_WORKFLOW_DELAY_UNITS,
   CRM_WORKFLOW_ENTITIES,
@@ -48,6 +49,7 @@ import {
   WorkflowNewsletterTriggerFields,
 } from './workflow-newsletter-trigger-fields'
 import {
+  defaultDataForTriggerType,
   isSystemTriggerData,
   WorkflowSystemTriggerFields,
 } from './workflow-trigger-picker'
@@ -184,9 +186,24 @@ function TriggerForm({
 }) {
   if (!data) {
     return (
-      <p className='text-muted-foreground text-sm'>
-        Selecione um tipo de gatilho no menu "Adicionar etapa".
-      </p>
+      <Field
+        label='O que inicia o workflow'
+        hint='Escolha o gatilho; depois você ajusta os detalhes aqui.'
+      >
+        <NativeSelect
+          value=''
+          options={[
+            { value: '', label: 'Escolha o gatilho' },
+            ...Object.entries(WORKFLOW_TRIGGER_LABELS).map(
+              ([value, label]) => ({ value, label }),
+            ),
+          ]}
+          onChange={(type) => {
+            const next = type ? defaultDataForTriggerType(type) : null
+            if (next) onChange(next)
+          }}
+        />
+      </Field>
     )
   }
   return (
@@ -324,8 +341,19 @@ function NodeForm({
   onChange: (data: CrmWorkflowNodeData) => void
 }) {
   const { data } = node
+  const issues = nodeIssues(node)
   return (
     <div className='space-y-4'>
+      {issues.length > 0 && (
+        <ul
+          role='alert'
+          className='space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-destructive text-xs'
+        >
+          {issues.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      )}
       <Field label='Rótulo'>
         <Input
           value={data.label ?? ''}

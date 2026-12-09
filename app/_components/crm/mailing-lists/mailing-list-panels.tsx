@@ -114,7 +114,7 @@ export function CreateListPanel({
         description: description.trim() || undefined,
         rating: rating ?? undefined,
       })
-      notify.success('Lista criada. Agora é só adicionar os contatos.')
+      notify.success('Lista criada')
       onSaved(created)
     } catch (err) {
       notify.error(err)
@@ -238,7 +238,7 @@ export function ListDetailPanel({
     refetch,
   } = useCrmResourceList<CrmMailingListMemberDTO>(
     workspaceId,
-    `mailing-lists/${id}/members${query}`,
+    id ? `mailing-lists/${id}/members${query}` : '',
   )
   const facets = useCrmMailingListFacets(workspaceId, id)
   const { isOptedOut } = useCrmEmailOptOuts(workspaceId)

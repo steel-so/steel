@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CRM_REPORT_FIELDS } from '@/src/config/crm-report-fields'
 import type {
   CrmJoinQuery,
   CrmUnionQuery,
@@ -227,5 +228,13 @@ describe('runCrmReportQuery — UNION entre fontes', () => {
     expect(out.columns.map((c) => c.label)).toContain('Origem')
     expect(out.rows[0].__source).toBe('Leads')
     expect(out.rows[1].__source).toBe('Pessoas')
+  })
+})
+
+describe('lead report fields', () => {
+  it('should read the lead status from the DTO stage', () => {
+    const keys = CRM_REPORT_FIELDS.lead.map((field) => field.key)
+    expect(keys).toContain('stage')
+    expect(keys).not.toContain('status')
   })
 })
