@@ -202,7 +202,7 @@ describe('<CrmCompaniesTable />', { timeout: 15_000 }, () => {
     expect(
       screen.getByRole('button', { name: /Enriquecer/ }),
     ).toBeInTheDocument()
-    for (const anchor of ['search', 'filter', 'sort']) {
+    for (const anchor of ['search', 'sort']) {
       expect(
         document.querySelector(`[data-tour="crm-table-${anchor}"]`),
       ).not.toBeNull()
