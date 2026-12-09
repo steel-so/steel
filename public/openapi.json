@@ -43556,6 +43556,57 @@
                           "minLength": 1,
                           "maxLength": 60
                         }
+                      },
+                      "filters": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "period"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "key", "label"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "field"
+                                },
+                                "field": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "field", "key", "label"]
+                            }
+                          ]
+                        }
                       }
                     }
                   }
@@ -56133,6 +56184,10 @@
                           "type": "string",
                           "maxLength": 100
                         },
+                        "campaign": {
+                          "type": "string",
+                          "maxLength": 150
+                        },
                         "cnpj": {
                           "type": "string",
                           "maxLength": 30
@@ -57265,6 +57320,10 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "campaign": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
                   "companyId": {
                     "type": "string",
                     "minLength": 1
@@ -57583,6 +57642,10 @@
                   "channel": {
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "campaign": {
+                    "type": "string",
+                    "maxLength": 150
                   },
                   "ownerId": {
                     "type": ["string", "null"]
@@ -119640,6 +119703,57 @@
                           "minLength": 1,
                           "maxLength": 60
                         }
+                      },
+                      "filters": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "period"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "key", "label"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "field"
+                                },
+                                "field": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "field", "key", "label"]
+                            }
+                          ]
+                        }
                       }
                     }
                   }
@@ -166393,6 +166507,57 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 60
+                        }
+                      },
+                      "filters": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "period"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "key", "label"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "const": "field"
+                                },
+                                "field": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": ["kind", "field", "key", "label"]
+                            }
+                          ]
                         }
                       }
                     }
@@ -237042,6 +237207,57 @@
                   "minLength": 1,
                   "maxLength": 60
                 }
+              },
+              "filters": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "period"
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]{1,40}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "required": ["kind", "key", "label"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "field"
+                        },
+                        "field": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_]{1,40}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      },
+                      "required": ["kind", "field", "key", "label"]
+                    }
+                  ]
+                }
               }
             },
             "required": ["pages"],
@@ -241383,6 +241599,10 @@
             "example": "API",
             "type": ["string", "null"]
           },
+          "campaign": {
+            "example": "black-friday-2026",
+            "type": ["string", "null"]
+          },
           "stage": {
             "type": "string",
             "enum": [
@@ -241540,6 +241760,7 @@
           "linkedin",
           "source",
           "channel",
+          "campaign",
           "stage",
           "score",
           "ownerId",
