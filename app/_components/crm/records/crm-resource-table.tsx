@@ -85,6 +85,12 @@ function RenameDialog({
   )
 }
 
+export type ResourceAlternateView<T> = {
+  rows: T[]
+  select: (id: string | null) => void
+  replace: (row: T) => void
+}
+
 /**
  * The standard CRM list: `CrmRecordTable` driven by the declarative
  * `GridColumn`s of a resource, with search, create dialog, bulk and row delete
@@ -120,6 +126,7 @@ export function CrmResourceTable<T extends WithId>({
   options,
   primary,
   alternateView,
+  rowFilter,
   tourAnchors,
 }: {
   workspaceId: string
@@ -159,7 +166,10 @@ export function CrmResourceTable<T extends WithId>({
   options?: ReactNode
   /** Replaces the "Novo" button for flows with their own trigger. */
   primary?: ReactNode
-  alternateView?: ReactNode
+  /** Replaces the table; a function gets the live rows (search and `rowFilter` applied) and ways to open or update one. */
+  alternateView?: ReactNode | ((view: ResourceAlternateView<T>) => ReactNode)
+  /** Extra row filter kept inside the table, so local edits survive toggling it. */
+  rowFilter?: (row: T) => boolean
   tourAnchors?: TableToolbarAnchors
 }) {
   const [rows, setRows] = useState(items)
@@ -192,9 +202,10 @@ export function CrmResourceTable<T extends WithId>({
   )
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return rows
-    return rows.filter((row) => gridRowMatches(columns, lookups, row, term))
-  }, [rows, search, columns, lookups])
+    const base = rowFilter ? rows.filter(rowFilter) : rows
+    if (!term) return base
+    return base.filter((row) => gridRowMatches(columns, lookups, row, term))
+  }, [rows, search, columns, lookups, rowFilter])
 
   const primaryColumn = columns.find((column) => column.primary) ?? columns[0]
   const rowLabel = (row: T) => {
@@ -250,6 +261,11 @@ export function CrmResourceTable<T extends WithId>({
   ]
   const hasMenu = Boolean(renameField ?? rowActions)
 
+  const replaceRow = (updated: T) =>
+    setRows((current) =>
+      current.map((row) => (row.id === updated.id ? updated : row)),
+    )
+
   const selected = panel ? rows.find((row) => row.id === selectedId) : undefined
   const clearFilters = () => {
     setSearch('')
@@ -279,7 +295,11 @@ export function CrmResourceTable<T extends WithId>({
         newLabel={newLabel}
         primary={primary}
         options={options}
-        alternateView={alternateView}
+        alternateView={
+          typeof alternateView === 'function'
+            ? alternateView({ rows: visible, select, replace: replaceRow })
+            : alternateView
+        }
         isLoading={isLoading}
         emptyLabel={emptyLabel}
         error={error}
