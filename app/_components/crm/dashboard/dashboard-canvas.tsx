@@ -472,7 +472,8 @@ export function DashboardCanvas({
                   <WidgetView
                     widget={{
                       ...widget,
-                      config: filtered.get(widget.id)?.config ?? widget.config,
+                      config: (filtered.get(widget.id)?.config ??
+                        widget.config) as CrmDashboardWidgetDTO['config'],
                     }}
                     workspaceId={workspaceId}
                   />
