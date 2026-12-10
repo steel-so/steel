@@ -138,8 +138,9 @@ export function ApolloSearchTab({
         })
         rememberNoEmail(data.people)
         for (const person of data.people) {
+          if (!(person.hasEmail || revealPhones)) continue
           if (person.alreadyImported) skipped += 1
-          else if (person.hasEmail || revealPhones) ids.add(person.id)
+          else ids.add(person.id)
         }
         if (page >= data.totalPages || data.people.length === 0) break
       }
