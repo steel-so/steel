@@ -51,6 +51,7 @@ vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-mailing-list.repository')
 vi.mock('@/src/repositories/workspace-integration.repository')
 
+import { logger } from '@/lib/axiom/logger'
 import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import { isApolloPhoneRevealAvailable } from '@/src/lib/integrations/apollo-webhook'
 import { getCrmApolloImportQueue } from '@/src/lib/queue/queues'
@@ -180,11 +181,12 @@ describe('CrmApolloImportRunner.run', () => {
         person('a', { email: 'OUT@acme.com' }),
         person('b', { emailStatus: 'unverified' }),
         person('c', { email: null }),
-        person('dup'),
         null,
       ]),
     )
     expectOk(await CrmApolloImportRunner.run('imp1'))
+    // The known id never reaches Apollo (no credit spent on it).
+    expect(bulkMatch.mock.calls[0][1]).toEqual(['a', 'b', 'c', 'e'])
     expect(intake).not.toHaveBeenCalled()
     expect(importRepo.addProgress).toHaveBeenCalledWith(
       'imp1',
@@ -202,6 +204,63 @@ describe('CrmApolloImportRunner.run', () => {
     )
     // The known lead's address still goes to the destination list.
     expect(memberRepo.addMany).not.toHaveBeenCalled()
+  })
+
+  it('sends only the new people of a mixed batch to Apollo', async () => {
+    loadRow({ apolloIds: ['a', 'dup', 'b'] })
+    bulkMatch.mockImplementation(async (_k, batch) =>
+      matches(batch.map((id) => person(id))),
+    )
+    expectOk(await CrmApolloImportRunner.run('imp1'))
+    expect(leadRepo.findExistingExternalIds).toHaveBeenCalledWith(
+      'ws1',
+      'apollo',
+      ['a', 'dup', 'b'],
+    )
+    expect(bulkMatch.mock.calls[0][1]).toEqual(['a', 'b'])
+    expect(importRepo.addProgress).toHaveBeenCalledWith(
+      'imp1',
+      expect.objectContaining({
+        created: 2,
+        skipped: 1,
+        credits: 2,
+        cursor: 3,
+        skipReasons: { already_imported: 1 },
+      }),
+    )
+  })
+
+  it('does not call Apollo when the whole batch already are leads', async () => {
+    loadRow({ apolloIds: ['dup'] })
+    expect(expectOk(await CrmApolloImportRunner.run('imp1')).state).toBe('DONE')
+    expect(bulkMatch).not.toHaveBeenCalled()
+    expect(importRepo.addProgress).toHaveBeenCalledWith(
+      'imp1',
+      expect.objectContaining({
+        created: 0,
+        skipped: 1,
+        failed: 0,
+        credits: 0,
+        cursor: 1,
+        skipReasons: { already_imported: 1 },
+      }),
+    )
+  })
+
+  it('enriches as before when the existence lookup fails', async () => {
+    loadRow({ apolloIds: ['a', 'dup'] })
+    leadRepo.findExistingExternalIds.mockResolvedValueOnce(
+      err(databaseError('x')),
+    )
+    bulkMatch.mockImplementation(async (_k, batch) =>
+      matches(batch.map((id) => person(id))),
+    )
+    expectOk(await CrmApolloImportRunner.run('imp1'))
+    expect(bulkMatch.mock.calls[0][1]).toEqual(['a', 'dup'])
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'crm.apollo.existing_lookup_failed',
+      expect.anything(),
+    )
   })
 
   it('counts duplicates found by intake as skipped and failures as failed', async () => {
@@ -531,8 +590,8 @@ describe('CrmApolloImportRunner.run with revealPhones', () => {
 
   it('does not queue a phone-only person that already is a lead', async () => {
     loadRow({ revealPhones: true, apolloIds: ['dup'] })
-    bulkMatch.mockResolvedValue(matches([person('dup', { email: null })]))
     expectOk(await CrmApolloImportRunner.run('imp1'))
+    expect(bulkMatch).not.toHaveBeenCalled()
     expect(importRepo.addProgress.mock.calls[0][1].phoneOnlyPeople).toEqual([])
     expect(importRepo.addProgress.mock.calls[0][1].skipReasons).toEqual({
       already_imported: 1,

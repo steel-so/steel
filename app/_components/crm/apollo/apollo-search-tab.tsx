@@ -393,6 +393,9 @@ export function ApolloSearchTab({
         <ApolloImportFooter
           workspaceId={workspaceId}
           count={selected.size}
+          existingCount={
+            [...selected].filter((id) => seen.get(id)?.alreadyImported).length
+          }
           creditsPerPerson={1}
           revealPhones={revealPhones}
           onRevealPhonesChange={changeRevealPhones}

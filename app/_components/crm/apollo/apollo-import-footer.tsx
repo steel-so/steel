@@ -35,6 +35,7 @@ const PHONE_CREDITS = 8
 export function ApolloImportFooter({
   workspaceId,
   count,
+  existingCount = 0,
   creditsPerPerson,
   revealPhones,
   onRevealPhonesChange,
@@ -47,6 +48,8 @@ export function ApolloImportFooter({
 }: {
   workspaceId: string
   count: number
+  /** Selected people who already are leads: they cost no credit. */
+  existingCount?: number
   /** 1 for searches (enrichment), 0 for saved Apollo lists. */
   creditsPerPerson: 0 | 1
   revealPhones: boolean
@@ -96,7 +99,8 @@ export function ApolloImportFooter({
     }
   }
   const credits =
-    count * (creditsPerPerson + (revealPhones ? PHONE_CREDITS : 0))
+    Math.max(0, count - existingCount) *
+    (creditsPerPerson + (revealPhones ? PHONE_CREDITS : 0))
 
   return (
     <div className='sticky bottom-0 z-10 flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 shadow-sm'>

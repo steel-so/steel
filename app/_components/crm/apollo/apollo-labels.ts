@@ -101,7 +101,7 @@ export const ALREADY_IMPORTED_BADGE = 'já na plataforma'
 
 /** Shown next to a row when the user checks an already-imported person by hand. */
 export const ALREADY_IMPORTED_WARNING =
-  'Já está na plataforma: importar de novo gasta crédito e o lead será ignorado.'
+  'Já está na plataforma: não gasta crédito, o lead não é recriado e será adicionado à lista escolhida.'
 
 /** Summary above the table; these people start unchecked and are skipped by "select all". */
 export function alreadyImportedSummary(count: number): string {

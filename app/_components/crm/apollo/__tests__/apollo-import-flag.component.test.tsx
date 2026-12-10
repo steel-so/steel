@@ -4,7 +4,7 @@ import { ApolloListsTab } from '../apollo-lists-tab'
 import { ApolloSearchTab } from '../apollo-search-tab'
 
 const WARNING =
-  'Já está na plataforma: importar de novo gasta crédito e o lead será ignorado.'
+  'Já está na plataforma: não gasta crédito, o lead não é recriado e será adicionado à lista escolhida.'
 
 const searchMutate = vi.fn()
 const searchMutateAsync = vi.fn()
@@ -243,6 +243,15 @@ describe('<ApolloListsTab /> already-imported contacts', () => {
     fireEvent.click(checkbox('Selecionar esta página'))
     expect(isChecked('Selecionar Carla Ma***o')).toBe(false)
     expect(isChecked('Selecionar Davi Lo***s')).toBe(true)
+  })
+
+  it('does not count credits for already-imported contacts in the footer', async () => {
+    renderLists()
+    await pickList('Clientes (2)')
+    fireEvent.click(checkbox('Selecionar Carla Ma***o'))
+    expect(screen.getByText(/sem custo de créditos/)).toBeTruthy()
+    fireEvent.click(checkbox('Selecionar Davi Lo***s'))
+    expect(screen.queryByText(/sem custo de créditos/)).toBeNull()
   })
 
   it('warns when the user checks an already-imported contact by hand', async () => {

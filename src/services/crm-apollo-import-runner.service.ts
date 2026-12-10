@@ -246,9 +246,23 @@ export const CrmApolloImportRunner = {
         row.source === 'SEARCH'
           ? row.apolloIds.slice(cursor, end)
           : contacts.slice(cursor, end).map((c) => c.externalId)
+      // People that already are leads are never sent to Apollo (no credit).
+      const enrichable = !!key && (row.source === 'SEARCH' || !!webhookUrl)
+      const existing = enrichable
+        ? await findExistingLeads(row, ids)
+        : new Set<string>()
+      const toMatch = ids.filter((id) => !existing.has(id))
+      // A LIST contact is skipped later by processBatch; SEARCH ids never get
+      // a candidate, so they are counted here.
+      const preSkipped =
+        row.source === 'SEARCH' ? ids.length - toMatch.length : 0
+      const preReasons: SkipReasons = {}
+      if (preSkipped > 0) bump(preReasons, 'already_imported', preSkipped)
       // SEARCH always enriches; a saved LIST only to reveal phones.
-      if (key && (row.source === 'SEARCH' || webhookUrl)) {
-        const matched = await ApolloClient.bulkMatch(key, ids, { webhookUrl })
+      if (key && enrichable && toMatch.length > 0) {
+        const matched = await ApolloClient.bulkMatch(key, toMatch, {
+          webhookUrl,
+        })
         if (!matched.ok) {
           const code = matched.error.code
           if (code === 'CRM_APOLLO_RATE_LIMITED') {
@@ -270,8 +284,9 @@ export const CrmApolloImportRunner = {
             consecutiveFailures += 1
             await CrmApolloImportRepository.addProgress(row.id, {
               created: 0,
-              skipped: 0,
-              failed: ids.length,
+              skipped: preSkipped,
+              failed: toMatch.length,
+              skipReasons: preSkipped > 0 ? preReasons : undefined,
               credits: 0,
               cursor: end,
             })
@@ -305,13 +320,14 @@ export const CrmApolloImportRunner = {
             batch = matched.value.data.matches.flatMap((m) =>
               m ? [fromEnriched(m)] : [],
             )
-            missing = ids.length - batch.length
+            missing = toMatch.length - batch.length
           } else {
             batch = contacts.slice(cursor, end)
           }
         }
       } else {
-        batch = contacts.slice(cursor, end)
+        // Nothing to enrich: a SEARCH batch of existing leads, or a LIST.
+        batch = row.source === 'SEARCH' ? [] : contacts.slice(cursor, end)
       }
 
       const progress = await processBatch(
@@ -320,13 +336,14 @@ export const CrmApolloImportRunner = {
         optOuts.value.emails,
         webhookUrl ? phoneOnly : null,
       )
+      const reasons: SkipReasons = { ...progress.skipReasons }
+      if (missing) bump(reasons, 'not_found', missing)
+      if (preSkipped) bump(reasons, 'already_imported', preSkipped)
       await CrmApolloImportRepository.addProgress(row.id, {
         created: progress.created,
-        skipped: progress.skipped + missing,
+        skipped: progress.skipped + missing + preSkipped,
         failed: progress.failed,
-        skipReasons: missing
-          ? { ...progress.skipReasons, not_found: missing }
-          : progress.skipReasons,
+        skipReasons: reasons,
         credits,
         cursor: end,
         phonesRequested,
@@ -432,6 +449,30 @@ async function pause(
     ),
   )
   return { state: 'PAUSED_RATE_LIMIT' }
+}
+
+/**
+ * Which of these Apollo ids already are leads of the workspace. A failed
+ * lookup answers "none", so the run enriches like before and only logs.
+ */
+async function findExistingLeads(
+  row: CrmApolloImport,
+  ids: string[],
+): Promise<Set<string>> {
+  const found = await CrmLeadRepository.findExistingExternalIds(
+    row.workspaceId,
+    APOLLO_SOURCE,
+    ids,
+  )
+  if (found.ok) return found.value
+  logger.warn(
+    'crm.apollo.existing_lookup_failed',
+    logFields(
+      { component: 'CrmApolloImportRunner', workspaceId: row.workspaceId },
+      { importId: row.id, code: found.error.code },
+    ),
+  )
+  return new Set()
 }
 
 async function processBatch(
