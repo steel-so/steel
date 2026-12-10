@@ -65,8 +65,8 @@ export function UserDropdownProfile() {
                 <AvatarImage src={user?.image || ''} alt={user?.name} />
                 <AvatarFallback>{user?.name[0]}</AvatarFallback>
               </Avatar>
-              <H4 className='text-sm'>{user?.name}</H4>
-              <Muted className='text-xs text-primary'>{user?.email}</Muted>
+              <H4 className='text-sm text-white'>{user?.name}</H4>
+              <Muted className='text-xs text-white/80'>{user?.email}</Muted>
             </div>
           </DropdownMenuGroup>
           <DropdownMenuGroup className='flex flex-col'>
