@@ -252,6 +252,10 @@ export const CrmApolloImportRunner = {
         ? await findExistingLeads(row, ids)
         : new Set<string>()
       const toMatch = ids.filter((id) => !existing.has(id))
+      // They were not enriched, so their address comes from the lead itself.
+      if (row.source === 'SEARCH' && existing.size > 0) {
+        await addExistingLeadsToList(row, [...existing], optOuts.value.emails)
+      }
       // A LIST contact is skipped later by processBatch; SEARCH ids never get
       // a candidate, so they are counted here.
       const preSkipped =
@@ -473,6 +477,55 @@ async function findExistingLeads(
     ),
   )
   return new Set()
+}
+
+/**
+ * Puts the leads that already exist on the run's destination list, reading
+ * the address from the lead (no Apollo call, no credit). Opted-out addresses
+ * stay out, like in the normal flow; a failure only logs.
+ */
+async function addExistingLeadsToList(
+  row: CrmApolloImport,
+  externalIds: string[],
+  optedOut: Set<string>,
+): Promise<void> {
+  if (!row.mailingListId) return
+  const leads = await CrmLeadRepository.findEmailsByExternalIds(
+    row.workspaceId,
+    APOLLO_SOURCE,
+    externalIds,
+  )
+  if (!leads.ok) {
+    logger.warn(
+      'crm.apollo.existing_emails_failed',
+      logFields(
+        { component: 'CrmApolloImportRunner', workspaceId: row.workspaceId },
+        { importId: row.id, code: leads.error.code },
+      ),
+    )
+    return
+  }
+  const members: Array<{ email: string; name?: string }> = []
+  for (const lead of leads.value.values()) {
+    const email = lead.emails
+      .map((value) => value.trim().toLowerCase())
+      .find((value) => value && !optedOut.has(value))
+    if (email) members.push({ email, name: clip(lead.name, 200) })
+  }
+  if (members.length === 0) return
+  const added = await CrmMailingListMemberRepository.addMany(
+    row.mailingListId,
+    members,
+  )
+  if (!added.ok) {
+    logger.warn(
+      'crm.apollo.mailing_list_add_failed',
+      logFields(
+        { component: 'CrmApolloImportRunner', workspaceId: row.workspaceId },
+        { importId: row.id, code: added.error.code },
+      ),
+    )
+  }
 }
 
 async function processBatch(

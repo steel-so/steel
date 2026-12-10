@@ -136,6 +136,7 @@ beforeEach(() => {
   integrationRepo.markError.mockResolvedValue(ok(undefined))
   vi.mocked(decryptSdIntegrationToken).mockResolvedValue(ok('the-key'))
   leadRepo.findExistingExternalIds.mockResolvedValue(ok(new Set(['dup'])))
+  leadRepo.findEmailsByExternalIds.mockResolvedValue(ok(new Map()))
   memberRepo.addMany.mockResolvedValue(ok(1))
   intake.mockResolvedValue(ok({ lead: {} as never, created: true }))
   vi.mocked(isApolloPhoneRevealAvailable).mockReturnValue(true)
@@ -261,6 +262,55 @@ describe('CrmApolloImportRunner.run', () => {
       'crm.apollo.existing_lookup_failed',
       expect.anything(),
     )
+  })
+
+  describe('existing leads and the destination list', () => {
+    const known = (emails: string[]) =>
+      ok(new Map([['dup', { name: 'Dup Lead', emails }]]))
+
+    it('adds an existing lead to the list without enriching it', async () => {
+      loadRow({ apolloIds: ['dup'], mailingListId: 'ml1' })
+      leadRepo.findEmailsByExternalIds.mockResolvedValue(
+        known(['Dup@Acme.com']),
+      )
+      expectOk(await CrmApolloImportRunner.run('imp1'))
+      expect(bulkMatch).not.toHaveBeenCalled()
+      expect(leadRepo.findEmailsByExternalIds).toHaveBeenCalledWith(
+        'ws1',
+        'apollo',
+        ['dup'],
+      )
+      expect(memberRepo.addMany).toHaveBeenCalledWith('ml1', [
+        { email: 'dup@acme.com', name: 'Dup Lead' },
+      ])
+    })
+
+    it('keeps opted-out addresses out of the list', async () => {
+      loadRow({ apolloIds: ['dup'], mailingListId: 'ml1' })
+      leadRepo.findEmailsByExternalIds.mockResolvedValue(
+        known(['out@acme.com']),
+      )
+      expectOk(await CrmApolloImportRunner.run('imp1'))
+      expect(memberRepo.addMany).not.toHaveBeenCalled()
+    })
+
+    it('does nothing about lists when there is no destination list', async () => {
+      loadRow({ apolloIds: ['dup'], mailingListId: null })
+      expectOk(await CrmApolloImportRunner.run('imp1'))
+      expect(leadRepo.findEmailsByExternalIds).not.toHaveBeenCalled()
+      expect(memberRepo.addMany).not.toHaveBeenCalled()
+    })
+
+    it('still finishes when reading the lead e-mails fails', async () => {
+      loadRow({ apolloIds: ['dup'], mailingListId: 'ml1' })
+      leadRepo.findEmailsByExternalIds.mockResolvedValue(
+        err(databaseError('x')),
+      )
+      expect(expectOk(await CrmApolloImportRunner.run('imp1')).state).toBe(
+        'DONE',
+      )
+      expect(memberRepo.addMany).not.toHaveBeenCalled()
+    })
   })
 
   it('counts duplicates found by intake as skipped and failures as failed', async () => {

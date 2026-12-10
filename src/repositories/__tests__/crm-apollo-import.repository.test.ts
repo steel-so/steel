@@ -151,6 +151,39 @@ describe('CrmLeadRepository external keys', () => {
     expect(lead.externalSource).toBe('apollo')
   })
 
+  it('reads the e-mails of active imported leads only, scoped by workspace', async () => {
+    const [ws, other, user] = await Promise.all([
+      seedWorkspace(),
+      seedWorkspace(),
+      seedUser(),
+    ])
+    await seedCrmLead(ws.id, user.id, {
+      externalSource: 'apollo',
+      externalId: 'p1',
+      emails: ['p1@acme.com'],
+    })
+    await seedCrmLead(ws.id, user.id, {
+      externalSource: 'apollo',
+      externalId: 'p2',
+      emails: ['p2@acme.com'],
+      deletedAt: new Date(),
+    })
+    await seedCrmLead(other.id, user.id, {
+      externalSource: 'apollo',
+      externalId: 'p3',
+      emails: ['p3@acme.com'],
+    })
+    const found = expectOk(
+      await CrmLeadRepository.findEmailsByExternalIds(ws.id, 'apollo', [
+        'p1',
+        'p2',
+        'p3',
+      ]),
+    )
+    expect([...found.keys()]).toEqual(['p1'])
+    expect(found.get('p1')?.emails).toEqual(['p1@acme.com'])
+  })
+
   it('enforces the unique external key per workspace', async () => {
     const [ws, user] = await Promise.all([seedWorkspace(), seedUser()])
     expectOk(

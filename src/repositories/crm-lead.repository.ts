@@ -172,6 +172,38 @@ export const CrmLeadRepository = {
   },
 
   /**
+   * E-mails of the active leads imported from `source`, by external id (the
+   * import list gets them without spending credits). Removed leads are left
+   * out: a lead the team deleted must not be put back on a list.
+   */
+  async findEmailsByExternalIds(
+    workspaceId: string,
+    source: string,
+    externalIds: string[],
+  ): Promise<Result<Map<string, { name: string; emails: string[] }>>> {
+    try {
+      const rows = await prisma.crmLead.findMany({
+        where: {
+          workspaceId,
+          externalSource: source,
+          externalId: { in: externalIds },
+          deletedAt: null,
+        },
+        select: { externalId: true, name: true, emails: true },
+      })
+      const byId = new Map<string, { name: string; emails: string[] }>()
+      for (const row of rows) {
+        if (row.externalId) {
+          byId.set(row.externalId, { name: row.name, emails: row.emails })
+        }
+      }
+      return ok(byId)
+    } catch (error) {
+      return err(dbError('Failed to find e-mails of imported CRM leads', error))
+    }
+  },
+
+  /**
    * Appends phones to the lead imported from an external system, skipping
    * numbers it already has (compared by digits). No intake, no notifications.
    * `found=false` = no such lead; `added` = numbers actually appended.
