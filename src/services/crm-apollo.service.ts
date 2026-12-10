@@ -28,6 +28,7 @@ import {
 } from '@/src/mappers/crm-apollo.mapper'
 import { toWorkspaceIntegrationDTO } from '@/src/mappers/workspace-integration.mapper'
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import {
@@ -273,12 +274,18 @@ export const CrmApolloService = {
       return result
     }
     const { data, rateLimit } = result.value
+    const imported = await findAlreadyImported(
+      workspaceId,
+      data.people.map((person) => person.id),
+    )
     return ok({
       totalEntries: data.totalEntries,
       page: dto.page,
       perPage: dto.perPage,
       totalPages: Math.ceil(data.totalEntries / dto.perPage),
-      people: data.people.map(toCrmApolloPersonDTO),
+      people: data.people.map((person) =>
+        toCrmApolloPersonDTO(person, imported.has(person.id)),
+      ),
       rateLimit: rateLimitDTO(rateLimit),
     })
   },
@@ -330,12 +337,21 @@ export const CrmApolloService = {
       return result
     }
     const { data, rateLimit } = result.value
+    const imported = await findAlreadyImported(
+      workspaceId,
+      data.contacts.map((contact) => contact.personId ?? contact.id),
+    )
     return ok({
       totalEntries: data.totalEntries,
       page: dto.page,
       perPage: dto.perPage,
       totalPages: data.totalPages,
-      contacts: data.contacts.map(toCrmApolloContactDTO),
+      contacts: data.contacts.map((contact) =>
+        toCrmApolloContactDTO(
+          contact,
+          imported.has(contact.personId ?? contact.id),
+        ),
+      ),
       rateLimit: rateLimitDTO(rateLimit),
     })
   },
@@ -483,6 +499,34 @@ export const CrmApolloService = {
     if (!row.ok) return row
     return ok(toCrmApolloImportDTO(row.value))
   },
+}
+
+/**
+ * Apollo ids already imported into this workspace (leads, deleted ones too).
+ * A failed lookup flags nobody and never breaks the preview.
+ */
+async function findAlreadyImported(
+  workspaceId: string,
+  externalIds: string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(externalIds)]
+  if (ids.length === 0) return new Set()
+  const found = await CrmLeadRepository.findExistingExternalIds(
+    workspaceId,
+    APOLLO_SOURCE,
+    ids,
+  )
+  if (!found.ok) {
+    logger.error(
+      'crm.apollo.already_imported_lookup_failed',
+      logFields(
+        { component: 'CrmApolloService', workspaceId },
+        { cause: found.error.message },
+      ),
+    )
+    return new Set()
+  }
+  return found.value
 }
 
 function uniqueContacts<T extends { id: string }>(contacts: T[]): T[] {

@@ -47,12 +47,15 @@ vi.mock('@/src/lib/integrations/apollo-webhook', async (original) => ({
 vi.mock('@/src/lib/queue/queues', () => ({ getCrmApolloImportQueue: vi.fn() }))
 vi.mock('@/src/repositories/workspace-integration.repository')
 vi.mock('@/src/repositories/crm-apollo-import.repository')
+vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-mailing-list.repository')
 
 import { auditMutation } from '@/lib/axiom/audit'
+import { logger } from '@/lib/axiom/logger'
 import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import { getCrmApolloImportQueue } from '@/src/lib/queue/queues'
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import { assertModuleMember, assertPrivileged } from '@/src/services/authz'
@@ -70,6 +73,8 @@ const privileged = vi.mocked(assertPrivileged)
 const integrationRepo = vi.mocked(WorkspaceIntegrationRepository)
 const importRepo = vi.mocked(CrmApolloImportRepository)
 const listRepo = vi.mocked(CrmMailingListRepository)
+const leadRepo = vi.mocked(CrmLeadRepository)
+const logError = vi.mocked(logger.error)
 const client = vi.mocked(ApolloClient)
 const decrypt = vi.mocked(decryptSdIntegrationToken)
 const getQueue = vi.mocked(getCrmApolloImportQueue)
@@ -98,6 +103,7 @@ beforeEach(() => {
   decrypt.mockResolvedValue(ok('the-key'))
   getQueue.mockReturnValue({ add } as never)
   add.mockResolvedValue({})
+  leadRepo.findExistingExternalIds.mockResolvedValue(ok(new Set<string>()))
 })
 
 describe('getConnection', () => {
@@ -343,6 +349,52 @@ describe('search', () => {
     })
   })
 
+  it('flags the people already imported into this workspace', async () => {
+    client.searchPeople.mockResolvedValue(
+      ok({
+        rateLimit: RATE,
+        data: {
+          totalEntries: 2,
+          people: [
+            { id: 'p1', firstName: 'Ana', lastNameObfuscated: 'Li***a' },
+            { id: 'p2', firstName: 'Bia', lastNameObfuscated: 'Sa***a' },
+          ],
+        },
+      }),
+    )
+    leadRepo.findExistingExternalIds.mockResolvedValueOnce(ok(new Set(['p1'])))
+    const result = expectOk(await CrmApolloService.search('u1', 'ws1', dto))
+    expect(leadRepo.findExistingExternalIds).toHaveBeenCalledWith(
+      'ws1',
+      'apollo',
+      ['p1', 'p2'],
+    )
+    expect(result.people.map((p) => p.alreadyImported)).toEqual([true, false])
+  })
+
+  it('keeps the preview and flags nobody when the lookup fails', async () => {
+    client.searchPeople.mockResolvedValue(
+      ok({
+        rateLimit: RATE,
+        data: {
+          totalEntries: 1,
+          people: [
+            { id: 'p1', firstName: 'Ana', lastNameObfuscated: 'Li***a' },
+          ],
+        },
+      }),
+    )
+    leadRepo.findExistingExternalIds.mockResolvedValueOnce(
+      err(databaseError('x')),
+    )
+    const result = expectOk(await CrmApolloService.search('u1', 'ws1', dto))
+    expect(result.people[0].alreadyImported).toBe(false)
+    expect(logError).toHaveBeenCalledWith(
+      'crm.apollo.already_imported_lookup_failed',
+      expect.anything(),
+    )
+  })
+
   it('refuses a search with no filter', async () => {
     expectErr(
       await CrmApolloService.search('u1', 'ws1', {
@@ -466,6 +518,35 @@ describe('listLabels and listContacts', () => {
     )
     expect(result.contacts[0].email).toBe('ana@acme.com')
     expect(client.searchContacts).toHaveBeenCalledWith('the-key', 'l1', 1, 25)
+  })
+
+  it('flags contacts by their person id', async () => {
+    client.searchContacts.mockResolvedValue(
+      ok({
+        rateLimit: RATE,
+        data: {
+          totalEntries: 2,
+          totalPages: 1,
+          contacts: [
+            { id: 'c1', personId: 'p1', name: 'Ana', email: 'ana@acme.com' },
+            { id: 'c2', personId: null, name: 'Bia', email: 'bia@acme.com' },
+          ],
+        },
+      }),
+    )
+    leadRepo.findExistingExternalIds.mockResolvedValueOnce(ok(new Set(['p1'])))
+    const result = expectOk(
+      await CrmApolloService.listContacts('u1', 'ws1', 'l1', {
+        page: 1,
+        perPage: 25,
+      }),
+    )
+    expect(leadRepo.findExistingExternalIds).toHaveBeenCalledWith(
+      'ws1',
+      'apollo',
+      ['p1', 'c2'],
+    )
+    expect(result.contacts.map((c) => c.alreadyImported)).toEqual([true, false])
   })
 
   it('propagates contact errors and denials', async () => {

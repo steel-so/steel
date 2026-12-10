@@ -45,6 +45,7 @@ export function toCrmApolloConnectionDTO(
 
 export function toCrmApolloPersonDTO(
   person: ApolloPersonPreview,
+  alreadyImported = false,
 ): CrmApolloPersonDTO {
   return {
     id: person.id,
@@ -55,11 +56,13 @@ export function toCrmApolloPersonDTO(
     organizationName: person.organizationName,
     hasEmail: person.hasEmail,
     directPhone: person.directPhone,
+    alreadyImported,
   }
 }
 
 export function toCrmApolloContactDTO(
   contact: ApolloContact,
+  alreadyImported = false,
 ): CrmApolloContactDTO {
   return {
     id: contact.id,
@@ -71,6 +74,7 @@ export function toCrmApolloContactDTO(
     organizationName: contact.organizationName,
     linkedinUrl: contact.linkedinUrl,
     city: contact.city,
+    alreadyImported,
   }
 }
 

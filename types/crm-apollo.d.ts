@@ -39,6 +39,8 @@ export interface CrmApolloPersonDTO {
   hasEmail: boolean
   /** `MAYBE`: Apollo only confirms after enrichment. */
   directPhone: 'YES' | 'MAYBE' | 'NO'
+  /** Already imported from Apollo into this workspace (by Apollo person id). */
+  alreadyImported: boolean
 }
 
 export interface CrmApolloSearchResultDTO {
@@ -66,6 +68,8 @@ export interface CrmApolloContactDTO {
   organizationName: string | null
   linkedinUrl: string | null
   city: string | null
+  /** Already imported from Apollo into this workspace (by person id). */
+  alreadyImported: boolean
 }
 
 export interface CrmApolloContactsResultDTO {
