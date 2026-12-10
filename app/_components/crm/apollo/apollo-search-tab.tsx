@@ -31,9 +31,9 @@ import { ApolloFiltersForm } from './apollo-filters-form'
 import { ApolloImportFooter } from './apollo-import-footer'
 import {
   ALREADY_IMPORTED_BADGE,
-  ALREADY_IMPORTED_WARNING,
   type ApolloContactMode,
   alreadyImportedSummary,
+  alreadyImportedWarning,
   EMPTY_FILTERS,
   MAX_IMPORT,
   pluralize,
@@ -364,7 +364,7 @@ export function ApolloSearchTab({
                             role='alert'
                             className='mt-1 font-normal text-destructive text-xs'
                           >
-                            {ALREADY_IMPORTED_WARNING}
+                            {alreadyImportedWarning(!!mailingListId)}
                           </p>
                         ) : null}
                       </TableCell>

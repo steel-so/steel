@@ -33,9 +33,9 @@ import type { CrmApolloContactDTO } from '@/types/crm-apollo'
 import { ApolloImportFooter } from './apollo-import-footer'
 import {
   ALREADY_IMPORTED_BADGE,
-  ALREADY_IMPORTED_WARNING,
   type ApolloContactMode,
   alreadyImportedSummary,
+  alreadyImportedWarning,
 } from './apollo-labels'
 import { ApolloPager } from './apollo-pager'
 
@@ -292,7 +292,7 @@ export function ApolloListsTab({
                           role='alert'
                           className='mt-1 font-normal text-destructive text-xs'
                         >
-                          {ALREADY_IMPORTED_WARNING}
+                          {alreadyImportedWarning(!!mailingListId)}
                         </p>
                       ) : null}
                     </TableCell>

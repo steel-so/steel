@@ -4,7 +4,9 @@ import { ApolloListsTab } from '../apollo-lists-tab'
 import { ApolloSearchTab } from '../apollo-search-tab'
 
 const WARNING =
-  'Já está na plataforma: não gasta crédito, o lead não é recriado e será adicionado à lista escolhida.'
+  'Já está na plataforma: não gasta crédito e o lead não é recriado.'
+const WARNING_WITH_LIST =
+  'Já está na plataforma: não gasta crédito e o lead não é recriado, mas será adicionado à lista escolhida.'
 
 const searchMutate = vi.fn()
 const searchMutateAsync = vi.fn()
@@ -214,11 +216,11 @@ describe('<ApolloSearchTab /> already-imported people', () => {
 })
 
 describe('<ApolloListsTab /> already-imported contacts', () => {
-  function renderLists() {
+  function renderLists(defaultMailingListId: string | null = null) {
     render(
       <ApolloListsTab
         workspaceId='ws-1'
-        defaultMailingListId={null}
+        defaultMailingListId={defaultMailingListId}
         phoneRevealAvailable={false}
         onImported={vi.fn()}
       />,
@@ -261,5 +263,12 @@ describe('<ApolloListsTab /> already-imported contacts', () => {
     fireEvent.click(checkbox('Selecionar Carla Ma***o'))
     expect(isChecked('Selecionar Carla Ma***o')).toBe(true)
     expect(screen.getByText(WARNING)).toBeTruthy()
+  })
+
+  it('mentions the destination list in the warning only when one is chosen', async () => {
+    renderLists('list-a')
+    await pickList('Clientes (2)')
+    fireEvent.click(checkbox('Selecionar Carla Ma***o'))
+    expect(screen.getByText(WARNING_WITH_LIST)).toBeTruthy()
   })
 })

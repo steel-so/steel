@@ -285,6 +285,29 @@ describe('CrmApolloImportRunner.run', () => {
       ])
     })
 
+    it('puts an existing saved-list contact on the list without a lead', async () => {
+      loadRow({
+        source: 'LIST',
+        mailingListId: 'ml1',
+        apolloIds: [],
+        contacts: [
+          {
+            id: 'c9',
+            personId: 'dup',
+            name: 'Dup Lead',
+            email: 'dup@acme.com',
+            emailStatus: 'verified',
+          },
+        ],
+      })
+      expectOk(await CrmApolloImportRunner.run('imp1'))
+      expect(bulkMatch).not.toHaveBeenCalled()
+      expect(intake).not.toHaveBeenCalled()
+      expect(memberRepo.addMany).toHaveBeenCalledWith('ml1', [
+        { email: 'dup@acme.com', name: 'Dup Lead' },
+      ])
+    })
+
     it('keeps opted-out addresses out of the list', async () => {
       loadRow({ apolloIds: ['dup'], mailingListId: 'ml1' })
       leadRepo.findEmailsByExternalIds.mockResolvedValue(
