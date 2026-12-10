@@ -94,6 +94,28 @@ const FILTERS = {
   emailStatuses: [],
 }
 const add = vi.fn()
+const searchPerson = (id: string, firstName: string) => ({
+  id,
+  firstName,
+  lastNameObfuscated: 'Si***a',
+  title: null,
+  hasEmail: true,
+  directPhone: 'NO' as const,
+  organizationName: null,
+})
+const savedContact = (id: string, personId: string | null, name: string) => ({
+  id,
+  personId,
+  name,
+  firstName: name,
+  lastName: null,
+  email: `${name.toLowerCase()}@acme.com`,
+  emailStatus: 'verified',
+  title: null,
+  organizationName: null,
+  linkedinUrl: null,
+  city: null,
+})
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -355,10 +377,7 @@ describe('search', () => {
         rateLimit: RATE,
         data: {
           totalEntries: 2,
-          people: [
-            { id: 'p1', firstName: 'Ana', lastNameObfuscated: 'Li***a' },
-            { id: 'p2', firstName: 'Bia', lastNameObfuscated: 'Sa***a' },
-          ],
+          people: [searchPerson('p1', 'Ana'), searchPerson('p2', 'Bia')],
         },
       }),
     )
@@ -378,9 +397,7 @@ describe('search', () => {
         rateLimit: RATE,
         data: {
           totalEntries: 1,
-          people: [
-            { id: 'p1', firstName: 'Ana', lastNameObfuscated: 'Li***a' },
-          ],
+          people: [searchPerson('p1', 'Ana')],
         },
       }),
     )
@@ -528,8 +545,8 @@ describe('listLabels and listContacts', () => {
           totalEntries: 2,
           totalPages: 1,
           contacts: [
-            { id: 'c1', personId: 'p1', name: 'Ana', email: 'ana@acme.com' },
-            { id: 'c2', personId: null, name: 'Bia', email: 'bia@acme.com' },
+            savedContact('c1', 'p1', 'Ana'),
+            savedContact('c2', null, 'Bia'),
           ],
         },
       }),

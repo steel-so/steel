@@ -81,7 +81,12 @@ describe('toCrmApolloPersonDTO', () => {
       organizationName: 'Acme',
       hasEmail: true,
       directPhone: 'YES',
+      alreadyImported: false,
     })
+  })
+
+  it('flags a person that already was imported', () => {
+    expect(toCrmApolloPersonDTO(base, true).alreadyImported).toBe(true)
   })
 
   it('falls back when Apollo sent no name', () => {
@@ -117,6 +122,11 @@ describe('toCrmApolloContactDTO', () => {
       name: 'Ana Lima',
       email: 'ana@acme.com',
     })
+  })
+
+  it('flags a contact that already was imported', () => {
+    expect(toCrmApolloContactDTO(contact).alreadyImported).toBe(false)
+    expect(toCrmApolloContactDTO(contact, true).alreadyImported).toBe(true)
   })
 
   it('falls back to the e-mail and then to a placeholder name', () => {
