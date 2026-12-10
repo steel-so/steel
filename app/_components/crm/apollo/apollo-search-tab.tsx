@@ -30,7 +30,10 @@ import type { CrmApolloSearchResultDTO } from '@/types/crm-apollo'
 import { ApolloFiltersForm } from './apollo-filters-form'
 import { ApolloImportFooter } from './apollo-import-footer'
 import {
+  ALREADY_IMPORTED_BADGE,
+  ALREADY_IMPORTED_WARNING,
   type ApolloContactMode,
+  alreadyImportedSummary,
   EMPTY_FILTERS,
   MAX_IMPORT,
   pluralize,
@@ -125,6 +128,7 @@ export function ApolloSearchTab({
     setSelectingAll(true)
     try {
       const ids = new Set<string>()
+      let skipped = 0
       const wanted = Math.min(result.totalEntries, MAX_IMPORT)
       for (let page = 1; ids.size < wanted; page += 1) {
         const data = await search.mutateAsync({
@@ -134,13 +138,18 @@ export function ApolloSearchTab({
         })
         rememberNoEmail(data.people)
         for (const person of data.people) {
-          if (person.hasEmail || revealPhones) ids.add(person.id)
+          if (person.alreadyImported) skipped += 1
+          else if (person.hasEmail || revealPhones) ids.add(person.id)
         }
         if (page >= data.totalPages || data.people.length === 0) break
       }
       setSelected(new Set([...ids].slice(0, MAX_IMPORT)))
       notify.success(
-        `${pluralize(ids.size, 'pessoa selecionada', 'pessoas selecionadas')}`,
+        `${pluralize(ids.size, 'pessoa selecionada', 'pessoas selecionadas')}${
+          skipped > 0
+            ? `. ${pluralize(skipped, 'já na plataforma ficou de fora', 'já na plataforma ficaram de fora')}`
+            : ''
+        }`,
       )
     } catch (error) {
       notify.error(
@@ -176,17 +185,27 @@ export function ApolloSearchTab({
     (person) =>
       `${person.name} ${person.title ?? ''} ${person.organizationName ?? ''}`,
   )
-  const selectable = people.filter((person) => person.hasEmail || revealPhones)
+  // Already-imported people are never picked by the page checkbox.
+  const selectable = people.filter(
+    (person) => (person.hasEmail || revealPhones) && !person.alreadyImported,
+  )
   const pageSelected =
     selectable.length > 0 &&
     selectable.every((person) => selected.has(person.id))
+  const importedOnPage = people.filter((person) => person.alreadyImported)
 
   function togglePage(checked: boolean) {
     setSelected((current) => {
       const next = new Set(current)
       for (const person of people) {
-        if (checked && (person.hasEmail || revealPhones)) next.add(person.id)
-        else next.delete(person.id)
+        if (person.alreadyImported) {
+          // Leave a manual pick alone when checking; clear it when unchecking.
+          if (!checked) next.delete(person.id)
+        } else if (checked && (person.hasEmail || revealPhones)) {
+          next.add(person.id)
+        } else {
+          next.delete(person.id)
+        }
       }
       return next
     })
@@ -284,6 +303,11 @@ export function ApolloSearchTab({
                     : `Selecionar todos os resultados (até ${MAX_IMPORT.toLocaleString('pt-BR')})`}
                 </Button>
               </div>
+              {importedOnPage.length > 0 ? (
+                <p className='text-muted-foreground text-xs'>
+                  {alreadyImportedSummary(importedOnPage.length)}
+                </p>
+              ) : null}
               <TableToolbar
                 className='px-0 py-0'
                 search={view.search}
@@ -329,6 +353,19 @@ export function ApolloSearchTab({
                             sem e-mail
                           </Badge>
                         )}
+                        {person.alreadyImported ? (
+                          <Badge variant='secondary' className='ml-2'>
+                            {ALREADY_IMPORTED_BADGE}
+                          </Badge>
+                        ) : null}
+                        {person.alreadyImported && selected.has(person.id) ? (
+                          <p
+                            role='alert'
+                            className='mt-1 font-normal text-destructive text-xs'
+                          >
+                            {ALREADY_IMPORTED_WARNING}
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell className='max-w-64 truncate'>
                         {person.title ?? '—'}

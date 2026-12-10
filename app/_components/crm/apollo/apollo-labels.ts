@@ -96,6 +96,18 @@ export function pluralize(count: number, one: string, many: string): string {
   return `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`
 }
 
+/** Badge on a row whose person already became a lead in this workspace. */
+export const ALREADY_IMPORTED_BADGE = 'já na plataforma'
+
+/** Shown next to a row when the user checks an already-imported person by hand. */
+export const ALREADY_IMPORTED_WARNING =
+  'Já está na plataforma: importar de novo gasta crédito e o lead será ignorado.'
+
+/** Summary above the table; these people start unchecked and are skipped by "select all". */
+export function alreadyImportedSummary(count: number): string {
+  return `${pluralize(count, 'pessoa nesta página já está na plataforma', 'pessoas nesta página já estão na plataforma')} (desmarcadas por padrão).`
+}
+
 const DATE_TIME = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',

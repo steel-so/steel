@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { TABLE_HEADER_CLASS } from '@/app/_components/crm/table/table-style'
 import { TableToolbar } from '@/app/_components/crm/table/table-toolbar'
 import { useTableView } from '@/app/_components/crm/table/use-table-view'
+import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
@@ -30,7 +31,12 @@ import {
 } from '@/src/hooks/use-crm-apollo'
 import type { CrmApolloContactDTO } from '@/types/crm-apollo'
 import { ApolloImportFooter } from './apollo-import-footer'
-import type { ApolloContactMode } from './apollo-labels'
+import {
+  ALREADY_IMPORTED_BADGE,
+  ALREADY_IMPORTED_WARNING,
+  type ApolloContactMode,
+  alreadyImportedSummary,
+} from './apollo-labels'
 import { ApolloPager } from './apollo-pager'
 
 const PER_PAGE = 25
@@ -102,6 +108,10 @@ export function ApolloListsTab({
   const rows = contacts.data?.contacts ?? []
   const shown = view.view
   const importable = (contact: CrmApolloContactDTO) => !!contact.email
+  // The page checkbox never picks people already imported; a manual pick is still allowed (with a warning).
+  const pagePickable = (contact: CrmApolloContactDTO) =>
+    importable(contact) && !contact.alreadyImported
+  const importedOnPage = rows.filter((contact) => contact.alreadyImported)
 
   function toggle(contact: CrmApolloContactDTO, checked: boolean) {
     setSelected((current) => {
@@ -116,7 +126,10 @@ export function ApolloListsTab({
     setSelected((current) => {
       const next = new Map(current)
       for (const contact of shown.filter(importable)) {
-        if (checked) next.set(contact.id, contact)
+        if (contact.alreadyImported) {
+          // Leave a manual pick alone when checking; clear it when unchecking.
+          if (!checked) next.delete(contact.id)
+        } else if (checked) next.set(contact.id, contact)
         else next.delete(contact.id)
       }
       return next
@@ -168,8 +181,8 @@ export function ApolloListsTab({
   }
 
   const pageSelected =
-    shown.filter(importable).length > 0 &&
-    shown.filter(importable).every((contact) => selected.has(contact.id))
+    shown.filter(pagePickable).length > 0 &&
+    shown.filter(pagePickable).every((contact) => selected.has(contact.id))
 
   return (
     <div className='flex min-w-0 flex-col gap-4'>
@@ -224,6 +237,11 @@ export function ApolloListsTab({
               disabled={contacts.isFetching}
               onPage={setPage}
             />
+            {importedOnPage.length > 0 ? (
+              <p className='text-muted-foreground text-xs'>
+                {alreadyImportedSummary(importedOnPage.length)}
+              </p>
+            ) : null}
             <TableToolbar
               className='px-0 py-0'
               search={view.search}
@@ -264,6 +282,19 @@ export function ApolloListsTab({
                     </TableCell>
                     <TableCell className='font-medium'>
                       {contact.name}
+                      {contact.alreadyImported ? (
+                        <Badge variant='secondary' className='ml-2'>
+                          {ALREADY_IMPORTED_BADGE}
+                        </Badge>
+                      ) : null}
+                      {contact.alreadyImported && selected.has(contact.id) ? (
+                        <p
+                          role='alert'
+                          className='mt-1 font-normal text-destructive text-xs'
+                        >
+                          {ALREADY_IMPORTED_WARNING}
+                        </p>
+                      ) : null}
                     </TableCell>
                     <TableCell className='max-w-64 truncate'>
                       {contact.title ?? '—'}
