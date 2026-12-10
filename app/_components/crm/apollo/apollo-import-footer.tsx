@@ -1,9 +1,11 @@
 'use client'
 
 import { Download01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { useState } from 'react'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -14,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useCrmApolloMailingLists } from '@/src/hooks/use-crm-apollo'
+import { useCreateCrmMailingList } from '@/src/hooks/use-crm-email-marketing'
 import {
   type ApolloContactMode,
   MAX_IMPORT,
@@ -22,6 +25,9 @@ import {
 } from './apollo-labels'
 
 const NO_LIST = '__none__'
+const NEW_LIST = '__new__'
+/** Mirrors the server limit (`CreateCrmMailingListSchema`: name 1 to 200). */
+const LIST_NAME_MAX = 200
 /** Apollo charges up to 8 extra credits per mobile number returned. */
 const PHONE_CREDITS = 8
 
@@ -54,10 +60,41 @@ export function ApolloImportFooter({
   onClear: () => void
 }) {
   const lists = useCrmApolloMailingLists(workspaceId)
+  const createList = useCreateCrmMailingList(workspaceId)
+  const [creating, setCreating] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [createError, setCreateError] = useState<string | null>(null)
+  const trimmedName = newName.trim()
+  const nameInvalid =
+    trimmedName.length === 0 || trimmedName.length > LIST_NAME_MAX
   const options = [
     { value: NO_LIST, label: 'Não adicionar a nenhuma lista' },
     ...(lists.data ?? []).map((list) => ({ value: list.id, label: list.name })),
+    { value: NEW_LIST, label: 'Nova lista…' },
   ]
+
+  function closeCreate() {
+    setCreating(false)
+    setNewName('')
+    setCreateError(null)
+  }
+
+  async function handleCreate() {
+    if (nameInvalid) return
+    setCreateError(null)
+    try {
+      const list = await createList.mutateAsync({ name: trimmedName })
+      onMailingListChange(list.id)
+      closeCreate()
+    } catch (error) {
+      // The import still works without a list: the destination stays empty.
+      setCreateError(
+        error instanceof Error
+          ? error.message
+          : 'Erro ao criar lista de e-mail',
+      )
+    }
+  }
   const credits =
     count * (creditsPerPerson + (revealPhones ? PHONE_CREDITS : 0))
 
@@ -81,12 +118,19 @@ export function ApolloImportFooter({
           <div className='w-56 min-w-0 max-w-full'>
             <Select
               items={options}
-              value={mailingListId ?? NO_LIST}
-              onValueChange={(next) =>
+              value={creating ? NEW_LIST : (mailingListId ?? NO_LIST)}
+              onValueChange={(next) => {
+                if (next === NEW_LIST) {
+                  // Destination stays empty until the new list exists.
+                  setCreating(true)
+                  onMailingListChange(null)
+                  return
+                }
+                closeCreate()
                 onMailingListChange(
                   next == null || next === NO_LIST ? null : String(next),
                 )
-              }
+              }}
             >
               <SelectTrigger
                 size='sm'
@@ -154,6 +198,51 @@ export function ApolloImportFooter({
           </Button>
         </div>
       </div>
+      {creating ? (
+        <div className='flex min-w-0 flex-wrap items-end gap-2'>
+          <div className='flex min-w-0 flex-1 flex-col gap-1'>
+            <Label htmlFor='apollo-new-list-name' className='text-xs'>
+              Nome da nova lista
+            </Label>
+            <Input
+              id='apollo-new-list-name'
+              value={newName}
+              maxLength={LIST_NAME_MAX}
+              placeholder='Ex.: Leads Apollo dezembro'
+              disabled={createList.isPending}
+              onChange={(event) => setNewName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') handleCreate()
+              }}
+            />
+          </div>
+          <Button
+            type='button'
+            size='sm'
+            disabled={nameInvalid || createList.isPending}
+            onClick={handleCreate}
+          >
+            {createList.isPending ? 'Criando…' : 'Criar lista'}
+          </Button>
+          <Button
+            type='button'
+            size='sm'
+            variant='ghost'
+            disabled={createList.isPending}
+            onClick={() => {
+              closeCreate()
+              onMailingListChange(null)
+            }}
+          >
+            Cancelar
+          </Button>
+          {createError ? (
+            <p role='alert' className='w-full text-destructive text-xs'>
+              {createError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className='flex min-w-0 flex-col gap-1'>
         <Label
           htmlFor='apollo-reveal-phones'
