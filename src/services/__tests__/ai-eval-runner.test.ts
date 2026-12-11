@@ -237,7 +237,7 @@ describe('executeAiEvalRun', () => {
         ),
       ),
     )
-    chat.mockResolvedValueOnce(reply('Vou te transferir para a Viviane.'))
+    chat.mockResolvedValueOnce(reply('Vou te transferir para um atendente.'))
     expectOk(await executeAiEvalRun('r1', clock))
     expect(repo.addResult).toHaveBeenCalledWith(
       expect.any(String),

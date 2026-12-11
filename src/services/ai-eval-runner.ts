@@ -219,7 +219,8 @@ async function gradeCase(
   // ADR 0075: the real flow discards the text of a handoff and sends nothing,
   // so the evaluation judges what the customer would actually get.
   const output =
-    run.set.target === 'WHATSAPP_REPLY' && replyHandsOffSilently(answer.text)
+    run.set.target === 'WHATSAPP_REPLY' &&
+    replyHandsOffSilently(answer.text, system)
       ? SILENT_HANDOFF_OUTPUT
       : answer.text.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim()
   const failedChecks = runTextChecks(

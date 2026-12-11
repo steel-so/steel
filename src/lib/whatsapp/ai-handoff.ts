@@ -56,39 +56,46 @@ export function replyAnnouncesHandoff(reply: string): boolean {
  */
 const ROLE =
   '(?:a\\s+|o\\s+|um\\s+|uma\\s+|nosso\\s+|nossa\\s+)?(?:atendente|atendimento|equipe|time|especialista|humano|consultor|consultora|vendedor|vendedora|respons[aá]vel|comercial)\\b'
-// A first name only counts after "a"/"o" ("para a Viviane"), never a product,
-// payment method or weekday ("para Plano Pro", "para o Pix").
-const NAME =
-  '(?:a|o)\\s+(?!(?:Plano|Pix|Boleto|Cart[aã]o|Segunda|Ter[cç]a|Quarta|Quinta|Sexta|S[aá]bado|Domingo|Pro|Premium|Fatura|Contrato)\\b)[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+(?![-\\w])'
-const WHO = `(?:${ROLE}|${NAME})`
-const ANNOUNCES_PERSON = new RegExp(
-  `\\b(?:[Vv]ou|[Ii]rei|[Vv]amos|[Jj][aá] vou|[Ee]stou|[Jj][aá])\\s+(?:te\\s+|lhe\\s+)?(?:transferir|transferindo|transferi|repassar|repassando|encaminhar|encaminhando|encaminhei|passar|passando|direcionar|direcionando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
-    `|\\b[Tt]e\\s+(?:transfiro|encaminho|repasso|passo)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
-    `|^\\s*(?:[Tt]ransferindo|[Ee]ncaminhando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}`,
-)
+const NAME = '(?:a|o)\\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+)(?![-\\w])'
+const VERB =
+  '(?:[Vv]ou|[Ii]rei|[Vv]amos|[Jj][aá] vou|[Ee]stou|[Jj][aá])\\s+(?:te\\s+|lhe\\s+)?(?:transferir|transferindo|transferi|repassar|repassando|encaminhar|encaminhando|encaminhei|passar|passando|direcionar|direcionando)\\b[^.!?\\n]{0,60}?\\bpara\\s+'
+const VERB_ME =
+  '[Tt]e\\s+(?:transfiro|encaminho|repasso|passo)\\b[^.!?\\n]{0,60}?\\bpara\\s+'
+const GERUND =
+  '^\\s*(?:[Tt]ransferindo|[Ee]ncaminhando)\\b[^.!?\\n]{0,60}?\\bpara\\s+'
+const LEADS = [VERB, VERB_ME, GERUND]
+const ANNOUNCES_ROLE = new RegExp(LEADS.map((l) => `${l}${ROLE}`).join('|'))
+const ANNOUNCES_NAME = new RegExp(LEADS.map((l) => `${l}${NAME}`).join('|'))
 
-/** A promise to do something else in the same sentence ("te mando o QR"). */
+/** A promise to do something else after the transfer ("e te mando o QR"). */
 const OTHER_PROMISE =
-  /\b(?:mando|envio|busco|verifico|agendo|confirmo|marco|ligo|retorno)\b/i
+  /\b(?:mand\w*|envi\w*|busc\w*|verific\w*|agend\w*|confirm\w*|marc\w*|lig\w*|retorn\w*)\b/i
 
-export function replyAnnouncesTransfer(reply: string): boolean {
-  const match = ANNOUNCES_PERSON.exec(reply)
+/**
+ * `ownerPrompt` is the user's own prompt: a first name ("a Viviane") only
+ * counts when the prompt itself mentions it, so products and brands
+ * ("para o Mercado Pago") never trigger a silent handoff.
+ */
+export function replyAnnouncesTransfer(
+  reply: string,
+  ownerPrompt = '',
+): boolean {
+  const match = ANNOUNCES_ROLE.exec(reply) ?? namedMatch(reply, ownerPrompt)
   if (match === null || PORTING.test(match[0])) return false
-  const before = reply.slice(0, match.index)
-  const sentenceStart = Math.max(
-    before.lastIndexOf('.'),
-    before.lastIndexOf('!'),
-    before.lastIndexOf('?'),
-    before.lastIndexOf('\n'),
-  )
-  const after = reply.slice(match.index)
-  const end = after.search(/[.!?\n]/)
-  const sentence = reply.slice(
-    sentenceStart + 1,
-    end === -1 ? reply.length : match.index + end,
-  )
-  const rest = sentence.slice(match[0].length)
-  return !OTHER_PROMISE.test(rest) && !OTHER_PROMISE.test(match[0])
+  const rest = reply.slice(match.index + match[0].length)
+  const sentenceEnd = rest.search(/[.!?\n]/)
+  const tail = sentenceEnd === -1 ? rest : rest.slice(0, sentenceEnd)
+  return !OTHER_PROMISE.test(tail)
+}
+
+function namedMatch(
+  reply: string,
+  ownerPrompt: string,
+): RegExpExecArray | null {
+  const match = ANNOUNCES_NAME.exec(reply)
+  if (match === null) return null
+  const name = match.slice(1).find(Boolean)
+  return name && ownerPrompt.includes(name) ? match : null
 }
 
 /**
@@ -97,8 +104,12 @@ export function replyAnnouncesTransfer(reply: string): boolean {
  * discarded and nothing reaches the customer. Shared by the real flow and
  * the evaluation runner so both behave the same.
  */
-export function replyHandsOffSilently(reply: string): boolean {
+export function replyHandsOffSilently(
+  reply: string,
+  ownerPrompt = '',
+): boolean {
   return (
-    reply.includes(WHATSAPP_AI_HANDOFF_MARKER) || replyAnnouncesTransfer(reply)
+    reply.includes(WHATSAPP_AI_HANDOFF_MARKER) ||
+    replyAnnouncesTransfer(reply, ownerPrompt)
   )
 }

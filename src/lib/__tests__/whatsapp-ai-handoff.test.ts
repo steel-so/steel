@@ -44,9 +44,7 @@ describe('replyAnnouncesHandoff', () => {
 describe('replyAnnouncesTransfer', () => {
   it.each([
     'Vou transferir você para um atendente.',
-    'Vou te transferir para a Viviane, só um momento.',
     'Te transfiro para um atendente agora.',
-    'Vou passar para a Viviane, ela te chama por aqui.',
     'Vou passar para um atendente.',
     'Vou encaminhar seu pedido para o time comercial.',
     'Transferindo para a equipe de suporte.',
@@ -54,6 +52,31 @@ describe('replyAnnouncesTransfer', () => {
     'Vou transferir você para um atendente, só um momento.',
   ])('detects: %s', (reply) => {
     expect(replyAnnouncesTransfer(reply)).toBe(true)
+  })
+
+  it.each([
+    'Vou te transferir para a Viviane, só um momento.',
+    'Vou passar para a Viviane, ela te chama por aqui.',
+  ])('detects a name the owner prompt mentions: %s', (reply) => {
+    expect(replyAnnouncesTransfer(reply, 'Quem atende é a Viviane.')).toBe(true)
+    expect(replyAnnouncesTransfer(reply)).toBe(false)
+  })
+
+  it.each([
+    'Vou passar para o Mercado Pago.',
+    'Pode ficar tranquilo, o boleto eu mando depois, vou passar para a Viviane.',
+  ])('does not trust an unknown name: %s', (reply) => {
+    expect(replyAnnouncesTransfer(reply, 'Quem atende é a Viviane.')).toBe(
+      reply.includes('Viviane'),
+    )
+  })
+
+  it('ignores a transfer followed by another promise in the same sentence', () => {
+    expect(
+      replyAnnouncesTransfer(
+        'Vou passar para um atendente e vou verificar o pedido.',
+      ),
+    ).toBe(false)
   })
 
   it.each([
@@ -83,7 +106,7 @@ describe('replyHandsOffSilently', () => {
   })
 
   it('is true when the transfer is announced without the marker', () => {
-    expect(replyHandsOffSilently('Vou te transferir para a Viviane.')).toBe(
+    expect(replyHandsOffSilently('Vou te transferir para um atendente.')).toBe(
       true,
     )
   })

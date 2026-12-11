@@ -621,7 +621,7 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     })
 
     it('should hand off silently when the transfer is announced without the marker', async () => {
-      const outcome = await run('Vou te transferir para a Viviane agora.')
+      const outcome = await run('Vou te transferir para um atendente agora.')
       expect(outcome).toEqual(expect.objectContaining({ handoff: true }))
       expect(mockedSend.text).not.toHaveBeenCalled()
       expect(mockedMessageRepo.create).not.toHaveBeenCalled()
