@@ -14,6 +14,11 @@ import {
   useSaveWhatsAppAiConfig,
   useWhatsAppAiConfig,
 } from '@/src/hooks/use-whatsapp-ai-config'
+import {
+  composeWhatsAppAiSystemPrompt,
+  promptCitesHandoffMarker,
+  WHATSAPP_AI_HANDOFF_MARKER,
+} from '@/src/lib/whatsapp/ai-compose'
 
 const DEFAULT_PROMPT =
   'Você é um assistente de atendimento via WhatsApp. Seja educado, objetivo e ajude o cliente da melhor forma possível.'
@@ -28,6 +33,7 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
     : null
 
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_PROMPT)
+  const [showFinalPrompt, setShowFinalPrompt] = useState(false)
   const [active, setActive] = useState(false)
   const [readMedia, setReadMedia] = useState(false)
 
@@ -167,6 +173,36 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
           value={systemPrompt}
           onChange={(event) => setSystemPrompt(event.target.value)}
         />
+        {promptCitesHandoffMarker(systemPrompt) ? null : (
+          <p className='text-xs text-amber-600' role='alert'>
+            Este prompt não cita {WHATSAPP_AI_HANDOFF_MARKER}. Sem ele, o Steel
+            acrescenta instruções internas de transferência ao seu texto. Cite o
+            marcador e escreva a regra de transferência para controlar tudo pelo
+            seu prompt.
+          </p>
+        )}
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          onClick={() => setShowFinalPrompt((value) => !value)}
+        >
+          {showFinalPrompt ? 'Ocultar prompt final' : 'Ver prompt final'}
+        </Button>
+        {showFinalPrompt ? (
+          <div className='space-y-1'>
+            <p className='text-xs text-muted-foreground'>
+              Texto enviado ao modelo, sem as seções que dependem da conversa
+              (ferramentas, mídia, limites e base de conhecimento).
+            </p>
+            <pre
+              data-testid='final-prompt'
+              className='max-h-72 overflow-auto whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-xs'
+            >
+              {composeWhatsAppAiSystemPrompt({ systemPrompt })}
+            </pre>
+          </div>
+        ) : null}
       </div>
 
       <AiEvalGuard

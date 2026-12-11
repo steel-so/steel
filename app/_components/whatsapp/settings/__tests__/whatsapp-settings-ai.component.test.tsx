@@ -46,6 +46,37 @@ function doc(id: string, filename: string, status: string) {
 }
 
 describe('<WhatsappSettingsAi />', () => {
+  it('previews the final prompt and warns when the marker is not cited', async () => {
+    mockFetch([{ match: CONFIG, data: savedConfig }])
+    renderWithQuery(<WhatsappSettingsAi workspaceId='ws_1' />)
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Instruções da IA') as HTMLTextAreaElement)
+          .value,
+      ).toBe('Responda sempre em português.'),
+    )
+    expect(screen.getByRole('alert').textContent).toContain(
+      '[[TRANSFERIR_ATENDENTE]]',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prompt final' }))
+    // Legacy prompt: the platform handoff instruction is part of the text.
+    expect(screen.getByTestId('final-prompt').textContent).toContain(
+      'Responda sempre em português.',
+    )
+    expect(screen.getByTestId('final-prompt').textContent).toContain(
+      'inclua o marcador exato',
+    )
+
+    fireEvent.change(screen.getByLabelText('Instruções da IA'), {
+      target: { value: 'Se pedirem humano, responda [[TRANSFERIR_ATENDENTE]]' },
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTestId('final-prompt').textContent).toBe(
+      'Se pedirem humano, responda [[TRANSFERIR_ATENDENTE]]',
+    )
+  })
+
   const PROVIDER_HINT = /Provedor \(OpenAI ou Claude\), modelo e cota/
 
   it('hydrates the form from the saved configuration', async () => {

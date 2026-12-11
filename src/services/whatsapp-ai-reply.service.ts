@@ -22,6 +22,11 @@ import {
   parseAiCampaignActionCall,
   selectAiCampaignActionRequests,
 } from '@/src/lib/whatsapp/ai-campaign-actions'
+import {
+  composeWhatsAppAiSystemPrompt,
+  promptCitesHandoffMarker,
+  WHATSAPP_AI_HANDOFF_MARKER,
+} from '@/src/lib/whatsapp/ai-compose'
 import { replyAnnouncesHandoff } from '@/src/lib/whatsapp/ai-handoff'
 import { AI_LOOP_NOTE, detectAiLoop } from '@/src/lib/whatsapp/ai-loop-guard'
 import {
@@ -91,84 +96,12 @@ const KNOWLEDGE_BASE_CHAR_BUDGET = 20_000
 // consulta de agendamento abaixo, por outro lado, usa tool calling de
 // verdade: o dado não cabe no prompt estático (é por contato, não por
 // workspace) e precisa ser buscado sob demanda.
-export const WHATSAPP_AI_HANDOFF_MARKER = '[[TRANSFERIR_ATENDENTE]]'
-const HANDOFF_SYSTEM_INSTRUCTION = `\n\nSe o cliente pedir para falar com uma pessoa/atendente, ou se você não conseguir ajudar com o que ele precisa, inclua o marcador exato ${WHATSAPP_AI_HANDOFF_MARKER} em algum ponto da sua resposta — o sistema o remove automaticamente antes de enviar a mensagem. Isso vale sempre que as instruções acima mandarem transferir, encaminhar ou passar a conversa para alguém (um atendente, uma equipe ou uma pessoa pelo nome): só dizer que vai transferir NÃO transfere, o marcador é o que faz a conversa chegar a uma pessoa. Siga as instruções acima ao pé da letra: quando mandarem transferir sem responder nada, responda SOMENTE com o marcador, sem nenhuma outra frase — não prometa enviar, buscar ou encaminhar nada, o sistema já avisa o cliente.`
-/**
- * The history holds what the company already sent (campaigns, templates,
- * cadences, documents) as the assistant's earlier messages. Short or vague
- * answers must be read against the last one.
- */
-const CONVERSATION_CONTEXT_INSTRUCTION =
-  '\n\nContexto da conversa: as mensagens enviadas pela empresa antes da resposta do cliente (campanhas, templates, cadências, documentos) aparecem no histórico como suas mensagens anteriores. Quando o cliente responder algo curto ou ambíguo ("sim", "ok", "pode ser", "vlw"), entenda como resposta à última mensagem da empresa e continue a partir dela — não recomece a conversa nem pergunte de novo o que já foi dito.'
-
-/** True when the user's own prompt teaches the model the handoff marker. */
-export function promptCitesHandoffMarker(systemPrompt: string): boolean {
-  return systemPrompt.includes(WHATSAPP_AI_HANDOFF_MARKER)
-}
-
-const BUTTON_INSTRUCTION_LABEL =
-  'Instrução para esta resposta (o cliente clicou num botão):'
-
-export interface ComposeWhatsAppAiSystemPromptInput {
-  /** The workspace's own WhatsApp prompt (the source of truth). */
-  systemPrompt: string
-  /** Button / template instruction for this single reply, if any. */
-  instruction?: string | null
-  /** Tool, media, limits, knowledge-base and campaign sections (already
-   * rendered, each starting with "\n\n"); kept in both modes. */
-  zapToolsSection?: string
-  mediaSection?: string
-  limitsSection?: string
-  knowledgeBaseSection?: string
-  campaignSection?: string
-}
-
-/**
- * Exact final system text of a WhatsApp AI reply. Pure: also used by the
- * "Ver prompt final" preview and the eval runner (ADR 0039).
- *
- * - Prompt cites `[[TRANSFERIR_ATENDENTE]]`: the user owns the handoff
- *   rule. No platform sentence is added (no handoff or conversation-context
- *   instruction, no button label); the button/template instruction is
- *   concatenated right after the prompt.
- * - Otherwise (legacy prompts): internal handoff + context instructions
- *   and the button label, as before.
- */
-export function composeWhatsAppAiSystemPrompt(
-  input: ComposeWhatsAppAiSystemPromptInput,
-): string {
-  const {
-    systemPrompt,
-    instruction,
-    zapToolsSection = '',
-    mediaSection = '',
-    limitsSection = '',
-    knowledgeBaseSection = '',
-    campaignSection = '',
-  } = input
-  if (promptCitesHandoffMarker(systemPrompt)) {
-    return (
-      systemPrompt +
-      (instruction ? `\n\n${instruction}` : '') +
-      zapToolsSection +
-      mediaSection +
-      limitsSection +
-      knowledgeBaseSection +
-      campaignSection
-    )
-  }
-  return (
-    systemPrompt +
-    zapToolsSection +
-    HANDOFF_SYSTEM_INSTRUCTION +
-    mediaSection +
-    CONVERSATION_CONTEXT_INSTRUCTION +
-    limitsSection +
-    knowledgeBaseSection +
-    campaignSection +
-    (instruction ? `\n\n${BUTTON_INSTRUCTION_LABEL} ${instruction}` : '')
-  )
-}
+export {
+  type ComposeWhatsAppAiSystemPromptInput,
+  composeWhatsAppAiSystemPrompt,
+  promptCitesHandoffMarker,
+  WHATSAPP_AI_HANDOFF_MARKER,
+} from '@/src/lib/whatsapp/ai-compose'
 
 const HANDOFF_FALLBACK_MESSAGE =
   'Vou te transferir para um de nossos atendentes, só um momento.'
