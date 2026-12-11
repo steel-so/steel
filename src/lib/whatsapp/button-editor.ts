@@ -352,3 +352,34 @@ export const TEMPLATE_STATUS_LABEL: Record<WhatsAppTemplateStatusDTO, string> =
     PAUSED: 'Pausado',
     DISABLED: 'Desativado',
   }
+
+/** Ready-made texts for the "Instrução para a IA" action. The user can edit
+ * them after choosing; both stay under the 2000-character limit. */
+export const AI_INSTRUCTION_MODELS: ReadonlyArray<{
+  id: string
+  label: string
+  text: string
+}> = [
+  {
+    id: 'qualification',
+    label: 'Qualificação',
+    text: [
+      'O contato clicou para conhecer a nossa solução.',
+      'Explique em uma frase, de forma simples, o que a campanha oferece.',
+      'Depois faça duas perguntas curtas, uma por vez, esperando a resposta de cada uma:',
+      '1) o que o contato usa hoje para atender os clientes e quantas pessoas atendem;',
+      '2) quem decide sobre esse tipo de ferramenta na empresa.',
+      'Com as duas respostas, transfira para um atendente. Não faça outras perguntas.',
+    ].join('\n'),
+  },
+  {
+    id: 'closing-feedback',
+    label: 'Encerramento com feedback',
+    text: [
+      'O contato disse que já tem um sistema.',
+      'Agradeça a resposta de forma cordial e curta.',
+      'Diga que ficamos à disposição caso queira uma segunda opção para comparar custo e suporte.',
+      'Não faça mais perguntas e não tente convencer. Combine com a ação Fechar para encerrar a conversa.',
+    ].join('\n'),
+  },
+]

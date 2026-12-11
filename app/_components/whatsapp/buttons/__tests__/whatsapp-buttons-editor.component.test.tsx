@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { mockFetch, renderWithQuery } from '@/src/__tests__/component-utils'
+import { AI_INSTRUCTION_MODELS } from '@/src/lib/whatsapp/button-editor'
 import type { WhatsAppButtonDTO } from '@/types/whatsapp-button'
 import {
   buttonSummary,
@@ -412,6 +413,50 @@ describe('<WhatsappButtonsSummary />', () => {
     )
     expect(screen.getByText('· 2')).toBeTruthy()
     expect(screen.getByText('Site').parentElement?.title).toBe('Abre o link')
+  })
+
+  it('fills the AI instruction from a ready model, editable, and combines with Fechar', async () => {
+    const spy = vi.fn()
+    mockFetch([])
+    renderWithQuery(<Harness initial={[replyButton]} onChange={spy} />)
+
+    await addAction(1, /Instrução para a IA/)
+    await pickOption(screen.getByLabelText('Usar modelo'), 'Qualificação')
+    const box = screen.getByLabelText(
+      'Instrução para a IA',
+    ) as HTMLTextAreaElement
+    expect(box.value).toBe(AI_INSTRUCTION_MODELS[0]?.text)
+    expect(box.value).toMatch(/duas perguntas curtas, uma por vez/)
+
+    // The text stays editable after choosing a model.
+    fireEvent.change(box, { target: { value: `${box.value}\nSeja breve.` } })
+    expect(
+      (lastValue(spy)[0] as { actions: { instruction: string }[] }).actions[0]
+        ?.instruction,
+    ).toMatch(/Seja breve\.$/)
+
+    await pickOption(
+      screen.getByLabelText('Usar modelo'),
+      'Encerramento com feedback',
+    )
+    expect(
+      (screen.getByLabelText('Instrução para a IA') as HTMLTextAreaElement)
+        .value,
+    ).toMatch(/segunda opção para comparar custo e suporte/)
+
+    await addAction(1, /Mudar o status/)
+    expect(lastValue(spy)[0]).toMatchObject({
+      actions: [
+        { kind: 'AI_INSTRUCTION' },
+        { kind: 'SET_STATUS', status: 'CLOSED' },
+      ],
+    })
+  })
+
+  it('keeps every ready AI instruction within the 2000 character limit', () => {
+    for (const model of AI_INSTRUCTION_MODELS) {
+      expect(model.text.length).toBeLessThanOrEqual(2000)
+    }
   })
 
   it('summarizes a reply button without actions', () => {

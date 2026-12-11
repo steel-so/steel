@@ -37,6 +37,7 @@ import { useCrmWorkflows } from '@/src/hooks/use-crm-workflow'
 import { useWhatsAppAssignableMembers } from '@/src/hooks/use-whatsapp-conversations'
 import { useWhatsAppTemplates } from '@/src/hooks/use-whatsapp-templates'
 import {
+  AI_INSTRUCTION_MODELS,
   BUTTON_ACTION_OPTIONS,
   buttonActionLabel,
   changeButtonType,
@@ -457,15 +458,31 @@ function ActionFields({
       )
     case 'AI_INSTRUCTION':
       return (
-        <Textarea
-          rows={2}
-          value={action.instruction}
-          onChange={(event) =>
-            onChange({ ...action, instruction: event.target.value })
-          }
-          placeholder='Pergunte o melhor horário e ofereça os três próximos disponíveis.'
-          aria-label='Instrução para a IA'
-        />
+        <div className='space-y-1.5'>
+          <PickerSelect
+            label='Usar modelo'
+            value=''
+            placeholder='Usar modelo'
+            options={AI_INSTRUCTION_MODELS.map((model) => ({
+              value: model.id,
+              label: model.label,
+            }))}
+            onChange={(id) => {
+              const model = AI_INSTRUCTION_MODELS.find((m) => m.id === id)
+              if (model) onChange({ ...action, instruction: model.text })
+            }}
+          />
+          <Textarea
+            rows={4}
+            maxLength={2000}
+            value={action.instruction}
+            onChange={(event) =>
+              onChange({ ...action, instruction: event.target.value })
+            }
+            placeholder='Pergunte o melhor horário e ofereça os três próximos disponíveis.'
+            aria-label='Instrução para a IA'
+          />
+        </div>
       )
     case 'ASSIGN_USER':
       return (
