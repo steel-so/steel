@@ -354,6 +354,10 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           cp docker-compose.yml "${DEPLOY_DIR}/docker-compose.yml"
+          # Copy only: nothing here runs it, so a deploy never restarts or
+          # recreates Postgres, Redis or MinIO. Apply infra changes by hand
+          # (docker compose -f docker-compose.infra.yml up -d --no-deps <service>).
+          cp docker-compose.infra.yml "${DEPLOY_DIR}/docker-compose.infra.yml"
           scripts/deploy.sh "$VERSION"
 
       # Old release images pile up on the host (one per deploy). Keep the last
