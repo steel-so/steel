@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { replyAnnouncesHandoff } from '@/src/lib/whatsapp/ai-handoff'
+import {
+  replyAnnouncesHandoff,
+  replyAnnouncesTransfer,
+  replyHandsOffSilently,
+} from '@/src/lib/whatsapp/ai-handoff'
 
 describe('replyAnnouncesHandoff', () => {
   it.each([
@@ -34,5 +38,54 @@ describe('replyAnnouncesHandoff', () => {
     '',
   ])('ignores a normal answer: %s', (reply) => {
     expect(replyAnnouncesHandoff(reply)).toBe(false)
+  })
+})
+
+describe('replyAnnouncesTransfer', () => {
+  it.each([
+    'Vou transferir você para um atendente.',
+    'Vou te transferir para a Viviane, só um momento.',
+    'Te transfiro para um atendente agora.',
+    'Vou passar para a Viviane, ela te chama por aqui.',
+    'Vou passar para um atendente.',
+    'Vou encaminhar seu pedido para o time comercial.',
+    'Transferindo para a equipe de suporte.',
+    'Já encaminhei você para o atendimento.',
+  ])('detects: %s', (reply) => {
+    expect(replyAnnouncesTransfer(reply)).toBe(true)
+  })
+
+  it.each([
+    'A Viviane explica depois.',
+    'A Viviane te chama por aqui pra combinar.',
+    'Dá pra transferir o número para a Stratus sem trocar nada.',
+    'Vou passar para o próximo passo.',
+    'Vou agendar uma demonstração para hoje.',
+    'Vou verificar isso com o time e já te falo.',
+    'Quer que eu te transfira para um atendente?',
+    '',
+  ])('ignores: %s', (reply) => {
+    expect(replyAnnouncesTransfer(reply)).toBe(false)
+  })
+})
+
+describe('replyHandsOffSilently', () => {
+  it('is true with the marker, with or without text', () => {
+    expect(replyHandsOffSilently('[[TRANSFERIR_ATENDENTE]]')).toBe(true)
+    expect(replyHandsOffSilently('Um momento. [[TRANSFERIR_ATENDENTE]]')).toBe(
+      true,
+    )
+  })
+
+  it('is true when the transfer is announced without the marker', () => {
+    expect(replyHandsOffSilently('Vou te transferir para a Viviane.')).toBe(
+      true,
+    )
+  })
+
+  it('is false for a normal answer', () => {
+    expect(replyHandsOffSilently('Claro! A Viviane explica depois.')).toBe(
+      false,
+    )
   })
 })

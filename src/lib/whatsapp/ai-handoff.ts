@@ -1,3 +1,5 @@
+import { WHATSAPP_AI_HANDOFF_MARKER } from '@/src/lib/whatsapp/ai-compose'
+
 /**
  * Safety net for the AI hand-off. The model is told to include the marker
  * `[[TRANSFERIR_ATENDENTE]]` when a person must take over, but cheaper models
@@ -42,4 +44,37 @@ export function replyAnnouncesHandoff(reply: string): boolean {
   if (PROMISES_ACTION.test(reply) || STALLS.test(reply.trim())) return true
   const match = ANNOUNCES_TRANSFER.exec(reply)
   return match !== null && !PORTING.test(match[0])
+}
+
+/**
+ * Announced transfer to a person ("vou te transferir para a Viviane", "te
+ * transfiro para um atendente", "vou passar para a Viviane", "já te
+ * encaminhei para o time"). Narrower than `replyAnnouncesHandoff`: it drives
+ * a SILENT handoff (ADR 0075), so it only fires on a transfer verb tied to a
+ * person or team, never on promises to schedule, check or send media, on
+ * third-person statements ("a Viviane explica depois") or number porting.
+ */
+const WHO =
+  '(?:a\\s+|o\\s+|um\\s+|uma\\s+|nosso\\s+|nossa\\s+)?(?:atendente|atendimento|equipe|time|especialista|humano|consultor|consultora|vendedor|vendedora|respons[aá]vel|comercial|[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+)'
+const ANNOUNCES_PERSON = new RegExp(
+  `\\b(?:[Vv]ou|[Ii]rei|[Vv]amos|[Jj][aá] vou|[Ee]stou|[Jj][aá])\\s+(?:te\\s+|lhe\\s+)?(?:transferir|transferindo|transferi|repassar|repassando|encaminhar|encaminhando|encaminhei|passar|passando|direcionar|direcionando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
+    `|\\b[Tt]e\\s+(?:transfiro|encaminho|repasso|passo)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
+    `|^\\s*(?:[Tt]ransferindo|[Ee]ncaminhando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}`,
+)
+
+export function replyAnnouncesTransfer(reply: string): boolean {
+  const match = ANNOUNCES_PERSON.exec(reply)
+  return match !== null && !PORTING.test(match[0])
+}
+
+/**
+ * ADR 0075: a reply with the handoff marker, or one that clearly announces
+ * the transfer without it, hands the conversation off SILENTLY: the text is
+ * discarded and nothing reaches the customer. Shared by the real flow and
+ * the evaluation runner so both behave the same.
+ */
+export function replyHandsOffSilently(reply: string): boolean {
+  return (
+    reply.includes(WHATSAPP_AI_HANDOFF_MARKER) || replyAnnouncesTransfer(reply)
+  )
 }
