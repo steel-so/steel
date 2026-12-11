@@ -939,9 +939,7 @@ export const WhatsAppAiReplyService = {
     // model's text (it often narrates "vou transferir...") never reaches the
     // customer; the platform only guarantees the handoff itself.
     const silentHandoff =
-      !guardrail &&
-      !procedureHandoff &&
-      replyHandsOffSilently(replyText, config.systemPrompt)
+      !guardrail && !procedureHandoff && replyHandsOffSilently(replyText)
     const shouldHandoff =
       Boolean(guardrail) ||
       procedureHandoff ||

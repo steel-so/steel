@@ -48,7 +48,7 @@ export function replyAnnouncesHandoff(reply: string): boolean {
 
 /**
  * Announced transfer to a person ("vou te transferir para a Viviane", "te
- * transfiro para um atendente", "vou passar para a Viviane", "já te
+ * transfiro para um atendente", "já te
  * encaminhei para o time"). Narrower than `replyAnnouncesHandoff`: it drives
  * a SILENT handoff (ADR 0075), so it only fires on a transfer verb tied to a
  * person or team, never on promises to schedule, check or send media, on
@@ -56,7 +56,6 @@ export function replyAnnouncesHandoff(reply: string): boolean {
  */
 const ROLE =
   '(?:a\\s+|o\\s+|um\\s+|uma\\s+|nosso\\s+|nossa\\s+)?(?:atendente|atendimento|equipe|time|especialista|humano|consultor|consultora|vendedor|vendedora|respons[aá]vel|comercial)\\b'
-const NAME = '(?:a|o)\\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+)(?![-\\w])'
 const VERB =
   '(?:[Vv]ou|[Ii]rei|[Vv]amos|[Jj][aá] vou|[Ee]stou|[Jj][aá])\\s+(?:te\\s+|lhe\\s+)?(?:transferir|transferindo|transferi|repassar|repassando|encaminhar|encaminhando|encaminhei|passar|passando|direcionar|direcionando)\\b[^.!?\\n]{0,60}?\\bpara\\s+'
 const VERB_ME =
@@ -65,37 +64,23 @@ const GERUND =
   '^\\s*(?:[Tt]ransferindo|[Ee]ncaminhando)\\b[^.!?\\n]{0,60}?\\bpara\\s+'
 const LEADS = [VERB, VERB_ME, GERUND]
 const ANNOUNCES_ROLE = new RegExp(LEADS.map((l) => `${l}${ROLE}`).join('|'))
-const ANNOUNCES_NAME = new RegExp(LEADS.map((l) => `${l}${NAME}`).join('|'))
 
 /** A promise to do something else after the transfer ("e te mando o QR"). */
 const OTHER_PROMISE =
   /\b(?:mand\w*|envi\w*|busc\w*|verific\w*|agend\w*|confirm\w*|marc\w*|lig\w*|retorn\w*)\b/i
 
 /**
- * `ownerPrompt` is the user's own prompt: a first name ("a Viviane") only
- * counts when the prompt itself mentions it, so products and brands
- * ("para o Mercado Pago") never trigger a silent handoff.
+ * Only roles and teams count ("para um atendente", "para o time comercial").
+ * A first name ("para a Viviane") is ambiguous with products and brands
+ * ("para o Mercado Pago"), so the marker covers it.
  */
-export function replyAnnouncesTransfer(
-  reply: string,
-  ownerPrompt = '',
-): boolean {
-  const match = ANNOUNCES_ROLE.exec(reply) ?? namedMatch(reply, ownerPrompt)
+export function replyAnnouncesTransfer(reply: string): boolean {
+  const match = ANNOUNCES_ROLE.exec(reply)
   if (match === null || PORTING.test(match[0])) return false
   const rest = reply.slice(match.index + match[0].length)
   const sentenceEnd = rest.search(/[.!?\n]/)
   const tail = sentenceEnd === -1 ? rest : rest.slice(0, sentenceEnd)
   return !OTHER_PROMISE.test(tail)
-}
-
-function namedMatch(
-  reply: string,
-  ownerPrompt: string,
-): RegExpExecArray | null {
-  const match = ANNOUNCES_NAME.exec(reply)
-  if (match === null) return null
-  const name = match.slice(1).find(Boolean)
-  return name && ownerPrompt.includes(name) ? match : null
 }
 
 /**
@@ -104,12 +89,8 @@ function namedMatch(
  * discarded and nothing reaches the customer. Shared by the real flow and
  * the evaluation runner so both behave the same.
  */
-export function replyHandsOffSilently(
-  reply: string,
-  ownerPrompt = '',
-): boolean {
+export function replyHandsOffSilently(reply: string): boolean {
   return (
-    reply.includes(WHATSAPP_AI_HANDOFF_MARKER) ||
-    replyAnnouncesTransfer(reply, ownerPrompt)
+    reply.includes(WHATSAPP_AI_HANDOFF_MARKER) || replyAnnouncesTransfer(reply)
   )
 }

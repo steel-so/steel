@@ -55,20 +55,19 @@ describe('replyAnnouncesTransfer', () => {
   })
 
   it.each([
-    'Vou te transferir para a Viviane, só um momento.',
+    'Vou passar para o Mercado Pago.',
+    'Vou passar para o Plano Pro, que tem mais recursos.',
     'Vou passar para a Viviane, ela te chama por aqui.',
-  ])('detects a name the owner prompt mentions: %s', (reply) => {
-    expect(replyAnnouncesTransfer(reply, 'Quem atende é a Viviane.')).toBe(true)
+  ])('never trusts a proper name, the marker covers it: %s', (reply) => {
     expect(replyAnnouncesTransfer(reply)).toBe(false)
   })
 
-  it.each([
-    'Vou passar para o Mercado Pago.',
-    'Pode ficar tranquilo, o boleto eu mando depois, vou passar para a Viviane.',
-  ])('does not trust an unknown name: %s', (reply) => {
-    expect(replyAnnouncesTransfer(reply, 'Quem atende é a Viviane.')).toBe(
-      reply.includes('Viviane'),
-    )
+  it('still detects a transfer after another promise earlier in the reply', () => {
+    expect(
+      replyAnnouncesTransfer(
+        'Pode ficar tranquilo, o boleto eu mando depois. Vou passar para um atendente.',
+      ),
+    ).toBe(true)
   })
 
   it('ignores a transfer followed by another promise in the same sentence', () => {

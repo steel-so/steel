@@ -30,12 +30,13 @@ A transferência é sempre silenciosa e não tem chave de configuração:
    `aiHandoff=true`, `IN_PROGRESS`) e segue o fluxo atual (fila, distribuição
    automática, notificações, evento do agente).
 2. Rede de segurança obrigatória: se o texto anuncia claramente a
-   transferência a uma pessoa ou equipe ("vou transferir", "vou te
-   transferir para...", "te transfiro para...", "vou passar para a
-   Viviane/um atendente") e o marcador faltou, a plataforma transfere também,
+   transferência a uma pessoa ou equipe ("vou transferir para um
+   atendente", "te transfiro para a equipe", "vou passar para o time comercial") e o marcador faltou, a plataforma transfere também,
    em silêncio, descartando o texto. A regra é conservadora
-   (`replyAnnouncesTransfer`): exige verbo de transferência ligado a uma
-   pessoa ou equipe e não dispara em menção em terceira pessoa ("A Viviane
+   (`replyAnnouncesTransfer`): exige verbo de transferência ligado a um
+   papel ou equipe (atendente, time, especialista...). Nome próprio ("a
+   Viviane") não conta, pois se confunde com produtos e marcas ("o Mercado
+   Pago"): nesse caso vale o marcador. Também não dispara em menção em terceira pessoa ("A Viviane
    explica depois"), promessas de outras ações nem portabilidade de número.
    Vale mesmo quando o prompt cita o marcador (antes a rede ficava desligada
    nesse caso).
