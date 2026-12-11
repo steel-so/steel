@@ -278,6 +278,7 @@ export function ContentStep({
         options={options}
         sampleLink={sampleLink}
         workspaceSlug={workspaceSlug}
+        workspaceId={workspaceId}
       />
     </div>
   )

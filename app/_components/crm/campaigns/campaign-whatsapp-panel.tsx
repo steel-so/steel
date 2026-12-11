@@ -1,6 +1,8 @@
 'use client'
 
 import { WhatsappIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { useQueryClient } from '@tanstack/react-query'
+import { WhatsappTemplateButtonsSection } from '@/app/_components/whatsapp/buttons/whatsapp-template-buttons-section'
 import {
   TemplateQualityBadge,
   TemplateStatusBadge,
@@ -19,6 +21,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
+import { useWhatsAppTemplates } from '@/src/hooks/use-whatsapp-templates'
 import { TEMPLATE_QUALITY } from '@/src/lib/whatsapp/button-editor'
 import type {
   CrmCampaignCustomFieldEntity,
@@ -205,7 +208,7 @@ function ButtonsSummary({
           {' — '}
           {button.type === 'REPLY'
             ? button.actionCount > 0
-              ? `resposta rápida com ${button.actionCount} ação(ões) configurada(s) na Comunicação`
+              ? `resposta rápida com ${button.actionCount} ação(ões) configurada(s) — edite abaixo`
               : 'resposta rápida (sem ações configuradas)'
             : template.fields.urlButtons.includes(index)
               ? 'link: leva ao destino da campanha'
@@ -213,6 +216,34 @@ function ButtonsSummary({
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Edição das ações dos botões do template escolhido. As ações são do
+ * template (valem para todas as campanhas que o usam). */
+function TemplateButtonsEditor({
+  workspaceId,
+  templateId,
+}: {
+  workspaceId: string
+  templateId: string
+}) {
+  const templates = useWhatsAppTemplates(workspaceId)
+  const queryClient = useQueryClient()
+  const full = templates.data?.find((t) => t.id === templateId)
+  if (!full) return null
+  return (
+    <WhatsappTemplateButtonsSection
+      key={full.id}
+      workspaceId={workspaceId}
+      template={full}
+      locked={false}
+      onSaved={() =>
+        queryClient.invalidateQueries({
+          queryKey: ['crm-campaign-options', workspaceId],
+        })
+      }
+    />
   )
 }
 
@@ -224,7 +255,9 @@ function MetaContent({
   sampleLink,
   workspaceSlug,
   customFields,
+  workspaceId,
 }: {
+  workspaceId?: string
   draft: CampaignDraft
   onChange: DraftChange
   connection: CrmCampaignOptionsDTO['whatsapp']['connections'][number]
@@ -371,6 +404,12 @@ function MetaContent({
               </p>
             ) : null}
             <ButtonsSummary template={template} />
+            {workspaceId && template.buttons.length > 0 ? (
+              <TemplateButtonsEditor
+                workspaceId={workspaceId}
+                templateId={template.id}
+              />
+            ) : null}
           </div>
           <WhatsAppBubble
             mediaUrl={template.headerMediaUrl}
@@ -533,7 +572,9 @@ export function CampaignWhatsAppPanel({
   options,
   sampleLink,
   workspaceSlug,
+  workspaceId,
 }: {
+  workspaceId?: string
   draft: CampaignDraft
   onChange: DraftChange
   options: CrmCampaignOptionsDTO
@@ -623,6 +664,7 @@ export function CampaignWhatsAppPanel({
               baseUrl={options.baseUrl}
               sampleLink={link}
               workspaceSlug={workspaceSlug}
+              workspaceId={workspaceId}
             />
           ) : connection?.provider === 'ZAPI' ? (
             <ZapiContent

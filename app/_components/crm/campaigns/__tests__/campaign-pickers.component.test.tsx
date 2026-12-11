@@ -317,9 +317,7 @@ describe('CampaignWhatsAppPanel', () => {
       },
     })
     expect(screen.getByText(/leva ao destino da campanha/)).toBeTruthy()
-    expect(
-      screen.getByText(/2 ação\(ões\) configurada\(s\) na Comunicação/),
-    ).toBeTruthy()
+    expect(screen.getByText(/2 ação\(ões\) configurada\(s\)/)).toBeTruthy()
     const bubble = screen.getByRole('figure', {
       name: 'Prévia da mensagem de WhatsApp',
     })
