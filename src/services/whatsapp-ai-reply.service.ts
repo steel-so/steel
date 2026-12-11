@@ -100,6 +100,76 @@ const HANDOFF_SYSTEM_INSTRUCTION = `\n\nSe o cliente pedir para falar com uma pe
  */
 const CONVERSATION_CONTEXT_INSTRUCTION =
   '\n\nContexto da conversa: as mensagens enviadas pela empresa antes da resposta do cliente (campanhas, templates, cadências, documentos) aparecem no histórico como suas mensagens anteriores. Quando o cliente responder algo curto ou ambíguo ("sim", "ok", "pode ser", "vlw"), entenda como resposta à última mensagem da empresa e continue a partir dela — não recomece a conversa nem pergunte de novo o que já foi dito.'
+
+/** True when the user's own prompt teaches the model the handoff marker. */
+export function promptCitesHandoffMarker(systemPrompt: string): boolean {
+  return systemPrompt.includes(WHATSAPP_AI_HANDOFF_MARKER)
+}
+
+const BUTTON_INSTRUCTION_LABEL =
+  'Instrução para esta resposta (o cliente clicou num botão):'
+
+export interface ComposeWhatsAppAiSystemPromptInput {
+  /** The workspace's own WhatsApp prompt (the source of truth). */
+  systemPrompt: string
+  /** Button / template instruction for this single reply, if any. */
+  instruction?: string | null
+  /** Tool, media, limits, knowledge-base and campaign sections (already
+   * rendered, each starting with "\n\n"); kept in both modes. */
+  zapToolsSection?: string
+  mediaSection?: string
+  limitsSection?: string
+  knowledgeBaseSection?: string
+  campaignSection?: string
+}
+
+/**
+ * Exact final system text of a WhatsApp AI reply. Pure: also used by the
+ * "Ver prompt final" preview and the eval runner (ADR 0039).
+ *
+ * - Prompt cites `[[TRANSFERIR_ATENDENTE]]`: the user owns the handoff
+ *   rule. No platform sentence is added (no handoff or conversation-context
+ *   instruction, no button label); the button/template instruction is
+ *   concatenated right after the prompt.
+ * - Otherwise (legacy prompts): internal handoff + context instructions
+ *   and the button label, as before.
+ */
+export function composeWhatsAppAiSystemPrompt(
+  input: ComposeWhatsAppAiSystemPromptInput,
+): string {
+  const {
+    systemPrompt,
+    instruction,
+    zapToolsSection = '',
+    mediaSection = '',
+    limitsSection = '',
+    knowledgeBaseSection = '',
+    campaignSection = '',
+  } = input
+  if (promptCitesHandoffMarker(systemPrompt)) {
+    return (
+      systemPrompt +
+      (instruction ? `\n\n${instruction}` : '') +
+      zapToolsSection +
+      mediaSection +
+      limitsSection +
+      knowledgeBaseSection +
+      campaignSection
+    )
+  }
+  return (
+    systemPrompt +
+    zapToolsSection +
+    HANDOFF_SYSTEM_INSTRUCTION +
+    mediaSection +
+    CONVERSATION_CONTEXT_INSTRUCTION +
+    limitsSection +
+    knowledgeBaseSection +
+    campaignSection +
+    (instruction ? `\n\n${BUTTON_INSTRUCTION_LABEL} ${instruction}` : '')
+  )
+}
+
 const HANDOFF_FALLBACK_MESSAGE =
   'Vou te transferir para um de nossos atendentes, só um momento.'
 
@@ -193,11 +263,10 @@ export async function buildWhatsAppAiReplySystem(
   workspaceId: string,
   systemPrompt: string,
 ): Promise<string> {
-  return (
-    systemPrompt +
-    HANDOFF_SYSTEM_INSTRUCTION +
-    (await buildKnowledgeBaseSection(workspaceId))
-  )
+  return composeWhatsAppAiSystemPrompt({
+    systemPrompt,
+    knowledgeBaseSection: await buildKnowledgeBaseSection(workspaceId),
+  })
 }
 
 async function lookupUpcomingAppointment(
@@ -750,27 +819,24 @@ export const WhatsAppAiReplyService = {
     })
     const procedureTurn = procedureStart.ok ? procedureStart.value : null
 
-    const baseSystem =
-      config.systemPrompt +
-      (zapTools ? ZAP_TOOLS_SYSTEM_SECTION : '') +
-      HANDOFF_SYSTEM_INSTRUCTION +
-      buildAiMediaSection(mediaItems) +
-      CONVERSATION_CONTEXT_INSTRUCTION +
-      (call.guardrails
+    const baseSystem = composeWhatsAppAiSystemPrompt({
+      systemPrompt: config.systemPrompt,
+      instruction,
+      zapToolsSection: zapTools ? ZAP_TOOLS_SYSTEM_SECTION : '',
+      mediaSection: buildAiMediaSection(mediaItems),
+      limitsSection: call.guardrails
         ? autoReplyLimitsInstruction(call.guardrails.limits)
-        : '') +
-      knowledgeBaseSection +
-      (campaignContext
+        : '',
+      knowledgeBaseSection,
+      campaignSection: campaignContext
         ? buildAiCampaignSystemSection({
             name: campaignContext.campaign.name,
             objective: campaignContext.campaign.objective,
             instructions: campaignContext.campaign.instructions,
             actions: campaignContext.actions,
           })
-        : '') +
-      (instruction
-        ? `\n\nInstrução para esta resposta (o cliente clicou num botão): ${instruction}`
-        : '')
+        : '',
+    })
     const systemNow = () => baseSystem + (procedureTurn?.section() ?? '')
 
     const campaignActions = campaignContext?.actions ?? []
@@ -937,8 +1003,10 @@ export const WhatsAppAiReplyService = {
       Boolean(guardrail) ||
       procedureHandoff ||
       replyText.includes(WHATSAPP_AI_HANDOFF_MARKER) ||
-      // The model said it is transferring but forgot the marker.
-      replyAnnouncesHandoff(replyText)
+      // The model said it is transferring but forgot the marker. Skipped
+      // when the user's prompt owns the handoff rule (cites the marker).
+      (!promptCitesHandoffMarker(config.systemPrompt) &&
+        replyAnnouncesHandoff(replyText))
     const textToSend = guardrail
       ? HANDOFF_FALLBACK_MESSAGE
       : shouldHandoff

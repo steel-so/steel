@@ -510,6 +510,39 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     expect(call.system.startsWith('\n\nSe o cliente pedir')).toBe(true)
   })
 
+  it('should not hand off on announcement text when the prompt cites the marker', async () => {
+    arrange()
+    mockedAiConfigRepo.findByWorkspace.mockResolvedValue(
+      ok(
+        createFakeWhatsAppAiConfig({
+          workspaceId: WS,
+          active: true,
+          systemPrompt: 'Prompt. Transfira com [[TRANSFERIR_ATENDENTE]].',
+        }),
+      ),
+    )
+    const chat = vi.fn(async () =>
+      response('Vou te transferir para um atendente agora.'),
+    )
+    mockedAiUsage.prepare.mockResolvedValue(ok(preparedCall(chat)))
+
+    const outcome = expectOk(
+      await WhatsAppAiReplyService.generateReply({
+        conversationId: CONV,
+        messageId: 'm1',
+        instruction: 'Ofereça o plano Pro',
+      }),
+    )
+
+    expect(outcome).not.toEqual(expect.objectContaining({ handoff: true }))
+    const call = (chat.mock.calls[0] as unknown as [{ system: string }])[0]
+    expect(call.system).toContain(
+      'Transfira com [[TRANSFERIR_ATENDENTE]].\n\nOfereça o plano Pro',
+    )
+    expect(call.system).not.toContain('Instrução para esta resposta')
+    expect(call.system).not.toContain('Contexto da conversa')
+  })
+
   it('should hand off to a human when the marker is present', async () => {
     arrange()
     const chat = vi.fn(async () =>
