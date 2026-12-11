@@ -30,7 +30,7 @@ services:
       - -c
       - track_io_timing=on
       - -c
-      - idle_in_transaction_session_timeout=60s
+      - idle_in_transaction_session_timeout=300s
     mem_limit: 1536m
     ports:
       - "127.0.0.1:5433:5432"
