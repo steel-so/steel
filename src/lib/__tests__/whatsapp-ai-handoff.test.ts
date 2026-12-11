@@ -51,6 +51,7 @@ describe('replyAnnouncesTransfer', () => {
     'Vou encaminhar seu pedido para o time comercial.',
     'Transferindo para a equipe de suporte.',
     'Já encaminhei você para o atendimento.',
+    'Vou transferir você para um atendente, só um momento.',
   ])('detects: %s', (reply) => {
     expect(replyAnnouncesTransfer(reply)).toBe(true)
   })
@@ -60,6 +61,10 @@ describe('replyAnnouncesTransfer', () => {
     'A Viviane te chama por aqui pra combinar.',
     'Dá pra transferir o número para a Stratus sem trocar nada.',
     'Vou passar para o próximo passo.',
+    'Vou passar para Plano Pro, que tem mais recursos.',
+    'Vou encaminhar para Pix e te mando o QR code.',
+    'Vou passar para Segunda-feira o agendamento.',
+    'Vou passar para o Pix e te mando o QR code.',
     'Vou agendar uma demonstração para hoje.',
     'Vou verificar isso com o time e já te falo.',
     'Quer que eu te transfira para um atendente?',

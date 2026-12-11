@@ -54,17 +54,41 @@ export function replyAnnouncesHandoff(reply: string): boolean {
  * person or team, never on promises to schedule, check or send media, on
  * third-person statements ("a Viviane explica depois") or number porting.
  */
-const WHO =
-  '(?:a\\s+|o\\s+|um\\s+|uma\\s+|nosso\\s+|nossa\\s+)?(?:atendente|atendimento|equipe|time|especialista|humano|consultor|consultora|vendedor|vendedora|respons[aá]vel|comercial|[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+)'
+const ROLE =
+  '(?:a\\s+|o\\s+|um\\s+|uma\\s+|nosso\\s+|nossa\\s+)?(?:atendente|atendimento|equipe|time|especialista|humano|consultor|consultora|vendedor|vendedora|respons[aá]vel|comercial)\\b'
+// A first name only counts after "a"/"o" ("para a Viviane"), never a product,
+// payment method or weekday ("para Plano Pro", "para o Pix").
+const NAME =
+  '(?:a|o)\\s+(?!(?:Plano|Pix|Boleto|Cart[aã]o|Segunda|Ter[cç]a|Quarta|Quinta|Sexta|S[aá]bado|Domingo|Pro|Premium|Fatura|Contrato)\\b)[A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-zà-ú]+(?![-\\w])'
+const WHO = `(?:${ROLE}|${NAME})`
 const ANNOUNCES_PERSON = new RegExp(
   `\\b(?:[Vv]ou|[Ii]rei|[Vv]amos|[Jj][aá] vou|[Ee]stou|[Jj][aá])\\s+(?:te\\s+|lhe\\s+)?(?:transferir|transferindo|transferi|repassar|repassando|encaminhar|encaminhando|encaminhei|passar|passando|direcionar|direcionando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
     `|\\b[Tt]e\\s+(?:transfiro|encaminho|repasso|passo)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}` +
     `|^\\s*(?:[Tt]ransferindo|[Ee]ncaminhando)\\b[^.!?\\n]{0,60}?\\bpara\\s+${WHO}`,
 )
 
+/** A promise to do something else in the same sentence ("te mando o QR"). */
+const OTHER_PROMISE =
+  /\b(?:mando|envio|busco|verifico|agendo|confirmo|marco|ligo|retorno)\b/i
+
 export function replyAnnouncesTransfer(reply: string): boolean {
   const match = ANNOUNCES_PERSON.exec(reply)
-  return match !== null && !PORTING.test(match[0])
+  if (match === null || PORTING.test(match[0])) return false
+  const before = reply.slice(0, match.index)
+  const sentenceStart = Math.max(
+    before.lastIndexOf('.'),
+    before.lastIndexOf('!'),
+    before.lastIndexOf('?'),
+    before.lastIndexOf('\n'),
+  )
+  const after = reply.slice(match.index)
+  const end = after.search(/[.!?\n]/)
+  const sentence = reply.slice(
+    sentenceStart + 1,
+    end === -1 ? reply.length : match.index + end,
+  )
+  const rest = sentence.slice(match[0].length)
+  return !OTHER_PROMISE.test(rest) && !OTHER_PROMISE.test(match[0])
 }
 
 /**
