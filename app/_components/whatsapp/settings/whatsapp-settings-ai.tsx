@@ -17,6 +17,7 @@ import {
 import {
   composeWhatsAppAiSystemPrompt,
   promptCitesHandoffMarker,
+  promptMarkerLooksLikeExample,
   WHATSAPP_AI_HANDOFF_MARKER,
 } from '@/src/lib/whatsapp/ai-compose'
 
@@ -173,6 +174,15 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
           value={systemPrompt}
           onChange={(event) => setSystemPrompt(event.target.value)}
         />
+        {promptCitesHandoffMarker(systemPrompt) &&
+        promptMarkerLooksLikeExample(systemPrompt) ? (
+          <p className='text-xs text-amber-600' role='alert'>
+            {WHATSAPP_AI_HANDOFF_MARKER} aparece só em linhas com "não", "nunca"
+            ou "exemplo". Mesmo assim o Steel deixa a transferência por conta do
+            seu prompt: escreva uma regra que mande usar o marcador, senão a IA
+            pode dizer que vai transferir sem transferir.
+          </p>
+        ) : null}
         {promptCitesHandoffMarker(systemPrompt) ? null : (
           <p className='text-xs text-amber-600' role='alert'>
             Este prompt não cita {WHATSAPP_AI_HANDOFF_MARKER}. Sem ele, o Steel

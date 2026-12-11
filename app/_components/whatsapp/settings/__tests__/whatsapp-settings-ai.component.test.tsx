@@ -46,6 +46,23 @@ function doc(id: string, filename: string, status: string) {
 }
 
 describe('<WhatsappSettingsAi />', () => {
+  it('warns when the marker only appears in a negated or example line', async () => {
+    mockFetch([
+      {
+        match: CONFIG,
+        data: {
+          ...savedConfig,
+          systemPrompt:
+            'Nunca escreva [[TRANSFERIR_ATENDENTE]] para o cliente.',
+        },
+      },
+    ])
+    renderWithQuery(<WhatsappSettingsAi workspaceId='ws_1' />)
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('só em linhas'),
+    )
+  })
+
   it('previews the final prompt and warns when the marker is not cited', async () => {
     mockFetch([{ match: CONFIG, data: savedConfig }])
     renderWithQuery(<WhatsappSettingsAi workspaceId='ws_1' />)

@@ -17,6 +17,24 @@ export function promptCitesHandoffMarker(systemPrompt: string): boolean {
   return systemPrompt.includes(WHATSAPP_AI_HANDOFF_MARKER)
 }
 
+/**
+ * True when every line that cites the marker also forbids or exemplifies it
+ * ("nunca escreva ...", "exemplo: ..."), so the prompt probably does not teach
+ * the model to use it. Only drives an editor warning; composition still
+ * follows `promptCitesHandoffMarker`.
+ */
+export function promptMarkerLooksLikeExample(systemPrompt: string): boolean {
+  const lines = systemPrompt
+    .split(/\r?\n/)
+    .filter((line) => line.includes(WHATSAPP_AI_HANDOFF_MARKER))
+  return (
+    lines.length > 0 &&
+    lines.every((line) =>
+      /\b(nunca|jamais|n[aã]o|evite|exemplo|ex\.?:)/i.test(line),
+    )
+  )
+}
+
 const BUTTON_INSTRUCTION_LABEL =
   'Instrução para esta resposta (o cliente clicou num botão):'
 
