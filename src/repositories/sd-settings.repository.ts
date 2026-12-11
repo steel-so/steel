@@ -9,15 +9,33 @@ export type SdSettingsUpdateData = Omit<
   'id' | 'workspaceId' | 'nextTicketNumber' | 'createdAt' | 'updatedAt'
 >
 
+/**
+ * Garante a linha de configuração do workspace e a devolve. Idempotente sob
+ * concorrência: o Prisma emula `upsert` com SELECT + INSERT aqui, então duas
+ * primeiras leituras simultâneas batiam na chave única e a segunda respondia
+ * 409 (`SD_CONFIG_CONFLICT`). `createMany` com `skipDuplicates` vira
+ * `INSERT … ON CONFLICT DO NOTHING`, que não falha quando a outra já criou.
+ */
+export async function ensureSdSettings(
+  client: Pick<Prisma.TransactionClient, 'sdSettings'>,
+  workspaceId: string,
+): Promise<SdSettings> {
+  const existing = await client.sdSettings.findUnique({
+    where: { workspaceId },
+  })
+  if (existing) return existing
+  await client.sdSettings.createMany({
+    data: [{ workspaceId, ticketPrefixes: SD_DEFAULT_TICKET_PREFIXES }],
+    skipDuplicates: true,
+  })
+  return client.sdSettings.findUniqueOrThrow({ where: { workspaceId } })
+}
+
 export const SdSettingsRepository = {
   /** Lê a configuração; cria a linha com os padrões na primeira leitura. */
   async getOrCreate(workspaceId: string): Promise<Result<SdSettings>> {
     return sdDb('Failed to load ServiceDesk settings', () =>
-      prisma.sdSettings.upsert({
-        where: { workspaceId },
-        create: { workspaceId, ticketPrefixes: SD_DEFAULT_TICKET_PREFIXES },
-        update: {},
-      }),
+      ensureSdSettings(prisma, workspaceId),
     )
   },
 

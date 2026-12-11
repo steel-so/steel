@@ -1,7 +1,6 @@
 import type { Prisma, SdTicketType } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import type { Result } from '@/src/lib/result'
-import { SD_DEFAULT_TICKET_PREFIXES } from '@/src/schemas/sd-settings.schema'
 import type {
   SdSeedCatalogNode,
   SdSeedPhase,
@@ -9,6 +8,7 @@ import type {
   SdSeedScale,
 } from '@/src/services/sd-seed-data'
 import { sdDb } from './sd-config-db'
+import { ensureSdSettings } from './sd-settings.repository'
 
 export type SdSeedSummary = Record<
   | 'calendars'
@@ -557,11 +557,7 @@ export const SdSeedRepository = {
           ).count
 
           // Configuração geral: padrões só onde ainda está vazio.
-          const settings = await tx.sdSettings.upsert({
-            where: { workspaceId },
-            create: { workspaceId, ticketPrefixes: SD_DEFAULT_TICKET_PREFIXES },
-            update: {},
-          })
+          const settings = await ensureSdSettings(tx, workspaceId)
           await tx.sdSettings.update({
             where: { workspaceId },
             data: {

@@ -21,6 +21,28 @@ describe('SdSettingsRepository', () => {
     expect(second.id).toBe(first.id)
   })
 
+  it('getOrCreate is idempotent under concurrent first reads', async () => {
+    // Prisma emulates upsert with SELECT + INSERT here, so concurrent first
+    // reads used to hit the unique key and answer 409 (SD_CONFIG_CONFLICT).
+    // Several fresh workspaces make the race happen reliably.
+    const workspaces = await Promise.all(
+      Array.from({ length: 10 }, () => seedWorkspace()),
+    )
+    const results = await Promise.all(
+      workspaces.flatMap((workspace) =>
+        Array.from({ length: 6 }, () =>
+          SdSettingsRepository.getOrCreate(workspace.id),
+        ),
+      ),
+    )
+    const rows = results.map((result) => expectOk(result))
+    for (const workspace of workspaces) {
+      const own = rows.filter((row) => row.workspaceId === workspace.id)
+      expect(own).toHaveLength(6)
+      expect(new Set(own.map((row) => row.id)).size).toBe(1)
+    }
+  })
+
   it('update creates the row when missing and updates it afterwards', async () => {
     const workspace = await seedWorkspace()
     const created = expectOk(
