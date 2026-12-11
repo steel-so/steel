@@ -17,6 +17,7 @@ vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-audience.repository')
 vi.mock('@/src/repositories/crm-campaign-lookup.repository')
+vi.mock('@/src/repositories/crm-custom-field.repository')
 vi.mock('@/src/services/crm-campaign-send.service')
 vi.mock('@/src/lib/crm-campaign/email-renderer', () => ({
   renderCampaignEmail: vi.fn(),
@@ -37,6 +38,7 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
+import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { SendingDomainRepository } from '@/src/repositories/sending-domain.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
@@ -58,6 +60,7 @@ const recipients = vi.mocked(CrmCampaignRecipientRepository)
 const conversions = vi.mocked(CrmCampaignConversionRepository)
 const audience = vi.mocked(CrmCampaignAudienceRepository)
 const lookup = vi.mocked(CrmCampaignLookupRepository)
+const customFields = vi.mocked(CrmCustomFieldDefinitionRepository)
 const moduleAccess = vi.mocked(WorkspaceModuleAccessRepository)
 const send = vi.mocked(CrmCampaignSendService)
 const sendingDomains = vi.mocked(SendingDomainRepository)
@@ -884,6 +887,10 @@ describe('CrmCampaignService.remove()', () => {
 })
 
 describe('CrmCampaignService.options()', () => {
+  beforeEach(() => {
+    customFields.listByWorkspace.mockResolvedValue(ok([]))
+  })
+
   const options = {
     forms: [
       { id: 'f1', name: 'Form', status: 'DRAFT', publicToken: 'ft' },
@@ -1037,6 +1044,19 @@ describe('CrmCampaignService.options()', () => {
       'html',
     ])
     expect(result.emailTemplates[0].updatedAt).toBe(NOW.toISOString())
+  })
+
+  it('should list the workspace custom fields', async () => {
+    lookup.listOptions.mockResolvedValue(ok(options))
+    customFields.listByWorkspace.mockResolvedValue(
+      ok([{ entity: 'CONTACT', key: 'plano', label: 'Plano' }] as never),
+    )
+    const result = expectOk(await CrmCampaignService.options(ACTOR, WS))
+
+    expect(customFields.listByWorkspace).toHaveBeenCalledWith(WS)
+    expect(result.customFields).toEqual([
+      { entity: 'CONTACT', key: 'plano', label: 'Plano' },
+    ])
   })
 
   it('should describe Meta templates (quality, media, buttons) and Z-API quick replies', async () => {
