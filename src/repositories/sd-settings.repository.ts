@@ -43,19 +43,10 @@ export const SdSettingsRepository = {
     workspaceId: string,
     data: SdSettingsUpdateData,
   ): Promise<Result<SdSettings>> {
-    return sdDb('Failed to update ServiceDesk settings', () =>
-      prisma.sdSettings.upsert({
-        where: { workspaceId },
-        create: {
-          ...(data as Prisma.SdSettingsUncheckedCreateInput),
-          workspaceId,
-          ticketPrefixes:
-            (data.ticketPrefixes as Prisma.InputJsonValue | undefined) ??
-            SD_DEFAULT_TICKET_PREFIXES,
-        },
-        update: data,
-      }),
-    )
+    return sdDb('Failed to update ServiceDesk settings', async () => {
+      await ensureSdSettings(prisma, workspaceId)
+      return prisma.sdSettings.update({ where: { workspaceId }, data })
+    })
   },
 
   /** A conexão do WhatsApp existe na workspace e é do módulo ServiceDesk? */
