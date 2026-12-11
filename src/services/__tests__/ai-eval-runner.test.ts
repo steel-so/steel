@@ -197,7 +197,7 @@ describe('executeAiEvalRun', () => {
     )
   })
 
-  it('answers a WhatsApp set with the draft prompt and strips the handoff marker', async () => {
+  it('answers a WhatsApp set with the draft prompt and reports a marker handoff as a silent one', async () => {
     repo.claimRun.mockResolvedValueOnce(
       ok(
         createFakeAiEvalClaimedRun(
@@ -221,7 +221,48 @@ describe('executeAiEvalRun', () => {
     expect(repo.addResult).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        output: 'Vou chamar um atendente.',
+        output: expect.stringContaining('nenhuma mensagem é enviada'),
+        passed: true,
+      }),
+    )
+  })
+
+  it('reports an announced transfer without the marker as a silent handoff', async () => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun(
+          { promptOverride: 'Rascunho' },
+          { target: 'WHATSAPP_REPLY' },
+          [createFakeAiEvalCase({ expected: null, mustContain: [] })],
+        ),
+      ),
+    )
+    chat.mockResolvedValueOnce(reply('Vou te transferir para a Viviane.'))
+    expectOk(await executeAiEvalRun('r1', clock))
+    expect(repo.addResult).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        output: expect.stringContaining('nenhuma mensagem é enviada'),
+      }),
+    )
+  })
+
+  it('keeps a normal WhatsApp answer as is', async () => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun(
+          { promptOverride: 'Rascunho' },
+          { target: 'WHATSAPP_REPLY' },
+          [createFakeAiEvalCase({ expected: null, mustContain: ['Viviane'] })],
+        ),
+      ),
+    )
+    chat.mockResolvedValueOnce(reply('A Viviane explica depois.'))
+    expectOk(await executeAiEvalRun('r1', clock))
+    expect(repo.addResult).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        output: 'A Viviane explica depois.',
         passed: true,
       }),
     )

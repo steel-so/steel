@@ -61,6 +61,9 @@ describe('<WhatsappSettingsAi />', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain('só em linhas'),
     )
+    expect(screen.getByRole('alert').textContent).toContain(
+      'a transferência é silenciosa',
+    )
   })
 
   it('previews the final prompt and warns when the marker is not cited', async () => {
@@ -74,6 +77,9 @@ describe('<WhatsappSettingsAi />', () => {
     )
     expect(screen.getByRole('alert').textContent).toContain(
       '[[TRANSFERIR_ATENDENTE]]',
+    )
+    expect(screen.getByRole('alert').textContent).toContain(
+      'o cliente não recebe texto',
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver prompt final' }))

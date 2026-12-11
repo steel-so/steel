@@ -16,6 +16,7 @@ import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import type { AiUsageTokens } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
 import { buildSteelAgentSystemPrompt } from '@/src/lib/steel-agents/prompt'
+import { replyHandsOffSilently } from '@/src/lib/whatsapp/ai-handoff'
 import {
   type AiEvalClaimedRun,
   AiEvalRepository,
@@ -34,6 +35,9 @@ import {
 /** Output cap of an evaluated answer and of the judge. */
 const ANSWER_MAX_TOKENS = 1200
 const JUDGE_MAX_TOKENS = 400
+/** What a silent handoff (ADR 0075) shows in place of the discarded text. */
+const SILENT_HANDOFF_OUTPUT =
+  '[Transferência silenciosa: a conversa vai para um atendente e nenhuma mensagem é enviada ao cliente]'
 const EVAL_TIMEZONE = 'America/Sao_Paulo'
 
 const NO_TOOLS_SECTION =
@@ -212,7 +216,12 @@ async function gradeCase(
       error: 'O provedor de IA não respondeu a este caso.',
     }
   }
-  const output = answer.text.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim()
+  // ADR 0075: the real flow discards the text of a handoff and sends nothing,
+  // so the evaluation judges what the customer would actually get.
+  const output =
+    run.set.target === 'WHATSAPP_REPLY' && replyHandsOffSilently(answer.text)
+      ? SILENT_HANDOFF_OUTPUT
+      : answer.text.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim()
   const failedChecks = runTextChecks(
     output,
     testCase.mustContain,

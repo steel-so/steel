@@ -179,8 +179,9 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
           <p className='text-xs text-amber-600' role='alert'>
             {WHATSAPP_AI_HANDOFF_MARKER} aparece só em linhas com "não", "nunca"
             ou "exemplo". Mesmo assim o Steel deixa a transferência por conta do
-            seu prompt: escreva uma regra que mande usar o marcador, senão a IA
-            pode dizer que vai transferir sem transferir.
+            seu prompt: escreva uma regra que mande usar o marcador. Quando a IA
+            usa o marcador, o texto da resposta é descartado e o cliente não
+            recebe nada: a transferência é silenciosa.
           </p>
         ) : null}
         {promptCitesHandoffMarker(systemPrompt) ? null : (
@@ -188,7 +189,9 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
             Este prompt não cita {WHATSAPP_AI_HANDOFF_MARKER}. Sem ele, o Steel
             acrescenta instruções internas de transferência ao seu texto. Cite o
             marcador e escreva a regra de transferência para controlar tudo pelo
-            seu prompt.
+            seu prompt. Atenção: uma resposta com o marcador (ou que anuncie
+            claramente a transferência) é descartada, o cliente não recebe texto
+            e a conversa vai para um atendente.
           </p>
         )}
         <Button
