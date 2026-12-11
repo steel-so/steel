@@ -4,10 +4,14 @@ import { logger } from '@/lib/axiom/logger'
 import { badRequest, whatsappTeamNotFound } from '@/src/errors'
 import { triggerLearnMoreClick } from '@/src/lib/crm-lead-automation-link'
 import {
+  WhatsappAiReplyJob,
   WhatsappButtonActionsJob,
   type WhatsappButtonActionsJobPayload,
 } from '@/src/lib/queue/jobs'
-import { getWhatsappButtonActionsQueue } from '@/src/lib/queue/queues'
+import {
+  getWhatsappAiReplyQueue,
+  getWhatsappButtonActionsQueue,
+} from '@/src/lib/queue/queues'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   parseButtonPayload,
@@ -260,6 +264,46 @@ async function runSendTemplate(
     message: toWhatsAppMessageDTO(message.value),
   })
   return ok(undefined)
+}
+
+/**
+ * The webhook skips the AI job of a message that clicked a button with
+ * actions. When every action failed (e.g. the chosen attendant no longer
+ * exists) nobody would answer while the conversation still says the AI is
+ * attending, so the AI takes the click instead. Never throws: the click
+ * itself was already handled.
+ */
+async function fallbackToAi(
+  ctx: ActionContext,
+  results: WhatsAppButtonActionResult[],
+): Promise<void> {
+  if (results.length === 0 || results.some((result) => result.ok)) return
+  const { job } = ctx
+  try {
+    // A failed action may have flipped the flag halfway: read it fresh.
+    const fresh = await WhatsAppConversationRepository.findByIdWithConnection(
+      job.conversationId,
+    )
+    const aiActive = fresh.ok && fresh.value ? fresh.value.aiActive : false
+    if (!aiActive) return
+    await getWhatsappAiReplyQueue().add(
+      WhatsappAiReplyJob.GenerateAiReply,
+      { conversationId: job.conversationId, messageId: job.messageId },
+      { jobId: `button-fallback-${job.messageId}` },
+    )
+    logger.warn('whatsapp.button.ai_fallback', {
+      workspaceId: job.workspaceId,
+      conversationId: job.conversationId,
+      buttonId: job.buttonId,
+      failed: results.length,
+    })
+  } catch (error) {
+    logger.error('whatsapp.button.ai_fallback_failed', {
+      workspaceId: job.workspaceId,
+      conversationId: job.conversationId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
 }
 
 async function runAssignUser(
@@ -633,6 +677,7 @@ export const WhatsAppButtonActionService = {
       })
     }
 
+    await fallbackToAi(ctx, results)
     await publishConversationSnapshot(job.workspaceId, job.conversationId)
     return ok({ status: 'ran', results })
   },

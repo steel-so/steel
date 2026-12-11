@@ -65,8 +65,12 @@ vi.mock('@/src/services/whatsapp-notify', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   notifyWhatsAppUsers: vi.fn(async () => 1),
 }))
-const { queueAdd } = vi.hoisted(() => ({ queueAdd: vi.fn() }))
+const { queueAdd, aiQueueAdd } = vi.hoisted(() => ({
+  queueAdd: vi.fn(),
+  aiQueueAdd: vi.fn(),
+}))
 vi.mock('@/src/lib/queue/queues', () => ({
+  getWhatsappAiReplyQueue: vi.fn(() => ({ add: aiQueueAdd })),
   getWhatsappButtonActionsQueue: vi.fn(() => ({ add: queueAdd })),
 }))
 
@@ -164,6 +168,7 @@ beforeEach(() => {
   conversationRepo.update.mockResolvedValue(ok(conversation))
   contactRepo.findById.mockResolvedValue(ok(contact))
   queueAdd.mockResolvedValue(undefined)
+  aiQueueAdd.mockResolvedValue(undefined)
 })
 
 describe('handleClick', () => {
@@ -392,6 +397,62 @@ describe('runActions', () => {
       ],
     })
     expect(logger.warn).toHaveBeenCalledTimes(2)
+  })
+
+  describe('AI fallback when every action fails', () => {
+    const aiConversation = { ...conversation, aiActive: true }
+
+    beforeEach(() => {
+      conversationRepo.findByIdWithConnection.mockResolvedValue(
+        ok(aiConversation),
+      )
+      member.mockResolvedValue(err(forbidden()))
+    })
+
+    it('enqueues the AI reply for the click', async () => {
+      arrange([{ kind: 'ASSIGN_USER', userId: 'ghost' }])
+
+      const outcome = expectOk(
+        await WhatsAppButtonActionService.runActions(job),
+      )
+
+      expect(outcome).toMatchObject({ results: [{ ok: false }] })
+      expect(aiQueueAdd).toHaveBeenCalledWith(
+        'generate-ai-reply',
+        { conversationId: 'c1', messageId: 'm1' },
+        { jobId: 'button-fallback-m1' },
+      )
+      expect(logger.warn).toHaveBeenCalledWith(
+        'whatsapp.button.ai_fallback',
+        expect.objectContaining({ conversationId: 'c1' }),
+      )
+    })
+
+    it('does nothing when at least one action worked', async () => {
+      arrange([
+        { kind: 'ASSIGN_USER', userId: 'ghost' },
+        { kind: 'REPLY', text: 'Obrigado!' },
+      ])
+      send.text.mockResolvedValue(ok({ providerMessageId: 'p1' }))
+      messageRepo.create.mockResolvedValue(
+        ok(createFakeWhatsAppMessage({ id: 'out1', conversationId: 'c1' })),
+      )
+
+      expectOk(await WhatsAppButtonActionService.runActions(job))
+
+      expect(aiQueueAdd).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the AI is no longer attending', async () => {
+      conversationRepo.findByIdWithConnection.mockResolvedValue(
+        ok({ ...conversation, aiActive: false }),
+      )
+      arrange([{ kind: 'ASSIGN_USER', userId: 'ghost' }])
+
+      expectOk(await WhatsAppButtonActionService.runActions(job))
+
+      expect(aiQueueAdd).not.toHaveBeenCalled()
+    })
   })
 
   it('ASSIGN_USER assigns a member, records the event and notifies', async () => {
