@@ -510,7 +510,7 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     expect(call.system.startsWith('\n\nSe o cliente pedir')).toBe(true)
   })
 
-  it('should not hand off on announcement text when the prompt cites the marker', async () => {
+  it('should hand off silently on announcement text even when the prompt cites the marker', async () => {
     arrange()
     mockedAiConfigRepo.findByWorkspace.mockResolvedValue(
       ok(
@@ -534,7 +534,8 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
       }),
     )
 
-    expect(outcome).not.toEqual(expect.objectContaining({ handoff: true }))
+    expect(outcome).toEqual(expect.objectContaining({ handoff: true }))
+    expect(mockedSend.text).not.toHaveBeenCalled()
     const call = (chat.mock.calls[0] as unknown as [{ system: string }])[0]
     expect(call.system).toContain(
       'Transfira com [[TRANSFERIR_ATENDENTE]].\n\nOfereça o plano Pro',
@@ -543,7 +544,7 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     expect(call.system).not.toContain('Contexto da conversa')
   })
 
-  it('should hand off to a human when the marker is present', async () => {
+  it('should hand off to a human without sending any text when the marker is present', async () => {
     arrange()
     const chat = vi.fn(async () =>
       response('Um momento. [[TRANSFERIR_ATENDENTE]]'),
@@ -560,11 +561,8 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     expect(outcome).toEqual(
       expect.objectContaining({ status: 'sent', handoff: true }),
     )
-    expect(mockedSend.text).toHaveBeenCalledWith(
-      expect.anything(),
-      { to: '5511988887777', text: 'Um momento.' },
-      { cost: { source: 'AI_REPLY', conversationId: CONV } },
-    )
+    expect(mockedSend.text).not.toHaveBeenCalled()
+    expect(mockedMessageRepo.create).not.toHaveBeenCalled()
     expect(mockedConversationRepo.update).toHaveBeenCalledWith(
       CONV,
       expect.objectContaining({
@@ -580,6 +578,117 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
         targetId: CONV,
       }),
     )
+  })
+
+  describe('silent handoff (ADR 0075)', () => {
+    async function run(text: string) {
+      arrange()
+      mockedAiUsage.prepare.mockResolvedValue(
+        ok(preparedCall(vi.fn(async () => response(text)))),
+      )
+      return expectOk(
+        await WhatsAppAiReplyService.generateReply({
+          conversationId: CONV,
+          messageId: 'm1',
+        }),
+      )
+    }
+
+    function expectHandedOff() {
+      expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+        CONV,
+        expect.objectContaining({
+          aiActive: false,
+          aiHandoff: true,
+          status: 'IN_PROGRESS',
+        }),
+      )
+    }
+
+    it('should hand off with only the marker and send nothing', async () => {
+      const outcome = await run('[[TRANSFERIR_ATENDENTE]]')
+      expect(outcome).toEqual(expect.objectContaining({ handoff: true }))
+      expect(mockedSend.text).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+      expectHandedOff()
+    })
+
+    it('should discard the text that comes with the marker', async () => {
+      await run('Claro! A Viviane te chama por aqui. [[TRANSFERIR_ATENDENTE]]')
+      expect(mockedSend.text).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+      expectHandedOff()
+    })
+
+    it('should hand off silently when the transfer is announced without the marker', async () => {
+      const outcome = await run('Vou te transferir para a Viviane agora.')
+      expect(outcome).toEqual(expect.objectContaining({ handoff: true }))
+      expect(mockedSend.text).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+      expectHandedOff()
+    })
+
+    it('should not hand off on a third-person mention of the attendant', async () => {
+      const outcome = await run('Claro! A Viviane explica depois.')
+      expect(outcome).toEqual(expect.objectContaining({ handoff: false }))
+      expect(mockedSend.text).toHaveBeenCalledTimes(1)
+      expect(mockedConversationRepo.update).not.toHaveBeenCalledWith(
+        CONV,
+        expect.objectContaining({ aiHandoff: true }),
+      )
+    })
+
+    it('should answer normally without marker nor announcement', async () => {
+      const outcome = await run('Oi! Como posso ajudar?')
+      expect(outcome).toEqual(expect.objectContaining({ handoff: false }))
+      expect(mockedSend.text).toHaveBeenCalledWith(
+        expect.anything(),
+        { to: '5511988887777', text: 'Oi! Como posso ajudar?' },
+        { cost: { source: 'AI_REPLY', conversationId: CONV } },
+      )
+    })
+
+    it('should still hand off when sending the legacy handoff text fails', async () => {
+      arrange()
+      mockedSend.text.mockResolvedValue(
+        err({ code: 'WHATSAPP_PROVIDER_ERROR', message: 'down' }),
+      )
+      mockedAiUsage.prepare.mockResolvedValue(
+        ok(
+          preparedCall(
+            vi.fn(async () => response('Vou verificar isso com o time.')),
+          ),
+        ),
+      )
+      const outcome = expectOk(
+        await WhatsAppAiReplyService.generateReply({
+          conversationId: CONV,
+          messageId: 'm1',
+        }),
+      )
+      expect(outcome).toEqual(expect.objectContaining({ handoff: true }))
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+      expectHandedOff()
+    })
+
+    it('should hand off even if the provider is down, since nothing is sent', async () => {
+      arrange()
+      mockedSend.text.mockResolvedValue(
+        err({ code: 'WHATSAPP_PROVIDER_ERROR', message: 'down' }),
+      )
+      mockedAiUsage.prepare.mockResolvedValue(
+        ok(
+          preparedCall(vi.fn(async () => response('[[TRANSFERIR_ATENDENTE]]'))),
+        ),
+      )
+      expectOk(
+        await WhatsAppAiReplyService.generateReply({
+          conversationId: CONV,
+          messageId: 'm1',
+        }),
+      )
+      expectHandedOff()
+    })
   })
 
   it('should report provider_failed and still record usage when the AI call throws', async () => {

@@ -27,7 +27,10 @@ import {
   promptCitesHandoffMarker,
   WHATSAPP_AI_HANDOFF_MARKER,
 } from '@/src/lib/whatsapp/ai-compose'
-import { replyAnnouncesHandoff } from '@/src/lib/whatsapp/ai-handoff'
+import {
+  replyAnnouncesHandoff,
+  replyHandsOffSilently,
+} from '@/src/lib/whatsapp/ai-handoff'
 import { AI_LOOP_NOTE, detectAiLoop } from '@/src/lib/whatsapp/ai-loop-guard'
 import {
   AI_MEDIA_TOOL_NAME,
@@ -932,53 +935,75 @@ export const WhatsAppAiReplyService = {
       inbound,
       reply: replyText.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, ''),
     })
+    // ADR 0075: a handoff by marker or announced transfer is silent. The
+    // model's text (it often narrates "vou transferir...") never reaches the
+    // customer; the platform only guarantees the handoff itself.
+    const silentHandoff =
+      !guardrail && !procedureHandoff && replyHandsOffSilently(replyText)
     const shouldHandoff =
       Boolean(guardrail) ||
       procedureHandoff ||
-      replyText.includes(WHATSAPP_AI_HANDOFF_MARKER) ||
-      // The model said it is transferring but forgot the marker. Skipped
-      // when the user's prompt owns the handoff rule (cites the marker).
+      silentHandoff ||
+      // The model promised something only a person can do and forgot the
+      // marker. Skipped when the user's prompt owns the handoff rule.
       (!promptCitesHandoffMarker(config.systemPrompt) &&
         replyAnnouncesHandoff(replyText))
-    const textToSend = guardrail
-      ? HANDOFF_FALLBACK_MESSAGE
-      : shouldHandoff
-        ? replyText.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim() ||
-          HANDOFF_FALLBACK_MESSAGE
-        : replyText
+    const textToSend = silentHandoff
+      ? null
+      : guardrail
+        ? HANDOFF_FALLBACK_MESSAGE
+        : shouldHandoff
+          ? replyText.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim() ||
+            HANDOFF_FALLBACK_MESSAGE
+          : replyText
 
-    const sendResult = await WhatsAppSend.text(
-      conversation.connection,
-      {
-        to: contact.value.waId,
-        text: textToSend,
-      },
-      { cost: { source: 'AI_REPLY', conversationId } },
-    )
-    if (!sendResult.ok) {
-      return ok({
-        status: 'failed',
-        reason: 'send_failed',
-        detail: sendResult.error.code,
-      })
+    let message: Awaited<
+      ReturnType<typeof WhatsAppMessageRepository.create>
+    > | null = null
+    if (textToSend !== null) {
+      const sendResult = await WhatsAppSend.text(
+        conversation.connection,
+        {
+          to: contact.value.waId,
+          text: textToSend,
+        },
+        { cost: { source: 'AI_REPLY', conversationId } },
+      )
+      if (!sendResult.ok) {
+        // A failed send must not keep a conversation with the AI that
+        // decided to hand it off.
+        if (!shouldHandoff) {
+          return ok({
+            status: 'failed',
+            reason: 'send_failed',
+            detail: sendResult.error.code,
+          })
+        }
+        logger.error('queue.whatsapp_ai_reply.handoff_send_failed', {
+          component: 'WhatsappAiReply',
+          workspaceId,
+          conversationId,
+          code: sendResult.error.code,
+        })
+      } else {
+        message = await WhatsAppMessageRepository.create({
+          workspaceId,
+          conversationId,
+          direction: 'OUT',
+          type: 'TEXT',
+          text: textToSend,
+          providerMessageId: sendResult.value.providerMessageId,
+          status: 'SENT',
+          sentByAi: true,
+        })
+        if (!message.ok) return message
+      }
     }
-
-    const message = await WhatsAppMessageRepository.create({
-      workspaceId,
-      conversationId,
-      direction: 'OUT',
-      type: 'TEXT',
-      text: textToSend,
-      providerMessageId: sendResult.value.providerMessageId,
-      status: 'SENT',
-      sentByAi: true,
-    })
-    if (!message.ok) return message
 
     const updated = await WhatsAppConversationRepository.update(
       conversationId,
       {
-        lastMessageAt: new Date(),
+        ...(message ? { lastMessageAt: new Date() } : {}),
         ...(shouldHandoff
           ? {
               aiActive: false,
@@ -992,12 +1017,14 @@ export const WhatsAppAiReplyService = {
     if (!updated.ok) return updated
 
     // Counts as the first response only when the SLA policy says so.
-    await WhatsAppSlaService.onOutbound({
-      workspaceId,
-      conversationId,
-      senderUserId: null,
-      byAi: true,
-    })
+    if (message) {
+      await WhatsAppSlaService.onOutbound({
+        workspaceId,
+        conversationId,
+        senderUserId: null,
+        byAi: true,
+      })
+    }
 
     if (guardrail) {
       reportAutoReplyGuardrailHit({
@@ -1084,14 +1111,17 @@ export const WhatsAppAiReplyService = {
       })
     }
 
-    await publishWhatsAppEvent(workspaceId, {
-      type: 'message.created',
-      conversationId,
-      message: toWhatsAppMessageDTO(message.value),
-    })
+    if (message?.ok) {
+      await publishWhatsAppEvent(workspaceId, {
+        type: 'message.created',
+        conversationId,
+        message: toWhatsAppMessageDTO(message.value),
+      })
+    }
 
-    // Files the AI chose to send (a guardrail hit drops the whole draft).
-    if (!guardrail) {
+    // Files the AI chose to send (a guardrail hit drops the whole draft; a
+    // silent handoff sends nothing).
+    if (!guardrail && !silentHandoff) {
       await sendAiMedia({
         workspaceId,
         conversationId,
@@ -1117,7 +1147,7 @@ export const WhatsAppAiReplyService = {
 
     return ok({
       status: 'sent',
-      messageId: message.value.id,
+      ...(message?.ok && { messageId: message.value.id }),
       handoff: shouldHandoff,
       ...(actions > 0 && { actions }),
       ...(guardrail && { guardrail: guardrail.kind }),
