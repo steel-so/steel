@@ -30,12 +30,7 @@ export interface ScriptElement {
   body: string
 }
 
-/**
- * React's shell-time marker (`react-dom/server`, `shellTimeRuntimeScript`):
- * emitted inline in the prerendered shell when boundaries are still pending.
- */
-export const REACT_SHELL_TIME_SCRIPT =
-  'requestAnimationFrame(function(){$RT=performance.now()});'
+export { REACT_SHELL_TIME_SCRIPT } from '@/src/lib/csp-react-shell'
 
 export interface BlockedScript {
   tag: string

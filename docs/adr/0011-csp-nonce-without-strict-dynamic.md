@@ -44,9 +44,15 @@ pela homologação, cujos chunks vinham sem nonce.
 - Perdemos a proteção extra do `'strict-dynamic'` contra injeção de
   `<script src>` de mesma origem. Em troca, o app funciona com PPR e a
   política segue bloqueando inline e terceiros.
-- Sobra uma violação conhecida e inofensiva: um trecho inline do próprio
+- Sobrava uma violação conhecida e inofensiva: um trecho inline do próprio
   React na casca (`requestAnimationFrame(function(){$RT=performance.now()})`)
-  é bloqueado; a função de revelação do streaming define esse valor sozinha.
+  era bloqueado (aparecia como erro de CSP no console de toda página); a
+  função de revelação do streaming define esse valor sozinha. Desde
+  2026-12-11 a CSP o libera **por hash** (`sha256-7mu4H06f…`), sem
+  `'unsafe-inline'`: o texto é constante do React, não do app. O teste
+  `src/lib/__tests__/csp-react-shell.test.ts` recalcula o hash e confere que o
+  `react-dom` instalado ainda emite esse texto; se um upgrade do React
+  mudá-lo, o teste falha e o hash novo entra em `src/lib/csp-react-shell.ts`.
 - **Quem for endurecer a CSP**: reintroduzir `'strict-dynamic'` derruba a
   interface inteira enquanto houver rota pré-renderizada. Só faz sentido se o
   Next passar a nonce-ar a casca ou se o Cache Components for desligado — e

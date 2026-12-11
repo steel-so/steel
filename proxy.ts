@@ -15,6 +15,7 @@ import {
   NODE_ENV,
 } from '@/lib/env/env'
 import { POSTHOG_PROXY_PATH } from '@/lib/posthog/constants'
+import { REACT_SHELL_TIME_SCRIPT_CSP_HASH } from '@/src/lib/csp-react-shell'
 import { geolocateRequest } from '@/src/lib/analytics/geoip'
 import { SITES_ROOT_DOMAIN } from '@/lib/env/server'
 import { siteHeaderCsp } from '@/src/lib/sites/csp'
@@ -240,7 +241,7 @@ function buildCspHeader(nonce: string): string {
   const fb = embeddedSignupSrc()
   return `
     default-src 'self';
-    script-src 'self' 'nonce-${nonce}'${ga.script}${fb.script}${NODE_ENV === 'development' ? " 'unsafe-eval'" : ''};
+    script-src 'self' 'nonce-${nonce}' ${REACT_SHELL_TIME_SCRIPT_CSP_HASH}${ga.script}${fb.script}${NODE_ENV === 'development' ? " 'unsafe-eval'" : ''};
     style-src 'self' 'unsafe-inline';
     img-src 'self' blob: data: https:;
     media-src 'self' blob: https:;
