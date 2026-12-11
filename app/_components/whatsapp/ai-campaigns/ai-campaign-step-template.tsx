@@ -35,6 +35,7 @@ import type {
 } from '@/src/schemas/whatsapp-ai-campaign.schema'
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
 import { TemplatePreview } from '../template-preview'
+import { AiCampaignTemplateButtons } from './ai-campaign-template-buttons'
 
 const SOURCE_ITEMS = [
   { value: 'CONTACT', label: 'Campo do contato' },
@@ -230,6 +231,7 @@ export function AiCampaignStepTemplate({
   const [headerMediaUrl, setHeaderMediaUrl] = useState(
     campaign.headerMediaUrl ?? '',
   )
+  const [buttonsDirty, setButtonsDirty] = useState(false)
 
   useEffect(() => {
     setTemplateId(campaign.templateId)
@@ -335,6 +337,15 @@ export function AiCampaignStepTemplate({
             }))}
             onChange={(next) => {
               if (locked) return
+              if (
+                next !== templateId &&
+                buttonsDirty &&
+                !window.confirm(
+                  'Há alterações nos botões que não foram salvas. Descartar e trocar de template?',
+                )
+              ) {
+                return
+              }
               setTemplateId(next)
               setVariables({ header: {}, body: {}, buttons: {} })
             }}
@@ -423,6 +434,17 @@ export function AiCampaignStepTemplate({
               </Button>
             </div>
           </section>
+        ) : null}
+
+        {template ? (
+          <AiCampaignTemplateButtons
+            // Rascunho novo por template.
+            key={template.id}
+            workspaceId={workspaceId}
+            template={template}
+            locked={locked}
+            onDirtyChange={setButtonsDirty}
+          />
         ) : null}
 
         <div className='flex justify-end'>
