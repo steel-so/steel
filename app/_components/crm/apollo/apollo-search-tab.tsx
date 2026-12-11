@@ -42,6 +42,8 @@ import { ApolloPager } from './apollo-pager'
 
 const PER_PAGE = 25
 const BULK_PER_PAGE = 100
+/** Past this many hits the search is almost certainly too broad. */
+const MANY_RESULTS = 10_000
 
 /** "Buscar na Apollo": filters → preview (0 credits) → select → import. */
 const PHONE_LABEL = {
@@ -304,6 +306,11 @@ export function ApolloSearchTab({
                     : `Selecionar todos os resultados (até ${MAX_IMPORT.toLocaleString('pt-BR')})`}
                 </Button>
               </div>
+              {result.totalEntries > MANY_RESULTS ? (
+                <p className='text-muted-foreground text-xs' role='status'>
+                  Muitos resultados: refine a busca antes de selecionar todos.
+                </p>
+              ) : null}
               {importedOnPage.length > 0 ? (
                 <p className='text-muted-foreground text-xs'>
                   {alreadyImportedSummary(importedOnPage.length)}

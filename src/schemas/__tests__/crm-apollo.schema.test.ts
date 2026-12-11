@@ -16,6 +16,25 @@ function fakeKey(value: string): string {
   return [...value].join('')
 }
 
+describe('ApolloSearchFiltersSchema domains', () => {
+  it('normalizes a pasted URL to the bare domain', () => {
+    const filters = ApolloSearchFiltersSchema.parse({
+      organizationDomains: ['https://www.Empresa.com.br/x', 'outra.io'],
+    })
+    expect(filters.organizationDomains).toEqual(['empresa.com.br', 'outra.io'])
+  })
+
+  it('rejects a value that is not a domain', () => {
+    const result = ApolloSearchFiltersSchema.safeParse({
+      organizationDomains: ['nao é dominio'],
+    })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.message).toBe(
+      'Domínio inválido: use algo como empresa.com.br',
+    )
+  })
+})
+
 describe('ApolloSearchFiltersSchema', () => {
   it('fills the defaults of an empty form', () => {
     const filters = ApolloSearchFiltersSchema.parse({})

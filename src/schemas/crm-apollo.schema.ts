@@ -7,6 +7,10 @@ import {
   APOLLO_MAX_PER_PAGE,
   APOLLO_SENIORITIES,
 } from '@/src/lib/integrations/apollo'
+import {
+  APOLLO_DOMAIN_ERROR,
+  normalizeApolloDomain,
+} from '@/src/lib/integrations/apollo-domain'
 
 /**
  * Apollo.io lead import: the connection (API key goes in, never comes back),
@@ -15,6 +19,21 @@ import {
 
 const tag = z.string().trim().min(1).max(120)
 const tags = z.array(tag).max(30).default([])
+
+/** A real domain only; a pasted URL is normalized to the bare hostname. */
+const domain = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .transform((value, ctx) => {
+    const normalized = normalizeApolloDomain(value)
+    if (!normalized) {
+      ctx.addIssue({ code: 'custom', message: APOLLO_DOMAIN_ERROR })
+      return z.NEVER
+    }
+    return normalized
+  })
 
 const SENIORITY_VALUES = APOLLO_SENIORITIES.map((s) => s.value) as [
   string,
@@ -35,7 +54,7 @@ export const ApolloSearchFiltersSchema = z.object({
   seniorities: z.array(z.enum(SENIORITY_VALUES)).default([]),
   personLocations: tags,
   organizationLocations: tags,
-  organizationDomains: tags,
+  organizationDomains: z.array(domain).max(30).default([]),
   employeeRanges: z.array(z.enum(RANGE_VALUES)).default([]),
   keywords: z.string().trim().max(200).default(''),
   emailStatuses: z.array(z.enum(EMAIL_STATUS_VALUES)).default([]),

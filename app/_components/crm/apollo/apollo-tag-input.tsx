@@ -6,21 +6,30 @@ import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 
-/** Free-text multi-value field: Enter or comma adds a chip, × removes it. */
+/**
+ * Free-text multi-value field: Enter or comma adds a chip, × removes it.
+ * With `normalize`, each value is cleaned first and a null result is refused
+ * (nothing is added, `invalidMessage` shows under the field).
+ */
 export function ApolloTagInput({
   id,
   value,
   onChange,
   placeholder,
   max = 30,
+  normalize,
+  invalidMessage,
 }: {
   id: string
   value: string[]
   onChange: (next: string[]) => void
   placeholder?: string
   max?: number
+  normalize?: (raw: string) => string | null
+  invalidMessage?: string
 }) {
   const [draft, setDraft] = useState('')
+  const [invalid, setInvalid] = useState(false)
 
   function commit(raw: string) {
     const parts = raw
@@ -29,14 +38,21 @@ export function ApolloTagInput({
       .filter(Boolean)
     if (parts.length === 0) return
     const next = [...value]
-    for (const part of parts) {
+    const refused: string[] = []
+    for (const raw of parts) {
+      const part = normalize ? normalize(raw) : raw
+      if (part === null) {
+        refused.push(raw)
+        continue
+      }
       if (next.length >= max) break
       if (!next.some((item) => item.toLowerCase() === part.toLowerCase())) {
         next.push(part)
       }
     }
-    onChange(next)
-    setDraft('')
+    if (next.length !== value.length) onChange(next)
+    setInvalid(refused.length > 0)
+    setDraft(refused.join(', '))
   }
 
   return (
@@ -47,6 +63,7 @@ export function ApolloTagInput({
         placeholder={placeholder}
         onChange={(event) => {
           const text = event.target.value
+          setInvalid(false)
           if (text.includes(',')) commit(text)
           else setDraft(text)
         }}
@@ -59,7 +76,14 @@ export function ApolloTagInput({
           }
         }}
         onBlur={() => commit(draft)}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
       />
+      {invalid && invalidMessage ? (
+        <p id={`${id}-error`} role='alert' className='text-destructive text-xs'>
+          {invalidMessage}
+        </p>
+      ) : null}
       {value.length > 0 ? (
         <ul className='flex min-w-0 flex-wrap gap-1.5'>
           {value.map((item) => (

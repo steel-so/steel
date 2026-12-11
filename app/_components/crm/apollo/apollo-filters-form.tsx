@@ -4,6 +4,10 @@ import type { ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import {
+  APOLLO_DOMAIN_ERROR,
+  normalizeApolloDomain,
+} from '@/src/lib/integrations/apollo-domain'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
@@ -163,6 +167,8 @@ export function ApolloFiltersForm({
             value={value.organizationDomains}
             onChange={(next) => set('organizationDomains', next)}
             placeholder='Adicionar domínio'
+            normalize={normalizeApolloDomain}
+            invalidMessage={APOLLO_DOMAIN_ERROR}
           />
         </Field>
         <Field
