@@ -92,7 +92,7 @@ const KNOWLEDGE_BASE_CHAR_BUDGET = 20_000
 // verdade: o dado não cabe no prompt estático (é por contato, não por
 // workspace) e precisa ser buscado sob demanda.
 export const WHATSAPP_AI_HANDOFF_MARKER = '[[TRANSFERIR_ATENDENTE]]'
-const HANDOFF_SYSTEM_INSTRUCTION = `\n\nSe o cliente pedir para falar com uma pessoa/atendente, ou se você não conseguir ajudar com o que ele precisa, inclua o marcador exato ${WHATSAPP_AI_HANDOFF_MARKER} no fim da resposta, junto da mensagem final — o sistema o remove automaticamente antes de enviar a mensagem. Isso vale sempre que as instruções acima mandarem transferir, encaminhar ou passar a conversa para alguém (um atendente, uma equipe ou uma pessoa pelo nome): só dizer que vai transferir NÃO transfere, o marcador é o que faz a conversa chegar a uma pessoa. Siga as instruções acima ao pé da letra: quando mandarem transferir sem responder nada, responda SOMENTE com o marcador, sem nenhuma outra frase — não prometa enviar, buscar ou encaminhar nada, o sistema já avisa o cliente.`
+const HANDOFF_SYSTEM_INSTRUCTION = `\n\nSe o cliente pedir para falar com uma pessoa/atendente, ou se você não conseguir ajudar com o que ele precisa, inclua o marcador exato ${WHATSAPP_AI_HANDOFF_MARKER} em algum ponto da sua resposta — o sistema o remove automaticamente antes de enviar a mensagem. Isso vale sempre que as instruções acima mandarem transferir, encaminhar ou passar a conversa para alguém (um atendente, uma equipe ou uma pessoa pelo nome): só dizer que vai transferir NÃO transfere, o marcador é o que faz a conversa chegar a uma pessoa. Siga as instruções acima ao pé da letra: quando mandarem transferir sem responder nada, responda SOMENTE com o marcador, sem nenhuma outra frase — não prometa enviar, buscar ou encaminhar nada, o sistema já avisa o cliente.`
 /**
  * The history holds what the company already sent (campaigns, templates,
  * cadences, documents) as the assistant's earlier messages. Short or vague
@@ -100,24 +100,6 @@ const HANDOFF_SYSTEM_INSTRUCTION = `\n\nSe o cliente pedir para falar com uma pe
  */
 const CONVERSATION_CONTEXT_INSTRUCTION =
   '\n\nContexto da conversa: as mensagens enviadas pela empresa antes da resposta do cliente (campanhas, templates, cadências, documentos) aparecem no histórico como suas mensagens anteriores. Quando o cliente responder algo curto ou ambíguo ("sim", "ok", "pode ser", "vlw"), entenda como resposta à última mensagem da empresa e continue a partir dela — não recomece a conversa nem pergunte de novo o que já foi dito.'
-/**
- * Text to send when the reply carries the handoff marker. With 2+ paragraphs
- * only the one holding the marker goes out (the model tends to add a lead-in
- * that duplicates the final handoff message); otherwise just strip the marker.
- */
-export function handoffMessageText(replyText: string): string {
-  const strip = (t: string) =>
-    t.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim()
-  const paragraphs = replyText.split(/\r?\n[ \t]*\r?\n/)
-  if (paragraphs.length >= 2) {
-    const withMarker = paragraphs.find((p) =>
-      p.includes(WHATSAPP_AI_HANDOFF_MARKER),
-    )
-    if (withMarker) return strip(withMarker)
-  }
-  return strip(replyText)
-}
-
 const HANDOFF_FALLBACK_MESSAGE =
   'Vou te transferir para um de nossos atendentes, só um momento.'
 
@@ -960,7 +942,8 @@ export const WhatsAppAiReplyService = {
     const textToSend = guardrail
       ? HANDOFF_FALLBACK_MESSAGE
       : shouldHandoff
-        ? handoffMessageText(replyText) || HANDOFF_FALLBACK_MESSAGE
+        ? replyText.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim() ||
+          HANDOFF_FALLBACK_MESSAGE
         : replyText
 
     const sendResult = await WhatsAppSend.text(
