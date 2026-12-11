@@ -7,7 +7,7 @@ import {
   renderWithQuery,
 } from '@/src/__tests__/component-utils'
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
-import { AiCampaignStepTemplate } from '../ai-campaign-step-template'
+import { AiCampaignStepTemplate } from '../../ai-campaigns/ai-campaign-step-template'
 
 vi.setConfig({ testTimeout: 20_000 })
 

@@ -34,8 +34,8 @@ import type {
   AiCampaignVariables,
 } from '@/src/schemas/whatsapp-ai-campaign.schema'
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
+import { WhatsappTemplateButtonsSection } from '../buttons/whatsapp-template-buttons-section'
 import { TemplatePreview } from '../template-preview'
-import { AiCampaignTemplateButtons } from './ai-campaign-template-buttons'
 
 const SOURCE_ITEMS = [
   { value: 'CONTACT', label: 'Campo do contato' },
@@ -437,7 +437,7 @@ export function AiCampaignStepTemplate({
         ) : null}
 
         {template ? (
-          <AiCampaignTemplateButtons
+          <WhatsappTemplateButtonsSection
             // Rascunho novo por template.
             key={template.id}
             workspaceId={workspaceId}

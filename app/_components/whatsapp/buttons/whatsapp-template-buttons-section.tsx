@@ -11,23 +11,26 @@ import {
 } from '@/src/lib/whatsapp/button-editor'
 import type { WhatsAppButtonDTO } from '@/types/whatsapp-button'
 import type { WhatsAppTemplateDTO } from '@/types/whatsapp-template'
-import { WhatsappButtonsEditor } from '../buttons/whatsapp-buttons-editor'
+import { WhatsappButtonsEditor } from './whatsapp-buttons-editor'
 
-/** Seção "Botões" do passo Mensagem: as ações de clique dos botões do
+/** Seção "Botões" das campanhas (IA e CRM): as ações de clique dos botões do
  * template escolhido, editáveis ali mesmo. As ações pertencem ao TEMPLATE
  * (mesma rota da tela de Templates), então valem para todas as campanhas que
  * o usam. Textos e links dos botões vêm aprovados pela Meta e ficam fixos. */
-export function AiCampaignTemplateButtons({
+export function WhatsappTemplateButtonsSection({
   workspaceId,
   template,
   locked,
   onDirtyChange,
+  onSaved,
 }: {
   workspaceId: string
   template: WhatsAppTemplateDTO
   /** Campanha rodando: mostra, mas não edita. */
   locked: boolean
-  onDirtyChange: (dirty: boolean) => void
+  onDirtyChange?: (dirty: boolean) => void
+  /** Chamado depois que o template foi salvo (ex.: atualizar listas). */
+  onSaved?: () => void
 }) {
   const canManage = useCan('message-templates', 'CREATE')
   const [buttons, setButtons] = useState<WhatsAppButtonDTO[]>(template.buttons)
@@ -37,10 +40,10 @@ export function AiCampaignTemplateButtons({
   const dirty = JSON.stringify(buttons) !== JSON.stringify(template.buttons)
 
   useEffect(() => {
-    onDirtyChange(dirty)
+    onDirtyChange?.(dirty)
   }, [dirty, onDirtyChange])
   // Leaving (template switched or step closed) clears the flag.
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
   if (template.buttons.length === 0) return null
 
@@ -53,7 +56,10 @@ export function AiCampaignTemplateButtons({
     updateButtons.mutate(
       { templateId: template.id, buttons: normalizeButtons(buttons) },
       {
-        onSuccess: () => notify.success('Botões salvos'),
+        onSuccess: () => {
+          notify.success('Botões salvos')
+          onSaved?.()
+        },
         onError: (error) =>
           notify.error(error, 'Não foi possível salvar os botões'),
       },
