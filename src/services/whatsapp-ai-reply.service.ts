@@ -108,7 +108,7 @@ const CONVERSATION_CONTEXT_INSTRUCTION =
 export function handoffMessageText(replyText: string): string {
   const strip = (t: string) =>
     t.replaceAll(WHATSAPP_AI_HANDOFF_MARKER, '').trim()
-  const paragraphs = replyText.split(/\n[ \t]*\n/)
+  const paragraphs = replyText.split(/\r?\n[ \t]*\r?\n/)
   if (paragraphs.length >= 2) {
     const withMarker = paragraphs.find((p) =>
       p.includes(WHATSAPP_AI_HANDOFF_MARKER),

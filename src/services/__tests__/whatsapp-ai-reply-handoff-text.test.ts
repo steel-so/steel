@@ -32,4 +32,8 @@ describe('handoffMessageText', () => {
   it('returns empty when only the marker is present', () => {
     expect(handoffMessageText(M)).toBe('')
   })
+
+  it('splits paragraphs written with CRLF line endings', () => {
+    expect(handoffMessageText(`Intro.\r\n\r\nClaro! ${M}`)).toBe('Claro!')
+  })
 })
