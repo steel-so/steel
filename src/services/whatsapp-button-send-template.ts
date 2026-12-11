@@ -93,8 +93,14 @@ export const WhatsAppButtonSendTemplateGuard = {
     connectionId: string | null
     ownerTemplateId: string | null
     buttons: readonly ButtonLike[]
+    /** Buttons already saved: attendants/teams they use are not re-checked. */
+    previousButtons?: readonly ButtonLike[]
   }): Promise<Result<void>> {
-    const people = await assertPeopleExist(input.workspaceId, input.buttons)
+    const people = await assertPeopleExist(
+      input.workspaceId,
+      input.buttons,
+      input.previousButtons ?? [],
+    )
     if (!people.ok) return people
 
     const targets = sendTemplateTargets(input.buttons)
@@ -145,8 +151,18 @@ export const WhatsAppButtonSendTemplateGuard = {
 async function assertPeopleExist(
   workspaceId: string,
   buttons: readonly ButtonLike[],
+  previousButtons: readonly ButtonLike[],
 ): Promise<Result<void>> {
+  // Only new or changed targets are checked, so a stored button pointing to a
+  // removed attendant does not block unrelated edits of the template.
+  const knownUsers = new Set(
+    actionTargets(previousButtons, 'ASSIGN_USER', 'userId'),
+  )
+  const knownTeams = new Set(
+    actionTargets(previousButtons, 'ASSIGN_TEAM', 'teamId'),
+  )
   for (const userId of actionTargets(buttons, 'ASSIGN_USER', 'userId')) {
+    if (knownUsers.has(userId)) continue
     const membership = await MembershipRepository.findByUserAndWorkspace(
       userId,
       workspaceId,
@@ -159,6 +175,7 @@ async function assertPeopleExist(
     }
   }
   for (const teamId of actionTargets(buttons, 'ASSIGN_TEAM', 'teamId')) {
+    if (knownTeams.has(teamId)) continue
     const team = await WhatsAppButtonActionRepository.findTeam(
       workspaceId,
       teamId,

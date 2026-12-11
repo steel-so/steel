@@ -221,6 +221,37 @@ describe('WhatsAppButtonSendTemplateGuard.assert — attendant and team', () => 
     )
   })
 
+  it('does not re-check a target already saved on the button', async () => {
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockClear()
+    vi.mocked(WhatsAppButtonActionRepository.findTeam).mockClear()
+    const action = { kind: 'ASSIGN_USER', userId: 'gone' }
+    expectOk(
+      await Guard.assert({
+        workspaceId: 'ws1',
+        connectionId: 'conn1',
+        ownerTemplateId: null,
+        buttons: assign(action),
+        previousButtons: assign(action),
+      }),
+    )
+    expect(MembershipRepository.findByUserAndWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('still checks a target that changed from the saved one', async () => {
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok(null),
+    )
+    expectErr(
+      await Guard.assert({
+        workspaceId: 'ws1',
+        connectionId: 'conn1',
+        ownerTemplateId: null,
+        buttons: assign({ kind: 'ASSIGN_USER', userId: 'new' }),
+        previousButtons: assign({ kind: 'ASSIGN_USER', userId: 'gone' }),
+      }),
+    )
+  })
+
   it('rejects a user who is not a member', async () => {
     vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
       ok(null),

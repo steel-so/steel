@@ -578,6 +578,7 @@ export const WhatsAppTemplateService = {
       connectionId: template.value.connectionId,
       ownerTemplateId: templateId,
       buttons: input.buttons,
+      previousButtons: templateButtons(template.value),
     })
     if (!targets.ok) return targets
 

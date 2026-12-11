@@ -317,6 +317,7 @@ export const WhatsAppQuickReplyService = {
       connectionId: null,
       ownerTemplateId: null,
       buttons: buttons ?? [],
+      previousButtons: parseStoredButtons(existing.value.buttons),
     })
     if (!targets.ok) return targets
     const result = await WhatsAppQuickReplyRepository.update(id, {
