@@ -107,14 +107,14 @@ services:
     container_name: steel-realtime
     restart: unless-stopped
     command: ["node", "dist/realtime.cjs"]
-    mem_limit: 768m
+    mem_limit: 1024m
     ports:
       - "127.0.0.1:1235:1235"
     env_file:
       - .env
     environment:
       REALTIME_PORT: "1235"
-      NODE_OPTIONS: --max-old-space-size=512
+      NODE_OPTIONS: --max-old-space-size=768
     volumes:
       - ./redis-tls/ca.crt:/etc/redis-tls/ca.crt:ro
     dns:
