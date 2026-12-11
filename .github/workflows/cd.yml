@@ -357,7 +357,12 @@ jobs:
           # Copy only: nothing here runs it, so a deploy never restarts or
           # recreates Postgres, Redis or MinIO. Apply infra changes by hand
           # (docker compose -f docker-compose.infra.yml up -d --no-deps <service>).
+          # Recreating steel-db restarts the database. steel-db builds from
+          # ./infra/postgres, so that folder is copied too.
           cp docker-compose.infra.yml "${DEPLOY_DIR}/docker-compose.infra.yml"
+          mkdir -p "${DEPLOY_DIR}/infra"
+          rm -rf "${DEPLOY_DIR}/infra/postgres"
+          cp -r infra/postgres "${DEPLOY_DIR}/infra/postgres"
           scripts/deploy.sh "$VERSION"
 
       # Old release images pile up on the host (one per deploy). Keep the last
