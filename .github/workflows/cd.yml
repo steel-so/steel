@@ -356,6 +356,12 @@ jobs:
           cp docker-compose.yml "${DEPLOY_DIR}/docker-compose.yml"
           scripts/deploy.sh "$VERSION"
 
+      # Old release images pile up on the host (one per deploy). Keep the last
+      # 48h so a rollback still has its image; a failed prune must not fail a
+      # deploy that already went out.
+      - name: Prune old images
+        run: docker image prune -a -f --filter "until=48h" || true
+
   release:
     name: Tag & Release
     needs: [version, deploy]
