@@ -5,6 +5,8 @@ import {
   templateButtons,
   templateHasVariables,
 } from '@/src/lib/whatsapp/template-send'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
+import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 
 /**
@@ -18,7 +20,12 @@ import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template
 
 interface ButtonLike {
   type: string
-  actions?: { kind: string; templateId?: string }[]
+  actions?: {
+    kind: string
+    templateId?: string
+    userId?: string
+    teamId?: string
+  }[]
 }
 
 /** Upper bound of the cycle search (chains this long are refused anyway). */
@@ -32,6 +39,22 @@ export function sendTemplateTargets(buttons: readonly ButtonLike[]): string[] {
       if (action.kind === 'SEND_TEMPLATE' && action.templateId) {
         ids.add(action.templateId)
       }
+    }
+  }
+  return [...ids]
+}
+
+function actionTargets(
+  buttons: readonly ButtonLike[],
+  kind: 'ASSIGN_USER' | 'ASSIGN_TEAM',
+  field: 'userId' | 'teamId',
+): string[] {
+  const ids = new Set<string>()
+  for (const button of buttons) {
+    if (button.type !== 'REPLY') continue
+    for (const action of button.actions ?? []) {
+      const id = action[field]
+      if (action.kind === kind && id) ids.add(id)
     }
   }
   return [...ids]
@@ -71,6 +94,9 @@ export const WhatsAppButtonSendTemplateGuard = {
     ownerTemplateId: string | null
     buttons: readonly ButtonLike[]
   }): Promise<Result<void>> {
+    const people = await assertPeopleExist(input.workspaceId, input.buttons)
+    if (!people.ok) return people
+
     const targets = sendTemplateTargets(input.buttons)
     if (targets.length === 0) return ok(undefined)
 
@@ -108,6 +134,43 @@ export const WhatsAppButtonSendTemplateGuard = {
     }
     return ok(undefined)
   },
+}
+
+/**
+ * ASSIGN_USER and ASSIGN_TEAM must point at a member / team of this
+ * workspace, otherwise the click would fail at runtime and nobody would
+ * take the conversation. Only checked when saving; stored buttons are read
+ * as they are.
+ */
+async function assertPeopleExist(
+  workspaceId: string,
+  buttons: readonly ButtonLike[],
+): Promise<Result<void>> {
+  for (const userId of actionTargets(buttons, 'ASSIGN_USER', 'userId')) {
+    const membership = await MembershipRepository.findByUserAndWorkspace(
+      userId,
+      workspaceId,
+    )
+    if (!membership.ok) return membership
+    if (!membership.value) {
+      return err(
+        validationError('O atendente escolhido não pertence a este workspace'),
+      )
+    }
+  }
+  for (const teamId of actionTargets(buttons, 'ASSIGN_TEAM', 'teamId')) {
+    const team = await WhatsAppButtonActionRepository.findTeam(
+      workspaceId,
+      teamId,
+    )
+    if (!team.ok) return team
+    if (!team.value) {
+      return err(
+        validationError('A equipe escolhida não pertence a este workspace'),
+      )
+    }
+  }
+  return ok(undefined)
 }
 
 /** Whether `goal` is reachable from `starts` through SEND_TEMPLATE actions. */

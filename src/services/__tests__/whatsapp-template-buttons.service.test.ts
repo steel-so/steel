@@ -9,6 +9,7 @@ import { err, ok } from '@/src/lib/result'
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/whatsapp-connection.repository')
 vi.mock('@/src/repositories/whatsapp-template.repository')
+vi.mock('@/src/repositories/whatsapp-button-action.repository')
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -41,6 +42,7 @@ import {
   uploadMetaTemplateMedia,
 } from '@/src/lib/whatsapp/meta-templates'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
+import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { notifyWhatsAppUsers } from '../whatsapp-notify'
@@ -234,6 +236,9 @@ describe('updateButtons()', () => {
 
   it('saves the actions when the buttons match the approved ones', async () => {
     templateRepo.findById.mockResolvedValue(ok(stored))
+    vi.mocked(WhatsAppButtonActionRepository.findTeam).mockResolvedValue(
+      ok({ id: 't1', name: 'Vendas', members: [] } as never),
+    )
 
     const dto = expectOk(
       await WhatsAppTemplateService.updateButtons('u1', 'ws1', 'tpl1', {

@@ -6,7 +6,11 @@ import { err, ok } from '@/src/lib/result'
 import { WhatsAppButtonActionSchema } from '@/src/schemas/whatsapp-button.schema'
 
 vi.mock('@/src/repositories/whatsapp-template.repository')
+vi.mock('@/src/repositories/membership.repository')
+vi.mock('@/src/repositories/whatsapp-button-action.repository')
 
+import { MembershipRepository } from '@/src/repositories/membership.repository'
+import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import {
   WhatsAppButtonSendTemplateGuard as Guard,
@@ -193,5 +197,66 @@ describe('WhatsAppButtonSendTemplateGuard.assert', () => {
       await Guard.assert({ ...base, buttons: buttonsSending('B') }),
       'DATABASE_ERROR',
     )
+  })
+})
+
+describe('WhatsAppButtonSendTemplateGuard.assert — attendant and team', () => {
+  const assign = (action: object) => [{ type: 'REPLY', actions: [action] }]
+  const run = (action: object) =>
+    Guard.assert({
+      workspaceId: 'ws1',
+      connectionId: 'conn1',
+      ownerTemplateId: null,
+      buttons: assign(action),
+    })
+
+  it('accepts a member of the workspace', async () => {
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok({ id: 'm1' } as never),
+    )
+    expectOk(await run({ kind: 'ASSIGN_USER', userId: 'u1' }))
+    expect(MembershipRepository.findByUserAndWorkspace).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+    )
+  })
+
+  it('rejects a user who is not a member', async () => {
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok(null),
+    )
+    const error = expectErr(await run({ kind: 'ASSIGN_USER', userId: 'x' }))
+    expect(error.message).toBe(
+      'O atendente escolhido não pertence a este workspace',
+    )
+  })
+
+  it('accepts a team of the workspace and rejects an unknown one', async () => {
+    vi.mocked(WhatsAppButtonActionRepository.findTeam).mockResolvedValueOnce(
+      ok({ id: 't1', name: 'Vendas', members: [] } as never),
+    )
+    expectOk(await run({ kind: 'ASSIGN_TEAM', teamId: 't1' }))
+
+    vi.mocked(WhatsAppButtonActionRepository.findTeam).mockResolvedValueOnce(
+      ok(null),
+    )
+    const error = expectErr(await run({ kind: 'ASSIGN_TEAM', teamId: 'x' }))
+    expect(error.message).toBe(
+      'A equipe escolhida não pertence a este workspace',
+    )
+  })
+
+  it('rejects a SEND_TEMPLATE target outside the workspace', async () => {
+    store([])
+    const error = expectErr(
+      await run({ kind: 'SEND_TEMPLATE', templateId: 'other-ws' }),
+    )
+    expect(error.message).toBe('O template escolhido para o botão não existe')
+  })
+
+  it('does not query people when no action needs them', async () => {
+    expectOk(await run({ kind: 'REPLY', text: 'oi' }))
+    expect(MembershipRepository.findByUserAndWorkspace).not.toHaveBeenCalled()
+    expect(WhatsAppButtonActionRepository.findTeam).not.toHaveBeenCalled()
   })
 })
