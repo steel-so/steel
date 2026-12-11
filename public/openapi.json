@@ -29077,13 +29077,12 @@
                             }
                           },
                           "organizationDomains": {
-                            "default": [],
                             "maxItems": 30,
                             "type": "array",
                             "items": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 120
+                              "maxLength": 300
                             }
                           },
                           "employeeRanges": {
@@ -30004,13 +30003,12 @@
                         }
                       },
                       "organizationDomains": {
-                        "default": [],
                         "maxItems": 30,
                         "type": "array",
                         "items": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 120
+                          "maxLength": 300
                         }
                       },
                       "employeeRanges": {
