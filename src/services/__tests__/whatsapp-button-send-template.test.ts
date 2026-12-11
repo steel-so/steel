@@ -201,7 +201,13 @@ describe('WhatsAppButtonSendTemplateGuard.assert', () => {
 })
 
 describe('WhatsAppButtonSendTemplateGuard.assert — attendant and team', () => {
-  type Action = { kind: string; userId?: string; teamId?: string }
+  type Action = {
+    kind: string
+    userId?: string
+    teamId?: string
+    templateId?: string
+    text?: string
+  }
   const assign = (action: Action) => [{ type: 'REPLY', actions: [action] }]
   const run = (action: Action) =>
     Guard.assert({
