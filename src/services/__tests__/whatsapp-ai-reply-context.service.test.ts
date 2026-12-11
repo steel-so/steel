@@ -701,21 +701,14 @@ describe('WhatsAppAiReplyService.generateReply() — delivery edge cases', () =>
     )
   })
 
-  it('should send the fallback message when the reply is only the handoff marker', async () => {
+  it('should hand off without sending anything when the reply is only the handoff marker', async () => {
     arrange()
     withChat(vi.fn(async () => response('[[TRANSFERIR_ATENDENTE]]')))
 
     expect(expectOk(await generate())).toEqual(
       expect.objectContaining({ status: 'sent', handoff: true }),
     )
-    expect(mockedSend.text).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        to: '5511988887777',
-        text: 'Vou te transferir para um de nossos atendentes, só um momento.',
-      },
-      { cost: expect.objectContaining({ source: 'AI_REPLY' }) },
-    )
+    expect(mockedSend.text).not.toHaveBeenCalled()
   })
 
   it('should propagate a contact lookup failure', async () => {

@@ -155,7 +155,8 @@ export type WhatsAppAiReplyOutcome =
     }
   | {
       status: 'sent'
-      messageId: string
+      /** Absent on a silent handoff (ADR 0075): no message was sent. */
+      messageId?: string
       handoff: boolean
       /** AI campaign actions run after the reply. */
       actions?: number
