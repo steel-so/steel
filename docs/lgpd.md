@@ -66,6 +66,20 @@ terceiros.
   descadastro anterior. Guarde a evidência do pedido (a própria conversa no
   WhatsApp) — ela é a base legal da reinscrição.
 
+## Erros e reenvio do WhatsApp (campanhas do CRM)
+
+- **Exportação CSV dos erros** (`GET .../campaigns/[id]/whatsapp-errors/export`):
+  traz nome, e-mail e telefone de quem falhou, o código da Meta e o número de
+  reenvios. É dado pessoal: só membros do workspace com acesso ao CRM (VIEW)
+  baixam, a campanha precisa ser do workspace, e cada exportação gera um
+  registro de auditoria (`export_failed_whatsapp`, com quantidade e filtro).
+  Limite de 5000 linhas por arquivo. Use só para tratar a falha de entrega e não
+  compartilhe fora da equipe.
+- **Reenvio manual**: nunca automático, só por quem pode editar a campanha, um
+  registro de auditoria por lote (`resend_failed_whatsapp`: quem, quantos,
+  filtro e códigos anteriores). Respeita descadastro, contato bloqueado e
+  janela de envio; não reenvia quem já recebeu, leu ou respondeu.
+
 ## Registros de trabalho e indicadores de produtividade
 
 Ajustes › Registros de trabalho mostra as horas apontadas nos chamados do
