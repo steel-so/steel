@@ -13,6 +13,7 @@ import { CrmEmailOptOutRepository } from '@/src/repositories/crm-email-opt-out.r
 import {
   CrmMailingListMemberRepository,
   CrmMailingListRepository,
+  type LeadSnapshot,
 } from '@/src/repositories/crm-mailing-list.repository'
 import type {
   AddCrmMailingListMemberDTO,
@@ -352,10 +353,29 @@ export const CrmMailingListService = {
     const list = await CrmMailingListRepository.findById(listId, workspaceId)
     if (!list.ok) return list
 
+    // Leads vinculados são validados no workspace numa única consulta.
+    const leadIds = [
+      ...new Set(dto.members.flatMap((m) => (m.leadId ? [m.leadId] : []))),
+    ]
+    const snapshotByLead = new Map<string, LeadSnapshot>()
+    if (leadIds.length > 0) {
+      const snapshots = await CrmMailingListMemberRepository.findLeadSnapshots(
+        workspaceId,
+        leadIds,
+      )
+      if (!snapshots.ok) return snapshots
+      for (const s of snapshots.value) snapshotByLead.set(s.leadId, s)
+    }
+
     const seen = new Set<string>()
     const valid: typeof dto.members = []
     let invalid = 0
     for (const raw of dto.members) {
+      const snapshot = raw.leadId ? snapshotByLead.get(raw.leadId) : undefined
+      if (raw.leadId && !snapshot) {
+        invalid += 1
+        continue
+      }
       const email = raw.email?.trim().toLowerCase() || undefined
       const phone = raw.phone?.trim() || undefined
       if (email && !EMAIL_PATTERN.test(email)) {
@@ -369,7 +389,18 @@ export const CrmMailingListService = {
       }
       if (seen.has(key)) continue
       seen.add(key)
-      valid.push({ ...raw, email, phone })
+      valid.push({
+        ...raw,
+        email,
+        phone,
+        name: raw.name ?? snapshot?.name,
+        company: raw.company ?? snapshot?.company ?? undefined,
+        city: raw.city ?? snapshot?.city ?? undefined,
+        state: raw.state ?? snapshot?.state ?? undefined,
+        origin: raw.origin ?? snapshot?.origin ?? undefined,
+        temperature: raw.temperature ?? snapshot?.temperature ?? undefined,
+        leadStage: raw.leadStage ?? snapshot?.leadStage ?? undefined,
+      })
     }
     if (valid.length === 0) {
       return err(badRequest('Nenhum contato válido para importar'))
@@ -383,7 +414,7 @@ export const CrmMailingListService = {
       action: 'update',
       actorId,
       targetId: listId,
-      meta: { imported: inserted.value, invalid },
+      meta: { imported: inserted.value, invalid, leads: leadIds.length },
     })
 
     return ok({

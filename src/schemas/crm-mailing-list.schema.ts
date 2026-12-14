@@ -98,6 +98,7 @@ export const ImportCrmMailingListMembersSchema = z.object({
         .object({
           email: z.string().trim().max(320).optional(),
           phone: z.string().trim().max(40).optional(),
+          leadId: z.string().min(1).optional(),
           ...MemberAttributesShape,
         })
         .refine((m) => m.email || m.phone, 'Informe e-mail ou telefone'),

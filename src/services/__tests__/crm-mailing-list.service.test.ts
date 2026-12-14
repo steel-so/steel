@@ -522,6 +522,108 @@ describe('CrmMailingListService', () => {
       expect(result).toEqual({ added: 1, skipped: 2, invalid: 1 })
     })
 
+    const snap = (leadId: string, email: string) => ({
+      leadId,
+      name: `Lead ${leadId}`,
+      email,
+      phone: null,
+      company: 'Acme',
+      city: 'Recife',
+      state: 'PE',
+      origin: 'Apollo',
+      temperature: 'HOT' as const,
+      leadStage: 'QUALIFIED' as const,
+    })
+
+    it('should add many CRM leads in one batch using lead snapshots', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findLeadSnapshots.mockResolvedValue(
+        ok([snap('l1', 'a@acme.com'), snap('l2', 'b@acme.com')]),
+      )
+      mockedMemberRepo.addMany.mockResolvedValue(ok(2))
+
+      const result = expectOk(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [
+            { email: 'a@acme.com', leadId: 'l1' },
+            { email: 'b@acme.com', leadId: 'l2', company: 'Outra' },
+          ],
+        }),
+      )
+      expect(mockedMemberRepo.findLeadSnapshots).toHaveBeenCalledTimes(1)
+      expect(mockedMemberRepo.findLeadSnapshots).toHaveBeenCalledWith('ws1', [
+        'l1',
+        'l2',
+      ])
+      expect(mockedMemberRepo.addMany).toHaveBeenCalledWith('l1', [
+        expect.objectContaining({
+          leadId: 'l1',
+          name: 'Lead l1',
+          company: 'Acme',
+          leadStage: 'QUALIFIED',
+        }),
+        expect.objectContaining({ leadId: 'l2', company: 'Outra' }),
+      ])
+      expect(result).toEqual({ added: 2, skipped: 0, invalid: 0 })
+    })
+
+    it('should refuse a lead from another workspace', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findLeadSnapshots.mockResolvedValue(
+        ok([snap('l1', 'a@acme.com')]),
+      )
+      mockedMemberRepo.addMany.mockResolvedValue(ok(1))
+
+      const result = expectOk(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [
+            { email: 'a@acme.com', leadId: 'l1' },
+            { email: 'x@other.com', leadId: 'foreign' },
+          ],
+        }),
+      )
+      const rows = mockedMemberRepo.addMany.mock.calls[0]?.[1]
+      expect(rows).toHaveLength(1)
+      expect(rows?.[0]?.leadId).toBe('l1')
+      expect(result).toEqual({ added: 1, skipped: 0, invalid: 1 })
+    })
+
+    it('should reject a batch where every lead is outside the workspace', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findLeadSnapshots.mockResolvedValue(ok([]))
+      expectErr(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [{ email: 'x@other.com', leadId: 'foreign' }],
+        }),
+        'BAD_REQUEST',
+      )
+      expect(mockedMemberRepo.addMany).not.toHaveBeenCalled()
+    })
+
+    it('should skip duplicates and members already in the list', async () => {
+      asRole('MEMBER')
+      mockedListRepo.findById.mockResolvedValue(ok(list))
+      mockedMemberRepo.findLeadSnapshots.mockResolvedValue(
+        ok([snap('l1', 'a@acme.com'), snap('l2', 'b@acme.com')]),
+      )
+      mockedMemberRepo.addMany.mockResolvedValue(ok(1))
+
+      const result = expectOk(
+        await CrmMailingListService.importMembers('u1', 'ws1', 'l1', {
+          members: [
+            { email: 'a@acme.com', leadId: 'l1' },
+            { email: 'A@acme.com', leadId: 'l1' },
+            { email: 'b@acme.com', leadId: 'l2' },
+          ],
+        }),
+      )
+      expect(mockedMemberRepo.addMany.mock.calls[0]?.[1]).toHaveLength(2)
+      expect(result).toEqual({ added: 1, skipped: 2, invalid: 0 })
+    })
+
     it('should reject a file with no valid contact', async () => {
       asRole('MEMBER')
       mockedListRepo.findById.mockResolvedValue(ok(list))
