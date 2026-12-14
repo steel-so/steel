@@ -14,6 +14,12 @@ import { err, ok } from '@/src/lib/result'
 import { recordCrmOutbound } from '@/src/services/whatsapp-crm-outbound.service'
 
 vi.mock('@/lib/axiom/audit')
+vi.mock('@/src/cache/crm-campaign-dispatch.cache', () => ({
+  CrmCampaignDispatchCache: {
+    hold: vi.fn(async () => undefined),
+    isHeld: vi.fn(async () => false),
+  },
+}))
 vi.mock('@/src/repositories/crm-campaign.repository')
 vi.mock('@/src/repositories/crm-campaign-audience.repository')
 vi.mock('@/src/repositories/crm-campaign-rules.repository')
@@ -52,6 +58,7 @@ vi.mock('@/src/lib/queue/queues', () => ({
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { createFakeCrmCommunicationBlock } from '@/src/__tests__/factories/crm-communication-block.factory'
+import { CrmCampaignDispatchCache } from '@/src/cache/crm-campaign-dispatch.cache'
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import { sendEmail } from '@/src/lib/mail/send'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
@@ -295,6 +302,69 @@ describe('dispatch()', () => {
       await CrmCampaignSendService.dispatch('c1', 'WHATSAPP', NOW),
       'DATABASE_ERROR',
     )
+  })
+
+  it('should use the campaign interval for WhatsApp, never below the provider floor', async () => {
+    recipients.listPendingIds.mockResolvedValue(ok(['r1', 'r2', 'r3']))
+    campaigns.findByIdUnscoped.mockResolvedValue(
+      ok(
+        campaign({
+          whatsappEnabled: true,
+          whatsappConnectionId: 'conn1',
+          sendIntervalSeconds: 30,
+        }),
+      ),
+    )
+    lookup.findConnection.mockResolvedValue(
+      ok(connection({ provider: 'META' })),
+    )
+    expectOk(await CrmCampaignSendService.dispatch('c1', 'WHATSAPP', NOW))
+    expect(addBulk.mock.calls[0][0][2].opts.delay).toBe(60_000)
+    // The round is marked as waiting for as long as its last job takes.
+    expect(CrmCampaignDispatchCache.hold).toHaveBeenCalledWith(
+      'c1',
+      'WHATSAPP',
+      60_000,
+    )
+
+    // Floor: Z-API needs 4 s even if the campaign says 1 s... and a null
+    // interval (old campaign) keeps the provider pace.
+    lookup.findConnection.mockResolvedValue(
+      ok(connection({ provider: 'ZAPI' })),
+    )
+    campaigns.findByIdUnscoped.mockResolvedValue(
+      ok(
+        campaign({
+          whatsappEnabled: true,
+          whatsappConnectionId: 'conn1',
+          sendIntervalSeconds: 1,
+        }),
+      ),
+    )
+    expectOk(await CrmCampaignSendService.dispatch('c1', 'WHATSAPP', NOW))
+    expect(addBulk.mock.calls[1][0][1].opts.delay).toBe(SEND_INTERVAL_MS.ZAPI)
+  })
+
+  it('should chain the next batch after the campaign interval and keep e-mail pace', async () => {
+    const full = Array.from({ length: DISPATCH_BATCH }, (_, i) => `r${i}`)
+    recipients.listPendingIds.mockResolvedValue(ok(full))
+    lookup.findConnection.mockResolvedValue(
+      ok(connection({ provider: 'META' })),
+    )
+    campaigns.findByIdUnscoped.mockResolvedValue(
+      ok(
+        campaign({
+          whatsappEnabled: true,
+          whatsappConnectionId: 'conn1',
+          sendIntervalSeconds: 45,
+        }),
+      ),
+    )
+    expectOk(await CrmCampaignSendService.dispatch('c1', 'WHATSAPP', NOW))
+    expect(add.mock.calls[0][2].delay).toBe(DISPATCH_BATCH * 45_000)
+
+    expectOk(await CrmCampaignSendService.dispatch('c1', 'EMAIL', NOW))
+    expect(addBulk.mock.calls[1][0][1].opts.delay).toBe(SEND_INTERVAL_MS.EMAIL)
   })
 
   it('should start a due scheduled campaign', async () => {
@@ -1128,6 +1198,23 @@ describe('tick()', () => {
     expect(recipients.releaseStuck).toHaveBeenCalledWith(
       new Date(NOW.getTime() - 15 * 60 * 1000),
     )
+  })
+
+  it('should skip a channel whose slow round still waits in the queue', async () => {
+    recipients.releaseStuck.mockResolvedValue(ok(0))
+    campaigns.listRunnable.mockResolvedValue(
+      ok([campaign({ whatsappEnabled: true })]),
+    )
+    vi.mocked(CrmCampaignDispatchCache.isHeld).mockImplementation(
+      async (_id, channel) => channel === 'WHATSAPP',
+    )
+    const dispatch = vi
+      .spyOn(CrmCampaignSendService, 'dispatch')
+      .mockResolvedValue(ok({ status: 'drained' }))
+    expectOk(await CrmCampaignSendService.tick(NOW))
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith('c1', 'EMAIL', NOW)
+    vi.mocked(CrmCampaignDispatchCache.isHeld).mockResolvedValue(false)
   })
 
   it('should propagate failures', async () => {

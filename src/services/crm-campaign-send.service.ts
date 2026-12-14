@@ -7,6 +7,7 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { BETTER_AUTH_URL } from '@/lib/env/server'
+import { CrmCampaignDispatchCache } from '@/src/cache/crm-campaign-dispatch.cache'
 import { crmCampaignWhatsappUnavailable } from '@/src/errors'
 import { renderCampaignEmail } from '@/src/lib/crm-campaign/email-renderer'
 import type { RuleSkipReason } from '@/src/lib/crm-campaign/send-rules'
@@ -102,6 +103,30 @@ export const SEND_INTERVAL_MS = {
   META: 1000,
   ZAPI: 4000,
 } as const
+
+/**
+ * Pace of a campaign channel in ms. The provider pace is the floor (never
+ * faster than the provider tolerates); a WhatsApp campaign with
+ * `sendIntervalSeconds` (the "termômetro de agressividade") may only go
+ * slower. E-mail keeps its own pace. `null` = campaign created before the
+ * field existed: the provider pace, as always.
+ */
+export function campaignIntervalMs(input: {
+  channel: CrmCampaignChannel
+  provider: 'META' | 'ZAPI' | null
+  sendIntervalSeconds: number | null
+}): number {
+  const floor =
+    input.provider === 'META'
+      ? SEND_INTERVAL_MS.META
+      : input.provider === 'ZAPI'
+        ? SEND_INTERVAL_MS.ZAPI
+        : SEND_INTERVAL_MS.EMAIL
+  if (input.channel !== 'WHATSAPP' || input.sendIntervalSeconds === null) {
+    return floor
+  }
+  return Math.max(floor, input.sendIntervalSeconds * 1000)
+}
 
 export type CampaignDispatchOutcome =
   | { status: 'missing' | 'inactive' | 'drained' }
@@ -729,18 +754,20 @@ export const CrmCampaignSendService = {
 
     if (channel === 'EMAIL') await warnBlockedSender(campaign)
 
-    let interval: number = SEND_INTERVAL_MS.EMAIL
+    let provider: 'META' | 'ZAPI' | null = null
     if (channel === 'WHATSAPP' && campaign.whatsappConnectionId) {
       const connection = await CrmCampaignLookupRepository.findConnection(
         campaign.workspaceId,
         campaign.whatsappConnectionId,
       )
       if (!connection.ok) return connection
-      interval =
-        connection.value?.provider === 'META'
-          ? SEND_INTERVAL_MS.META
-          : SEND_INTERVAL_MS.ZAPI
+      provider = connection.value?.provider === 'META' ? 'META' : 'ZAPI'
     }
+    const interval = campaignIntervalMs({
+      channel,
+      provider,
+      sendIntervalSeconds: campaign.sendIntervalSeconds,
+    })
 
     await getCrmCampaignsQueue().addBulk(
       pending.value.map((recipientId, index) => ({
@@ -751,6 +778,13 @@ export const CrmCampaignSendService = {
           jobId: `crm-campaign-send-${recipientId}-${channel}-${now.getTime()}`,
         },
       })),
+    )
+    // The rows above wait in the queue with a delay: until the last one runs
+    // the safety-net tick must not queue them again.
+    await CrmCampaignDispatchCache.hold(
+      campaignId,
+      channel,
+      (pending.value.length - 1) * interval,
     )
     if (pending.value.length === DISPATCH_BATCH) {
       await enqueueDispatchAt(
@@ -1009,6 +1043,10 @@ export const CrmCampaignSendService = {
 
     for (const campaign of runnable.value) {
       for (const channel of channelsOf(campaign)) {
+        // A slow round still waiting in the queue: nothing to re-queue yet.
+        if (await CrmCampaignDispatchCache.isHeld(campaign.id, channel)) {
+          continue
+        }
         const result = await CrmCampaignSendService.dispatch(
           campaign.id,
           channel,
