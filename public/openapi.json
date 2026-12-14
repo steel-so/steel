@@ -34830,7 +34830,7 @@
         "tags": ["CRM · Campanhas"],
         "summary": "Salvar rascunho",
         "operationId": "patchWorkspacesByIdCrmCampaignsByCampaignId",
-        "description": "Atualização parcial de qualquer passo. Só em `DRAFT`. Ligar o WhatsApp exige a Comunicação ativa.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Atualização parcial de qualquer passo. Só em `DRAFT` (investimento e `sendIntervalSeconds` também com a campanha em andamento: o novo ritmo vale só para os próximos lotes). Ligar o WhatsApp exige a Comunicação ativa.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -35380,6 +35380,11 @@
                   },
                   "sendWeekdaysOnly": {
                     "type": "boolean"
+                  },
+                  "sendIntervalSeconds": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 120
                   },
                   "investmentAmount": {
                     "anyOf": [
@@ -232883,6 +232888,20 @@
           "sendWeekdaysOnly": {
             "type": "boolean"
           },
+          "sendIntervalSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Segundos entre uma mensagem de WhatsApp e a próxima (5 a 120). Quanto mais devagar, menos erros e bloqueios da Meta. `null` = campanha antiga, no ritmo mínimo do provedor. Novas campanhas começam em 30. Aceito em PATCH também com a campanha em andamento (vale só para os próximos lotes).",
+            "example": 30
+          },
           "consentConfirmedAt": {
             "anyOf": [
               {
@@ -233079,6 +233098,7 @@
           "sendWindowStartHour",
           "sendWindowEndHour",
           "sendWeekdaysOnly",
+          "sendIntervalSeconds",
           "consentConfirmedAt",
           "launchedAt",
           "startAt",
@@ -233511,6 +233531,20 @@
           "sendWeekdaysOnly": {
             "type": "boolean"
           },
+          "sendIntervalSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Segundos entre uma mensagem de WhatsApp e a próxima (5 a 120). Quanto mais devagar, menos erros e bloqueios da Meta. `null` = campanha antiga, no ritmo mínimo do provedor. Novas campanhas começam em 30. Aceito em PATCH também com a campanha em andamento (vale só para os próximos lotes).",
+            "example": 30
+          },
           "consentConfirmedAt": {
             "anyOf": [
               {
@@ -233747,6 +233781,7 @@
           "sendWindowStartHour",
           "sendWindowEndHour",
           "sendWeekdaysOnly",
+          "sendIntervalSeconds",
           "consentConfirmedAt",
           "launchedAt",
           "startAt",

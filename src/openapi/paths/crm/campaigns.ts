@@ -136,7 +136,7 @@ export const crmCampaignRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Salvar rascunho',
     description: describe(
-      'Atualização parcial de qualquer passo. Só em `DRAFT`. Ligar o WhatsApp exige a Comunicação ativa.',
+      'Atualização parcial de qualquer passo. Só em `DRAFT` (investimento e `sendIntervalSeconds` também com a campanha em andamento: o novo ritmo vale só para os próximos lotes). Ligar o WhatsApp exige a Comunicação ativa.',
       crmAccess('email', 'EDIT'),
     ),
     params: { campaignId: CAMPAIGN_ID },

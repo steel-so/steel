@@ -121,6 +121,11 @@ const campaignShape = {
   sendWindowStartHour: z.number().int().nullable(),
   sendWindowEndHour: z.number().int().nullable(),
   sendWeekdaysOnly: z.boolean(),
+  sendIntervalSeconds: z.number().int().nullable().meta({
+    description:
+      'Segundos entre uma mensagem de WhatsApp e a próxima (5 a 120). Quanto mais devagar, menos erros e bloqueios da Meta. `null` = campanha antiga, no ritmo mínimo do provedor. Novas campanhas começam em 30. Aceito em PATCH também com a campanha em andamento (vale só para os próximos lotes).',
+    example: 30,
+  }),
   consentConfirmedAt: nullableDateTime(),
   launchedAt: nullableDateTime(),
   startAt: nullableDateTime(),

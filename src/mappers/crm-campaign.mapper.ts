@@ -129,6 +129,7 @@ export function toCrmCampaignDTO(
     sendWindowStartHour: campaign.sendWindowStartHour,
     sendWindowEndHour: campaign.sendWindowEndHour,
     sendWeekdaysOnly: campaign.sendWeekdaysOnly,
+    sendIntervalSeconds: campaign.sendIntervalSeconds,
     consentConfirmedAt: iso(campaign.consentConfirmedAt),
     launchedAt: iso(campaign.launchedAt),
     startAt: iso(campaign.startAt),

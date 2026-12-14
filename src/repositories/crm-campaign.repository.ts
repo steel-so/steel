@@ -195,6 +195,7 @@ export const CrmCampaignRepository = {
     emailFrom?: string | null
     emailLegalBasis?: CrmCampaign['emailLegalBasis']
     whatsappLegalBasis?: CrmCampaign['whatsappLegalBasis']
+    sendIntervalSeconds?: number | null
   }): Promise<Result<CrmCampaign>> {
     try {
       const campaign = await prisma.crmCampaign.create({ data })

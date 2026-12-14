@@ -637,6 +637,8 @@ describe('CrmCampaignService.create()', () => {
         emailFrom: null,
         emailLegalBasis: null,
         whatsappLegalBasis: null,
+        // New campaigns start at the default pace; old ones stay NULL.
+        sendIntervalSeconds: 30,
       }),
     )
 
@@ -742,6 +744,28 @@ describe('CrmCampaignService.update()', () => {
     expectErr(
       await CrmCampaignService.update(ACTOR, WS, 'c1', {
         investmentAmount: 10,
+        name: 'x',
+      }),
+      'CRM_CAMPAIGN_LOCKED',
+    )
+  })
+
+  it('should let the send interval change while sending, only alone', async () => {
+    campaigns.findById.mockResolvedValue(
+      ok(readyCampaign({ status: 'SENDING' })),
+    )
+    expectOk(
+      await CrmCampaignService.update(ACTOR, WS, 'c1', {
+        sendIntervalSeconds: 60,
+      }),
+    )
+    expect(campaigns.update).toHaveBeenLastCalledWith(
+      'c1',
+      expect.objectContaining({ sendIntervalSeconds: 60, updatedById: ACTOR }),
+    )
+    expectErr(
+      await CrmCampaignService.update(ACTOR, WS, 'c1', {
+        sendIntervalSeconds: 60,
         name: 'x',
       }),
       'CRM_CAMPAIGN_LOCKED',

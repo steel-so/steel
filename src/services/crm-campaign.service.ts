@@ -58,6 +58,7 @@ import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custo
 import {
   type ControlCrmCampaignDTO,
   CRM_CAMPAIGN_LIVE_EDITABLE_FIELDS,
+  CRM_CAMPAIGN_SEND_INTERVAL_DEFAULT_SECONDS,
   type CreateCrmCampaignDTO,
   type CrmCampaignAudience,
   type CrmCampaignAudiencePreviewInput,
@@ -734,6 +735,7 @@ export const CrmCampaignService = {
       emailFrom: defaults.value?.emailFrom ?? null,
       emailLegalBasis: legalBasis,
       whatsappLegalBasis: defaults.value?.whatsappLegalBasis ?? legalBasis,
+      sendIntervalSeconds: CRM_CAMPAIGN_SEND_INTERVAL_DEFAULT_SECONDS,
     })
     if (!created.ok) return created
 
