@@ -81,7 +81,7 @@ export const crmMailingListToolRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Importar membros para a lista',
     description: describe(
-      'Até 5.000 contatos por chamada, cada um com e-mail ou telefone. Quem já está na lista é ignorado.',
+      'Até 5.000 contatos por chamada, cada um com e-mail ou telefone. Com `leadId`, o lead precisa ser do workspace (senão conta como inválido) e preenche os campos de segmentação. Quem já está na lista é ignorado.',
       crmAccess('email', 'EDIT'),
     ),
     consent: true,
