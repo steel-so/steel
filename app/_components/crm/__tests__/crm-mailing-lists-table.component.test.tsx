@@ -102,6 +102,14 @@ function setup(extra: Parameters<typeof mockFetch>[0] = []) {
       match: /mailing-lists\/l1\/members$/,
       handler: (_u, init) => ({ id: 'mx', ...JSON.parse(String(init?.body)) }),
     },
+    {
+      method: 'POST',
+      match: /mailing-lists\/l1\/import$/,
+      handler: (_u, init) => {
+        const n = JSON.parse(String(init?.body)).members.length
+        return { added: n, skipped: 0, invalid: 0 }
+      },
+    },
     { method: 'DELETE', match: '/mailing-lists/l1/members/', data: null },
     { method: 'DELETE', match: /mailing-lists\/l1$/, data: null },
     { method: 'POST', match: /crm\/mailing-lists$/, data: { id: 'l2' } },
@@ -231,12 +239,80 @@ describe('<CrmMailingListsTable /> detail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar 1' }))
 
     await waitFor(() =>
-      expect(fetchBody(spy, /members$/)).toEqual({
-        leadId: 'd4',
-        email: 'carla@acme.com',
-        name: 'Carla',
+      expect(fetchBody(spy, /l1\/import$/)).toEqual({
+        members: [{ leadId: 'd4', email: 'carla@acme.com', name: 'Carla' }],
       }),
     )
+    expect(fetchBody(spy, /l1\/members$/)).toBeUndefined()
+  })
+
+  function manyLeads(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `bulk${i}`,
+      name: `Lead ${i}`,
+      emails: [`lead${i}@bulk.com`],
+      phones: [],
+      stage: 'RECEIVED',
+    }))
+  }
+  const importCalls = (spy: ReturnType<typeof mockFetch>) =>
+    spy.mock.calls.filter(
+      ([u, init]) => /l1\/import$/.test(String(u)) && init?.method === 'POST',
+    )
+
+  it('adds 100 selected leads in a single request', async () => {
+    const spy = setup([{ match: '/crm/leads', data: manyLeads(100) }])
+    await openDetail()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Selecionar todos' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar 100' }))
+
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('100 contatos adicionados'),
+    )
+    expect(importCalls(spy)).toHaveLength(1)
+    expect(fetchBody(spy, /l1\/import$/).members).toHaveLength(100)
+    expect(
+      spy.mock.calls
+        .filter(([u]) => /l1\/members$/.test(String(u)) && true)
+        .filter(([, init]) => init?.method === 'POST'),
+    ).toHaveLength(0)
+  })
+
+  it('splits more than 100 leads into batches of 100', async () => {
+    const spy = setup([{ match: '/crm/leads', data: manyLeads(250) }])
+    await openDetail()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Selecionar todos' }),
+    )
+    expect(screen.getByText('Entram em lotes de 100')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar 250' }))
+
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith('250 contatos adicionados'),
+    )
+    const sizes = importCalls(spy).map(
+      ([, init]) => JSON.parse(String(init?.body)).members.length,
+    )
+    expect(sizes).toEqual([100, 100, 50])
+  })
+
+  it('pasted e-mails also go in one batched request', async () => {
+    const spy = setup()
+    await openDetail()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Colar e-mails' }))
+    fireEvent.change(
+      await screen.findByPlaceholderText(/Um e-mail por linha/),
+      {
+        target: { value: 'x@new.com, y@new.com\nz@new.com' },
+      },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar 3' }))
+
+    await waitFor(() => expect(importCalls(spy)).toHaveLength(1))
+    expect(fetchBody(spy, /l1\/import$/).members).toHaveLength(3)
   })
 
   it('removes the list and closes the panel', async () => {

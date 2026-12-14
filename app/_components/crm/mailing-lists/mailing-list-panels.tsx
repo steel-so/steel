@@ -29,12 +29,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import {
-  useAddCrmMailingListMember,
   useCreateCrmMailingList,
   useCrmEmailOptOuts,
   useCrmMailingListFacets,
   useDeleteCrmMailingList,
   useDuplicateCrmMailingList,
+  useImportCrmMailingListMembers,
   useRemoveCrmMailingListMember,
   useUpdateCrmMailingList,
   useUpdateCrmMailingListMember,
@@ -44,7 +44,11 @@ import type {
   CrmMailingListDTO,
   CrmMailingListMemberDTO,
 } from '@/types/crm-email-marketing'
-import { AddMembersCard, type NewMember } from './mailing-list-add-members'
+import {
+  AddMembersCard,
+  MAILING_LIST_ADD_BATCH_SIZE,
+  type NewMember,
+} from './mailing-list-add-members'
 import {
   MEMBER_STATUS_DOTS,
   MEMBER_STATUS_LABELS,
@@ -243,7 +247,7 @@ export function ListDetailPanel({
   const facets = useCrmMailingListFacets(workspaceId, id)
   const { isOptedOut } = useCrmEmailOptOuts(workspaceId)
 
-  const addMember = useAddCrmMailingListMember(workspaceId, id)
+  const importMembers = useImportCrmMailingListMembers(workspaceId, id)
   const updateMember = useUpdateCrmMailingListMember(workspaceId, id)
   const removeMember = useRemoveCrmMailingListMember(workspaceId, id)
   const updateList = useUpdateCrmMailingList(workspaceId)
@@ -326,16 +330,23 @@ export function ListDetailPanel({
     }
   }
 
+  /** Uma chamada por lote de {@link MAILING_LIST_ADD_BATCH_SIZE}, não uma por contato. */
   async function addMembers(toAdd: NewMember[]): Promise<string[]> {
     let added = 0
+    let skipped = 0
+    let invalid = 0
     const failed: string[] = []
     let firstError: unknown
-    for (const member of toAdd) {
+    for (let i = 0; i < toAdd.length; i += MAILING_LIST_ADD_BATCH_SIZE) {
+      const batch = toAdd.slice(i, i + MAILING_LIST_ADD_BATCH_SIZE)
       try {
-        await addMember.mutateAsync(member)
-        added += 1
+        const result = await importMembers.mutateAsync(batch)
+        added += result.added
+        skipped += result.skipped
+        invalid += result.invalid
       } catch (err) {
-        failed.push(member.email ?? member.phone ?? '')
+        for (const member of batch)
+          failed.push(member.email ?? member.phone ?? '')
         firstError ??= err
       }
     }
@@ -343,6 +354,11 @@ export function ListDetailPanel({
     if (added > 0) {
       notify.success(
         added === 1 ? '1 contato adicionado' : `${added} contatos adicionados`,
+      )
+    }
+    if (skipped + invalid > 0 && failed.length === 0) {
+      notify.warning(
+        `${skipped + invalid} contato(s) não entraram: já estavam na lista ou não são válidos`,
       )
     }
     if (failed.length > 0) {
@@ -543,7 +559,7 @@ export function ListDetailPanel({
             workspaceId={workspaceId}
             listId={id}
             members={members}
-            isAdding={addMember.isPending}
+            isAdding={importMembers.isPending}
             onAdd={addMembers}
             onImported={reload}
           />

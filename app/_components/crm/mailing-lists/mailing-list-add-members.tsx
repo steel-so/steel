@@ -28,6 +28,9 @@ import { formatRelative } from '@/src/lib/format-relative'
 import type { CrmMailingListMemberDTO } from '@/types/crm-email-marketing'
 import type { CrmLeadDTO } from '@/types/crm-lead'
 
+/** Máximo de contatos por chamada ao adicionar; acima disso, vai em lotes. */
+export const MAILING_LIST_ADD_BATCH_SIZE = 100
+
 export type NewMember = {
   email?: string
   phone?: string
@@ -191,6 +194,11 @@ function LeadsTab({
         >
           {allVisibleSelected ? 'Limpar seleção' : 'Selecionar todos'}
         </Button>
+        {selected.size > MAILING_LIST_ADD_BATCH_SIZE && (
+          <span className='text-muted-foreground text-xs'>
+            Entram em lotes de {MAILING_LIST_ADD_BATCH_SIZE}
+          </span>
+        )}
         <Button
           type='button'
           size='sm'

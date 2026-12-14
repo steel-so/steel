@@ -195,7 +195,7 @@ export function useImportCrmMailingListMembers(
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (members: MailingListCsvMember[]) =>
+    mutationFn: (members: Array<MailingListCsvMember & { leadId?: string }>) =>
       apiFetch<{ added: number; skipped: number; invalid: number }>(
         `/api/workspaces/${workspaceId}/crm/mailing-lists/${listId}/import`,
         {
