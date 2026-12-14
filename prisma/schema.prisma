@@ -5668,6 +5668,8 @@ model CrmCampaignRecipient {
   whatsappReadAt            DateTime?                 @map("whatsapp_read_at")
   whatsappClickedAt         DateTime?                 @map("whatsapp_clicked_at")
   whatsappRepliedAt         DateTime?                 @map("whatsapp_replied_at")
+  /// Manual resends after a failure (one explicit extra attempt per click).
+  whatsappResendCount       Int                       @default(0) @map("whatsapp_resend_count")
   /// Comunicação conversation opened by the contact's reply.
   conversationId            String?                   @map("conversation_id")
   convertedAt               DateTime?                 @map("converted_at")

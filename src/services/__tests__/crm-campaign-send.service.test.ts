@@ -69,6 +69,7 @@ import {
 } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignAudienceRepository } from '@/src/repositories/crm-campaign-audience.repository'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
+import { CrmCampaignRulesRepository } from '@/src/repositories/crm-campaign-rules.repository'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { SendingDomainRepository } from '@/src/repositories/sending-domain.repository'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
@@ -884,6 +885,43 @@ describe('send() — WhatsApp', () => {
         parameters: [{ type: 'text', text: expect.stringMatching(/^r1-w\./) }],
       },
     ])
+  })
+
+  it('should let one manual resend go past the attempts cap, but not a normal row', async () => {
+    const rules = vi.mocked(CrmCampaignRulesRepository)
+    rules.countAttempts.mockResolvedValue(ok(5))
+    const rowWith = (whatsappResendCount: number) =>
+      recipients.findWithCampaign.mockResolvedValue(
+        ok({
+          ...createFakeCrmCampaignRecipient({
+            id: 'r1',
+            campaignId: 'c1',
+            name: 'Ana Souza',
+            waId: '5511999990000',
+            whatsappStatus: 'PENDING',
+            whatsappResendCount,
+          }),
+          campaign: campaign({
+            whatsappEnabled: true,
+            whatsappConnectionId: 'conn1',
+            whatsappText: 'Oi',
+            maxAttemptsPerLead: 1,
+          }),
+        }),
+      )
+
+    rowWith(0)
+    expect(
+      expectOk(await CrmCampaignSendService.send('c1', 'r1', 'WHATSAPP', NOW)),
+    ).toEqual({ status: 'skipped', reason: 'max_attempts' })
+    expect(rules.countAttempts).toHaveBeenCalledTimes(1)
+
+    rules.countAttempts.mockClear()
+    rowWith(1)
+    expect(
+      expectOk(await CrmCampaignSendService.send('c1', 'r1', 'WHATSAPP', NOW)),
+    ).toMatchObject({ status: 'sent' })
+    expect(rules.countAttempts).not.toHaveBeenCalled()
   })
 
   it('should respect the Meta daily tier cap', async () => {

@@ -673,7 +673,11 @@ async function blockingRuleFor(
   }
 
   let attempts = 0
-  if (campaign.maxAttemptsPerLead !== null) {
+  // A manual resend is one explicit extra attempt, past the attempts cap.
+  if (
+    campaign.maxAttemptsPerLead !== null &&
+    recipient.whatsappResendCount === 0
+  ) {
     const counted = await CrmCampaignRulesRepository.countAttempts(
       campaign.workspaceId,
       recipient,

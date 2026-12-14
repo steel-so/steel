@@ -36,6 +36,7 @@ const RECIPIENT = {
   whatsappReadAt: null,
   whatsappClickedAt: null,
   whatsappRepliedAt: null,
+  whatsappResendCount: 0,
   conversationId: null,
   convertedAt: '2026-10-09T13:10:00.000Z',
 }

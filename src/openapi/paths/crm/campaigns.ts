@@ -5,8 +5,10 @@ import {
   CreateCrmCampaignSchema,
   CrmCampaignAudiencePreviewSchema,
   CrmCampaignTestSendSchema,
+  ExportCrmCampaignWhatsAppErrorsQuerySchema,
   LaunchCrmCampaignSchema,
   ListCrmCampaignRecipientsQuerySchema,
+  ResendCrmCampaignFailedSchema,
   UpdateCrmCampaignSchema,
 } from '@/src/schemas/crm-campaign.schema'
 import { CreateCrmCampaignFromPresetSchema } from '@/src/schemas/crm-customer-campaign.schema'
@@ -18,8 +20,10 @@ import {
   CrmCampaignListItemDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignRecipientPageDTO,
+  CrmCampaignResendResultDTO,
   CrmCampaignStatsDTO,
   CrmCampaignTestSendResultDTO,
+  CrmCampaignWhatsAppErrorsDTO,
 } from '../../schemas/crm/campaigns'
 import {
   CrmCampaignRecoveryDTO,
@@ -379,6 +383,63 @@ export const crmCampaignRoutes: RouteConfig[] = [
       },
     },
     errors: [...CRM_ERRORS, NOT_FOUND],
+  },
+
+  {
+    method: 'get',
+    path: `${BASE}/{campaignId}/whatsapp-errors`,
+    tags: TAGS,
+    summary: 'Falhas do WhatsApp por código da Meta',
+    description: describe(
+      'Contagem das falhas por código de erro da Meta (131049, 131026, 130472…), com explicação em português, o percentual sobre as mensagens enviadas e o intervalo do termômetro em uso.',
+      crmAccess('email', 'VIEW'),
+    ),
+    params: { campaignId: CAMPAIGN_ID },
+    responses: {
+      200: {
+        description: 'Falhas por código.',
+        schema: CrmCampaignWhatsAppErrorsDTO,
+      },
+    },
+    errors: [...CRM_ERRORS, NOT_FOUND],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/{campaignId}/whatsapp-errors/export`,
+    tags: TAGS,
+    summary: 'Exportar falhas do WhatsApp (CSV)',
+    description: describe(
+      'CSV (até 5000 linhas) dos contatos com falha no WhatsApp, com telefone: só para quem tem acesso à campanha. Use `errorCode` para um código. A exportação é auditada.',
+      crmAccess('email', 'VIEW'),
+    ),
+    params: { campaignId: CAMPAIGN_ID },
+    query: ExportCrmCampaignWhatsAppErrorsQuerySchema,
+    responses: {
+      200: { description: 'Arquivo CSV.', envelope: false },
+    },
+    errors: [...CRM_ERRORS, NOT_FOUND],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/{campaignId}/resend`,
+    tags: TAGS,
+    summary: 'Reenviar WhatsApp para quem deu erro',
+    description: describe(
+      'Reenvio manual, nunca automático: os contatos com falha (não entregues, lidos nem respondidos) voltam para a fila e saem no ritmo do termômetro da campanha, no fim da fila do disparo. Escolha contatos (`recipientIds`), um código (`errorCode`) ou uma busca (`search`); sem nada, todos os com erro. No máximo 500 por chamada (`remaining` diz quantos ficaram). Respeita descadastro, bloqueio, negociação ativa, resposta, janela de envio e limite do tier; é uma tentativa extra explícita por clique (conta em `whatsappResendCount`). Reabre uma campanha concluída. Um registro de auditoria por lote, com a quantidade, o filtro e os códigos anteriores.',
+      crmAccess('email', 'EDIT'),
+    ),
+    params: { campaignId: CAMPAIGN_ID },
+    body: {
+      schema: ResendCrmCampaignFailedSchema,
+      example: { errorCode: '131049' },
+    },
+    responses: {
+      200: {
+        description: 'Reenfileirados.',
+        schema: CrmCampaignResendResultDTO,
+      },
+    },
+    errors: [...CRM_ERRORS, NOT_FOUND, LOCKED],
   },
 
   /* ------------------------------- públicas ------------------------------- */

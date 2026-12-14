@@ -267,6 +267,7 @@ export function toCrmCampaignRecipientDTO(
     whatsappReadAt: iso(row.whatsappReadAt),
     whatsappClickedAt: iso(row.whatsappClickedAt),
     whatsappRepliedAt: iso(row.whatsappRepliedAt),
+    whatsappResendCount: row.whatsappResendCount,
     conversationId: row.conversationId,
     convertedAt: iso(row.convertedAt),
   }

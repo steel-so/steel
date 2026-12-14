@@ -304,6 +304,9 @@ export const CrmCampaignRecipientPageDTO = dto(
         whatsappReadAt: nullableDateTime(),
         whatsappClickedAt: nullableDateTime(),
         whatsappRepliedAt: nullableDateTime(),
+        whatsappResendCount: count().meta({
+          description: 'Reenvios manuais depois de uma falha.',
+        }),
         conversationId: z.string().nullable(),
         convertedAt: nullableDateTime(),
       }),
@@ -311,6 +314,46 @@ export const CrmCampaignRecipientPageDTO = dto(
     total: count(),
     page: count(),
     pageSize: count(),
+  }),
+)
+
+export const CrmCampaignWhatsAppErrorsDTO = dto(
+  'CrmCampaignWhatsAppErrors',
+  z.object({
+    sentCount: count().meta({ description: 'Mensagens que saíram.' }),
+    failedCount: count(),
+    failedPercent: z.number().meta({
+      description: 'Falhas sobre as mensagens que saíram, de 0 a 100.',
+    }),
+    sendIntervalSeconds: z.number().int().nullable().meta({
+      description: 'Intervalo do termômetro; `null` = ritmo do provedor.',
+    }),
+    byCode: z.array(
+      z.object({
+        code: z.string().nullable().meta({
+          description: 'Código da Meta; `null` = falha sem código.',
+          example: '131049',
+        }),
+        count: count(),
+        percent: z.number(),
+        title: z.string().meta({ description: 'Explicação em português.' }),
+        resendRisky: z.boolean().meta({
+          description:
+            'Reenviar provavelmente falha de novo e pode prejudicar a qualidade do número.',
+        }),
+      }),
+    ),
+  }),
+)
+
+export const CrmCampaignResendResultDTO = dto(
+  'CrmCampaignResendResult',
+  z.object({
+    requeued: count(),
+    remaining: count().meta({
+      description: 'Falhas que ficaram para a próxima chamada (limite de 500).',
+    }),
+    sendIntervalSeconds: z.number().int().nullable(),
   }),
 )
 

@@ -29,6 +29,7 @@ const base: CrmCampaignRecipientDTO = {
   whatsappReadAt: null,
   whatsappClickedAt: null,
   whatsappRepliedAt: null,
+  whatsappResendCount: 0,
   conversationId: null,
   convertedAt: null,
 }

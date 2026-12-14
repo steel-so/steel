@@ -208,6 +208,37 @@ export const ControlCrmCampaignSchema = z.object({
 
 export type ControlCrmCampaignDTO = z.infer<typeof ControlCrmCampaignSchema>
 
+/** Most contacts one resend request takes; the rest stay failed for the next. */
+export const CRM_CAMPAIGN_RESEND_MAX = 500
+
+/**
+ * Manual resend of WhatsApp failures: chosen contacts (`recipientIds`) or a
+ * filter (`errorCode`, `search`); nothing = every failure of the campaign.
+ */
+export const ResendCrmCampaignFailedSchema = z.object({
+  recipientIds: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(CRM_CAMPAIGN_RESEND_MAX)
+    .optional(),
+  errorCode: z
+    .string()
+    .regex(/^\d{3,6}$/, 'Código de erro inválido')
+    .optional(),
+  search: z.string().trim().max(120).optional(),
+})
+
+export type ResendCrmCampaignFailedDTO = z.infer<
+  typeof ResendCrmCampaignFailedSchema
+>
+
+export const ExportCrmCampaignWhatsAppErrorsQuerySchema = z.object({
+  errorCode: z
+    .string()
+    .regex(/^\d{3,6}$/, 'Código de erro inválido')
+    .optional(),
+})
+
 export const CrmCampaignAudiencePreviewSchema = z.object({
   audience: CrmCampaignAudienceSchema,
   emailEnabled: z.boolean().default(true),
@@ -235,6 +266,11 @@ export const ListCrmCampaignRecipientsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   search: z.string().trim().max(120).optional(),
+  /** Only WhatsApp failures with this Meta error code (e.g. `131049`). */
+  errorCode: z
+    .string()
+    .regex(/^\d{3,6}$/, 'Código de erro inválido')
+    .optional(),
 })
 
 export type ListCrmCampaignRecipientsQuery = z.infer<

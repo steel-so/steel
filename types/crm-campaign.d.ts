@@ -277,6 +277,8 @@ export interface CrmCampaignRecipientDTO {
   whatsappReadAt: string | null
   whatsappClickedAt: string | null
   whatsappRepliedAt: string | null
+  /** Manual resends after a failure. */
+  whatsappResendCount: number
   conversationId: string | null
   convertedAt: string | null
 }
@@ -459,3 +461,28 @@ export interface CrmCampaignTestSendResultDTO {
   whatsapp: CrmCampaignTestOutcomeDTO | null
   errors: string[]
 }
+
+export interface CrmCampaignWhatsAppErrorsDTO {
+  /** Messages that left (sent, delivered or read) plus the failures. */
+  sentCount: number
+  failedCount: number
+  /** Failures over the messages that left, 0 to 100. */
+  failedPercent: number
+  /** Interval chosen on the thermometer; null = provider pace. */
+  sendIntervalSeconds: number | null
+  byCode: {
+    code: string | null
+    count: number
+    percent: number
+    title: string
+    resendRisky: boolean
+  }[]
+}
+
+export interface CrmCampaignResendResultDTO {
+  requeued: number
+  /** Failures that matched but stayed for the next request (batch cap). */
+  remaining: number
+  sendIntervalSeconds: number | null
+}
+

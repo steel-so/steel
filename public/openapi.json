@@ -36009,6 +36009,15 @@
               "type": "string",
               "maxLength": 120
             }
+          },
+          {
+            "name": "errorCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{3,6}$"
+            }
           }
         ],
         "responses": {
@@ -36108,6 +36117,107 @@
           },
           "404": {
             "$ref": "#/components/responses/404_CRM_CAMPAIGN_NOT_FOUND"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/campaigns/{campaignId}/resend": {
+      "post": {
+        "tags": ["CRM · Campanhas"],
+        "summary": "Reenviar WhatsApp para quem deu erro",
+        "operationId": "postWorkspacesByIdCrmCampaignsByCampaignIdResend",
+        "description": "Reenvio manual, nunca automático: os contatos com falha (não entregues, lidos nem respondidos) voltam para a fila e saem no ritmo do termômetro da campanha, no fim da fila do disparo. Escolha contatos (`recipientIds`), um código (`errorCode`) ou uma busca (`search`); sem nada, todos os com erro. No máximo 500 por chamada (`remaining` diz quantos ficaram). Respeita descadastro, bloqueio, negociação ativa, resposta, janela de envio e limite do tier; é uma tentativa extra explícita por clique (conta em `whatsappResendCount`). Reabre uma campanha concluída. Um registro de auditoria por lote, com a quantidade, o filtro e os códigos anteriores.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "description": "ID da campanha.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipientIds": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "errorCode": {
+                    "type": "string",
+                    "pattern": "^\\d{3,6}$"
+                  },
+                  "search": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              },
+              "example": {
+                "errorCode": "131049"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reenfileirados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmCampaignResendResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_CRM_CAMPAIGN_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_CRM_CAMPAIGN_LOCKED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -36261,6 +36371,125 @@
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/campaigns/{campaignId}/whatsapp-errors": {
+      "get": {
+        "tags": ["CRM · Campanhas"],
+        "summary": "Falhas do WhatsApp por código da Meta",
+        "operationId": "getWorkspacesByIdCrmCampaignsByCampaignIdWhatsappErrors",
+        "description": "Contagem das falhas por código de erro da Meta (131049, 131026, 130472…), com explicação em português, o percentual sobre as mensagens enviadas e o intervalo do termômetro em uso.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "description": "ID da campanha.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Falhas por código.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmCampaignWhatsAppErrors"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_CRM_CAMPAIGN_NOT_FOUND"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/campaigns/{campaignId}/whatsapp-errors/export": {
+      "get": {
+        "tags": ["CRM · Campanhas"],
+        "summary": "Exportar falhas do WhatsApp (CSV)",
+        "operationId": "getWorkspacesByIdCrmCampaignsByCampaignIdWhatsappErrorsExport",
+        "description": "CSV (até 5000 linhas) dos contatos com falha no WhatsApp, com telefone: só para quem tem acesso à campanha. Use `errorCode` para um código. A exportação é auditada.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `VIEW` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "campaignId",
+            "in": "path",
+            "required": true,
+            "description": "ID da campanha.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "errorCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{3,6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo CSV."
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_CRM_CAMPAIGN_NOT_FOUND"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_2"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
@@ -234356,6 +234585,12 @@
                     }
                   ]
                 },
+                "whatsappResendCount": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Reenvios manuais depois de uma falha."
+                },
                 "conversationId": {
                   "type": ["string", "null"]
                 },
@@ -234395,6 +234630,7 @@
                 "whatsappReadAt",
                 "whatsappClickedAt",
                 "whatsappRepliedAt",
+                "whatsappResendCount",
                 "conversationId",
                 "convertedAt"
               ]
@@ -234490,6 +234726,35 @@
           "rate",
           "customers"
         ]
+      },
+      "CrmCampaignResendResult": {
+        "type": "object",
+        "properties": {
+          "requeued": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Falhas que ficaram para a próxima chamada (limite de 500)."
+          },
+          "sendIntervalSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["requeued", "remaining", "sendIntervalSeconds"]
       },
       "CrmCampaignStats": {
         "type": "object",
@@ -234769,6 +235034,70 @@
           }
         },
         "required": ["email", "whatsapp", "errors"]
+      },
+      "CrmCampaignWhatsAppErrors": {
+        "type": "object",
+        "properties": {
+          "sentCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Mensagens que saíram."
+          },
+          "failedCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failedPercent": {
+            "type": "number",
+            "description": "Falhas sobre as mensagens que saíram, de 0 a 100."
+          },
+          "sendIntervalSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Intervalo do termômetro; `null` = ritmo do provedor."
+          },
+          "byCode": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "description": "Código da Meta; `null` = falha sem código.",
+                  "example": "131049",
+                  "type": ["string", "null"]
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "percent": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Explicação em português."
+                },
+                "resendRisky": {
+                  "type": "boolean",
+                  "description": "Reenviar provavelmente falha de novo e pode prejudicar a qualidade do número."
+                }
+              },
+              "required": ["code", "count", "percent", "title", "resendRisky"]
+            }
+          }
+        },
+        "required": ["sentCount", "failedCount", "failedPercent", "sendIntervalSeconds", "byCode"]
       },
       "CrmCloseDatePolicy": {
         "type": "object",

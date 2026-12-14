@@ -361,6 +361,30 @@ export const CrmCampaignRepository = {
   },
 }
 
+function recipientWhere(
+  campaignId: string,
+  query: { search?: string; errorCode?: string },
+): Prisma.CrmCampaignRecipientWhereInput {
+  return {
+    campaignId,
+    ...(query.errorCode
+      ? {
+          whatsappStatus: 'FAILED',
+          whatsappError: { startsWith: query.errorCode },
+        }
+      : {}),
+    ...(query.search
+      ? {
+          OR: [
+            { name: { contains: query.search, mode: 'insensitive' } },
+            { email: { contains: query.search, mode: 'insensitive' } },
+            { waId: { contains: query.search.replace(/\D/g, '') || '-' } },
+          ],
+        }
+      : {}),
+  }
+}
+
 export const CrmCampaignRecipientRepository = {
   async createMany(
     campaignId: string,
@@ -406,20 +430,14 @@ export const CrmCampaignRecipientRepository = {
 
   async listPage(
     campaignId: string,
-    query: { page: number; pageSize: number; search?: string },
+    query: {
+      page: number
+      pageSize: number
+      search?: string
+      errorCode?: string
+    },
   ): Promise<Result<{ items: CrmCampaignRecipient[]; total: number }>> {
-    const where: Prisma.CrmCampaignRecipientWhereInput = {
-      campaignId,
-      ...(query.search
-        ? {
-            OR: [
-              { name: { contains: query.search, mode: 'insensitive' } },
-              { email: { contains: query.search, mode: 'insensitive' } },
-              { waId: { contains: query.search.replace(/\D/g, '') || '-' } },
-            ],
-          }
-        : {}),
-    }
+    const where = recipientWhere(campaignId, query)
     try {
       const [items, total] = await Promise.all([
         prisma.crmCampaignRecipient.findMany({
@@ -433,6 +451,129 @@ export const CrmCampaignRecipientRepository = {
       return ok({ items, total })
     } catch (error) {
       return err(dbError('Failed to list CRM campaign recipients', error))
+    }
+  },
+
+  /** Failed WhatsApp rows grouped by the Meta error code (null = no code). */
+  async whatsappErrorBreakdown(
+    campaignId: string,
+  ): Promise<Result<{ code: string | null; count: number }[]>> {
+    try {
+      const rows = await prisma.$queryRaw<
+        { code: string | null; count: bigint }[]
+      >`SELECT substring("whatsapp_error" from '^\s*([0-9]{3,6})') AS code, count(*) AS count
+        FROM "crm_campaign_recipients"
+        WHERE "campaign_id" = ${campaignId} AND "whatsapp_status" = 'FAILED'
+        GROUP BY 1
+        ORDER BY count(*) DESC`
+      return ok(rows.map((r) => ({ code: r.code, count: Number(r.count) })))
+    } catch (error) {
+      return err(dbError('Failed to group WhatsApp errors', error))
+    }
+  },
+
+  /** Recipients that already got a WhatsApp message out (sent or beyond). */
+  async countWhatsAppReached(campaignId: string): Promise<Result<number>> {
+    try {
+      return ok(
+        await prisma.crmCampaignRecipient.count({
+          where: { campaignId, whatsappSentAt: { not: null } },
+        }),
+      )
+    } catch (error) {
+      return err(dbError('Failed to count WhatsApp sends', error))
+    }
+  },
+
+  /** Failed WhatsApp rows for the CSV export (optionally one error code). */
+  async listFailedForExport(
+    campaignId: string,
+    errorCode: string | undefined,
+    limit: number,
+  ): Promise<Result<CrmCampaignRecipient[]>> {
+    try {
+      return ok(
+        await prisma.crmCampaignRecipient.findMany({
+          where: {
+            ...recipientWhere(campaignId, { errorCode }),
+            whatsappStatus: 'FAILED',
+          },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          take: limit,
+        }),
+      )
+    } catch (error) {
+      return err(dbError('Failed to list failed WhatsApp recipients', error))
+    }
+  },
+
+  /** Failed WhatsApp rows a resend may pick (never delivered, read or replied). */
+  async listResendable(
+    campaignId: string,
+    filter: { ids?: string[]; errorCode?: string; search?: string },
+    limit: number,
+  ): Promise<
+    Result<{
+      rows: { id: string; whatsappError: string | null }[]
+      total: number
+    }>
+  > {
+    const where: Prisma.CrmCampaignRecipientWhereInput = {
+      AND: [
+        recipientWhere(campaignId, filter),
+        {
+          whatsappStatus: 'FAILED',
+          whatsappDeliveredAt: null,
+          whatsappReadAt: null,
+          whatsappRepliedAt: null,
+          ...(filter.ids ? { id: { in: filter.ids } } : {}),
+        },
+      ],
+    }
+    try {
+      const [rows, total] = await Promise.all([
+        prisma.crmCampaignRecipient.findMany({
+          where,
+          select: { id: true, whatsappError: true },
+          orderBy: { id: 'asc' },
+          take: limit,
+        }),
+        prisma.crmCampaignRecipient.count({ where }),
+      ])
+      return ok({ rows, total })
+    } catch (error) {
+      return err(dbError('Failed to list resendable recipients', error))
+    }
+  },
+
+  /**
+   * FAILED to PENDING for a manual resend. Guarded by the status so a row
+   * that changed meanwhile (or a double click) is taken once only.
+   */
+  async requeueFailedWhatsApp(
+    campaignId: string,
+    ids: string[],
+  ): Promise<Result<number>> {
+    try {
+      const updated = await prisma.crmCampaignRecipient.updateMany({
+        where: {
+          campaignId,
+          id: { in: ids },
+          whatsappStatus: 'FAILED',
+          whatsappDeliveredAt: null,
+          whatsappReadAt: null,
+          whatsappRepliedAt: null,
+        },
+        data: {
+          whatsappStatus: 'PENDING',
+          whatsappError: null,
+          whatsappSkipReason: null,
+          whatsappResendCount: { increment: 1 },
+        },
+      })
+      return ok(updated.count)
+    } catch (error) {
+      return err(dbError('Failed to requeue failed WhatsApp recipients', error))
     }
   },
 
