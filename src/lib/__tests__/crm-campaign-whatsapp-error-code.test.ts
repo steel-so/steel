@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { whatsappErrorCode, whatsappErrorInfo } from '../whatsapp-error-code'
+import {
+  whatsappErrorCode,
+  whatsappErrorInfo,
+} from '@/src/lib/crm-campaign/whatsapp-error-code'
 
 describe('whatsappErrorCode', () => {
   it('should read the code at the start of the stored error', () => {

@@ -787,12 +787,12 @@ export const CrmCampaignSendService = {
     // The rows above wait in the queue with a delay: until the last one runs
     // the safety-net tick must not queue them again.
     // A full batch chains the next round after DISPATCH_BATCH intervals: hold
-    // until then, so neither the tick nor a manual resend starts a second pace.
+    // one interval past it (a late queue must not open a gap), so neither the tick nor a manual resend starts a second pace.
     const chained = pending.value.length === DISPATCH_BATCH
     await CrmCampaignDispatchCache.hold(
       campaignId,
       channel,
-      (chained ? DISPATCH_BATCH : pending.value.length - 1) * interval,
+      (chained ? DISPATCH_BATCH + 1 : pending.value.length - 1) * interval,
     )
     if (chained) {
       await enqueueDispatchAt(

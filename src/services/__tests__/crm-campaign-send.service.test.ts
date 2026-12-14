@@ -294,7 +294,7 @@ describe('dispatch()', () => {
     expect(CrmCampaignDispatchCache.hold).toHaveBeenLastCalledWith(
       'c1',
       'WHATSAPP',
-      DISPATCH_BATCH * SEND_INTERVAL_MS.ZAPI,
+      (DISPATCH_BATCH + 1) * SEND_INTERVAL_MS.ZAPI,
     )
 
     lookup.findConnection.mockResolvedValue(

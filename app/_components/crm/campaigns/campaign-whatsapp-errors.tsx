@@ -32,6 +32,8 @@ import type { CrmCampaignWhatsAppErrorsDTO } from '@/types/crm-campaign'
 import { estimatedDuration } from './campaign-pace-field'
 
 const NO_CODE = 'sem-codigo'
+/** Same cap as the API: one request resends at most this many contacts. */
+const RESEND_BATCH_MAX = 500
 
 /** What the confirmation dialog is about to resend. */
 export interface ResendTarget {
@@ -69,7 +71,9 @@ export function ResendConfirmDialog({
           <AlertDialogTitle>
             {count === null
               ? 'Reenviar para os contatos com erro?'
-              : `Reenviar para ${count} ${count === 1 ? 'contato' : 'contatos'} com erro?`}
+              : count > RESEND_BATCH_MAX
+                ? `Reenviar para até ${RESEND_BATCH_MAX} dos ${count} contatos com erro?`
+                : `Reenviar para ${count} ${count === 1 ? 'contato' : 'contatos'} com erro?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {target?.scope}. Só quem ainda não recebeu é reenviado, na fila da
@@ -79,7 +83,7 @@ export function ResendConfirmDialog({
                 {' '}
                 (1 mensagem a cada {sendIntervalSeconds} s
                 {count !== null
-                  ? `, cerca de ${estimatedDuration(count, sendIntervalSeconds)}`
+                  ? `, cerca de ${estimatedDuration(Math.min(count, RESEND_BATCH_MAX), sendIntervalSeconds)}`
                   : ''}
                 )
               </>
