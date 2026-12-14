@@ -30,6 +30,7 @@ import {
   LEGAL_BASIS_LABEL,
   toLocalInput,
 } from './campaign-labels'
+import { CampaignPaceSection } from './campaign-pace-field'
 import { EmailPreview } from './campaign-previews'
 import { CampaignSendRules } from './campaign-send-rules'
 import {
@@ -473,6 +474,14 @@ export function ReviewStep({
               </div>
             ) : null}
           </AdvancedOptions>
+
+          {draft.whatsappEnabled ? (
+            <CampaignPaceSection
+              workspaceId={workspaceId}
+              draft={draft}
+              onChange={onChange}
+            />
+          ) : null}
 
           <CampaignInvestmentField
             value={draft.investmentAmount}

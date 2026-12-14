@@ -39,6 +39,7 @@ export type CampaignDraft = Pick<
   | 'sendWindowStartHour'
   | 'sendWindowEndHour'
   | 'sendWeekdaysOnly'
+  | 'sendIntervalSeconds'
 >
 
 export type DraftChange = (patch: Partial<CampaignDraft>) => void
@@ -81,15 +82,25 @@ export function draftFromCampaign(c: CrmCampaignDetailDTO): CampaignDraft {
     sendWindowStartHour: c.sendWindowStartHour,
     sendWindowEndHour: c.sendWindowEndHour,
     sendWeekdaysOnly: c.sendWeekdaysOnly,
+    sendIntervalSeconds: c.sendIntervalSeconds,
   }
 }
 
 /** Empty strings become null so optional fields clear on the server. */
-export function draftToPatch(draft: CampaignDraft): CampaignDraft {
+export function draftToPatch(draft: CampaignDraft): Omit<
+  CampaignDraft,
+  'sendIntervalSeconds'
+> & {
+  sendIntervalSeconds?: number
+} {
+  // An old campaign has no interval (null): leave it out, the server only
+  // accepts 5 to 120 and null keeps the provider pace.
+  const { sendIntervalSeconds, ...rest } = draft
   const blank = (value: string | null) =>
     value === null || value.trim() === '' ? null : value.trim()
   return {
-    ...draft,
+    ...rest,
+    ...(sendIntervalSeconds === null ? {} : { sendIntervalSeconds }),
     externalUrl: blank(draft.externalUrl),
     emailFrom: blank(draft.emailFrom),
     emailSubject: blank(draft.emailSubject),

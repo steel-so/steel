@@ -156,6 +156,8 @@ export interface CrmCampaignDTO {
   sendWindowStartHour: number | null
   sendWindowEndHour: number | null
   sendWeekdaysOnly: boolean
+  /** Seconds between WhatsApp messages (5 to 120); null = provider pace (old campaigns). */
+  sendIntervalSeconds: number | null
   consentConfirmedAt: string | null
   launchedAt: string | null
   startAt: string | null

@@ -51,6 +51,7 @@ export function campaign(
     sendWindowStartHour: null,
     sendWindowEndHour: null,
     sendWeekdaysOnly: false,
+    sendIntervalSeconds: 30,
     consentConfirmedAt: null,
     launchedAt: null,
     startAt: null,

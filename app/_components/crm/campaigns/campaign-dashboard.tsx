@@ -54,6 +54,7 @@ import {
   percent,
 } from './campaign-labels'
 import { CampaignLinkClicks } from './campaign-link-clicks'
+import { CampaignPaceCard } from './campaign-pace-field'
 import { CampaignRecoveryCard } from './campaign-recovery-card'
 import { CopyLinkRow } from './campaign-steps'
 
@@ -623,6 +624,10 @@ export function CrmCampaignDashboard({
       ) : (
         <Skeleton className='h-64 rounded-xl' />
       )}
+
+      {campaign.whatsappEnabled ? (
+        <CampaignPaceCard workspaceId={workspaceId} campaign={campaign} />
+      ) : null}
 
       <CampaignInvestmentCard workspaceId={workspaceId} campaign={campaign} />
 
