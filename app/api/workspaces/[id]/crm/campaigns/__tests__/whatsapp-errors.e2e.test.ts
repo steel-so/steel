@@ -108,10 +108,10 @@ describe('/api/workspaces/[id]/crm/campaigns/[campaignId]/resend', () => {
 
     expect(
       (await postJson(url, { errorCode: 'abc' }, user.cookie)).status,
-    ).toBe(400)
+    ).toBe(422)
     expect(
       (await postJson(url, { recipientIds: [] }, user.cookie)).status,
-    ).toBe(400)
+    ).toBe(422)
   })
 
   it('should not resend while the campaign is still a draft', async () => {

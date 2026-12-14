@@ -172,7 +172,7 @@ describe('CrmCampaignWhatsAppErrorsService.resend()', () => {
 
   it('should stop when the number or template quality is blocked', async () => {
     vi.mocked(assertCampaignWhatsAppQuality).mockResolvedValue(
-      err(whatsappQualityBlocked('Número com qualidade vermelha') as never),
+      err(whatsappQualityBlocked('NUMBER') as never),
     )
     expectErr(
       await CrmCampaignWhatsAppErrorsService.resend(ACTOR, WS, 'c1', {}, NOW),
