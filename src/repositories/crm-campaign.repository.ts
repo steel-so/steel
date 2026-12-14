@@ -461,7 +461,7 @@ export const CrmCampaignRecipientRepository = {
     try {
       const rows = await prisma.$queryRaw<
         { code: string | null; count: bigint }[]
-      >`SELECT substring("whatsapp_error" from '^\s*([0-9]{3,6})') AS code, count(*) AS count
+      >`SELECT substring("whatsapp_error" from '^[[:space:]]*([0-9]{3,6})([^[:alnum:]_]|$)') AS code, count(*) AS count
         FROM "crm_campaign_recipients"
         WHERE "campaign_id" = ${campaignId} AND "whatsapp_status" = 'FAILED'
         GROUP BY 1
