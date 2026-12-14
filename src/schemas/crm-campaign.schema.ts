@@ -14,10 +14,17 @@ export const CrmCampaignLegalBasisEnum = z.enum(CRM_CAMPAIGN_LEGAL_BASES)
 /** Reports do the cost math in BRL only; more currencies need a rate source. */
 export const CRM_CAMPAIGN_INVESTMENT_CURRENCIES = ['BRL'] as const
 
+/** Seconds between two WhatsApp messages ("termômetro de agressividade"). */
+export const CRM_CAMPAIGN_SEND_INTERVAL_MIN_SECONDS = 5
+export const CRM_CAMPAIGN_SEND_INTERVAL_MAX_SECONDS = 120
+export const CRM_CAMPAIGN_SEND_INTERVAL_DEFAULT_SECONDS = 30
+
 /** Fields that stay editable after the campaign leaves DRAFT. */
-export const CRM_CAMPAIGN_INVESTMENT_FIELDS = [
+export const CRM_CAMPAIGN_LIVE_EDITABLE_FIELDS = [
   'investmentAmount',
   'investmentCurrency',
+  // Only the batches not queued yet use the new pace.
+  'sendIntervalSeconds',
 ] as const
 
 export const CrmCampaignDestinationTypeEnum = z.enum([
@@ -154,6 +161,17 @@ export const UpdateCrmCampaignSchema = z
     sendWindowStartHour: z.number().int().min(0).max(23).nullable(),
     sendWindowEndHour: z.number().int().min(1).max(24).nullable(),
     sendWeekdaysOnly: z.boolean(),
+    sendIntervalSeconds: z
+      .number()
+      .int()
+      .min(
+        CRM_CAMPAIGN_SEND_INTERVAL_MIN_SECONDS,
+        `O intervalo mínimo é ${CRM_CAMPAIGN_SEND_INTERVAL_MIN_SECONDS} segundos`,
+      )
+      .max(
+        CRM_CAMPAIGN_SEND_INTERVAL_MAX_SECONDS,
+        `O intervalo máximo é ${CRM_CAMPAIGN_SEND_INTERVAL_MAX_SECONDS} segundos`,
+      ),
     investmentAmount: z
       .number({ error: 'Informe um valor válido' })
       .min(0, 'O investimento não pode ser negativo')

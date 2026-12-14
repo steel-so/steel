@@ -57,7 +57,7 @@ import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-loo
 import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import {
   type ControlCrmCampaignDTO,
-  CRM_CAMPAIGN_INVESTMENT_FIELDS,
+  CRM_CAMPAIGN_LIVE_EDITABLE_FIELDS,
   type CreateCrmCampaignDTO,
   type CrmCampaignAudience,
   type CrmCampaignAudiencePreviewInput,
@@ -761,9 +761,10 @@ export const CrmCampaignService = {
       workspaceId,
     )
     if (!existing.ok) return existing
-    // The cost of a running campaign is still known late: investment stays editable.
+    // The cost of a running campaign is still known late (investment) and the
+    // pace can be eased while it runs: those stay editable.
     const onlyInvestment = Object.keys(dto).every((key) =>
-      (CRM_CAMPAIGN_INVESTMENT_FIELDS as readonly string[]).includes(key),
+      (CRM_CAMPAIGN_LIVE_EDITABLE_FIELDS as readonly string[]).includes(key),
     )
     if (existing.value.status !== 'DRAFT' && !onlyInvestment) {
       return err(crmCampaignLocked())

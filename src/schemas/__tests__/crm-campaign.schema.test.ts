@@ -134,6 +134,23 @@ describe('UpdateCrmCampaignSchema', () => {
     ).toBe(false)
   })
 
+  it.each([5, 30, 120])('should accept a send interval of %i seconds', (n) => {
+    expect(
+      UpdateCrmCampaignSchema.parse({ sendIntervalSeconds: n })
+        .sendIntervalSeconds,
+    ).toBe(n)
+  })
+
+  it.each([4, 121, 0, -1, 30.5, null, '30'])(
+    'should reject a send interval of %s',
+    (value) => {
+      expect(
+        UpdateCrmCampaignSchema.safeParse({ sendIntervalSeconds: value })
+          .success,
+      ).toBe(false)
+    },
+  )
+
   it('should reject a send window that starts and ends at the same hour', () => {
     const result = UpdateCrmCampaignSchema.safeParse({
       sendWindowStartHour: 9,

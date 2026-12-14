@@ -5604,6 +5604,8 @@ model CrmCampaign {
   sendWindowStartHour  Int?                        @map("send_window_start_hour")
   sendWindowEndHour    Int?                        @map("send_window_end_hour")
   sendWeekdaysOnly     Boolean                     @default(false) @map("send_weekdays_only")
+  /// Seconds between two WhatsApp messages of the campaign ("termômetro de agressividade"). null = campaigns created before it existed: they keep the provider pace (Meta 1 s, Z-API 4 s). New campaigns start at 30.
+  sendIntervalSeconds  Int?                        @map("send_interval_seconds")
   consentConfirmedAt   DateTime?                   @map("consent_confirmed_at")
   consentConfirmedById String?                     @map("consent_confirmed_by_id")
   launchedAt           DateTime?                   @map("launched_at")

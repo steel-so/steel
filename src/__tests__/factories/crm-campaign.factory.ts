@@ -52,6 +52,7 @@ export function createFakeCrmCampaign(
     sendWindowStartHour: null,
     sendWindowEndHour: null,
     sendWeekdaysOnly: false,
+    sendIntervalSeconds: null,
     consentConfirmedAt: null,
     consentConfirmedById: null,
     launchedAt: null,
