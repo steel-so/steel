@@ -9,9 +9,11 @@ import type {
   CrmCampaignListItemDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignRecipientPageDTO,
+  CrmCampaignResendResultDTO,
   CrmCampaignStatsDTO,
   CrmCampaignStatusDTO,
   CrmCampaignTestSendResultDTO,
+  CrmCampaignWhatsAppErrorsDTO,
 } from '@/types/crm-campaign'
 import { apiFetch, apiFetchJson, apiSend } from './_fetch'
 
@@ -43,8 +45,17 @@ export const crmCampaignKeys = {
   detail: (ws: string, id: string) => ['crm-campaign', ws, id] as const,
   options: (ws: string) => ['crm-campaign-options', ws] as const,
   stats: (ws: string, id: string) => ['crm-campaign-stats', ws, id] as const,
-  recipients: (ws: string, id: string, page: number, search: string) =>
-    ['crm-campaign-recipients', ws, id, page, search] as const,
+  recipients: (
+    ws: string,
+    id: string,
+    page: number,
+    search: string,
+    errorCode = '',
+  ) => ['crm-campaign-recipients', ws, id, page, search, errorCode] as const,
+  recipientsAll: (ws: string, id: string) =>
+    ['crm-campaign-recipients', ws, id] as const,
+  whatsappErrors: (ws: string, id: string) =>
+    ['crm-campaign-whatsapp-errors', ws, id] as const,
   audience: (
     ws: string,
     audience: CrmCampaignAudienceDTO,
@@ -163,12 +174,22 @@ export function useCrmCampaignRecipients(
   campaignId: string,
   page: number,
   search: string,
+  errorCode = '',
+  live = false,
 ) {
   return useQuery({
-    queryKey: crmCampaignKeys.recipients(workspaceId, campaignId, page, search),
+    queryKey: crmCampaignKeys.recipients(
+      workspaceId,
+      campaignId,
+      page,
+      search,
+      errorCode,
+    ),
+    refetchInterval: live ? 15 * 1000 : false,
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), pageSize: '20' })
       if (search) params.set('search', search)
+      if (errorCode) params.set('errorCode', errorCode)
       return apiFetch<CrmCampaignRecipientPageDTO>(
         `${base(workspaceId)}/${campaignId}/recipients?${params}`,
         undefined,
@@ -291,5 +312,78 @@ export function useDeleteCrmCampaign(workspaceId: string) {
       queryClient.invalidateQueries({
         queryKey: crmCampaignKeys.list(workspaceId),
       }),
+  })
+}
+
+/** Meta error codes of the failed WhatsApp sends (counts, explanation, %). */
+export function useCrmCampaignWhatsAppErrors(
+  workspaceId: string,
+  campaignId: string,
+  live = false,
+) {
+  return useQuery({
+    queryKey: crmCampaignKeys.whatsappErrors(workspaceId, campaignId),
+    queryFn: () =>
+      apiFetch<CrmCampaignWhatsAppErrorsDTO>(
+        `${base(workspaceId)}/${campaignId}/whatsapp-errors`,
+        undefined,
+        'Erro ao buscar os erros do WhatsApp',
+      ),
+    refetchInterval: live ? 15 * 1000 : false,
+  })
+}
+
+/** CSV of the failed recipients (opened as a download, never fetched here). */
+export function crmCampaignWhatsAppErrorsExportUrl(
+  workspaceId: string,
+  campaignId: string,
+  errorCode = '',
+) {
+  const params = new URLSearchParams()
+  if (errorCode) params.set('errorCode', errorCode)
+  const query = params.toString()
+  return `${base(workspaceId)}/${campaignId}/whatsapp-errors/export${query ? `?${query}` : ''}`
+}
+
+export interface CrmCampaignResendInput {
+  recipientIds?: string[]
+  errorCode?: string
+  search?: string
+}
+
+/**
+ * Manual "Reenviar": one batch request, queued server side at the campaign
+ * pace (no loop in the browser).
+ */
+export function useResendCrmCampaignFailed(
+  workspaceId: string,
+  campaignId: string,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CrmCampaignResendInput) =>
+      apiFetchJson<CrmCampaignResendResultDTO>(
+        `${base(workspaceId)}/${campaignId}/resend`,
+        'POST',
+        input,
+        'Erro ao reenviar',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.recipientsAll(workspaceId, campaignId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.whatsappErrors(workspaceId, campaignId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.stats(workspaceId, campaignId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.detail(workspaceId, campaignId),
+      })
+      void queryClient.invalidateQueries({
+        queryKey: crmCampaignKeys.list(workspaceId),
+      })
+    },
   })
 }

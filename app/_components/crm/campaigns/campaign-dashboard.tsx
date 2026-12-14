@@ -32,6 +32,7 @@ import {
   useControlCrmCampaign,
   useCrmCampaignRecipients,
   useCrmCampaignStats,
+  useCrmCampaignWhatsAppErrors,
 } from '@/src/hooks/use-crm-campaigns'
 import {
   emailRecipientStatus,
@@ -39,6 +40,7 @@ import {
   type RecipientChannelTone,
   whatsappRecipientStatus,
 } from '@/src/lib/crm-campaign/recipient-status'
+import { whatsappErrorCode } from '@/src/lib/crm-campaign/whatsapp-error-code'
 import type {
   CrmCampaignDetailDTO,
   CrmCampaignRecipientDTO,
@@ -57,6 +59,12 @@ import { CampaignLinkClicks } from './campaign-link-clicks'
 import { CampaignPaceCard } from './campaign-pace-field'
 import { CampaignRecoveryCard } from './campaign-recovery-card'
 import { CopyLinkRow } from './campaign-steps'
+import {
+  CampaignWhatsAppErrorsCard,
+  ResendMenu,
+  rowResendTarget,
+  useResendFlow,
+} from './campaign-whatsapp-errors'
 
 type FunnelStep = { label: string; value: number }
 
@@ -347,14 +355,29 @@ function StatusBadge({
   )
 }
 
+function canResend(row: CrmCampaignRecipientDTO): boolean {
+  return (
+    row.whatsappStatus === 'FAILED' &&
+    !row.whatsappDeliveredAt &&
+    !row.whatsappReadAt &&
+    !row.whatsappRepliedAt
+  )
+}
+
 function RecipientsTable({
   workspaceId,
   campaignId,
   whatsappEnabled,
+  live,
+  errorCode,
+  onErrorCode,
 }: {
   workspaceId: string
   campaignId: string
   whatsappEnabled: boolean
+  live: boolean
+  errorCode: string
+  onErrorCode: (code: string) => void
 }) {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
@@ -364,7 +387,11 @@ function RecipientsTable({
     campaignId,
     page,
     search,
+    errorCode,
+    live,
   )
+  const errors = useCrmCampaignWhatsAppErrors(workspaceId, campaignId, live)
+  const flow = useResendFlow(workspaceId, campaignId)
   const data = recipients.data
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
@@ -375,17 +402,43 @@ function RecipientsTable({
     >
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <h2 className='font-medium text-sm'>Contatos</h2>
-        <Input
-          aria-label='Buscar contato'
-          placeholder='Buscar por nome, e-mail ou telefone'
-          className='w-full sm:w-72'
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(1)
-          }}
-        />
+        <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto'>
+          <Input
+            aria-label='Buscar contato'
+            placeholder='Buscar por nome, e-mail ou telefone'
+            className='w-full sm:w-72'
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+          />
+          {whatsappEnabled ? (
+            <ResendMenu
+              errors={errors.data}
+              flow={flow}
+              errorCode={errorCode}
+              search={search}
+              filteredTotal={data?.total}
+            />
+          ) : null}
+        </div>
       </div>
+      {errorCode ? (
+        <p className='flex flex-wrap items-center gap-2 text-xs'>
+          Mostrando só o erro {errorCode}.
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => {
+              onErrorCode('')
+              setPage(1)
+            }}
+          >
+            Limpar filtro
+          </Button>
+        </p>
+      ) : null}
       {recipients.isLoading ? (
         <Skeleton className='h-32' />
       ) : (
@@ -422,6 +475,40 @@ function RecipientsTable({
                   {row.convertedAt ? <Badge>Converteu</Badge> : null}
                 </span>
               </button>
+              {whatsappEnabled &&
+              (canResend(row) || row.whatsappResendCount > 0) ? (
+                <div className='mt-1 flex flex-wrap items-center gap-2 text-xs'>
+                  {row.whatsappResendCount > 0 ? (
+                    <span className='text-muted-foreground'>
+                      Reenviado {row.whatsappResendCount}×
+                      {row.whatsappStatus === 'PENDING'
+                        ? ' · na fila de reenvio'
+                        : ''}
+                    </span>
+                  ) : null}
+                  {canResend(row) ? (
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      disabled={flow.pendingIds.includes(row.id)}
+                      aria-label={`Reenviar para ${row.name}`}
+                      onClick={() =>
+                        flow.open(
+                          rowResendTarget(
+                            row.name,
+                            row.id,
+                            whatsappErrorCode(row.whatsappError),
+                          ),
+                        )
+                      }
+                    >
+                      {flow.pendingIds.includes(row.id)
+                        ? 'Reenviando…'
+                        : 'Reenviar'}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               {open === row.id ? (
                 <ol className='mt-2 flex flex-col gap-1 border-l pl-3 text-xs'>
                   {timeline(row).length === 0 ? (
@@ -488,6 +575,7 @@ function RecipientsTable({
           </Button>
         </div>
       ) : null}
+      {flow.dialog}
     </section>
   )
 }
@@ -505,6 +593,7 @@ export function CrmCampaignDashboard({
   const stats = useCrmCampaignStats(workspaceId, campaign.id, live)
   const control = useControlCrmCampaign(workspaceId, campaign.id)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [errorCode, setErrorCode] = useState('')
 
   function act(action: 'pause' | 'resume' | 'cancel') {
     control.mutate(action, {
@@ -638,10 +727,23 @@ export function CrmCampaignDashboard({
         />
       ) : null}
 
+      {campaign.whatsappEnabled ? (
+        <CampaignWhatsAppErrorsCard
+          workspaceId={workspaceId}
+          campaignId={campaign.id}
+          live={live}
+          errorCode={errorCode}
+          onFilter={setErrorCode}
+        />
+      ) : null}
+
       <RecipientsTable
         workspaceId={workspaceId}
         campaignId={campaign.id}
         whatsappEnabled={campaign.whatsappEnabled}
+        live={live}
+        errorCode={errorCode}
+        onErrorCode={setErrorCode}
       />
 
       {campaign.emailEnabled ? (
