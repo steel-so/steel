@@ -425,7 +425,7 @@ export const crmCampaignRoutes: RouteConfig[] = [
     tags: TAGS,
     summary: 'Reenviar WhatsApp para quem deu erro',
     description: describe(
-      'Reenvio manual, nunca automático: os contatos com falha (não entregues, lidos nem respondidos) voltam para a fila e saem no ritmo do termômetro da campanha, no fim da fila do disparo. Escolha contatos (`recipientIds`), um código (`errorCode`) ou uma busca (`search`); sem nada, todos os com erro. No máximo 500 por chamada (`remaining` diz quantos ficaram). Respeita descadastro, bloqueio, negociação ativa, resposta, janela de envio e limite do tier; é uma tentativa extra explícita por clique (conta em `whatsappResendCount`). Reabre uma campanha concluída. Um registro de auditoria por lote, com a quantidade, o filtro e os códigos anteriores.',
+      'Reenvio manual, nunca automático: os contatos com falha (não entregues, lidos nem respondidos) voltam para a fila e saem no ritmo do termômetro da campanha, no fim da fila do disparo. Escolha contatos (`recipientIds`), um código (`errorCode`) ou uma busca (`search`); sem nada, todos os com erro. No máximo 500 por chamada (`remaining` diz quantos ficaram). Respeita descadastro, bloqueio, negociação ativa, resposta, janela de envio e limite do tier; o primeiro reenvio de um contato é uma tentativa extra explícita, além do limite de tentativas da campanha (conta em `whatsappResendCount`); os reenvios seguintes do mesmo contato voltam a contar nesse limite. Reabre uma campanha concluída. Um registro de auditoria por lote, com a quantidade, o filtro e os códigos anteriores.',
       crmAccess('email', 'EDIT'),
     ),
     params: { campaignId: CAMPAIGN_ID },

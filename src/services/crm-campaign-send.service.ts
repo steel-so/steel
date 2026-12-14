@@ -673,10 +673,11 @@ async function blockingRuleFor(
   }
 
   let attempts = 0
-  // A manual resend is one explicit extra attempt, past the attempts cap.
+  // The first manual resend is one explicit extra attempt, past the cap;
+  // any further resend of the same row is counted against it again.
   if (
     campaign.maxAttemptsPerLead !== null &&
-    recipient.whatsappResendCount === 0
+    recipient.whatsappResendCount !== 1
   ) {
     const counted = await CrmCampaignRulesRepository.countAttempts(
       campaign.workspaceId,
@@ -785,12 +786,15 @@ export const CrmCampaignSendService = {
     )
     // The rows above wait in the queue with a delay: until the last one runs
     // the safety-net tick must not queue them again.
+    // A full batch chains the next round after DISPATCH_BATCH intervals: hold
+    // until then, so neither the tick nor a manual resend starts a second pace.
+    const chained = pending.value.length === DISPATCH_BATCH
     await CrmCampaignDispatchCache.hold(
       campaignId,
       channel,
-      (pending.value.length - 1) * interval,
+      (chained ? DISPATCH_BATCH : pending.value.length - 1) * interval,
     )
-    if (pending.value.length === DISPATCH_BATCH) {
+    if (chained) {
       await enqueueDispatchAt(
         campaignId,
         channel,

@@ -290,6 +290,12 @@ describe('dispatch()', () => {
     expect(add.mock.calls[0][2].delay).toBe(
       DISPATCH_BATCH * SEND_INTERVAL_MS.ZAPI,
     )
+    // The hold lasts until the chained round, so no second pace can start.
+    expect(CrmCampaignDispatchCache.hold).toHaveBeenLastCalledWith(
+      'c1',
+      'WHATSAPP',
+      DISPATCH_BATCH * SEND_INTERVAL_MS.ZAPI,
+    )
 
     lookup.findConnection.mockResolvedValue(
       ok(connection({ provider: 'META' })),
@@ -887,7 +893,7 @@ describe('send() — WhatsApp', () => {
     ])
   })
 
-  it('should let one manual resend go past the attempts cap, but not a normal row', async () => {
+  it('should let only the first manual resend go past the attempts cap', async () => {
     const rules = vi.mocked(CrmCampaignRulesRepository)
     rules.countAttempts.mockResolvedValue(ok(5))
     const rowWith = (whatsappResendCount: number) =>
@@ -922,6 +928,13 @@ describe('send() — WhatsApp', () => {
       expectOk(await CrmCampaignSendService.send('c1', 'r1', 'WHATSAPP', NOW)),
     ).toMatchObject({ status: 'sent' })
     expect(rules.countAttempts).not.toHaveBeenCalled()
+
+    // Only the first resend is an extra attempt: the next one counts again.
+    rowWith(2)
+    expect(
+      expectOk(await CrmCampaignSendService.send('c1', 'r1', 'WHATSAPP', NOW)),
+    ).toEqual({ status: 'skipped', reason: 'max_attempts' })
+    expect(rules.countAttempts).toHaveBeenCalledTimes(1)
   })
 
   it('should respect the Meta daily tier cap', async () => {
