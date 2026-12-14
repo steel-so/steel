@@ -73,6 +73,7 @@ import {
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppAiKnowledgeDocumentRepository } from '@/src/repositories/whatsapp-ai-knowledge-document.repository'
+import { WhatsAppAiMediaRepository } from '@/src/repositories/whatsapp-ai-media.repository'
 import { WhatsAppBroadcastRepository } from '@/src/repositories/whatsapp-broadcast.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
@@ -818,5 +819,126 @@ describe('WhatsAppAiReplyService.generateReply() — AI actions (T3)', () => {
     expect(calls[1]?.toolChoice).toBeUndefined()
     expect(calls[2]?.toolChoice).toBeUndefined()
     expect(calls[3]?.toolChoice).toBe('none')
+  })
+
+  function expectNoHandoff() {
+    for (const [, data] of mockedConversationRepo.update.mock.calls) {
+      expect(data).not.toEqual(expect.objectContaining({ aiHandoff: true }))
+    }
+  }
+
+  it('should not hand off when a tool already acted and the AI writes nothing', async () => {
+    arrange()
+    const tools: ZapAiTools = {
+      specs: [
+        { name: 'zap_message_send_text', description: 'd', parameters: {} },
+      ],
+      names: new Set(['zap_message_send_text']),
+      run: vi.fn(async () => '{"status":"done"}'),
+      acted: vi.fn(() => true),
+    }
+    vi.mocked(loadZapAiTools).mockResolvedValueOnce(tools)
+    withChat(
+      vi
+        .fn<AiProvider['chat']>()
+        .mockResolvedValueOnce(toolUse('zap_message_send_text'))
+        .mockResolvedValueOnce(response('')),
+    )
+
+    expect(expectOk(await generate())).toEqual({
+      status: 'skipped',
+      reason: 'empty_completion',
+    })
+    expect(tools.run).toHaveBeenCalledTimes(1)
+    // The tool result is judged against THIS conversation.
+    expect(tools.acted).toHaveBeenCalledWith(
+      'zap_message_send_text',
+      '{"status":"done"}',
+      expect.anything(),
+      expect.any(String),
+    )
+    expectNoHandoff()
+  })
+
+  it.each([
+    ['a read tool', '{"status":"done"}'],
+    ['a write waiting for approval', '{"status":"pending_confirmation"}'],
+    ['a failed write', '{"status":"error"}'],
+    ['a CRM write that did not message the customer', '{"status":"done"}'],
+  ])(
+    'should hand off when the only tool was %s and the AI writes nothing',
+    async (_name, content) => {
+      arrange({ conversation: { assignedUserId: null } })
+      const tools: ZapAiTools = {
+        specs: [{ name: 'zap_tool', description: 'd', parameters: {} }],
+        names: new Set(['zap_tool']),
+        run: vi.fn(async () => content),
+        acted: () => false,
+      }
+      vi.mocked(loadZapAiTools).mockResolvedValueOnce(tools)
+      withChat(
+        vi
+          .fn<AiProvider['chat']>()
+          .mockResolvedValueOnce(toolUse('zap_tool'))
+          .mockResolvedValueOnce(response('')),
+      )
+
+      expect(expectOk(await generate())).toEqual({
+        status: 'skipped',
+        reason: 'empty_completion',
+      })
+      expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+        CONV,
+        expect.objectContaining({ aiActive: false, aiHandoff: true }),
+      )
+    },
+  )
+
+  it('should not hand off when the AI picked a media file and writes nothing', async () => {
+    arrange()
+    vi.spyOn(
+      WhatsAppAiMediaRepository,
+      'listByWorkspace',
+    ).mockResolvedValueOnce(
+      ok([
+        {
+          id: 'media1',
+          workspaceId: WS,
+          key: 'tabela',
+          name: 'Tabela',
+          whenToSend: 'Quando pedirem a tabela',
+          mediaUrl: 'https://cdn.example.com/t.jpg',
+          mediaType: 'IMAGE',
+          mimeType: 'image/jpeg',
+          fileName: 't.jpg',
+          sizeBytes: 10,
+          active: true,
+          createdById: 'u1',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
+    )
+    const mediaCall = [
+      { id: 'call0', name: 'enviar_midia', arguments: { arquivo: 'tabela' } },
+    ]
+    withChat(
+      vi
+        .fn<AiProvider['chat']>()
+        .mockResolvedValueOnce({
+          text: '',
+          toolCalls: mediaCall,
+          message: { role: 'assistant', content: '', toolCalls: mediaCall },
+          usage: { inputTokens: 7, outputTokens: 3 },
+          stopReason: 'tool_use',
+        })
+        .mockResolvedValueOnce(response('')),
+    )
+
+    expect(expectOk(await generate())).toEqual({
+      status: 'skipped',
+      reason: 'empty_completion',
+    })
+    expectNoHandoff()
   })
 })

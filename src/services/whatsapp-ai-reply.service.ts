@@ -427,6 +427,10 @@ async function handOffAiLoop(input: {
   conversationId: string
   assigned: boolean
   reason: string
+  /** Timeline note; defaults to the loop note. */
+  note?: string
+  /** Audit trigger; defaults to `ai_loop`. */
+  trigger?: string
 }): Promise<void> {
   const { workspaceId, conversationId } = input
   const base = { component: 'WhatsappAiReply', workspaceId, conversationId }
@@ -453,7 +457,7 @@ async function handOffAiLoop(input: {
       kind: 'AI_GUARDRAIL_HANDOFF',
       source: 'AI_GUARDRAIL',
       actorUserId: null,
-      reason: AI_LOOP_NOTE,
+      reason: input.note ?? AI_LOOP_NOTE,
     })
     if (!event.ok) {
       logger.error('queue.whatsapp_ai_reply.loop_event_failed', {
@@ -468,7 +472,7 @@ async function handOffAiLoop(input: {
       targetId: conversationId,
       meta: {
         aiHandoff: true,
-        trigger: 'ai_loop',
+        trigger: input.trigger ?? 'ai_loop',
         loop: input.reason,
         actor: 'system',
       },
@@ -489,6 +493,33 @@ async function handOffAiLoop(input: {
       message: error instanceof Error ? error.message : String(error),
     })
   }
+}
+
+const AI_NO_REPLY_NOTE =
+  'A IA não conseguiu responder ao cliente. Assuma a conversa.'
+
+/**
+ * The AI ran but nothing reached the customer (empty answer, provider or send
+ * failure): the conversation goes to a person instead of staying in silence
+ * with the AI on. Same effect as the loop handoff, with its own note.
+ */
+async function handOffNoReply(input: {
+  workspaceId: string
+  conversationId: string
+  assigned: boolean
+  reason: 'empty_completion' | 'provider_failed' | 'send_failed'
+}): Promise<void> {
+  logger.warn('queue.whatsapp_ai_reply.no_reply_handoff', {
+    component: 'WhatsappAiReply',
+    workspaceId: input.workspaceId,
+    conversationId: input.conversationId,
+    reason: input.reason,
+  })
+  await handOffAiLoop({
+    ...input,
+    note: AI_NO_REPLY_NOTE,
+    trigger: `ai_${input.reason}`,
+  })
 }
 
 /**
@@ -735,6 +766,8 @@ export const WhatsAppAiReplyService = {
       mediaType: row.mediaType === 'VIDEO' ? 'VIDEO' : 'IMAGE',
     }))
     const mediaToSend: typeof mediaLibrary = []
+    // A tool already sent the customer a message: an empty text is not silence.
+    let toolRan = false
     // A5: mandatory-step procedures (null = nothing to offer this turn).
     const procedureStart = await AiProcedureRuntime.beginTurn({
       workspaceId,
@@ -839,6 +872,16 @@ export const WhatsAppAiReplyService = {
               conversationId,
               tainted: call.guard?.tainted() ?? false,
             })
+            if (
+              zapTools.acted?.(
+                toolCall.name,
+                content,
+                toolCall.arguments,
+                conversationId,
+              )
+            ) {
+              toolRan = true
+            }
           } else {
             const toolResult =
               toolCall.name === CHECK_APPOINTMENT_TOOL_NAME
@@ -875,6 +918,12 @@ export const WhatsAppAiReplyService = {
 
       replyText = response.text.trim()
     } catch (error) {
+      await handOffNoReply({
+        workspaceId,
+        conversationId,
+        assigned: Boolean(conversation.assignedUserId),
+        reason: 'provider_failed',
+      })
       return ok({
         status: 'failed',
         reason: 'provider_failed',
@@ -924,7 +973,17 @@ export const WhatsAppAiReplyService = {
 
     if (!replyText) {
       // The AI may act without writing (e.g. close a finished conversation).
-      await runCampaignActions()
+      const actions = await runCampaignActions()
+      // Nothing to say, nothing done and no file to send: the customer would
+      // be left in silence with the AI still on, so a person takes over.
+      if (actions === 0 && mediaToSend.length === 0 && !toolRan) {
+        await handOffNoReply({
+          workspaceId,
+          conversationId,
+          assigned: Boolean(conversation.assignedUserId),
+          reason: 'empty_completion',
+        })
+      }
       return ok({ status: 'skipped', reason: 'empty_completion' })
     }
 
@@ -974,6 +1033,12 @@ export const WhatsAppAiReplyService = {
         // A failed send must not keep a conversation with the AI that
         // decided to hand it off.
         if (!shouldHandoff) {
+          await handOffNoReply({
+            workspaceId,
+            conversationId,
+            assigned: Boolean(conversation.assignedUserId),
+            reason: 'send_failed',
+          })
           return ok({
             status: 'failed',
             reason: 'send_failed',

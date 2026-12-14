@@ -286,6 +286,11 @@ describe('WhatsAppAiReplyService.generateReply() — AI campaigns', () => {
     expect(outcome).toEqual({ status: 'skipped', reason: 'empty_completion' })
     expect(WhatsAppSend.text).not.toHaveBeenCalled()
     expect(WhatsAppAiCampaignActionService.run).toHaveBeenCalledTimes(1)
+    // The action ran, so this is not silence: no handoff.
+    for (const [, data] of vi.mocked(WhatsAppConversationRepository).update.mock
+      .calls) {
+      expect(data).not.toEqual(expect.objectContaining({ aiHandoff: true }))
+    }
   })
 
   it.each([

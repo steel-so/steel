@@ -47,6 +47,11 @@ const TOOLS = {
   },
   act_lookup: { name: 'act_lookup', kind: 'READ', module: null },
   act_run: { name: 'act_run', kind: 'ACTION', module: null },
+  zap_message_send_text: {
+    name: 'zap_message_send_text',
+    kind: 'ACTION',
+    module: null,
+  },
   sd_cancel_ticket: {
     name: 'sd_cancel_ticket',
     kind: 'DELETE',
@@ -229,5 +234,85 @@ describe('ZapAiTools.run', () => {
     const out = JSON.parse((await tools?.run(call('act_run'))) ?? '')
     expect(out.status).toBe('error')
     expect(expectOk(ok(out)).error.code).toBe('DATABASE_ERROR')
+  })
+})
+
+describe('ZapAiTools.acted', () => {
+  it('should be true only for a message-sending tool that finished with status done', async () => {
+    config([
+      { toolName: 'act_lookup', mode: 'AUTO' },
+      { toolName: 'act_run', mode: 'AUTO' },
+      { toolName: 'zap_message_send_text', mode: 'AUTO' },
+    ])
+    const tools = await loadZapAiTools('ws1')
+    expect(
+      tools?.acted?.(
+        'zap_message_send_text',
+        '{"status":"done"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(true)
+    // Reads and writes that do not message the customer are not an answer.
+    expect(
+      tools?.acted?.(
+        'act_lookup',
+        '{"status":"done"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
+    expect(
+      tools?.acted?.(
+        'act_run',
+        '{"status":"done"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
+    expect(
+      tools?.acted?.(
+        'zap_message_send_text',
+        '{"status":"pending_confirmation"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
+    expect(
+      tools?.acted?.(
+        'zap_message_send_text',
+        '{"status":"error"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
+    expect(
+      tools?.acted?.(
+        'zap_message_send_text',
+        'not json',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
+    // A message sent to ANOTHER conversation does not answer this customer.
+    expect(
+      tools?.acted?.(
+        'zap_message_send_text',
+        '{"status":"done"}',
+        { conversationId: 'other' },
+        'conv1',
+      ),
+    ).toBe(false)
+    expect(
+      tools?.acted?.('zap_message_send_text', '{"status":"done"}', {}, 'conv1'),
+    ).toBe(false)
+    expect(
+      tools?.acted?.(
+        'unknown',
+        '{"status":"done"}',
+        { conversationId: 'conv1' },
+        'conv1',
+      ),
+    ).toBe(false)
   })
 })

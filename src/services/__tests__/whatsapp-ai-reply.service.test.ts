@@ -714,10 +714,22 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
     )
     expect(mockedAiUsage.record).toHaveBeenCalled()
     expect(mockedSend.text).not.toHaveBeenCalled()
+    // No silence: a person takes over when the provider call fails.
+    expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+      CONV,
+      expect.objectContaining({
+        aiActive: false,
+        aiHandoff: true,
+        status: 'IN_PROGRESS',
+      }),
+    )
   })
 
   it('should skip with empty_completion when the model returns no text', async () => {
-    arrange()
+    arrange({ conversation: { assignedUserId: null } })
+    vi.mocked(WhatsAppConversationEventRepository).create.mockResolvedValue(
+      ok({} as never),
+    )
     mockedAiUsage.prepare.mockResolvedValue(
       ok(preparedCall(vi.fn(async () => response('   ')))),
     )
@@ -729,6 +741,33 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
       }),
     )
     expect(outcome).toEqual({ status: 'skipped', reason: 'empty_completion' })
+    // No silence: nothing was said or done, so a person takes over.
+    expect(
+      vi.mocked(WhatsAppConversationEventRepository).create,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'AI_GUARDRAIL_HANDOFF',
+        reason: 'A IA não conseguiu responder ao cliente. Assuma a conversa.',
+      }),
+    )
+    expect(auditMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meta: expect.objectContaining({ trigger: 'ai_empty_completion' }),
+      }),
+    )
+    expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+      CONV,
+      expect.objectContaining({ queuedAt: expect.any(Date) }),
+    )
+    expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+      CONV,
+      expect.objectContaining({
+        aiActive: false,
+        aiHandoff: true,
+        status: 'IN_PROGRESS',
+      }),
+    )
+    expect(mockedSend.text).not.toHaveBeenCalled()
   })
 
   it('should report send_failed without persisting when the provider send fails', async () => {
@@ -750,6 +789,15 @@ describe('WhatsAppAiReplyService.generateReply()', () => {
       expect.objectContaining({ status: 'failed', reason: 'send_failed' }),
     )
     expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+    // No silence: a failed send hands the conversation to a person.
+    expect(mockedConversationRepo.update).toHaveBeenCalledWith(
+      CONV,
+      expect.objectContaining({
+        aiActive: false,
+        aiHandoff: true,
+        status: 'IN_PROGRESS',
+      }),
+    )
   })
 
   it('should propagate database errors', async () => {

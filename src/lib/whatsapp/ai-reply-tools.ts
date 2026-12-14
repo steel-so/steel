@@ -39,6 +39,13 @@ const PENDING_NOTE =
 
 const ALWAYS_WITH_ACTIONS = 'act_list_connectors'
 
+/** Tools whose success means the customer already got a message. */
+const CUSTOMER_MESSAGE_TOOLS: ReadonlySet<string> = new Set([
+  'zap_message_send_text',
+  'zap_template_send',
+  'zap_media_send',
+])
+
 export interface ZapAiTools {
   specs: AiToolSpec[]
   names: ReadonlySet<string>
@@ -48,6 +55,19 @@ export interface ZapAiTools {
     conversationId: string
     tainted: boolean
   }): Promise<string>
+  /**
+   * True when `content` (the result of `run`) means a tool really sent a
+   * message to the customer (text, template or media) — not a read, a CRM
+   * write, a request waiting for approval or a failure — and only when it
+   * went to `conversationId` (the tools take a free conversation id, so a
+   * message to another chat does not answer this customer).
+   */
+  acted?(
+    toolName: string,
+    content: string,
+    args: unknown,
+    conversationId: string,
+  ): boolean
 }
 
 function errorContent(code: string, message: string): string {
@@ -87,6 +107,22 @@ export async function loadZapAiTools(
   return {
     specs: toToolSpecs(tools),
     names: new Set(byName.keys()),
+    acted(toolName, content, args, conversationId) {
+      if (!CUSTOMER_MESSAGE_TOOLS.has(toolName) || !byName.has(toolName)) {
+        return false
+      }
+      if (
+        (args as { conversationId?: unknown } | null)?.conversationId !==
+        conversationId
+      ) {
+        return false
+      }
+      try {
+        return (JSON.parse(content) as { status?: unknown }).status === 'done'
+      } catch {
+        return false
+      }
+    },
     async run({ toolCall, conversationId, tainted }) {
       const tool = byName.get(toolCall.name)
       if (!tool) {
