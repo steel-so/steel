@@ -7,6 +7,8 @@ vi.mock('@/src/repositories/whatsapp-conversation.repository')
 vi.mock('@/src/repositories/crm-lead-funnel.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/whatsapp-scheduling.repository')
+vi.mock('@/src/repositories/crm-lead-signal.repository')
+vi.mock('../authz')
 vi.mock('../crm-lead-signal.service')
 vi.mock('../crm-lead-funnel-trigger')
 vi.mock('../crm-notification-helpers')
@@ -14,9 +16,11 @@ vi.mock('../crm-notification-helpers')
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
+import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppSchedulingSettingsRepository } from '@/src/repositories/whatsapp-scheduling.repository'
+import { assertModuleEnabled } from '../authz'
 import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from '../crm-lead-signal.service'
 import { notifyCrmCommercialInterest } from '../crm-notification-helpers'
@@ -30,6 +34,8 @@ const trigger = vi.mocked(CrmLeadFunnelTrigger)
 const signals = vi.mocked(CrmLeadSignalService)
 const notify = vi.mocked(notifyCrmCommercialInterest)
 const scheduling = vi.mocked(WhatsAppSchedulingSettingsRepository)
+const signalRepo = vi.mocked(CrmLeadSignalRepository)
+const moduleGate = vi.mocked(assertModuleEnabled)
 
 const message = {
   id: 'm1',
@@ -56,6 +62,8 @@ beforeEach(() => {
     ok({ id: 'l1', name: 'Jane', ownerId: 'u1' } as never),
   )
   notify.mockResolvedValue(1)
+  signalRepo.findRefusalLostLeads.mockResolvedValue(ok([]))
+  moduleGate.mockResolvedValue(ok(undefined) as never)
 })
 
 describe('WhatsAppLeadIntentService commercial interest hook', () => {
@@ -275,5 +283,83 @@ describe('WhatsAppLeadIntentService reply key', () => {
       [],
     )
     expect(replyKey()).toBe('whatsapp:replied:c1:2026-12-15')
+  })
+})
+
+describe('WhatsAppLeadIntentService lost lead warning', () => {
+  const lost = { id: 'l9', name: 'Acme', ownerId: 'u1' }
+
+  beforeEach(() => {
+    signalRepo.findRefusalLostLeads.mockResolvedValue(ok([lost]))
+  })
+
+  it('warns the owner once per lead and local day when a refusal-lost lead asks for price', async () => {
+    await Service.apply(message, ['price_requested'])
+    await flush()
+
+    expect(signalRepo.findRefusalLostLeads).toHaveBeenCalledWith(
+      'ws1',
+      { personId: 'p1', phone: '5511999990000' },
+      'commercial_refusal',
+    )
+    expect(notify).toHaveBeenCalledWith({
+      workspaceId: 'ws1',
+      leadId: 'l9',
+      leadName: 'Acme',
+      ownerId: 'u1',
+      snippet: '',
+      channel: 'WHATSAPP',
+      messageId: 'm1',
+      lostLeadDay: '2026-12-08',
+    })
+  })
+
+  it('keeps the same day key for a second message of the day, so the notice dedupes', async () => {
+    await Service.apply(message, ['demo_requested'])
+    await Service.apply(
+      { ...message, id: 'm2', createdAt: new Date('2026-12-08T20:00:00Z') },
+      ['price_requested'],
+    )
+    await flush()
+
+    const days = notify.mock.calls
+      .map(([input]) => input.lostLeadDay)
+      .filter(Boolean)
+    expect(days).toEqual(['2026-12-08', '2026-12-08'])
+  })
+
+  it('does not warn on a greeting or a new refusal', async () => {
+    await Service.apply({ ...message, text: 'Oi, boa tarde' }, null)
+    await Service.apply({ ...message, text: 'Não tenho interesse' }, null)
+    await flush()
+
+    expect(signalRepo.findRefusalLostLeads).not.toHaveBeenCalled()
+  })
+
+  it('does not warn for an info request alone', async () => {
+    await Service.apply(message, ['info_requested'])
+    await flush()
+
+    expect(signalRepo.findRefusalLostLeads).not.toHaveBeenCalled()
+  })
+
+  it('does not warn when the CRM module is off', async () => {
+    moduleGate.mockResolvedValue({ ok: false, error: { code: 'X' } } as never)
+
+    await Service.apply(message, ['price_requested'])
+    await flush()
+
+    expect(signalRepo.findRefusalLostLeads).not.toHaveBeenCalled()
+  })
+
+  it('does not warn when no refusal-lost lead matches (open or manual loss)', async () => {
+    signalRepo.findRefusalLostLeads.mockResolvedValue(ok([]))
+
+    await Service.apply(message, ['price_requested'])
+    await flush()
+
+    expect(
+      notify.mock.calls.filter(([input]) => input.lostLeadDay),
+    ).toHaveLength(0)
   })
 })

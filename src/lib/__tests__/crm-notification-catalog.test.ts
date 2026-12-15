@@ -111,6 +111,27 @@ describe('templates', () => {
     expect(copy.body).toContain('“quero fechar o plano ainda hoje”')
   })
 
+  it('should warn about a lost lead asking again without quoting the message', () => {
+    const def = CRM_NOTIFICATION_CATALOG.COMMERCIAL_INTEREST_AI
+    const payload = {
+      leadId: 'l1',
+      leadName: 'Acme',
+      ownerId: 'u1',
+      snippet: 'quanto custa o plano secreto?',
+      messageId: 'm1',
+      lostLeadDay: '2026-12-15',
+    }
+    const copy = def.template(payload)
+    expect(copy.title).toBe('Lead perdido voltou a pedir preço/demo: Acme')
+    expect(copy.body).not.toContain('secreto')
+    expect(copy.path).toBe('/crm/leads?record=l1')
+    expect(def.entityId(payload)).toBe('lost:l1:2026-12-15')
+    expect(def.entityId({ ...payload, messageId: 'm2' })).toBe(
+      'lost:l1:2026-12-15',
+    )
+    expect(def.entityId({ ...payload, lostLeadDay: undefined })).toBe('m1')
+  })
+
   it('should carry the revert deep link of an automatic stage change', () => {
     const copy = CRM_NOTIFICATION_CATALOG.STAGE_AUTO_CHANGED.template({
       leadId: 'l1',

@@ -62,6 +62,71 @@ export const CrmLeadSignalRepository = {
   },
 
   /**
+   * Leads of the contact closed as Lost by the automatic refusal (loss reason
+   * "no interest" and the latest stage move is that automatic one, so a manual
+   * loss or a reopened lead does not match). Empty when the contact still has
+   * an open lead. Used to warn the owner, never to score.
+   */
+  async findRefusalLostLeads(
+    workspaceId: string,
+    contact: { personId?: string | null; phone?: string },
+    refusalSource: string,
+  ): Promise<Result<{ id: string; name: string; ownerId: string | null }[]>> {
+    const digits = (contact.phone ?? '').replace(/\D/g, '')
+    const tail = digits.length >= 8 ? digits.slice(-8) : ''
+    const personId = contact.personId ?? null
+    if (!tail && !personId) return ok([])
+    try {
+      const rows = await prisma.$queryRaw<
+        { id: string; name: string; owner_id: string | null }[]
+      >`
+        SELECT l.id, l.name, l.owner_id FROM crm_leads l
+        WHERE l.workspace_id = ${workspaceId}
+          AND l.deleted_at IS NULL
+          AND l.stage = 'LOST'
+          AND l.loss_reason = 'NO_INTEREST'
+          AND (
+            (${personId}::text IS NOT NULL AND l.converted_person_id = ${personId})
+            OR (${tail} <> '' AND EXISTS (
+              SELECT 1 FROM unnest(l.phones) p
+              WHERE right(regexp_replace(p, '\\D', '', 'g'), 8) = ${tail}
+            ))
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM crm_leads o
+            WHERE o.workspace_id = ${workspaceId}
+              AND o.deleted_at IS NULL
+              AND o.stage NOT IN ('WON', 'LOST')
+              AND (
+                (${personId}::text IS NOT NULL AND o.converted_person_id = ${personId})
+                OR (${tail} <> '' AND EXISTS (
+                  SELECT 1 FROM unnest(o.phones) p
+                  WHERE right(regexp_replace(p, '\\D', '', 'g'), 8) = ${tail}
+                ))
+              )
+          )
+          AND (
+            SELECT e.mode = 'AUTOMATIC' AND e.event = 'SALE_LOST'
+              AND e.source = ${refusalSource}
+            FROM crm_lead_stage_events e
+            WHERE e.lead_id = l.id AND e.reverted_at IS NULL
+            ORDER BY e.created_at DESC LIMIT 1
+          ) IS TRUE
+        ORDER BY l.closed_at DESC NULLS LAST
+        LIMIT 1`
+      return ok(
+        rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          ownerId: row.owner_id,
+        })),
+      )
+    } catch (error) {
+      return err(dbError('Failed to find the refusal-lost leads', error))
+    }
+  },
+
+  /**
    * Files a signal once (`lead × kind × eventKey`), books its points and
    * reclassifies the lead, all in one transaction. A manual score or
    * temperature is kept: the signal and its points are still stored, so going

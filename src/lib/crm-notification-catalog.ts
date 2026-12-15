@@ -96,6 +96,12 @@ export interface CrmNotificationPayloads {
     channel?: 'WHATSAPP' | 'EMAIL'
     /** Message id: one notice per message. */
     messageId: string
+    /**
+     * Set when the lead is Lost by an automatic refusal and asked for price or
+     * a demo again: local day of the message. The notice carries no excerpt and
+     * is sent once per lead and day.
+     */
+    lostLeadDay?: string
   }
   STAGE_AUTO_CHANGED: BasePayload & {
     leadId: string
@@ -310,14 +316,22 @@ export const CRM_NOTIFICATION_CATALOG: {
     defaultChannels: { inApp: true, email: false },
     defaultRecipients: ['OWNER'],
     dedupeWindow: 'once',
-    entityId: (p) => p.messageId,
-    template: (p) => ({
-      title: `Interesse comercial: ${p.leadName}`,
-      body: `A IA viu sinal de compra${
-        p.channel ? ` no ${CHANNEL_LABEL[p.channel]}` : ''
-      }: “${snippetOf(p.snippet)}”`,
-      path: leadPath(p.leadId),
-    }),
+    entityId: (p) =>
+      p.lostLeadDay ? `lost:${p.leadId}:${p.lostLeadDay}` : p.messageId,
+    template: (p) =>
+      p.lostLeadDay
+        ? {
+            title: `Lead perdido voltou a pedir preço/demo: ${p.leadName}`,
+            body: 'O lead segue como Perdido. Abra o lead e reabra se fizer sentido retomar.',
+            path: leadPath(p.leadId),
+          }
+        : {
+            title: `Interesse comercial: ${p.leadName}`,
+            body: `A IA viu sinal de compra${
+              p.channel ? ` no ${CHANNEL_LABEL[p.channel]}` : ''
+            }: “${snippetOf(p.snippet)}”`,
+            path: leadPath(p.leadId),
+          },
   }),
   STAGE_AUTO_CHANGED: define({
     id: 'STAGE_AUTO_CHANGED',

@@ -45,6 +45,109 @@ beforeEach(() => {
 })
 
 describe('CrmLeadSignalRepository', () => {
+  describe('findRefusalLostLeads()', () => {
+    const SOURCE = 'commercial_refusal'
+
+    async function lostLead(
+      workspaceId: string,
+      userId: string,
+      stageEvent: { mode: 'AUTOMATIC' | 'MANUAL'; source: string } | null,
+      overrides: Record<string, unknown> = {},
+    ) {
+      const lead = await prisma.crmLead.create({
+        data: {
+          name: 'Perdido',
+          workspaceId,
+          createdById: userId,
+          phones: ['+55 13 99127-9910'],
+          stage: 'LOST',
+          closeResult: 'LOST',
+          lossReason: 'NO_INTEREST',
+          closedAt: new Date(),
+          ...overrides,
+        },
+      })
+      if (stageEvent) {
+        await prisma.crmLeadStageEvent.create({
+          data: {
+            leadId: lead.id,
+            workspaceId,
+            fromStage: 'IN_SERVICE',
+            toStage: 'LOST',
+            mode: stageEvent.mode,
+            event: stageEvent.mode === 'AUTOMATIC' ? 'SALE_LOST' : null,
+            source: stageEvent.source,
+          },
+        })
+      }
+      return lead
+    }
+
+    it('should find a lead lost by the automatic refusal, matched by phone', async () => {
+      const { workspace, user } = await seedBase()
+      const lead = await lostLead(workspace.id, user.id, {
+        mode: 'AUTOMATIC',
+        source: SOURCE,
+      })
+
+      const found = expectOk(
+        await Repo.findRefusalLostLeads(
+          workspace.id,
+          { phone: '5513991279910' },
+          SOURCE,
+        ),
+      )
+
+      expect(found.map((row) => row.id)).toEqual([lead.id])
+    })
+
+    it('should ignore a manual loss and another workspace', async () => {
+      const { workspace, user } = await seedBase()
+      const other = await seedWorkspace()
+      await lostLead(workspace.id, user.id, {
+        mode: 'MANUAL',
+        source: 'manual',
+      })
+      await lostLead(other.id, user.id, { mode: 'AUTOMATIC', source: SOURCE })
+
+      const found = expectOk(
+        await Repo.findRefusalLostLeads(
+          workspace.id,
+          { phone: '5513991279910' },
+          SOURCE,
+        ),
+      )
+
+      expect(found).toEqual([])
+    })
+
+    it('should return nothing while the contact has an open lead', async () => {
+      const { workspace, user } = await seedBase()
+      await lostLead(workspace.id, user.id, {
+        mode: 'AUTOMATIC',
+        source: SOURCE,
+      })
+      await prisma.crmLead.create({
+        data: {
+          name: 'Aberto',
+          workspaceId: workspace.id,
+          createdById: user.id,
+          phones: ['5513991279910'],
+        },
+      })
+
+      const found = expectOk(
+        await Repo.findRefusalLostLeads(
+          workspace.id,
+          { phone: '5513991279910' },
+          SOURCE,
+        ),
+      )
+
+      expect(found).toEqual([])
+    })
+  })
+
   describe('findOpenLeadIds()', () => {
     it('should match open leads by person, e-mail or the last 8 phone digits', async () => {
       const { workspace, user } = await seedBase()

@@ -8,9 +8,11 @@ import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
 import { localDayKey } from '@/src/lib/local-day'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
+import { CrmLeadSignalRepository } from '@/src/repositories/crm-lead-signal.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppSchedulingSettingsRepository } from '@/src/repositories/whatsapp-scheduling.repository'
+import { assertModuleEnabled } from './authz'
 import { COMMERCIAL_REFUSAL_SOURCE } from './crm-lead-automation.service'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from './crm-lead-signal.service'
@@ -23,6 +25,12 @@ type InboundMessage = Pick<
   WhatsAppMessage,
   'id' | 'workspaceId' | 'conversationId' | 'text' | 'createdAt'
 >
+
+/** Only a price or demo request makes a refusal-lost lead worth a warning. */
+const LOST_LEAD_WARNING_KINDS: LeadSignalKind[] = [
+  'price_requested',
+  'demo_requested',
+]
 
 /** Tells the lead owner (catalog notice) about the message that showed interest. */
 async function notifyLeadOwner(
@@ -48,6 +56,46 @@ async function notifyLeadOwner(
     })
   } catch (error) {
     logger.warn('whatsapp.lead_intent_notify_failed', {
+      component: 'WhatsAppLeadIntentService',
+      messageId: message.id,
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
+
+/**
+ * A lead the automatic refusal closed asked for price or a demo again: tell
+ * the owner, once per lead and local day, and leave the lead Lost (no points,
+ * no stage or temperature change). The notice carries no message excerpt.
+ */
+async function warnLostLeadInterest(
+  ref: { workspaceId: string; personId: string | null; phone: string },
+  message: InboundMessage,
+  day: string,
+): Promise<void> {
+  try {
+    const crm = await assertModuleEnabled(ref.workspaceId, 'CRM')
+    if (!crm.ok) return
+    const lost = await CrmLeadSignalRepository.findRefusalLostLeads(
+      ref.workspaceId,
+      { personId: ref.personId, phone: ref.phone },
+      COMMERCIAL_REFUSAL_SOURCE,
+    )
+    if (!lost.ok) return
+    for (const lead of lost.value) {
+      await notifyCrmCommercialInterest({
+        workspaceId: ref.workspaceId,
+        leadId: lead.id,
+        leadName: lead.name,
+        ownerId: lead.ownerId,
+        snippet: '',
+        channel: 'WHATSAPP',
+        messageId: message.id,
+        lostLeadDay: day,
+      })
+    }
+  } catch (error) {
+    logger.warn('whatsapp.lost_lead_interest_failed', {
       component: 'WhatsAppLeadIntentService',
       messageId: message.id,
       message: error instanceof Error ? error.message : String(error),
@@ -146,6 +194,18 @@ export const WhatsAppLeadIntentService = {
           COMMERCIAL_REFUSAL_SOURCE,
           message.id,
           { lossReason: 'NO_INTEREST' },
+        )
+      }
+
+      if (signals.some((kind) => LOST_LEAD_WARNING_KINDS.includes(kind))) {
+        void warnLostLeadInterest(
+          {
+            workspaceId: message.workspaceId,
+            personId: contact.value.crmPersonId,
+            phone: contact.value.waId,
+          },
+          message,
+          day,
         )
       }
 
