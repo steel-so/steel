@@ -167,12 +167,46 @@ describe('WhatsAppLeadIntentService automation trigger', () => {
 
 describe('WhatsAppLeadIntentService commercial refusal', () => {
   it('should ask the funnel to close the lead as lost, without the interest hook', async () => {
-    await Service.apply(message, ['commercial_refusal'])
+    await Service.apply({ ...message, text: 'Não tenho interesse' }, [
+      'commercial_refusal',
+    ])
     await flush()
 
     expect(trigger.fire).toHaveBeenCalledTimes(1)
     expect(trigger.fire).toHaveBeenCalledWith(
       { workspaceId: 'ws1', personId: 'p1', phone: '5511999990000' },
+      'SALE_LOST',
+      'commercial_refusal',
+      'm1',
+      { lossReason: 'NO_INTEREST' },
+    )
+  })
+
+  it('should not close the lead when the AI reads a postponement as a refusal', async () => {
+    await Service.apply(
+      { ...message, text: 'Não preciso agora, me chama depois' },
+      ['commercial_refusal'],
+    )
+    await flush()
+    expect(trigger.fire).not.toHaveBeenCalled()
+  })
+
+  it('should not close the lead when the AI reads a mixed ask as a refusal', async () => {
+    await Service.apply(
+      { ...message, text: 'Não preciso de suporte, quero vendas' },
+      ['commercial_refusal'],
+    )
+    await flush()
+    expect(trigger.fire).not.toHaveBeenCalled()
+  })
+
+  it('should close the lead on an explicit stop request from the AI', async () => {
+    await Service.apply({ ...message, text: 'Por favor, pare de enviar' }, [
+      'commercial_refusal',
+    ])
+    await flush()
+    expect(trigger.fire).toHaveBeenCalledWith(
+      expect.anything(),
       'SALE_LOST',
       'commercial_refusal',
       'm1',

@@ -128,17 +128,22 @@ const norm = (text: string) =>
 
 /** Words that turn a "no" into "not now". */
 const DEFERRAL =
-  /\b(agora|por enquanto|no momento|mais tarde|depois|ainda|talvez|outra hora|futuramente|proximo (mes|ano))\b/
+  /\b(agora|por enquanto|no momento|mais tarde|depois|ainda|talvez|outra hora|futuramente|hoje|proximo (mes|ano))\b/
 
-/** Stop requests that stay a refusal even with a deferral word. */
+/** Stop requests that stay a refusal even with a deferral word or an ask. */
 const HARD_REFUSAL =
-  /\b(pare de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie)|ja (contratei|fechei) com outr)/
+  /\b(pare de (enviar|mandar)|pode parar de (enviar|mandar)|parar de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie|mande|manda)|ja (contratei|fechei) com outr)/
+
+/** The refusal phrases themselves; removed before looking for a commercial ask. */
+const REFUSAL_PHRASES =
+  /\b(nao (tenho|temos) interesse|sem interesse|nao quero|nao preciso|nao vou (querer|contratar)|pare de (enviar|mandar)|parar de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie|mande|manda)|ja (contratei|fechei) com outr)/g
+
+/** A positive commercial ask in the same message ("quero o plano", "quanto custa"). */
+const COMMERCIAL_ASK =
+  /\b(quero (?!cancelar|sair|parar)|gostaria|me (envie|manda|mande)|proposta|orcamento|cotacao|demo|demonstracao|preco|precos|valor|valores|quanto (custa|fica|e|sai)|plano)/
 
 const PATTERNS: [LeadSignalKind, RegExp][] = [
-  [
-    'commercial_refusal',
-    /\b(nao (tenho|temos) interesse|sem interesse|nao quero|nao preciso|nao vou (querer|contratar)|pare de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie)|ja (contratei|fechei) com outr)/,
-  ],
+  ['commercial_refusal', REFUSAL_PHRASES],
   [
     'proposal_requested',
     /\b(proposta|orcamento|cotacao|me (envie|manda|mande) (os )?(valores|planos))\b/,
@@ -161,26 +166,42 @@ const PATTERNS: [LeadSignalKind, RegExp][] = [
   ],
 ]
 
+/** True when the text postpones ("não preciso agora") without a hard stop request. */
+export function isPostponement(text: string): boolean {
+  const body = norm(text)
+  return DEFERRAL.test(body) && !HARD_REFUSAL.test(body)
+}
+
+/**
+ * True when a "no" in the text is not a firm refusal: it is a postponement or
+ * comes with a commercial ask ("não preciso de suporte, quero vendas").
+ * Only an explicit stop request stays a refusal. Closing a lead depends on it.
+ */
+export function isSoftRefusal(text: string): boolean {
+  const body = norm(text)
+  if (HARD_REFUSAL.test(body)) return false
+  if (DEFERRAL.test(body)) return true
+  return COMMERCIAL_ASK.test(body.replace(REFUSAL_PHRASES, ' '))
+}
+
 /**
  * Keyword fallback that reads a customer message for commercial signals. It
  * runs when no AI is available; the AI classifier covers context and nuance.
- * A refusal wins over any other reading of the same message.
+ * A firm refusal wins over any other reading of the same message.
  */
 export function detectCommercialSignals(text: string): LeadSignalKind[] {
   const body = norm(text)
-  const found = PATTERNS.filter(([, pattern]) => pattern.test(body)).map(
-    ([kind]) => kind,
+  const found = PATTERNS.filter(([, pattern]) => {
+    pattern.lastIndex = 0
+    return pattern.test(body)
+  }).map(([kind]) => kind)
+  if (!found.includes('commercial_refusal')) return found
+  // "Não tenho interesse" must not also read as interest.
+  const rest = found.filter(
+    (kind) => kind !== 'commercial_refusal' && kind !== 'product_interest',
   )
-  // A refusal closes the lead, so "não preciso agora" (a postponement) must
-  // not count: only an explicit stop request survives a deferral word.
-  if (
-    found.includes('commercial_refusal') &&
-    DEFERRAL.test(body) &&
-    !HARD_REFUSAL.test(body)
-  ) {
-    return found.filter((kind) => kind !== 'commercial_refusal')
-  }
-  return found.includes('commercial_refusal') ? ['commercial_refusal'] : found
+  if (isSoftRefusal(text)) return rest
+  return ['commercial_refusal']
 }
 
 /** Signal names the AI may return; anything else is dropped. */

@@ -120,6 +120,35 @@ describe('detectCommercialSignals', () => {
     expect(detectCommercialSignals(text)).toEqual(['commercial_refusal'])
   })
 
+  it.each([
+    'Não preciso de suporte, quero vendas',
+    'Não quero pagar caro, quanto custa?',
+    'Não preciso de outro chip, quero o plano',
+    'Não vou contratar hoje, mas me manda a proposta',
+  ])('does not read the mixed ask "%s" as a refusal', (text) => {
+    expect(detectCommercialSignals(text)).not.toContain('commercial_refusal')
+  })
+
+  it('keeps the commercial ask of a mixed message as a signal', () => {
+    expect(
+      detectCommercialSignals('Não quero pagar caro, quanto custa?'),
+    ).toEqual(['price_requested'])
+  })
+
+  it('does not read a negated interest as interest', () => {
+    expect(detectCommercialSignals('Não tenho interesse por enquanto')).toEqual(
+      [],
+    )
+  })
+
+  it.each([
+    'Pode parar de enviar',
+    'Pode parar de mandar mensagem por enquanto',
+    'Já contratei com outra empresa, quero cancelar',
+  ])('keeps the stop request "%s" as a refusal', (text) => {
+    expect(detectCommercialSignals(text)).toEqual(['commercial_refusal'])
+  })
+
   it('lets a refusal override the rest of the message', () => {
     expect(
       detectCommercialSignals('Não tenho interesse, não me mande proposta'),
