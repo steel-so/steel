@@ -54,6 +54,25 @@ describe('CrmRecordSheet', () => {
     expect(screen.queryByText('ignorado')).toBeNull()
   })
 
+  it('shows the bar value as text of its own, not as a percentage, with a hint', () => {
+    renderSheet({
+      progress: {
+        label: 'Temperatura: frio',
+        value: 100,
+        valueLabel: '1665 pontos acumulados',
+        hint: 'Sem teto',
+      },
+    })
+    expect(screen.getByText('1665 pontos acumulados')).toBeTruthy()
+    expect(screen.queryByText('100%')).toBeNull()
+    expect(screen.getByTitle('Sem teto')).toBeTruthy()
+  })
+
+  it('keeps the percentage when the bar has no value label', () => {
+    renderSheet({ progress: { label: 'Progresso', value: 40 } })
+    expect(screen.getByText('40%')).toBeTruthy()
+  })
+
   it('has no menu without a delete action', () => {
     renderSheet()
     expect(screen.queryByRole('button', { name: 'Mais ações' })).toBeNull()

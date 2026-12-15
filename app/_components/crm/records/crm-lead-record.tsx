@@ -264,7 +264,7 @@ export function CrmLeadRecord({
                 <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
                   <CrmMetricCard
                     icon={StarIcon}
-                    label='Score'
+                    label='Pontos acumulados'
                     value={data?.score.total ?? lead.score}
                     hint={data ? `${data.score.events} eventos` : undefined}
                   />

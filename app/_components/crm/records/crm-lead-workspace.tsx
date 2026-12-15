@@ -64,6 +64,7 @@ import { contactAttemptDetail } from '@/src/lib/whatsapp/lead-contact'
 import type { CrmLeadDTO, CrmLeadStageDTO } from '@/types/crm-lead'
 import {
   leadProgress,
+  SCORE_HINT,
   TEMPERATURE_BAR,
   TEMPERATURE_LABELS,
   TEMPERATURES,
@@ -742,6 +743,8 @@ function LeadSheet({
       progress={{
         label: `Temperatura: ${TEMPERATURE_LABELS[lead.temperature].toLowerCase()}`,
         value: Math.min(100, Math.max(0, Math.round(score))),
+        valueLabel: `${score} pontos acumulados`,
+        hint: SCORE_HINT,
         barClassName: TEMPERATURE_BAR[lead.temperature],
       }}
       extra={

@@ -91,7 +91,15 @@ export function CrmRecordSheet({
   avatarUrl?: string | null
   actions: RecordQuickAction[]
   facts: { label: string; value?: string | null; editor?: ReactNode }[]
-  progress?: { label: string; value: number; barClassName?: string }
+  progress?: {
+    label: string
+    value: number
+    barClassName?: string
+    /** Text beside the bar; defaults to the value as a percentage. */
+    valueLabel?: string
+    /** Tooltip explaining what the bar measures. */
+    hint?: string
+  }
   activities: RecordSheetActivity[]
   notes: RecordSheetNote[]
   noteTotal: number
@@ -212,10 +220,15 @@ export function CrmRecordSheet({
         </div>
 
         {progress ? (
-          <div className='mx-5 mb-4 rounded-md border p-3'>
+          <div
+            className='mx-5 mb-4 rounded-md border p-3'
+            title={progress.hint}
+          >
             <div className='mb-2 flex items-center justify-between text-sm'>
               <span className='font-medium'>{progress.label}</span>
-              <span className='text-muted-foreground'>{progress.value}%</span>
+              <span className='text-muted-foreground'>
+                {progress.valueLabel ?? `${progress.value}%`}
+              </span>
             </div>
             <div className='h-2 overflow-hidden rounded-full bg-muted'>
               <div

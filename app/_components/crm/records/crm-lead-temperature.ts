@@ -42,3 +42,7 @@ export function leadProgress(stage: CrmLeadStageDTO): number | null {
     (LEAD_STAGES.indexOf(stage) / (LEAD_STAGES.length - 1)) * 100,
   )
 }
+
+/** What each lead measure means, so the score is not read as a percentage. */
+export const SCORE_HINT =
+  'Pontos acumulados não têm teto. O Progresso é a etapa do funil e a Temperatura é o interesse do lead.'
