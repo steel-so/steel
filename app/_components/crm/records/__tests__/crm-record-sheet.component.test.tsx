@@ -65,7 +65,9 @@ describe('CrmRecordSheet', () => {
     })
     expect(screen.getByText('1665 pontos acumulados')).toBeTruthy()
     expect(screen.queryByText('100%')).toBeNull()
-    expect(screen.getByTitle('Sem teto')).toBeTruthy()
+    const info = screen.getByRole('button', { name: 'Sem teto' })
+    info.focus()
+    expect(document.activeElement).toBe(info)
   })
 
   it('keeps the percentage when the bar has no value label', () => {
