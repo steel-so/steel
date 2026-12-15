@@ -5,10 +5,12 @@ import {
   type LeadSignalKind,
 } from '@/src/lib/crm-lead-signals'
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
+import { localDayKey } from '@/src/lib/local-day'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
+import { WhatsAppSchedulingSettingsRepository } from '@/src/repositories/whatsapp-scheduling.repository'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from './crm-lead-signal.service'
 import {
@@ -83,7 +85,16 @@ export const WhatsAppLeadIntentService = {
         },
         excerpt: message.text,
       }
-      const day = message.createdAt.toISOString().slice(0, 10)
+      // "Once a day" follows the workspace's calendar, not UTC: a reply at
+      // 21:10 in Brasília is still the same day.
+      const scheduling =
+        await WhatsAppSchedulingSettingsRepository.findByWorkspace(
+          message.workspaceId,
+        )
+      const day = localDayKey(
+        message.createdAt,
+        scheduling.ok ? scheduling.value?.timezone : null,
+      )
       await CrmLeadSignalService.record({
         ...target,
         kind: 'lead_replied',

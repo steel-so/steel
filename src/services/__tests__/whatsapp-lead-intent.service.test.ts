@@ -6,6 +6,7 @@ vi.mock('@/src/repositories/whatsapp-contact.repository')
 vi.mock('@/src/repositories/whatsapp-conversation.repository')
 vi.mock('@/src/repositories/crm-lead-funnel.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
+vi.mock('@/src/repositories/whatsapp-scheduling.repository')
 vi.mock('../crm-lead-signal.service')
 vi.mock('../crm-lead-funnel-trigger')
 vi.mock('../crm-notification-helpers')
@@ -15,6 +16,7 @@ import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
+import { WhatsAppSchedulingSettingsRepository } from '@/src/repositories/whatsapp-scheduling.repository'
 import { CrmLeadFunnelTrigger } from '../crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from '../crm-lead-signal.service'
 import { notifyCrmCommercialInterest } from '../crm-notification-helpers'
@@ -27,6 +29,7 @@ const leads = vi.mocked(CrmLeadRepository)
 const trigger = vi.mocked(CrmLeadFunnelTrigger)
 const signals = vi.mocked(CrmLeadSignalService)
 const notify = vi.mocked(notifyCrmCommercialInterest)
+const scheduling = vi.mocked(WhatsAppSchedulingSettingsRepository)
 
 const message = {
   id: 'm1',
@@ -47,6 +50,7 @@ beforeEach(() => {
     ok({ crmPersonId: 'p1', waId: '5511999990000' } as never),
   )
   signals.record.mockResolvedValue(ok(1))
+  scheduling.findByWorkspace.mockResolvedValue(ok(null))
   funnelRepo.findLeadId.mockResolvedValue(ok('l1'))
   leads.findById.mockResolvedValue(
     ok({ id: 'l1', name: 'Jane', ownerId: 'u1' } as never),
@@ -153,5 +157,45 @@ describe('WhatsAppLeadIntentService automation trigger', () => {
     await Service.apply({ ...message, text: 'bom dia' }, null)
     await flush()
     expect(emitWorkflowTrigger).not.toHaveBeenCalled()
+  })
+})
+
+describe('WhatsAppLeadIntentService reply key', () => {
+  const replyKey = () =>
+    signals.record.mock.calls.find(([e]) => e.kind === 'lead_replied')?.[0]
+      .eventKey
+
+  it('should count 23:59 and 00:10 BRT of the same local day once', async () => {
+    await Service.apply(
+      { ...message, createdAt: new Date('2026-12-15T02:59:00Z') },
+      [],
+    )
+    const late = replyKey()
+    signals.record.mockClear()
+    await Service.apply(
+      { ...message, createdAt: new Date('2026-12-15T00:10:00Z') },
+      [],
+    )
+    expect(replyKey()).toBe(late)
+    expect(late).toBe('whatsapp:replied:c1:2026-12-14')
+  })
+
+  it('should start a new key after local midnight', async () => {
+    await Service.apply(
+      { ...message, createdAt: new Date('2026-12-15T03:00:00Z') },
+      [],
+    )
+    expect(replyKey()).toBe('whatsapp:replied:c1:2026-12-15')
+  })
+
+  it('should use the zone of the workspace scheduling settings', async () => {
+    scheduling.findByWorkspace.mockResolvedValue(
+      ok({ timezone: 'Europe/Warsaw' } as never),
+    )
+    await Service.apply(
+      { ...message, createdAt: new Date('2026-12-15T00:10:00Z') },
+      [],
+    )
+    expect(replyKey()).toBe('whatsapp:replied:c1:2026-12-15')
   })
 })
