@@ -100,6 +100,26 @@ describe('detectCommercialSignals', () => {
     expect(detectCommercialSignals(text)).toEqual(expected)
   })
 
+  it.each([
+    'Agora não, obrigado',
+    'Não preciso agora',
+    'Não quero por enquanto',
+    'No momento não tenho interesse',
+    'Talvez depois, não quero agora',
+  ])('does not read the postponement "%s" as a refusal', (text) => {
+    expect(detectCommercialSignals(text)).not.toContain('commercial_refusal')
+  })
+
+  it.each([
+    'Não tenho interesse',
+    'Não preciso, obrigado',
+    'Pare de enviar mensagens agora',
+    'Me remova da lista por favor',
+    'Já contratei com outra empresa',
+  ])('keeps the clear refusal "%s"', (text) => {
+    expect(detectCommercialSignals(text)).toEqual(['commercial_refusal'])
+  })
+
   it('lets a refusal override the rest of the message', () => {
     expect(
       detectCommercialSignals('Não tenho interesse, não me mande proposta'),

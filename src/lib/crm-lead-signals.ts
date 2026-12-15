@@ -126,6 +126,14 @@ const norm = (text: string) =>
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
 
+/** Words that turn a "no" into "not now". */
+const DEFERRAL =
+  /\b(agora|por enquanto|no momento|mais tarde|depois|ainda|talvez|outra hora|futuramente|proximo (mes|ano))\b/
+
+/** Stop requests that stay a refusal even with a deferral word. */
+const HARD_REFUSAL =
+  /\b(pare de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie)|ja (contratei|fechei) com outr)/
+
 const PATTERNS: [LeadSignalKind, RegExp][] = [
   [
     'commercial_refusal',
@@ -163,6 +171,15 @@ export function detectCommercialSignals(text: string): LeadSignalKind[] {
   const found = PATTERNS.filter(([, pattern]) => pattern.test(body)).map(
     ([kind]) => kind,
   )
+  // A refusal closes the lead, so "não preciso agora" (a postponement) must
+  // not count: only an explicit stop request survives a deferral word.
+  if (
+    found.includes('commercial_refusal') &&
+    DEFERRAL.test(body) &&
+    !HARD_REFUSAL.test(body)
+  ) {
+    return found.filter((kind) => kind !== 'commercial_refusal')
+  }
   return found.includes('commercial_refusal') ? ['commercial_refusal'] : found
 }
 
