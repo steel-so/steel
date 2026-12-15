@@ -85,6 +85,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** Automations that only know the lead went silent: their loss reason is implied. */
 const NO_RESPONSE_SOURCES: readonly string[] = ['no_response']
 
+/**
+ * Source of the one close that needs no confirmation: a clear commercial
+ * refusal read from the customer's WhatsApp message (`SALE_LOST`, reason
+ * "Falta de interesse"). It skips only the stage ceiling; every other gate
+ * (automation on, closed lead, daily limit, manual edits) still applies.
+ */
+export const COMMERCIAL_REFUSAL_SOURCE = 'commercial_refusal'
+
 /** Stage each event brings the lead to (COMMERCIAL_INTEREST: the floor). */
 const TARGET_STAGE: Record<LeadAutomationEvent, CrmLeadStage> = {
   LEARN_MORE_CLICK: 'QUALIFIED',
@@ -168,12 +176,28 @@ async function apply(input: StageMoveRequest): Promise<Outcome> {
 
   if (isClosedLeadStage(lead.stage)) return skipped('lead-closed')
 
+  const refusalClose =
+    input.event === 'SALE_LOST' &&
+    input.source === COMMERCIAL_REFUSAL_SOURCE &&
+    input.lossReason === 'NO_INTEREST'
+  if (refusalClose) {
+    // A person's own call (temperature or stage) wins over the detector.
+    if (lead.temperatureManual) return skipped('manual-classification')
+    const history = await CrmLeadStageEventRepository.listByLead(
+      leadId,
+      workspaceId,
+    )
+    if (!history.ok) return history
+    if (history.value[0]?.mode === 'MANUAL') return skipped('manual-stage')
+  }
+
   const createsOpportunity = event === 'COMMERCIAL_INTEREST'
   const advances = isStageAfter(target, lead.stage)
   if (!advances && !createsOpportunity) return skipped('not-forward')
 
   if (
     advances &&
+    !refusalClose &&
     isStageAfter(target, settings.value.funnelAutomationMaxStage)
   ) {
     return skipped(

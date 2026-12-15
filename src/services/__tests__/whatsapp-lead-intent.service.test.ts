@@ -88,11 +88,16 @@ describe('WhatsAppLeadIntentService commercial interest hook', () => {
     })
   })
 
-  it('skips the hook when the only signal is a commercial refusal', async () => {
+  it('skips the interest hook when the only signal is a commercial refusal', async () => {
     await Service.apply(message, ['commercial_refusal'])
     await flush()
 
-    expect(trigger.fire).not.toHaveBeenCalled()
+    expect(trigger.fire).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'COMMERCIAL_INTEREST',
+      expect.anything(),
+      expect.anything(),
+    )
     expect(notify).not.toHaveBeenCalled()
   })
 
@@ -157,6 +162,34 @@ describe('WhatsAppLeadIntentService automation trigger', () => {
     await Service.apply({ ...message, text: 'bom dia' }, null)
     await flush()
     expect(emitWorkflowTrigger).not.toHaveBeenCalled()
+  })
+})
+
+describe('WhatsAppLeadIntentService commercial refusal', () => {
+  it('should ask the funnel to close the lead as lost, without the interest hook', async () => {
+    await Service.apply(message, ['commercial_refusal'])
+    await flush()
+
+    expect(trigger.fire).toHaveBeenCalledTimes(1)
+    expect(trigger.fire).toHaveBeenCalledWith(
+      { workspaceId: 'ws1', personId: 'p1', phone: '5511999990000' },
+      'SALE_LOST',
+      'commercial_refusal',
+      'm1',
+      { lossReason: 'NO_INTEREST' },
+    )
+  })
+
+  it('should not close the lead on interest signals', async () => {
+    await Service.apply(message, ['price_requested'])
+    await flush()
+    expect(trigger.fire).not.toHaveBeenCalledWith(
+      expect.anything(),
+      'SALE_LOST',
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    )
   })
 })
 

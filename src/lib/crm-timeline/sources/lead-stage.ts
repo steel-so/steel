@@ -54,7 +54,7 @@ export const leadStageEventSource: TimelineSource = {
           entry('lead-stage', event.id, {
             category: closing ? 'SALE_WON_LOST' : 'COMMERCIAL_MOVE',
             action: automatic ? 'stage.auto_changed' : 'stage.changed',
-            summary: `Etapa: ${stageLabel(event.fromStage)} → ${stageLabel(event.toStage)}`,
+            summary: `Etapa: ${stageLabel(event.fromStage)} → ${stageLabel(event.toStage)}${event.source === 'commercial_refusal' ? ' (recusa comercial detectada no WhatsApp)' : ''}`,
             occurredAt: event.createdAt,
             actorId: event.actorId,
             actorLabel: automatic

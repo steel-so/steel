@@ -53,7 +53,10 @@ import { CrmLeadStageEventRepository } from '@/src/repositories/crm-lead-stage-e
 import { CrmOpportunityRepository } from '@/src/repositories/crm-opportunity.repository'
 import { assertModuleEnabled, assertModuleMember } from '../authz'
 import { resolvePersonForLead } from '../crm-lead.service'
-import { CrmLeadAutomationService } from '../crm-lead-automation.service'
+import {
+  COMMERCIAL_REFUSAL_SOURCE,
+  CrmLeadAutomationService,
+} from '../crm-lead-automation.service'
 import { ensureCustomerForWonLead } from '../crm-lead-customer-hook'
 import { revertStageEvent } from '../crm-lead-stage.service'
 import { notifyCrmStageAutoChanged } from '../crm-notification-helpers'
@@ -577,6 +580,114 @@ describe('CrmLeadAutomationService.trigger()', () => {
       }),
       'DATABASE_ERROR',
     )
+  })
+})
+
+describe('CrmLeadAutomationService.trigger() commercial refusal', () => {
+  const refusal = {
+    ...base,
+    event: 'SALE_LOST' as const,
+    source: COMMERCIAL_REFUSAL_SOURCE,
+    lossReason: 'NO_INTEREST' as const,
+  }
+
+  beforeEach(() => {
+    eventRepo.listByLead.mockResolvedValue(ok([]))
+  })
+
+  it('should close as lost with the default stage ceiling', async () => {
+    givenSettings() // funnelAutomationMaxStage stays at NEGOTIATION
+    givenLead({ stage: 'QUALIFIED' })
+
+    expect(expectOk(await CrmLeadAutomationService.trigger(refusal))).toEqual({
+      applied: true,
+    })
+    expect(leadRepo.moveStage).toHaveBeenCalledWith(
+      'l1',
+      expect.objectContaining({
+        stage: 'LOST',
+        lossReason: 'NO_INTEREST',
+      }),
+      expect.objectContaining({
+        mode: 'AUTOMATIC',
+        event: 'SALE_LOST',
+        source: COMMERCIAL_REFUSAL_SOURCE,
+      }),
+    )
+    expect(mockedAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          automation: 'SALE_LOST',
+          source: COMMERCIAL_REFUSAL_SOURCE,
+          to: 'LOST',
+        }),
+      }),
+    )
+  })
+
+  it('should keep the ceiling for any other lost source', async () => {
+    givenLead({ stage: 'QUALIFIED' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...base,
+        event: 'SALE_LOST',
+        lossReason: 'NO_INTEREST',
+      }),
+    )
+    expect(result).toEqual({ applied: false, reason: 'requires-confirmation' })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should not use the exception with another loss reason', async () => {
+    givenLead({ stage: 'QUALIFIED' })
+    const result = expectOk(
+      await CrmLeadAutomationService.trigger({
+        ...refusal,
+        lossReason: 'PRICE',
+      }),
+    )
+    expect(result).toMatchObject({ applied: false })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should not move a lead that is already won or lost', async () => {
+    givenLead({ stage: 'LOST' })
+    expect(expectOk(await CrmLeadAutomationService.trigger(refusal))).toEqual({
+      applied: false,
+      reason: 'lead-closed',
+    })
+  })
+
+  it('should not move a lead whose temperature was edited by hand', async () => {
+    givenLead({ stage: 'QUALIFIED', temperatureManual: true })
+    expect(expectOk(await CrmLeadAutomationService.trigger(refusal))).toEqual({
+      applied: false,
+      reason: 'manual-classification',
+    })
+    expect(leadRepo.moveStage).not.toHaveBeenCalled()
+  })
+
+  it('should not move a lead whose stage was last set by a person', async () => {
+    givenLead({ stage: 'QUALIFIED' })
+    eventRepo.listByLead.mockResolvedValue(ok([{ mode: 'MANUAL' }] as never))
+    expect(expectOk(await CrmLeadAutomationService.trigger(refusal))).toEqual({
+      applied: false,
+      reason: 'manual-stage',
+    })
+  })
+
+  it('should respect the daily limit and a disabled automation', async () => {
+    givenLead({ stage: 'QUALIFIED' })
+    eventRepo.countAutomaticSince.mockResolvedValue(ok(99))
+    expect(
+      expectOk(await CrmLeadAutomationService.trigger(refusal)),
+    ).toMatchObject({ applied: false, reason: 'daily-limit' })
+
+    eventRepo.countAutomaticSince.mockResolvedValue(ok(0))
+    givenSettings({ funnelAutomationEnabled: false })
+    expect(
+      expectOk(await CrmLeadAutomationService.trigger(refusal)),
+    ).toMatchObject({ applied: false, reason: 'automation-disabled' })
   })
 })
 

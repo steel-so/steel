@@ -32,6 +32,7 @@ import {
   leadIntentSignalSource,
   leadScoreSource,
 } from '@/src/lib/crm-timeline/sources/lead'
+import { leadStageEventSource } from '@/src/lib/crm-timeline/sources/lead-stage'
 import {
   broadcastSource,
   campaignConversionSource,
@@ -206,6 +207,28 @@ describe('lead sources', () => {
     ])
     expect(JSON.stringify(entries)).not.toContain('secreto')
     expect(entries[0].snippet).toBeUndefined()
+  })
+
+  it('explains an automatic loss by commercial refusal in the stage entry', async () => {
+    const db = fakeDb({
+      crmLeadStageEvent: [
+        {
+          id: 'st1',
+          fromStage: 'QUALIFIED',
+          toStage: 'LOST',
+          mode: 'AUTOMATIC',
+          event: 'SALE_LOST',
+          source: 'commercial_refusal',
+          actorId: null,
+          revertedAt: null,
+          revertedById: null,
+          createdAt: d('2026-12-14T21:11:00Z'),
+        },
+      ],
+    })
+    const [entry] = await leadStageEventSource.fetch(db, scope(), Q)
+    expect(entry.category).toBe('SALE_WON_LOST')
+    expect(entry.summary).toContain('recusa comercial detectada no WhatsApp')
   })
 
   it('labels a freshly opened chat as an open conversation, not a miss', async () => {

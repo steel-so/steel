@@ -11,6 +11,7 @@ import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repo
 import { WhatsAppContactRepository } from '@/src/repositories/whatsapp-contact.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppSchedulingSettingsRepository } from '@/src/repositories/whatsapp-scheduling.repository'
+import { COMMERCIAL_REFUSAL_SOURCE } from './crm-lead-automation.service'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
 import { CrmLeadSignalService } from './crm-lead-signal.service'
 import {
@@ -121,6 +122,21 @@ export const WhatsAppLeadIntentService = {
           eventKey: `whatsapp:${message.id}`,
           source: aiSignals ? 'ai' : 'whatsapp',
         })
+      }
+
+      if (signals.includes('commercial_refusal')) {
+        // A clear refusal closes the lead as lost (reversible by the owner).
+        void CrmLeadFunnelTrigger.fire(
+          {
+            workspaceId: message.workspaceId,
+            personId: contact.value.crmPersonId,
+            phone: contact.value.waId,
+          },
+          'SALE_LOST',
+          COMMERCIAL_REFUSAL_SOURCE,
+          message.id,
+          { lossReason: 'NO_INTEREST' },
+        )
       }
 
       if (signals.some((kind) => kind !== 'commercial_refusal')) {
