@@ -29,6 +29,7 @@ import {
   leadCaptureSource,
   leadClosingSource,
   leadContactSource,
+  leadIntentSignalSource,
   leadScoreSource,
 } from '@/src/lib/crm-timeline/sources/lead'
 import {
@@ -178,6 +179,33 @@ describe('lead sources', () => {
       'meeting.registered',
     ])
     expect(entries[0].snippet).toBe('Pediu proposta')
+  })
+
+  it('shows intent signals in Conversas by label only, never the message text', async () => {
+    const db = fakeDb({
+      crmLeadSignal: [
+        {
+          id: 's1',
+          kind: 'commercial_refusal',
+          source: 'ai',
+          createdAt: d('2026-12-14T21:10:00Z'),
+          excerpt: 'texto secreto',
+        },
+        {
+          id: 's2',
+          kind: 'price_requested',
+          source: 'whatsapp',
+          createdAt: d('2026-12-14T20:00:00Z'),
+        },
+      ],
+    })
+    const entries = await leadIntentSignalSource.fetch(db, scope(), Q)
+    expect(entries.map((e) => [e.category, e.action, e.summary])).toEqual([
+      ['CONVERSATION', 'intent.refusal', 'Recusa comercial'],
+      ['CONVERSATION', 'intent.detected', 'Solicitação de preço'],
+    ])
+    expect(JSON.stringify(entries)).not.toContain('secreto')
+    expect(entries[0].snippet).toBeUndefined()
   })
 
   it('labels a freshly opened chat as an open conversation, not a miss', async () => {

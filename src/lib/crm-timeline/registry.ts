@@ -22,6 +22,7 @@ import {
   leadCaptureSource,
   leadClosingSource,
   leadContactSource,
+  leadIntentSignalSource,
   leadScoreSource,
 } from './sources/lead'
 import { leadStageEventSource } from './sources/lead-stage'
@@ -46,6 +47,7 @@ export const TIMELINE_SOURCES: TimelineSource[] = [
   leadCaptureSource,
   formSubmissionSource,
   leadContactSource,
+  leadIntentSignalSource,
   leadScoreSource,
   leadClosingSource,
   leadStageEventSource,

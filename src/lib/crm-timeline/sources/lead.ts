@@ -1,3 +1,7 @@
+import {
+  LEAD_SIGNAL_LABELS,
+  type LeadSignalKind,
+} from '@/src/lib/crm-lead-signals'
 import { contactAttemptOutcomeLabel } from '@/src/lib/whatsapp/lead-contact'
 import type { TimelineEntry } from '../types'
 import {
@@ -165,6 +169,54 @@ export const leadContactSource: TimelineSource = {
         }),
       ),
     ]
+  },
+}
+
+/** Signals that show what the customer wants (or refuses), not mere activity. */
+const INTENT_SIGNALS: LeadSignalKind[] = [
+  'product_interest',
+  'info_requested',
+  'price_requested',
+  'demo_requested',
+  'proposal_requested',
+  'commercial_refusal',
+]
+
+/**
+ * CONVERSATION: commercial intent read from the customer's messages (price,
+ * demo, proposal, refusal...). Only the signal label is shown, never the
+ * message text (LGPD).
+ */
+export const leadIntentSignalSource: TimelineSource = {
+  id: 'lead-intent-signal',
+  entities: ['LEAD'],
+  categories: ['CONVERSATION'],
+  async fetch(db, scope, q) {
+    if (!hasAny(scope.leadIds)) return []
+    const rows = await db.crmLeadSignal.findMany({
+      where: {
+        workspaceId: scope.workspaceId,
+        leadId: { in: scope.leadIds },
+        kind: { in: INTENT_SIGNALS },
+        createdAt: windowFilter(q),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: q.limit,
+      select: { id: true, kind: true, source: true, createdAt: true },
+    })
+    return rows.map((row) =>
+      entry('lead-intent-signal', row.id, {
+        category: 'CONVERSATION',
+        action:
+          row.kind === 'commercial_refusal'
+            ? 'intent.refusal'
+            : 'intent.detected',
+        summary: LEAD_SIGNAL_LABELS[row.kind as LeadSignalKind] ?? row.kind,
+        occurredAt: row.createdAt,
+        origin: row.source === 'ai' ? 'AI' : 'AUTOMATION',
+        source: row.source,
+      }),
+    )
   },
 }
 
