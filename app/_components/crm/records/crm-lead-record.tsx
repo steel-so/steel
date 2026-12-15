@@ -24,6 +24,7 @@ import {
 } from '@/app/_components/crm/crm-lead-stage'
 import { LeadNewOpportunityDialog } from '@/app/_components/crm/lead-new-opportunity-dialog'
 import { OpportunityReopenDialog } from '@/app/_components/crm/opportunity-reopen-dialog'
+import { SCORE_HINT } from '@/app/_components/crm/records/crm-lead-temperature'
 import { CrmMetricCard } from '@/app/_components/crm/section/crm-metric-card'
 import {
   CrmRecordEmpty,
@@ -265,6 +266,7 @@ export function CrmLeadRecord({
                   <CrmMetricCard
                     icon={StarIcon}
                     label='Pontos acumulados'
+                    info={SCORE_HINT}
                     value={data?.score.total ?? lead.score}
                     hint={data ? `${data.score.events} eventos` : undefined}
                   />
