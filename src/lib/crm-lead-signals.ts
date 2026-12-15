@@ -131,12 +131,26 @@ const DEFERRAL =
   /\b(agora|por enquanto|no momento|mais tarde|depois|ainda|talvez|outra hora|futuramente|hoje|proximo (mes|ano))\b/
 
 /** Stop requests that stay a refusal even with a deferral word or an ask. */
-const HARD_REFUSAL =
-  /\b(pare de (enviar|mandar)|pode parar de (enviar|mandar)|parar de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie|mande|manda)|ja (contratei|fechei) com outr)/
+const HARD_PHRASES = [
+  '(pare|para|parem|parar|pode parar|podem parar) de (me )?(enviar|mandar|ligar|chamar)',
+  'me deix(a|e|em) em paz',
+  'chega de (mensagens?|ligacoes?|contatos?)',
+  '(remov[ea]|tir[ae]|exclu[ia]|descadastr[ae])(-me)? (meu (numero|contato|cadastro)|da lista|ele da lista)',
+  'me (tire|tira|remova|remove|exclua|exclui|descadastre|descadastra)',
+  'nao gostaria de receber',
+  'nao quero (mais )?receber',
+  'nao me (chame|procure|envie|mande|manda|ligue)',
+  'ja (contratei|fechei) com outr',
+]
+/** A lone "pare" is a full message, never part of a longer sentence. */
+const STOP_ALONE = '^\\s*(pare|parar|stop)\\W*$'
+const HARD_REFUSAL = new RegExp(`\\b(${HARD_PHRASES.join('|')})|${STOP_ALONE}`)
 
 /** The refusal phrases themselves; removed before looking for a commercial ask. */
-const REFUSAL_PHRASES =
-  /\b(nao (tenho|temos) interesse|sem interesse|nao quero|nao preciso|nao vou (querer|contratar)|pare de (enviar|mandar)|parar de (enviar|mandar)|me (tire|remova)|nao me (chame|procure|envie|mande|manda)|ja (contratei|fechei) com outr)/g
+const REFUSAL_PHRASES = new RegExp(
+  `\\b(nao (tenho|temos) (mais )?interesse|sem interesse|nao me interessa|nao me incomod[ae]|nao quero|nao preciso|nao vou (querer|contratar)|${HARD_PHRASES.join('|')})|${STOP_ALONE}`,
+  'g',
+)
 
 /** A positive commercial ask in the same message ("quero o plano", "quanto custa"). */
 const COMMERCIAL_ASK =

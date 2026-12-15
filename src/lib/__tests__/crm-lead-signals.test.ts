@@ -149,6 +149,37 @@ describe('detectCommercialSignals', () => {
     expect(detectCommercialSignals(text)).toEqual(['commercial_refusal'])
   })
 
+  it.each([
+    'Me deixa em paz',
+    'Para de me mandar mensagem',
+    'Parem de me ligar',
+    'Chega de mensagens',
+    'Remove meu número',
+    'Tira da lista por favor',
+    'Exclui meu contato',
+    'Descadastra meu cadastro',
+    'Pare',
+    'Não me interessa',
+    'Pode parar de me enviar',
+    'Não tenho mais interesse',
+    'Não me incomode',
+    'Pare de me mandar mensagens',
+    'Não gostaria de receber mais mensagens',
+  ])('reads the firm refusal "%s"', (text) => {
+    expect(detectCommercialSignals(text)).toEqual(['commercial_refusal'])
+  })
+
+  it.each([
+    ['Me manda a proposta', ['proposal_requested']],
+    ['Chega de dúvida, quero fechar', ['product_interest']],
+    ['Pare, deixa eu ver o preço', ['price_requested']],
+    ['Não me interessa por enquanto', []],
+    ['Não me incomode agora, me chama depois', []],
+    ['Não tenho mais interesse em outros produtos, mas quero o plano', []],
+  ])('does not misread "%s"', (text, expected) => {
+    expect(detectCommercialSignals(text)).toEqual(expected)
+  })
+
   it('lets a refusal override the rest of the message', () => {
     expect(
       detectCommercialSignals('Não tenho interesse, não me mande proposta'),
