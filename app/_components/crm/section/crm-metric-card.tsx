@@ -1,11 +1,6 @@
-import { InformationCircleIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { SteelIcon } from '@/components/icon/icon'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { CrmInfoHint } from './crm-info-hint'
 
 type IconType = Parameters<typeof SteelIcon>[0]['icon']
 
@@ -45,24 +40,9 @@ export function CrmMetricCard({
       )}
     >
       <div className='flex items-center justify-between gap-2'>
-        <span className='flex min-w-0 items-center gap-1 font-medium text-muted-foreground text-xs leading-tight'>
-          {label}
-          {info ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type='button'
-                    aria-label={info}
-                    className='inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring'
-                  />
-                }
-              >
-                <SteelIcon icon={InformationCircleIcon} size={14} />
-              </TooltipTrigger>
-              <TooltipContent className='max-w-64'>{info}</TooltipContent>
-            </Tooltip>
-          ) : null}
+        <span className='flex min-w-0 flex-1 items-center gap-1 font-medium text-muted-foreground text-xs leading-tight'>
+          <span className='min-w-0'>{label}</span>
+          {info ? <CrmInfoHint text={info} /> : null}
         </span>
         <span className='flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
           <SteelIcon icon={icon} size={15} strokeWidth={2} />

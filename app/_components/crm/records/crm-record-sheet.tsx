@@ -2,7 +2,6 @@
 
 import {
   Cancel01Icon,
-  InformationCircleIcon,
   MoreHorizontalIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
@@ -16,12 +15,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { CrmInfoHint } from '../section/crm-info-hint'
 import { RecordDeleteDialog, type RecordNoun } from './crm-record-delete-dialog'
 import { QuickAction, type RecordQuickAction } from './crm-record-detail'
 import { formatRecordDateTime } from './crm-record-format'
@@ -230,24 +225,7 @@ export function CrmRecordSheet({
             <div className='mb-2 flex items-center justify-between text-sm'>
               <span className='flex items-center gap-1 font-medium'>
                 {progress.label}
-                {progress.hint ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <button
-                          type='button'
-                          aria-label={progress.hint}
-                          className='inline-flex size-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring'
-                        />
-                      }
-                    >
-                      <SteelIcon icon={InformationCircleIcon} size={14} />
-                    </TooltipTrigger>
-                    <TooltipContent className='max-w-64'>
-                      {progress.hint}
-                    </TooltipContent>
-                  </Tooltip>
-                ) : null}
+                {progress.hint ? <CrmInfoHint text={progress.hint} /> : null}
               </span>
               <span className='text-muted-foreground'>
                 {progress.valueLabel ?? `${progress.value}%`}
