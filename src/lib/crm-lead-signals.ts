@@ -136,9 +136,7 @@ const HARD_PHRASES = [
   'me deix(a|e|em) em paz',
   'chega de (mensagens?|ligacoes?|contatos?)',
   '(remov[ea]|tir[ae]|exclu[ia]|descadastr[ae])(-me)? (meu (numero|contato|cadastro)|da lista|ele da lista)',
-  'me (tire|tira|remova|remove|exclua|exclui|descadastre|descadastra)',
-  'nao gostaria de receber',
-  'nao quero (mais )?receber',
+  'me (tire|tira|remova|remove|exclua|exclui|descadastre|descadastra) (da|desta|dessa|do) (lista|base|grupo|cadastro)',
   'nao me (chame|procure|envie|mande|manda|ligue)',
   'ja (contratei|fechei) com outr',
 ]
@@ -148,13 +146,13 @@ const HARD_REFUSAL = new RegExp(`\\b(${HARD_PHRASES.join('|')})|${STOP_ALONE}`)
 
 /** The refusal phrases themselves; removed before looking for a commercial ask. */
 const REFUSAL_PHRASES = new RegExp(
-  `\\b(nao (tenho|temos) (mais )?interesse|sem interesse|nao me interessa|nao me incomod[ae]|nao quero|nao preciso|nao vou (querer|contratar)|${HARD_PHRASES.join('|')})|${STOP_ALONE}`,
+  `\\b(nao (tenho|temos) (mais )?interesse|sem interesse|nao me interessa|nao gostaria de receber|nao quero (mais )?receber|nao me incomod[ae]|nao quero|nao preciso|nao vou (querer|contratar)|${HARD_PHRASES.join('|')})|${STOP_ALONE}`,
   'g',
 )
 
 /** A positive commercial ask in the same message ("quero o plano", "quanto custa"). */
 const COMMERCIAL_ASK =
-  /\b(quero (?!cancelar|sair|parar)|gostaria|me (envie|manda|mande)|proposta|orcamento|cotacao|demo|demonstracao|preco|precos|valor|valores|quanto (custa|fica|e|sai)|plano)/
+  /\b(quero (?!cancelar|sair|parar)|gostaria|pode (me )?(mandar|enviar|ligar) (por|no)|me (envie|manda|mande)|proposta|orcamento|cotacao|demo|demonstracao|preco|precos|valor|valores|quanto (custa|fica|e|sai)|plano)/
 
 const PATTERNS: [LeadSignalKind, RegExp][] = [
   ['commercial_refusal', REFUSAL_PHRASES],

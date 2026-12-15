@@ -174,6 +174,16 @@ describe('detectCommercialSignals', () => {
     ['Chega de dúvida, quero fechar', ['product_interest']],
     ['Pare, deixa eu ver o preço', ['price_requested']],
     ['Não me interessa por enquanto', []],
+    ['Me tira uma dúvida sobre o preço', ['price_requested']],
+    [
+      'Não quero receber o catálogo, só me manda o preço',
+      ['price_requested', 'info_requested'],
+    ],
+    [
+      'Não gostaria de receber a proposta agora, mas quero o plano',
+      ['proposal_requested'],
+    ],
+    ['Não quero receber mensagens por WhatsApp, pode mandar por e-mail?', []],
     ['Não me incomode agora, me chama depois', []],
     ['Não tenho mais interesse em outros produtos, mas quero o plano', []],
   ])('does not misread "%s"', (text, expected) => {
