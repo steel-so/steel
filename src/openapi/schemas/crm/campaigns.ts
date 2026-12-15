@@ -320,10 +320,13 @@ export const CrmCampaignRecipientPageDTO = dto(
 export const CrmCampaignWhatsAppErrorsDTO = dto(
   'CrmCampaignWhatsAppErrors',
   z.object({
-    sentCount: count().meta({ description: 'Mensagens que saíram.' }),
+    sentCount: count().meta({
+      description:
+        'Tentativas de envio: mensagens que saíram mais as que falharam.',
+    }),
     failedCount: count(),
     failedPercent: z.number().meta({
-      description: 'Falhas sobre as mensagens que saíram, de 0 a 100.',
+      description: 'Falhas sobre as tentativas de envio, de 0 a 100.',
     }),
     sendIntervalSeconds: z.number().int().nullable().meta({
       description: 'Intervalo do termômetro; `null` = ritmo do provedor.',

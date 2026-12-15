@@ -235042,7 +235042,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "Mensagens que saíram."
+            "description": "Tentativas de envio: mensagens que saíram mais as que falharam."
           },
           "failedCount": {
             "type": "integer",
@@ -235051,7 +235051,7 @@
           },
           "failedPercent": {
             "type": "number",
-            "description": "Falhas sobre as mensagens que saíram, de 0 a 100."
+            "description": "Falhas sobre as tentativas de envio, de 0 a 100."
           },
           "sendIntervalSeconds": {
             "anyOf": [
