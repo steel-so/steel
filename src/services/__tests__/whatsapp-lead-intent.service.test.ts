@@ -200,6 +200,17 @@ describe('WhatsAppLeadIntentService commercial refusal', () => {
     expect(trigger.fire).not.toHaveBeenCalled()
   })
 
+  it('should not close the lead when the AI repeats an old refusal on a new greeting', async () => {
+    await Service.apply({ ...message, text: 'Oi, boa tarde' }, [
+      'commercial_refusal',
+    ])
+    await flush()
+    expect(trigger.fire).not.toHaveBeenCalled()
+    expect(signals.record).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'commercial_refusal' }),
+    )
+  })
+
   it('should close the lead on an explicit stop request from the AI', async () => {
     await Service.apply({ ...message, text: 'Por favor, pare de enviar' }, [
       'commercial_refusal',

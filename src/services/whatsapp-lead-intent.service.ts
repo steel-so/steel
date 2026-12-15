@@ -2,7 +2,6 @@ import type { WhatsAppMessage } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import {
   detectCommercialSignals,
-  isSoftRefusal,
   type LeadSignalKind,
 } from '@/src/lib/crm-lead-signals'
 import { emitWorkflowTrigger } from '@/src/lib/crm-workflow/emit'
@@ -116,10 +115,14 @@ export const WhatsAppLeadIntentService = {
       )
 
       const detected = aiSignals ?? detectCommercialSignals(message.text ?? '')
-      // The AI may read a postponement or a mixed ask as a refusal; that never closes a lead.
+      // The AI reads the conversation, so it can repeat an old refusal on a new
+      // "Oi". A refusal closes the lead, so the current message itself must
+      // carry it (keywords) and must not be a postponement or a mixed ask.
       const signals =
         detected.includes('commercial_refusal') &&
-        isSoftRefusal(message.text ?? '')
+        !detectCommercialSignals(message.text ?? '').includes(
+          'commercial_refusal',
+        )
           ? detected.filter((kind) => kind !== 'commercial_refusal')
           : detected
       for (const kind of signals) {
