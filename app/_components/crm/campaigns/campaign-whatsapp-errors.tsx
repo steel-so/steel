@@ -28,12 +28,18 @@ import {
   useResendCrmCampaignFailed,
 } from '@/src/hooks/use-crm-campaigns'
 import { whatsappErrorInfo } from '@/src/lib/crm-campaign/whatsapp-error-code'
+import { CRM_CAMPAIGN_ERRORS_EXPORT_MAX } from '@/src/schemas/crm-campaign.schema'
 import type { CrmCampaignWhatsAppErrorsDTO } from '@/types/crm-campaign'
 import { estimatedDuration } from './campaign-pace-field'
 
 const NO_CODE = 'sem-codigo'
 /** Same cap as the API: one request resends at most this many contacts. */
 const RESEND_BATCH_MAX = 500
+
+/** "cerca de 19 min", but "menos de 1 minuto" already says it is approximate. */
+function durationPhrase(duration: string): string {
+  return duration.startsWith('menos') ? duration : `cerca de ${duration}`
+}
 
 /** What the confirmation dialog is about to resend. */
 export interface ResendTarget {
@@ -83,7 +89,7 @@ export function ResendConfirmDialog({
                 {' '}
                 (1 mensagem a cada {sendIntervalSeconds} s
                 {count !== null
-                  ? `, cerca de ${estimatedDuration(Math.min(count, RESEND_BATCH_MAX), sendIntervalSeconds)}`
+                  ? `, ${durationPhrase(estimatedDuration(Math.min(count, RESEND_BATCH_MAX), sendIntervalSeconds))}`
                   : ''}
                 )
               </>
@@ -279,6 +285,11 @@ export function CampaignWhatsAppErrorsCard({
   const errors = useCrmCampaignWhatsAppErrors(workspaceId, campaignId, live)
   const data = errors.data
   if (!data || data.failedCount === 0) return null
+  const exportCount = errorCode
+    ? (data.byCode.find((entry) => entry.code === errorCode)?.count ??
+      data.failedCount)
+    : data.failedCount
+  const exportCut = exportCount > CRM_CAMPAIGN_ERRORS_EXPORT_MAX
 
   return (
     <section
@@ -289,8 +300,8 @@ export function CampaignWhatsAppErrorsCard({
         <div className='min-w-0'>
           <h2 className='font-medium text-sm'>Erros do WhatsApp</h2>
           <p className='text-muted-foreground text-xs'>
-            {data.failedCount} de {data.sentCount} mensagens enviadas deram erro
-            ({data.failedPercent}%)
+            {data.failedCount} de {data.sentCount} mensagens deram erro (
+            {data.failedPercent}%)
             {data.sendIntervalSeconds !== null
               ? `, com 1 mensagem a cada ${data.sendIntervalSeconds} s.`
               : ', no ritmo mínimo do provedor.'}
@@ -309,6 +320,12 @@ export function CampaignWhatsAppErrorsCard({
           Baixar CSV{errorCode ? ` (${errorCode})` : ''}
         </a>
       </div>
+      {exportCut ? (
+        <p className='text-muted-foreground text-xs'>
+          O CSV traz só os primeiros {CRM_CAMPAIGN_ERRORS_EXPORT_MAX} contatos.
+          Filtre por código de erro para baixar o restante.
+        </p>
+      ) : null}
       <ul className='flex flex-col divide-y'>
         {data.byCode.map((entry) => {
           const key = entry.code ?? NO_CODE

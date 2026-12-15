@@ -26,7 +26,7 @@ const AGGRESSIVE_SECONDS = 5
 /** "1 h 40 min", "25 min" or "menos de 1 min" for `count` messages. */
 export function estimatedDuration(count: number, seconds: number): string {
   const minutes = Math.round((count * seconds) / 60)
-  if (minutes < 1) return 'menos de 1 min'
+  if (minutes < 1) return 'menos de 1 minuto'
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

@@ -57,7 +57,7 @@ const ERRORS = {
   ],
 }
 
-function setup() {
+function setup(errors: typeof ERRORS = ERRORS) {
   const c = campaign({
     status: 'COMPLETED',
     whatsappEnabled: true,
@@ -65,7 +65,7 @@ function setup() {
   })
   const spy = mockFetch([
     { match: '/crm/campaigns/c1/stats', data: stats() },
-    { match: '/crm/campaigns/c1/whatsapp-errors', data: ERRORS },
+    { match: '/crm/campaigns/c1/whatsapp-errors', data: errors },
     {
       match: '/crm/campaigns/c1/recipients',
       data: { items: [FAILED], total: 37, page: 1, pageSize: 20 },
@@ -96,6 +96,22 @@ describe('WhatsApp errors and resend', () => {
     expect(csv.getAttribute('href')).toBe(
       `/api/workspaces/${WS}/crm/campaigns/c1/whatsapp-errors/export`,
     )
+  })
+
+  it('should warn that the CSV is cut when there are more than 5000 failures', async () => {
+    setup({ ...ERRORS, failedCount: 6000, sentCount: 9000 })
+    const card = await screen.findByRole('region', {
+      name: 'Erros do WhatsApp',
+    })
+    expect(card.textContent).toMatch(/primeiros 5000 contatos/)
+  })
+
+  it('should not warn about the CSV when it fits', async () => {
+    setup()
+    const card = await screen.findByRole('region', {
+      name: 'Erros do WhatsApp',
+    })
+    expect(card.textContent).not.toMatch(/primeiros 5000/)
   })
 
   it('should filter the contacts by the chosen code', async () => {

@@ -36,11 +36,13 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   )
   if (!result.ok) return handleError(result.error)
 
-  return new Response(result.value, {
+  return new Response(result.value.csv, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="erros-whatsapp-${campaignId}.csv"`,
       'Cache-Control': 'no-store',
+      // The file holds only the first rows when the set is larger.
+      'X-Truncated': String(result.value.truncated),
     },
   })
 })

@@ -295,7 +295,7 @@ describe('CrmCampaignWhatsAppErrorsService.exportCsv()', () => {
         }),
       ]),
     )
-    const csv = expectOk(
+    const { csv, truncated } = expectOk(
       await CrmCampaignWhatsAppErrorsService.exportCsv(
         ACTOR,
         WS,
@@ -303,6 +303,7 @@ describe('CrmCampaignWhatsAppErrorsService.exportCsv()', () => {
         '131049',
       ),
     )
+    expect(truncated).toBe(false)
     expect(
       csv.startsWith('﻿nome;email;telefone;codigo_erro;erro;reenvios'),
     ).toBe(true)
@@ -312,9 +313,21 @@ describe('CrmCampaignWhatsAppErrorsService.exportCsv()', () => {
     expect(recipients.listFailedForExport).toHaveBeenCalledWith(
       'c1',
       '131049',
-      5000,
+      5001,
     )
     expect(auditMutation).toHaveBeenCalledTimes(1)
+  })
+
+  it('should cut the file at 5000 rows and flag it as truncated', async () => {
+    const row = createFakeCrmCampaignRecipient({ whatsappError: '131049: x' })
+    recipients.listFailedForExport.mockResolvedValue(
+      ok(Array.from({ length: 5001 }, (_, i) => ({ ...row, name: `n${i}` }))),
+    )
+    const { csv, truncated } = expectOk(
+      await CrmCampaignWhatsAppErrorsService.exportCsv(ACTOR, WS, 'c1'),
+    )
+    expect(truncated).toBe(true)
+    expect(csv.trim().split('\r\n')).toHaveLength(5001)
   })
 
   it('should not export a campaign of another workspace', async () => {

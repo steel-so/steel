@@ -316,7 +316,7 @@ function timeline(row: CrmCampaignRecipientDTO) {
   push(row.emailOpenedAt, 'E-mail aberto')
   push(row.emailClickedAt, 'Clicou no e-mail')
   push(row.emailBouncedAt, 'E-mail voltou')
-  push(row.unsubscribedAt, 'Descadastrou')
+  push(row.unsubscribedAt, 'Descadastrou do e-mail')
   push(row.whatsappSentAt, 'WhatsApp enviado')
   push(row.whatsappDeliveredAt, 'WhatsApp entregue')
   push(row.whatsappReadAt, 'WhatsApp lido')

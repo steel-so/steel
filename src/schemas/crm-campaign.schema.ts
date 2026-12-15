@@ -210,6 +210,8 @@ export type ControlCrmCampaignDTO = z.infer<typeof ControlCrmCampaignSchema>
 
 /** Most contacts one resend request takes; the rest stay failed for the next. */
 export const CRM_CAMPAIGN_RESEND_MAX = 500
+/** Rows in one failed-contacts CSV; larger sets are cut and flagged. */
+export const CRM_CAMPAIGN_ERRORS_EXPORT_MAX = 5000
 
 /**
  * Manual resend of WhatsApp failures: chosen contacts (`recipientIds`) or a

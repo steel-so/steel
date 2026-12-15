@@ -17,7 +17,7 @@ describe('estimatedDuration', () => {
     expect(estimatedDuration(200, 30)).toBe('1 h 40 min')
     expect(estimatedDuration(120, 30)).toBe('1 h')
     expect(estimatedDuration(10, 30)).toBe('5 min')
-    expect(estimatedDuration(1, 5)).toBe('menos de 1 min')
+    expect(estimatedDuration(1, 5)).toBe('menos de 1 minuto')
   })
 })
 

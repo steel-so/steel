@@ -11,6 +11,7 @@ import {
   CrmCampaignRepository,
 } from '@/src/repositories/crm-campaign.repository'
 import {
+  CRM_CAMPAIGN_ERRORS_EXPORT_MAX,
   CRM_CAMPAIGN_RESEND_MAX,
   type ResendCrmCampaignFailedDTO,
 } from '@/src/schemas/crm-campaign.schema'
@@ -26,7 +27,7 @@ import {
 
 /** Resendable only while the campaign can still send or was closed. */
 const RESEND_STATUSES = ['SENDING', 'PAUSED', 'COMPLETED', 'FAILED'] as const
-const EXPORT_MAX = 5000
+const EXPORT_MAX = CRM_CAMPAIGN_ERRORS_EXPORT_MAX
 
 function authorize(
   actorId: string,
@@ -211,7 +212,7 @@ export const CrmCampaignWhatsAppErrorsService = {
     workspaceId: string,
     campaignId: string,
     errorCode?: string,
-  ): Promise<Result<string>> {
+  ): Promise<Result<{ csv: string; truncated: boolean }>> {
     const membership = await authorize(actorId, workspaceId, 'VIEW')
     if (!membership.ok) return membership
     const campaign = await CrmCampaignRepository.findById(
@@ -223,13 +224,15 @@ export const CrmCampaignWhatsAppErrorsService = {
     const rows = await CrmCampaignRecipientRepository.listFailedForExport(
       campaignId,
       errorCode,
-      EXPORT_MAX,
+      EXPORT_MAX + 1,
     )
     if (!rows.ok) return rows
+    const truncated = rows.value.length > EXPORT_MAX
+    const exported = truncated ? rows.value.slice(0, EXPORT_MAX) : rows.value
 
     const lines = [
       'nome;email;telefone;codigo_erro;erro;reenvios',
-      ...rows.value.map((row) =>
+      ...exported.map((row) =>
         [
           row.name,
           row.email,
@@ -250,10 +253,11 @@ export const CrmCampaignWhatsAppErrorsService = {
       meta: {
         workspaceId,
         operation: 'export_failed_whatsapp',
-        rows: rows.value.length,
+        rows: exported.length,
+        truncated,
         errorCode: errorCode ?? null,
       },
     })
-    return ok(`﻿${lines.join('\r\n')}\r\n`)
+    return ok({ csv: `﻿${lines.join('\r\n')}\r\n`, truncated })
   },
 }

@@ -477,7 +477,13 @@ export const CrmCampaignRecipientRepository = {
     try {
       return ok(
         await prisma.crmCampaignRecipient.count({
-          where: { campaignId, whatsappSentAt: { not: null } },
+          where: {
+            campaignId,
+            OR: [
+              { whatsappSentAt: { not: null } },
+              { whatsappStatus: 'FAILED' },
+            ],
+          },
         }),
       )
     } catch (error) {
