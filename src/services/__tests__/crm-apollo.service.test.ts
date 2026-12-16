@@ -46,6 +46,8 @@ vi.mock('@/src/lib/integrations/apollo-webhook', async (original) => ({
 }))
 vi.mock('@/src/lib/queue/queues', () => ({ getCrmApolloImportQueue: vi.fn() }))
 vi.mock('@/src/repositories/workspace-integration.repository')
+vi.mock('@/src/repositories/apollo-segment.repository')
+vi.mock('@/src/services/apollo-segment.service')
 vi.mock('@/src/repositories/crm-apollo-import.repository')
 vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('@/src/repositories/crm-mailing-list.repository')
@@ -54,6 +56,8 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import { getCrmApolloImportQueue } from '@/src/lib/queue/queues'
+import { ApolloSegmentRepository } from '@/src/repositories/apollo-segment.repository'
+import { ApolloSegmentService } from '@/src/services/apollo-segment.service'
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
@@ -92,6 +96,8 @@ const FILTERS = {
   employeeRanges: [],
   keywords: '',
   emailStatuses: [],
+  organizationNaicsCodes: [],
+  organizationSicCodes: [],
 }
 const add = vi.fn()
 const searchPerson = (id: string, firstName: string) => ({
@@ -803,5 +809,85 @@ describe('listImports and getImport', () => {
       await CrmApolloService.getImport('u1', 'ws1', 'other'),
       'CRM_APOLLO_IMPORT_NOT_FOUND',
     )
+  })
+})
+
+describe('segments', () => {
+  const resolved = {
+    keywords: ['hospitals & health care', 'medical practice'],
+    naicsCodes: ['62'],
+    sicCodes: ['8062'],
+    segments: [{ slug: 'saude', name: 'Saúde' }],
+  }
+
+  it('lists only the slug and name of the active segments', async () => {
+    vi.mocked(ApolloSegmentRepository.list).mockResolvedValue(
+      ok([{ slug: 'saude', name: 'Saúde', synonyms: ['x'] }] as never),
+    )
+    const result = expectOk(await CrmApolloService.listSegments('u1', 'ws1'))
+    expect(result).toEqual([{ slug: 'saude', name: 'Saúde' }])
+    expect(ApolloSegmentRepository.list).toHaveBeenCalledWith(true)
+  })
+
+  it('suggests the filters and the free total of a segment', async () => {
+    vi.mocked(ApolloSegmentService.resolve).mockResolvedValue(ok(resolved))
+    client.searchPeople.mockResolvedValue(
+      ok({ rateLimit: RATE, data: { totalEntries: 4321, people: [] } }),
+    )
+    const result = expectOk(
+      await CrmApolloService.resolveSegment('u1', 'ws1', { text: 'saude' }),
+    )
+    expect(result).toEqual({
+      segment: { slug: 'saude', name: 'Saúde' },
+      keywords: resolved.keywords,
+      naicsCodes: ['62'],
+      sicCodes: ['8062'],
+      totalEntries: 4321,
+    })
+    expect(client.searchPeople).toHaveBeenCalledWith(
+      'the-key',
+      expect.objectContaining({
+        keywords: 'hospitals & health care, medical practice',
+        organizationNaicsCodes: ['62'],
+        organizationSicCodes: ['8062'],
+      }),
+      1,
+      1,
+    )
+  })
+
+  it('answers with an empty suggestion and no Apollo call when nothing matches', async () => {
+    vi.mocked(ApolloSegmentService.resolve).mockResolvedValue(
+      ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
+    )
+    const result = expectOk(
+      await CrmApolloService.resolveSegment('u1', 'ws1', { text: 'xyz' }),
+    )
+    expect(result.segment).toBeNull()
+    expect(result.totalEntries).toBeNull()
+    expect(client.searchPeople).not.toHaveBeenCalled()
+  })
+
+  it('keeps the suggestion with a null total when the count fails', async () => {
+    vi.mocked(ApolloSegmentService.resolve).mockResolvedValue(ok(resolved))
+    client.searchPeople.mockResolvedValue(
+      err({ code: 'APOLLO_RATE_LIMITED', message: 'x' } as never),
+    )
+    const result = expectOk(
+      await CrmApolloService.resolveSegment('u1', 'ws1', { text: 'saude' }),
+    )
+    expect(result.totalEntries).toBeNull()
+    expect(result.keywords).toEqual(resolved.keywords)
+  })
+
+  it('refuses a caller who cannot create leads', async () => {
+    member.mockResolvedValue(
+      err({ code: 'FORBIDDEN', message: 'no' } as never),
+    )
+    expectErr(
+      await CrmApolloService.resolveSegment('u1', 'ws1', { text: 'saude' }),
+      'FORBIDDEN',
+    )
+    expect(client.searchPeople).not.toHaveBeenCalled()
   })
 })

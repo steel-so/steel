@@ -38,6 +38,8 @@ const FILTERS = {
   employeeRanges: [],
   keywords: '',
   emailStatuses: [],
+  organizationNaicsCodes: [],
+  organizationSicCodes: [],
 }
 
 beforeEach(() => {
@@ -210,6 +212,9 @@ describe('ApolloClient.bulkMatch', () => {
               website_url: 'https://acme.com',
               estimated_num_employees: 40,
               industry: 'telecom',
+              keywords: ['fiber', ' ', 'isp'],
+              industries: ['telecommunications', 'telecom'],
+              secondary_industries: ['internet'],
             },
           },
           null,
@@ -232,11 +237,15 @@ describe('ApolloClient.bulkMatch', () => {
       email: 'maria@acme.com',
       organizationDomain: 'acme.com',
       organizationEmployees: 40,
+      organizationKeywords: ['fiber', 'isp'],
+      organizationIndustries: ['telecom', 'telecommunications', 'internet'],
     })
     expect(result.data.matches[1]).toBeNull()
     expect(result.data.matches[2]).toMatchObject({
       name: 'Joao Souza',
       email: null,
+      organizationKeywords: [],
+      organizationIndustries: [],
     })
   })
 

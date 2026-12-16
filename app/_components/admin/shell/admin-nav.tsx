@@ -3,6 +3,7 @@
 import {
   Analytics01Icon,
   ArrowLeft01Icon,
+  BookOpen01Icon,
   Building03Icon,
   ChartHistogramIcon,
   DashboardSquare01Icon,
@@ -47,6 +48,11 @@ export const ADMIN_NAV: { title: string; items: NavEntry[] }[] = [
         href: '/admin/feature-flags',
         label: 'Feature flags',
         icon: Flag01Icon,
+      },
+      {
+        href: '/admin/apollo-segments',
+        label: 'Segmentos Apollo',
+        icon: BookOpen01Icon,
       },
     ],
   },

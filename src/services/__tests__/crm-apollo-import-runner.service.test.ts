@@ -42,6 +42,9 @@ vi.mock('@/src/services/crm-apollo-company', () => ({
 vi.mock('@/src/services/crm-apollo-phone-webhook.service', () => ({
   CrmApolloPhoneWebhookService: { apply: vi.fn() },
 }))
+vi.mock('@/src/services/apollo-harvest.service', () => ({
+  ApolloHarvestService: { recordFromEnriched: vi.fn() },
+}))
 vi.mock('@/src/services/crm-notifications', () => ({
   notifyCrmApolloImportDone: vi.fn(),
 }))
@@ -60,6 +63,7 @@ import { CrmEmailOptOutRepository } from '@/src/repositories/crm-email-opt-out.r
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListMemberRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
+import { ApolloHarvestService } from '@/src/services/apollo-harvest.service'
 import { CrmApolloPhoneWebhookService } from '@/src/services/crm-apollo-phone-webhook.service'
 import { CrmLeadService } from '@/src/services/crm-lead.service'
 import { notifyCrmApolloImportDone } from '@/src/services/crm-notifications'
@@ -76,6 +80,7 @@ const webhookResult = vi.mocked(ApolloClient.webhookResult)
 const applyPhones = vi.mocked(CrmApolloPhoneWebhookService.apply)
 const intake = vi.mocked(CrmLeadService.intake)
 const notify = vi.mocked(notifyCrmApolloImportDone)
+const harvest = vi.mocked(ApolloHarvestService.recordFromEnriched)
 const add = vi.fn()
 
 function person(id: string, over: Record<string, unknown> = {}) {
@@ -96,6 +101,8 @@ function person(id: string, over: Record<string, unknown> = {}) {
     organizationWebsite: null,
     organizationEmployees: null,
     organizationIndustry: null,
+    organizationKeywords: [],
+    organizationIndustries: [],
     ...over,
   }
 }
@@ -173,6 +180,18 @@ describe('CrmApolloImportRunner.run', () => {
       expect.objectContaining({ created: 10, credits: 10, cursor: 10 }),
     )
     expect(notify).toHaveBeenCalledTimes(1)
+  })
+
+  it('harvests company keywords from the paid answer without extra calls', async () => {
+    loadRow({ apolloIds: ['a'] })
+    const enriched = person('a', {
+      organizationKeywords: ['hospital', 'telemedicine'],
+      organizationIndustries: ['hospital & health care'],
+    })
+    bulkMatch.mockResolvedValue(matches([enriched]))
+    expectOk(await CrmApolloImportRunner.run('imp1'))
+    expect(bulkMatch).toHaveBeenCalledTimes(1)
+    expect(harvest).toHaveBeenCalledWith([enriched])
   })
 
   it('skips opt-outs, bad e-mail status, no e-mail, known ids and unmatched', async () => {

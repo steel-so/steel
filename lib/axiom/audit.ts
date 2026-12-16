@@ -24,6 +24,7 @@ export type AuditEntity =
   | 'workspace_module_access'
   | 'workspace_feature_override'
   | 'platform_feature_flag'
+  | 'apollo_catalog'
   | 'changelog'
   | 'whatsapp_connection'
   | 'whatsapp_contact'

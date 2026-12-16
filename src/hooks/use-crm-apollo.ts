@@ -9,6 +9,7 @@ import {
 import type {
   ApolloSearchDTO,
   CreateApolloImportDTO,
+  ResolveApolloSegmentDTO,
   UpdateApolloSettingsDTO,
 } from '@/src/schemas/crm-apollo.schema'
 import type {
@@ -18,6 +19,8 @@ import type {
   CrmApolloImportStatusDTO,
   CrmApolloLabelDTO,
   CrmApolloSearchResultDTO,
+  CrmApolloSegmentDTO,
+  CrmApolloSegmentResolveDTO,
 } from '@/types/crm-apollo'
 import type { CrmMailingListDTO } from '@/types/crm-email-marketing'
 import { apiFetch, apiFetchJson } from './_fetch'
@@ -35,6 +38,7 @@ export const crmApolloKeys = {
   connection: (ws: string) => ['crm-apollo', ws, 'connection'] as const,
   lists: (ws: string) => ['crm-apollo', ws, 'lists'] as const,
   imports: (ws: string) => ['crm-apollo', ws, 'imports'] as const,
+  segments: (ws: string) => ['crm-apollo', ws, 'segments'] as const,
 }
 
 /** Statuses whose numbers still move (the history polls while any is live). */
@@ -65,6 +69,33 @@ export function useCrmApolloSearch(workspaceId: string) {
         'POST',
         data,
         'Erro ao buscar na Apollo',
+      ),
+  })
+}
+
+/** Reviewed segments of the global catalog. */
+export function useCrmApolloSegments(workspaceId: string) {
+  return useQuery({
+    queryKey: crmApolloKeys.segments(workspaceId),
+    queryFn: () =>
+      apiFetch<CrmApolloSegmentDTO[]>(
+        `${base(workspaceId)}/segments`,
+        undefined,
+        'Erro ao buscar os segmentos',
+      ),
+    staleTime: 5 * 60_000,
+  })
+}
+
+/** Keywords + NAICS/SIC + estimated total (0 credits) of a segment. */
+export function useResolveCrmApolloSegment(workspaceId: string) {
+  return useMutation({
+    mutationFn: (data: ResolveApolloSegmentDTO) =>
+      apiFetchJson<CrmApolloSegmentResolveDTO>(
+        `${base(workspaceId)}/segments/resolve`,
+        'POST',
+        data,
+        'Erro ao buscar o segmento',
       ),
   })
 }

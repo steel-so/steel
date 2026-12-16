@@ -635,6 +635,11 @@ export const TAG_GROUPS = [
           'Margem da plataforma sobre o preço real dos modelos de IA (ADR 0019).',
       },
       {
+        name: 'Admin · Catálogo Apollo',
+        description:
+          'Catálogo global de segmentos e palavras-chave da Apollo (ADR 0077): revisão, ativação e bloqueio pelo admin da plataforma.',
+      },
+      {
         name: 'Admin · Linha de verificação',
         description:
           'Linha Z-API da plataforma que confere, para todos os workspaces, se um número tem WhatsApp (ADR 0069): credenciais, QR Code, status, reinício e desconexão.',

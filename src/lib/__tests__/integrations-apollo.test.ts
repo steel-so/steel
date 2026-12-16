@@ -17,6 +17,8 @@ const EMPTY: ApolloSearchFilters = {
   employeeRanges: [],
   keywords: '',
   emailStatuses: [],
+  organizationNaicsCodes: [],
+  organizationSicCodes: [],
 }
 
 describe('buildApolloSearchBody', () => {
@@ -40,6 +42,8 @@ describe('buildApolloSearchBody', () => {
           employeeRanges: ['11,50'],
           keywords: '  telecom , ISP ,, ',
           emailStatuses: ['verified'],
+          organizationNaicsCodes: ['62211'],
+          organizationSicCodes: ['8062'],
         },
         3,
         100,
@@ -56,6 +60,8 @@ describe('buildApolloSearchBody', () => {
       organization_num_employees_ranges: ['11,50'],
       contact_email_status: ['verified'],
       q_organization_keyword_tags: ['telecom', 'ISP'],
+      organization_naics_codes: ['62211'],
+      organization_sic_codes: ['8062'],
     })
   })
 })
