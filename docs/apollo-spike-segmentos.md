@@ -94,3 +94,34 @@ CONFIRMADO para `industry`; PARCIAL para keywords.
 6. Decidir o destino de `q_organization_keyword_tags` em people search após o
    teste de total_entries descrito em (b).
 7. Testes: estender `src/lib/__tests__/integrations-apollo.test.ts`.
+
+## Verificação de contagem dos filtros (16/12/2026, 0 crédito)
+
+Buscas de pessoas com `per_page=1` e `prospected_by_current_team=["no"]`
+(só `total_entries`, nenhum dado pessoal guardado, nenhum crédito gasto).
+Feitas pela ferramenta de busca do Apollo, que chama a mesma API de
+`mixed_people/api_search` com os mesmos nomes de parâmetro que a Steel envia;
+não passou pelo `ApolloClient` do app.
+
+| Filtro | total_entries |
+| --- | ---: |
+| nenhum (base) | 252.244.725 |
+| `q_organization_keyword_tags=["hospital"]` | 59.661.252 |
+| `q_organization_keyword_tags=["endoluminal appendectomy"]` | 600 |
+| `q_organization_keyword_tags=["zxqvbnmplk"]` (sem sentido) | 0 |
+| `q_keywords="zxqvbnmplk"` (controle) | 0 |
+| `organization_naics_codes=["62211"]` | 7.804.658 |
+
+Conclusões:
+
+- **CONFIRMADO:** `q_organization_keyword_tags` NÃO é ignorado. Keyword genérica,
+  muito específica e inexistente dão totais diferentes entre si e da base. O risco
+  levantado antes (parâmetro ignorado em silêncio) não se confirmou por essa via.
+- **CONFIRMADO:** `organization_naics_codes` restringe (252 mi para 7,8 mi com
+  62211, hospitais gerais).
+- **Cuidados:** a keyword é casada de forma ampla ("hospital" dá 59,7 mi, muita
+  coisa que não é hospital); por isso a validação por contagem do catálogo deve
+  preferir keywords específicas e usar NAICS para afunilar.
+- **NÃO confirmado:** o mesmo comportamento via `ApolloClient` do app (formato de
+  envio do array, `[]` na query). Conferir em homologação com uma busca de 0
+  crédito pela tela de busca manual.
