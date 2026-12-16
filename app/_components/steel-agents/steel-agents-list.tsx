@@ -16,6 +16,7 @@ import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAiSettings } from '@/src/hooks/use-ai-settings'
 import { useAiTemplates } from '@/src/hooks/use-ai-templates'
 import {
   useSteelAgentCatalog,
@@ -44,6 +45,7 @@ export function SteelAgentsList({
   const agents = useSteelAgents(workspaceId)
   const catalog = useSteelAgentCatalog(workspaceId)
   const templates = useAiTemplates(workspaceId)
+  const settings = useAiSettings(workspaceId)
   const router = useRouter()
   const [gallery, setGallery] = useState(false)
   const [guided, setGuided] = useState(false)
@@ -53,6 +55,8 @@ export function SteelAgentsList({
   // Templates are an OWNER/ADMIN gallery; creating still needs `canManage`.
   const canUseTemplates = canManage && (templates.data?.canUse ?? false)
   const list = agents.data ?? []
+  // Only an explicit `false` warns, so nothing flashes while it loads.
+  const runsPaused = settings.data?.agentsEnabled === false
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col'>
@@ -136,6 +140,16 @@ export function SteelAgentsList({
               aprovação chegam na caixa de entrada.
             </p>
           </header>
+
+          {runsPaused ? (
+            <div
+              role='alert'
+              className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm'
+            >
+              Execução automática desligada; o chat com o agente continua
+              funcionando.
+            </div>
+          ) : null}
 
           {agents.isLoading ? (
             <div className='space-y-2' aria-hidden>

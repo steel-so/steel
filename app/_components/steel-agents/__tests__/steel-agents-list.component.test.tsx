@@ -25,8 +25,10 @@ const agent = (over: Partial<SteelAgentDTO>) =>
 function routes(
   catalog: { canManage: boolean; canCreate: boolean },
   agents: SteelAgentDTO[],
+  agentsEnabled = true,
 ) {
   mockFetch([
+    { match: /\/ai-settings$/, data: { agentsEnabled } },
     {
       match: /\/workspaces\/ws_1\/agents\/catalog$/,
       data: { ...catalog, events: [] },
@@ -88,5 +90,25 @@ describe('<SteelAgentsList />', () => {
         'href',
       ),
     ).toBe('/acme/ai/agentes/governance')
+  })
+
+  it('warns that automatic runs are off when agents are disabled', async () => {
+    routes({ canManage: false, canCreate: false }, [agent({})], false)
+    renderSteelAi(
+      <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(
+      'Execução automática desligada; o chat com o agente continua funcionando.',
+    )
+  })
+
+  it('shows no warning while agents are enabled', async () => {
+    routes({ canManage: false, canCreate: false }, [agent({})])
+    renderSteelAi(
+      <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
+    )
+    await screen.findByRole('link', { name: /Atendente/ })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
