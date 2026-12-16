@@ -5,6 +5,7 @@ import {
   mockFetch,
   renderWithQuery,
 } from '@/src/__tests__/component-utils'
+import { notify } from '@/lib/notify'
 import type {
   AdminApolloKeywordDTO,
   AdminApolloSegmentDTO,
@@ -110,5 +111,46 @@ describe('<ApolloCatalogPanel />', () => {
         sicCodes: ['8062'],
       }),
     )
+  })
+
+  it('loads the initial segments and reports what was created', async () => {
+    const spy = mockFetch([
+      {
+        method: 'POST',
+        match: '/api/admin/apollo-segments/seed',
+        data: { segments: 15, keywordsCreated: 40 },
+      },
+      { match: '/api/admin/apollo-segments', data: [] },
+    ])
+    renderWithQuery(<ApolloCatalogPanel />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Carregar segmentos iniciais' }),
+    )
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        '15 segmento(s) avaliados, 40 palavra(s)-chave nova(s)',
+      ),
+    )
+    const posted = spy.mock.calls.filter(
+      ([, init]) => init?.method === 'POST',
+    )
+    expect(posted).toHaveLength(1)
+  })
+
+  it('shows an error when the seed fails', async () => {
+    mockFetch([
+      {
+        method: 'POST',
+        match: '/api/admin/apollo-segments/seed',
+        status: 500,
+        error: 'falhou',
+      },
+      { match: '/api/admin/apollo-segments', data: [SEGMENT] },
+    ])
+    renderWithQuery(<ApolloCatalogPanel />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Carregar segmentos iniciais' }),
+    )
+    await waitFor(() => expect(notify.error).toHaveBeenCalled())
   })
 })

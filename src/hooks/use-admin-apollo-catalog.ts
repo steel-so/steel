@@ -79,3 +79,20 @@ export function useUpdateApolloKeyword() {
       client.invalidateQueries({ queryKey: apolloCatalogKeys.all }),
   })
 }
+
+export type ApolloSeedSummary = { segments: number; keywordsCreated: number }
+
+export function useSeedApolloSegments() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      apiFetchJson<ApolloSeedSummary>(
+        '/api/admin/apollo-segments/seed',
+        'POST',
+        undefined,
+        'Erro ao carregar os segmentos iniciais',
+      ),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: apolloCatalogKeys.all }),
+  })
+}
