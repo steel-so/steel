@@ -18,7 +18,7 @@ describe('AgentAvatar', () => {
   })
 
   it('uses the given color in the rendered markup', () => {
-    render(<AgentAvatar config={getExample('mug')} color="#1fbf68" />)
+    render(<AgentAvatar config={getExample('mug')} color='#1fbf68' />)
     expect(
       screen.getByTestId('agent-avatar').innerHTML.toLowerCase(),
     ).toContain('#1fbf68')
