@@ -15,7 +15,7 @@ const agent = (over: Partial<SteelAgentDTO>) =>
     enabled: true,
     avatarConfig: { color: 'blue' },
     ...over,
-  }) as SteelAgentDTO
+  }) as unknown as SteelAgentDTO
 
 const AGENTS = [
   agent({ id: 'a2', name: 'Redator', mode: 'BOTH' }),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { ok } from '@/src/lib/result'
+import { databaseError } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/services/ai-skill.service')
 vi.mock('@/src/services/steel-agent.service')
@@ -103,7 +104,7 @@ describe('agent self-management tools', () => {
     expect(auditMutation).toHaveBeenCalledWith(
       expect.objectContaining({
         entity: 'steel_agent',
-        action: 'routine_set_in_chat',
+        action: 'update',
       }),
     )
   })
@@ -115,5 +116,74 @@ describe('agent self-management tools', () => {
     >
     expectOk(await preview(AGENT_CTX, args))
     expect(agents.update).not.toHaveBeenCalled()
+  })
+
+  const skillInput = {
+    slug: 'resumo',
+    name: 'Resumo',
+    description: 'Resume o dia',
+    instructions: 'Resuma.',
+  }
+
+  it('previews a skill for the workspace and refuses outside an agent chat', async () => {
+    const args = expectOk(
+      agentSaveSkillTool.parse({ ...skillInput, scope: 'workspace' }),
+    )
+    const preview = agentSaveSkillTool.preview as NonNullable<
+      typeof agentSaveSkillTool.preview
+    >
+    const shown = expectOk(await preview(AGENT_CTX, args))
+    expect(shown.title).toBe('Criar a skill /resumo')
+    expect(JSON.stringify(shown.fields)).toContain('Todo o workspace')
+    expectErr(await preview(PLAIN_CTX, args))
+  })
+
+  it('saves a workspace skill and propagates a service failure', async () => {
+    const args = expectOk(
+      agentSaveSkillTool.parse({ ...skillInput, scope: 'workspace' }),
+    )
+    skills.create.mockResolvedValueOnce(err(databaseError('down')))
+    expectErr(await agentSaveSkillTool.execute(AGENT_CTX, args))
+    expect(skills.create).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      expect.objectContaining({ scope: 'WORKSPACE', agentId: 'ag1' }),
+    )
+  })
+
+  it('rejects a slug the skill schema does not accept', async () => {
+    const args = expectOk(
+      agentSaveSkillTool.parse({ ...skillInput, slug: 'Com Espaço' }),
+    )
+    expectErr(await agentSaveSkillTool.execute(AGENT_CTX, args))
+    expect(skills.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses the routine outside an agent chat, in preview and execute', async () => {
+    const args = expectOk(agentSetRoutineTool.parse({ cron: '0 9 * * 1-5' }))
+    const preview = agentSetRoutineTool.preview as NonNullable<
+      typeof agentSetRoutineTool.preview
+    >
+    expectErr(await preview(PLAIN_CTX, args))
+    expectErr(await agentSetRoutineTool.execute(PLAIN_CTX, args))
+    expect(agents.update).not.toHaveBeenCalled()
+  })
+
+  it('pauses the routine and propagates a service failure', async () => {
+    const args = expectOk(
+      agentSetRoutineTool.parse({ cron: '0 9 * * 1-5', enabled: false }),
+    )
+    agents.update.mockResolvedValueOnce(ok({} as never))
+    const paused = expectOk(await agentSetRoutineTool.execute(AGENT_CTX, args))
+    expect(paused.summary).toBe('Rotina pausada')
+    expect(agents.update).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      'ag1',
+      expect.objectContaining({ enabled: false }),
+    )
+
+    agents.update.mockResolvedValueOnce(err(databaseError('down')))
+    expectErr(await agentSetRoutineTool.execute(AGENT_CTX, args))
   })
 })

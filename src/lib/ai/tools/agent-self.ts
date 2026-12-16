@@ -208,7 +208,7 @@ export const agentSetRoutineTool: SteelAiTool<SetRoutineArgsT> = {
     if (!updated.ok) return updated
     auditMutation({
       entity: 'steel_agent',
-      action: 'routine_set_in_chat',
+      action: 'update',
       actorId: ctx.actorId,
       targetId: agentId,
       meta: {
