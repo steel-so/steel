@@ -1027,6 +1027,303 @@
         ]
       }
     },
+    "/admin/apollo-keywords/{id}": {
+      "patch": {
+        "tags": ["Admin · Catálogo Apollo"],
+        "summary": "Ligar ou desligar uma palavra-chave",
+        "operationId": "patchAdminApolloKeywordsById",
+        "description": "Só admin global da plataforma.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID da palavra-chave.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["ACTIVE", "DISABLED"]
+                  }
+                },
+                "required": ["status"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Palavra-chave.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AdminApolloKeyword"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_4"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/admin/apollo-segments": {
+      "get": {
+        "tags": ["Admin · Catálogo Apollo"],
+        "summary": "Listar segmentos do catálogo da Apollo",
+        "operationId": "getAdminApolloSegments",
+        "description": "Catálogo global (igual para todos os workspaces), com a contagem de palavras-chave. Segmentos inativos estão pendentes de revisão.\n\nSó admin global da plataforma.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "responses": {
+          "200": {
+            "description": "Segmentos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AdminApolloSegment"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/admin/apollo-segments/{id}": {
+      "patch": {
+        "tags": ["Admin · Catálogo Apollo"],
+        "summary": "Editar, ativar ou desativar um segmento",
+        "operationId": "patchAdminApolloSegmentsById",
+        "description": "Só admin global da plataforma.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID do segmento.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "synonyms": {
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "naicsCodes": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{2,6}(-\\d{2,6})?$"
+                    }
+                  },
+                  "sicCodes": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{4}$"
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Segmento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AdminApolloSegment"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_2"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_4"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/admin/apollo-segments/{id}/keywords": {
+      "get": {
+        "tags": ["Admin · Catálogo Apollo"],
+        "summary": "Palavras-chave de um segmento",
+        "operationId": "getAdminApolloSegmentsByIdKeywords",
+        "description": "Com a última contagem (sem custo) de cada uma.\n\nSó admin global da plataforma.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID do segmento.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Palavras-chave.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/AdminApolloKeyword"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/admin/backups": {
       "get": {
         "tags": ["Admin · Backups e operações"],
@@ -29096,7 +29393,7 @@
                           "keywords": {
                             "default": "",
                             "type": "string",
-                            "maxLength": 200
+                            "maxLength": 600
                           },
                           "emailStatuses": {
                             "default": [],
@@ -29104,6 +29401,24 @@
                             "items": {
                               "type": "string",
                               "enum": ["verified", "unverified", "likely to engage", "unavailable"]
+                            }
+                          },
+                          "organizationNaicsCodes": {
+                            "default": [],
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^\\d{2,6}(-\\d{2,6})?$"
+                            }
+                          },
+                          "organizationSicCodes": {
+                            "default": [],
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^\\d{4}$"
                             }
                           }
                         }
@@ -30022,7 +30337,7 @@
                       "keywords": {
                         "default": "",
                         "type": "string",
-                        "maxLength": 200
+                        "maxLength": 600
                       },
                       "emailStatuses": {
                         "default": [],
@@ -30030,6 +30345,24 @@
                         "items": {
                           "type": "string",
                           "enum": ["verified", "unverified", "likely to engage", "unavailable"]
+                        }
+                      },
+                      "organizationNaicsCodes": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\d{2,6}(-\\d{2,6})?$"
+                        }
+                      },
+                      "organizationSicCodes": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^\\d{4}$"
                         }
                       }
                     }
@@ -30067,6 +30400,150 @@
                       "properties": {
                         "data": {
                           "$ref": "#/components/schemas/CrmApolloSearchResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_CRM_APOLLO_FORBIDDEN"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_CRM_APOLLO_NOT_CONNECTED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_CRM_APOLLO_INVALID_KEY"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED_CRM_APOLLO_RATE_LIMITED"
+          },
+          "502": {
+            "$ref": "#/components/responses/502_CRM_APOLLO_REQUEST_FAILED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/apollo/segments": {
+      "get": {
+        "tags": ["CRM · Leads"],
+        "summary": "Segmentos do catálogo da Apollo",
+        "operationId": "getWorkspacesByIdCrmApolloSegments",
+        "description": "Segmentos revisados do catálogo global (iguais para todos os workspaces), para o seletor da busca.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id do workspace.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segmentos ativos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/CrmApolloSegment"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_2"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/crm/apollo/segments/resolve": {
+      "post": {
+        "tags": ["CRM · Leads"],
+        "summary": "Sugestão de filtros e total estimado de um segmento",
+        "operationId": "postWorkspacesByIdCrmApolloSegmentsResolve",
+        "description": "Traduz uma palavra (\"saúde\", \"hospital\") em palavras-chave e códigos NAICS/SIC do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id do workspace.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": ["text"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sugestão (segment nulo quando nada casou).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmApolloSegmentResolution"
                         }
                       }
                     }
@@ -223763,6 +224240,112 @@
         ],
         "description": "Uma aba do painel Analytics (`view`). Cada painel é `{ ok: true, data }` ou `{ ok: false, error }`; sem `AXIOM_QUERY_TOKEN` vem `unconfigured: true` (exceto `jobs`, que lê o Redis)."
       },
+      "AdminApolloKeyword": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["SEED", "HARVEST", "MANUAL"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "ACTIVE", "INACTIVE", "DISABLED"]
+          },
+          "lastCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pessoas na Apollo com essa palavra-chave (contagem sem custo)."
+          },
+          "lastCountAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["id", "term", "origin", "status", "lastCount", "lastCountAt"]
+      },
+      "AdminApolloSegment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "synonyms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "naicsCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sicCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active": {
+            "type": "boolean",
+            "description": "`false` = pendente de revisão (fora do seletor da busca)."
+          },
+          "keywordCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "activeKeywordCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "synonyms",
+          "naicsCodes",
+          "sicCodes",
+          "active",
+          "keywordCount",
+          "activeKeywordCount",
+          "updatedAt"
+        ]
+      },
       "AdminAuditEntry": {
         "type": "object",
         "properties": {
@@ -230513,6 +231096,65 @@
           }
         },
         "required": ["totalEntries", "page", "perPage", "totalPages", "people", "rateLimit"]
+      },
+      "CrmApolloSegment": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["slug", "name"]
+      },
+      "CrmApolloSegmentResolution": {
+        "type": "object",
+        "properties": {
+          "segment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrmApolloSegment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "naicsCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sicCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalEntries": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pessoas que casam com a sugestão (contagem sem custo)."
+          }
+        },
+        "required": ["segment", "keywords", "naicsCodes", "sicCodes", "totalEntries"]
       },
       "CrmApolloTest": {
         "type": "object",
