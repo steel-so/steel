@@ -62,11 +62,18 @@ function useDebounced<T>(value: T, ms: number): T {
  * pinned, renamed inline or deleted (with confirmation). Used in the
  * context sidebar and, on small screens, inside a Sheet.
  */
-export function SteelAiHistory({ onNavigate }: { onNavigate?: () => void }) {
+export function SteelAiHistory({
+  onNavigate,
+  agentId = null,
+}: {
+  onNavigate?: () => void
+  /** Show the chats with this custom agent (default: the Steel IA ones). */
+  agentId?: string | null
+}) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const [search, setSearch] = useState('')
   const q = useDebounced(search, 300)
-  const conversations = useSteelAiConversations(workspaceId, q)
+  const conversations = useSteelAiConversations(workspaceId, q, agentId)
   const [deleting, setDeleting] = useState<AiConversationDTO | null>(null)
   const deleteConversation = useDeleteSteelAiConversation(workspaceId)
   const router = useRouter()
@@ -119,7 +126,9 @@ export function SteelAiHistory({ onNavigate }: { onNavigate?: () => void }) {
         <p className='px-2 text-muted-foreground text-xs'>
           {q.trim()
             ? 'Nenhuma conversa encontrada.'
-            : 'Suas conversas com o Steel AI aparecem aqui.'}
+            : agentId
+              ? 'As conversas com este agente aparecem aqui.'
+              : 'Suas conversas com o Steel AI aparecem aqui.'}
         </p>
       ) : (
         <>
