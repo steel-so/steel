@@ -425,6 +425,9 @@ importers:
       nuqs:
         specifier: ^2.10.3
         version: 2.10.3(next@16.4.3(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react@19.2.5)
+      open-bot-avatar:
+        specifier: ^0.5.2
+        version: 0.5.2
       openai:
         specifier: ^6.49.0
         version: 6.49.0(@aws-sdk/credential-provider-node@3.972.100)(@smithy/signature-v4@5.7.5)(ws@8.23.1)(zod@4.6.7)
@@ -8650,6 +8653,9 @@ packages:
   onetime@7.0.0:
     resolution: {integrity: sha512-VXJjc87FScF88uafS3JllDgvAm+c/Slfz06lorj2uAY34rlUu0Nt+v8wreiImcrgAjjIHp1rXpTDlLOGw29WwQ==}
     engines: {node: '>=18'}
+
+  open-bot-avatar@0.5.2:
+    resolution: {integrity: sha512-JjSYD9Bd5M6dSKOTr+eD7T3v4Ef9ErxYmTE3UCmSPSLLqsqq4yss3SvYEk8STTq4qEHfJGJYsjg3Dalct6Vphw==}
 
   open-color@1.9.1:
     resolution: {integrity: sha512-vCseG/EQ6/RcvxhUcGJiHViOgrtz4x0XbZepXvKik66TMGkvbmjeJrKFyBEx6daG5rNyyd14zYXhz0hZVwQFOw==}
@@ -19656,6 +19662,8 @@ snapshots:
   onetime@7.0.0:
     dependencies:
       mimic-function: 5.0.1
+
+  open-bot-avatar@0.5.2: {}
 
   open-color@1.9.1: {}
 
