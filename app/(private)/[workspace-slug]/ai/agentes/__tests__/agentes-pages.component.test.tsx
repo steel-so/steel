@@ -141,7 +141,9 @@ describe('agents pages', () => {
       currentUserId: 'u1',
       templateId: 't1',
     })
-    const plain = await PAGES[1].render()
+    const plain = (await PAGES[1].render()) as ReactElement<{
+      templateId: string | null
+    }>
     expect(plain.props.templateId).toBeNull()
   })
 
@@ -164,7 +166,9 @@ describe('agents pages', () => {
       fromTemplate: true,
       initialTab: 'versions',
     })
-    const plain = await PAGES[3].render()
+    const plain = (await PAGES[3].render()) as ReactElement<
+      Record<string, unknown>
+    >
     expect(plain.props).toMatchObject({
       fromTemplate: false,
       initialTab: undefined,

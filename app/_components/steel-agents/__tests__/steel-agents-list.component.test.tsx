@@ -62,7 +62,7 @@ describe('<SteelAgentsList />', () => {
     )
     expect(await screen.findByText('Nenhum agente ainda')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Novo agente' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Governança' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Governança' })).toBeNull()
   })
 
   it('opens the wizard from "Novo agente" for who can create', async () => {
@@ -70,14 +70,13 @@ describe('<SteelAgentsList />', () => {
     renderSteelAi(
       <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Novo agente' }))
+    const routine = await screen.findByRole('button', {
+      name: 'Agente de rotina',
+    })
+    expect(routine.getAttribute('href')).toBe('/acme/ai/agentes/novo')
+    expect(screen.queryByRole('button', { name: 'Governança' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Novo agente' }))
     expect(await screen.findByText('Novo agente de conversa')).toBeTruthy()
-    expect(
-      screen
-        .getByRole('link', { name: 'Agente de rotina' })
-        .getAttribute('href'),
-    ).toBe('/acme/ai/agentes/novo')
-    expect(screen.queryByRole('link', { name: 'Governança' })).toBeNull()
   })
 
   it('shows governance to managers', async () => {
@@ -86,7 +85,7 @@ describe('<SteelAgentsList />', () => {
       <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
     )
     expect(
-      (await screen.findByRole('link', { name: 'Governança' })).getAttribute(
+      (await screen.findByRole('button', { name: 'Governança' })).getAttribute(
         'href',
       ),
     ).toBe('/acme/ai/agentes/governance')
