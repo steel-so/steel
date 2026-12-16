@@ -31,6 +31,7 @@ import {
   customAgentStepProblems,
   DEFAULT_CUSTOM_AGENT_ANSWERS,
 } from '@/src/lib/steel-agents/custom-agent'
+import { SteelAgentRadioChoice } from './steel-agent-radio-choice'
 
 const STEPS: { id: CustomAgentStep; label: string }[] = [
   { id: 'IDENTITY', label: 'Identidade' },
@@ -110,10 +111,9 @@ export function SteelCustomAgentWizard({
               <Label id='custom-agent-templates-label'>
                 Começar de um modelo
               </Label>
-              <div
-                role='group'
+              <fieldset
                 aria-labelledby='custom-agent-templates-label'
-                className='grid gap-2 sm:grid-cols-2'
+                className='grid min-w-0 gap-2 sm:grid-cols-2'
               >
                 {CHAT_AGENT_TEMPLATES.map((template) => (
                   <button
@@ -138,7 +138,7 @@ export function SteelCustomAgentWizard({
                     </span>
                   </button>
                 ))}
-              </div>
+              </fieldset>
             </div>
             <div className='grid gap-1.5'>
               <Label htmlFor='custom-agent-name'>Nome</Label>
@@ -198,28 +198,25 @@ export function SteelCustomAgentWizard({
         {step === 'AVATAR' ? (
           <div className='grid gap-2'>
             <Label>Cor do avatar</Label>
-            <div
-              role='radiogroup'
+            <fieldset
               aria-label='Cor do avatar'
-              className='flex flex-wrap gap-2'
+              className='flex min-w-0 flex-wrap gap-2'
             >
               {CUSTOM_AGENT_COLORS.map((color) => (
-                <button
+                <SteelAgentRadioChoice
                   key={color.key}
-                  type='button'
-                  role='radio'
-                  aria-checked={answers.color === color.key}
-                  aria-label={color.label}
-                  title={color.label}
-                  onClick={() => set('color', color.key)}
+                  name='custom-agent-color'
+                  label={color.label}
+                  checked={answers.color === color.key}
+                  onSelect={() => set('color', color.key)}
                   style={{ backgroundColor: color.hex }}
                   className={cn(
-                    'size-9 rounded-full border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                    'size-9 rounded-full border-2 border-transparent',
                     answers.color === color.key && 'border-foreground',
                   )}
                 />
               ))}
-            </div>
+            </fieldset>
           </div>
         ) : null}
 

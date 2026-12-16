@@ -10,6 +10,7 @@ import {
 } from '@/src/lib/steel-agents/avatar'
 import { CUSTOM_AGENT_COLORS } from '@/src/lib/steel-agents/custom-agent'
 import { AgentAvatar } from './steel-agent-avatar'
+import { SteelAgentRadioChoice } from './steel-agent-radio-choice'
 
 const DEFAULT_SHAPE_ID = 'mug'
 
@@ -76,82 +77,77 @@ export function SteelAgentAvatarEditor({
 
       <div className='grid gap-2'>
         <Label id='avatar-shape-label'>Formato</Label>
-        <div
-          role='radiogroup'
+        <fieldset
           aria-labelledby='avatar-shape-label'
-          className='flex flex-wrap gap-2'
+          className='flex min-w-0 flex-wrap gap-2'
         >
           {AVATAR_SHAPES.map((shape) => (
-            <button
+            <SteelAgentRadioChoice
               key={shape.id}
-              type='button'
-              role='radio'
-              aria-checked={shapeId === shape.id}
-              aria-label={shape.name}
+              name='avatar-shape'
+              label={shape.name}
+              checked={shapeId === shape.id}
               disabled={disabled}
-              onClick={() => pickShape(shape.id)}
+              onSelect={() => pickShape(shape.id)}
               className={cn(
-                'rounded-lg border-2 border-transparent p-1 outline-none focus-visible:border-ring',
+                'rounded-lg border-2 border-transparent p-1',
                 shapeId === shape.id && 'border-foreground',
               )}
             >
               <AgentAvatar config={shape} color={value.color} size={44} />
-            </button>
+            </SteelAgentRadioChoice>
           ))}
-        </div>
+        </fieldset>
       </div>
 
       <div className='grid gap-2'>
         <Label id='avatar-color-label'>Cor</Label>
-        <div
-          role='radiogroup'
+        <fieldset
           aria-labelledby='avatar-color-label'
-          className='flex gap-2'
+          className='flex min-w-0 gap-2'
         >
           {CUSTOM_AGENT_COLORS.map((option) => (
-            <button
+            <SteelAgentRadioChoice
               key={option.key}
-              type='button'
-              role='radio'
-              aria-checked={color === option.hex}
-              aria-label={option.label}
+              name='avatar-color'
+              label={option.label}
+              checked={color === option.hex}
               disabled={disabled}
-              onClick={() => onChange({ ...value, color: option.hex })}
+              onSelect={() => onChange({ ...value, color: option.hex })}
               style={{ backgroundColor: option.hex }}
               className={cn(
-                'size-8 rounded-full border-2 border-transparent outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'size-8 rounded-full border-2 border-transparent',
                 color === option.hex && 'border-foreground',
               )}
             />
           ))}
-        </div>
+        </fieldset>
       </div>
 
       <div className='grid gap-2'>
         <Label id='avatar-eyes-label'>Olhos</Label>
-        <div
-          role='radiogroup'
+        <fieldset
           aria-labelledby='avatar-eyes-label'
-          className='flex gap-2'
+          className='flex min-w-0 gap-2'
         >
           {AVATAR_EYE_SIZES.map((size) => (
-            <button
+            <SteelAgentRadioChoice
               key={size.id}
-              type='button'
-              role='radio'
-              aria-checked={eyeSizeOf(value) === size.id}
+              name='avatar-eyes'
+              label={size.label}
+              checked={eyeSizeOf(value) === size.id}
               disabled={disabled}
-              onClick={() => pickEyes(size.id)}
+              onSelect={() => pickEyes(size.id)}
               className={cn(
-                'rounded-md border px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'rounded-md border px-3 py-1.5 text-sm',
                 eyeSizeOf(value) === size.id &&
                   'border-foreground bg-muted font-medium',
               )}
             >
               {size.label}
-            </button>
+            </SteelAgentRadioChoice>
           ))}
-        </div>
+        </fieldset>
       </div>
     </div>
   )
