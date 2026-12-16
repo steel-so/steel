@@ -79,6 +79,23 @@ describe('ApolloSegmentService.resolve', () => {
     },
   )
 
+  it('suggests only ACTIVE keywords, never PENDING, INACTIVE or DISABLED', async () => {
+    vi.mocked(ApolloKeywordRepository.list).mockResolvedValue(
+      ok([
+        keyword('validated', 'ACTIVE'),
+        keyword('never counted', 'PENDING'),
+        keyword('zero count', 'INACTIVE'),
+        keyword('admin off', 'DISABLED'),
+      ]),
+    )
+    const resolved = expectOk(await ApolloSegmentService.resolve('saude'))
+    expect(resolved.keywords).toEqual(['validated'])
+    expect(ApolloKeywordRepository.list).toHaveBeenCalledWith({
+      segmentId: 's1',
+      status: 'ACTIVE',
+    })
+  })
+
   it('tolerates a typo ("saudee", "hospitall")', async () => {
     for (const text of ['saudee', 'hospitall']) {
       const resolved = expectOk(await ApolloSegmentService.resolve(text))

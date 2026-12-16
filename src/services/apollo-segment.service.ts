@@ -25,8 +25,8 @@ function unique(values: string[]): string[] {
 
 /**
  * Turns a free word ("saude", "Hospital") into search terms. Reads the GLOBAL
- * catalog: only reviewed (active) segments count, and keywords whose count
- * came out 0 (INACTIVE) are left out.
+ * catalog: only reviewed (active) segments count, and only ACTIVE (validated)
+ * keywords are suggested.
  */
 export const ApolloSegmentService = {
   async resolve(text: string): Promise<Result<ResolvedApolloSegment>> {
@@ -49,12 +49,13 @@ export const ApolloSegmentService = {
     for (const segment of matched) {
       const rows = await ApolloKeywordRepository.list({
         segmentId: segment.id,
+        status: 'ACTIVE',
       })
       if (!rows.ok) return rows
       for (const row of rows.value) {
-        if (row.status !== 'INACTIVE' && row.status !== 'DISABLED') {
-          keywords.push(row.term)
-        }
+        // Only validated keywords: PENDING (never counted), INACTIVE (count 0)
+        // and DISABLED (admin) are never suggested.
+        if (row.status === 'ACTIVE') keywords.push(row.term)
       }
     }
     return ok({
