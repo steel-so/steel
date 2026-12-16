@@ -248,6 +248,24 @@ const routes: RouteConfig[] = [
     errors: ['RESOURCE_NOT_FOUND'],
   }),
   admin({
+    method: 'post',
+    path: '/admin/apollo-segments/seed',
+    tags: ['Admin · Catálogo Apollo'],
+    summary: 'Carregar os segmentos iniciais do catálogo',
+    description:
+      'Cria os segmentos candidatos (inativos) e suas palavras-chave de origem. Idempotente: não altera nem reativa o que já existe, inclusive palavras-chave desligadas.',
+    consent: true,
+    responses: {
+      200: {
+        description: 'Quantos segmentos foram avaliados e palavras criadas.',
+        schema: z.object({
+          segments: z.number().int(),
+          keywordsCreated: z.number().int(),
+        }),
+      },
+    },
+  }),
+  admin({
     method: 'get',
     path: '/admin/apollo-segments/{id}/keywords',
     params: { id: 'ID do segmento.' },
