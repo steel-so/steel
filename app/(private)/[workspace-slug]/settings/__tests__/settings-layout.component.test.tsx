@@ -73,4 +73,11 @@ describe('Settings sidebar', () => {
       document.querySelector('a[href="/acme/settings/communication"]'),
     ).toBeNull()
   })
+
+  it('should link to the agents entry next to Steel IA', async () => {
+    await renderLayout()
+    expect(
+      document.querySelector('a[href="/acme/settings/agentes"]')?.textContent,
+    ).toBe('Agentes')
+  })
 })
