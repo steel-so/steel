@@ -488,6 +488,38 @@ export const PlatformFlagDTO = dto(
   }),
 )
 
+export const AdminApolloSegmentDTO = dto(
+  'AdminApolloSegment',
+  z.object({
+    id: z.string(),
+    slug: z.string(),
+    name: z.string(),
+    synonyms: z.array(z.string()),
+    naicsCodes: z.array(z.string()),
+    sicCodes: z.array(z.string()),
+    active: z.boolean().meta({
+      description: '`false` = pendente de revisão (fora do seletor da busca).',
+    }),
+    keywordCount: z.number().int(),
+    activeKeywordCount: z.number().int(),
+    updatedAt: dateTime(),
+  }),
+)
+
+export const AdminApolloKeywordDTO = dto(
+  'AdminApolloKeyword',
+  z.object({
+    id: z.string(),
+    term: z.string(),
+    origin: z.enum(['SEED', 'HARVEST', 'MANUAL']),
+    status: z.enum(['PENDING', 'ACTIVE', 'INACTIVE', 'DISABLED']),
+    lastCount: z.number().int().nullable().meta({
+      description: 'Pessoas na Apollo com essa palavra-chave (contagem sem custo).',
+    }),
+    lastCountAt: nullableDateTime(),
+  }),
+)
+
 export const PlatformFlagWorkspaceDTO = dto(
   'PlatformFlagWorkspace',
   z.object({

@@ -15522,3 +15522,67 @@ model CrmWorkflowTriggerDelivery {
   @@index([createdAt])
   @@map("crm_workflow_trigger_deliveries")
 }
+
+// ─── Catálogo de segmentos do Apollo (GLOBAL) ───────────────────────────────
+
+/// Origem de uma keyword do catálogo: curadoria inicial, colheita das empresas
+/// importadas ou cadastro manual do admin da plataforma.
+enum ApolloKeywordOrigin {
+  SEED
+  HARVEST
+  MANUAL
+}
+
+/// PENDING = ainda não contada no Apollo; ACTIVE = contagem > 0; INACTIVE =
+/// contagem 0; DISABLED = desligada pelo admin (bloqueio: o job de validação
+/// nunca a altera nem a reconta).
+enum ApolloKeywordStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  DISABLED
+}
+
+/// Segmento de mercado (ex.: Saúde) com seus sinônimos e códigos NAICS/SIC.
+/// SEM `workspaceId` DE PROPÓSITO: é um catálogo da plataforma, igual para
+/// todos os workspaces (a taxonomia não é dado de cliente e a colheita só
+/// guarda termos de empresas, nunca pessoas). Só o admin da plataforma edita.
+/// `active=false` = pendente de revisão: o resolvedor ignora.
+model ApolloSegment {
+  id         String   @id @default(cuid())
+  slug       String   @unique
+  name       String
+  synonyms   String[]
+  naicsCodes String[] @map("naics_codes")
+  sicCodes   String[] @map("sic_codes")
+  active     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  keywords ApolloKeyword[]
+
+  @@map("apollo_segments")
+}
+
+/// Keyword do Apollo (`q_organization_keyword_tags`) do catálogo GLOBAL, sem
+/// `workspaceId` pelo mesmo motivo de `ApolloSegment`. `normalizedTerm` (sem
+/// acento, minúsculo) é a chave única de deduplicação.
+model ApolloKeyword {
+  id             String              @id @default(cuid())
+  term           String
+  normalizedTerm String              @unique @map("normalized_term")
+  segmentId      String?             @map("segment_id")
+  origin         ApolloKeywordOrigin
+  /// Total de pessoas na última busca de contagem (0 crédito).
+  lastCount      Int?                @map("last_count")
+  lastCountAt    DateTime?           @map("last_count_at")
+  status         ApolloKeywordStatus @default(PENDING)
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  segment ApolloSegment? @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+
+  @@index([segmentId])
+  @@index([status, lastCountAt])
+  @@map("apollo_keywords")
+}

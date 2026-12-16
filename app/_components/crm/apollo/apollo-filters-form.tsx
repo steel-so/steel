@@ -8,6 +8,7 @@ import {
   APOLLO_DOMAIN_ERROR,
   normalizeApolloDomain,
 } from '@/src/lib/integrations/apollo-domain'
+import { APOLLO_KEYWORDS_MAX_CHARS } from '@/src/lib/integrations/apollo-catalog'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
@@ -17,6 +18,7 @@ import {
   SENIORITY_OPTIONS,
 } from './apollo-labels'
 import { ApolloMultiSelect } from './apollo-multi-select'
+import { ApolloSegmentPicker } from './apollo-segment-picker'
 import { ApolloTagInput } from './apollo-tag-input'
 
 function Field({
@@ -88,9 +90,12 @@ function CheckboxGroup({
 export function ApolloFiltersForm({
   value,
   onChange,
+  workspaceId,
 }: {
   value: ApolloSearchFiltersDTO
   onChange: (next: ApolloSearchFiltersDTO) => void
+  /** Enables the catalog "Segmento" picker. */
+  workspaceId?: string
 }) {
   const set = <K extends keyof ApolloSearchFiltersDTO>(
     key: K,
@@ -171,6 +176,13 @@ export function ApolloFiltersForm({
             invalidMessage={APOLLO_DOMAIN_ERROR}
           />
         </Field>
+        {workspaceId ? (
+          <ApolloSegmentPicker
+            workspaceId={workspaceId}
+            value={value}
+            onChange={onChange}
+          />
+        ) : null}
         <Field
           id='apollo-keywords'
           label='Palavras-chave da empresa'
@@ -193,10 +205,44 @@ export function ApolloFiltersForm({
                   )
                   .filter(Boolean)
                   .join(', ')
-                  .slice(0, 200),
+                  .slice(0, APOLLO_KEYWORDS_MAX_CHARS),
               )
             }
             placeholder='Ex.: telecom, ISP, SaaS'
+          />
+        </Field>
+        <Field
+          id='apollo-naics'
+          label='Códigos NAICS'
+          hint='De 2 a 6 dígitos ou faixa (ex.: 62, 31-33). Restringe o setor.'
+        >
+          <ApolloTagInput
+            id='apollo-naics'
+            value={value.organizationNaicsCodes}
+            onChange={(next) => set('organizationNaicsCodes', next)}
+            placeholder='Adicionar NAICS'
+            normalize={(raw) => {
+              const code = raw.trim()
+              return /^\d{2,6}(-\d{2,6})?$/.test(code) ? code : null
+            }}
+            invalidMessage='Use de 2 a 6 dígitos ou uma faixa, ex.: 31-33.'
+          />
+        </Field>
+        <Field
+          id='apollo-sic'
+          label='Códigos SIC'
+          hint='4 dígitos (ex.: 8062).'
+        >
+          <ApolloTagInput
+            id='apollo-sic'
+            value={value.organizationSicCodes}
+            onChange={(next) => set('organizationSicCodes', next)}
+            placeholder='Adicionar SIC'
+            normalize={(raw) => {
+              const code = raw.trim()
+              return /^\d{4}$/.test(code) ? code : null
+            }}
+            invalidMessage='Use exatamente 4 dígitos.'
           />
         </Field>
       </div>

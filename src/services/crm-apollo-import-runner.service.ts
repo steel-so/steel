@@ -27,6 +27,7 @@ import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListMemberRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import { ApolloImportContactSchema } from '@/src/schemas/crm-apollo.schema'
+import { ApolloHarvestService } from './apollo-harvest.service'
 import { linkApolloLeadCompany } from './crm-apollo-company'
 import { CrmApolloPhoneWebhookService } from './crm-apollo-phone-webhook.service'
 import { CrmLeadService } from './crm-lead.service'
@@ -320,6 +321,10 @@ export const CrmApolloImportRunner = {
             phonesRequested = matched.value.data.matches.filter(Boolean).length
             batchRequestId = matched.value.data.requestId
           }
+          // Free of extra calls: the paid answer already carries them.
+          await ApolloHarvestService.recordFromEnriched(
+            matched.value.data.matches.flatMap((m) => (m ? [m] : [])),
+          )
           if (row.source === 'SEARCH') {
             batch = matched.value.data.matches.flatMap((m) =>
               m ? [fromEnriched(m)] : [],

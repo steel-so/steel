@@ -57,6 +57,10 @@ export interface ApolloSearchFilters {
   employeeRanges: string[]
   keywords: string
   emailStatuses: string[]
+  /** Company NAICS prefixes (2-6 digits, or a range like `31-33`). */
+  organizationNaicsCodes: string[]
+  /** Company SIC prefixes (4 digits). */
+  organizationSicCodes: string[]
 }
 
 /** Only the keys the user filled go to Apollo (empty arrays narrow nothing). */
@@ -74,6 +78,10 @@ export function buildApolloSearchBody(
     ['q_organization_domains_list', filters.organizationDomains],
     ['organization_num_employees_ranges', filters.employeeRanges],
     ['contact_email_status', filters.emailStatuses],
+    // Confirmed by counts at 0 credit: both narrow the people search (a NAICS
+    // prefix works, e.g. 62211).
+    ['organization_naics_codes', filters.organizationNaicsCodes],
+    ['organization_sic_codes', filters.organizationSicCodes],
   ]
   for (const [key, value] of arrays) {
     if (value.length > 0) body[key] = value
@@ -85,6 +93,9 @@ export function buildApolloSearchBody(
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean)
+  // Not listed in Apollo's people-search docs, but measured at 0 credit to
+  // narrow the total (a nonsense keyword gives 0). Matching is broad: prefer
+  // specific keywords and narrow with NAICS.
   if (keywordTags.length > 0) body.q_organization_keyword_tags = keywordTags
   return body
 }

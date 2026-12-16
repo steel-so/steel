@@ -12,6 +12,7 @@ export const QueueName = {
   CrmScheduledSend: 'crm-scheduled-send',
   CrmWorkflowSchedule: 'crm-workflow-schedule',
   CrmCompetitorSync: 'crm-competitor-sync',
+  ApolloKeywordValidation: 'apollo-keyword-validation',
   IntegrationStatusScan: 'integration-status-scan',
   CrmGoogleSync: 'crm-google-sync',
   CrmNotifications: 'crm-notifications',
@@ -365,6 +366,18 @@ export type CrmGoogleSyncJob =
 
 export type CrmGoogleSyncJobPayload = {
   [CrmGoogleSyncJob.RunTick]: Record<string, never>
+}
+
+/** Zero-credit count of the global Apollo keyword catalog (recurring tick). */
+export const ApolloKeywordValidationJob = {
+  RunTick: 'run-tick',
+} as const
+
+export type ApolloKeywordValidationJob =
+  (typeof ApolloKeywordValidationJob)[keyof typeof ApolloKeywordValidationJob]
+
+export type ApolloKeywordValidationJobPayload = {
+  [ApolloKeywordValidationJob.RunTick]: Record<string, never>
 }
 
 export const CrmCompetitorSyncJob = {

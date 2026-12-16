@@ -63,6 +63,28 @@ export const WorkspaceIntegrationRepository = {
     )
   },
 
+  /**
+   * Live, valid (status ACTIVE) connections of the kind from workspaces that
+   * are not suspended, in a stable order. Only for platform jobs that borrow
+   * a key for a zero-credit read (the Apollo catalog count); nothing is ever
+   * written back to the workspace's data.
+   */
+  async listValidByKind(
+    kind: WorkspaceIntegrationKind,
+  ): Promise<Result<WorkspaceIntegration[]>> {
+    return sdDb('Failed to list the valid integrations of the kind', () =>
+      prisma.workspaceIntegration.findMany({
+        where: {
+          kind,
+          status: 'ACTIVE',
+          workspace: { status: 'ACTIVE' },
+          ...LIVE,
+        },
+        orderBy: { id: 'asc' },
+      }),
+    )
+  },
+
   async requireByKind(
     workspaceId: string,
     kind: WorkspaceIntegrationKind,

@@ -35,6 +35,11 @@ const domain = z
     return normalized
   })
 
+/** NAICS prefix (2-6 digits) or a range such as `31-33`. */
+const naicsCode = z.string().trim().regex(/^\d{2,6}(-\d{2,6})?$/)
+/** SIC code, 4 digits. */
+const sicCode = z.string().trim().regex(/^\d{4}$/)
+
 const SENIORITY_VALUES = APOLLO_SENIORITIES.map((s) => s.value) as [
   string,
   ...string[],
@@ -56,8 +61,10 @@ export const ApolloSearchFiltersSchema = z.object({
   organizationLocations: tags,
   organizationDomains: z.array(domain).max(30).default([]),
   employeeRanges: z.array(z.enum(RANGE_VALUES)).default([]),
-  keywords: z.string().trim().max(200).default(''),
+  keywords: z.string().trim().max(600).default(''),
   emailStatuses: z.array(z.enum(EMAIL_STATUS_VALUES)).default([]),
+  organizationNaicsCodes: z.array(naicsCode).max(30).default([]),
+  organizationSicCodes: z.array(sicCode).max(30).default([]),
 })
 export type ApolloSearchFiltersDTO = z.infer<typeof ApolloSearchFiltersSchema>
 
@@ -70,7 +77,9 @@ export function hasApolloFilters(filters: ApolloSearchFiltersDTO): boolean {
     filters.organizationLocations.length > 0 ||
     filters.organizationDomains.length > 0 ||
     filters.employeeRanges.length > 0 ||
-    filters.keywords.length > 0
+    filters.keywords.length > 0 ||
+    filters.organizationNaicsCodes.length > 0 ||
+    filters.organizationSicCodes.length > 0
   )
 }
 
@@ -103,6 +112,11 @@ export const ApolloSearchSchema = z.object({
   perPage: perPageField,
 })
 export type ApolloSearchDTO = z.infer<typeof ApolloSearchSchema>
+
+export const ResolveApolloSegmentSchema = z.object({
+  text: z.string().trim().min(1).max(80),
+})
+export type ResolveApolloSegmentDTO = z.infer<typeof ResolveApolloSegmentSchema>
 
 export const ApolloListContactsSchema = z.object({
   page: pageField,

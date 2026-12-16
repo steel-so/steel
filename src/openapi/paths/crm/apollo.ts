@@ -4,6 +4,7 @@ import {
   ApolloPhoneWebhookSchema,
   ApolloSearchSchema,
   ConnectApolloSchema,
+  ResolveApolloSegmentSchema,
   CreateApolloImportSchema,
   ListApolloImportsSchema,
   UpdateApolloSettingsSchema,
@@ -74,6 +75,24 @@ const SearchResult = dto(
     totalPages: z.number().int(),
     people: z.array(Person),
     rateLimit: RateLimit,
+  }),
+)
+
+const Segment = dto(
+  'CrmApolloSegment',
+  z.object({ slug: z.string(), name: z.string() }),
+)
+
+const SegmentResolution = dto(
+  'CrmApolloSegmentResolution',
+  z.object({
+    segment: Segment.nullable(),
+    keywords: z.array(z.string()),
+    naicsCodes: z.array(z.string()),
+    sicCodes: z.array(z.string()),
+    totalEntries: z.number().int().nullable().meta({
+      description: 'Pessoas que casam com a sugestão (contagem sem custo).',
+    }),
   }),
 )
 
@@ -321,6 +340,40 @@ export const crmApolloRoutes: RouteConfig[] = [
       ...APOLLO_CALL_ERRORS,
       { code: 'VALIDATION_ERROR', when: 'Nenhum filtro preenchido' },
     ],
+  },
+  {
+    method: 'get',
+    path: `${BASE}/segments`,
+    tags: [TAG],
+    summary: 'Segmentos do catálogo da Apollo',
+    description: describe(
+      'Segmentos revisados do catálogo global (iguais para todos os workspaces), para o seletor da busca.',
+      crmAccess('leads', 'CREATE'),
+    ),
+    params: WORKSPACE,
+    responses: {
+      200: { description: 'Segmentos ativos.', schema: z.array(Segment) },
+    },
+    errors: CRM_ERRORS,
+  },
+  {
+    method: 'post',
+    path: `${BASE}/segments/resolve`,
+    tags: [TAG],
+    summary: 'Sugestão de filtros e total estimado de um segmento',
+    description: describe(
+      'Traduz uma palavra ("saúde", "hospital") em palavras-chave e códigos NAICS/SIC do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.',
+      crmAccess('leads', 'CREATE'),
+    ),
+    params: WORKSPACE,
+    body: ResolveApolloSegmentSchema,
+    responses: {
+      200: {
+        description: 'Sugestão (segment nulo quando nada casou).',
+        schema: SegmentResolution,
+      },
+    },
+    errors: [...CRM_ERRORS, ...APOLLO_CALL_ERRORS],
   },
   {
     method: 'get',
