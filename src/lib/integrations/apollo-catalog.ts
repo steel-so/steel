@@ -88,3 +88,46 @@ export function scoreSegment(
     ...names.map((name) => matchScore(normalized, normalizeCatalogTerm(name))),
   )
 }
+
+/**
+ * Generic terms that match almost every company (the member's list for the
+ * health segment). They stay in the catalog, but are never suggested as
+ * default chips. The final rule (a count threshold) is a product decision.
+ */
+export const APOLLO_LOW_SPECIFICITY_TERMS: ReadonlySet<string> = new Set([
+  'b2c',
+  'services',
+  'alliance',
+  'accessibility',
+  'safety standards',
+  'accreditation',
+  'medical',
+  'health care',
+  'healthcare',
+  'advanced infrastructure',
+])
+
+/** Chips pre-filled when a segment is picked (the user edits from there). */
+export const APOLLO_SUGGESTED_KEYWORDS = 10
+/** `ApolloSearchFiltersSchema.keywords` ceiling, in characters. */
+export const APOLLO_KEYWORDS_MAX_CHARS = 600
+
+/** The specific keywords to pre-fill: no generic terms, bounded count/size. */
+export function suggestKeywords(
+  keywords: string[],
+  max: number = APOLLO_SUGGESTED_KEYWORDS,
+): string[] {
+  const out: string[] = []
+  let size = 0
+  for (const keyword of keywords) {
+    if (out.length >= max) break
+    if (APOLLO_LOW_SPECIFICITY_TERMS.has(normalizeCatalogTerm(keyword))) {
+      continue
+    }
+    const next = size + keyword.length + 2
+    if (next > APOLLO_KEYWORDS_MAX_CHARS) break
+    out.push(keyword)
+    size = next
+  }
+  return out
+}

@@ -260,7 +260,11 @@ export function ApolloSearchTab({
 
   return (
     <div className='flex min-w-0 flex-col gap-4'>
-      <ApolloFiltersForm value={filters} onChange={setFilters} />
+      <ApolloFiltersForm
+        value={filters}
+        onChange={setFilters}
+        workspaceId={workspaceId}
+      />
       <div className='flex flex-wrap items-center gap-3'>
         <Button
           type='button'

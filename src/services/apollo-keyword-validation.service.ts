@@ -30,6 +30,8 @@ function filtersFor(term: string): ApolloSearchFilters {
     employeeRanges: [],
     keywords: term,
     emailStatuses: [],
+    organizationNaicsCodes: [],
+    organizationSicCodes: [],
   }
 }
 

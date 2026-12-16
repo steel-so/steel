@@ -52,6 +52,21 @@ export interface CrmApolloSearchResultDTO {
   rateLimit: CrmApolloRateLimitDTO
 }
 
+export interface CrmApolloSegmentDTO {
+  slug: string
+  name: string
+}
+
+export interface CrmApolloSegmentResolveDTO {
+  /** null when the text matched no reviewed segment. */
+  segment: CrmApolloSegmentDTO | null
+  keywords: string[]
+  naicsCodes: string[]
+  sicCodes: string[]
+  /** People matching the suggestion (0-credit count); null if unavailable. */
+  totalEntries: number | null
+}
+
 export interface CrmApolloLabelDTO {
   id: string
   name: string

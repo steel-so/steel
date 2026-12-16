@@ -38,6 +38,8 @@ const FILTERS = {
   employeeRanges: [],
   keywords: '',
   emailStatuses: [],
+  organizationNaicsCodes: [],
+  organizationSicCodes: [],
 }
 
 beforeEach(() => {

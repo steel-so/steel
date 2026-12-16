@@ -10,6 +10,7 @@ import {
   type ApolloRateLimit,
   maskApolloKey,
 } from '@/src/lib/integrations/apollo'
+import { suggestKeywords } from '@/src/lib/integrations/apollo-catalog'
 import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import {
   apolloWebhookToken,
@@ -30,11 +31,13 @@ import { toWorkspaceIntegrationDTO } from '@/src/mappers/workspace-integration.m
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
+import { ApolloSegmentRepository } from '@/src/repositories/apollo-segment.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import {
   type ApolloListContactsDTO,
   type ApolloSearchDTO,
   type ConnectApolloDTO,
+  type ResolveApolloSegmentDTO,
   type CreateApolloImportInput,
   hasApolloFilters,
   type ListApolloImportsDTO,
@@ -47,11 +50,14 @@ import type {
   CrmApolloLabelDTO,
   CrmApolloRateLimitDTO,
   CrmApolloSearchResultDTO,
+  CrmApolloSegmentDTO,
+  CrmApolloSegmentResolveDTO,
 } from '@/types/crm-apollo'
 import type {
   WorkspaceIntegrationDTO,
   WorkspaceIntegrationTestDTO,
 } from '@/types/workspace-integration'
+import { ApolloSegmentService } from './apollo-segment.service'
 import { assertModuleMember, assertPrivileged } from './authz'
 import { decryptSdIntegrationToken } from './sd-integration-credentials'
 import { WorkspaceIntegrationService } from './workspace-integration.service'
@@ -287,6 +293,79 @@ export const CrmApolloService = {
         toCrmApolloPersonDTO(person, imported.has(person.id)),
       ),
       rateLimit: rateLimitDTO(rateLimit),
+    })
+  },
+
+  /** Reviewed (active) segments of the global catalog, for the picker. */
+  async listSegments(
+    actorId: string,
+    workspaceId: string,
+  ): Promise<Result<CrmApolloSegmentDTO[]>> {
+    const membership = await requireLeadCreator(actorId, workspaceId)
+    if (!membership.ok) return membership
+    const segments = await ApolloSegmentRepository.list(true)
+    if (!segments.ok) return segments
+    return ok(segments.value.map((s) => ({ slug: s.slug, name: s.name })))
+  },
+
+  /**
+   * "saude" -> suggested keywords + NAICS/SIC + the estimated total of people
+   * (a 1-person search: 0 credits). The user edits the chips afterwards.
+   */
+  async resolveSegment(
+    actorId: string,
+    workspaceId: string,
+    dto: ResolveApolloSegmentDTO,
+  ): Promise<Result<CrmApolloSegmentResolveDTO>> {
+    const membership = await requireLeadCreator(actorId, workspaceId)
+    if (!membership.ok) return membership
+    const resolved = await ApolloSegmentService.resolve(dto.text)
+    if (!resolved.ok) return resolved
+    const keywords = suggestKeywords(resolved.value.keywords)
+    const { naicsCodes, sicCodes, segments } = resolved.value
+    if (segments.length === 0) {
+      return ok({
+        segment: null,
+        keywords: [],
+        naicsCodes: [],
+        sicCodes: [],
+        totalEntries: null,
+      })
+    }
+
+    const loaded = await loadKey(workspaceId)
+    if (!loaded.ok) return loaded
+    const counted = await ApolloClient.searchPeople(
+      loaded.value.key,
+      {
+        personTitles: [],
+        includeSimilarTitles: false,
+        seniorities: [],
+        personLocations: [],
+        organizationLocations: [],
+        organizationDomains: [],
+        employeeRanges: [],
+        keywords: keywords.join(', '),
+        emailStatuses: [],
+        organizationNaicsCodes: naicsCodes,
+        organizationSicCodes: sicCodes,
+      },
+      1,
+      1,
+    )
+    if (!counted.ok) {
+      await noteKeyProblem(
+        loaded.value.integration,
+        counted.error.code,
+        counted.error.message,
+      )
+    }
+    return ok({
+      segment: segments[0],
+      keywords,
+      naicsCodes,
+      sicCodes,
+      totalEntries: counted.ok ? counted.value.data.totalEntries : null,
     })
   },
 
