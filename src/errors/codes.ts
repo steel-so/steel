@@ -1560,6 +1560,7 @@ export const ERROR_CODES = {
   SD_MAINTENANCE_INVALID: { code: 'SD_MAINTENANCE_INVALID', status: 422 },
   // nov: ai-governance
   STEEL_AGENTS_PAUSED: { code: 'STEEL_AGENTS_PAUSED', status: 409 },
+  STEEL_AGENT_LIMIT_REACHED: { code: 'STEEL_AGENT_LIMIT_REACHED', status: 403 },
   STEEL_AGENT_CREATE_FORBIDDEN: {
     code: 'STEEL_AGENT_CREATE_FORBIDDEN',
     status: 403,

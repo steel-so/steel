@@ -11,16 +11,20 @@ import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { forbidden } from '@/src/errors'
 import {
+  aiModelNotEnabled,
   steelAgentAutoNotAllowed,
+  steelAgentChatOnlyTrigger,
   steelAgentCreateForbidden,
   steelAgentDelegateInvalid,
   steelAgentDisabled,
   steelAgentInvalidOwner,
   steelAgentInvalidTool,
   steelAgentInvalidTrigger,
+  steelAgentLimitReached,
   steelAgentRunNotFound,
   steelAgentsPaused,
 } from '@/src/errors/app-error'
+import { CUSTOM_AGENT_LIMITS } from '@/src/config/plans'
 import { STEEL_AI_TOOLS } from '@/src/lib/ai/tools'
 import { findTool } from '@/src/lib/ai/tools/registry'
 import type { AnySteelAiTool } from '@/src/lib/ai/tools/types'
@@ -49,6 +53,9 @@ import {
   toSteelAgentRunDTO,
   toSteelAgentVersionRefDTO,
 } from '@/src/mappers/steel-agent.mapper'
+import { addUtcMonths, startOfUtcMonth } from '@/src/lib/ai/usage-period'
+import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
+import { AiUsageAnalyticsRepository } from '@/src/repositories/ai-usage-analytics.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
@@ -58,6 +65,7 @@ import {
   type SteelAgentToolInput,
 } from '@/src/repositories/steel-agent.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
+import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import type {
   CreateSteelAgentDTO,
@@ -66,11 +74,13 @@ import type {
 } from '@/src/schemas/steel-agent.schema'
 import type {
   SteelAgentCatalogDTO,
+  SteelAgentCostDTO,
   SteelAgentDTO,
   SteelAgentRunDetailDTO,
   SteelAgentRunDTO,
   SteelAgentUpdateResultDTO,
 } from '@/types/steel-agent'
+import { isModelUsable } from './ai-settings.service'
 import { assertMember, type MembershipContext } from './authz'
 import { SteelAgentVersionService } from './steel-agent-version.service'
 import { loadMcpAgentTools } from './steel-mcp-tools'
@@ -268,6 +278,45 @@ async function validateDelegates(
   return ok(unique)
 }
 
+/** The chat model of an agent has to be one the workspace can actually use. */
+async function validateModelKey(
+  workspaceId: string,
+  modelKey: string | null | undefined,
+): Promise<Result<true>> {
+  if (!modelKey) return ok(true)
+  const settings =
+    await WorkspaceAiSettingsRepository.findByWorkspace(workspaceId)
+  if (!settings.ok) return settings
+  if (!isModelUsable(toEffectiveAiSettings(settings.value), modelKey)) {
+    return err(aiModelNotEnabled())
+  }
+  return ok(true)
+}
+
+/**
+ * Per-plan cap of agents. A tier with no entry in `CUSTOM_AGENT_LIMITS` is
+ * not limited (the number is a product decision, not set yet).
+ */
+async function assertAgentQuota(workspaceId: string): Promise<Result<true>> {
+  const workspace = await WorkspaceRepository.findById(workspaceId)
+  if (!workspace.ok) return workspace
+  const limit = CUSTOM_AGENT_LIMITS[workspace.value.activePlan]
+  if (limit === undefined || limit === null) return ok(true)
+  const used = await SteelAgentRepository.countByWorkspace(workspaceId)
+  if (!used.ok) return used
+  if (used.value >= limit) {
+    logger.warn(
+      'steel_agents.limit_reached',
+      logFields(
+        { component: 'SteelAgentService', workspaceId },
+        { plan: workspace.value.activePlan, limit },
+      ),
+    )
+    return err(steelAgentLimitReached(limit))
+  }
+  return ok(true)
+}
+
 async function validateOwner(
   ownerId: string,
   workspaceId: string,
@@ -370,6 +419,25 @@ async function startRun(
 }
 
 export const SteelAgentService = {
+  /** Spend of each agent in the current UTC month (chat and routines). */
+  async monthlyCosts(
+    actorId: string,
+    workspaceId: string,
+  ): Promise<Result<SteelAgentCostDTO[]>> {
+    const membership = await assertMember(actorId, workspaceId, {
+      resource: RESOURCE,
+      action: 'VIEW',
+    })
+    if (!membership.ok) return membership
+    const from = startOfUtcMonth(new Date())
+    const costs = await AiUsageAnalyticsRepository.costByAgent(workspaceId, {
+      from,
+      to: addUtcMonths(from, 1),
+    })
+    if (!costs.ok) return costs
+    return ok(costs.value)
+  },
+
   async list(
     actorId: string,
     workspaceId: string,
@@ -476,6 +544,11 @@ export const SteelAgentService = {
       )
     }
 
+    const quota = await assertAgentQuota(workspaceId)
+    if (!quota.ok) return quota
+    const model = await validateModelKey(workspaceId, dto.modelKey)
+    if (!model.ok) return model
+
     const owner = await validateOwner(dto.ownerId, workspaceId)
     if (!owner.ok) return owner
     const tools = await validateTools(workspaceId, dto.tools)
@@ -510,6 +583,11 @@ export const SteelAgentService = {
       name: dto.name,
       description: dto.description ?? null,
       instructions: dto.instructions,
+      mode: dto.mode,
+      modelKey: dto.modelKey ?? null,
+      avatarConfig: (dto.avatarConfig ?? null) as
+        | Prisma.InputJsonValue
+        | null,
       triggerType: dto.triggerType,
       ...trigger,
       enabled: dto.enabled,
@@ -547,6 +625,7 @@ export const SteelAgentService = {
         workspaceId,
         ownerId: dto.ownerId,
         triggerType: dto.triggerType,
+        mode: dto.mode,
         tools: tools.value.map((t) => `${t.toolName}:${t.mode}`),
         ...(delegates.value.length > 0 && { delegates: delegates.value }),
       },
@@ -580,6 +659,10 @@ export const SteelAgentService = {
       return err(forbidden())
     }
 
+    if (dto.modelKey) {
+      const model = await validateModelKey(workspaceId, dto.modelKey)
+      if (!model.ok) return model
+    }
     if (dto.ownerId && dto.ownerId !== current.value.ownerId) {
       const owner = await validateOwner(dto.ownerId, workspaceId)
       if (!owner.ok) return owner
@@ -621,6 +704,12 @@ export const SteelAgentService = {
     }
     const problem = steelAgentTriggerProblem(merged)
     if (problem) return err(steelAgentInvalidTrigger(problem))
+    if (
+      (dto.mode ?? current.value.mode) === 'CHAT' &&
+      merged.triggerType !== 'MANUAL'
+    ) {
+      return err(steelAgentChatOnlyTrigger())
+    }
 
     const evalSetId =
       dto.evalSetId !== undefined ? dto.evalSetId : current.value.evalSetId
@@ -651,6 +740,7 @@ export const SteelAgentService = {
       rolloutPercent,
       instructions,
       maxToolRounds,
+      avatarConfig,
       ...fields
     } = dto
     const currentContent = {
@@ -685,6 +775,9 @@ export const SteelAgentService = {
       agentId,
       {
         ...fields,
+        ...(avatarConfig !== undefined && {
+          avatarConfig: avatarConfig as Prisma.InputJsonValue | null,
+        }),
         ...(version === null && {
           ...(instructions !== undefined && { instructions }),
           ...(maxToolRounds !== undefined && { maxToolRounds }),

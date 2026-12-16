@@ -1,16 +1,17 @@
-import type {
-  AiPendingAction,
+import {
+  type AiPendingAction,
   Prisma,
-  SteelAgent,
-  SteelAgentAssignment,
-  SteelAgentAssignmentEntity,
-  SteelAgentRun,
-  SteelAgentRunStatus,
-  SteelAgentRunStep,
-  SteelAgentRunStepKind,
-  SteelAgentRunStepStatus,
-  SteelAgentToolMode,
-  SteelAgentTriggerType,
+  type SteelAgent,
+  type SteelAgentAssignment,
+  type SteelAgentAssignmentEntity,
+  type SteelAgentMode,
+  type SteelAgentRun,
+  type SteelAgentRunStatus,
+  type SteelAgentRunStep,
+  type SteelAgentRunStepKind,
+  type SteelAgentRunStepStatus,
+  type SteelAgentToolMode,
+  type SteelAgentTriggerType,
 } from '@prisma/client'
 import {
   steelAgentNotFound,
@@ -66,6 +67,9 @@ export interface SteelAgentWriteInput {
   name: string
   description: string | null
   instructions: string
+  mode?: SteelAgentMode
+  modelKey?: string | null
+  avatarConfig?: Prisma.InputJsonValue | null
   triggerType: SteelAgentTriggerType
   cron: string | null
   timezone: string
@@ -83,6 +87,19 @@ export interface SteelAgentWriteInput {
   simGateMinPassRate?: number
 }
 
+/** A null avatar is stored as SQL NULL (the default visual). */
+function withJsonFields<
+  T extends { avatarConfig?: Prisma.InputJsonValue | null },
+>(data: T) {
+  const { avatarConfig, ...rest } = data
+  return {
+    ...rest,
+    ...(avatarConfig !== undefined && {
+      avatarConfig: avatarConfig === null ? Prisma.DbNull : avatarConfig,
+    }),
+  }
+}
+
 /** Steel Agents and their allowed tools. */
 export const SteelAgentRepository = {
   async listByWorkspace(
@@ -97,6 +114,14 @@ export const SteelAgentRepository = {
       return ok(agents)
     } catch (error) {
       return err(dbError('Failed to list steel agents', error))
+    }
+  },
+
+  async countByWorkspace(workspaceId: string): Promise<Result<number>> {
+    try {
+      return ok(await prisma.steelAgent.count({ where: { workspaceId } }))
+    } catch (error) {
+      return err(dbError('Failed to count steel agents', error))
     }
   },
 
@@ -129,7 +154,7 @@ export const SteelAgentRepository = {
     try {
       const agent = await prisma.steelAgent.create({
         data: {
-          ...fields,
+          ...withJsonFields(fields),
           tools: { create: tools },
           delegates: {
             create: delegateIds.map((targetAgentId) => ({ targetAgentId })),
@@ -173,7 +198,7 @@ export const SteelAgentRepository = {
         }
         return tx.steelAgent.update({
           where: { id },
-          data,
+          data: withJsonFields(data),
           include: AGENT_INCLUDE,
         })
       })

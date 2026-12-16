@@ -50,6 +50,11 @@ vi.mock('@/src/services/authz', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/src/services/authz')>()),
   assertMember: vi.fn(),
 }))
+vi.mock('@/src/config/plans', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/src/config/plans')>()),
+  CUSTOM_AGENT_LIMITS: {} as Record<string, number | null>,
+}))
+vi.mock('@/src/repositories/workspace.repository')
 vi.mock('@/src/repositories/steel-agent.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/ai-settings.repository')
@@ -59,6 +64,7 @@ vi.mock('@/src/lib/steel-agents/enqueue')
 vi.mock('@/src/repositories/steel-agent-governance.repository')
 vi.mock('@/src/repositories/steel-mcp-server.repository')
 
+import { CUSTOM_AGENT_LIMITS } from '@/src/config/plans'
 import { enqueueSteelAgentRun } from '@/src/lib/steel-agents/enqueue'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
@@ -69,6 +75,7 @@ import {
 } from '@/src/repositories/steel-agent.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
 import { SteelMcpServerRepository } from '@/src/repositories/steel-mcp-server.repository'
+import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { assertMember } from '@/src/services/authz'
 import { SteelAgentVersionService } from '@/src/services/steel-agent-version.service'
@@ -83,6 +90,7 @@ const memberships = vi.mocked(MembershipRepository)
 const settings = vi.mocked(WorkspaceAiSettingsRepository)
 const modules = vi.mocked(WorkspaceModuleAccessRepository)
 const enqueue = vi.mocked(enqueueSteelAgentRun)
+const workspaces = vi.mocked(WorkspaceRepository)
 const versions = vi.mocked(SteelAgentVersionService)
 
 const tool = (
@@ -161,10 +169,14 @@ beforeEach(() => {
   )
   agents.listByWorkspace.mockResolvedValue(ok([AGENT]))
   agents.findById.mockResolvedValue(ok(AGENT))
+  workspaces.findById.mockResolvedValue(ok({ activePlan: 'FREE' } as never))
+  agents.countByWorkspace.mockResolvedValue(ok(0))
+  delete CUSTOM_AGENT_LIMITS.FREE
   agents.create.mockImplementation(async (data) =>
     ok(
       createFakeSteelAgentWithRelations({
         ...data,
+        avatarConfig: data.avatarConfig as never,
         tools: data.tools.map((t) => createFakeSteelAgentTool(t)),
       }),
     ),
@@ -333,6 +345,47 @@ describe('SteelAgentService.create', () => {
     )
   })
 
+  it('should not limit the number of agents while the plan has no limit set', async () => {
+    agents.countByWorkspace.mockResolvedValue(ok(500))
+    expectOk(await SteelAgentService.create('admin1', 'ws1', baseCreate()))
+    expect(agents.countByWorkspace).not.toHaveBeenCalled()
+  })
+
+  it('should block creation once the plan limit is reached', async () => {
+    CUSTOM_AGENT_LIMITS.FREE = 2
+    agents.countByWorkspace.mockResolvedValue(ok(2))
+    const result = expectErr(
+      await SteelAgentService.create('admin1', 'ws1', baseCreate()),
+      'STEEL_AGENT_LIMIT_REACHED',
+    )
+    expect(result.message).toContain('2 agentes')
+    expect(agents.create).not.toHaveBeenCalled()
+
+    agents.countByWorkspace.mockResolvedValue(ok(1))
+    expectOk(await SteelAgentService.create('admin1', 'ws1', baseCreate()))
+  })
+
+  it('should store the mode, model and avatar of a chat agent', async () => {
+    settings.findByWorkspace.mockResolvedValue(ok(null))
+    const dto = CreateSteelAgentSchema.parse({
+      name: 'Atendente',
+      instructions: 'Responda dúvidas.',
+      triggerType: 'MANUAL',
+      ownerId: 'owner1',
+      mode: 'CHAT',
+      avatarConfig: { shape: 'round' },
+    })
+    expectOk(await SteelAgentService.create('admin1', 'ws1', dto))
+    expect(agents.create.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        mode: 'CHAT',
+        modelKey: null,
+        avatarConfig: { shape: 'round' },
+        triggerType: 'MANUAL',
+      }),
+    )
+  })
+
   it('should forbid members and viewers', async () => {
     member.mockResolvedValue(err(forbidden()))
     expectErr(
@@ -395,6 +448,18 @@ describe('SteelAgentService.create', () => {
 describe('SteelAgentService.update', () => {
   const update = (dto: UpdateSteelAgentDTO) =>
     SteelAgentService.update('admin1', 'ws1', 'agent1', dto)
+
+  it('should refuse a chat-only agent with a schedule trigger', async () => {
+    expectErr(
+      await update({
+        mode: 'CHAT',
+        triggerType: 'SCHEDULE',
+        cron: '0 8 * * 1-5',
+      }),
+      'STEEL_AGENT_INVALID_TRIGGER',
+    )
+    expect(agents.update).not.toHaveBeenCalled()
+  })
 
   it('should merge the trigger and send the new tools through a version', async () => {
     const result = expectOk(
