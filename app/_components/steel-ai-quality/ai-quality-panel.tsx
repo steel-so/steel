@@ -54,7 +54,7 @@ export function qualityHref(
     case 'chat':
       return `/${slug}/ai/${link.conversationId}`
     case 'agent_run':
-      return `/${slug}/ai/agents/${link.agentId}/runs/${link.runId}`
+      return `/${slug}/ai/agentes/${link.agentId}/runs/${link.runId}`
     case 'ticket':
       return `/${slug}/servicedesk/tickets/${link.ticketNumber}`
     case 'kb_article':

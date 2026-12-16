@@ -99,7 +99,7 @@ export function SteelAgentGuidedDialog({
         notify.success('Agente criado, pausado')
         onOpenChange(false)
         router.push(
-          `/${slug}/ai/agents/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`,
+          `/${slug}/ai/agentes/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`,
         )
       },
       onError: (cause) =>

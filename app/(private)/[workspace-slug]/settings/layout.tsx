@@ -1,4 +1,5 @@
 import {
+  AiBrain01Icon,
   AlarmClockIcon,
   Building02Icon,
   ChartRelationshipIcon,
@@ -101,6 +102,9 @@ export default async function SettingsLayout({
         <NavGroup label='Inteligência e consumo'>
           <NavItem href={`${base}/steel-intelligence`} icon={SparklesIcon}>
             Steel IA
+          </NavItem>
+          <NavItem href={`${base}/agentes`} icon={AiBrain01Icon}>
+            Agentes
           </NavItem>
           {communication && (
             <NavItem href={`${base}/communication`} icon={Chatting01Icon}>

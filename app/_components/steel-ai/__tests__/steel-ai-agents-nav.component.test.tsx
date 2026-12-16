@@ -59,9 +59,14 @@ describe('<SteelAiAgentsNav />', () => {
     expect(await screen.findByTitle('Gasto neste mês')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()
+    expect(
+      screen
+        .getByRole('link', { name: 'Gerenciar agentes' })
+        .getAttribute('href'),
+    ).toBe('/acme/ai/agentes')
   })
 
-  it('renders nothing without chat agents', async () => {
+  it('keeps only "Gerenciar agentes" without chat agents', async () => {
     mockFetch([
       { match: /\/agents\/usage$/, data: [] },
       {
@@ -70,6 +75,10 @@ describe('<SteelAiAgentsNav />', () => {
       },
     ])
     const { container } = renderSteelAi(<SteelAiAgentsNav agentId={null} />)
+    const manage = await screen.findByRole('link', {
+      name: 'Gerenciar agentes',
+    })
+    expect(manage.getAttribute('href')).toBe('/acme/ai/agentes')
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(container.querySelector('nav')).toBeNull()
   })

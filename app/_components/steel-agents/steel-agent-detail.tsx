@@ -61,7 +61,7 @@ export function resolveTab(tab: string | undefined): (typeof TABS)[number] {
   return TABS.find((known) => known === tab) ?? 'runs'
 }
 
-/** `/ai/agents/[agentId]` — run history + configuration. */
+/** `/ai/agentes/[agentId]` — run history + configuration. */
 export function SteelAgentDetail({
   workspaceId,
   slug,
@@ -110,7 +110,7 @@ export function SteelAgentDetail({
         <SteelAiTopBar />
         <div className='mx-auto w-full max-w-3xl px-4 pt-4 text-muted-foreground text-sm sm:px-6'>
           Agente não encontrado.{' '}
-          <Link href={`/${slug}/ai/agents`} className='text-primary underline'>
+          <Link href={`/${slug}/ai/agentes`} className='text-primary underline'>
             Voltar para os agentes
           </Link>
         </div>
@@ -124,7 +124,7 @@ export function SteelAgentDetail({
     try {
       const created = await runNow.mutateAsync()
       notify.success('Execução enfileirada.')
-      router.push(`/${slug}/ai/agents/${agentId}/runs/${created.id}`)
+      router.push(`/${slug}/ai/agentes/${agentId}/runs/${created.id}`)
     } catch (error) {
       notify.error(error)
     }
@@ -134,7 +134,7 @@ export function SteelAgentDetail({
     try {
       const created = await testRun.mutateAsync()
       notify.success('Teste enfileirado. Nada será alterado.')
-      router.push(`/${slug}/ai/agents/${agentId}/runs/${created.id}`)
+      router.push(`/${slug}/ai/agentes/${agentId}/runs/${created.id}`)
     } catch (error) {
       notify.error(error)
     }
@@ -144,7 +144,7 @@ export function SteelAgentDetail({
     try {
       await remove.mutateAsync(agentId)
       notify.success('Agente excluído.')
-      router.push(`/${slug}/ai/agents`)
+      router.push(`/${slug}/ai/agentes`)
     } catch (error) {
       notify.error(error)
     }
@@ -172,7 +172,7 @@ export function SteelAgentDetail({
             {(runs.data ?? []).map((item) => (
               <li key={item.id}>
                 <Link
-                  href={`/${slug}/ai/agents/${agentId}/runs/${item.id}`}
+                  href={`/${slug}/ai/agentes/${agentId}/runs/${item.id}`}
                   className='flex flex-col items-start gap-1 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-3'
                 >
                   <span className='flex shrink-0 items-center gap-1.5'>

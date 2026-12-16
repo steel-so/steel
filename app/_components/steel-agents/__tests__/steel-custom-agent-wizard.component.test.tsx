@@ -70,7 +70,9 @@ describe('<SteelCustomAgentWizard />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }))
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/acme/ai/agents/ag1'))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/ag1'),
+    )
     expect(fetchBody(spy, '/workspaces/ws1/agents')).toEqual(
       expect.objectContaining({
         name: 'Atendente',
@@ -94,7 +96,9 @@ describe('<SteelCustomAgentWizard />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }))
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/acme/ai/agents/ag1'))
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/ag1'),
+    )
     const body = fetchBody(spy, '/workspaces/ws1/agents') as {
       name: string
       mode: string

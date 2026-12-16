@@ -396,7 +396,7 @@ describe('Steel Agents — test runs', () => {
     expect(await screen.findByText('Teste')).toBeTruthy()
     fireEvent.click(button)
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/acme/ai/agents/ag_1/runs/run_1'),
+      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/ag_1/runs/run_1'),
     )
     expect(
       spy.mock.calls.some(

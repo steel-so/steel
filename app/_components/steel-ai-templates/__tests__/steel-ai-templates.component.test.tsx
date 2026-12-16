@@ -23,7 +23,7 @@ import {
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => '/acme/ai/agents',
+  usePathname: () => '/acme/ai/agentes',
 }))
 
 afterEach(() => push.mockClear())
@@ -394,7 +394,7 @@ describe('agents page entry point', () => {
       }),
     )
     expect(push).toHaveBeenCalledWith(
-      '/acme/ai/agents/new?template=sd-sla-em-risco',
+      '/acme/ai/agentes/novo?template=sd-sla-em-risco',
     )
   })
 
@@ -462,7 +462,7 @@ describe('new agent from a template', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }))
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/acme/ai/agents/a1?from=template'),
+      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/a1?from=template'),
     )
     expect(fetchBody(spy, /\/agents$/)).toMatchObject({
       name: 'SLA em risco',
@@ -524,7 +524,7 @@ describe('agent created from a template', () => {
     })
     fireEvent.click(within(note).getByRole('button', { name: 'Testar agente' }))
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/acme/ai/agents/a1/runs/r1'),
+      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/a1/runs/r1'),
     )
     expect(
       spy.mock.calls.some(([url]) => String(url).endsWith('/agents/a1/test')),

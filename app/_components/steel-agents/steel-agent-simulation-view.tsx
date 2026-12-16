@@ -220,7 +220,7 @@ function CaseCard({
   )
 }
 
-/** `/ai/agents/[agentId]/simulations/[simulationId]` — scoreboard + transcripts. */
+/** `/ai/agentes/[agentId]/simulations/[simulationId]` — scoreboard + transcripts. */
 export function SteelAgentSimulationView({
   workspaceId,
   slug,
@@ -263,7 +263,7 @@ export function SteelAgentSimulationView({
         <div className='mx-auto w-full max-w-3xl px-4 pt-4 text-muted-foreground text-sm sm:px-6'>
           Simulação não encontrada.{' '}
           <Link
-            href={`/${slug}/ai/agents/${agentId}`}
+            href={`/${slug}/ai/agentes/${agentId}`}
             className='text-primary underline'
           >
             Voltar para o agente
@@ -279,7 +279,7 @@ export function SteelAgentSimulationView({
     try {
       const created = await rerun.mutateAsync(simulationId)
       notify.success('Simulação enfileirada.')
-      router.push(`/${slug}/ai/agents/${agentId}/simulations/${created.id}`)
+      router.push(`/${slug}/ai/agentes/${agentId}/simulations/${created.id}`)
     } catch (error) {
       notify.error(error)
     }
@@ -289,7 +289,7 @@ export function SteelAgentSimulationView({
     try {
       await remove.mutateAsync(simulationId)
       notify.success('Simulação excluída.')
-      router.push(`/${slug}/ai/agents/${agentId}`)
+      router.push(`/${slug}/ai/agentes/${agentId}`)
     } catch (error) {
       notify.error(error)
     }
@@ -329,7 +329,7 @@ export function SteelAgentSimulationView({
         <div className='mx-auto w-full max-w-3xl space-y-5 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
           <header className='space-y-2'>
             <Link
-              href={`/${slug}/ai/agents/${agentId}`}
+              href={`/${slug}/ai/agentes/${agentId}`}
               className='inline-flex max-w-full items-center gap-1 text-muted-foreground text-xs hover:text-foreground'
             >
               <SteelIcon

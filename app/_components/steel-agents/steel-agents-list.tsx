@@ -2,7 +2,6 @@
 
 import {
   AiBrain01Icon,
-  Chat01Icon,
   DashboardSquare02Icon,
   PlusSignIcon,
   Shield01Icon,
@@ -17,6 +16,7 @@ import { SteelIcon } from '@/components/icon/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAiSettings } from '@/src/hooks/use-ai-settings'
 import { useAiTemplates } from '@/src/hooks/use-ai-templates'
 import {
   useSteelAgentCatalog,
@@ -31,7 +31,7 @@ import {
 import { SteelAgentAvatarView } from './steel-agent-avatar-view'
 import { SteelCustomAgentWizard } from './steel-custom-agent-wizard'
 
-/** `/ai/agents` — the workspace agents with status and last run. */
+/** `/ai/agentes` — the workspace agents with status and last run. */
 export function SteelAgentsList({
   workspaceId,
   slug,
@@ -45,6 +45,7 @@ export function SteelAgentsList({
   const agents = useSteelAgents(workspaceId)
   const catalog = useSteelAgentCatalog(workspaceId)
   const templates = useAiTemplates(workspaceId)
+  const settings = useAiSettings(workspaceId)
   const router = useRouter()
   const [gallery, setGallery] = useState(false)
   const [guided, setGuided] = useState(false)
@@ -54,6 +55,8 @@ export function SteelAgentsList({
   // Templates are an OWNER/ADMIN gallery; creating still needs `canManage`.
   const canUseTemplates = canManage && (templates.data?.canUse ?? false)
   const list = agents.data ?? []
+  // Only an explicit `false` warns, so nothing flashes while it loads.
+  const runsPaused = settings.data?.agentsEnabled === false
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col'>
@@ -68,7 +71,7 @@ export function SteelAgentsList({
                   variant='outline'
                   aria-label='Governança'
                   className='max-sm:size-8 max-sm:px-0'
-                  render={<Link href={`/${slug}/ai/agents/governance`} />}
+                  render={<Link href={`/${slug}/ai/agentes/governance`} />}
                   nativeButton={false}
                 >
                   <SteelIcon icon={Shield01Icon} strokeWidth={2} />
@@ -99,25 +102,25 @@ export function SteelAgentsList({
                   <span className='hidden sm:inline'>Criar com ajuda</span>
                 </Button>
               ) : null}
-              {canCreate && currentUserId ? (
+              {canCreate ? (
                 <Button
                   size='sm'
                   variant='outline'
-                  aria-label='Agente de conversa'
+                  aria-label='Agente de rotina'
                   className='max-sm:size-8 max-sm:px-0'
-                  onClick={() => setWizard(true)}
+                  render={<Link href={`/${slug}/ai/agentes/novo`} />}
+                  nativeButton={false}
                 >
-                  <SteelIcon icon={Chat01Icon} strokeWidth={2} />
-                  <span className='hidden sm:inline'>Agente de conversa</span>
+                  <SteelIcon icon={AiBrain01Icon} strokeWidth={2} />
+                  <span className='hidden sm:inline'>Agente de rotina</span>
                 </Button>
               ) : null}
-              {canCreate ? (
+              {canCreate && currentUserId ? (
                 <Button
                   size='sm'
                   aria-label='Novo agente'
                   className='max-sm:size-8 max-sm:px-0'
-                  render={<Link href={`/${slug}/ai/agents/new`} />}
-                  nativeButton={false}
+                  onClick={() => setWizard(true)}
                 >
                   <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
                   <span className='hidden sm:inline'>Novo agente</span>
@@ -137,6 +140,16 @@ export function SteelAgentsList({
               aprovação chegam na caixa de entrada.
             </p>
           </header>
+
+          {runsPaused ? (
+            <div
+              role='alert'
+              className='rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm'
+            >
+              Execução automática desligada; o chat com o agente continua
+              funcionando.
+            </div>
+          ) : null}
 
           {agents.isLoading ? (
             <div className='space-y-2' aria-hidden>
@@ -200,7 +213,7 @@ export function SteelAgentsList({
                 {list.map((agent) => (
                   <li key={agent.id}>
                     <Link
-                      href={`/${slug}/ai/agents/${agent.id}`}
+                      href={`/${slug}/ai/agentes/${agent.id}`}
                       className='flex flex-col gap-1.5 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-4'
                     >
                       {agent.mode === 'AUTONOMOUS' ? null : (
@@ -286,7 +299,7 @@ export function SteelAgentsList({
           agentModeEnabled={templates.data.agentModeEnabled}
           onPick={(template) => {
             setGallery(false)
-            router.push(`/${slug}/ai/agents/new?template=${template.id}`)
+            router.push(`/${slug}/ai/agentes/novo?template=${template.id}`)
           }}
         />
       ) : null}

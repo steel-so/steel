@@ -1,6 +1,6 @@
 'use client'
 
-import { AiMagicIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { AiBrain01Icon, AiMagicIcon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
@@ -27,8 +27,8 @@ export function chatAgentsOf(agents: SteelAgentDTO[]): SteelAgentDTO[] {
 /**
  * "Conversar com": the default Steel IA and the workspace's chat agents.
  * Picking one starts a new chat with it (`?agent=`) and scopes the history
- * below to that agent. Without agents (or without access to them) it renders
- * nothing, so the sidebar stays as it was.
+ * below to that agent. "Gerenciar agentes" is always there, so the list and
+ * "Novo agente" stay reachable even before the first agent exists.
  */
 export function SteelAiAgentsNav({
   agentId,
@@ -43,45 +43,60 @@ export function SteelAiAgentsNav({
   const usage = useSteelAgentsUsage(workspaceId)
   const list = chatAgentsOf(agents.data ?? [])
   const costs = new Map((usage.data ?? []).map((c) => [c.agentId, c.costUsd]))
-  if (list.length === 0) return null
 
   return (
-    <nav aria-label='Conversar com' className='space-y-0.5'>
-      <h4 className='px-2 pb-1 font-medium text-muted-foreground text-xs'>
-        Conversar com
-      </h4>
-      <ul className='space-y-0.5'>
-        <AgentRow
-          href={`/${slug}/ai`}
-          label='Steel AI'
-          active={agentId === null}
-          onNavigate={onNavigate}
-          leading={
-            <SteelIcon
-              icon={AiMagicIcon}
-              strokeWidth={2}
-              className='size-4 shrink-0 text-muted-foreground'
+    <div className='space-y-2'>
+      {list.length > 0 ? (
+        <nav aria-label='Conversar com' className='space-y-0.5'>
+          <h4 className='px-2 pb-1 font-medium text-muted-foreground text-xs'>
+            Conversar com
+          </h4>
+          <ul className='space-y-0.5'>
+            <AgentRow
+              href={`/${slug}/ai`}
+              label='Steel AI'
+              active={agentId === null}
+              onNavigate={onNavigate}
+              leading={
+                <SteelIcon
+                  icon={AiMagicIcon}
+                  strokeWidth={2}
+                  className='size-4 shrink-0 text-muted-foreground'
+                />
+              }
             />
-          }
-        />
-        {list.map((agent) => (
-          <AgentRow
-            key={agent.id}
-            href={`/${slug}/ai?agent=${encodeURIComponent(agent.id)}`}
-            label={agent.name}
-            active={agentId === agent.id}
-            onNavigate={onNavigate}
-            cost={costs.get(agent.id) ?? null}
-            leading={
-              <SteelAgentAvatarView
-                avatarConfig={agent.avatarConfig}
-                size={20}
+            {list.map((agent) => (
+              <AgentRow
+                key={agent.id}
+                href={`/${slug}/ai?agent=${encodeURIComponent(agent.id)}`}
+                label={agent.name}
+                active={agentId === agent.id}
+                onNavigate={onNavigate}
+                cost={costs.get(agent.id) ?? null}
+                leading={
+                  <SteelAgentAvatarView
+                    avatarConfig={agent.avatarConfig}
+                    size={20}
+                  />
+                }
               />
-            }
-          />
-        ))}
-      </ul>
-    </nav>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      <Link
+        href={`/${slug}/ai/agentes`}
+        onClick={onNavigate}
+        className='flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+      >
+        <SteelIcon
+          icon={AiBrain01Icon}
+          strokeWidth={2}
+          className='size-4 shrink-0'
+        />
+        Gerenciar agentes
+      </Link>
+    </div>
   )
 }
 
