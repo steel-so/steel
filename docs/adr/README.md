@@ -92,3 +92,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0072 | [Geração de sites fiel às referências: captura, blueprints e refino por renderização](./0072-geracao-de-sites-fiel-as-referencias.md) | Aceita | 2026-11-19 |
 | 0073 | [Ação de botão "Enviar outro template"](./0073-botao-que-envia-outro-template.md) | Aceita | 2026-11-27 |
 | 0076 | [Agentes personalizados da Steel IA estendem o SteelAgent](./0076-agentes-personalizados-da-steel-ia.md) | Proposta | 2026-12-16 |
+| 0077 | [Catálogo global de segmentos e keywords do Apollo](./0077-catalogo-de-segmentos-e-keywords-do-apollo.md) | Proposta | 2026-12-16 |
