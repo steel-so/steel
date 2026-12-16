@@ -12,7 +12,7 @@ import { prisma } from '@/src/lib/prisma'
 import { AiConversationRepository } from '../ai-conversation.repository'
 import { SteelAgentRepository } from '../steel-agent.repository'
 
-describe('custom agents schema (migration 20261229100000)', () => {
+describe('custom agents schema (migration 20261229110000)', () => {
   it('defaults existing-style agents to AUTONOMOUS with null visual and model', async () => {
     const workspace = await seedWorkspace()
     const agent = await seedSteelAgent({ workspaceId: workspace.id })
