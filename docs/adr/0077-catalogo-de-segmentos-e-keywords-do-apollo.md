@@ -45,6 +45,16 @@ Fontes das keywords, em ordem de custo:
 Apollo, que custa **0 crédito**, gravando `lastCount`/`lastCountAt`; termo sem
 resultado fica com status que o tira das sugestões.
 
+**Chave usada na validação:** o job de contagem usa, em rodízio, a conexão
+Apollo que cada workspace já tem (ou `APOLLO_CATALOG_API_KEY`, se existir, que
+tem prioridade). Só faz busca de pessoas para obter `total_entries`, que não
+consome crédito: nunca `bulk_match` nem enriquecimento. A contagem é dado
+global, sem pessoa e sem workspace; o que o workspace "paga" é só o limite de
+requisições. O catálogo não grava qual workspace forneceu a chave. Em lotes
+pequenos, e ao receber 429, 401 ou 403 a chave é descartada para aquela
+execução (a conexão inválida é marcada) e o job segue para a próxima. Sem
+nenhuma chave disponível, o job não faz nada e registra um aviso.
+
 **Colheita ativa por enriquecimento** (gastar crédito para descobrir
 keywords) fica **atrás de flag desligada** até o dono do produto definir o teto
 de créditos. **Nada gerado pela IA entra no catálogo sem revisão humana**:
