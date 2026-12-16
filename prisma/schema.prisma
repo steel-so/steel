@@ -6241,7 +6241,7 @@ model AiSkill {
   deletedAt    DateTime?           @map("deleted_at")
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  agent     SteelAgent? @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent     SteelAgent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, scope])
   @@index([workspaceId, ownerId])
@@ -6275,7 +6275,7 @@ model AiMemory {
   deletedAt            DateTime?      @map("deleted_at")
 
   workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  agent     SteelAgent? @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  agent     SteelAgent? @relation(fields: [agentId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, scope])
   @@index([workspaceId, userId])

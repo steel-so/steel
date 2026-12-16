@@ -10,8 +10,9 @@ import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiConversationRepository } from '../ai-conversation.repository'
+import { SteelAgentRepository } from '../steel-agent.repository'
 
-describe('custom agents schema (migration 20261216200000)', () => {
+describe('custom agents schema (migration 20261229100000)', () => {
   it('defaults existing-style agents to AUTONOMOUS with null visual and model', async () => {
     const workspace = await seedWorkspace()
     const agent = await seedSteelAgent({ workspaceId: workspace.id })
@@ -48,7 +49,7 @@ describe('custom agents schema (migration 20261216200000)', () => {
     expect(skill.agentId).toBeNull()
   })
 
-  it('deleting an agent keeps the conversation and removes its memories and skills', async () => {
+  it('deleting an agent keeps the conversation and soft-deletes its memories and skills', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const agent = await seedSteelAgent({ workspaceId: workspace.id })
     const [conversation, memory, skill] = await Promise.all([
@@ -57,18 +58,22 @@ describe('custom agents schema (migration 20261216200000)', () => {
       seedAiSkill(workspace.id, { agentId: agent.id }),
     ])
 
-    await prisma.steelAgent.delete({ where: { id: agent.id } })
+    expectOk(await SteelAgentRepository.delete(agent.id))
 
     const kept = await prisma.aiConversation.findUnique({
       where: { id: conversation.id },
     })
     expect(kept?.agentId).toBeNull()
-    expect(
-      await prisma.aiMemory.findUnique({ where: { id: memory.id } }),
-    ).toBeNull()
-    expect(
-      await prisma.aiSkill.findUnique({ where: { id: skill.id } }),
-    ).toBeNull()
+    const keptMemory = await prisma.aiMemory.findUnique({
+      where: { id: memory.id },
+    })
+    expect(keptMemory?.deletedAt).not.toBeNull()
+    expect(keptMemory?.agentId).toBeNull()
+    const keptSkill = await prisma.aiSkill.findUnique({
+      where: { id: skill.id },
+    })
+    expect(keptSkill?.deletedAt).not.toBeNull()
+    expect(keptSkill?.agentId).toBeNull()
   })
 
   it('lists the default Steel IA history apart from each agent history', async () => {

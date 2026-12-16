@@ -210,7 +210,21 @@ export const SteelAgentRepository = {
 
   async delete(id: string): Promise<Result<true>> {
     try {
-      await prisma.steelAgent.delete({ where: { id } })
+      // Memories and skills of the agent are soft-deleted first: the FK then
+      // only clears `agentId`, and a row that is already deleted never
+      // reaches the default Steel IA (conversations are kept on purpose).
+      const deletedAt = new Date()
+      await prisma.$transaction([
+        prisma.aiMemory.updateMany({
+          where: { agentId: id, deletedAt: null },
+          data: { deletedAt },
+        }),
+        prisma.aiSkill.updateMany({
+          where: { agentId: id, deletedAt: null },
+          data: { deletedAt },
+        }),
+        prisma.steelAgent.delete({ where: { id } }),
+      ])
       return ok(true)
     } catch (error) {
       return err(dbError('Failed to delete steel agent', error))

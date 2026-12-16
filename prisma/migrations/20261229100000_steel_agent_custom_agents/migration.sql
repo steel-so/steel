@@ -28,7 +28,7 @@ CREATE INDEX "ai_skills_workspace_id_agent_id_idx" ON "ai_skills"("workspace_id"
 ALTER TABLE "ai_conversations" ADD CONSTRAINT "ai_conversations_agent_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "steel_agents"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ai_skills" ADD CONSTRAINT "ai_skills_agent_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "steel_agents"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ai_skills" ADD CONSTRAINT "ai_skills_agent_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "steel_agents"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "ai_memories" ADD CONSTRAINT "ai_memories_agent_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "steel_agents"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ai_memories" ADD CONSTRAINT "ai_memories_agent_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "steel_agents"("id") ON DELETE SET NULL ON UPDATE CASCADE;
