@@ -15534,11 +15534,13 @@ enum ApolloKeywordOrigin {
 }
 
 /// PENDING = ainda não contada no Apollo; ACTIVE = contagem > 0; INACTIVE =
-/// contagem 0 (ou desativada à mão).
+/// contagem 0; DISABLED = desligada pelo admin (bloqueio: o job de validação
+/// nunca a altera nem a reconta).
 enum ApolloKeywordStatus {
   PENDING
   ACTIVE
   INACTIVE
+  DISABLED
 }
 
 /// Segmento de mercado (ex.: Saúde) com seus sinônimos e códigos NAICS/SIC.

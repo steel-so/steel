@@ -63,22 +63,6 @@ export const WorkspaceIntegrationRepository = {
     )
   },
 
-  /**
-   * Any live connection of the kind, from any workspace (oldest first). Only
-   * for platform-level jobs over GLOBAL data, e.g. the zero-credit keyword
-   * count of the Apollo catalog, which has no workspace of its own.
-   */
-  async findAnyByKind(
-    kind: WorkspaceIntegrationKind,
-  ): Promise<Result<WorkspaceIntegration | null>> {
-    return sdDb('Failed to find an integration of the kind', () =>
-      prisma.workspaceIntegration.findFirst({
-        where: { kind, ...LIVE },
-        orderBy: { createdAt: 'asc' },
-      }),
-    )
-  },
-
   async requireByKind(
     workspaceId: string,
     kind: WorkspaceIntegrationKind,

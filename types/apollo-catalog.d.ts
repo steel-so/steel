@@ -17,7 +17,7 @@ export interface AdminApolloKeywordDTO {
   id: string
   term: string
   origin: 'SEED' | 'HARVEST' | 'MANUAL'
-  status: 'PENDING' | 'ACTIVE' | 'INACTIVE'
+  status: 'PENDING' | 'ACTIVE' | 'INACTIVE' | 'DISABLED'
   /** Total people in Apollo for this keyword (0-credit count). */
   lastCount: number | null
   lastCountAt: string | null

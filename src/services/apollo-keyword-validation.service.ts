@@ -1,11 +1,10 @@
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import type { ApolloSearchFilters } from '@/src/lib/integrations/apollo'
+import { getApolloCatalogApiKey } from '@/src/lib/integrations/apollo-catalog-key'
 import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import { ok, type Result } from '@/src/lib/result'
 import { ApolloKeywordRepository } from '@/src/repositories/apollo-keyword.repository'
-import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
-import { decryptSdIntegrationToken } from './sd-integration-credentials'
 
 /** Keywords counted per tick (each is one 0-credit people search). */
 export const APOLLO_VALIDATION_BATCH = 40
@@ -16,8 +15,11 @@ export const APOLLO_VALIDATION_STALE_MS = 7 * 24 * 60 * 60 * 1000
  * room for the workspaces' own searches that share the same Apollo key.
  */
 export const APOLLO_VALIDATION_MIN_MINUTE_LEFT = 5
-/** The catalog targets the Brazilian market: counts are scoped to it. */
-export const APOLLO_VALIDATION_LOCATIONS = ['Brazil']
+/**
+ * The catalog targets the Brazilian market: counts are scoped to it. This is
+ * the one place to change the scope.
+ */
+export const APOLLO_VALIDATION_LOCATIONS: string[] = ['Brazil']
 
 function filtersFor(term: string): ApolloSearchFilters {
   return {
@@ -48,7 +50,20 @@ export const ApolloKeywordValidationService = {
    * INACTIVE. Honors the rate limit read from the response headers and ends
    * the tick early instead of waiting.
    */
-  async run(now: Date = new Date()): Promise<Result<KeywordValidationOutcome>> {
+  async run(
+    now: Date = new Date(),
+  ): Promise<Result<KeywordValidationOutcome>> {
+    // The key comes from the worker env only (never from a workspace). Without
+    // it the job is a no-op, before touching the database.
+    const apiKey = getApolloCatalogApiKey()
+    if (!apiKey) {
+      logger.warn(
+        'apollo.keyword_validation.no_key',
+        logFields({ component: 'ApolloKeywordValidationService' }, {}),
+      )
+      return ok({ checked: 0, stopped: 'no_key' })
+    }
+
     const due = await ApolloKeywordRepository.listForValidation(
       APOLLO_VALIDATION_BATCH,
       new Date(now.getTime() - APOLLO_VALIDATION_STALE_MS),
@@ -56,19 +71,10 @@ export const ApolloKeywordValidationService = {
     if (!due.ok) return due
     if (due.value.length === 0) return ok({ checked: 0, stopped: null })
 
-    const integration = await WorkspaceIntegrationRepository.findAnyByKind(
-      'APOLLO',
-    )
-    if (!integration.ok) return integration
-    const token = integration.value
-      ? await decryptSdIntegrationToken(integration.value)
-      : null
-    if (!token?.ok) return ok({ checked: 0, stopped: 'no_key' })
-
     let checked = 0
     for (const keyword of due.value) {
       const counted = await ApolloClient.searchPeople(
-        token.value,
+        apiKey,
         filtersFor(keyword.term),
         1,
         1,
@@ -98,7 +104,10 @@ export const ApolloKeywordValidationService = {
       checked += 1
 
       const minuteLeft = counted.value.rateLimit.minuteLeft
-      if (minuteLeft !== null && minuteLeft <= APOLLO_VALIDATION_MIN_MINUTE_LEFT) {
+      if (
+        minuteLeft !== null &&
+        minuteLeft <= APOLLO_VALIDATION_MIN_MINUTE_LEFT
+      ) {
         return ok({ checked, stopped: 'rate_limited' })
       }
     }

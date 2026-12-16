@@ -512,7 +512,7 @@ export const AdminApolloKeywordDTO = dto(
     id: z.string(),
     term: z.string(),
     origin: z.enum(['SEED', 'HARVEST', 'MANUAL']),
-    status: z.enum(['PENDING', 'ACTIVE', 'INACTIVE']),
+    status: z.enum(['PENDING', 'ACTIVE', 'INACTIVE', 'DISABLED']),
     lastCount: z.number().int().nullable().meta({
       description: 'Pessoas na Apollo com essa palavra-chave (contagem sem custo).',
     }),

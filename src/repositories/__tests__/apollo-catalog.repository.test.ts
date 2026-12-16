@@ -91,14 +91,28 @@ describe('ApolloKeywordRepository', () => {
   })
 
   it('leaves keywords the admin switched off out of the validation', async () => {
-    await Keywords.addMany(['off'], 'SEED')
-    const [row] = expectOk(await Keywords.list({}))
-    await Keywords.recordCount(row.id, 5, new Date('2026-01-01'))
-    await Keywords.update(row.id, { status: 'INACTIVE' })
+    await Keywords.addMany(['off', 'on'], 'SEED')
+    const rows = expectOk(await Keywords.list({}))
+    const off = rows.find((k) => k.term === 'off')
+    await Keywords.update(off?.id as string, { status: 'DISABLED' })
     const due = expectOk(
       await Keywords.listForValidation(10, new Date('2027-01-01')),
     )
-    expect(due).toEqual([])
+    expect(due.map((k) => k.term)).toEqual(['on'])
+  })
+
+  it('never lets a count change or re-enable a disabled keyword', async () => {
+    await Keywords.addMany(['locked'], 'SEED')
+    const [row] = expectOk(await Keywords.list({}))
+    await Keywords.update(row.id, { status: 'DISABLED' })
+    const after = expectOk(
+      await Keywords.recordCount(row.id, 900, new Date('2026-12-16')),
+    )
+    expect(after).toMatchObject({
+      status: 'DISABLED',
+      lastCount: null,
+      lastCountAt: null,
+    })
   })
 
   it('links keywords to a segment and filters by it', async () => {

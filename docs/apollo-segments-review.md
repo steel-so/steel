@@ -9,6 +9,26 @@ Como revisar: ajuste a lista (ou peça o ajuste), depois ative o segmento no
 admin. Palavras-chave de baixa especificidade ficam marcadas com `(!)`: são
 importadas e a validação por contagem decide se continuam ativas.
 
+## Constante `APOLLO_LOW_SPECIFICITY_TERMS`
+
+Termos de baixa especificidade (`src/lib/integrations/apollo-catalog.ts`).
+São importados normalmente, mas ficam fora da sugestão padrão de chips da
+busca; a validação por contagem (0 crédito) decide se continuam ativas:
+
+- b2c
+- services
+- alliance
+- accessibility
+- safety standards
+- accreditation
+- medical
+- health care
+- healthcare
+- advanced infrastructure
+
+Palavra-chave desligada no admin fica bloqueada (`DISABLED`): o job de
+validação não a reconta nem a religa.
+
 ## Saúde (`saude`)
 
 - Sinônimos: saúde, saude, hospital, clínica, clinica, médico, medico, hospitalar, health

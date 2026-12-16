@@ -69,7 +69,7 @@ describe('deny by default', () => {
       }),
       await AdminApolloCatalogService.listKeywords('u1', 's1'),
       await AdminApolloCatalogService.updateKeyword('u1', 'k1', {
-        status: 'INACTIVE',
+        status: 'DISABLED',
       }),
     ]
     for (const result of calls) expectErr(result, 'FORBIDDEN')
@@ -141,15 +141,15 @@ describe('AdminApolloCatalogService', () => {
   it('switches a keyword off', async () => {
     keywords.findById.mockResolvedValue(ok(keyword as never))
     keywords.update.mockResolvedValue(
-      ok({ ...keyword, status: 'INACTIVE' } as never),
+      ok({ ...keyword, status: 'DISABLED' } as never),
     )
     const value = expectOk(
       await AdminApolloCatalogService.updateKeyword('a1', 'k1', {
-        status: 'INACTIVE',
+        status: 'DISABLED',
       }),
     )
-    expect(keywords.update).toHaveBeenCalledWith('k1', { status: 'INACTIVE' })
-    expect(value.status).toBe('INACTIVE')
+    expect(keywords.update).toHaveBeenCalledWith('k1', { status: 'DISABLED' })
+    expect(value.status).toBe('DISABLED')
   })
 
   it('answers not found for an unknown keyword', async () => {

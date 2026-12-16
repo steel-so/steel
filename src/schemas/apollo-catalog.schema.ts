@@ -18,8 +18,11 @@ export const UpdateApolloSegmentSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nada para atualizar')
 export type UpdateApolloSegmentInput = z.infer<typeof UpdateApolloSegmentSchema>
 
-/** Admin switch of a catalog keyword on or off. */
+/**
+ * Admin switch of a catalog keyword. DISABLED locks it: the validation job
+ * never changes or recounts it. ACTIVE hands it back to the job.
+ */
 export const UpdateApolloKeywordSchema = z.object({
-  status: z.enum(['ACTIVE', 'INACTIVE']),
+  status: z.enum(['ACTIVE', 'DISABLED']),
 })
 export type UpdateApolloKeywordInput = z.infer<typeof UpdateApolloKeywordSchema>

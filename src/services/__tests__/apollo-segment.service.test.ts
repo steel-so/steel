@@ -57,7 +57,11 @@ beforeEach(() => {
   vi.mocked(ApolloKeywordRepository.list).mockImplementation(async (f) =>
     ok(
       f.segmentId === 's1'
-        ? [keyword('hospital'), keyword('dead term', 'INACTIVE')]
+        ? [
+            keyword('hospital'),
+            keyword('dead term', 'INACTIVE'),
+            keyword('locked term', 'DISABLED'),
+          ]
         : [keyword('school')],
     ),
   )

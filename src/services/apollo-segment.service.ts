@@ -52,7 +52,9 @@ export const ApolloSegmentService = {
       })
       if (!rows.ok) return rows
       for (const row of rows.value) {
-        if (row.status !== 'INACTIVE') keywords.push(row.term)
+        if (row.status !== 'INACTIVE' && row.status !== 'DISABLED') {
+          keywords.push(row.term)
+        }
       }
     }
     return ok({

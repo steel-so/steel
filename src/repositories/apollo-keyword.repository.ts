@@ -90,8 +90,8 @@ export const ApolloKeywordRepository = {
 
   /**
    * Keywords never counted first, then the stalest count. Only the ones not
-   * counted since `staleBefore`; a keyword the admin switched off (INACTIVE
-   * with a positive count) is left alone.
+   * counted since `staleBefore`; a keyword the admin switched off (DISABLED)
+   * is locked and never returned.
    */
   async listForValidation(
     limit: number,
@@ -102,7 +102,7 @@ export const ApolloKeywordRepository = {
         await prisma.apolloKeyword.findMany({
           where: {
             OR: [{ lastCountAt: null }, { lastCountAt: { lt: staleBefore } }],
-            NOT: { status: 'INACTIVE', lastCount: { gt: 0 } },
+            status: { not: 'DISABLED' },
           },
           orderBy: [
             { lastCountAt: { sort: 'asc', nulls: 'first' } },
@@ -116,22 +116,27 @@ export const ApolloKeywordRepository = {
     }
   },
 
-  /** Stores a count: 0 turns the keyword INACTIVE, anything else ACTIVE. */
+  /**
+   * Stores a count: 0 turns the keyword INACTIVE, anything else ACTIVE. A
+   * DISABLED keyword (switched off by the admin) is never touched, even if it
+   * was switched off after the batch was read.
+   */
   async recordCount(
     id: string,
     count: number,
     at: Date = new Date(),
   ): Promise<Result<ApolloKeyword>> {
     try {
+      await prisma.apolloKeyword.updateMany({
+        where: { id, status: { not: 'DISABLED' } },
+        data: {
+          lastCount: count,
+          lastCountAt: at,
+          status: count > 0 ? 'ACTIVE' : 'INACTIVE',
+        },
+      })
       return ok(
-        await prisma.apolloKeyword.update({
-          where: { id },
-          data: {
-            lastCount: count,
-            lastCountAt: at,
-            status: count > 0 ? 'ACTIVE' : 'INACTIVE',
-          },
-        }),
+        await prisma.apolloKeyword.findUniqueOrThrow({ where: { id } }),
       )
     } catch (error) {
       return err(dbError('Failed to record Apollo keyword count', error))

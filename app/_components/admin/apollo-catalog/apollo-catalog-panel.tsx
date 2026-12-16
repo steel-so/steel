@@ -80,7 +80,7 @@ function KeywordList({ segmentId }: { segmentId: string }) {
                   update
                     .mutateAsync({
                       id: keyword.id,
-                      status: value ? 'ACTIVE' : 'INACTIVE',
+                      status: value ? 'ACTIVE' : 'DISABLED',
                     })
                     .catch((error) => notify.error(error))
                 }

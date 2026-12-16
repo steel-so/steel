@@ -73,7 +73,7 @@ describe('<ApolloCatalogPanel />', () => {
       {
         method: 'PATCH',
         match: '/api/admin/apollo-keywords/k1',
-        data: { ...KEYWORD, status: 'INACTIVE' },
+        data: { ...KEYWORD, status: 'DISABLED' },
       },
       { match: '/apollo-segments/s1/keywords', data: [KEYWORD] },
       { match: '/api/admin/apollo-segments', data: [SEGMENT] },
@@ -85,7 +85,7 @@ describe('<ApolloCatalogPanel />', () => {
     fireEvent.click(screen.getByLabelText('Ativar hospitals & health care'))
     await waitFor(() =>
       expect(fetchBody(spy, '/api/admin/apollo-keywords/k1', 'PATCH')).toEqual({
-        status: 'INACTIVE',
+        status: 'DISABLED',
       }),
     )
   })

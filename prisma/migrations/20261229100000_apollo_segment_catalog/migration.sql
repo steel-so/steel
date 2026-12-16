@@ -2,7 +2,7 @@
 CREATE TYPE "ApolloKeywordOrigin" AS ENUM ('SEED', 'HARVEST', 'MANUAL');
 
 -- CreateEnum
-CREATE TYPE "ApolloKeywordStatus" AS ENUM ('PENDING', 'ACTIVE', 'INACTIVE');
+CREATE TYPE "ApolloKeywordStatus" AS ENUM ('PENDING', 'ACTIVE', 'INACTIVE', 'DISABLED');
 
 -- CreateTable
 CREATE TABLE "apollo_segments" (
