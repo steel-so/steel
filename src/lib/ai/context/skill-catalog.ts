@@ -41,16 +41,24 @@ export function mergeSkills(
   ]
 }
 
-/** Enabled skills the actor can invoke (permission flags are irrelevant). */
+/**
+ * Enabled skills the actor can invoke (permission flags are irrelevant).
+ * With `agentId` (the chat of a custom agent) only that agent's own skills
+ * are returned — the built-ins and the workspace ones stay out of its chat.
+ */
 export async function enabledSkillsFor(
   workspaceId: string,
   actorId: string,
+  agentId: string | null = null,
 ): Promise<Result<AiSkillDTO[]>> {
-  const rows = await AiSkillRepository.listVisible(workspaceId, actorId)
+  const rows = agentId
+    ? await AiSkillRepository.listVisible(workspaceId, actorId, agentId)
+    : await AiSkillRepository.listVisible(workspaceId, actorId)
   if (!rows.ok) return rows
+  const merged = mergeSkills(rows.value, { actorId, canManageWorkspace: false })
   return ok(
-    mergeSkills(rows.value, { actorId, canManageWorkspace: false }).filter(
-      (skill) => skill.enabled,
+    merged.filter(
+      (skill) => skill.enabled && (!agentId || skill.kind !== 'BUILT_IN'),
     ),
   )
 }

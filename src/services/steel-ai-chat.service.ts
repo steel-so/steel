@@ -14,6 +14,7 @@ import {
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
+import { getSkillTool } from '@/src/lib/ai/context/skill-tool'
 import {
   resolveSkillInvocation,
   skillsCatalogForPrompt,
@@ -238,10 +239,15 @@ async function* runTurn(
     ...availableTools(input.access, input.mode).filter(
       (tool) => !allowlist || allowlist.has(tool.name),
     ),
-    // Self-management (save a skill, set the routine): only in an agent
-    // chat; still a write, so it needs the person's confirmation.
+    // Self-management (save a skill, set the routine) and the agent's own
+    // skills: only in an agent chat; the writes still need the person's
+    // confirmation.
     ...(conversation.agentId
       ? availableTools(input.access, input.mode, AGENT_CHAT_TOOLS)
+      : []),
+    ...(conversation.agentId &&
+    !(allowlist?.has(getSkillTool.name) ?? false)
+      ? availableTools(input.access, input.mode, [getSkillTool])
       : []),
   ]
   // Memory tools run in every mode, without confirmation (metadata); in an
@@ -766,15 +772,14 @@ export const SteelAiChatService = {
       conversationId,
       ...(agent && { chatAgentId: agent.id }),
     }
-    const noSkill = { skill: null, content } as const
     const [user, workspace, preference, recent, invocation, catalog, memory] =
       await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),
         AiMessageRepository.listRecent(conversationId, HISTORY_MAX_ROWS),
-        agent ? noSkill : resolveSkillInvocation(ctx, content),
-        agent ? '' : skillsCatalogForPrompt(ctx),
+        resolveSkillInvocation(ctx, content),
+        skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
       ])
     if (!user.ok) return user
