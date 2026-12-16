@@ -133,13 +133,19 @@ describe('AiMemoryService.create()', () => {
       content: 'Trabalho no turno da noite',
       source: 'MANUAL',
       sourceConversationId: null,
+      agentId: null,
       createdById: 'u1',
     })
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         entity: 'ai_memory',
         action: 'create',
-        meta: { workspaceId: 'ws1', scope: 'PERSONAL', source: 'MANUAL' },
+        meta: {
+          workspaceId: 'ws1',
+          scope: 'PERSONAL',
+          source: 'MANUAL',
+          agentId: null,
+        },
       }),
     )
   })
@@ -266,7 +272,12 @@ describe('AiMemoryService.delete()', () => {
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'delete',
-        meta: { workspaceId: 'ws1', scope: 'PERSONAL', via: 'tab' },
+        meta: {
+          workspaceId: 'ws1',
+          scope: 'PERSONAL',
+          via: 'tab',
+          agentId: null,
+        },
       }),
     )
   })
@@ -409,5 +420,73 @@ describe('AiMemoryService.forPrompt() / markUsed()', () => {
     expect(repo.touchUsed).toHaveBeenCalledWith(['w1', 'p1'], expect.any(Date))
     repo.touchUsed.mockResolvedValueOnce(err(databaseError('down')))
     await expect(AiMemoryService.markUsed(['w1'])).resolves.toBeUndefined()
+  })
+})
+
+describe('AiMemoryService per agent (isolation)', () => {
+  const agentCtx: AiToolContext = { ...ctx, chatAgentId: 'agentA' }
+
+  it('saves a model fact owned by the agent of the chat', async () => {
+    expectOk(
+      await AiMemoryService.saveFromModel(agentCtx, {
+        content: 'A Ana prefere e-mails curtos',
+        scope: 'PERSONAL',
+      }),
+    )
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: 'agentA', source: 'AUTO' }),
+    )
+  })
+
+  it('looks for duplicates only inside the agent memory', async () => {
+    await AiMemoryService.saveFromModel(agentCtx, {
+      content: 'A Ana prefere e-mails curtos',
+      scope: 'PERSONAL',
+    })
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', {
+      agentId: 'agentA',
+    })
+  })
+
+  it('reads only the agent facts into its prompt', async () => {
+    await AiMemoryService.forPrompt(agentCtx)
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', {
+      take: 100,
+      agentId: 'agentA',
+    })
+  })
+
+  it('does not let an agent forget the memory of another agent', async () => {
+    repo.findById.mockResolvedValueOnce(
+      ok({ ...personalFact, agentId: 'agentB' }),
+    )
+    expectErr(
+      await AiMemoryService.forgetFromModel(agentCtx, 'p1'),
+      'AI_MEMORY_NOT_FOUND',
+    )
+    expect(repo.softDelete).not.toHaveBeenCalled()
+  })
+
+  it('does not let the default Steel IA forget an agent memory', async () => {
+    repo.findById.mockResolvedValueOnce(
+      ok({ ...personalFact, agentId: 'agentA' }),
+    )
+    expectErr(
+      await AiMemoryService.forgetFromModel(ctx, 'p1'),
+      'AI_MEMORY_NOT_FOUND',
+    )
+  })
+
+  it('forgets a fact of its own agent and audits the agent', async () => {
+    repo.findById.mockResolvedValueOnce(
+      ok({ ...personalFact, agentId: 'agentA' }),
+    )
+    expectOk(await AiMemoryService.forgetFromModel(agentCtx, 'p1'))
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'delete',
+        meta: expect.objectContaining({ via: 'model', agentId: 'agentA' }),
+      }),
+    )
   })
 })

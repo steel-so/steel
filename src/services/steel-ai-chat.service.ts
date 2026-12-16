@@ -236,10 +236,9 @@ async function* runTurn(
   const tools = availableTools(input.access, input.mode).filter(
     (tool) => !allowlist || allowlist.has(tool.name),
   )
-  // Memory tools run in every mode, without confirmation (metadata). Agent
-  // chats get theirs with the per-agent memory scope.
-  const memoryTools =
-    input.access.memoryEnabled && !allowlist ? STEEL_AI_MEMORY_TOOLS : []
+  // Memory tools run in every mode, without confirmation (metadata); in an
+  // agent chat they read and write that agent's own memory.
+  const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
   const memorySpecs = toToolSpecs(memoryTools)
   const activated: string[] = []
   const roundSpecs = () => [
@@ -263,6 +262,7 @@ async function* runTurn(
     actorId: input.actorId,
     source: 'assistant',
     conversationId: conversation.id,
+    ...(conversation.agentId && { chatAgentId: conversation.agentId }),
   }
   const messages: AiMessage[] = [...input.history]
   const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
@@ -730,7 +730,7 @@ export const SteelAiChatService = {
     if (!attachments.ok) return attachments
 
     // Conversation with a custom agent: its instructions and model apply;
-    // the default Steel IA memory and skills stay out of its prompt.
+    // its memory is its own and the default skills stay out of its prompt.
     let agent: SteelAgentWithRelations | null = null
     if (conversation.value.agentId) {
       const chatAgent = await resolveChatAgent(
@@ -756,6 +756,7 @@ export const SteelAiChatService = {
       actorId,
       source: 'assistant',
       conversationId,
+      ...(agent && { chatAgentId: agent.id }),
     }
     const noSkill = { skill: null, content } as const
     const [user, workspace, preference, recent, invocation, catalog, memory] =
@@ -766,7 +767,7 @@ export const SteelAiChatService = {
         AiMessageRepository.listRecent(conversationId, HISTORY_MAX_ROWS),
         agent ? noSkill : resolveSkillInvocation(ctx, content),
         agent ? '' : skillsCatalogForPrompt(ctx),
-        agent ? '' : memoryForPrompt(ctx),
+        memoryForPrompt(ctx),
       ])
     if (!user.ok) return user
     if (!workspace.ok) return workspace

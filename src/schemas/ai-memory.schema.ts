@@ -11,12 +11,16 @@ const contentField = z
 export const ListAiMemoriesQuerySchema = z.object({
   /** Case-insensitive text search over the content. */
   q: z.string().trim().max(200).optional(),
+  /** Agent whose memory to list (absent = the default Steel IA). */
+  agentId: z.string().trim().min(1).max(64).optional(),
 })
 
 export const CreateAiMemorySchema = z.object({
   /** PERSONAL (default) for anyone; WORKSPACE for OWNER/ADMIN only. */
   scope: AiScopeSchema.default('PERSONAL'),
   content: contentField,
+  /** Custom agent that owns the fact (absent = the default Steel IA). */
+  agentId: z.string().trim().min(1).max(64).optional(),
 })
 
 export const UpdateAiMemorySchema = z.object({ content: contentField })
