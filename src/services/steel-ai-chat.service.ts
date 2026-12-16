@@ -58,6 +58,10 @@ import type {
   AiUsageTokens,
 } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
+import {
+  agentPromptSection,
+  agentToolAllowlist,
+} from '@/src/lib/steel-agents/chat'
 import { toAiToolCallDTO } from '@/src/mappers/ai-conversation.mapper'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
 import { AiAttachmentRepository } from '@/src/repositories/ai-attachment.repository'
@@ -67,6 +71,7 @@ import {
   type CreateAiMessageInput,
 } from '@/src/repositories/ai-conversation.repository'
 import { AiUsageRepository } from '@/src/repositories/ai-settings.repository'
+import type { SteelAgentWithRelations } from '@/src/repositories/steel-agent.repository'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { UserPreferenceRepository } from '@/src/repositories/user-preference.repository'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
@@ -84,6 +89,7 @@ import { checkSteelAiMode } from './ai-conversation.service'
 import { listUsableAiModels } from './ai-model-options'
 import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
+import { resolveChatAgent } from './steel-agent-chat'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -181,6 +187,8 @@ interface TurnInput {
   pinnedTools: string[]
   /** Earlier user messages, most recent first (module detection). */
   previousMessages: string[]
+  /** Custom agent chat: only these tools are offered (null = the default). */
+  toolAllowlist: Set<string> | null
 }
 
 async function generateTitle(
@@ -224,9 +232,14 @@ async function* runTurn(
   const messageId = createId()
   const startedAt = new Date()
   // Everything the caller may run; each round only *shows* a selection.
-  const tools = availableTools(input.access, input.mode)
-  // Memory tools run in every mode, without confirmation (metadata).
-  const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
+  const allowlist = input.toolAllowlist
+  const tools = availableTools(input.access, input.mode).filter(
+    (tool) => !allowlist || allowlist.has(tool.name),
+  )
+  // Memory tools run in every mode, without confirmation (metadata). Agent
+  // chats get theirs with the per-agent memory scope.
+  const memoryTools =
+    input.access.memoryEnabled && !allowlist ? STEEL_AI_MEMORY_TOOLS : []
   const memorySpecs = toToolSpecs(memoryTools)
   const activated: string[] = []
   const roundSpecs = () => [
@@ -716,11 +729,25 @@ export const SteelAiChatService = {
     )
     if (!attachments.ok) return attachments
 
+    // Conversation with a custom agent: its instructions and model apply;
+    // the default Steel IA memory and skills stay out of its prompt.
+    let agent: SteelAgentWithRelations | null = null
+    if (conversation.value.agentId) {
+      const chatAgent = await resolveChatAgent(
+        workspaceId,
+        conversation.value.agentId,
+      )
+      if (!chatAgent.ok) return chatAgent
+      agent = chatAgent.value
+    }
+
     const prepared = await AiUsageService.prepare(
       workspaceId,
       'STEEL_ASSISTANT',
       actorId,
-      [input.modelKey, conversation.value.modelKey],
+      agent
+        ? [agent.modelKey]
+        : [input.modelKey, conversation.value.modelKey],
     )
     if (!prepared.ok) return prepared
 
@@ -730,15 +757,16 @@ export const SteelAiChatService = {
       source: 'assistant',
       conversationId,
     }
+    const noSkill = { skill: null, content } as const
     const [user, workspace, preference, recent, invocation, catalog, memory] =
       await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),
         AiMessageRepository.listRecent(conversationId, HISTORY_MAX_ROWS),
-        resolveSkillInvocation(ctx, content),
-        skillsCatalogForPrompt(ctx),
-        memoryForPrompt(ctx),
+        agent ? noSkill : resolveSkillInvocation(ctx, content),
+        agent ? '' : skillsCatalogForPrompt(ctx),
+        agent ? '' : memoryForPrompt(ctx),
       ])
     if (!user.ok) return user
     if (!workspace.ok) return workspace
@@ -748,6 +776,7 @@ export const SteelAiChatService = {
     if (mode !== conversation.value.mode) changed.mode = mode
     // Only catalog keys are kept; anything else just falls back.
     if (
+      !agent &&
       input.modelKey &&
       input.modelKey !== conversation.value.modelKey &&
       findAiModel(input.modelKey)
@@ -798,7 +827,12 @@ export const SteelAiChatService = {
       timezone: preference.ok ? preference.value.timezone : DEFAULT_TIMEZONE,
       modules: access.value.modules,
       mode,
-      sections: [skill ? skillSection(skill) : '', catalog, memory],
+      sections: [
+        agent ? agentPromptSection(agent) : '',
+        skill ? skillSection(skill) : '',
+        catalog,
+        memory,
+      ],
     })
 
     return ok(
@@ -818,13 +852,16 @@ export const SteelAiChatService = {
         content: modelText,
         titleSource:
           content || attachments.value.map((a) => a.filename).join(', '),
-        storedModelKey: changed.modelKey ?? conversation.value.modelKey ?? null,
+        storedModelKey: agent
+          ? null
+          : (changed.modelKey ?? conversation.value.modelKey ?? null),
         isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
         pinnedTools: pinnedToolsFromHistory(capped),
         previousMessages: capped
           .filter((row) => row.role === 'USER')
           .map((row) => row.content)
           .reverse(),
+        toolAllowlist: agent ? agentToolAllowlist(agent) : null,
       }),
     )
   },

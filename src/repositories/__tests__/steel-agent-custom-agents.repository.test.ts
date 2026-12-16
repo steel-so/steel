@@ -7,7 +7,9 @@ import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
 import { seedAiConversation } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
+import { AiConversationRepository } from '../ai-conversation.repository'
 
 describe('custom agents schema (migration 20261216200000)', () => {
   it('defaults existing-style agents to AUTONOMOUS with null visual and model', async () => {
@@ -67,5 +69,32 @@ describe('custom agents schema (migration 20261216200000)', () => {
     expect(
       await prisma.aiSkill.findUnique({ where: { id: skill.id } }),
     ).toBeNull()
+  })
+
+  it('lists the default Steel IA history apart from each agent history', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      mode: 'CHAT',
+    })
+    const [plain, withAgent] = await Promise.all([
+      seedAiConversation(workspace.id, user.id),
+      seedAiConversation(workspace.id, user.id, { agentId: agent.id }),
+    ])
+
+    const defaults = expectOk(
+      await AiConversationRepository.listByUser(workspace.id, user.id),
+    )
+    const forAgent = expectOk(
+      await AiConversationRepository.listByUser(
+        workspace.id,
+        user.id,
+        undefined,
+        agent.id,
+      ),
+    )
+
+    expect(defaults.map((c) => c.id)).toEqual([plain.id])
+    expect(forAgent.map((c) => c.id)).toEqual([withAgent.id])
   })
 })

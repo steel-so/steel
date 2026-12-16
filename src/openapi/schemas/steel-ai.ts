@@ -70,6 +70,7 @@ export const AiConversationDTO = dto(
       title: z.string().nullable(),
       mode: AiMode,
       modelKey: z.string().nullable(),
+      agentId: z.string().nullable(),
       pinnedAt: dateTime().nullable(),
       createdAt: dateTime(),
       updatedAt: dateTime(),

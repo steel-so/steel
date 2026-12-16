@@ -741,6 +741,10 @@ export const ERROR_CODES = {
   },
   STEEL_AGENT_INVALID_OWNER: { code: 'STEEL_AGENT_INVALID_OWNER', status: 422 },
   STEEL_AGENT_DISABLED: { code: 'STEEL_AGENT_DISABLED', status: 409 },
+  STEEL_AGENT_CHAT_UNAVAILABLE: {
+    code: 'STEEL_AGENT_CHAT_UNAVAILABLE',
+    status: 422,
+  },
   // Steel Agents: persona simulations (whole-conversation tests).
   STEEL_AGENT_SIMULATION_NOT_FOUND: {
     code: 'STEEL_AGENT_SIMULATION_NOT_FOUND',

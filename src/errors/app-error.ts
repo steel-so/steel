@@ -1263,6 +1263,12 @@ export const steelAgentDisabled = (): AppError =>
     'O agente está pausado. Ative-o para executar.',
   )
 
+export const steelAgentChatUnavailable = (): AppError =>
+  appError(
+    'STEEL_AGENT_CHAT_UNAVAILABLE',
+    'Este agente não aceita conversa. Ele só trabalha por rotinas.',
+  )
+
 export const steelAgentSimulationNotFound = (): AppError =>
   appError('STEEL_AGENT_SIMULATION_NOT_FOUND', 'Simulação não encontrada')
 

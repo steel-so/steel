@@ -27,6 +27,7 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const { searchParams } = new URL(request.url)
   const query = ListAiConversationsQuerySchema.safeParse({
     q: searchParams.get('q') || undefined,
+    agentId: searchParams.get('agentId') || undefined,
   })
   if (!query.success) {
     return standardError(
@@ -41,6 +42,7 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
     auth.value.user.id,
     id,
     query.data.q,
+    query.data.agentId,
   )
   if (!result.ok) return handleError(result.error)
 

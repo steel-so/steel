@@ -19,6 +19,7 @@ export const AiConversationRepository = {
     workspaceId: string,
     userId: string,
     q?: string,
+    agentId?: string | null,
   ): Promise<Result<AiConversation[]>> {
     try {
       const conversations = await prisma.aiConversation.findMany({
@@ -26,6 +27,8 @@ export const AiConversationRepository = {
           workspaceId,
           userId,
           deletedAt: null,
+          // No agent = the default "Steel IA" history, kept apart per agent.
+          agentId: agentId ?? null,
           ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
         },
         orderBy: [
@@ -62,6 +65,7 @@ export const AiConversationRepository = {
     title?: string | null
     mode?: AiConversationMode
     modelKey?: string | null
+    agentId?: string | null
   }): Promise<Result<AiConversation>> {
     try {
       const conversation = await prisma.aiConversation.create({ data })
