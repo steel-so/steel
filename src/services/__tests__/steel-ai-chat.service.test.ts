@@ -5,6 +5,7 @@ import {
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
+import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -28,6 +29,8 @@ import { err, ok } from '@/src/lib/result'
 import type { SteelAiStreamEvent } from '@/types/steel-ai'
 
 const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
+
+vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
 
 vi.mock('@/src/lib/ai/tools/registry', async (importOriginal) => {
   const actual =
@@ -118,6 +121,7 @@ import {
   AiUsageService,
   type PreparedAiCall,
 } from '@/src/services/ai-usage.service'
+import { resolveChatAgent } from '../steel-agent-chat'
 import {
   dominantModule,
   STEEL_AI_MAX_TOOL_ROUNDS,
@@ -1076,6 +1080,35 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
       'sd_create_ticket',
       'steel_find_tools',
     ])
+  })
+
+  it('should offer the self-management tools only in a custom agent chat', async () => {
+    const agent = createFakeSteelAgentWithRelations({ id: 'a1', mode: 'CHAT' })
+    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+
+    await send({ content: 'Oi', mode: 'AGENT' })
+
+    const names = fake.requests[0].tools?.map((t) => t.name) ?? []
+    expect(names).toEqual(
+      expect.arrayContaining(['agent_save_skill', 'agent_set_routine']),
+    )
+  })
+
+  it('should not offer the self-management tools in the default Steel IA', async () => {
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: null },
+    })
+
+    await send({ content: 'Oi', mode: 'AGENT' })
+
+    const names = fake.requests[0].tools?.map((t) => t.name) ?? []
+    expect(names).not.toContain('agent_save_skill')
+    expect(names).not.toContain('agent_set_routine')
   })
 
   it('should activate the tools steel_find_tools returns on the next round', async () => {

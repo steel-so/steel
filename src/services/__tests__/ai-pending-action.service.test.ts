@@ -3,6 +3,7 @@ import { createFakeWorkspaceAiSettings } from '@/src/__tests__/factories/ai-sett
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import {
   createFakeAiActionLog,
+  createFakeAiConversation,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -35,7 +36,10 @@ vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 import { auditMutation } from '@/lib/axiom/audit'
 import { resolveToolAccess } from '@/src/lib/ai/tools/registry'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
-import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
+import {
+  AiConversationRepository,
+  AiMessageRepository,
+} from '@/src/repositories/ai-conversation.repository'
 import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
@@ -52,6 +56,7 @@ const mockedAccess = vi.mocked(resolveToolAccess)
 const repo = vi.mocked(AiPendingActionRepository)
 const logs = vi.mocked(AiActionLogRepository)
 const messages = vi.mocked(AiMessageRepository)
+const conversations = vi.mocked(AiConversationRepository)
 const memberships = vi.mocked(MembershipRepository)
 const audit = vi.mocked(auditMutation)
 
@@ -184,6 +189,39 @@ describe('AiPendingActionService.confirm()', () => {
     expect(JSON.parse(row.content)).toEqual(
       expect.objectContaining({ status: 'executed', actionId: 'act1' }),
     )
+  })
+
+  it('should run the tool on the agent of the conversation it came from', async () => {
+    setup()
+    conversations.findById.mockResolvedValue(
+      ok(createFakeAiConversation({ id: 'conv1', agentId: 'agent1' })),
+    )
+
+    expectOk(await AiPendingActionService.confirm('u1', 'ws1', 'act1', {}, NOW))
+
+    expect(conversations.findById).toHaveBeenCalledWith('conv1', 'ws1', 'u1')
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'ws1',
+        actorId: 'u1',
+        source: 'assistant',
+        chatAgentId: 'agent1',
+        conversationId: 'conv1',
+      }),
+      { title: 'Ligar' },
+    )
+  })
+
+  it('should not set an agent for the default Steel IA conversation', async () => {
+    setup()
+    conversations.findById.mockResolvedValue(
+      ok(createFakeAiConversation({ id: 'conv1', agentId: null })),
+    )
+
+    expectOk(await AiPendingActionService.confirm('u1', 'ws1', 'act1', {}, NOW))
+
+    const ctx = execute.mock.calls[0][0]
+    expect(ctx.chatAgentId).toBeUndefined()
   })
 
   it('should mark the action FAILED when the tool fails', async () => {
