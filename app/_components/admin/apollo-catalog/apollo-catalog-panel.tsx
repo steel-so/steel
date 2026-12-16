@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -101,6 +101,7 @@ function SegmentEditor({
   onDone: () => void
 }) {
   const update = useUpdateApolloSegment()
+  const uid = useId()
   const [name, setName] = useState(segment.name)
   const [synonyms, setSynonyms] = useState(segment.synonyms.join(', '))
   const [naics, setNaics] = useState(segment.naicsCodes.join(', '))
@@ -124,22 +125,38 @@ function SegmentEditor({
 
   return (
     <div className='grid gap-3 md:grid-cols-2'>
-      <label className='flex flex-col gap-1 text-xs'>
-        Nome
-        <Input value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className='flex flex-col gap-1 text-xs'>
-        Sinônimos (separados por vírgula)
-        <Input value={synonyms} onChange={(e) => setSynonyms(e.target.value)} />
-      </label>
-      <label className='flex flex-col gap-1 text-xs'>
-        Códigos NAICS (ex.: 62, 31-33)
-        <Input value={naics} onChange={(e) => setNaics(e.target.value)} />
-      </label>
-      <label className='flex flex-col gap-1 text-xs'>
-        Códigos SIC (4 dígitos)
-        <Input value={sic} onChange={(e) => setSic(e.target.value)} />
-      </label>
+      <div className='flex flex-col gap-1 text-xs'>
+        <label htmlFor={`${uid}-name`}>Nome</label>
+        <Input
+          id={`${uid}-name`}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <div className='flex flex-col gap-1 text-xs'>
+        <label htmlFor={`${uid}-synonyms`}>Sinônimos (separados por vírgula)</label>
+        <Input
+          id={`${uid}-synonyms`}
+          value={synonyms}
+          onChange={(e) => setSynonyms(e.target.value)}
+        />
+      </div>
+      <div className='flex flex-col gap-1 text-xs'>
+        <label htmlFor={`${uid}-naics`}>Códigos NAICS (ex.: 62, 31-33)</label>
+        <Input
+          id={`${uid}-naics`}
+          value={naics}
+          onChange={(e) => setNaics(e.target.value)}
+        />
+      </div>
+      <div className='flex flex-col gap-1 text-xs'>
+        <label htmlFor={`${uid}-sic`}>Códigos SIC (4 dígitos)</label>
+        <Input
+          id={`${uid}-sic`}
+          value={sic}
+          onChange={(e) => setSic(e.target.value)}
+        />
+      </div>
       <div className='flex gap-2 md:col-span-2'>
         <Button size='sm' disabled={update.isPending} onClick={save}>
           Salvar segmento
