@@ -66,7 +66,7 @@ export function SteelAgentSimulations({
           {items.map((item) => (
             <li key={item.id}>
               <Link
-                href={`/${slug}/ai/agents/${agentId}/simulations/${item.id}`}
+                href={`/${slug}/ai/agentes/${agentId}/simulations/${item.id}`}
                 className='flex flex-col items-start gap-1 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-3'
               >
                 <Badge variant={SIMULATION_STATUS_VARIANT[item.status]}>

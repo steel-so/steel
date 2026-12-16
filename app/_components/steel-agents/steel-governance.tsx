@@ -172,7 +172,7 @@ function KillSwitchBanner({
   )
 }
 
-/** `/ai/agents/governance` — A6 inventory, kill switch, A8 policy and MCP. */
+/** `/ai/agentes/governance` — A6 inventory, kill switch, A8 policy and MCP. */
 export function SteelGovernance({
   workspaceId,
   slug,
@@ -244,7 +244,7 @@ export function SteelGovernance({
             <p className='text-destructive text-sm'>
               Não foi possível carregar a governança. Ela é aberta a quem
               administra os agentes.{' '}
-              <Link href={`/${slug}/ai/agents`} className='underline'>
+              <Link href={`/${slug}/ai/agentes`} className='underline'>
                 Voltar aos agentes
               </Link>
             </p>

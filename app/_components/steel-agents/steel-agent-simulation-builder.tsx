@@ -204,7 +204,7 @@ export function SteelAgentSimulationBuilder({
       notify.success('Simulação enfileirada. Nada será alterado de verdade.')
       onOpenChange(false)
       setScenarios([])
-      router.push(`/${slug}/ai/agents/${agentId}/simulations/${created.id}`)
+      router.push(`/${slug}/ai/agentes/${agentId}/simulations/${created.id}`)
     } catch (error) {
       notify.error(error)
     }

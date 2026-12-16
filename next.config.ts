@@ -117,8 +117,18 @@ const nextConfig: NextConfig = {
       permanent: false,
     },
     {
+      source: '/:workspace/ai/agents/new',
+      destination: '/:workspace/ai/agentes/novo',
+      permanent: false,
+    },
+    {
+      source: '/:workspace/ai/agents/:path*',
+      destination: '/:workspace/ai/agentes/:path*',
+      permanent: false,
+    },
+    {
       source:
-        '/:workspace/ai/:area(agents|analytics|evals|memory|procedures|qualidade|skills|usage)/:path*',
+        '/:workspace/ai/:area(analytics|evals|memory|procedures|qualidade|skills|usage)/:path*',
       destination: '/:workspace/ai',
       permanent: false,
     },

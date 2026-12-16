@@ -14,7 +14,7 @@ export const FROM_TEMPLATE_PARAM = 'from'
 export const FROM_TEMPLATE_VALUE = 'template'
 
 /**
- * `/ai/agents/new` — create an agent, then open it. With
+ * `/ai/agentes/novo` — create an agent, then open it. With
  * `?template=<id>` the editor starts pre-filled from that template
  * (nothing is saved until "Criar agente").
  */
@@ -91,8 +91,8 @@ export function SteelAgentNew({
               onSaved={(agent) =>
                 router.push(
                   template
-                    ? `/${slug}/ai/agents/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`
-                    : `/${slug}/ai/agents/${agent.id}`,
+                    ? `/${slug}/ai/agentes/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`
+                    : `/${slug}/ai/agentes/${agent.id}`,
                 )
               }
             />

@@ -180,7 +180,7 @@ describe('<SteelAgentSimulations />', () => {
     expect(await screen.findByText('Antes de ativar')).toBeTruthy()
     expect(screen.getByText(/1 de 2 passaram · nota 78/)).toBeTruthy()
     expect(screen.getByRole('link').getAttribute('href')).toBe(
-      '/acme/ai/agents/agent_1/simulations/sim_1',
+      '/acme/ai/agentes/agent_1/simulations/sim_1',
     )
     expect(screen.getByRole('button', { name: 'Nova simulação' })).toBeTruthy()
   })

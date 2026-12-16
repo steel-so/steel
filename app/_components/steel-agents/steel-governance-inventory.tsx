@@ -42,7 +42,7 @@ function AgentCard({
         <div className='min-w-0 flex-1 space-y-0.5'>
           <div className='flex min-w-0 items-center gap-2'>
             <Link
-              href={`/${slug}/ai/agents/${agent.id}`}
+              href={`/${slug}/ai/agentes/${agent.id}`}
               className='truncate font-medium text-sm hover:underline'
             >
               {agent.name}

@@ -50,7 +50,7 @@ export function stepSimulation(
 }
 
 /**
- * `/ai/agents/[agentId]/runs/[runId]` — run summary, step timeline and the
+ * `/ai/agentes/[agentId]/runs/[runId]` — run summary, step timeline and the
  * approval screen (the inbox notification links here). A test run also
  * lists what the agent would have done.
  */
@@ -75,7 +75,7 @@ export function SteelAgentRunView({
     try {
       const created = await rerun.mutateAsync(runId)
       notify.success('Reexecução em teste enfileirada. Nada será alterado.')
-      router.push(`/${slug}/ai/agents/${agentId}/runs/${created.id}`)
+      router.push(`/${slug}/ai/agentes/${agentId}/runs/${created.id}`)
     } catch (error) {
       notify.error(error)
     }
@@ -102,7 +102,7 @@ export function SteelAgentRunView({
         <div className='mx-auto w-full max-w-3xl px-4 pt-4 text-muted-foreground text-sm sm:px-6'>
           Execução não encontrada.{' '}
           <Link
-            href={`/${slug}/ai/agents/${agentId}`}
+            href={`/${slug}/ai/agentes/${agentId}`}
             className='text-primary underline'
           >
             Voltar para o agente
@@ -126,7 +126,7 @@ export function SteelAgentRunView({
         <div className='mx-auto w-full max-w-3xl space-y-6 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
           <header className='space-y-2.5'>
             <Link
-              href={`/${slug}/ai/agents/${agentId}`}
+              href={`/${slug}/ai/agentes/${agentId}`}
               className='inline-flex max-w-full items-center gap-1 text-muted-foreground text-xs hover:text-foreground'
             >
               <SteelIcon
@@ -181,7 +181,7 @@ export function SteelAgentRunView({
               <p className='text-muted-foreground text-xs'>
                 Reexecução em teste da{' '}
                 <Link
-                  href={`/${slug}/ai/agents/${agentId}/runs/${data.rerunOfId}`}
+                  href={`/${slug}/ai/agentes/${agentId}/runs/${data.rerunOfId}`}
                   className='text-primary underline'
                 >
                   execução original

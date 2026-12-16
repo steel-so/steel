@@ -98,7 +98,7 @@ function TraceItem({
       ) : null}
       {entry.child && slug ? (
         <Link
-          href={`/${slug}/ai/agents/${entry.child.agentId}/runs/${entry.child.runId}`}
+          href={`/${slug}/ai/agentes/${entry.child.agentId}/runs/${entry.child.runId}`}
           className='mt-0.5 inline-block text-primary text-xs underline'
         >
           Ver a execução

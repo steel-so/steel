@@ -87,7 +87,7 @@ export function SteelCustomAgentWizard({
       onSuccess: (agent) => {
         notify.success('Agente criado.')
         onOpenChange(false)
-        router.push(`/${slug}/ai/agents/${agent.id}`)
+        router.push(`/${slug}/ai/agentes/${agent.id}`)
       },
       onError: (cause) =>
         notify.error(cause, 'Não foi possível criar o agente'),
