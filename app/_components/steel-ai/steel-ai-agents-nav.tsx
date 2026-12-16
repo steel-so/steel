@@ -4,9 +4,13 @@ import { AiMagicIcon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
+import { formatUsd } from '@/app/_components/steel-ai-usage/usage-format'
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
-import { useSteelAgents } from '@/src/hooks/use-steel-agents'
+import {
+  useSteelAgents,
+  useSteelAgentsUsage,
+} from '@/src/hooks/use-steel-agents'
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import { useSteelAiWorkspace } from './steel-ai-context'
 
@@ -36,7 +40,9 @@ export function SteelAiAgentsNav({
 }) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const agents = useSteelAgents(workspaceId)
+  const usage = useSteelAgentsUsage(workspaceId)
   const list = chatAgentsOf(agents.data ?? [])
+  const costs = new Map((usage.data ?? []).map((c) => [c.agentId, c.costUsd]))
   if (list.length === 0) return null
 
   return (
@@ -65,6 +71,7 @@ export function SteelAiAgentsNav({
             label={agent.name}
             active={agentId === agent.id}
             onNavigate={onNavigate}
+            cost={costs.get(agent.id) ?? null}
             leading={
               <SteelAgentAvatarView
                 avatarConfig={agent.avatarConfig}
@@ -83,12 +90,15 @@ function AgentRow({
   label,
   active,
   leading,
+  cost = null,
   onNavigate,
 }: {
   href: string
   label: string
   active: boolean
   leading: ReactNode
+  /** Spend this month in USD (null = unknown or none). */
+  cost?: number | null
   onNavigate?: () => void
 }) {
   return (
@@ -106,7 +116,15 @@ function AgentRow({
         className='flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
       >
         {leading}
-        <span className='truncate'>{label}</span>
+        <span className='min-w-0 flex-1 truncate'>{label}</span>
+        {cost !== null && cost > 0 ? (
+          <span
+            title='Gasto neste mês'
+            className='shrink-0 text-muted-foreground text-xs tabular-nums'
+          >
+            {formatUsd(cost)}
+          </span>
+        ) : null}
       </Link>
     </li>
   )

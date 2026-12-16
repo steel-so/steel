@@ -5,6 +5,7 @@ import type { ApproveSteelAgentActionDTO } from '@/src/schemas/steel-agent.schem
 import type { WorkspaceMemberDTO } from '@/types/membership'
 import type {
   SteelAgentCatalogDTO,
+  SteelAgentCostDTO,
   SteelAgentDTO,
   SteelAgentModeDTO,
   SteelAgentRunDetailDTO,
@@ -79,6 +80,21 @@ export function useSteelAgents(workspaceId: string, enabled = true) {
         undefined,
         'Erro ao carregar os agentes',
       ),
+  })
+}
+
+/** Spend of each agent in the current month (chats and routines). */
+export function useSteelAgentsUsage(workspaceId: string, enabled = true) {
+  return useQuery({
+    enabled: enabled && Boolean(workspaceId),
+    queryKey: [...STEEL_AGENTS_KEY(workspaceId), 'usage'],
+    queryFn: () =>
+      apiFetch<SteelAgentCostDTO[]>(
+        `${base(workspaceId)}/usage`,
+        undefined,
+        'Erro ao carregar o custo dos agentes',
+      ),
+    staleTime: 60 * 1000,
   })
 }
 

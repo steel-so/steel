@@ -24,6 +24,8 @@ const AGENTS = [
   agent({ id: 'a4', name: 'Pausado', enabled: false }),
 ]
 
+const USAGE = [{ agentId: 'a2', costUsd: 0.42, calls: 7 }]
+
 describe('chatAgentsOf()', () => {
   it('keeps active chat and both agents, sorted by name', () => {
     expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['a1', 'a2'])
@@ -39,24 +41,29 @@ describe('conversationIdFromPath()', () => {
 
 describe('<SteelAiAgentsNav />', () => {
   it('links to a new chat with each agent and marks the current one', async () => {
-    mockFetch([{ match: /\/workspaces\/ws_1\/agents$/, data: AGENTS }])
+    mockFetch([
+      { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
+      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+    ])
     renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
 
     const link = await screen.findByRole('link', { name: 'Atendente' })
     expect(link.getAttribute('href')).toBe('/acme/ai?agent=a1')
     expect(link.getAttribute('aria-current')).toBe('true')
     expect(
-      screen.getByRole('link', { name: 'Redator' }).getAttribute('href'),
+      screen.getByRole('link', { name: /^Redator/ }).getAttribute('href'),
     ).toBe('/acme/ai?agent=a2')
     expect(
       screen.getByRole('link', { name: 'Steel AI' }).getAttribute('href'),
     ).toBe('/acme/ai')
+    expect(await screen.findByTitle('Gasto neste mês')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()
   })
 
   it('renders nothing without chat agents', async () => {
     mockFetch([
+      { match: /\/agents\/usage$/, data: [] },
       {
         match: /\/workspaces\/ws_1\/agents$/,
         data: [agent({ mode: 'AUTONOMOUS' })],
