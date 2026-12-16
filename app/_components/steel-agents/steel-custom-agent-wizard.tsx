@@ -20,6 +20,10 @@ import { cn } from '@/lib/utils'
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import { useCreateSteelAgent } from '@/src/hooks/use-steel-agents'
 import {
+  answersFromChatTemplate,
+  CHAT_AGENT_TEMPLATES,
+} from '@/src/lib/steel-agents/chat-templates'
+import {
   buildCustomAgentInput,
   CUSTOM_AGENT_COLORS,
   type CustomAgentAnswers,
@@ -102,6 +106,40 @@ export function SteelCustomAgentWizard({
 
         {step === 'IDENTITY' ? (
           <div className='grid gap-4'>
+            <div className='grid gap-1.5'>
+              <Label id='custom-agent-templates-label'>
+                Começar de um modelo
+              </Label>
+              <div
+                role='group'
+                aria-labelledby='custom-agent-templates-label'
+                className='grid gap-2 sm:grid-cols-2'
+              >
+                {CHAT_AGENT_TEMPLATES.map((template) => (
+                  <button
+                    key={template.id}
+                    type='button'
+                    aria-pressed={answers.name === template.name}
+                    onClick={() =>
+                      setAnswers((prev) =>
+                        answersFromChatTemplate(template, prev),
+                      )
+                    }
+                    className={cn(
+                      'rounded-lg border px-3 py-2 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring',
+                      answers.name === template.name && 'border-foreground',
+                    )}
+                  >
+                    <span className='block font-medium text-sm'>
+                      {template.name}
+                    </span>
+                    <span className='block text-muted-foreground text-xs'>
+                      {template.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className='grid gap-1.5'>
               <Label htmlFor='custom-agent-name'>Nome</Label>
               <Input

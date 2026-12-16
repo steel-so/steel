@@ -1,3 +1,4 @@
+import { getExample } from 'open-bot-avatar'
 import type { SteelAgentInput } from '@/src/hooks/use-steel-agents'
 
 /** Accent colours offered by the creation wizard (avatar step). */
@@ -17,6 +18,8 @@ export interface CustomAgentAnswers {
   /** null = the workspace default model. */
   modelKey: string | null
   color: (typeof CUSTOM_AGENT_COLORS)[number]['key']
+  /** Shape of the avatar lib (`getExample` id); null = the default shape. */
+  shapeId: string | null
 }
 
 export const DEFAULT_CUSTOM_AGENT_ANSWERS: CustomAgentAnswers = {
@@ -25,6 +28,7 @@ export const DEFAULT_CUSTOM_AGENT_ANSWERS: CustomAgentAnswers = {
   instructions: '',
   modelKey: null,
   color: 'blue',
+  shapeId: null,
 }
 
 export type CustomAgentStep = 'IDENTITY' | 'MODEL' | 'AVATAR' | 'REVIEW'
@@ -43,6 +47,13 @@ export function customAgentStepProblems(
   return problems
 }
 
+function avatarOf(answers: CustomAgentAnswers): Record<string, unknown> {
+  const definition = answers.shapeId ? getExample(answers.shapeId) : undefined
+  return definition
+    ? { color: answers.color, definition }
+    : { color: answers.color }
+}
+
 /**
  * Body of a chat-only agent: manual trigger (no routines), owned by who
  * creates it. Creation still goes through the governance of the workspace.
@@ -57,7 +68,7 @@ export function buildCustomAgentInput(
     instructions: answers.instructions.trim(),
     mode: 'CHAT',
     modelKey: answers.modelKey,
-    avatarConfig: { color: answers.color },
+    avatarConfig: avatarOf(answers),
     triggerType: 'MANUAL',
     cron: null,
     timezone: 'America/Sao_Paulo',

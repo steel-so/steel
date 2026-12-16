@@ -81,4 +81,28 @@ describe('<SteelCustomAgentWizard />', () => {
       }),
     )
   })
+
+  it('creates an agent from a ready-made template', async () => {
+    const spy = routes()
+    renderWizard()
+    fireEvent.click(screen.getByRole('button', { name: /Atendente de suporte/ }))
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe(
+      'Atendente de suporte',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/acme/ai/agents/ag1'))
+    const body = fetchBody(spy, '/workspaces/ws1/agents') as {
+      name: string
+      mode: string
+      avatarConfig: { color: string; definition: { id: string } }
+    }
+    expect(body.name).toBe('Atendente de suporte')
+    expect(body.mode).toBe('CHAT')
+    expect(body.avatarConfig.color).toBe('blue')
+    expect(body.avatarConfig.definition.id).toBe('chat')
+  })
 })
