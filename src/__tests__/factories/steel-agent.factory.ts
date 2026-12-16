@@ -33,6 +33,9 @@ export function createFakeSteelAgent(
     createdById: createId(),
     maxToolRounds: 8,
     monthlyRunCap: null,
+    avatarConfig: null,
+    modelKey: null,
+    mode: 'AUTONOMOUS',
     evalSetId: null,
     evalMinPassRate: 0.8,
     simGateEnabled: false,
@@ -172,6 +175,9 @@ export async function seedSteelAgent(data: {
   eventKey?: string | null
   enabled?: boolean
   lastRunAt?: Date | null
+  mode?: SteelAgent['mode']
+  modelKey?: string | null
+  avatarConfig?: Prisma.InputJsonValue
   tools?: { toolName: string; mode: SteelAgentTool['mode'] }[]
 }) {
   const { tools = [], ...fields } = data

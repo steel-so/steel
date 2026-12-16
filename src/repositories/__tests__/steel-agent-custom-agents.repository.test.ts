@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import {
+  seedAiMemory,
+  seedAiSkill,
+} from '@/src/__tests__/factories/ai-skill-memory.factory'
+import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
+import { seedAiConversation } from '@/src/__tests__/factories/steel-ai.factory'
+import { seedUser } from '@/src/__tests__/factories/user.factory'
+import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
+import { prisma } from '@/src/lib/prisma'
+
+describe('custom agents schema (migration 20261216200000)', () => {
+  it('defaults existing-style agents to AUTONOMOUS with null visual and model', async () => {
+    const workspace = await seedWorkspace()
+    const agent = await seedSteelAgent({ workspaceId: workspace.id })
+
+    expect(agent.mode).toBe('AUTONOMOUS')
+    expect(agent.avatarConfig).toBeNull()
+    expect(agent.modelKey).toBeNull()
+  })
+
+  it('stores avatarConfig, modelKey and a CHAT mode', async () => {
+    const workspace = await seedWorkspace()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      mode: 'CHAT',
+      modelKey: 'openai:gpt-test',
+      avatarConfig: { shape: 'robot', color: '#112233' },
+    })
+
+    expect(agent.mode).toBe('CHAT')
+    expect(agent.modelKey).toBe('openai:gpt-test')
+    expect(agent.avatarConfig).toEqual({ shape: 'robot', color: '#112233' })
+  })
+
+  it('keeps agentId null on conversations, memories and skills by default', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const [conversation, memory, skill] = await Promise.all([
+      seedAiConversation(workspace.id, user.id),
+      seedAiMemory(workspace.id),
+      seedAiSkill(workspace.id),
+    ])
+
+    expect(conversation.agentId).toBeNull()
+    expect(memory.agentId).toBeNull()
+    expect(skill.agentId).toBeNull()
+  })
+
+  it('deleting an agent keeps the conversation and removes its memories and skills', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const agent = await seedSteelAgent({ workspaceId: workspace.id })
+    const [conversation, memory, skill] = await Promise.all([
+      seedAiConversation(workspace.id, user.id, { agentId: agent.id }),
+      seedAiMemory(workspace.id, { agentId: agent.id }),
+      seedAiSkill(workspace.id, { agentId: agent.id }),
+    ])
+
+    await prisma.steelAgent.delete({ where: { id: agent.id } })
+
+    const kept = await prisma.aiConversation.findUnique({
+      where: { id: conversation.id },
+    })
+    expect(kept?.agentId).toBeNull()
+    expect(
+      await prisma.aiMemory.findUnique({ where: { id: memory.id } }),
+    ).toBeNull()
+    expect(
+      await prisma.aiSkill.findUnique({ where: { id: skill.id } }),
+    ).toBeNull()
+  })
+})
