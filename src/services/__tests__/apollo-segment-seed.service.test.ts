@@ -62,6 +62,8 @@ describe('ApolloSegmentSeedService.seed', () => {
     await ApolloSegmentSeedService.seed()
     expect(segments.update).not.toHaveBeenCalled()
     expect(keywords.update).not.toHaveBeenCalled()
+    // a DISABLED keyword is never recounted or re-enabled by the seed
+    expect(keywords.recordCount).not.toHaveBeenCalled()
   })
 
   it('reports zero new keywords on a second run', async () => {

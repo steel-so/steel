@@ -15,6 +15,10 @@ import type {
   AdminApolloKeywordDTO,
   AdminApolloSegmentDTO,
 } from '@/types/apollo-catalog'
+import {
+  type ApolloSegmentSeedSummary,
+  ApolloSegmentSeedService,
+} from './apollo-segment-seed.service'
 import { assertPlatformAdmin } from './authz'
 
 function toSegmentDTO(
@@ -128,5 +132,31 @@ export const AdminApolloCatalogService = {
       meta: { status: input.status },
     })
     return ok(toKeywordDTO(updated.value))
+  },
+  /**
+   * Loads the initial candidate segments (same service as the pnpm script).
+   * Idempotent: existing segments and keywords, including DISABLED ones, are
+   * never changed, so only what is missing is created.
+   */
+  async seed(actorId: string): Promise<Result<ApolloSegmentSeedSummary>> {
+    const admin = await assertPlatformAdmin(actorId)
+    if (!admin.ok) return admin
+
+    const summary = await ApolloSegmentSeedService.seed()
+    if (!summary.ok) return summary
+
+    await recordAdminAction({
+      actor: admin.value,
+      action: 'apollo_catalog.seed',
+      audit: { entity: 'apollo_catalog', action: 'create' },
+      targetType: 'platform',
+      targetId: 'apollo_catalog',
+      targetLabel: 'apollo-segments',
+      meta: {
+        segments: summary.value.segments,
+        keywordsCreated: summary.value.keywordsCreated,
+      },
+    })
+    return ok(summary.value)
   },
 }

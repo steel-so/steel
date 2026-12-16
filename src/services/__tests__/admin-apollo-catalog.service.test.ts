@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { ok } from '@/src/lib/result'
+import { notFound } from '@/src/errors'
+import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/user.repository')
 vi.mock('@/src/repositories/apollo-segment.repository')
 vi.mock('@/src/repositories/apollo-keyword.repository')
+vi.mock('../apollo-segment-seed.service')
 vi.mock('@/src/lib/admin-audit', () => ({
   recordAdminAction: vi.fn().mockResolvedValue(undefined),
 }))
@@ -15,6 +17,7 @@ import { ApolloKeywordRepository } from '@/src/repositories/apollo-keyword.repos
 import { ApolloSegmentRepository } from '@/src/repositories/apollo-segment.repository'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { AdminApolloCatalogService } from '../admin-apollo-catalog.service'
+import { ApolloSegmentSeedService } from '../apollo-segment-seed.service'
 
 const segments = vi.mocked(ApolloSegmentRepository)
 const keywords = vi.mocked(ApolloKeywordRepository)
@@ -71,12 +74,14 @@ describe('deny by default', () => {
       await AdminApolloCatalogService.updateKeyword('u1', 'k1', {
         status: 'DISABLED',
       }),
+      await AdminApolloCatalogService.seed('u1'),
     ]
     for (const result of calls) expectErr(result, 'FORBIDDEN')
     expect(segments.listWithCounts).not.toHaveBeenCalled()
     expect(segments.update).not.toHaveBeenCalled()
     expect(keywords.list).not.toHaveBeenCalled()
     expect(keywords.update).not.toHaveBeenCalled()
+    expect(ApolloSegmentSeedService.seed).not.toHaveBeenCalled()
   })
 })
 
@@ -160,5 +165,29 @@ describe('AdminApolloCatalogService', () => {
       }),
       'RESOURCE_NOT_FOUND',
     )
+  })
+})
+
+describe('AdminApolloCatalogService.seed', () => {
+  it('runs the seed service and audits only the counts', async () => {
+    vi.mocked(ApolloSegmentSeedService.seed).mockResolvedValue(
+      ok({ segments: 15, keywordsCreated: 40 }),
+    )
+    const value = expectOk(await AdminApolloCatalogService.seed('a1'))
+    expect(value).toEqual({ segments: 15, keywordsCreated: 40 })
+    expect(recordAdminAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'apollo_catalog.seed',
+        meta: { segments: 15, keywordsCreated: 40 },
+      }),
+    )
+  })
+
+  it('does not audit when the seed fails', async () => {
+    vi.mocked(ApolloSegmentSeedService.seed).mockResolvedValue(
+      err(notFound('ApolloSegment')),
+    )
+    expectErr(await AdminApolloCatalogService.seed('a1'), 'RESOURCE_NOT_FOUND')
+    expect(recordAdminAction).not.toHaveBeenCalled()
   })
 })
