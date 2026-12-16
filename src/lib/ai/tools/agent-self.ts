@@ -100,7 +100,10 @@ export const agentSaveSkillTool: SteelAiTool<SaveSkillArgsT> = {
     })
     if (!dto.success) {
       return err(
-        validationError('Argumentos inválidos para a ferramenta', dto.error.issues),
+        validationError(
+          'Argumentos inválidos para a ferramenta',
+          dto.error.issues,
+        ),
       )
     }
     const created = await AiSkillService.create(
@@ -196,7 +199,10 @@ export const agentSetRoutineTool: SteelAiTool<SetRoutineArgsT> = {
     })
     if (!dto.success) {
       return err(
-        validationError('Argumentos inválidos para a ferramenta', dto.error.issues),
+        validationError(
+          'Argumentos inválidos para a ferramenta',
+          dto.error.issues,
+        ),
       )
     }
     const updated = await SteelAgentService.update(
