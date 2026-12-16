@@ -1,5 +1,9 @@
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import {
+  APOLLO_LOW_SPECIFICITY_TERMS,
+  normalizeCatalogTerm,
+} from '@/src/lib/integrations/apollo-catalog'
 import type { ApolloEnrichedPerson } from '@/src/lib/integrations/apollo-client'
 import { ApolloKeywordRepository } from '@/src/repositories/apollo-keyword.repository'
 
@@ -11,7 +15,10 @@ type HarvestSource = Pick<
   'organizationKeywords' | 'organizationIndustries'
 >
 
-/** Keywords and industries of the companies, as plain terms (LGPD: no people data). */
+/**
+ * Keywords and industries of the companies, as plain terms (LGPD: no people
+ * data). Low-specificity terms ("services", "b2c"...) are never harvested.
+ */
 export function collectHarvestTerms(people: HarvestSource[]): string[] {
   const terms: string[] = []
   for (const person of people) {
@@ -19,7 +26,9 @@ export function collectHarvestTerms(people: HarvestSource[]): string[] {
       ...(person.organizationKeywords ?? []),
       ...(person.organizationIndustries ?? []),
     ]) {
-      if (term.length > 0 && term.length <= MAX_TERM_LENGTH) terms.push(term)
+      if (term.length === 0 || term.length > MAX_TERM_LENGTH) continue
+      if (APOLLO_LOW_SPECIFICITY_TERMS.has(normalizeCatalogTerm(term))) continue
+      terms.push(term)
     }
   }
   return terms
