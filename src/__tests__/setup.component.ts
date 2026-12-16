@@ -6,7 +6,12 @@ import { afterEach, vi } from 'vitest'
 // exit code 1). Component tests never talk to the auth server, so any module
 // that reaches the client gets an inert one: no session, calls resolve empty.
 vi.mock('better-auth/react', () => {
-  const idle = { data: null, error: null, isPending: false, isRefetching: false }
+  const idle = {
+    data: null,
+    error: null,
+    isPending: false,
+    isRefetching: false,
+  }
   const inert = (path: string[]): unknown =>
     new Proxy(() => undefined, {
       get: (_target, prop) => {
