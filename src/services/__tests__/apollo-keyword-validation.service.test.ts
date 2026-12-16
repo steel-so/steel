@@ -6,6 +6,7 @@ import {
   crmApolloForbidden,
   crmApolloInvalidKey,
   crmApolloRateLimited,
+  crmApolloRequestFailed,
 } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
@@ -27,7 +28,10 @@ import { ApolloClient } from '@/src/lib/integrations/apollo-client'
 import { getApolloCatalogApiKey } from '@/src/lib/integrations/apollo-catalog-key'
 import { ApolloKeywordRepository } from '@/src/repositories/apollo-keyword.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
-import { ApolloKeywordValidationService } from '../apollo-keyword-validation.service'
+import {
+  ApolloKeywordValidationService,
+  rotate,
+} from '../apollo-keyword-validation.service'
 import { decryptSdIntegrationToken } from '../sd-integration-credentials'
 
 const keywords = vi.mocked(ApolloKeywordRepository)
@@ -247,5 +251,48 @@ describe('ApolloKeywordValidationService.run', () => {
       expect(logged).not.toContain('key-of')
       expect(logged).not.toContain('ws-1')
     })
+  })
+
+  describe('edge cases', () => {
+    it('propagates a failure reading the due keywords', async () => {
+      keywords.listForValidation.mockResolvedValue(err(crmApolloForbidden()))
+      const result = await ApolloKeywordValidationService.run(NOW)
+      expect(result.ok).toBe(false)
+      expect(search).not.toHaveBeenCalled()
+    })
+
+    it('is a no-op with a warning when listing workspaces fails', async () => {
+      catalogKey.mockReturnValue(null)
+      integrations.listValidByKind.mockResolvedValue(
+        err(crmApolloForbidden()),
+      )
+      const outcome = expectOk(await ApolloKeywordValidationService.run(NOW))
+      expect(outcome).toEqual({ checked: 0, stopped: 'no_key' })
+      expect(logger.warn).toHaveBeenCalled()
+    })
+
+    it('logs a failed count by code and goes on with the next keyword', async () => {
+      search
+        .mockResolvedValueOnce(err(crmApolloRequestFailed()))
+        .mockResolvedValueOnce(reply(0))
+      await ApolloKeywordValidationService.run(NOW)
+      expect(search).toHaveBeenCalledTimes(2)
+    })
+
+    it('returns the failure when recording a count fails', async () => {
+      search.mockResolvedValue(reply(3))
+      keywords.recordCount.mockResolvedValue(err(crmApolloForbidden()))
+      const result = await ApolloKeywordValidationService.run(NOW)
+      expect(result.ok).toBe(false)
+    })
+  })
+})
+
+describe('rotate', () => {
+  it('returns an empty list untouched and rotates by tick', () => {
+    expect(rotate([], NOW)).toEqual([])
+    const tick = 20 * 60 * 1000
+    expect(rotate(['a', 'b', 'c'], new Date(tick))).toEqual(['b', 'c', 'a'])
+    expect(rotate(['a', 'b', 'c'], new Date(3 * tick))).toEqual(['a', 'b', 'c'])
   })
 })
