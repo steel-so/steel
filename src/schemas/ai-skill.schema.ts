@@ -57,6 +57,8 @@ export const CreateAiSkillSchema = z.object({
   mode: fields.mode.default(null),
   toolNames: fields.toolNames.default([]),
   enabled: fields.enabled.default(true),
+  /** Skill of a custom agent (omit for the default Steel IA). */
+  agentId: z.string().trim().min(1).max(64).optional(),
 })
 
 /**

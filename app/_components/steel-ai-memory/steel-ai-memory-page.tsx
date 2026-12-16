@@ -176,11 +176,13 @@ function MemoryItem({
 function AddMemory({
   workspaceId,
   scope,
+  agentId,
 }: {
   workspaceId: string
   scope: AiMemoryScopeDTO
+  agentId?: string
 }) {
-  const create = useCreateAiMemory(workspaceId)
+  const create = useCreateAiMemory(workspaceId, agentId)
   const [content, setContent] = useState('')
   const label =
     scope === 'WORKSPACE' ? 'Novo fato do workspace' : 'Novo fato pessoal'
@@ -239,6 +241,7 @@ function MemorySection({
   emptyText,
   slug,
   workspaceId,
+  agentId,
 }: {
   title: string
   description: string
@@ -248,6 +251,7 @@ function MemorySection({
   emptyText: string
   slug: string
   workspaceId: string
+  agentId?: string
 }) {
   const id = `memory-${scope.toLowerCase()}`
   return (
@@ -276,7 +280,9 @@ function MemorySection({
             ))}
           </ul>
         )}
-        {canAdd ? <AddMemory workspaceId={workspaceId} scope={scope} /> : null}
+        {canAdd ? (
+          <AddMemory workspaceId={workspaceId} scope={scope} agentId={agentId} />
+        ) : null}
       </div>
     </section>
   )
@@ -286,10 +292,14 @@ function MemorySection({
 export function SteelAiMemoryPage({
   workspaceId,
   slug,
+  agentId,
 }: {
   workspaceId: string
   slug: string
+  /** Embedded in the settings of a custom agent: only that agent's memory. */
+  agentId?: string
 }) {
+  const embedded = Boolean(agentId)
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   // Debounced so typing does not fire a request per key.
@@ -297,16 +307,17 @@ export function SteelAiMemoryPage({
     const timer = setTimeout(() => setSearch(query), 250)
     return () => clearTimeout(timer)
   }, [query])
-  const memories = useAiMemories(workspaceId, search)
+  const memories = useAiMemories(workspaceId, search, agentId)
   const data = memories.data
   const enabled = data?.memoryEnabled ?? true
   const searching = search.trim().length > 0
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col'>
-      <SteelAiTopBar title='Memória' />
+      {embedded ? null : <SteelAiTopBar title='Memória' />}
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <div className='mx-auto w-full max-w-3xl space-y-6 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
+          {embedded ? null : (
           <header className='space-y-1'>
             <h1 className='font-semibold text-lg'>Memória</h1>
             <p className='max-w-prose text-muted-foreground text-sm'>
@@ -315,6 +326,7 @@ export function SteelAiMemoryPage({
               Senhas, documentos e dados pessoais sensíveis nunca são guardados.
             </p>
           </header>
+          )}
 
           {data && !enabled ? (
             <SteelAiNotice tone='info' icon={BrainIcon}>
@@ -366,6 +378,7 @@ export function SteelAiMemoryPage({
                   }
                   slug={slug}
                   workspaceId={workspaceId}
+                  agentId={agentId}
                 />
               </div>
               <div data-tour='memory-personal'>
@@ -382,6 +395,7 @@ export function SteelAiMemoryPage({
                   }
                   slug={slug}
                   workspaceId={workspaceId}
+                  agentId={agentId}
                 />
               </div>
             </>

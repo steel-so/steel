@@ -15,16 +15,19 @@ vi.mock('@/src/services/authz', async (importOriginal) => ({
   assertMember: vi.fn(),
 }))
 vi.mock('@/src/repositories/ai-skill.repository')
+vi.mock('@/src/repositories/steel-agent.repository')
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { AiSkillRepository } from '@/src/repositories/ai-skill.repository'
+import { SteelAgentRepository } from '@/src/repositories/steel-agent.repository'
 import { assertMember } from '@/src/services/authz'
 import { AiSkillService } from '../ai-skill.service'
 
 const member = vi.mocked(assertMember)
 const repo = vi.mocked(AiSkillRepository)
 const audit = vi.mocked(auditMutation)
+const agents = vi.mocked(SteelAgentRepository)
 
 const ADMIN = { role: 'ADMIN' as const, isPrivileged: true, permissions: null }
 const MEMBER = {
@@ -73,7 +76,7 @@ describe('AiSkillService.list()', () => {
     expect(list.canManageWorkspace).toBe(false)
     expect(list.skills[0].kind).toBe('BUILT_IN')
     expect(list.skills.at(-1)).toMatchObject({ id: 'p1', canEdit: true })
-    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1')
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', null)
   })
 
   it('reports admins as workspace managers', async () => {
@@ -121,6 +124,7 @@ describe('AiSkillService.create()', () => {
       ownerId: 'u1',
       slug: 'resumo',
       builtIn: false,
+      agentId: null,
     })
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ entity: 'ai_skill', action: 'create' }),
@@ -469,5 +473,34 @@ describe('AiSkillService.delete()', () => {
     member.mockResolvedValue(ok(ADMIN))
     repo.softDelete.mockResolvedValueOnce(err(databaseError('down')))
     expectErr(await AiSkillService.delete('u1', 'ws1', 'w1'), 'DATABASE_ERROR')
+  })
+})
+
+describe('AiSkillService per agent', () => {
+  it('lists only the agent skills, without built-ins', async () => {
+    repo.listVisible.mockResolvedValue(
+      ok([createFakeAiSkill({ id: 'a1', agentId: 'ag1' })]),
+    )
+    const list = expectOk(await AiSkillService.list('u1', 'ws1', 'ag1'))
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', 'ag1')
+    expect(list.skills.map((s) => s.id)).toEqual(['a1'])
+  })
+
+  it('forbids members who neither own the agent nor are admins', async () => {
+    agents.findById.mockResolvedValue(
+      ok({ id: 'ag1', createdById: 'other' } as never),
+    )
+    expectErr(await AiSkillService.create('u1', 'ws1', input({ agentId: 'ag1' })))
+    expect(repo.create).not.toHaveBeenCalled()
+  })
+
+  it('lets the agent creator create a skill bound to the agent', async () => {
+    agents.findById.mockResolvedValue(
+      ok({ id: 'ag1', createdById: 'u1' } as never),
+    )
+    expectOk(await AiSkillService.create('u1', 'ws1', input({ agentId: 'ag1' })))
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: 'ag1' }),
+    )
   })
 })

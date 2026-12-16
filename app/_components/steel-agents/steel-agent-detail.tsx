@@ -49,6 +49,7 @@ import {
 } from './steel-agent-labels'
 import { SteelAgentSimulations } from './steel-agent-simulations'
 import { SteelAgentVersions } from './steel-agent-versions'
+import { SteelCustomAgentSettings } from './steel-custom-agent-settings'
 
 export const TEST_AGENT_HINT =
   'Roda o agente uma vez em modo teste: consulta os dados de verdade, mas só simula as alterações — nada é gravado, enviado ou mandado para aprovação.'
@@ -148,6 +149,87 @@ export function SteelAgentDetail({
       notify.error(error)
     }
   }
+
+  // Agents that chat get the tabbed settings; the routines are one of them.
+  const chatSettings = data.mode === 'CHAT' || data.mode === 'BOTH'
+  const routineTabs = (
+    <Tabs defaultValue={resolveTab(initialTab)}>
+      <TabsList>
+        <TabsTrigger value='runs'>Execuções</TabsTrigger>
+        <TabsTrigger value='versions'>Versões</TabsTrigger>
+        <TabsTrigger value='simulations'>Simulações</TabsTrigger>
+        <TabsTrigger value='config'>Configuração</TabsTrigger>
+      </TabsList>
+      <TabsContent value='runs' className='pt-3'>
+        {runs.isLoading ? (
+          <Skeleton className='h-24 rounded-xl' />
+        ) : (runs.data ?? []).length === 0 ? (
+          <p className='rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground text-sm'>
+            Nenhuma execução ainda.
+          </p>
+        ) : (
+          <ul className='divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-card'>
+            {(runs.data ?? []).map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/${slug}/ai/agents/${agentId}/runs/${item.id}`}
+                  className='flex flex-col items-start gap-1 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-3'
+                >
+                  <span className='flex shrink-0 items-center gap-1.5'>
+                    <Badge variant={RUN_STATUS_VARIANT[item.status]}>
+                      {RUN_STATUS_LABEL[item.status]}
+                    </Badge>
+                    {item.isTest ? (
+                      <Badge variant='outline' className='gap-1'>
+                        <SteelIcon
+                          icon={TestTube01Icon}
+                          strokeWidth={2}
+                          className='size-3'
+                        />
+                        {TEST_RUN_LABEL}
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className='w-full min-w-0 flex-1 truncate text-sm sm:w-auto'>
+                    {item.summary ?? item.error ?? '—'}
+                  </span>
+                  <span className='shrink-0 whitespace-nowrap text-muted-foreground text-xs'>
+                    {TRIGGER_LABEL[item.triggerType]} ·{' '}
+                    {formatAgentDate(item.createdAt, data.timezone)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </TabsContent>
+      <TabsContent value='versions' className='pt-3'>
+        <SteelAgentVersions
+          workspaceId={workspaceId}
+          agentId={agentId}
+          timezone={data.timezone}
+        />
+      </TabsContent>
+      <TabsContent value='simulations' className='pt-3'>
+        <SteelAgentSimulations
+          workspaceId={workspaceId}
+          slug={slug}
+          agentId={agentId}
+          timezone={data.timezone}
+          canSimulate={canRun}
+        />
+      </TabsContent>
+      <TabsContent value='config' className='pt-3'>
+        <SteelAgentEditor
+          key={data.updatedAt}
+          workspaceId={workspaceId}
+          agent={data}
+          currentUserId={currentUserId}
+          onSaved={() => undefined}
+        />
+      </TabsContent>
+    </Tabs>
+  )
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col'>
@@ -262,82 +344,18 @@ export function SteelAgentDetail({
             </div>
           ) : null}
 
-          <Tabs defaultValue={resolveTab(initialTab)}>
-            <TabsList>
-              <TabsTrigger value='runs'>Execuções</TabsTrigger>
-              <TabsTrigger value='versions'>Versões</TabsTrigger>
-              <TabsTrigger value='simulations'>Simulações</TabsTrigger>
-              <TabsTrigger value='config'>Configuração</TabsTrigger>
-            </TabsList>
-            <TabsContent value='runs' className='pt-3'>
-              {runs.isLoading ? (
-                <Skeleton className='h-24 rounded-xl' />
-              ) : (runs.data ?? []).length === 0 ? (
-                <p className='rounded-xl border border-dashed px-4 py-8 text-center text-muted-foreground text-sm'>
-                  Nenhuma execução ainda.
-                </p>
-              ) : (
-                <ul className='divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-card'>
-                  {(runs.data ?? []).map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        href={`/${slug}/ai/agents/${agentId}/runs/${item.id}`}
-                        className='flex flex-col items-start gap-1 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-3'
-                      >
-                        <span className='flex shrink-0 items-center gap-1.5'>
-                          <Badge variant={RUN_STATUS_VARIANT[item.status]}>
-                            {RUN_STATUS_LABEL[item.status]}
-                          </Badge>
-                          {item.isTest ? (
-                            <Badge variant='outline' className='gap-1'>
-                              <SteelIcon
-                                icon={TestTube01Icon}
-                                strokeWidth={2}
-                                className='size-3'
-                              />
-                              {TEST_RUN_LABEL}
-                            </Badge>
-                          ) : null}
-                        </span>
-                        <span className='w-full min-w-0 flex-1 truncate text-sm sm:w-auto'>
-                          {item.summary ?? item.error ?? '—'}
-                        </span>
-                        <span className='shrink-0 whitespace-nowrap text-muted-foreground text-xs'>
-                          {TRIGGER_LABEL[item.triggerType]} ·{' '}
-                          {formatAgentDate(item.createdAt, data.timezone)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </TabsContent>
-            <TabsContent value='versions' className='pt-3'>
-              <SteelAgentVersions
-                workspaceId={workspaceId}
-                agentId={agentId}
-                timezone={data.timezone}
-              />
-            </TabsContent>
-            <TabsContent value='simulations' className='pt-3'>
-              <SteelAgentSimulations
-                workspaceId={workspaceId}
-                slug={slug}
-                agentId={agentId}
-                timezone={data.timezone}
-                canSimulate={canRun}
-              />
-            </TabsContent>
-            <TabsContent value='config' className='pt-3'>
-              <SteelAgentEditor
-                key={data.updatedAt}
-                workspaceId={workspaceId}
-                agent={data}
-                currentUserId={currentUserId}
-                onSaved={() => undefined}
-              />
-            </TabsContent>
-          </Tabs>
+          {chatSettings ? (
+            <SteelCustomAgentSettings
+              workspaceId={workspaceId}
+              slug={slug}
+              agent={data}
+              canEdit={canRun}
+              initialTab={initialTab}
+              routines={routineTabs}
+            />
+          ) : (
+            routineTabs
+          )}
         </div>
       </div>
 
