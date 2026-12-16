@@ -91,3 +91,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0071 | [Leitura de links de inspiração e escolha do modelo na geração de sites](./0071-leitura-de-links-de-inspiracao-e-escolha-do-modelo-na-geracao-de-sites.md) | Aceita | 2026-11-18 |
 | 0072 | [Geração de sites fiel às referências: captura, blueprints e refino por renderização](./0072-geracao-de-sites-fiel-as-referencias.md) | Aceita | 2026-11-19 |
 | 0073 | [Ação de botão "Enviar outro template"](./0073-botao-que-envia-outro-template.md) | Aceita | 2026-11-27 |
+| 0076 | [Agentes personalizados da Steel IA estendem o SteelAgent](./0076-agentes-personalizados-da-steel-ia.md) | Proposta | 2026-12-16 |
