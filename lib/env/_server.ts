@@ -24,6 +24,7 @@ const serverEnv = {
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   HUGEICONS_TOKEN: process.env.HUGEICONS_TOKEN,
   BILLING_ENABLED: process.env.BILLING_ENABLED,
+  APOLLO_ACTIVE_HARVEST_ENABLED: process.env.APOLLO_ACTIVE_HARVEST_ENABLED,
   ABACATE_PAY: process.env.ABACATE_PAY,
   ABACATE_PAY_WEBHOOK_SECRET: process.env.ABACATE_PAY_WEBHOOK_SECRET,
   ABACATE_PAY_CANCEL_PATH: process.env.ABACATE_PAY_CANCEL_PATH,
@@ -200,6 +201,9 @@ export const serverEnvSchema = z.object({
   // the provider is never called and its credentials become optional (see
   // `requireBillingCredentials`). Read it through `isBillingEnabled()`.
   BILLING_ENABLED: flag,
+  // Active keyword harvest by paid sample enrichment (Apollo credits). Off by
+  // default and not wired to any paid call yet; see `apollo-harvest.ts`.
+  APOLLO_ACTIVE_HARVEST_ENABLED: flag,
   ABACATE_PAY: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.string().min(1).max(100).optional(),
@@ -555,6 +559,7 @@ export const {
   RESEND_API_KEY,
   HUGEICONS_TOKEN,
   BILLING_ENABLED,
+  APOLLO_ACTIVE_HARVEST_ENABLED,
   ABACATE_PAY,
   ABACATE_PAY_WEBHOOK_SECRET,
   ABACATE_PAY_CANCEL_PATH,

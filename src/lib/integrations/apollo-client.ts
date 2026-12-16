@@ -72,6 +72,10 @@ export interface ApolloEnrichedPerson {
   organizationWebsite: string | null
   organizationEmployees: number | null
   organizationIndustry: string | null
+  /** `organization.keywords` of the paid answer (optional there: may be []). */
+  organizationKeywords: string[]
+  /** `industry` + `industries` + `secondary_industries`, deduplicated. */
+  organizationIndustries: string[]
 }
 
 export interface ApolloBulkMatchResult {
@@ -129,6 +133,13 @@ const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 const rec = (value: unknown): Raw =>
   value && typeof value === 'object' ? (value as Raw) : {}
+const strings = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.flatMap((entry) => {
+        const text = str(entry)
+        return text ? [text.trim()] : []
+      })
+    : []
 const list = (value: unknown): Raw[] =>
   Array.isArray(value) ? value.map(rec) : []
 
@@ -300,6 +311,14 @@ export const ApolloClient = {
             organizationWebsite: str(org.website_url),
             organizationEmployees: num(org.estimated_num_employees),
             organizationIndustry: str(org.industry),
+            organizationKeywords: strings(org.keywords),
+            organizationIndustries: [
+              ...new Set([
+                ...strings([org.industry]),
+                ...strings(org.industries),
+                ...strings(org.secondary_industries),
+              ]),
+            ],
           }
         }),
       },
