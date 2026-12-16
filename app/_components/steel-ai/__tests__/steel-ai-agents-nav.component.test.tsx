@@ -1,0 +1,69 @@
+import { screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { mockFetch } from '@/src/__tests__/component-utils'
+import type { SteelAgentDTO } from '@/types/steel-agent'
+import { chatAgentsOf, SteelAiAgentsNav } from '../steel-ai-agents-nav'
+import { conversationIdFromPath } from '../steel-ai-sidebar'
+import { renderSteelAi } from './steel-ai-test-utils'
+
+const agent = (over: Partial<SteelAgentDTO>) =>
+  ({
+    id: 'a1',
+    name: 'Atendente',
+    description: null,
+    mode: 'CHAT',
+    enabled: true,
+    avatarConfig: { color: 'blue' },
+    ...over,
+  }) as SteelAgentDTO
+
+const AGENTS = [
+  agent({ id: 'a2', name: 'Redator', mode: 'BOTH' }),
+  agent({ id: 'a1', name: 'Atendente' }),
+  agent({ id: 'a3', name: 'Rotina', mode: 'AUTONOMOUS' }),
+  agent({ id: 'a4', name: 'Pausado', enabled: false }),
+]
+
+describe('chatAgentsOf()', () => {
+  it('keeps active chat and both agents, sorted by name', () => {
+    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['a1', 'a2'])
+  })
+})
+
+describe('conversationIdFromPath()', () => {
+  it('reads the conversation id and ignores the new-chat screen', () => {
+    expect(conversationIdFromPath('/acme/ai/c1')).toBe('c1')
+    expect(conversationIdFromPath('/acme/ai')).toBeNull()
+  })
+})
+
+describe('<SteelAiAgentsNav />', () => {
+  it('links to a new chat with each agent and marks the current one', async () => {
+    mockFetch([{ match: /\/workspaces\/ws_1\/agents$/, data: AGENTS }])
+    renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
+
+    const link = await screen.findByRole('link', { name: 'Atendente' })
+    expect(link.getAttribute('href')).toBe('/acme/ai?agent=a1')
+    expect(link.getAttribute('aria-current')).toBe('true')
+    expect(
+      screen.getByRole('link', { name: 'Redator' }).getAttribute('href'),
+    ).toBe('/acme/ai?agent=a2')
+    expect(
+      screen.getByRole('link', { name: 'Steel AI' }).getAttribute('href'),
+    ).toBe('/acme/ai')
+    expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()
+  })
+
+  it('renders nothing without chat agents', async () => {
+    mockFetch([
+      {
+        match: /\/workspaces\/ws_1\/agents$/,
+        data: [agent({ mode: 'AUTONOMOUS' })],
+      },
+    ])
+    const { container } = renderSteelAi(<SteelAiAgentsNav agentId={null} />)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(container.querySelector('nav')).toBeNull()
+  })
+})

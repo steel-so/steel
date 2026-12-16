@@ -98,6 +98,7 @@ export function useSteelAiConversation(
         undefined,
         'Erro ao carregar a conversa',
       ),
+    enabled: Boolean(conversationId),
   })
 }
 
