@@ -2,6 +2,7 @@
 
 import {
   AiBrain01Icon,
+  Chat01Icon,
   DashboardSquare02Icon,
   PlusSignIcon,
   Shield01Icon,
@@ -27,6 +28,7 @@ import {
   RUN_STATUS_LABEL,
   RUN_STATUS_VARIANT,
 } from './steel-agent-labels'
+import { SteelCustomAgentWizard } from './steel-custom-agent-wizard'
 
 /** `/ai/agents` — the workspace agents with status and last run. */
 export function SteelAgentsList({
@@ -45,6 +47,7 @@ export function SteelAgentsList({
   const router = useRouter()
   const [gallery, setGallery] = useState(false)
   const [guided, setGuided] = useState(false)
+  const [wizard, setWizard] = useState(false)
   const canManage = catalog.data?.canManage ?? false
   const canCreate = canManage || (catalog.data?.canCreate ?? false)
   // Templates are an OWNER/ADMIN gallery; creating still needs `canManage`.
@@ -93,6 +96,18 @@ export function SteelAgentsList({
                 >
                   <SteelIcon icon={AiBrain01Icon} strokeWidth={2} />
                   <span className='hidden sm:inline'>Criar com ajuda</span>
+                </Button>
+              ) : null}
+              {canCreate && currentUserId ? (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  aria-label='Agente de conversa'
+                  className='max-sm:size-8 max-sm:px-0'
+                  onClick={() => setWizard(true)}
+                >
+                  <SteelIcon icon={Chat01Icon} strokeWidth={2} />
+                  <span className='hidden sm:inline'>Agente de conversa</span>
                 </Button>
               ) : null}
               {canCreate ? (
@@ -235,6 +250,15 @@ export function SteelAgentsList({
           )}
         </div>
       </div>
+      {canCreate && currentUserId ? (
+        <SteelCustomAgentWizard
+          open={wizard}
+          onOpenChange={setWizard}
+          workspaceId={workspaceId}
+          slug={slug}
+          ownerId={currentUserId}
+        />
+      ) : null}
       {canUseTemplates && templates.data && currentUserId ? (
         <SteelAgentGuidedDialog
           open={guided}

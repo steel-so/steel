@@ -6,6 +6,7 @@ import type { WorkspaceMemberDTO } from '@/types/membership'
 import type {
   SteelAgentCatalogDTO,
   SteelAgentDTO,
+  SteelAgentModeDTO,
   SteelAgentRunDetailDTO,
   SteelAgentRunDTO,
   SteelAgentToolModeDTO,
@@ -34,6 +35,11 @@ export interface SteelAgentInput {
   name: string
   description: string | null
   instructions: string
+  /** Where the agent works (default AUTONOMOUS on the server). */
+  mode?: SteelAgentModeDTO
+  /** Chat model (null = workspace default). */
+  modelKey?: string | null
+  avatarConfig?: Record<string, unknown> | null
   triggerType: SteelAgentTriggerTypeDTO
   cron: string | null
   timezone: string
