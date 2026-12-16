@@ -10,14 +10,17 @@ import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
-import { cn } from '@/lib/utils'
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import {
   type SteelAgentInput,
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
-import { CUSTOM_AGENT_COLORS } from '@/src/lib/steel-agents/custom-agent'
+import {
+  type AgentAvatarConfig,
+  readAgentAvatarConfig,
+} from '@/src/lib/steel-agents/avatar'
 import type { SteelAgentDTO } from '@/types/steel-agent'
+import { SteelAgentAvatarEditor } from './steel-agent-avatar-editor'
 
 export const CUSTOM_AGENT_TABS = [
   { id: 'visual', label: 'Visual' },
@@ -99,10 +102,9 @@ export function SteelCustomAgentSettings({
   const [description, setDescription] = useState(agent.description ?? '')
   const [instructions, setInstructions] = useState(agent.instructions)
   const [modelKey, setModelKey] = useState<string | null>(agent.modelKey)
-  const [color, setColor] = useState<string>(
-    typeof agent.avatarConfig?.color === 'string'
-      ? agent.avatarConfig.color
-      : CUSTOM_AGENT_COLORS[0].key,
+  const savedAvatar = JSON.stringify(readAgentAvatarConfig(agent.avatarConfig))
+  const [avatar, setAvatar] = useState<AgentAvatarConfig>(() =>
+    readAgentAvatarConfig(agent.avatarConfig),
   )
 
   async function save(patch: Partial<SteelAgentInput>) {
@@ -127,29 +129,16 @@ export function SteelCustomAgentSettings({
       <TabsContent value='visual' className='pt-3'>
         <Section
           title='Visual'
-          hint='A cor do agente na lista e no chat.'
+          hint='Formato, cor e olhos do agente na lista e no chat.'
           pending={update.isPending}
-          dirty={canEdit && color !== (agent.avatarConfig?.color ?? '')}
-          onSave={() => save({ avatarConfig: { ...agent.avatarConfig, color } })}
+          dirty={canEdit && JSON.stringify(avatar) !== savedAvatar}
+          onSave={() => save({ avatarConfig: { ...avatar } })}
         >
-          <div role='radiogroup' aria-label='Cor' className='flex gap-2'>
-            {CUSTOM_AGENT_COLORS.map((option) => (
-              <button
-                key={option.key}
-                type='button'
-                role='radio'
-                aria-checked={color === option.key}
-                aria-label={option.label}
-                disabled={!canEdit}
-                onClick={() => setColor(option.key)}
-                style={{ backgroundColor: option.hex }}
-                className={cn(
-                  'size-8 rounded-full border-2 border-transparent outline-none',
-                  color === option.key && 'border-foreground',
-                )}
-              />
-            ))}
-          </div>
+          <SteelAgentAvatarEditor
+            value={avatar}
+            onChange={setAvatar}
+            disabled={!canEdit}
+          />
         </Section>
       </TabsContent>
 

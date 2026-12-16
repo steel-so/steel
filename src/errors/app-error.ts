@@ -1251,6 +1251,9 @@ export const steelAgentInvalidTool = (toolName: string): AppError =>
 export const steelAgentInvalidTrigger = (message: string): AppError =>
   appError('STEEL_AGENT_INVALID_TRIGGER', message)
 
+export const steelAgentInvalidAvatar = (message: string): AppError =>
+  appError('STEEL_AGENT_INVALID_AVATAR', message)
+
 export const steelAgentInvalidOwner = (): AppError =>
   appError(
     'STEEL_AGENT_INVALID_OWNER',

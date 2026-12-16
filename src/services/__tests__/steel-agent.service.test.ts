@@ -373,17 +373,34 @@ describe('SteelAgentService.create', () => {
       triggerType: 'MANUAL',
       ownerId: 'owner1',
       mode: 'CHAT',
-      avatarConfig: { shape: 'round' },
+      avatarConfig: { color: 'blue' },
     })
     expectOk(await SteelAgentService.create('admin1', 'ws1', dto))
     expect(agents.create.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         mode: 'CHAT',
         modelKey: null,
-        avatarConfig: { shape: 'round' },
+        avatarConfig: { color: '#3b82f6' },
         triggerType: 'MANUAL',
       }),
     )
+  })
+
+  it('should reject an avatar the avatar lib does not accept', async () => {
+    settings.findByWorkspace.mockResolvedValue(ok(null))
+    const dto = CreateSteelAgentSchema.parse({
+      name: 'Atendente',
+      instructions: 'Responda dúvidas.',
+      triggerType: 'MANUAL',
+      ownerId: 'owner1',
+      mode: 'CHAT',
+      avatarConfig: { definition: { version: 1, id: 'x' } },
+    })
+    expectErr(
+      await SteelAgentService.create('admin1', 'ws1', dto),
+      'STEEL_AGENT_INVALID_AVATAR',
+    )
+    expect(agents.create).not.toHaveBeenCalled()
   })
 
   it('should forbid members and viewers', async () => {

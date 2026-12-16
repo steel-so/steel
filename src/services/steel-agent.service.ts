@@ -17,6 +17,7 @@ import {
   steelAgentCreateForbidden,
   steelAgentDelegateInvalid,
   steelAgentDisabled,
+  steelAgentInvalidAvatar,
   steelAgentInvalidOwner,
   steelAgentInvalidTool,
   steelAgentInvalidTrigger,
@@ -30,6 +31,7 @@ import { findTool } from '@/src/lib/ai/tools/registry'
 import type { AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import { can } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
+import { parseAgentAvatarConfig } from '@/src/lib/steel-agents/avatar'
 import {
   DELEGATE_TOOL_LABEL,
   DELEGATE_TOOL_NAME,
@@ -276,6 +278,19 @@ async function validateDelegates(
     stack.push(...(next.get(node) ?? []))
   }
   return ok(unique)
+}
+
+/**
+ * The avatar is checked with the avatar lib (`validateAvatar`) and stored
+ * normalized (palette names become hex). Null/undefined pass through.
+ */
+function normalizeAvatar(
+  raw: Record<string, unknown> | null | undefined,
+): Result<Prisma.InputJsonValue | null | undefined> {
+  if (raw === null || raw === undefined) return ok(raw)
+  const parsed = parseAgentAvatarConfig(raw)
+  if (!parsed.ok) return err(steelAgentInvalidAvatar(parsed.message))
+  return ok(parsed.value as unknown as Prisma.InputJsonValue)
 }
 
 /** The chat model of an agent has to be one the workspace can actually use. */
@@ -548,6 +563,8 @@ export const SteelAgentService = {
     if (!quota.ok) return quota
     const model = await validateModelKey(workspaceId, dto.modelKey)
     if (!model.ok) return model
+    const avatar = normalizeAvatar(dto.avatarConfig)
+    if (!avatar.ok) return avatar
 
     const owner = await validateOwner(dto.ownerId, workspaceId)
     if (!owner.ok) return owner
@@ -585,9 +602,7 @@ export const SteelAgentService = {
       instructions: dto.instructions,
       mode: dto.mode,
       modelKey: dto.modelKey ?? null,
-      avatarConfig: (dto.avatarConfig ?? null) as
-        | Prisma.InputJsonValue
-        | null,
+      avatarConfig: avatar.value ?? null,
       triggerType: dto.triggerType,
       ...trigger,
       enabled: dto.enabled,
@@ -663,6 +678,8 @@ export const SteelAgentService = {
       const model = await validateModelKey(workspaceId, dto.modelKey)
       if (!model.ok) return model
     }
+    const avatar = normalizeAvatar(dto.avatarConfig)
+    if (!avatar.ok) return avatar
     if (dto.ownerId && dto.ownerId !== current.value.ownerId) {
       const owner = await validateOwner(dto.ownerId, workspaceId)
       if (!owner.ok) return owner
@@ -775,9 +792,7 @@ export const SteelAgentService = {
       agentId,
       {
         ...fields,
-        ...(avatarConfig !== undefined && {
-          avatarConfig: avatarConfig as Prisma.InputJsonValue | null,
-        }),
+        ...(avatar.value !== undefined && { avatarConfig: avatar.value }),
         ...(version === null && {
           ...(instructions !== undefined && { instructions }),
           ...(maxToolRounds !== undefined && { maxToolRounds }),

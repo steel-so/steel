@@ -18,12 +18,14 @@ import {
   useShortcut,
   useShortcuts,
 } from '@/app/_components/shortcuts/shortcuts-provider'
+import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/src/hooks/_fetch'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
+import { useSteelAgent } from '@/src/hooks/use-steel-agents'
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
@@ -75,6 +77,8 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const capabilities = useSteelAiCapabilities(workspaceId)
   const skills = useEnabledAiSkills(workspaceId)
   const conversation = useSteelAiConversation(workspaceId, conversationId)
+  // Conversation of a custom agent: its avatar goes in the header.
+  const chatAgent = useSteelAgent(workspaceId, conversation.data?.agentId ?? '')
   const messages = useSteelAiMessages(workspaceId, conversationId)
   const stream = useSteelAiStream(workspaceId, conversationId)
   const updateConversation = useUpdateSteelAiConversation(workspaceId)
@@ -320,6 +324,15 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
       <SteelAiTopBar
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
+        }
+        avatar={
+          chatAgent.data ? (
+            <SteelAgentAvatarView
+              avatarConfig={chatAgent.data.avatarConfig}
+              size={24}
+              className='shrink-0'
+            />
+          ) : null
         }
       />
       <div className='relative flex min-h-0 flex-1 flex-col'>

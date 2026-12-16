@@ -28,6 +28,7 @@ import {
   RUN_STATUS_LABEL,
   RUN_STATUS_VARIANT,
 } from './steel-agent-labels'
+import { SteelAgentAvatarView } from './steel-agent-avatar-view'
 import { SteelCustomAgentWizard } from './steel-custom-agent-wizard'
 
 /** `/ai/agents` — the workspace agents with status and last run. */
@@ -202,6 +203,13 @@ export function SteelAgentsList({
                       href={`/${slug}/ai/agents/${agent.id}`}
                       className='flex flex-col gap-1.5 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-4'
                     >
+                      {agent.mode === 'AUTONOMOUS' ? null : (
+                        <SteelAgentAvatarView
+                          avatarConfig={agent.avatarConfig}
+                          size={36}
+                          className='shrink-0'
+                        />
+                      )}
                       <div className='min-w-0 flex-1 space-y-0.5'>
                         <div className='flex min-w-0 items-center gap-2'>
                           <span className='truncate font-medium text-sm'>

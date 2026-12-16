@@ -19,9 +19,12 @@ import { useSteelAiWorkspace } from './steel-ai-context'
 export function SteelAiTopBar({
   title,
   actions,
+  avatar,
 }: {
   title?: string
   actions?: ReactNode
+  /** Avatar of the custom agent of the conversation, before the title. */
+  avatar?: ReactNode
 }) {
   const { slug } = useSteelAiWorkspace()
 
@@ -54,6 +57,7 @@ export function SteelAiTopBar({
             >
               /
             </span>
+            {avatar}
             <span className='truncate font-medium'>{title}</span>
           </>
         ) : null}
