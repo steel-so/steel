@@ -370,3 +370,58 @@ describe('AiMemoryRepository per agent', () => {
     expect(await ids(agentB.id)).toEqual([forB.id])
   })
 })
+
+describe('AiSkillRepository per agent', () => {
+  it('keeps agent skills out of the default workspace and personal lists', async () => {
+    const [workspace, ana] = await Promise.all([seedWorkspace(), seedUser()])
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      mode: 'CHAT',
+    })
+    const [shared, personal, agentShared, agentPersonal] = await Promise.all([
+      seedAiSkill(workspace.id, { slug: 'geral', name: 'Geral' }),
+      seedAiSkill(workspace.id, {
+        scope: 'PERSONAL',
+        ownerId: ana.id,
+        slug: 'minha',
+        name: 'Minha',
+      }),
+      seedAiSkill(workspace.id, {
+        slug: 'do-agente',
+        name: 'Do agente',
+        agentId: agent.id,
+      }),
+      seedAiSkill(workspace.id, {
+        scope: 'PERSONAL',
+        ownerId: ana.id,
+        slug: 'pessoal-agente',
+        name: 'Pessoal do agente',
+        agentId: agent.id,
+      }),
+    ])
+
+    const ids = async (agentId?: string) =>
+      expectOk(
+        await AiSkillRepository.listVisible(workspace.id, ana.id, agentId),
+      ).map((row) => row.id)
+
+    expect((await ids()).sort()).toEqual([shared.id, personal.id].sort())
+    expect((await ids(agent.id)).sort()).toEqual(
+      [agentShared.id, agentPersonal.id].sort(),
+    )
+
+    const bySlug = (slug: string, agentId?: string) =>
+      AiSkillRepository.findBySlug({
+        workspaceId: workspace.id,
+        scope: 'WORKSPACE',
+        ownerId: null,
+        slug,
+        builtIn: false,
+        agentId,
+      })
+    expect(expectOk(await bySlug('do-agente'))).toBeNull()
+    expect(expectOk(await bySlug('do-agente', agent.id))?.id).toBe(
+      agentShared.id,
+    )
+  })
+})

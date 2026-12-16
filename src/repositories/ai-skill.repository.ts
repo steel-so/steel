@@ -17,6 +17,8 @@ export interface AiSkillCreateInput {
   enabled: boolean
   builtIn?: boolean
   createdById: string
+  /** Skill of a custom agent (null = the default Steel IA). */
+  agentId?: string | null
 }
 
 export type AiSkillUpdateInput = Partial<
@@ -36,16 +38,20 @@ export type AiSkillUpdateInput = Partial<
 export const AiSkillRepository = {
   /**
    * Every skill the actor can see: the workspace ones (including built-in
-   * overrides) and the actor's own personal ones.
+   * overrides) and the actor's own personal ones. Skills of a custom agent
+   * (`agentId` set) only show in that agent's list; the default one
+   * (`agentId` null) never sees them.
    */
   async listVisible(
     workspaceId: string,
     actorId: string,
+    agentId: string | null = null,
   ): Promise<Result<AiSkill[]>> {
     try {
       const rows = await prisma.aiSkill.findMany({
         where: {
           workspaceId,
+          agentId,
           deletedAt: null,
           OR: [{ scope: 'WORKSPACE' }, { scope: 'PERSONAL', ownerId: actorId }],
         },
@@ -78,6 +84,8 @@ export const AiSkillRepository = {
     ownerId: string | null
     slug: string
     builtIn: boolean
+    /** Defaults to the default Steel IA (null). */
+    agentId?: string | null
   }): Promise<Result<AiSkill | null>> {
     try {
       const row = await prisma.aiSkill.findFirst({
@@ -86,6 +94,7 @@ export const AiSkillRepository = {
           scope: input.scope,
           slug: input.slug,
           builtIn: input.builtIn,
+          agentId: input.agentId ?? null,
           deletedAt: null,
           ...(input.scope === 'PERSONAL' && { ownerId: input.ownerId }),
         },
