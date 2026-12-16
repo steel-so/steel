@@ -35,7 +35,11 @@ const catalogKey = vi.mocked(getApolloCatalogApiKey)
 const integrations = vi.mocked(WorkspaceIntegrationRepository)
 const decrypt = vi.mocked(decryptSdIntegrationToken)
 const ws = (n: number) =>
-  createFakeApolloIntegration({ id: `int-${n}`, workspaceId: `ws-${n}` })
+  createFakeApolloIntegration({
+    id: `int-${n}`,
+    workspaceId: `ws-${n}`,
+    encryptedToken: `int-${n}`,
+  })
 const search = vi.mocked(ApolloClient.searchPeople)
 
 const NOW = new Date('2026-12-16T12:00:00Z')
@@ -64,7 +68,7 @@ beforeEach(() => {
   catalogKey.mockReturnValue('env-key')
   integrations.listValidByKind.mockResolvedValue(ok([]))
   integrations.markError.mockResolvedValue(ok(undefined))
-  decrypt.mockImplementation(async (i) => ok(`key-of-${i.id}`))
+  decrypt.mockImplementation(async (i) => ok(`key-of-${i.encryptedToken}`))
 })
 
 describe('ApolloKeywordValidationService.run', () => {
