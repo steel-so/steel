@@ -54,19 +54,30 @@ export function useSteelAiCapabilities(workspaceId: string) {
   })
 }
 
-/** Conversations of the current user (pinned first, then most recent). */
-export function useSteelAiConversations(workspaceId: string, q = '') {
+/**
+ * Conversations of the current user (pinned first, then most recent). With
+ * `agentId` only the chats with that custom agent; without it, only the
+ * default Steel IA ones.
+ */
+export function useSteelAiConversations(
+  workspaceId: string,
+  q = '',
+  agentId: string | null = null,
+) {
   const query = q.trim()
   return useQuery({
-    queryKey: [...STEEL_AI_CONVERSATIONS_KEY(workspaceId), query],
-    queryFn: () =>
-      apiFetch<AiConversationDTO[]>(
-        `${base(workspaceId)}/conversations${
-          query ? `?q=${encodeURIComponent(query)}` : ''
-        }`,
+    queryKey: [...STEEL_AI_CONVERSATIONS_KEY(workspaceId), query, agentId],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (query) params.set('q', query)
+      if (agentId) params.set('agentId', agentId)
+      const search = params.toString()
+      return apiFetch<AiConversationDTO[]>(
+        `${base(workspaceId)}/conversations${search ? `?${search}` : ''}`,
         undefined,
         'Erro ao carregar as conversas',
-      ),
+      )
+    },
     placeholderData: (previous) => previous,
   })
 }
@@ -87,6 +98,7 @@ export function useSteelAiConversation(
         undefined,
         'Erro ao carregar a conversa',
       ),
+    enabled: Boolean(conversationId),
   })
 }
 

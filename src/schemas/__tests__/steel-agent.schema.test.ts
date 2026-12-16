@@ -18,6 +18,21 @@ const base = {
 }
 
 describe('CreateSteelAgentSchema', () => {
+  it('should default to autonomous mode and reject a scheduled chat agent', () => {
+    expect(CreateSteelAgentSchema.parse(base).mode).toBe('AUTONOMOUS')
+    expect(
+      CreateSteelAgentSchema.safeParse({ ...base, mode: 'CHAT' }).success,
+    ).toBe(true)
+    expect(
+      CreateSteelAgentSchema.safeParse({
+        ...base,
+        mode: 'CHAT',
+        triggerType: 'SCHEDULE',
+        cron: '0 8 * * 1-5',
+      }).success,
+    ).toBe(false)
+  })
+
   it('should apply defaults (approval mode, enabled, 8 rounds)', () => {
     const parsed = CreateSteelAgentSchema.parse({
       ...base,

@@ -203,15 +203,19 @@ function SkillRow({
 export function SteelAiSkillsPage({
   workspaceId,
   slug,
+  agentId,
 }: {
   workspaceId: string
   slug: string
+  /** Embedded in the settings of a custom agent: only that agent's skills. */
+  agentId?: string
 }) {
-  const skills = useAiSkills(workspaceId)
+  const embedded = Boolean(agentId)
+  const skills = useAiSkills(workspaceId, agentId)
   const catalog = useSteelAgentCatalog(workspaceId)
   const templates = useAiTemplates(workspaceId)
   const [gallery, setGallery] = useState(false)
-  const create = useCreateAiSkill(workspaceId)
+  const create = useCreateAiSkill(workspaceId, agentId)
   const update = useUpdateAiSkill(workspaceId)
   const remove = useDeleteAiSkill(workspaceId)
   const [editing, setEditing] = useState<Editing>(null)
@@ -220,7 +224,10 @@ export function SteelAiSkillsPage({
   const list = skills.data?.skills ?? []
   const canManageWorkspace = skills.data?.canManageWorkspace ?? false
   const canUseTemplates =
-    canManageWorkspace && (templates.data?.canUse ?? false)
+    !embedded && canManageWorkspace && (templates.data?.canUse ?? false)
+  const sections = embedded
+    ? SECTIONS.filter((section) => section.kind !== 'BUILT_IN')
+    : SECTIONS
   const takenSlugs = new Set(
     list.filter((s) => s.kind !== 'PERSONAL').map((s) => s.slug),
   )
@@ -280,6 +287,7 @@ export function SteelAiSkillsPage({
 
   return (
     <div className='flex h-full min-h-0 w-full flex-col'>
+      {embedded ? null : (
       <SteelAiTopBar
         title='Skills'
         actions={
@@ -309,8 +317,18 @@ export function SteelAiSkillsPage({
           </div>
         }
       />
+      )}
+      {embedded ? (
+        <div className='flex justify-end pb-2'>
+          <Button size='sm' onClick={() => setEditing({ kind: 'create' })}>
+            <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
+            Nova skill
+          </Button>
+        </div>
+      ) : null}
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <div className='mx-auto w-full max-w-3xl space-y-6 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
+          {embedded ? null : (
           <header className='space-y-1' data-tour='skills-intro'>
             <h1 className='font-semibold text-lg'>Skills</h1>
             <p className='max-w-prose text-muted-foreground text-sm'>
@@ -322,6 +340,7 @@ export function SteelAiSkillsPage({
               skill sozinho quando o pedido combina com a descrição.
             </p>
           </header>
+          )}
 
           {canUseTemplates ? (
             <button
@@ -357,7 +376,7 @@ export function SteelAiSkillsPage({
               Não foi possível carregar as skills.
             </p>
           ) : (
-            SECTIONS.map((section) => {
+            sections.map((section) => {
               const items = list.filter((s) => s.kind === section.kind)
               return (
                 <section

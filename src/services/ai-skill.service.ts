@@ -15,6 +15,7 @@ import {
   toBuiltInAiSkillDTO,
 } from '@/src/mappers/ai-skill.mapper'
 import { AiSkillRepository } from '@/src/repositories/ai-skill.repository'
+import { SteelAgentRepository } from '@/src/repositories/steel-agent.repository'
 import type {
   CreateAiSkillDTO,
   UpdateAiSkillDTO,
@@ -30,6 +31,8 @@ import { assertMember, type MembershipContext } from './authz'
  * deleted.
  */
 
+const FORBIDDEN_AGENT =
+  'Só administradores ou quem criou o agente gerenciam as skills dele.'
 const FORBIDDEN_WORKSPACE = 'Só administradores gerenciam skills do workspace.'
 
 function viewerOf(actorId: string, membership: MembershipContext) {
@@ -54,6 +57,8 @@ async function assertSlugFree(input: {
   scope: AiScope
   ownerId: string | null
   slug: string
+  /** Skill of a custom agent (null = the default Steel IA). */
+  agentId?: string | null
   exceptId?: string
 }): Promise<Result<true>> {
   if (findBuiltInSkill(input.slug)) return err(aiSkillSlugTaken())
@@ -142,11 +147,24 @@ export const AiSkillService = {
   async list(
     actorId: string,
     workspaceId: string,
+    agentId: string | null = null,
   ): Promise<Result<AiSkillListDTO>> {
     const membership = await assertMember(actorId, workspaceId)
     if (!membership.ok) return membership
-    const rows = await AiSkillRepository.listVisible(workspaceId, actorId)
+    const rows = await AiSkillRepository.listVisible(
+      workspaceId,
+      actorId,
+      agentId,
+    )
     if (!rows.ok) return rows
+    if (agentId) {
+      // A custom agent has no built-ins: only the skills made for it.
+      const viewer = viewerOf(actorId, membership.value)
+      return ok({
+        skills: rows.value.map((row) => toAiSkillDTO(row, viewer)),
+        canManageWorkspace: membership.value.isPrivileged,
+      })
+    }
     return ok({
       skills: mergeSkills(rows.value, viewerOf(actorId, membership.value)),
       canManageWorkspace: membership.value.isPrivileged,
@@ -165,11 +183,23 @@ export const AiSkillService = {
     }
     const tools = validateToolNames(input.toolNames)
     if (!tools.ok) return tools
+    const agentId = input.agentId ?? null
+    if (agentId) {
+      const agent = await SteelAgentRepository.findById(agentId, workspaceId)
+      if (!agent.ok) return agent
+      if (
+        !membership.value.isPrivileged &&
+        agent.value.createdById !== actorId
+      ) {
+        return err(forbidden(FORBIDDEN_AGENT))
+      }
+    }
     const ownerId = input.scope === 'PERSONAL' ? actorId : null
     const free = await assertSlugFree({
       workspaceId,
       scope: input.scope,
       ownerId,
+      agentId,
       slug: input.slug,
     })
     if (!free.ok) return free
@@ -186,6 +216,7 @@ export const AiSkillService = {
       toolNames: input.toolNames,
       enabled: input.enabled,
       createdById: actorId,
+      agentId,
     })
     if (!created.ok) return created
     auditMutation({
@@ -193,7 +224,12 @@ export const AiSkillService = {
       action: 'create',
       actorId,
       targetId: created.value.id,
-      meta: { workspaceId, scope: input.scope, slug: input.slug },
+      meta: {
+        workspaceId,
+        scope: input.scope,
+        slug: input.slug,
+        ...(agentId && { agentId }),
+      },
     })
     return ok(toAiSkillDTO(created.value, viewerOf(actorId, membership.value)))
   },
@@ -230,6 +266,7 @@ export const AiSkillService = {
         workspaceId,
         scope: row.value.scope,
         ownerId: row.value.ownerId,
+        agentId: row.value.agentId,
         slug: input.slug,
         exceptId: row.value.id,
       })

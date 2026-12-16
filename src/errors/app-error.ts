@@ -1251,6 +1251,9 @@ export const steelAgentInvalidTool = (toolName: string): AppError =>
 export const steelAgentInvalidTrigger = (message: string): AppError =>
   appError('STEEL_AGENT_INVALID_TRIGGER', message)
 
+export const steelAgentInvalidAvatar = (message: string): AppError =>
+  appError('STEEL_AGENT_INVALID_AVATAR', message)
+
 export const steelAgentInvalidOwner = (): AppError =>
   appError(
     'STEEL_AGENT_INVALID_OWNER',
@@ -1261,6 +1264,12 @@ export const steelAgentDisabled = (): AppError =>
   appError(
     'STEEL_AGENT_DISABLED',
     'O agente está pausado. Ative-o para executar.',
+  )
+
+export const steelAgentChatUnavailable = (): AppError =>
+  appError(
+    'STEEL_AGENT_CHAT_UNAVAILABLE',
+    'Este agente não aceita conversa. Ele só trabalha por rotinas.',
   )
 
 export const steelAgentSimulationNotFound = (): AppError =>
@@ -2439,6 +2448,18 @@ export const steelAgentsPaused = (): AppError =>
   appError(
     'STEEL_AGENTS_PAUSED',
     'Os agentes do workspace estão pausados por emergência. Retome-os na governança para executar.',
+  )
+
+export const steelAgentLimitReached = (limit: number): AppError =>
+  appError(
+    'STEEL_AGENT_LIMIT_REACHED',
+    `O plano do workspace permite até ${limit} agentes personalizados. Remova um agente ou fale com o suporte para ampliar o limite.`,
+  )
+
+export const steelAgentChatOnlyTrigger = (): AppError =>
+  appError(
+    'STEEL_AGENT_INVALID_TRIGGER',
+    'Um agente só de conversa não tem gatilho: use o disparo manual.',
   )
 
 export const steelAgentCreateForbidden = (): AppError =>

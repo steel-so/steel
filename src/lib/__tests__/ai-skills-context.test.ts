@@ -182,6 +182,45 @@ describe('skill catalog', () => {
     repo.listVisible.mockResolvedValue(err(databaseError('down')))
     expectErr(await enabledSkillsFor('ws1', 'u1'), 'DATABASE_ERROR')
   })
+
+  it('returns only the skills of the agent, without built-ins', async () => {
+    repo.listVisible.mockResolvedValue(
+      ok([
+        createFakeAiSkill({
+          scope: 'WORKSPACE',
+          slug: 'do-agente',
+          name: 'Do agente',
+          agentId: 'a1',
+        }),
+      ]),
+    )
+    const skills = expectOk(await enabledSkillsFor('ws1', 'u1', 'a1'))
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', 'a1')
+    expect(skills.map((s) => s.slug)).toEqual(['do-agente'])
+  })
+
+  it('uses the chat agent of the context for the catalog and the command', async () => {
+    repo.listVisible.mockResolvedValue(
+      ok([
+        createFakeAiSkill({
+          scope: 'WORKSPACE',
+          slug: 'do-agente',
+          name: 'Do agente',
+          agentId: 'a1',
+        }),
+      ]),
+    )
+    const agentCtx = { ...ctx, chatAgentId: 'a1' }
+
+    const catalog = await skillsCatalogForPrompt(agentCtx)
+    expect(catalog).toContain('/do-agente')
+    expect(catalog).not.toContain('/my-work')
+
+    const invoked = await resolveSkillInvocation(agentCtx, '/do-agente oi')
+    expect(invoked.skill).toMatchObject({ slug: 'do-agente' })
+    expect(invoked.content).toBe('oi')
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', 'a1')
+  })
 })
 
 describe('resolveSkillInvocation()', () => {

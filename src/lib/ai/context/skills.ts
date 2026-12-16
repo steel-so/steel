@@ -27,7 +27,11 @@ export interface SkillInvocation {
 export const SKILLS_CATALOG_MAX = 40
 
 async function loadSkills(ctx: AiToolContext): Promise<AiSkillDTO[]> {
-  const skills = await enabledSkillsFor(ctx.workspaceId, ctx.actorId)
+  const skills = await enabledSkillsFor(
+    ctx.workspaceId,
+    ctx.actorId,
+    ctx.chatAgentId ?? null,
+  )
   if (skills.ok) return skills.value
   logger.warn(
     'steel_ai.skills_unavailable',

@@ -36,6 +36,7 @@ describe('toAiConversationDTO()', () => {
       title: 'Chamados da semana',
       mode: 'EXPLORE',
       modelKey: 'openai:gpt-4o-mini',
+      agentId: null,
       pinnedAt: '2026-10-06T12:05:00.000Z',
       createdAt: '2026-10-06T12:00:00.000Z',
       updatedAt: '2026-10-06T12:00:00.000Z',

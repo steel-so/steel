@@ -739,8 +739,16 @@ export const ERROR_CODES = {
     code: 'STEEL_AGENT_INVALID_TRIGGER',
     status: 422,
   },
+  STEEL_AGENT_INVALID_AVATAR: {
+    code: 'STEEL_AGENT_INVALID_AVATAR',
+    status: 422,
+  },
   STEEL_AGENT_INVALID_OWNER: { code: 'STEEL_AGENT_INVALID_OWNER', status: 422 },
   STEEL_AGENT_DISABLED: { code: 'STEEL_AGENT_DISABLED', status: 409 },
+  STEEL_AGENT_CHAT_UNAVAILABLE: {
+    code: 'STEEL_AGENT_CHAT_UNAVAILABLE',
+    status: 422,
+  },
   // Steel Agents: persona simulations (whole-conversation tests).
   STEEL_AGENT_SIMULATION_NOT_FOUND: {
     code: 'STEEL_AGENT_SIMULATION_NOT_FOUND',
@@ -1556,6 +1564,7 @@ export const ERROR_CODES = {
   SD_MAINTENANCE_INVALID: { code: 'SD_MAINTENANCE_INVALID', status: 422 },
   // nov: ai-governance
   STEEL_AGENTS_PAUSED: { code: 'STEEL_AGENTS_PAUSED', status: 409 },
+  STEEL_AGENT_LIMIT_REACHED: { code: 'STEEL_AGENT_LIMIT_REACHED', status: 403 },
   STEEL_AGENT_CREATE_FORBIDDEN: {
     code: 'STEEL_AGENT_CREATE_FORBIDDEN',
     status: 403,

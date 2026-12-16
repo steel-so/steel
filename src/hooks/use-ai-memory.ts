@@ -15,15 +15,21 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
 export const AI_MEMORY_KEY = (workspaceId: string) =>
   ['steel-ai', workspaceId, 'memories'] as const
 
-export function useAiMemories(workspaceId: string, q = '') {
+export function useAiMemories(
+  workspaceId: string,
+  q = '',
+  agentId?: string,
+) {
   const query = q.trim()
+  const params = new URLSearchParams()
+  if (query) params.set('q', query)
+  if (agentId) params.set('agentId', agentId)
+  const qs = params.toString()
   return useQuery({
-    queryKey: [...AI_MEMORY_KEY(workspaceId), query],
+    queryKey: [...AI_MEMORY_KEY(workspaceId), query, agentId ?? null],
     queryFn: () =>
       apiFetch<AiMemoryListDTO>(
-        query
-          ? `${base(workspaceId)}?q=${encodeURIComponent(query)}`
-          : base(workspaceId),
+        qs ? `${base(workspaceId)}?${qs}` : base(workspaceId),
         undefined,
         'Erro ao carregar a memória',
       ),
@@ -31,7 +37,7 @@ export function useAiMemories(workspaceId: string, q = '') {
   })
 }
 
-export function useCreateAiMemory(workspaceId: string) {
+export function useCreateAiMemory(workspaceId: string, agentId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: { scope: AiMemoryScopeDTO; content: string }) =>
@@ -40,7 +46,7 @@ export function useCreateAiMemory(workspaceId: string) {
         {
           method: 'POST',
           headers: JSON_HEADERS,
-          body: JSON.stringify(input),
+          body: JSON.stringify(agentId ? { ...input, agentId } : input),
         },
         'Erro ao salvar na memória',
       ),

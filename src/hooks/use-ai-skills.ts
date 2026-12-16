@@ -23,12 +23,16 @@ export interface AiSkillInput {
   enabled?: boolean
 }
 
-export function useAiSkills(workspaceId: string) {
+export function useAiSkills(workspaceId: string, agentId?: string) {
   return useQuery({
-    queryKey: AI_SKILLS_KEY(workspaceId),
+    queryKey: agentId
+      ? [...AI_SKILLS_KEY(workspaceId), agentId]
+      : AI_SKILLS_KEY(workspaceId),
     queryFn: () =>
       apiFetch<AiSkillListDTO>(
-        base(workspaceId),
+        agentId
+          ? `${base(workspaceId)}?agentId=${encodeURIComponent(agentId)}`
+          : base(workspaceId),
         undefined,
         'Erro ao carregar as skills',
       ),
@@ -42,7 +46,7 @@ export function useEnabledAiSkills(workspaceId: string): AiSkillDTO[] {
   return (skills.data?.skills ?? []).filter((skill) => skill.enabled)
 }
 
-export function useCreateAiSkill(workspaceId: string) {
+export function useCreateAiSkill(workspaceId: string, agentId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: AiSkillInput) =>
@@ -51,7 +55,7 @@ export function useCreateAiSkill(workspaceId: string) {
         {
           method: 'POST',
           headers: JSON_HEADERS,
-          body: JSON.stringify(input),
+          body: JSON.stringify(agentId ? { ...input, agentId } : input),
         },
         'Erro ao criar a skill',
       ),

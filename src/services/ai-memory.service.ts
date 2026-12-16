@@ -13,6 +13,7 @@ import { err, ok, type Result } from '@/src/lib/result'
 import { toAiMemoryDTO } from '@/src/mappers/ai-memory.mapper'
 import { AiMemoryRepository } from '@/src/repositories/ai-memory.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
+import { SteelAgentRepository } from '@/src/repositories/steel-agent.repository'
 import type {
   CreateAiMemoryDTO,
   ListAiMemoriesQueryDTO,
@@ -67,8 +68,11 @@ async function findDuplicate(
   actorId: string,
   scope: AiScope,
   content: string,
+  agentId: string | null,
 ): Promise<Result<AiMemory | null>> {
-  const rows = await AiMemoryRepository.listVisible(workspaceId, actorId)
+  const rows = await AiMemoryRepository.listVisible(workspaceId, actorId, {
+    agentId,
+  })
   if (!rows.ok) return rows
   const candidates = rows.value.filter(
     (row) => scope === 'PERSONAL' || row.scope === 'WORKSPACE',
@@ -87,6 +91,7 @@ async function insert(
     content: string
     source: AiMemorySource
     sourceConversationId: string | null
+    agentId: string | null
   },
 ): Promise<Result<AiMemory>> {
   const created = await AiMemoryRepository.create({
@@ -96,6 +101,7 @@ async function insert(
     content: input.content,
     source: input.source,
     sourceConversationId: input.sourceConversationId,
+    agentId: input.agentId,
     createdById: actorId,
   })
   if (!created.ok) return created
@@ -104,7 +110,12 @@ async function insert(
     action: 'create',
     actorId,
     targetId: created.value.id,
-    meta: { workspaceId, scope: input.scope, source: input.source },
+    meta: {
+      workspaceId,
+      scope: input.scope,
+      source: input.source,
+      agentId: input.agentId,
+    },
   })
   return created
 }
@@ -114,11 +125,17 @@ async function remove(
   workspaceId: string,
   memoryId: string,
   via: 'tab' | 'model',
+  /** Model path only: the agent (or default Steel IA) whose memory it is. */
+  chatAgentId: string | null = null,
 ): Promise<Result<AiMemory>> {
   const membership = await assertMember(actorId, workspaceId)
   if (!membership.ok) return membership
   const row = await AiMemoryRepository.findById(memoryId, workspaceId)
   if (!row.ok) return row
+  // A model only forgets what belongs to the agent it is acting as.
+  if (via === 'model' && row.value.agentId !== chatAgentId) {
+    return err(aiMemoryNotFound())
+  }
   const allowed = authorizeRow(row.value, actorId, membership.value)
   if (!allowed.ok) return allowed
 
@@ -129,7 +146,7 @@ async function remove(
     action: 'delete',
     actorId,
     targetId: memoryId,
-    meta: { workspaceId, scope: row.value.scope, via },
+    meta: { workspaceId, scope: row.value.scope, via, agentId: row.value.agentId },
   })
   return deleted
 }
@@ -145,7 +162,10 @@ export const AiMemoryService = {
     if (!membership.ok) return membership
     const [enabled, rows] = await Promise.all([
       memoryEnabled(workspaceId),
-      AiMemoryRepository.listVisible(workspaceId, actorId, { q: query.q }),
+      AiMemoryRepository.listVisible(workspaceId, actorId, {
+        q: query.q,
+        agentId: query.agentId,
+      }),
     ])
     if (!enabled.ok) return enabled
     if (!rows.ok) return rows
@@ -180,11 +200,19 @@ export const AiMemoryService = {
 
     const problem = memoryGuardProblem(input.content)
     if (problem) return err(validationError(problem))
+    if (input.agentId) {
+      const agent = await SteelAgentRepository.findById(
+        input.agentId,
+        workspaceId,
+      )
+      if (!agent.ok) return agent
+    }
     const duplicate = await findDuplicate(
       workspaceId,
       actorId,
       input.scope,
       input.content,
+      input.agentId ?? null,
     )
     if (!duplicate.ok) return duplicate
     if (duplicate.value) {
@@ -196,6 +224,7 @@ export const AiMemoryService = {
       content: input.content,
       source: 'MANUAL',
       sourceConversationId: null,
+      agentId: input.agentId ?? null,
     })
     if (!created.ok) return created
     return ok(
@@ -283,6 +312,7 @@ export const AiMemoryService = {
       ctx.actorId,
       scope,
       args.content,
+      ctx.chatAgentId ?? null,
     )
     if (!duplicate.ok) return duplicate
     if (duplicate.value) {
@@ -294,6 +324,7 @@ export const AiMemoryService = {
       content: args.content,
       source: 'AUTO',
       sourceConversationId: ctx.conversationId ?? null,
+      agentId: ctx.chatAgentId ?? null,
     })
     if (!created.ok) return created
     logger.info(
@@ -315,7 +346,13 @@ export const AiMemoryService = {
     ctx: AiToolContext,
     memoryId: string,
   ): Promise<Result<AiMemory>> {
-    return remove(ctx.actorId, ctx.workspaceId, memoryId, 'model')
+    return remove(
+      ctx.actorId,
+      ctx.workspaceId,
+      memoryId,
+      'model',
+      ctx.chatAgentId ?? null,
+    )
   },
 
   /**
@@ -328,6 +365,7 @@ export const AiMemoryService = {
     if (!enabled.value) return ok(null)
     return AiMemoryRepository.listVisible(ctx.workspaceId, ctx.actorId, {
       take: 100,
+      agentId: ctx.chatAgentId,
     })
   },
 

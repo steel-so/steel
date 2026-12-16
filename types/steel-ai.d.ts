@@ -30,6 +30,8 @@ export interface AiConversationDTO {
   title: string | null
   mode: AiConversationModeDTO
   modelKey: string | null
+  /** Custom agent of the conversation (null = the default "Steel IA"). */
+  agentId: string | null
   pinnedAt: string | null
   createdAt: string
   updatedAt: string

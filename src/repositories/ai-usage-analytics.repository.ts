@@ -12,6 +12,13 @@ export interface AiUsageDailyCost {
   workspaceUsd: number
 }
 
+/** Cost of one Steel Agent in a range: its chats plus its routine runs. */
+export interface AiUsageAgentCost {
+  agentId: string
+  costUsd: number
+  calls: number
+}
+
 /** Totals of one group of ledger rows (dimensions present per query). */
 export interface AiUsageGroupRow {
   provider?: string
@@ -216,6 +223,52 @@ export const AiUsageAnalyticsRepository = {
       )
     } catch (error) {
       return err(dbError('Failed to page AI usage rows', error))
+    }
+  },
+
+  /**
+   * Cost per Steel Agent, attributed through the conversation (chat) or the
+   * run (routine) each ledger row came from. Rows of a deleted conversation
+   * or run lose the attribution.
+   */
+  async costByAgent(
+    workspaceId: string,
+    range: UtcRange,
+  ): Promise<Result<AiUsageAgentCost[]>> {
+    try {
+      const rows = await prisma.$queryRaw<
+        { agent_id: string; cost_usd: number; calls: bigint }[]
+      >`
+        SELECT agent_id, sum(cost_usd)::float8 AS cost_usd, count(*) AS calls
+        FROM (
+          SELECT c.agent_id AS agent_id, u.cost_usd AS cost_usd
+          FROM ai_usage u
+          JOIN ai_conversations c
+            ON c.id = u.conversation_id AND c.workspace_id = u.workspace_id
+          WHERE u.workspace_id = ${workspaceId}
+            AND c.agent_id IS NOT NULL
+            AND u.created_at >= ${range.from.toISOString()}::timestamp
+            AND u.created_at < ${range.to.toISOString()}::timestamp
+          UNION ALL
+          SELECT r.agent_id AS agent_id, u.cost_usd AS cost_usd
+          FROM ai_usage u
+          JOIN steel_agent_runs r
+            ON r.id = u.agent_run_id AND r.workspace_id = u.workspace_id
+          WHERE u.workspace_id = ${workspaceId}
+            AND u.created_at >= ${range.from.toISOString()}::timestamp
+            AND u.created_at < ${range.to.toISOString()}::timestamp
+        ) t
+        GROUP BY agent_id
+        ORDER BY cost_usd DESC`
+      return ok(
+        rows.map((row) => ({
+          agentId: row.agent_id,
+          costUsd: Number(row.cost_usd),
+          calls: Number(row.calls),
+        })),
+      )
+    } catch (error) {
+      return err(dbError('Failed to aggregate AI usage per agent', error))
     }
   },
 }

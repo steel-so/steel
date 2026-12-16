@@ -16,6 +16,8 @@ export const CreateAiConversationSchema = z.object({
   mode: AiConversationModeSchema.default('EXPLORE'),
   /** Model picked for the conversation (null/absent = default). */
   modelKey: AiModelKeyInputSchema.nullable().optional(),
+  /** Custom agent to talk to (absent = the default "Steel IA"). */
+  agentId: z.string().trim().min(1).max(64).optional(),
 })
 export type CreateAiConversationDTO = z.infer<typeof CreateAiConversationSchema>
 
@@ -72,6 +74,8 @@ export type ConfirmAiPendingActionDTO = z.infer<
 /** `GET .../ai/conversations?q=` — title search. */
 export const ListAiConversationsQuerySchema = z.object({
   q: z.string().trim().min(1).max(200).optional(),
+  /** Agent whose history to list (absent = the default "Steel IA"). */
+  agentId: z.string().trim().min(1).max(64).optional(),
 })
 export type ListAiConversationsQueryDTO = z.infer<
   typeof ListAiConversationsQuerySchema

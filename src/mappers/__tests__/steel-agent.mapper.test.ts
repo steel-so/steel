@@ -58,6 +58,28 @@ describe('steel agent mapper', () => {
     expect(dto.lastRunAt).toBe('2026-10-06T11:00:00.000Z')
   })
 
+  it('should expose mode, model and avatar of the agent', () => {
+    const plain = toSteelAgentDTO(createFakeSteelAgentWithRelations(), kindOf)
+    expect(plain).toEqual(
+      expect.objectContaining({
+        mode: 'AUTONOMOUS',
+        modelKey: null,
+        avatarConfig: null,
+      }),
+    )
+    const custom = toSteelAgentDTO(
+      createFakeSteelAgentWithRelations({
+        mode: 'BOTH',
+        modelKey: 'gpt-x',
+        avatarConfig: { shape: 'round' },
+      }),
+      kindOf,
+    )
+    expect(custom.mode).toBe('BOTH')
+    expect(custom.modelKey).toBe('gpt-x')
+    expect(custom.avatarConfig).toEqual({ shape: 'round' })
+  })
+
   it('should map an agent without owner nor runs', () => {
     const dto = toSteelAgentDTO(
       createFakeSteelAgentWithRelations({ ownerId: null }),

@@ -93,6 +93,27 @@ const SIMULATE_GATE: ErrorEntry = {
 const routes: RouteConfig[] = [
   {
     method: 'get',
+    path: '/workspaces/{id}/agents/usage',
+    tags: [TAG],
+    summary: 'Custo de IA por agente no mês',
+    description:
+      'Gasto de cada agente no mês UTC corrente: conversas com o agente e execuções de rotina. Já inclui a margem da plataforma. Conversas ou execuções excluídas perdem a atribuição.',
+    responses: {
+      200: {
+        description: 'Custo por agente, do maior para o menor.',
+        schema: z.array(
+          z.object({
+            agentId: z.string(),
+            costUsd: z.number(),
+            calls: z.number().int(),
+          }),
+        ),
+      },
+    },
+    errors: WORKSPACE_MEMBER_ERRORS,
+  },
+  {
+    method: 'get',
     path: '/workspaces/{id}/agents',
     tags: [TAG],
     summary: 'Listar agentes',

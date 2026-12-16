@@ -15,6 +15,7 @@ export const SteelAgentTriggerTypeSchema = z.enum([
   'EVENT',
   'MANUAL',
 ])
+export const SteelAgentModeSchema = z.enum(['CHAT', 'AUTONOMOUS', 'BOTH'])
 export const SteelAgentToolModeSchema = z.enum(['AUTO', 'APPROVAL'])
 export const SteelAgentRunStatusSchema = z.enum([
   'QUEUED',
@@ -53,6 +54,9 @@ const baseFields = {
     .trim()
     .min(1, 'Escreva as instruções do agente')
     .max(20_000),
+  mode: SteelAgentModeSchema,
+  modelKey: z.string().trim().min(1).max(120).nullable(),
+  avatarConfig: z.record(z.string(), z.unknown()).nullable(),
   triggerType: SteelAgentTriggerTypeSchema,
   cron: z.string().trim().max(120).nullable(),
   timezone: z.string().trim().min(1).max(64),
@@ -100,6 +104,9 @@ export const CreateSteelAgentSchema = z
   .object({
     ...baseFields,
     description: baseFields.description.optional(),
+    mode: baseFields.mode.default('AUTONOMOUS'),
+    modelKey: baseFields.modelKey.optional(),
+    avatarConfig: baseFields.avatarConfig.optional(),
     cron: baseFields.cron.optional(),
     timezone: baseFields.timezone.default(STEEL_AGENT_DEFAULT_TIMEZONE),
     eventKey: baseFields.eventKey.optional(),
@@ -112,6 +119,13 @@ export const CreateSteelAgentSchema = z
     evalMinPassRate: baseFields.evalMinPassRate.default(0.8),
   })
   .superRefine((value, ctx) => {
+    if (value.mode === 'CHAT' && value.triggerType !== 'MANUAL') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['triggerType'],
+        message: 'Um agente só de conversa usa o disparo manual',
+      })
+    }
     const problem = steelAgentTriggerProblem(value)
     if (problem) {
       ctx.addIssue({

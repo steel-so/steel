@@ -1,6 +1,29 @@
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
+// The real better-auth client starts session-refresh and broadcast timers on
+// import; they can fire after jsdom is torn down ("window is not defined",
+// exit code 1). Component tests never talk to the auth server, so any module
+// that reaches the client gets an inert one: no session, calls resolve empty.
+vi.mock('better-auth/react', () => {
+  const idle = {
+    data: null,
+    error: null,
+    isPending: false,
+    isRefetching: false,
+  }
+  const inert = (path: string[]): unknown =>
+    new Proxy(() => undefined, {
+      get: (_target, prop) => {
+        if (prop === 'then' || typeof prop === 'symbol') return undefined
+        if (prop === 'useSession') return () => ({ ...idle, refetch: () => {} })
+        return inert([...path, prop])
+      },
+      apply: () => Promise.resolve({ data: null, error: null }),
+    })
+  return { createAuthClient: () => inert([]) }
+})
+
 // jsdom lacks a handful of layout/browser APIs that Base UI, input-otp,
 // cmdk and friends touch on mount. Minimal no-op polyfills keep those
 // components renderable; tests assert behavior, never layout.

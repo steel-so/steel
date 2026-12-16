@@ -32,6 +32,7 @@ export function toAiConversationDTO(row: AiConversation): AiConversationDTO {
     title: row.title,
     mode: row.mode,
     modelKey: row.modelKey,
+    agentId: row.agentId,
     pinnedAt: row.pinnedAt ? row.pinnedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
