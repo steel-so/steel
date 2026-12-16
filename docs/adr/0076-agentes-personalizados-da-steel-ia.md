@@ -33,6 +33,10 @@ personalizado" é um `SteelAgent` com identidade, modo e escopo próprios.
 - **Escopo por agente:** `agentId` opcional em `AiConversation`, `AiMemory` e
   `AiSkill`; as rotinas já pertencem ao agente. `agentId` nulo mantém o
   comportamento atual (escopo do workspace/usuário).
+- **Exclusão do agente:** memórias e habilidades dele saem por soft delete
+  (`deletedAt`, reversível); as conversas ficam (`agentId` vira nulo) e passam
+  a aparecer no histórico do Steel IA padrão. É intencional: o usuário não perde
+  o que conversou.
 - **Memória por agente** usa a mesma guarda (`memory-guard`), a mesma
   deduplicação e o mesmo "Desfazer" da ADR 0022.
 - **Escritas de autogestão** (o agente alterar a própria identidade, memória

@@ -33,8 +33,9 @@ Fontes das keywords, em ordem de custo:
 1. **Taxonomia** NAICS/SIC e sinônimos PT-BR (`SEED`).
 2. **Colheita na importação** (`HARVEST`): keywords que vêm nos registros já
    importados, custo zero de crédito. Limite de privacidade: só entram
-   `keywords`, setor (`industry`/`industries`) e códigos NAICS/SIC que o Apollo
-   devolve **para a empresa**. Nunca entram texto digitado pelo usuário, nome
+   `organization.keywords`, setor (`industry`, `industries`,
+   `secondary_industries`) e códigos SIC e NAICS que o Apollo devolve **para a
+   empresa**. Nunca entram texto digitado pelo usuário, nome
    ou dado de lead/pessoa, nem qualquer dado do workspace. O termo **não guarda
    o workspace de origem** (nem contador por workspace): a colheita só
    acrescenta o termo, normalizado, ao vocabulário comum.
