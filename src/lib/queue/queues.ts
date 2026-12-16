@@ -21,6 +21,8 @@ import {
   type CrmCampaignsJobPayload,
   type CrmCnpjEnrichmentJob,
   type CrmCnpjEnrichmentJobPayload,
+  type ApolloKeywordValidationJob,
+  type ApolloKeywordValidationJobPayload,
   type CrmCompetitorSyncJob,
   type CrmCompetitorSyncJobPayload,
   type CrmDealsJob,
@@ -176,6 +178,7 @@ let whatsappConversationLifecycleQueue: Queue | null = null
 let crmScheduledSendQueue: Queue | null = null
 let crmWorkflowScheduleQueue: Queue | null = null
 let crmCompetitorSyncQueue: Queue | null = null
+let apolloKeywordValidationQueue: Queue | null = null
 let integrationStatusScanQueue: Queue | null = null
 let crmGoogleSyncQueue: Queue | null = null
 let crmNotificationsQueue: Queue | null = null
@@ -529,6 +532,24 @@ export function getCrmCompetitorSyncQueue(): Queue<
     CrmCompetitorSyncJobPayload[CrmCompetitorSyncJob],
     unknown,
     CrmCompetitorSyncJob
+  >
+}
+
+export function getApolloKeywordValidationQueue(): Queue<
+  ApolloKeywordValidationJobPayload[ApolloKeywordValidationJob],
+  unknown,
+  ApolloKeywordValidationJob
+> {
+  if (!apolloKeywordValidationQueue) {
+    apolloKeywordValidationQueue = new Queue(QueueName.ApolloKeywordValidation, {
+      connection: getQueueConnection(),
+      defaultJobOptions: { ...defaultJobOptions, attempts: 1 },
+    })
+  }
+  return apolloKeywordValidationQueue as Queue<
+    ApolloKeywordValidationJobPayload[ApolloKeywordValidationJob],
+    unknown,
+    ApolloKeywordValidationJob
   >
 }
 
@@ -1024,6 +1045,7 @@ export async function closeQueues(): Promise<void> {
     crmScheduledSendQueue?.close(),
     crmWorkflowScheduleQueue?.close(),
     crmCompetitorSyncQueue?.close(),
+    apolloKeywordValidationQueue?.close(),
     integrationStatusScanQueue?.close(),
     crmGoogleSyncQueue?.close(),
     crmNotificationsQueue?.close(),
@@ -1084,6 +1106,7 @@ export async function closeQueues(): Promise<void> {
   whatsappConversationLifecycleQueue = null
   crmScheduledSendQueue = null
   crmCompetitorSyncQueue = null
+  apolloKeywordValidationQueue = null
   integrationStatusScanQueue = null
   crmGoogleSyncQueue = null
   crmNotificationsQueue = null
@@ -1512,6 +1535,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.CrmScheduledSend]: getCrmScheduledSendQueue,
   [QueueName.CrmWorkflowSchedule]: getCrmWorkflowScheduleQueue,
   [QueueName.CrmCompetitorSync]: getCrmCompetitorSyncQueue,
+  [QueueName.ApolloKeywordValidation]: getApolloKeywordValidationQueue,
   [QueueName.IntegrationStatusScan]: getIntegrationStatusScanQueue,
   [QueueName.CrmGoogleSync]: getCrmGoogleSyncQueue,
   [QueueName.CrmNotifications]: getCrmNotificationsQueue,

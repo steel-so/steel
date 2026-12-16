@@ -44,6 +44,9 @@ export const CrmWorkflowRunCleanupCron = '40 3 * * *' as const
 /** Frequência do sync de métricas de concorrentes (Instagram/YouTube). */
 export const CrmCompetitorSyncCron = '0 4 * * *' as const
 
+/** Count validation of the Apollo keyword catalog (batch per tick). */
+export const ApolloKeywordValidationCron = '*/20 * * * *' as const
+
 /** Daily scan of integration health (errors and expiring tokens). */
 export const IntegrationStatusScanCron = '30 6 * * *' as const
 

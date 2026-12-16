@@ -6,6 +6,7 @@ import {
   AiUsageWeeklyEmailJob,
   CrmCadencesJob,
   CrmCampaignsJob,
+  ApolloKeywordValidationJob,
   CrmCompetitorSyncJob,
   CrmDealsJob,
   CrmDuplicatesJob,
@@ -61,6 +62,7 @@ import {
   getAiUsageWeeklyEmailQueue,
   getCrmCadencesQueue,
   getCrmCampaignsQueue,
+  getApolloKeywordValidationQueue,
   getCrmCompetitorSyncQueue,
   getCrmDealsQueue,
   getCrmDuplicatesQueue,
@@ -117,6 +119,7 @@ import {
   CommunicationWaitingCron,
   CrmCadencesCron,
   CrmCampaignsTickCron,
+  ApolloKeywordValidationCron,
   CrmCompetitorSyncCron,
   CrmCustomerInactivityCron,
   CrmCustomerRenewalCron,
@@ -376,6 +379,21 @@ export async function scheduleCrmCompetitorSyncJobs(): Promise<void> {
   logger.info('queue.scheduler.crm_competitor_sync_registered', {
     component: 'Worker',
     pattern: CrmCompetitorSyncCron,
+    timezone: RetentionTimezone,
+  })
+}
+
+export async function scheduleApolloKeywordValidationJobs(): Promise<void> {
+  const queue = getApolloKeywordValidationQueue()
+  await queue.upsertJobScheduler(
+    ApolloKeywordValidationJob.RunTick,
+    { pattern: ApolloKeywordValidationCron, tz: RetentionTimezone },
+    { name: ApolloKeywordValidationJob.RunTick, data: {} },
+  )
+
+  logger.info('queue.scheduler.apollo_keyword_validation_registered', {
+    component: 'Worker',
+    pattern: ApolloKeywordValidationCron,
     timezone: RetentionTimezone,
   })
 }

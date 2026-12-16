@@ -79,8 +79,26 @@ describe('ApolloKeywordRepository', () => {
     await Keywords.recordCount(id('old'), 1, new Date('2026-01-01'))
     await Keywords.recordCount(id('fresh'), 1, new Date('2026-12-01'))
 
-    const queue = expectOk(await Keywords.listForValidation(10))
+    const stale = new Date('2027-01-01')
+    const queue = expectOk(await Keywords.listForValidation(10, stale))
     expect(queue.map((k) => k.term)).toEqual(['never', 'old', 'fresh'])
+
+    // Only what is older than the cutoff (and never counted) is due.
+    const due = expectOk(
+      await Keywords.listForValidation(10, new Date('2026-06-01')),
+    )
+    expect(due.map((k) => k.term)).toEqual(['never', 'old'])
+  })
+
+  it('leaves keywords the admin switched off out of the validation', async () => {
+    await Keywords.addMany(['off'], 'SEED')
+    const [row] = expectOk(await Keywords.list({}))
+    await Keywords.recordCount(row.id, 5, new Date('2026-01-01'))
+    await Keywords.update(row.id, { status: 'INACTIVE' })
+    const due = expectOk(
+      await Keywords.listForValidation(10, new Date('2027-01-01')),
+    )
+    expect(due).toEqual([])
   })
 
   it('links keywords to a segment and filters by it', async () => {

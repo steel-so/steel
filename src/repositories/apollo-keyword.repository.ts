@@ -80,11 +80,22 @@ export const ApolloKeywordRepository = {
     }
   },
 
-  /** Keywords never counted first, then the stalest count. */
-  async listForValidation(limit: number): Promise<Result<ApolloKeyword[]>> {
+  /**
+   * Keywords never counted first, then the stalest count. Only the ones not
+   * counted since `staleBefore`; a keyword the admin switched off (INACTIVE
+   * with a positive count) is left alone.
+   */
+  async listForValidation(
+    limit: number,
+    staleBefore: Date,
+  ): Promise<Result<ApolloKeyword[]>> {
     try {
       return ok(
         await prisma.apolloKeyword.findMany({
+          where: {
+            OR: [{ lastCountAt: null }, { lastCountAt: { lt: staleBefore } }],
+            NOT: { status: 'INACTIVE', lastCount: { gt: 0 } },
+          },
           orderBy: [
             { lastCountAt: { sort: 'asc', nulls: 'first' } },
             { id: 'asc' },

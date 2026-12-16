@@ -28,6 +28,7 @@ import { processCrmApolloImport } from '../src/lib/queue/processors/crm-apollo-i
 import { processCrmCadences } from '../src/lib/queue/processors/crm-cadences'
 import { processCrmCampaigns } from '../src/lib/queue/processors/crm-campaigns'
 import { processCrmCnpjEnrichment } from '../src/lib/queue/processors/crm-cnpj-enrichment'
+import { processApolloKeywordValidation } from '../src/lib/queue/processors/apollo-keyword-validation'
 import { processCrmCompetitorSync } from '../src/lib/queue/processors/crm-competitor-sync'
 import { processCrmDeals } from '../src/lib/queue/processors/crm-deals'
 import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates'
@@ -98,6 +99,7 @@ import {
   scheduleAiUsageWeeklyEmailJobs,
   scheduleCrmCadencesJobs,
   scheduleCrmCampaignsJobs,
+  scheduleApolloKeywordValidationJobs,
   scheduleCrmCompetitorSyncJobs,
   scheduleCrmDealsJobs,
   scheduleCrmDuplicatesJobs,
@@ -304,6 +306,12 @@ async function main(): Promise<void> {
   workers.push(
     registerWorker(QueueName.CrmCompetitorSync, processCrmCompetitorSync),
   )
+  workers.push(
+    registerWorker(
+      QueueName.ApolloKeywordValidation,
+      processApolloKeywordValidation,
+    ),
+  )
   workers.push(registerWorker(QueueName.CrmGoogleSync, processCrmGoogleSync))
   workers.push(
     registerWorker(
@@ -444,6 +452,7 @@ async function main(): Promise<void> {
   await scheduleCrmScheduledSendJobs()
   await scheduleCrmWorkflowScheduleJobs()
   await scheduleCrmCompetitorSyncJobs()
+  await scheduleApolloKeywordValidationJobs()
   await scheduleCrmGoogleSyncJobs()
   await scheduleIntegrationStatusScanJobs()
   await scheduleCrmNotificationsJobs()
