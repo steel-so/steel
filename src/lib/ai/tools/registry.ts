@@ -21,6 +21,7 @@ import { assertMember } from '@/src/services/authz'
 import type { AiSimulatedActionDTO } from '@/types/steel-ai'
 import { MEMORY_TOOL_LABELS } from '../context/memory-tool-names'
 import type { AiToolSpec } from '../types'
+import { AGENT_CHAT_TOOLS } from './agent-self'
 import { STEEL_AI_TOOLS } from './index'
 import {
   compactToolSpec,
@@ -221,15 +222,23 @@ export function availableTools(
 
 export function findTool(
   name: string,
-  tools: readonly AnySteelAiTool[] = STEEL_AI_TOOLS,
+  tools?: readonly AnySteelAiTool[],
 ): AnySteelAiTool | undefined {
-  return tools.find((tool) => tool.name === name)
+  if (tools) return tools.find((tool) => tool.name === name)
+  // The tools of a custom agent's chat are outside the registry (they are
+  // not offered to the agent builder or MCP) but must still be found to be
+  // confirmed. Read at call time: this module and `agent-self` import each
+  // other through the services.
+  return (
+    STEEL_AI_TOOLS.find((tool) => tool.name === name) ??
+    AGENT_CHAT_TOOLS.find((tool) => tool.name === name)
+  )
 }
 
 /** Label/module for the transcript; unknown (removed) tools keep the name. */
 export function toolMeta(
   name: string,
-  tools: readonly AnySteelAiTool[] = STEEL_AI_TOOLS,
+  tools?: readonly AnySteelAiTool[],
 ): { label: string; module: ModuleKind | null } {
   if (name === FIND_TOOLS_TOOL_NAME) {
     return { label: FIND_TOOLS_LABEL, module: null }

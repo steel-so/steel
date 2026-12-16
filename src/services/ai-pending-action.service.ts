@@ -39,7 +39,10 @@ import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import { err, ok, type Result } from '@/src/lib/result'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
-import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
+import {
+  AiConversationRepository,
+  AiMessageRepository,
+} from '@/src/repositories/ai-conversation.repository'
 import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
 import { IntegrationGrantRepository } from '@/src/repositories/integration-grant.repository'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
@@ -658,7 +661,23 @@ export const AiPendingActionService = {
         )
       : assistantConfirmGate(action.value, actorId, access.value)
     if (!gate.ok) return gate
-    const { tool, ctx } = gate.value
+    const { tool } = gate.value
+    let ctx = gate.value.ctx
+    if (ctx.source === 'assistant' && action.value.conversationId) {
+      // The chat of a custom agent: its tools act on that agent.
+      const conversation = await AiConversationRepository.findById(
+        action.value.conversationId,
+        workspaceId,
+        actorId,
+      )
+      if (conversation?.ok && conversation.value.agentId) {
+        ctx = {
+          ...ctx,
+          chatAgentId: conversation.value.agentId,
+          conversationId: action.value.conversationId,
+        }
+      }
+    }
 
     // What the human saw must still be what runs (assistant and MCP alike).
     const unchanged = await assertPreviewUnchanged(

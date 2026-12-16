@@ -40,7 +40,8 @@ vi.mock('@/src/lib/ai/tools/registry', async (importOriginal) => {
       (
         access: Parameters<typeof actual.availableTools>[0],
         mode: 'EXPLORE' | 'AGENT',
-      ) => actual.availableTools(access, mode, tools.list as Tools),
+        list?: Tools,
+      ) => actual.availableTools(access, mode, list ?? (tools.list as Tools)),
     ),
     toolMeta: vi.fn((name: string) =>
       actual.toolMeta(name, tools.list as Tools),

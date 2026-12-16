@@ -30,6 +30,7 @@ import {
   toProviderHistory,
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
+import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import {
   type AiToolAccess,
   availableTools,
@@ -233,9 +234,16 @@ async function* runTurn(
   const startedAt = new Date()
   // Everything the caller may run; each round only *shows* a selection.
   const allowlist = input.toolAllowlist
-  const tools = availableTools(input.access, input.mode).filter(
-    (tool) => !allowlist || allowlist.has(tool.name),
-  )
+  const tools = [
+    ...availableTools(input.access, input.mode).filter(
+      (tool) => !allowlist || allowlist.has(tool.name),
+    ),
+    // Self-management (save a skill, set the routine): only in an agent
+    // chat; still a write, so it needs the person's confirmation.
+    ...(conversation.agentId
+      ? availableTools(input.access, input.mode, AGENT_CHAT_TOOLS)
+      : []),
+  ]
   // Memory tools run in every mode, without confirmation (metadata); in an
   // agent chat they read and write that agent's own memory.
   const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
