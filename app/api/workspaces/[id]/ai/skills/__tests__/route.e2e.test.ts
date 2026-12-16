@@ -7,6 +7,7 @@ import {
   patchJson,
   postJson,
 } from '@/src/__tests__/helpers/e2e'
+import { prisma } from '@/src/lib/prisma'
 
 const body = {
   slug: '/Resumo-Cliente',
@@ -135,5 +136,41 @@ describe('Steel AI skills routes', () => {
       (await postJson(base, { ...body, toolNames: ['nope_tool'] }, user.cookie))
         .status,
     ).toBe(422)
+  })
+
+  it('scopes the list to one agent and keeps its skills out of the default list', async () => {
+    const { user, workspace } = await authenticatedOwner()
+    const base = `/api/workspaces/${workspace.id}/ai/skills`
+    const agent = await prisma.steelAgent.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Atendimento',
+        instructions: 'Responda os clientes com cordialidade.',
+        triggerType: 'MANUAL',
+        mode: 'CHAT',
+        ownerId: user.id,
+      },
+    })
+
+    const created = await postJson(
+      base,
+      { ...body, slug: 'do-agente', agentId: agent.id },
+      user.cookie,
+    )
+    expect(created.status).toBe(201)
+
+    const scoped = await getJson(`${base}?agentId=${agent.id}`, user.cookie)
+    expect(scoped.status).toBe(200)
+    const scopedSlugs = (await scoped.json()).data.skills.map(
+      (s: { slug: string }) => s.slug,
+    )
+    expect(scopedSlugs).toEqual(['do-agente'])
+
+    const defaults = await getJson(base, user.cookie)
+    const defaultSlugs = (await defaults.json()).data.skills.map(
+      (s: { slug: string }) => s.slug,
+    )
+    expect(defaultSlugs).not.toContain('do-agente')
+    expect(defaultSlugs).toContain('my-work')
   })
 })

@@ -20,6 +20,7 @@ export function createFakeAiConversation(
     title: 'Chamados da semana',
     mode: 'EXPLORE',
     modelKey: null,
+    agentId: null,
     pinnedAt: null,
     createdAt: now,
     updatedAt: now,

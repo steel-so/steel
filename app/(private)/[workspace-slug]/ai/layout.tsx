@@ -9,7 +9,7 @@ import {
   ContextSidebar,
 } from '@/app/_components/navigation/sidebar-context'
 import { SteelAiProvider } from '@/app/_components/steel-ai/steel-ai-context'
-import { SteelAiHistory } from '@/app/_components/steel-ai/steel-ai-history'
+import { SteelAiSidebar } from '@/app/_components/steel-ai/steel-ai-sidebar'
 import { SteelIcon } from '@/components/icon/icon'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { isPrivilegedRole } from '@/src/services/authz'
@@ -62,7 +62,7 @@ export default async function AiLayout({
               </ContextPrimaryAction>
             }
           />
-          <SteelAiHistory />
+          <SteelAiSidebar />
         </ContextSidebar>
       </div>
       {children}

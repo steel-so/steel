@@ -25,6 +25,17 @@ export const SteelAgentDTO = dto(
       name: z.string().meta({ example: 'Triagem de chamados' }),
       description: z.string().nullable(),
       instructions: z.string(),
+      mode: z.enum(['CHAT', 'AUTONOMOUS', 'BOTH']).meta({
+        description:
+          'Onde o agente atua: só conversa (`CHAT`, gatilho `MANUAL`), só rotinas (`AUTONOMOUS`) ou os dois (`BOTH`).',
+      }),
+      modelKey: z.string().nullable().meta({
+        description:
+          'Modelo da conversa com o agente. `null` = padrão do workspace.',
+      }),
+      avatarConfig: z.record(z.string(), z.unknown()).nullable().meta({
+        description: 'Visual do avatar. `null` = avatar padrão.',
+      }),
       triggerType: TriggerType,
       cron: z.string().nullable().meta({ example: '0 8 * * 1-5' }),
       timezone: z.string().meta({ example: 'America/Sao_Paulo' }),

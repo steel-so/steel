@@ -43,6 +43,14 @@ export function toSteelAgentDTO(
     name: agent.name,
     description: agent.description,
     instructions: agent.instructions,
+    mode: agent.mode,
+    modelKey: agent.modelKey,
+    avatarConfig:
+      agent.avatarConfig &&
+      typeof agent.avatarConfig === 'object' &&
+      !Array.isArray(agent.avatarConfig)
+        ? (agent.avatarConfig as Record<string, unknown>)
+        : null,
     triggerType: agent.triggerType,
     cron: agent.cron,
     timezone: agent.timezone,

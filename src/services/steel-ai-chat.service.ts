@@ -14,6 +14,7 @@ import {
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
+import { getSkillTool } from '@/src/lib/ai/context/skill-tool'
 import {
   resolveSkillInvocation,
   skillsCatalogForPrompt,
@@ -30,6 +31,7 @@ import {
   toProviderHistory,
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
+import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import {
   type AiToolAccess,
   availableTools,
@@ -58,6 +60,10 @@ import type {
   AiUsageTokens,
 } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
+import {
+  agentPromptSection,
+  agentToolAllowlist,
+} from '@/src/lib/steel-agents/chat'
 import { toAiToolCallDTO } from '@/src/mappers/ai-conversation.mapper'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
 import { AiAttachmentRepository } from '@/src/repositories/ai-attachment.repository'
@@ -67,6 +73,7 @@ import {
   type CreateAiMessageInput,
 } from '@/src/repositories/ai-conversation.repository'
 import { AiUsageRepository } from '@/src/repositories/ai-settings.repository'
+import type { SteelAgentWithRelations } from '@/src/repositories/steel-agent.repository'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { UserPreferenceRepository } from '@/src/repositories/user-preference.repository'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
@@ -84,6 +91,7 @@ import { checkSteelAiMode } from './ai-conversation.service'
 import { listUsableAiModels } from './ai-model-options'
 import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
+import { resolveChatAgent } from './steel-agent-chat'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -181,6 +189,8 @@ interface TurnInput {
   pinnedTools: string[]
   /** Earlier user messages, most recent first (module detection). */
   previousMessages: string[]
+  /** Custom agent chat: only these tools are offered (null = the default). */
+  toolAllowlist: Set<string> | null
 }
 
 async function generateTitle(
@@ -224,8 +234,24 @@ async function* runTurn(
   const messageId = createId()
   const startedAt = new Date()
   // Everything the caller may run; each round only *shows* a selection.
-  const tools = availableTools(input.access, input.mode)
-  // Memory tools run in every mode, without confirmation (metadata).
+  const allowlist = input.toolAllowlist
+  const tools = [
+    ...availableTools(input.access, input.mode).filter(
+      (tool) => !allowlist || allowlist.has(tool.name),
+    ),
+    // Self-management (save a skill, set the routine) and the agent's own
+    // skills: only in an agent chat; the writes still need the person's
+    // confirmation.
+    ...(conversation.agentId
+      ? availableTools(input.access, input.mode, AGENT_CHAT_TOOLS)
+      : []),
+    ...(conversation.agentId &&
+    !(allowlist?.has(getSkillTool.name) ?? false)
+      ? availableTools(input.access, input.mode, [getSkillTool])
+      : []),
+  ]
+  // Memory tools run in every mode, without confirmation (metadata); in an
+  // agent chat they read and write that agent's own memory.
   const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
   const memorySpecs = toToolSpecs(memoryTools)
   const activated: string[] = []
@@ -250,6 +276,7 @@ async function* runTurn(
     actorId: input.actorId,
     source: 'assistant',
     conversationId: conversation.id,
+    ...(conversation.agentId && { chatAgentId: conversation.agentId }),
   }
   const messages: AiMessage[] = [...input.history]
   const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
@@ -716,11 +743,25 @@ export const SteelAiChatService = {
     )
     if (!attachments.ok) return attachments
 
+    // Conversation with a custom agent: its instructions and model apply;
+    // its memory is its own and the default skills stay out of its prompt.
+    let agent: SteelAgentWithRelations | null = null
+    if (conversation.value.agentId) {
+      const chatAgent = await resolveChatAgent(
+        workspaceId,
+        conversation.value.agentId,
+      )
+      if (!chatAgent.ok) return chatAgent
+      agent = chatAgent.value
+    }
+
     const prepared = await AiUsageService.prepare(
       workspaceId,
       'STEEL_ASSISTANT',
       actorId,
-      [input.modelKey, conversation.value.modelKey],
+      agent
+        ? [agent.modelKey]
+        : [input.modelKey, conversation.value.modelKey],
     )
     if (!prepared.ok) return prepared
 
@@ -729,6 +770,7 @@ export const SteelAiChatService = {
       actorId,
       source: 'assistant',
       conversationId,
+      ...(agent && { chatAgentId: agent.id }),
     }
     const [user, workspace, preference, recent, invocation, catalog, memory] =
       await Promise.all([
@@ -748,6 +790,7 @@ export const SteelAiChatService = {
     if (mode !== conversation.value.mode) changed.mode = mode
     // Only catalog keys are kept; anything else just falls back.
     if (
+      !agent &&
       input.modelKey &&
       input.modelKey !== conversation.value.modelKey &&
       findAiModel(input.modelKey)
@@ -798,7 +841,12 @@ export const SteelAiChatService = {
       timezone: preference.ok ? preference.value.timezone : DEFAULT_TIMEZONE,
       modules: access.value.modules,
       mode,
-      sections: [skill ? skillSection(skill) : '', catalog, memory],
+      sections: [
+        agent ? agentPromptSection(agent) : '',
+        skill ? skillSection(skill) : '',
+        catalog,
+        memory,
+      ],
     })
 
     return ok(
@@ -818,13 +866,16 @@ export const SteelAiChatService = {
         content: modelText,
         titleSource:
           content || attachments.value.map((a) => a.filename).join(', '),
-        storedModelKey: changed.modelKey ?? conversation.value.modelKey ?? null,
+        storedModelKey: agent
+          ? null
+          : (changed.modelKey ?? conversation.value.modelKey ?? null),
         isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
         pinnedTools: pinnedToolsFromHistory(capped),
         previousMessages: capped
           .filter((row) => row.role === 'USER')
           .map((row) => row.content)
           .reverse(),
+        toolAllowlist: agent ? agentToolAllowlist(agent) : null,
       }),
     )
   },

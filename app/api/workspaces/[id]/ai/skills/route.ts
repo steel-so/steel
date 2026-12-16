@@ -15,7 +15,7 @@ import {
 type Params = { params: Promise<{ id: string }> }
 
 /** Built-in, workspace and the caller's personal Steel AI skills. */
-export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
+export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
 
@@ -23,7 +23,8 @@ export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
   if (!limit.ok) return handleError(limit.error)
 
   const { id } = await ctx.params
-  const result = await AiSkillService.list(auth.value.user.id, id)
+  const agentId = request.nextUrl.searchParams.get('agentId') || null
+  const result = await AiSkillService.list(auth.value.user.id, id, agentId)
   if (!result.ok) return handleError(result.error)
 
   return successResponse(result.value)

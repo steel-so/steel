@@ -78,7 +78,12 @@ describe('AiConversationService', () => {
     conversations.listByUser.mockResolvedValue(ok([conversation]))
     const list = expectOk(await AiConversationService.list('u1', 'ws1', 'cha'))
     expect(list.map((c) => c.id)).toEqual(['conv1'])
-    expect(conversations.listByUser).toHaveBeenCalledWith('ws1', 'u1', 'cha')
+    expect(conversations.listByUser).toHaveBeenCalledWith(
+      'ws1',
+      'u1',
+      'cha',
+      undefined,
+    )
   })
 
   it('list() should reject non-members and propagate failures', async () => {

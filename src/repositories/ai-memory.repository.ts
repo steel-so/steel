@@ -11,15 +11,26 @@ export interface AiMemoryCreateInput {
   content: string
   source: AiMemorySource
   sourceConversationId: string | null
+  /** Custom agent that owns the fact (null = the default Steel IA). */
+  agentId?: string | null
   createdById: string
 }
 
 /** Cap of a single listing (the tab and the prompt both read the newest). */
 export const AI_MEMORY_LIST_MAX = 500
 
-const visibleTo = (workspaceId: string, userId: string) => ({
+/**
+ * `agentId` null = the default Steel IA: memories of custom agents never
+ * show up there, and an agent only reads its own.
+ */
+const visibleTo = (
+  workspaceId: string,
+  userId: string,
+  agentId: string | null,
+) => ({
   workspaceId,
   deletedAt: null,
+  agentId,
   OR: [{ scope: 'WORKSPACE' as const }, { scope: 'PERSONAL' as const, userId }],
 })
 
@@ -32,12 +43,12 @@ export const AiMemoryRepository = {
   async listVisible(
     workspaceId: string,
     userId: string,
-    options: { q?: string; take?: number } = {},
+    options: { q?: string; take?: number; agentId?: string | null } = {},
   ): Promise<Result<AiMemory[]>> {
     try {
       const rows = await prisma.aiMemory.findMany({
         where: {
-          ...visibleTo(workspaceId, userId),
+          ...visibleTo(workspaceId, userId, options.agentId ?? null),
           ...(options.q && {
             content: { contains: options.q, mode: 'insensitive' as const },
           }),

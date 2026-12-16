@@ -184,4 +184,43 @@ describe('<SteelAiModeSwitch />', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Build$/ }))
     expect(onChange).toHaveBeenCalledWith('AGENT')
   })
+
+  it('starts a chat with the custom agent from ?agent=', async () => {
+    window.history.pushState({}, '', '/acme/ai?agent=a1')
+    const spy = mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      {
+        match: /\/workspaces\/ws_1\/agents\/a1$/,
+        data: {
+          id: 'a1',
+          name: 'Atendente',
+          description: 'Responde clientes',
+          avatarConfig: { color: 'blue' },
+        },
+      },
+      {
+        method: 'POST',
+        match: /\/ai\/conversations$/,
+        status: 201,
+        data: conversation({ id: 'c43', agentId: 'a1' }),
+      },
+    ])
+    renderSteelAi(<SteelAiWelcome />)
+    expect(
+      await screen.findByRole('heading', { name: 'Atendente' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /SLA em risco/ })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Mensagem para o Steel AI'), {
+      target: { value: 'Oi' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }))
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/acme/ai/c43'))
+    expect(fetchBody(spy, /\/ai\/conversations$/)).toEqual({
+      mode: 'EXPLORE',
+      agentId: 'a1',
+    })
+    window.history.pushState({}, '', '/')
+  })
 })

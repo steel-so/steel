@@ -74,6 +74,17 @@ describe('<SteelAiHistory />', () => {
     )
   })
 
+  it('lists the chats of one agent when scoped to it', async () => {
+    const spy = setup()
+    renderSteelAi(<SteelAiHistory agentId='a1' />)
+    await screen.findByText('Pipeline do trimestre')
+    expect(
+      spy.mock.calls.some(([url]) =>
+        String(url).endsWith('/ai/conversations?agentId=a1'),
+      ),
+    ).toBe(true)
+  })
+
   it('pins and renames from the row menu', async () => {
     const spy = setup()
     renderSteelAi(<SteelAiHistory />)

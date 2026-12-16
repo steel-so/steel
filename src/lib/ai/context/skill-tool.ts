@@ -47,7 +47,11 @@ export const getSkillTool: SteelAiTool<z.infer<typeof Args>> = {
     )
   },
   async execute(ctx, args) {
-    const skills = await enabledSkillsFor(ctx.workspaceId, ctx.actorId)
+    const skills = await enabledSkillsFor(
+      ctx.workspaceId,
+      ctx.actorId,
+      ctx.chatAgentId ?? null,
+    )
     if (!skills.ok) return skills
     const skill = pickSkillBySlug(skills.value, args.slug)
     if (!skill) return err(aiSkillNotFound())

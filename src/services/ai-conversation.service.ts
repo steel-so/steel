@@ -27,6 +27,7 @@ import type {
 import type { AiConversationDTO, AiMessageDTO } from '@/types/steel-ai'
 import { isModelUsable } from './ai-settings.service'
 import { assertMember } from './authz'
+import { resolveChatAgent } from './steel-agent-chat'
 
 /**
  * Whether `mode` may run under these switches: AGENT and AUTOPILOT need the
@@ -99,6 +100,7 @@ export const AiConversationService = {
     actorId: string,
     workspaceId: string,
     q?: string,
+    agentId?: string,
   ): Promise<Result<AiConversationDTO[]>> {
     const allowed = await gate(actorId, workspaceId)
     if (!allowed.ok) return allowed
@@ -107,6 +109,7 @@ export const AiConversationService = {
       workspaceId,
       actorId,
       q,
+      agentId,
     )
     if (!result.ok) return result
     return ok(result.value.map(toAiConversationDTO))
@@ -122,12 +125,18 @@ export const AiConversationService = {
     const model = checkModelKey(allowed.value, dto.modelKey)
     if (!model.ok) return model
 
+    if (dto.agentId) {
+      const agent = await resolveChatAgent(workspaceId, dto.agentId)
+      if (!agent.ok) return agent
+    }
+
     const created = await AiConversationRepository.create({
       workspaceId,
       userId: actorId,
       title: dto.title || null,
       mode: dto.mode,
       modelKey: dto.modelKey ?? null,
+      ...(dto.agentId && { agentId: dto.agentId }),
     })
     if (!created.ok) return created
 
@@ -136,7 +145,12 @@ export const AiConversationService = {
       action: 'create',
       actorId,
       targetId: created.value.id,
-      meta: { workspaceId, mode: dto.mode, modelKey: dto.modelKey ?? null },
+      meta: {
+        workspaceId,
+        mode: dto.mode,
+        modelKey: dto.modelKey ?? null,
+        agentId: dto.agentId ?? null,
+      },
     })
 
     return ok(toAiConversationDTO(created.value))

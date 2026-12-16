@@ -57,11 +57,27 @@ export interface SteelAgentRunSummaryDTO {
   finishedAt: string | null
 }
 
+/** Spend of one agent in a period. */
+export interface SteelAgentCostDTO {
+  agentId: string
+  costUsd: number
+  calls: number
+}
+
+/** Where the agent works: chat only, routines only, or both. */
+export type SteelAgentModeDTO = 'CHAT' | 'AUTONOMOUS' | 'BOTH'
+
 export interface SteelAgentDTO {
   id: string
   name: string
   description: string | null
   instructions: string
+  /** Chat-only agents use the MANUAL trigger. */
+  mode: SteelAgentModeDTO
+  /** Model of its chat (null = the workspace default). */
+  modelKey: string | null
+  /** Visual of the avatar (null = default); validated by the avatar lib. */
+  avatarConfig: Record<string, unknown> | null
   triggerType: SteelAgentTriggerTypeDTO
   cron: string | null
   timezone: string

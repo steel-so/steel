@@ -3,12 +3,14 @@
 import { CornerDownRightIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
 import { AiInsightHighlights } from '@/app/_components/steel-ai-insights/ai-insight-highlights'
 import { SteelIcon } from '@/components/icon/icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
+import { useSteelAgent } from '@/src/hooks/use-steel-agents'
 import {
   useCreateSteelAiConversation,
   useSteelAiCapabilities,
@@ -36,6 +38,12 @@ import { SteelAiTopBar } from './steel-ai-top-bar'
 export function skillFromSearch(search: string): string | null {
   const slug = new URLSearchParams(search).get('skill')?.toLowerCase() ?? ''
   return AI_SKILL_SLUG_PATTERN.test(slug) ? slug : null
+}
+
+/** `?agent=<id>` → the custom agent the new chat is with (null = Steel IA). */
+export function agentFromSearch(search: string): string | null {
+  const id = new URLSearchParams(search).get('agent')?.trim() ?? ''
+  return id && id.length <= 64 ? id : null
 }
 
 /** Longest prefilled prompt accepted from the URL. */
@@ -70,6 +78,8 @@ export function SteelAiWelcome() {
   const [modelKey, setModelKey] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [agentId, setAgentId] = useState<string | null>(null)
+  const agent = useSteelAgent(workspaceId, agentId ?? '')
   const caps = capabilities.data
   // "Usar no chat" on the Skills page links here with ?skill=<slug>.
   useEffect(() => {
@@ -77,6 +87,7 @@ export function SteelAiWelcome() {
     if (slug) setDraft(`/${slug} `)
     const prompt = promptFromSearch(window.location.search)
     if (prompt) setDraft(prompt)
+    setAgentId(agentFromSearch(window.location.search))
   }, [])
   // No conversation yet: files wait until it is created on submit.
   const files = useSteelAiDraftAttachments({
@@ -95,9 +106,12 @@ export function SteelAiWelcome() {
   const quotaExhausted = quota
     ? isQuotaExceeded(quota.usedUsd, quota.quotaUsd)
     : false
-  const starters = capabilities.data
-    ? steelAiStartersFor(capabilities.data.modules, agentModeEnabled)
-    : []
+  // A chat with a custom agent: its own model and instructions apply, so the
+  // default starters, insights, model and skills pickers stay out.
+  const starters =
+    capabilities.data && !agentId
+      ? steelAiStartersFor(capabilities.data.modules, agentModeEnabled)
+      : []
 
   async function start(
     content: string,
@@ -112,7 +126,9 @@ export function SteelAiWelcome() {
     try {
       const conversation = await createConversation.mutateAsync({
         mode: startMode,
-        ...(selectedModel && { modelKey: selectedModel }),
+        ...(agentId
+          ? { agentId }
+          : selectedModel && { modelKey: selectedModel }),
       })
       const attachments = hasFiles ? await files.uploadAll(conversation.id) : []
       if (!attachments) {
@@ -125,7 +141,7 @@ export function SteelAiWelcome() {
       stashSteelAiPrompt(conversation.id, {
         content: text,
         mode: startMode,
-        modelKey: selectedModel,
+        modelKey: agentId ? null : selectedModel,
         attachments,
       })
       router.push(`/${slug}/ai/${conversation.id}`)
@@ -148,12 +164,24 @@ export function SteelAiWelcome() {
               leaving && '-translate-y-2 opacity-0',
             )}
           >
+            {agentId && agent.data ? (
+              <SteelAgentAvatarView
+                avatarConfig={agent.data.avatarConfig}
+                size={56}
+              />
+            ) : null}
             <div className='space-y-1.5'>
               <h1 className='font-medium text-2xl tracking-tight sm:text-3xl'>
-                {firstName ? `Olá, ${firstName}` : 'Olá'}
+                {agentId
+                  ? (agent.data?.name ?? 'Agente')
+                  : firstName
+                    ? `Olá, ${firstName}`
+                    : 'Olá'}
               </h1>
               <p className='text-muted-foreground text-sm'>
-                Como posso ajudar você hoje?
+                {agentId
+                  ? (agent.data?.description ?? 'Converse com este agente.')
+                  : 'Como posso ajudar você hoje?'}
               </p>
             </div>
           </div>
@@ -165,6 +193,12 @@ export function SteelAiWelcome() {
           ) : quotaExhausted ? (
             <SteelAiNotice className='w-full'>
               {STEEL_AI_QUOTA_MESSAGE}
+            </SteelAiNotice>
+          ) : null}
+          {agentId && agent.isError ? (
+            <SteelAiNotice className='w-full'>
+              Não foi possível abrir este agente. Ele pode ter sido removido ou
+              pausado.
             </SteelAiNotice>
           ) : null}
           {error ? (
@@ -187,7 +221,7 @@ export function SteelAiWelcome() {
                 .accept,
             }}
             model={
-              caps
+              caps && !agentId
                 ? {
                     models: caps.models,
                     value: selectedModel,
@@ -195,9 +229,11 @@ export function SteelAiWelcome() {
                   }
                 : undefined
             }
-            skills={skills}
+            skills={agentId ? undefined : skills}
             isSubmitting={leaving}
-            disabled={quotaExhausted || aiDisabled}
+            disabled={
+              quotaExhausted || aiDisabled || Boolean(agentId && agent.isError)
+            }
             autoFocus
           />
 
@@ -207,7 +243,7 @@ export function SteelAiWelcome() {
               leaving && 'opacity-0',
             )}
           >
-            {capabilities.isLoading ? (
+            {capabilities.isLoading && !agentId ? (
               <div className='space-y-1' aria-hidden>
                 {[0, 1, 2, 3].map((key) => (
                   <Skeleton key={key} className='h-10 rounded-lg' />
@@ -256,7 +292,7 @@ export function SteelAiWelcome() {
             ) : null}
           </div>
 
-          {aiDisabled ? null : (
+          {aiDisabled || agentId ? null : (
             <div
               className={cn(
                 'w-full motion-safe:transition-opacity motion-safe:duration-300',

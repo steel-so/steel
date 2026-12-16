@@ -27,6 +27,11 @@ export interface AiToolContext {
   actorId: string
   source: 'assistant' | 'agent' | 'mcp' | 'voice' | 'whatsapp'
   agentId?: string
+  /**
+   * Custom agent the assistant chat is held with (not a Steel Agent run):
+   * scopes memory and skills to that agent. Absent = the default Steel IA.
+   */
+  chatAgentId?: string
   /** OAuth client of an MCP call (Claude, ChatGPT, Cursor…), ADR 0032. */
   oauthClientId?: string
   /** Assistant chat the call belongs to (memory source links). */
