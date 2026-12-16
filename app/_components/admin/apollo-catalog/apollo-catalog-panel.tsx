@@ -16,6 +16,7 @@ import { notify } from '@/lib/notify'
 import {
   useAdminApolloKeywords,
   useAdminApolloSegments,
+  useSeedApolloSegments,
   useUpdateApolloKeyword,
   useUpdateApolloSegment,
 } from '@/src/hooks/use-admin-apollo-catalog'
@@ -173,6 +174,7 @@ function SegmentEditor({
 export function ApolloCatalogPanel() {
   const { data, isLoading, isError, refetch } = useAdminApolloSegments()
   const update = useUpdateApolloSegment()
+  const seed = useSeedApolloSegments()
   const [open, setOpen] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
 
@@ -199,16 +201,40 @@ export function ApolloCatalogPanel() {
   }
   const segments = data ?? []
 
+  async function loadSeed() {
+    try {
+      const summary = await seed.mutateAsync()
+      notify.success(
+        `${summary.segments} segmento(s) avaliados, ` +
+          `${summary.keywordsCreated} palavra(s)-chave nova(s)`,
+      )
+    } catch (error) {
+      notify.error(error)
+    }
+  }
+
+  const seedButton = (
+    <Button
+      size='sm'
+      variant='outline'
+      disabled={seed.isPending}
+      onClick={loadSeed}
+    >
+      Carregar segmentos iniciais
+    </Button>
+  )
+
   return (
     <AdminPanel
       flush
       title='Segmentos'
+      actions={seedButton}
       description='Segmentos inativos estão pendentes de revisão e não aparecem na busca da Apollo.'
     >
       {segments.length === 0 ? (
         <EmptyState
           title='Nenhum segmento no catálogo'
-          description='Rode o seed (pnpm seed:apollo-segments) para criar os candidatos.'
+          description='Use “Carregar segmentos iniciais” para criar os candidatos.'
         />
       ) : (
         <Table className={DENSE_TABLE}>
