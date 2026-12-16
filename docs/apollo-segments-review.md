@@ -29,6 +29,10 @@ busca; a validação por contagem (0 crédito) decide se continuam ativas:
 A busca só sugere palavras-chave validadas (ativas): as ainda não contadas
 (pendentes), as com contagem 0 e as desligadas no admin ficam de fora.
 
+A contagem (0 crédito) usa `APOLLO_CATALOG_API_KEY` quando existe; senão, em
+rodízio, a chave de workspaces com Apollo conectada e válida, só para busca de
+contagem, sem gravar nada do workspace no catálogo.
+
 Palavra-chave desligada no admin fica bloqueada (`DISABLED`): o job de
 validação não a reconta nem a religa.
 

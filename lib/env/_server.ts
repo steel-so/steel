@@ -206,7 +206,8 @@ export const serverEnvSchema = z.object({
   // default and not wired to any paid call yet; see `apollo-harvest.ts`.
   APOLLO_ACTIVE_HARVEST_ENABLED: flag,
   // Platform Apollo key for the zero-credit catalog count job (worker only).
-  // Optional: without it the job does nothing. Never log or commit a value.
+  // Optional: without it the job rotates through the workspaces' valid keys.
+  // Never log or commit a value.
   APOLLO_CATALOG_API_KEY: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.string().min(1).max(200).optional(),
