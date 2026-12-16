@@ -6,7 +6,9 @@ import { AgentAvatar } from '../steel-agent-avatar'
 describe('AgentAvatar', () => {
   it('renders an svg from a valid config', () => {
     render(<AgentAvatar config={getExample('mug')} />)
-    expect(screen.getByTestId('agent-avatar').querySelector('svg')).not.toBeNull()
+    expect(
+      screen.getByTestId('agent-avatar').querySelector('svg'),
+    ).not.toBeNull()
   })
 
   it('applies the requested size to the wrapper and the svg', () => {
@@ -26,11 +28,15 @@ describe('AgentAvatar', () => {
 
   it('falls back to the default avatar when the config is invalid', () => {
     render(<AgentAvatar config={{ version: 99, nope: true }} />)
-    expect(screen.getByTestId('agent-avatar').querySelector('svg')).not.toBeNull()
+    expect(
+      screen.getByTestId('agent-avatar').querySelector('svg'),
+    ).not.toBeNull()
   })
 
   it('falls back to the default avatar when there is no config', () => {
     render(<AgentAvatar />)
-    expect(screen.getByTestId('agent-avatar').querySelector('svg')).not.toBeNull()
+    expect(
+      screen.getByTestId('agent-avatar').querySelector('svg'),
+    ).not.toBeNull()
   })
 })
