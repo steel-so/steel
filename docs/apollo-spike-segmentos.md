@@ -125,3 +125,20 @@ Conclusões:
 - **NÃO confirmado:** o mesmo comportamento via `ApolloClient` do app (formato de
   envio do array, `[]` na query). Conferir em homologação com uma busca de 0
   crédito pela tela de busca manual.
+
+## Resposta real do `bulk_match` (16/12/2026, 1 crédito autorizado)
+
+Uma pessoa de hospital brasileiro, sem revelar telefone nem e-mail pessoal.
+Só o formato do objeto `organization` é registrado aqui; nenhum dado de pessoa.
+
+- **CONFIRMADO:** a resposta traz `industry`, `industries[]`, `secondary_industries[]`,
+  `industry_tag_id`, `industry_tag_hash`, `sic_codes[]` (4 dígitos, ex. 8011, 8062),
+  `naics_codes[]` (6 dígitos, ex. 622110) e `keywords[]` (cerca de 110 termos em inglês).
+- **CONFIRMADO:** o array `keywords` é praticamente igual à semente de saúde do membro,
+  então a colheita a partir de registros já pagos é válida e de custo zero.
+- **Consequência:** NAICS vem com 6 dígitos; a busca aceitou 5 dígitos (62211), logo
+  o casamento é por prefixo e o catálogo pode guardar o código mais curto.
+- **Cuidado de LGPD:** a mesma resposta contém dados pessoais da pessoa; a colheita
+  deve ler somente os campos de `organization` listados acima.
+- **Gasto:** por engano a chamada foi repetida e consumiu 2 créditos no total
+  (um a mais que o autorizado). Nenhuma outra chamada paga foi feita.
