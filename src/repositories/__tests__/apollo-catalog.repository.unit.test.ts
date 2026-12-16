@@ -166,6 +166,9 @@ describe('ApolloKeywordRepository (unit)', () => {
     await Keywords.listForValidation(40, stale)
     const arg = prismaMock.apolloKeyword.findMany.mock.calls[0][0]
     expect(arg.where.status).toEqual({ not: 'DISABLED' })
+    expect(arg.where.normalizedTerm.notIn).toEqual(
+      expect.arrayContaining(['services', 'b2c', 'healthcare']),
+    )
     expect(arg.where.OR).toEqual([
       { lastCountAt: null },
       { lastCountAt: { lt: stale } },
@@ -188,6 +191,16 @@ describe('ApolloKeywordRepository (unit)', () => {
     expect(second[0].data.status).toBe('INACTIVE')
   })
 
+  it('inactivateLowSpecificity skips DISABLED and never activates', async () => {
+    prismaMock.apolloKeyword.updateMany.mockResolvedValue({ count: 4 })
+    const result = await Keywords.inactivateLowSpecificity()
+    expect(result).toEqual({ ok: true, value: 4 })
+    const arg = prismaMock.apolloKeyword.updateMany.mock.calls[0][0]
+    expect(arg.where.normalizedTerm.in).toContain('services')
+    expect(arg.where.status).toEqual({ notIn: ['DISABLED', 'INACTIVE'] })
+    expect(arg.data).toEqual({ status: 'INACTIVE' })
+  })
+
   it('update passes the admin change through', async () => {
     prismaMock.apolloKeyword.update.mockResolvedValue({ id: 'k1' })
     expect((await Keywords.update('k1', { status: 'DISABLED' })).ok).toBe(true)
@@ -204,6 +217,7 @@ describe('ApolloKeywordRepository (unit)', () => {
       await Keywords.list({}),
       await Keywords.listForValidation(1, new Date()),
       await Keywords.recordCount('k1', 1),
+      await Keywords.inactivateLowSpecificity(),
       await Keywords.update('k1', { status: 'ACTIVE' }),
     ]
     expect(results.every((r) => !r.ok)).toBe(true)

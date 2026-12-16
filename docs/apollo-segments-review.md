@@ -12,8 +12,9 @@ importadas e a validação por contagem decide se continuam ativas.
 ## Constante `APOLLO_LOW_SPECIFICITY_TERMS`
 
 Termos de baixa especificidade (`src/lib/integrations/apollo-catalog.ts`).
-São importados normalmente, mas ficam fora da sugestão padrão de chips da
-busca; a validação por contagem (0 crédito) decide se continuam ativas:
+São importados no seed, mas a colheita não os grava e o job de validação não
+os conta (nenhuma chamada à Apollo): ficam sempre `INACTIVE`, nunca
+sugeridos como chips. Palavras `DISABLED` não são tocadas:
 
 - b2c
 - services
