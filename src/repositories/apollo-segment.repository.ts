@@ -3,6 +3,11 @@ import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
 
+export type ApolloSegmentWithCounts = ApolloSegment & {
+  keywordCount: number
+  activeKeywordCount: number
+}
+
 export type ApolloSegmentInput = {
   slug: string
   name: string
@@ -44,6 +49,26 @@ export const ApolloSegmentRepository = {
           where: onlyActive ? { active: true } : undefined,
           orderBy: { name: 'asc' },
         }),
+      )
+    } catch (error) {
+      return err(dbError('Failed to list Apollo segments', error))
+    }
+  },
+
+  /** Every segment (reviewed or not) with how many keywords it has. */
+  async listWithCounts(): Promise<Result<ApolloSegmentWithCounts[]>> {
+    try {
+      const rows = await prisma.apolloSegment.findMany({
+        orderBy: { name: 'asc' },
+        include: { keywords: { select: { status: true } } },
+      })
+      return ok(
+        rows.map(({ keywords, ...segment }) => ({
+          ...segment,
+          keywordCount: keywords.length,
+          activeKeywordCount: keywords.filter((k) => k.status === 'ACTIVE')
+            .length,
+        })),
       )
     } catch (error) {
       return err(dbError('Failed to list Apollo segments', error))

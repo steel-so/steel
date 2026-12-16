@@ -9,6 +9,10 @@ import {
   SetWorkspaceStatusSchema,
   TriggerBackupSchema,
 } from '@/src/schemas/admin.schema'
+import {
+  UpdateApolloKeywordSchema,
+  UpdateApolloSegmentSchema,
+} from '@/src/schemas/apollo-catalog.schema'
 import { AnalyticsQuerySchema } from '@/src/schemas/admin-analytics.schema'
 import { CreateChangelogSchema } from '@/src/schemas/changelog.schema'
 import { UpdateCrmNewsletterSettingsSchema } from '@/src/schemas/crm-newsletter.schema'
@@ -40,6 +44,8 @@ import { flag, PLATFORM_ADMIN_ERRORS } from '../common'
 import type { ErrorEntry, OpenApiRegistry, RouteConfig } from '../registry'
 import {
   AdminAnalyticsDTO,
+  AdminApolloKeywordDTO,
+  AdminApolloSegmentDTO,
   AdminAuditEntryDTO,
   AdminBackupDTO,
   AdminFeatureDTO,
@@ -213,6 +219,60 @@ const routes: RouteConfig[] = [
       200: { description: 'Workspace.', schema: PlatformFlagWorkspaceDTO },
     },
     errors: [WORKSPACE_NOT_FOUND],
+  }),
+  admin({
+    method: 'get',
+    path: '/admin/apollo-segments',
+    tags: ['Admin · Catálogo Apollo'],
+    summary: 'Listar segmentos do catálogo da Apollo',
+    description:
+      'Catálogo global (igual para todos os workspaces), com a contagem de palavras-chave. Segmentos inativos estão pendentes de revisão.',
+    responses: {
+      200: {
+        description: 'Segmentos.',
+        schema: z.array(AdminApolloSegmentDTO),
+      },
+    },
+  }),
+  admin({
+    method: 'patch',
+    path: '/admin/apollo-segments/{id}',
+    params: { id: 'ID do segmento.' },
+    tags: ['Admin · Catálogo Apollo'],
+    summary: 'Editar, ativar ou desativar um segmento',
+    consent: true,
+    body: UpdateApolloSegmentSchema,
+    responses: {
+      200: { description: 'Segmento.', schema: AdminApolloSegmentDTO },
+    },
+    errors: ['RESOURCE_NOT_FOUND'],
+  }),
+  admin({
+    method: 'get',
+    path: '/admin/apollo-segments/{id}/keywords',
+    params: { id: 'ID do segmento.' },
+    tags: ['Admin · Catálogo Apollo'],
+    summary: 'Palavras-chave de um segmento',
+    description: 'Com a última contagem (sem custo) de cada uma.',
+    responses: {
+      200: {
+        description: 'Palavras-chave.',
+        schema: z.array(AdminApolloKeywordDTO),
+      },
+    },
+  }),
+  admin({
+    method: 'patch',
+    path: '/admin/apollo-keywords/{id}',
+    params: { id: 'ID da palavra-chave.' },
+    tags: ['Admin · Catálogo Apollo'],
+    summary: 'Ligar ou desligar uma palavra-chave',
+    consent: true,
+    body: UpdateApolloKeywordSchema,
+    responses: {
+      200: { description: 'Palavra-chave.', schema: AdminApolloKeywordDTO },
+    },
+    errors: ['RESOURCE_NOT_FOUND'],
   }),
   admin({
     method: 'get',

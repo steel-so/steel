@@ -40,6 +40,14 @@ export const ApolloKeywordRepository = {
     }
   },
 
+  async findById(id: string): Promise<Result<ApolloKeyword | null>> {
+    try {
+      return ok(await prisma.apolloKeyword.findUnique({ where: { id } }))
+    } catch (error) {
+      return err(dbError('Failed to find Apollo keyword', error))
+    }
+  },
+
   async findByNormalized(
     normalizedTerms: string[],
   ): Promise<Result<ApolloKeyword[]>> {
