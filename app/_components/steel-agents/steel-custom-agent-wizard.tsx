@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { SteelAiModelPicker } from '@/app/_components/steel-ai/steel-ai-model-picker'
+import { SteelAiModelSelector } from '@/app/_components/steel-ai/steel-ai-model-selector'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -177,10 +177,14 @@ export function SteelCustomAgentWizard({
           <div className='grid gap-2'>
             <Label>Modelo de IA</Label>
             {models.length > 0 ? (
-              <SteelAiModelPicker
+              <SteelAiModelSelector
                 models={models}
-                value={modelKey}
+                defaultKey={capabilities.data?.modelKey ?? null}
+                value={answers.modelKey}
                 onChange={(key) => set('modelKey', key)}
+                effort={answers.reasoningEffort ?? null}
+                onEffortChange={(effort) => set('reasoningEffort', effort)}
+                align='start'
                 className='h-9 w-fit border px-3'
               />
             ) : (
@@ -189,8 +193,7 @@ export function SteelCustomAgentWizard({
               </p>
             )}
             <p className='text-muted-foreground text-xs'>
-              Só aparecem os modelos habilitados no workspace, com o preço por
-              1 milhão de tokens.
+              Só aparecem os provedores e modelos habilitados no workspace.
             </p>
           </div>
         ) : null}

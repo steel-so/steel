@@ -21,12 +21,12 @@ function setup(canManage: boolean, createdById: string | null) {
 }
 
 describe('SteelAiAgentModelControl', () => {
-  it('is disabled without permission to edit the agent', async () => {
+  it('is read-only text, not openable, without permission to edit the agent', async () => {
     setup(false, 'someone-else')
-    const trigger = await screen.findByRole('button', {
-      name: 'Modelo: GPT-4o mini',
-    })
-    await waitFor(() => expect(trigger.hasAttribute('disabled')).toBe(true))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Modelo:/ })).toBeNull(),
+    )
+    expect(await screen.findByText('GPT-4o mini')).toBeTruthy()
   })
 
   it('is enabled for who manages agents', async () => {

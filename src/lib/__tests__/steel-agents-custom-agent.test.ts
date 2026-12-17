@@ -34,6 +34,15 @@ describe('custom agent wizard', () => {
     })
   })
 
+  it('sends the reasoning effort only when one was chosen', () => {
+    expect(buildCustomAgentInput(answers, 'u1')).not.toHaveProperty(
+      'reasoningEffort',
+    )
+    expect(
+      buildCustomAgentInput({ ...answers, reasoningEffort: 'high' }, 'u1'),
+    ).toMatchObject({ reasoningEffort: 'high' })
+  })
+
   it('asks for name and instructions on the identity step only', () => {
     expect(
       customAgentStepProblems('IDENTITY', DEFAULT_CUSTOM_AGENT_ANSWERS),

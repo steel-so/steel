@@ -9,7 +9,7 @@ import {
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import type { AiReasoningEffort } from '@/src/lib/ai/models'
 import { useSteelAiWorkspace } from './steel-ai-context'
-import { SteelAiModelSearchPicker } from './steel-ai-model-search-picker'
+import { SteelAiModelSelector } from './steel-ai-model-selector'
 
 /**
  * Model of the agent of the conversation, at the top of its chat. The model
@@ -60,14 +60,15 @@ export function SteelAiAgentModelControl({
   }
 
   return (
-    <SteelAiModelSearchPicker
+    <SteelAiModelSelector
       models={caps.models}
       defaultKey={caps.modelKey}
       value={modelKey}
       onChange={change}
       effort={reasoningEffort}
       onEffortChange={changeEffort}
-      disabled={!canEdit || update.isPending}
+      readOnly={!canEdit}
+      disabled={update.isPending}
       className='max-w-40 sm:max-w-56'
     />
   )
