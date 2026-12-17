@@ -357,6 +357,7 @@ cada deploy; regere esta tabela antes de enviar.
 | `crm_apollo_check_duplicates` | Checando duplicados no CRM | leitura | sim | só contagens |
 | `crm_apollo_estimate_cost` | Estimando custo em créditos Apollo | leitura | sim | saldo pode vir desconhecido |
 | `crm_apollo_propose_import` | Propondo importação do Apollo | escrita (criar) | com `mcp:write` | confirmação humana no Steel (sempre, gasta créditos Apollo) |
+| `crm_campaign_save_draft` | Salvando rascunho de campanha | escrita (criar) | com `mcp:write` | salva só o rascunho, não envia nada |
 
 **Comunicação**
 
