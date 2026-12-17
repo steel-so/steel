@@ -146,8 +146,11 @@ describe('<SteelAiChat /> — choice card', () => {
     routes(asked)
     renderSteelAi(<SteelAiChat conversationId='c1' />)
 
+    // The transcript loads after the composer: wait for the card itself.
+    expect(
+      await screen.findByRole('button', { name: 'WhatsApp' }),
+    ).toBeTruthy()
     const box = await screen.findByLabelText('Mensagem para o Steel AI')
-    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeTruthy()
     fireEvent.change(box, { target: { value: 'Prefiro conversar antes' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }))
 

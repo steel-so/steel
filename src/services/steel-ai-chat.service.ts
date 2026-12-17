@@ -797,10 +797,10 @@ export const SteelAiChatService = {
     // the question; the text sent is rebuilt from them, never the client's.
     let choice: ResolvedChoiceAnswer | null = null
     if (input.choiceAnswer) {
-      const resolved = await resolveChoiceAnswer(
-        conversationId,
-        input.choiceAnswer,
-      )
+      const resolved = await resolveChoiceAnswer(conversationId, {
+        ...input.choiceAnswer,
+        optionIds: input.choiceAnswer.optionIds ?? [],
+      })
       if (!resolved.ok) return resolved
       choice = resolved.value
     }
