@@ -78,9 +78,11 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const [modelKey, setModelKey] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [agentId, setAgentId] = useState<string | null>(() =>
-    search === undefined ? null : agentFromSearch(search),
-  )
+  // With `search` (from the server page) the agent is derived on every render,
+  // never stored: nothing can lag behind the URL when clicks come fast.
+  const [legacyAgentId, setLegacyAgentId] = useState<string | null>(null)
+  const agentId =
+    search === undefined ? legacyAgentId : agentFromSearch(search)
   const agent = useSteelAgent(workspaceId, agentId ?? '')
   const caps = capabilities.data
   // "Usar no chat" on the Skills page links here with ?skill=<slug>.
@@ -93,7 +95,7 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
     if (slug) setDraft(`/${slug} `)
     const prompt = promptFromSearch(current)
     if (prompt) setDraft(prompt)
-    setAgentId(agentFromSearch(current))
+    if (search === undefined) setLegacyAgentId(agentFromSearch(current))
   }, [search])
   // No conversation yet: files wait until it is created on submit.
   const files = useSteelAiDraftAttachments({

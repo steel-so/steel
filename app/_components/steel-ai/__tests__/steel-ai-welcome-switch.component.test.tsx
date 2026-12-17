@@ -61,3 +61,39 @@ describe('<SteelAiWelcome /> switching agents', () => {
     ).toBeTruthy()
   })
 })
+
+describe('<SteelAiWelcome /> fast switching', () => {
+  it('ends on the last agent after seven quick alternations', async () => {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/agents\/a1$/, data: agent('a1', 'Atendente') },
+      { match: /\/agents\/a2$/, data: agent('a2', 'Vendedor') },
+    ])
+    const ids = ['a1', 'a2', 'a1', 'a2', 'a1', 'a2', 'a1']
+    const view = renderSteelAi(<SteelAiWelcome key='a2' search='agent=a2' />)
+    for (const id of ids) {
+      view.rerender(
+        withSteelAi(<SteelAiWelcome key={id} search={`agent=${id}`} />),
+      )
+    }
+    expect(
+      await screen.findByRole('heading', { name: 'Atendente' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Vendedor' })).toBeNull()
+  })
+
+  it('follows the search prop without any key or effect lag', async () => {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/agents\/a1$/, data: agent('a1', 'Atendente') },
+      { match: /\/agents\/a2$/, data: agent('a2', 'Vendedor') },
+    ])
+    const view = renderSteelAi(<SteelAiWelcome search='agent=a1' />)
+    for (const id of ['a2', 'a1', 'a2', 'a1', 'a2']) {
+      view.rerender(withSteelAi(<SteelAiWelcome search={`agent=${id}`} />))
+    }
+    expect(
+      await screen.findByRole('heading', { name: 'Vendedor' }),
+    ).toBeTruthy()
+  })
+})
