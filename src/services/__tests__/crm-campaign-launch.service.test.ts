@@ -155,7 +155,6 @@ describe('CrmCampaignLaunchService.plan', () => {
       channels: ['EMAIL'],
       emailSubject: 'Novidades',
       emailFrom: 'contato@clinica.com',
-      emailSubject: 'Novidades',
       planRemaining: null,
       numberQuality: null,
       whatsappTemplate: null,
