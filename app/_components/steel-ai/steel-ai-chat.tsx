@@ -19,6 +19,7 @@ import {
   useShortcuts,
 } from '@/app/_components/shortcuts/shortcuts-provider'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
+import { useAgentAvatarState } from '@/app/_components/steel-agents/use-agent-avatar-state'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
@@ -130,6 +131,20 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const quotaExhausted = quota
     ? isQuotaExceeded(quota.usedUsd, quota.quotaUsd)
     : false
+
+  // Avatar state from signals the chat already has (no extra requests).
+  const lastReply = [...(messages.data ?? [])]
+    .reverse()
+    .find((message) => message.role === 'ASSISTANT')
+  const avatarState = useAgentAvatarState({
+    isStreaming: stream.isStreaming,
+    toolCalls: stream.live?.toolCalls ?? [],
+    pendingActions: [
+      ...(stream.live?.pendingActions ?? []),
+      ...(lastReply?.pendingActions ?? []),
+    ],
+    blocked: Boolean(stream.error) || aiDisabled || quotaExhausted,
+  })
 
   const scrollToBottom = useCallback((smooth = false) => {
     const node = scrollRef.current
@@ -329,8 +344,10 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
           chatAgent.data ? (
             <SteelAgentAvatarView
               avatarConfig={chatAgent.data.avatarConfig}
-              size={24}
+              size={28}
               className='shrink-0'
+              live
+              state={avatarState}
             />
           ) : null
         }
