@@ -46,7 +46,10 @@ import {
   buildSteelAgentTriggerMessage,
 } from '@/src/lib/steel-agents/prompt'
 import { runInSteelAgentContext } from '@/src/lib/steel-agents/run-context'
-import { effectiveToolMode } from '@/src/lib/steel-agents/tool-mode'
+import {
+  effectiveToolMode,
+  isToolBlockedInRun,
+} from '@/src/lib/steel-agents/tool-mode'
 import {
   contextExcerpt,
   diffGuard,
@@ -273,7 +276,11 @@ async function preflight(
   const tools = [
     ...availableTools(access.value, mode),
     ...mcp.value.filter((tool) => isToolAllowed(tool, access.value, mode)),
-  ].filter((tool) => allowedNames.has(tool.name))
+  ].filter(
+    (tool) =>
+      allowedNames.has(tool.name) &&
+      !isToolBlockedInRun(tool.name, run.triggerType),
+  )
 
   let ownerRole: Role | null = null
   if (policy.value?.restrictAuto) {

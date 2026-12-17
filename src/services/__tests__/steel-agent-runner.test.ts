@@ -1941,4 +1941,49 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
     ])
     expect(logs.create).not.toHaveBeenCalled()
   })
+
+  it('should not offer the draft and launch tools in a scheduled run', async () => {
+    const draft = stub('crm_campaign_save_draft', 'CREATE', importExecute)
+    registry.tools = [
+      stub('crm_apollo_propose_import', 'CREATE', importExecute),
+      draft,
+      stub('crm_campaign_propose_launch', 'ACTION', launchExecute),
+    ]
+    const tools = [
+      { toolName: 'crm_apollo_propose_import', mode: 'APPROVAL' as const },
+      { toolName: 'crm_campaign_save_draft', mode: 'APPROVAL' as const },
+      { toolName: 'crm_campaign_propose_launch', mode: 'APPROVAL' as const },
+    ]
+    const scheduled = setup({
+      run: { triggerType: 'SCHEDULE' },
+      tools,
+      rounds: [{ text: 'ok' }],
+    })
+    await executeSteelAgentRun('run1')
+    expect(scheduled.fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'crm_apollo_propose_import',
+    ])
+
+    const manual = setup({
+      run: { triggerType: 'MANUAL' },
+      tools,
+      rounds: [{ text: 'ok' }],
+    })
+    await executeSteelAgentRun('run1')
+    expect(manual.fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'crm_apollo_propose_import',
+      'crm_campaign_save_draft',
+      'crm_campaign_propose_launch',
+    ])
+  })
+
+  it('should not run a scheduled run of a switched-off agent', async () => {
+    const { fake } = setup({
+      run: { triggerType: 'SCHEDULE' },
+      agent: { enabled: false, mode: 'BOTH' },
+      rounds: [{ text: 'nunca' }],
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
+    expect(fake.chat).not.toHaveBeenCalled()
+  })
 })
