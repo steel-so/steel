@@ -496,6 +496,42 @@ describe('ask_user_choice — entity options (server side)', () => {
     }
   })
 
+  it('should strip long digit runs from a connection label', async () => {
+    connections.mockResolvedValue(
+      ok([
+        {
+          id: 'c1',
+          label: 'Vendas 11 99999-0000',
+          provider: 'META',
+          status: 'CONNECTED',
+          phoneNumber: '+5511999990000',
+        },
+      ] as never),
+    )
+    const data = await dataOf({
+      question: 'Qual número?',
+      kind: 'entity',
+      entityType: 'whatsapp_connection',
+    })
+    expect(data.options[0].label).toBe('Vendas')
+    expect(JSON.stringify(data)).not.toMatch(/\d{4}/)
+  })
+
+  it('should name a blank mailing list instead of starting with the count', async () => {
+    lists.mockResolvedValue(
+      ok([list({ name: '   ' }), list({ id: 'list-2', name: '\u200b' })]),
+    )
+    const data = await dataOf({
+      question: 'Qual lista?',
+      kind: 'entity',
+      entityType: 'mailing_list',
+    })
+    expect(data.options.map((o) => o.label)).toEqual([
+      'Lista sem nome (1.240 contatos)',
+      'Lista sem nome (1.240 contatos)',
+    ])
+  })
+
   it('should cut the list name, never the contact count', async () => {
     lists.mockResolvedValue(
       ok([list({ name: 'N'.repeat(200), memberCount: 1240 })]),

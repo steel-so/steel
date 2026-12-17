@@ -73,6 +73,9 @@ function option(
 
 /** Phone-like text: only digits, `+`, spaces, parentheses and hyphens. */
 const PHONE_LIKE = /^[\d+\s()-]+$/
+const UNNAMED_LIST = 'Lista sem nome'
+/** 8+ digits, possibly split by spaces, hyphens or parentheses. */
+const LONG_DIGIT_RUN = /\+?\d(?:[\s()-]*\d){7,}/g
 const GENERIC_CONNECTION_LABEL = 'Número WhatsApp'
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -91,7 +94,8 @@ function connectionName(label: string, phoneNumber: string | null): string {
   if (!text || PHONE_LIKE.test(text) || text === phoneNumber?.trim()) {
     return GENERIC_CONNECTION_LABEL
   }
-  return text
+  const stripped = text.replace(LONG_DIGIT_RUN, ' ').replace(/\s+/g, ' ').trim()
+  return stripped || GENERIC_CONNECTION_LABEL
 }
 
 type Resolver = (ctx: AiToolContext) => Promise<Result<ChoiceOption[]>>
@@ -110,7 +114,7 @@ const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
         .map((list) =>
           option(
             list.id,
-            list.name,
+            sanitizeChoiceText(list.name, LABEL_MAX) || UNNAMED_LIST,
             undefined,
             ` (${countLabel(list.memberCount, 'contato', 'contatos')})`,
           ),
