@@ -5,6 +5,7 @@ import type {
   AiMessageRole,
   Prisma,
 } from '@prisma/client'
+import { conflict } from '@/src/errors'
 import { aiConversationNotFound } from '@/src/errors/app-error'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -241,6 +242,39 @@ export const AiMessageRepository = {
     }
   },
 
+  /** The TOOL row of one tool call of a conversation (null when absent). */
+  async findToolResult(
+    conversationId: string,
+    toolCallId: string,
+    toolName: string,
+  ): Promise<Result<AiMessage | null>> {
+    try {
+      const row = await prisma.aiMessage.findFirst({
+        where: { conversationId, role: 'TOOL', toolCallId, toolName },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })
+      return ok(row)
+    } catch (error) {
+      return err(dbError('Failed to find AI tool result', error))
+    }
+  },
+
+  /** Whether the user wrote anything after `after` (a card is then closed). */
+  async hasUserMessageAfter(
+    conversationId: string,
+    after: Date,
+  ): Promise<Result<boolean>> {
+    try {
+      const row = await prisma.aiMessage.findFirst({
+        where: { conversationId, role: 'USER', createdAt: { gt: after } },
+        select: { id: true },
+      })
+      return ok(row !== null)
+    } catch (error) {
+      return err(dbError('Failed to check AI user messages', error))
+    }
+  },
+
   async countByRole(
     conversationId: string,
     role: AiMessageRole,
@@ -252,6 +286,46 @@ export const AiMessageRepository = {
       return ok(count)
     } catch (error) {
       return err(dbError('Failed to count AI messages', error))
+    }
+  },
+
+  /**
+   * Writes the USER row that answers a choice card. The TOOL row is locked
+   * (`FOR UPDATE`) and the "already closed" check runs again under the lock,
+   * so two concurrent answers to the same question cannot both be written:
+   * the second one waits, sees the first row and gets a CONFLICT.
+   */
+  async createChoiceAnswer(
+    toolMessageId: string,
+    row: CreateAiMessageInput,
+  ): Promise<Result<AiMessage>> {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ created_at: Date }[]>`
+          SELECT created_at FROM ai_messages
+          WHERE id = ${toolMessageId} AND conversation_id = ${row.conversationId}
+          FOR UPDATE`
+        if (locked.length === 0) {
+          return err(conflict('Esta pergunta já foi respondida ou expirou'))
+        }
+        const later = await tx.aiMessage.findFirst({
+          where: {
+            conversationId: row.conversationId,
+            role: 'USER',
+            createdAt: { gt: locked[0].created_at },
+          },
+          select: { id: true },
+        })
+        if (later) {
+          return err(conflict('Esta pergunta já foi respondida ou expirou'))
+        }
+        const created = await tx.aiMessage.create({
+          data: { ...row, createdAt: new Date(nextStamps(1)) },
+        })
+        return ok(created)
+      })
+    } catch (error) {
+      return err(dbError('Failed to create AI choice answer', error))
     }
   },
 

@@ -36,6 +36,20 @@ export const UpdateAiConversationSchema = z
   })
 export type UpdateAiConversationDTO = z.infer<typeof UpdateAiConversationSchema>
 
+/**
+ * The user's pick on an `ask_user_choice` card (ADR 0080). Everything here is
+ * untrusted: the server revalidates it against the options persisted with the
+ * question and builds the message text itself.
+ */
+export const AiChoiceAnswerInputSchema = z.object({
+  /** Tool call of the question being answered. */
+  toolCallId: z.string().trim().min(1).max(200),
+  optionIds: z.array(z.string().trim().min(1).max(64)).max(50).default([]),
+  /** Free text of "Outro…". */
+  other: z.string().max(500).optional(),
+})
+export type AiChoiceAnswerInput = z.output<typeof AiChoiceAnswerInputSchema>
+
 export const SendAiMessageSchema = z
   .object({
     /** May be empty when the message only carries attachments. */
@@ -52,11 +66,17 @@ export const SendAiMessageSchema = z
         `No máximo ${AI_ATTACHMENT_MAX_PER_MESSAGE} anexos por mensagem`,
       )
       .default([]),
+    /** Answers a choice card: the text sent is rebuilt from the options. */
+    choiceAnswer: AiChoiceAnswerInputSchema.optional(),
   })
-  .refine((v) => v.content.length > 0 || v.attachmentIds.length > 0, {
-    message: 'Mensagem não pode ser vazia',
-    path: ['content'],
-  })
+  .refine(
+    (v) =>
+      v.content.length > 0 || v.attachmentIds.length > 0 || !!v.choiceAnswer,
+    {
+      message: 'Mensagem não pode ser vazia',
+      path: ['content'],
+    },
+  )
 export type SendAiMessageDTO = z.infer<typeof SendAiMessageSchema>
 /** Request body as the client sends it (defaults not applied yet). */
 export type SendAiMessageInput = z.input<typeof SendAiMessageSchema>

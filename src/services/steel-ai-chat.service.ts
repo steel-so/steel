@@ -16,6 +16,10 @@ import {
   CAMPAIGN_READ_CARD_TOOLS,
   readCampaignCard,
 } from '@/src/lib/ai/campaign/campaign-card'
+import {
+  ASK_USER_CHOICE_TOOL_NAME,
+  readChoiceCard,
+} from '@/src/lib/ai/choice-card'
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
@@ -105,6 +109,10 @@ import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
 import { resolveChatAgent } from './steel-agent-chat'
 import { ensureSystemAgent } from './steel-agent-system'
+import {
+  type ResolvedChoiceAnswer,
+  resolveChoiceAnswer,
+} from './steel-ai-choice-answer'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -335,7 +343,7 @@ async function* runTurn(
     forceText: boolean,
   ): AsyncGenerator<
     SteelAiStreamEvent,
-    { content: string; proposed: boolean },
+    { content: string; proposed: boolean; raw?: Prisma.InputJsonValue },
     undefined
   > {
     const running = toAiToolCallDTO(toolCall, toolMeta, 'running')
@@ -354,6 +362,9 @@ async function* runTurn(
     let simulation: AiToolCallDTO['simulation']
     let citations: AiToolCallDTO['citations']
     let campaignCard: AiToolCallDTO['campaignCard']
+    let choiceCard: AiToolCallDTO['choiceCard']
+    /** Options offered by `ask_user_choice`, kept to revalidate the answer. */
+    let raw: Prisma.InputJsonValue | undefined
     // Teste: every write — memory included — is simulated here, on the
     // server; `execute` is never reached for it.
     const simulated =
@@ -419,6 +430,10 @@ async function* runTurn(
       if (run.ok && CAMPAIGN_READ_CARD_TOOLS.has(tool.name)) {
         campaignCard =
           readCampaignCard(tool.name, run.output.data) ?? undefined
+      }
+      if (run.ok && tool.name === ASK_USER_CHOICE_TOOL_NAME) {
+        choiceCard = readChoiceCard(run.output.data) ?? undefined
+        if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
       }
     } else if (
       input.mode === 'AUTOPILOT' &&
@@ -493,10 +508,11 @@ async function* runTurn(
       ...(simulation && { simulation }),
       ...(citations && { citations }),
       ...(campaignCard && { campaignCard }),
+      ...(choiceCard && { choiceCard }),
     }
     toolCalls.push(finished)
     yield { type: 'tool.end', call: finished }
-    return { content, proposed }
+    return { content, proposed, ...(raw && { raw }) }
   }
 
   try {
@@ -571,6 +587,7 @@ async function* runTurn(
           toolCallId: toolCall.id,
           toolName: toolCall.name,
           content: handled.content,
+          ...(handled.raw && { raw: handled.raw }),
         })
         toolMessages.push({
           role: 'tool',
@@ -760,7 +777,6 @@ export const SteelAiChatService = {
     const access = await resolveToolAccess(actorId, workspaceId)
     if (!access.ok) return access
     if (!access.value.aiEnabled) return err(aiDisabled())
-    const content = input.content?.trim() ?? ''
 
     const conversation = await AiConversationRepository.findById(
       conversationId,
@@ -777,6 +793,18 @@ export const SteelAiChatService = {
     if (conversation.value.archivedAt) {
       return err(conflict('Esta conversa é histórico e está somente leitura.'))
     }
+    // An answer to a choice card is revalidated against the options saved with
+    // the question; the text sent is rebuilt from them, never the client's.
+    let choice: ResolvedChoiceAnswer | null = null
+    if (input.choiceAnswer) {
+      const resolved = await resolveChoiceAnswer(conversationId, {
+        ...input.choiceAnswer,
+        optionIds: input.choiceAnswer.optionIds ?? [],
+      })
+      if (!resolved.ok) return resolved
+      choice = resolved.value
+    }
+    const content = choice ? choice.content : (input.content?.trim() ?? '')
     let chatAgentRowId = conversation.value.agentId
     if (!chatAgentRowId) {
       const system = await ensureSystemAgent(workspaceId)
@@ -837,7 +865,10 @@ export const SteelAiChatService = {
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),
         AiMessageRepository.listRecent(conversationId, HISTORY_MAX_ROWS),
-        resolveSkillInvocation(ctx, content),
+        // A picked label is data: it never invokes a skill ("/slug").
+        choice
+          ? Promise.resolve({ skill: null, content })
+          : resolveSkillInvocation(ctx, content),
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
       ])
@@ -871,14 +902,28 @@ export const SteelAiChatService = {
       })
     }
 
-    const saved = await AiMessageRepository.createMany([
-      { conversationId, role: 'USER', content },
-    ])
+    const userRow = {
+      conversationId,
+      role: 'USER' as const,
+      content,
+      ...(choice && { raw: choice.raw }),
+    }
+    // A choice answer is written under a lock on the question's TOOL row, so
+    // two concurrent answers cannot both land (the second gets a CONFLICT).
+    const saved = choice
+      ? await AiMessageRepository.createChoiceAnswer(
+          choice.toolMessageId,
+          userRow,
+        )
+      : await AiMessageRepository.createMany([userRow])
     if (!saved.ok) return saved
+    const userMessage = Array.isArray(saved.value)
+      ? saved.value[0]
+      : saved.value
     if (attachments.value.length > 0) {
       const bound = await AiAttachmentRepository.attachToMessage(
         attachments.value.map((a) => a.id),
-        saved.value[0].id,
+        userMessage.id,
       )
       if (!bound.ok) return bound
     }
@@ -889,10 +934,13 @@ export const SteelAiChatService = {
     )
 
     const skill = invocation.skill
-    const modelText =
+    const typedText =
       skill && !invocation.content.trim()
         ? `Execute a skill /${skill.slug}.`
         : invocation.content
+    const modelText = choice?.note
+      ? `${typedText}\n\n${choice.note}`
+      : typedText
     const system = buildSteelAiSystemPrompt({
       userName: user.value.name,
       workspaceName: workspace.value.name,

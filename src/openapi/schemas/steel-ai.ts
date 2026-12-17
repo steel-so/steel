@@ -132,6 +132,38 @@ const AiCampaignCard = z
       'Resultado de uma ferramenta de campanha (ADR 0078) para o cartão do chat: só contagens, amostra já mascarada e ids; nunca e-mail, telefone ou trecho de mensagem de pessoas.',
   })
 
+const AiChoiceCard = z
+  .object({
+    question: z.string().meta({ example: 'Qual canal da campanha?' }),
+    kind: z.enum(['single', 'multi', 'entity', 'confirm']),
+    entityType: z.string().optional(),
+    options: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        description: z.string().optional(),
+      }),
+    ),
+    allowOther: z.boolean(),
+    total: z.number().int().optional(),
+    truncated: z.boolean().optional(),
+    answer: z
+      .object({
+        optionIds: z.array(z.string()),
+        labels: z.array(z.string()),
+        other: z.string().optional(),
+      })
+      .optional()
+      .meta({ description: 'Presente depois que o usuário respondeu.' }),
+    expired: z.boolean().optional().meta({
+      description: 'O usuário digitou outra mensagem sem responder o cartão.',
+    }),
+  })
+  .meta({
+    description:
+      'Só em `ask_user_choice` (ADR 0080): a pergunta com opções clicáveis. Os rótulos são nomes e contagens do workspace, nunca dados pessoais.',
+  })
+
 const AiToolCallDTO = z.object({
   id: z.string(),
   name: z.string().meta({ example: 'ws_overview' }),
@@ -173,6 +205,7 @@ const AiToolCallDTO = z.object({
         'Só em `steel_search`: as fontes encontradas, mostradas como links abaixo da resposta.',
     }),
   campaignCard: AiCampaignCard.optional(),
+  choiceCard: AiChoiceCard.optional(),
 })
 
 export const AiPendingActionDTO = dto(
