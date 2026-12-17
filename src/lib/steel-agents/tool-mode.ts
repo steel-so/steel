@@ -19,3 +19,21 @@ export function effectiveToolMode(
   if (toolName && isAlwaysConfirmTool({ name: toolName })) return 'APPROVAL'
   return mode
 }
+
+/**
+ * Tools an agent never gets in a SCHEDULED run, whatever it was configured
+ * with (ADR 0078): the weekly routine only prospects and proposes the import;
+ * the draft and the launch proposal stay for the conversation, where a person
+ * is present to complete sender and legal basis.
+ */
+export const SCHEDULED_RUN_BLOCKED_TOOLS: ReadonlySet<string> = new Set([
+  'crm_campaign_save_draft',
+  'crm_campaign_propose_launch',
+])
+
+export function isToolBlockedInRun(
+  toolName: string,
+  triggerType: 'SCHEDULE' | 'EVENT' | 'MANUAL',
+): boolean {
+  return triggerType === 'SCHEDULE' && SCHEDULED_RUN_BLOCKED_TOOLS.has(toolName)
+}

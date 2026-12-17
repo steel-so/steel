@@ -629,3 +629,28 @@ describe('CrmApolloCampaignService leads VIEW for already-imported data', () => 
     })
   })
 })
+
+describe('read-only prospecting (what a scheduled agent run can call)', () => {
+  it('preview, duplicates and estimate only use the free first-page search', async () => {
+    // The Apollo service mock exposes `search` alone: reaching an import or
+    // an enrichment (credits) would throw instead of passing.
+    expectOk(await CrmApolloCampaignService.preview('u1', 'ws1', spec()))
+    expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        ApolloDuplicateCheckSchema.parse({ segment: 'clinicas' }),
+      ),
+    )
+    const estimate = expectOk(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', {
+        ...spec(),
+        revealPhones: false,
+      }),
+    )
+    expect(estimate.creditsSpent).toBe(0)
+    expect(estimate.isEstimate).toBe(true)
+    expect(search).toHaveBeenCalled()
+    for (const [, , dto] of search.mock.calls) expect(dto.page).toBe(1)
+  })
+})

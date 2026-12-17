@@ -1888,3 +1888,116 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     expect(runs.create).toHaveBeenCalled()
   })
 })
+
+describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', () => {
+  const importExecute = vi.fn()
+  const launchExecute = vi.fn()
+  const stub = (
+    name: string,
+    kind: AnySteelAiTool['kind'],
+    execute: typeof importExecute,
+  ): AnySteelAiTool => ({
+    name,
+    label: name,
+    module: 'CRM',
+    kind,
+    description: name,
+    parameters: { type: 'object', properties: {} },
+    parse: (args) => ok(args),
+    preview: async () => ok({ title: `Confirmar ${name}`, summary: name }),
+    execute,
+  })
+
+  it('should only propose import (scheduled) and launch (other triggers), even configured AUTO', async () => {
+    registry.tools = [
+      stub('crm_apollo_propose_import', 'CREATE', importExecute),
+      stub('crm_campaign_propose_launch', 'ACTION', launchExecute),
+    ]
+    setup({
+      run: { triggerType: 'MANUAL' },
+      agent: { mode: 'BOTH' },
+      tools: [
+        { toolName: 'crm_apollo_propose_import', mode: 'AUTO' },
+        { toolName: 'crm_campaign_propose_launch', mode: 'AUTO' },
+      ],
+      rounds: [
+        {
+          toolCalls: [
+            call('crm_apollo_propose_import', { segment: 'clínicas' }),
+            call('crm_campaign_propose_launch', { campaignId: 'c1' }),
+          ],
+        },
+      ],
+    })
+
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+
+    expect(importExecute).not.toHaveBeenCalled()
+    expect(launchExecute).not.toHaveBeenCalled()
+    expect(pending.create).toHaveBeenCalledTimes(2)
+    expect(pending.create.mock.calls.map((c) => c[0].toolName)).toEqual([
+      'crm_apollo_propose_import',
+      'crm_campaign_propose_launch',
+    ])
+    expect(logs.create).not.toHaveBeenCalled()
+  })
+
+  it('should not offer the draft and launch tools in a scheduled run', async () => {
+    const draft = stub('crm_campaign_save_draft', 'CREATE', importExecute)
+    registry.tools = [
+      stub('crm_apollo_propose_import', 'CREATE', importExecute),
+      draft,
+      stub('crm_campaign_propose_launch', 'ACTION', launchExecute),
+    ]
+    const tools = [
+      { toolName: 'crm_apollo_propose_import', mode: 'APPROVAL' as const },
+      { toolName: 'crm_campaign_save_draft', mode: 'APPROVAL' as const },
+      { toolName: 'crm_campaign_propose_launch', mode: 'APPROVAL' as const },
+    ]
+    const scheduled = setup({
+      run: { triggerType: 'SCHEDULE' },
+      tools,
+      rounds: [{ text: 'ok' }],
+    })
+    await executeSteelAgentRun('run1')
+    expect(scheduled.fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'crm_apollo_propose_import',
+    ])
+
+    const manual = setup({
+      run: { triggerType: 'MANUAL' },
+      tools,
+      rounds: [{ text: 'ok' }],
+    })
+    await executeSteelAgentRun('run1')
+    expect(manual.fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'crm_apollo_propose_import',
+      'crm_campaign_save_draft',
+      'crm_campaign_propose_launch',
+    ])
+  })
+
+  it('should not run a scheduled run of a switched-off agent', async () => {
+    const { fake } = setup({
+      run: { triggerType: 'SCHEDULE' },
+      agent: { enabled: false, mode: 'BOTH' },
+      rounds: [{ text: 'nunca' }],
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
+    expect(fake.chat).not.toHaveBeenCalled()
+  })
+
+  it('should only propose the import in a scheduled run, even configured AUTO', async () => {
+    registry.tools = [stub('crm_apollo_propose_import', 'CREATE', importExecute)]
+    setup({
+      run: { triggerType: 'SCHEDULE' },
+      agent: { mode: 'BOTH', triggerType: 'SCHEDULE', cron: '0 8 * * 1' },
+      tools: [{ toolName: 'crm_apollo_propose_import', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_apollo_propose_import', {})] }],
+    })
+
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(importExecute).not.toHaveBeenCalled()
+    expect(pending.create).toHaveBeenCalledTimes(1)
+  })
+})

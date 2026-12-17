@@ -186,4 +186,23 @@ describe('agent self-management tools', () => {
     agents.update.mockResolvedValueOnce(err(databaseError('down')))
     expectErr(await agentSetRoutineTool.execute(AGENT_CTX, args))
   })
+
+  it('creates the routine paused unless told otherwise', async () => {
+    const args = expectOk(agentSetRoutineTool.parse({ cron: '0 8 * * 1' }))
+    expect(args.enabled).toBe(false)
+    agents.update.mockResolvedValueOnce(ok({} as never))
+    const created = expectOk(await agentSetRoutineTool.execute(AGENT_CTX, args))
+    expect(created.summary).toBe('Rotina pausada')
+    expect(agents.update).toHaveBeenCalledWith(
+      'u1',
+      'ws1',
+      'ag1',
+      expect.objectContaining({ enabled: false, mode: 'BOTH' }),
+    )
+    const preview = agentSetRoutineTool.preview as NonNullable<
+      typeof agentSetRoutineTool.preview
+    >
+    const shown = expectOk(await preview(AGENT_CTX, args))
+    expect(JSON.stringify(shown.fields)).toContain('Pausada')
+  })
 })

@@ -20,6 +20,8 @@ export interface CustomAgentAnswers {
   color: (typeof CUSTOM_AGENT_COLORS)[number]['key']
   /** Shape of the avatar lib (`getExample` id); null = the default shape. */
   shapeId: string | null
+  /** Tools of the template (none for a plain chat agent). */
+  tools?: { toolName: string; mode: 'AUTO' | 'APPROVAL' }[]
 }
 
 export const DEFAULT_CUSTOM_AGENT_ANSWERS: CustomAgentAnswers = {
@@ -55,7 +57,7 @@ function avatarOf(answers: CustomAgentAnswers): Record<string, unknown> {
 }
 
 /**
- * Body of a chat-only agent: manual trigger (no routines), owned by who
+ * Body of a chat agent: manual trigger (no routines; a template may offer one in the chat), owned by who
  * creates it. Creation still goes through the governance of the workspace.
  */
 export function buildCustomAgentInput(
@@ -77,6 +79,6 @@ export function buildCustomAgentInput(
     ownerId,
     maxToolRounds: 8,
     monthlyRunCap: null,
-    tools: [],
+    tools: answers.tools ? answers.tools.map((tool) => ({ ...tool })) : [],
   }
 }

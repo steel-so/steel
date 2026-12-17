@@ -107,3 +107,46 @@ que o modelo não alcança.
   O card diz "Ao confirmar, você declara a base legal X" e a auditoria
   (`crm_campaign`/`accept`) registra `legalBasisDeclared` (quem e a base de cada
   canal ativo). Base vazia no canal ativo é pendência e bloqueia.
+
+## Adendo (2026-12-17): Agente de Campanhas pré-pronto (PR 4)
+
+- O "Agente de Campanhas" é um modelo do catálogo existente
+  (`CHAT_AGENT_TEMPLATES`, id `campaigns`), criado com um clique no assistente
+  de novo agente. Não há sistema paralelo: o modelo só preenche nome,
+  descrição, instruções e a lista de tools do agente comum.
+- Tools: prévia, duplicados e estimativa (leitura, automáticas), mais
+  `crm_apollo_propose_import`, `crm_campaign_save_draft` e
+  `crm_campaign_propose_launch`, todas em aprovação. Nenhuma tool de envio
+  direto. Importar e disparar seguem na lista "sempre confirma": mesmo
+  configuradas como AUTO, o runner (`effectiveToolMode`) as transforma em
+  `AiPendingAction`, e só o clique humano executa (ADR 0018/0021).
+- Rotina semanal: nada é agendado na criação (gatilho manual, sem cron). A
+  pedido explícito, o agente chama `agent_set_routine` (modo `BOTH`) com
+  `0 8 * * 1`; no código a rotina nasce **pausada** (`enabled` padrão `false`,
+  o card mostra "Pausada") e a pessoa a liga na tela do agente. A confirmação
+  da tool é o OK humano.
+- Regra do `enabled`: a chave governa só a execução autônoma (o runner e o
+  despacho agendado pulam agentes desligados) e **nunca** o chat. Mudança
+  desta PR: `resolveChatAgent` deixou de recusar agente desligado; continuam
+  valendo `agentAcceptsChat` e o kill switch do workspace. Antes, pausar o
+  agente também pausava a conversa.
+  Agente desligado também recusa execução manual e atribuição: não trabalha
+  sozinho nem recebe trabalho, mas pode ser consultado no chat (Tech Lead).
+- A execução agendada não recebe `crm_campaign_save_draft` nem
+  `crm_campaign_propose_launch`, qualquer que seja a configuração do agente
+  (`SCHEDULED_RUN_BLOCKED_TOOLS`, filtrado no runner com gatilho `SCHEDULE`):
+  só prévia, duplicados, custo estimado e a proposta de importação
+  (pendência). O relatório final traz contagens e custo, sem dados pessoais.
+  Rascunho e disparo (2ª confirmação) ficam para a conversa, depois que a
+  importação é aprovada, pois dependem da lista criada por ela e de remetente
+  e base legal que só a pessoa define.
+- Melhoria futura: postar o relatório da execução agendada no chat do agente
+  (hoje ele fica no resumo da execução).
+- Execução simultânea: o despacho agendado reivindica cada ocorrência de forma
+  atômica (`claimOccurrence`) e cada execução é reivindicada uma vez
+  (`QUEUED → RUNNING`); não foi criada trava nova. Auditoria e logs são os do
+  serviço de agentes e do runner (`steel_agent`, `steel_agent_run`), sem PII.
+- `crm_campaign_propose_launch` com id desconhecido ou fora de `DRAFT` devolve
+  os rascunhos disponíveis (nome e id, no máximo 10), como a lista de listas
+  do rascunho; a descrição manda usar o id de `crm_campaign_save_draft`, nunca
+  o nome.

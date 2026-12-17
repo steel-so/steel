@@ -133,7 +133,8 @@ const SetRoutineArgs = z
       .min(1)
       .max(64)
       .default(STEEL_AGENT_DEFAULT_TIMEZONE),
-    enabled: z.boolean().default(true),
+    // Born paused: the person turns the routine on in the Agents screen.
+    enabled: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
     const problem = steelAgentTriggerProblem({
@@ -155,7 +156,7 @@ export const agentSetRoutineTool: SteelAiTool<SetRoutineArgsT> = {
   kind: 'UPDATE',
   annotations: { destructiveHint: true, idempotentHint: true },
   description:
-    'Cria ou altera a rotina deste agente: ele passa a rodar sozinho num horário (cron de 5 campos, ex.: "0 9 * * 1-5" = dias úteis às 9h). Substitui a rotina anterior. Exige a confirmação da pessoa e a permissão de editar o agente. Para pausar, use enabled false.',
+    'Cria ou altera a rotina deste agente: ele passa a rodar sozinho num horário (cron de 5 campos, ex.: "0 9 * * 1-5" = dias úteis às 9h). Substitui a rotina anterior. Exige a confirmação da pessoa e a permissão de editar o agente. A rotina nasce PAUSADA (enabled false) e a pessoa a liga na tela do agente; só passe enabled true se ela pedir para já ligar. Pausar a rotina não impede a conversa.',
   parameters: {
     type: 'object',
     properties: {
@@ -167,7 +168,7 @@ export const agentSetRoutineTool: SteelAiTool<SetRoutineArgsT> = {
         type: 'string',
         description: `Fuso horário IANA (padrão ${STEEL_AGENT_DEFAULT_TIMEZONE}).`,
       },
-      enabled: { type: 'boolean', description: 'Rotina ativa (padrão true).' },
+      enabled: { type: 'boolean', description: 'Rotina ativa (padrão false: nasce pausada).' },
     },
     required: ['cron'],
     additionalProperties: false,
