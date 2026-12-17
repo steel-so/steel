@@ -72,6 +72,7 @@ export function conversation(
     modelKey: null,
     agentId: null,
     pinnedAt: null,
+    archivedAt: null,
     createdAt: '2026-10-06T12:00:00.000Z',
     updatedAt: '2026-10-06T12:00:00.000Z',
     ...over,

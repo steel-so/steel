@@ -89,6 +89,8 @@ export interface SteelAgentDTO {
   timezone: string
   eventKey: string | null
   enabled: boolean
+  /** The workspace's "Steel AI" system agent: cannot be deleted. */
+  isSystem: boolean
   owner: SteelAgentUserDTO | null
   createdById: string | null
   maxToolRounds: number

@@ -105,12 +105,18 @@ function withJsonFields<
 
 /** Steel Agents and their allowed tools. */
 export const SteelAgentRepository = {
+  /**
+   * Agents of the workspace. The Steel AI system agent is left out unless
+   * `includeSystem` (only the "Conversar com" list wants it): it is not
+   * editable, delegable or assignable like the others.
+   */
   async listByWorkspace(
     workspaceId: string,
+    includeSystem = false,
   ): Promise<Result<SteelAgentWithRelations[]>> {
     try {
       const agents = await prisma.steelAgent.findMany({
-        where: { workspaceId },
+        where: { workspaceId, ...(includeSystem ? {} : { systemKey: null }) },
         include: AGENT_INCLUDE,
         orderBy: { createdAt: 'desc' },
       })
@@ -122,9 +128,54 @@ export const SteelAgentRepository = {
 
   async countByWorkspace(workspaceId: string): Promise<Result<number>> {
     try {
-      return ok(await prisma.steelAgent.count({ where: { workspaceId } }))
+      // The system agent (Steel AI) never counts against the plan limit.
+      return ok(
+        await prisma.steelAgent.count({
+          where: { workspaceId, systemKey: null },
+        }),
+      )
     } catch (error) {
       return err(dbError('Failed to count steel agents', error))
+    }
+  },
+
+  /** The workspace's system agent, if it was already created. */
+  async findSystem(
+    workspaceId: string,
+    systemKey: string,
+  ): Promise<Result<SteelAgentWithRelations | null>> {
+    try {
+      const agent = await prisma.steelAgent.findFirst({
+        where: { workspaceId, systemKey },
+        include: AGENT_INCLUDE,
+      })
+      return ok(agent)
+    } catch (error) {
+      return err(dbError('Failed to find system steel agent', error))
+    }
+  },
+
+  /**
+   * Creates the system agent. `created: false` means another request won the
+   * race (unique violation on workspace + key): the caller re-reads it.
+   */
+  async createSystem(data: {
+    workspaceId: string
+    systemKey: string
+    name: string
+    description: string
+    instructions: string
+  }): Promise<Result<{ created: boolean }>> {
+    try {
+      await prisma.steelAgent.create({
+        data: { ...data, triggerType: 'MANUAL', mode: 'CHAT', enabled: true },
+      })
+      return ok({ created: true })
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'P2002') {
+        return ok({ created: false })
+      }
+      return err(dbError('Failed to create system steel agent', error))
     }
   },
 
@@ -218,6 +269,11 @@ export const SteelAgentRepository = {
       // reaches the default Steel IA (conversations are kept on purpose).
       const deletedAt = new Date()
       await prisma.$transaction([
+        // Its chats stay as read-only history (ADR 0079).
+        prisma.aiConversation.updateMany({
+          where: { agentId: id, archivedAt: null },
+          data: { archivedAt: deletedAt },
+        }),
         prisma.aiMemory.updateMany({
           where: { agentId: id, deletedAt: null },
           data: { deletedAt },

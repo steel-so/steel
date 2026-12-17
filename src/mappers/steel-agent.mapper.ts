@@ -69,6 +69,7 @@ export function toSteelAgentDTO(
     timezone: agent.timezone,
     eventKey: agent.eventKey,
     enabled: agent.enabled,
+    isSystem: agent.systemKey !== null,
     owner: agent.owner
       ? {
           id: agent.owner.id,

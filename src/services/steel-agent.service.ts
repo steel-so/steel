@@ -9,7 +9,7 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { forbidden } from '@/src/errors'
+import { conflict, forbidden } from '@/src/errors'
 import {
   aiModelNotEnabled,
   steelAgentAutoNotAllowed,
@@ -47,6 +47,10 @@ import {
   normalizeSteelAgentTrigger,
   steelAgentTriggerProblem,
 } from '@/src/lib/steel-agents/schedule'
+import {
+  isSystemAgent,
+  SYSTEM_AGENT_EDITABLE_FIELDS,
+} from '@/src/lib/steel-agents/system-agent'
 import { effectiveToolMode } from '@/src/lib/steel-agents/tool-mode'
 import { versionContentChanged } from '@/src/lib/steel-agents/versions'
 import {
@@ -85,6 +89,7 @@ import type {
 import { isModelUsable } from './ai-settings.service'
 import { checkSteelAiMode } from './ai-conversation.service'
 import { assertMember, type MembershipContext } from './authz'
+import { ensureSystemAgent } from './steel-agent-system'
 import { SteelAgentVersionService } from './steel-agent-version.service'
 import { loadMcpAgentTools } from './steel-mcp-tools'
 
@@ -472,13 +477,24 @@ export const SteelAgentService = {
   async list(
     actorId: string,
     workspaceId: string,
+    includeSystem = false,
   ): Promise<Result<SteelAgentDTO[]>> {
     const membership = await assertMember(actorId, workspaceId, {
       resource: RESOURCE,
       action: 'VIEW',
     })
     if (!membership.ok) return membership
-    const agents = await SteelAgentRepository.listByWorkspace(workspaceId)
+    // Management lists, pickers and delegation never show the "Steel AI"
+    // system agent; only the "Conversar com" list asks for it (and it is
+    // created on the first visit).
+    if (includeSystem) {
+      const system = await ensureSystemAgent(workspaceId)
+      if (!system.ok) return system
+    }
+    const agents = await SteelAgentRepository.listByWorkspace(
+      workspaceId,
+      includeSystem,
+    )
     if (!agents.ok) return agents
     const { kindOf } = await toolLookups(workspaceId)
     return ok(agents.value.map((agent) => toSteelAgentDTO(agent, kindOf)))
@@ -682,16 +698,24 @@ export const SteelAgentService = {
 
     const current = await SteelAgentRepository.findById(agentId, workspaceId)
     if (!current.ok) return current
-    if (
-      !mayChangeAgent(
-        membership.value,
-        policy.value,
-        'EDIT',
-        actorId,
-        current.value.createdById,
-      )
-    ) {
-      return err(forbidden())
+    // The system agent has no creator: only managers customize it.
+    const mayEdit = isSystemAgent(current.value)
+      ? canManageSteelAgents(membership.value)
+      : mayChangeAgent(
+          membership.value,
+          policy.value,
+          'EDIT',
+          actorId,
+          current.value.createdById,
+        )
+    if (!mayEdit) return err(forbidden())
+    if (isSystemAgent(current.value)) {
+      const allowed = new Set<string>(SYSTEM_AGENT_EDITABLE_FIELDS)
+      if (Object.keys(dto).some((key) => !allowed.has(key))) {
+        return err(
+          conflict('O agente Steel AI é do sistema: só avatar e modelo mudam.'),
+        )
+      }
     }
 
     if (dto.modelKey) {
@@ -870,6 +894,11 @@ export const SteelAgentService = {
       )
     ) {
       return err(forbidden())
+    }
+    if (isSystemAgent(current.value)) {
+      return err(
+        conflict('O agente Steel AI é do sistema e não pode ser excluído.'),
+      )
     }
     const deleted = await SteelAgentRepository.delete(agentId)
     if (!deleted.ok) return deleted

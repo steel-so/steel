@@ -4,13 +4,12 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { useSteelAiConversation } from '@/src/hooks/use-steel-ai'
 import { SteelAiAgentsNav } from './steel-ai-agents-nav'
 import { useSteelAiWorkspace } from './steel-ai-context'
-import { SteelAiHistory } from './steel-ai-history'
 
 const RESERVED_AI_SEGMENTS = new Set(['agentes'])
 
 /**
- * `/acme/ai/<id>` → "<id>" (null on the new-chat screen and on the agents
- * pages, whose segments are routes, not conversation ids).
+ * `/acme/ai/<id>` → "<id>" (null on the agent-opening screen and on the
+ * agents pages, whose segments are routes, not conversation ids).
  */
 export function conversationIdFromPath(pathname: string): string | null {
   const match = /\/ai\/([^/?#]+)\/?$/.exec(pathname)
@@ -20,9 +19,11 @@ export function conversationIdFromPath(pathname: string): string | null {
 }
 
 /**
- * Body of the Steel AI context sidebar: who to talk to (Steel IA or a
- * custom agent) and the history of that choice. The agent comes from
- * `?agent=` on the new-chat screen, or from the open conversation.
+ * Body of the Steel AI context sidebar (ADR 0079): one row per agent, the
+ * Steel AI system agent included. No "Recentes" and no "Novo chat": each
+ * agent has a single conversation, and older ones live under the agent's
+ * "Histórico". The agent in focus comes from `?agent=` or from the open
+ * conversation.
  */
 export function SteelAiSidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { workspaceId } = useSteelAiWorkspace()
@@ -34,14 +35,5 @@ export function SteelAiSidebar({ onNavigate }: { onNavigate?: () => void }) {
     ? (conversation.data?.agentId ?? null)
     : (search.get('agent') ?? null)
 
-  return (
-    <div className='flex flex-col gap-4'>
-      <SteelAiAgentsNav agentId={agentId} onNavigate={onNavigate} />
-      <SteelAiHistory
-        key={agentId ?? 'default'}
-        agentId={agentId}
-        onNavigate={onNavigate}
-      />
-    </div>
-  )
+  return <SteelAiAgentsNav agentId={agentId} onNavigate={onNavigate} />
 }

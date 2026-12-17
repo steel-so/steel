@@ -104,3 +104,52 @@ implementada, cada migração segue estas regras:
   workspace; desligá-lo bloqueia o chat padrão, e a interface deve explicar o
   motivo em vez de mostrar uma conversa vazia.
 - Revisitar se surgir demanda real por conversas paralelas com o mesmo agente.
+
+## Implementação e reversão
+
+Migração `20261230100000_steel_ai_one_conversation_per_agent` (aditiva e
+idempotente; só vai a produção com o OK do membro do produto):
+
+- `steel_agents.system_key` (único por workspace) marca o agente de sistema
+  `steel-ai`; `ai_conversations.archived_at` marca o histórico.
+- Backfill: cria o agente de sistema (id determinístico) nos workspaces com
+  conversa sem agente e aponta essas conversas para ele.
+- Antes do índice, arquiva (sem apagar) as conversas ativas excedentes por
+  (workspace, agente, usuário), mantendo a mais recente.
+- Índice único parcial `ai_conversations_active_agent_user_key` só sobre as
+  conversas ativas (`archived_at` e `deleted_at` nulos, `agent_id` não nulo).
+
+Código: `ensureSystemAgent` cria o agente sob demanda; abrir um agente é
+get-or-create (violação de unicidade relê a vencedora); conversa arquivada é
+somente leitura (409). A criação do agente de sistema não conta no limite do
+plano. O agente de sistema só aceita mudar avatar e modelo e não é excluído.
+
+Reversão: `rollback.sql` na pasta da migração, executado à mão em transação:
+remove o índice, devolve `agent_id` nulo às conversas do agente de sistema e
+zera `archived_at`. As colunas ficam (inofensivas) e nada é apagado; a
+exclusão dos agentes de sistema é opcional e vem comentada. Desfazer o
+arquivamento volta a permitir várias conversas por agente e usuário.
+
+### Ajustes da revisão
+
+- **Modelo do agente de sistema:** o `modelKey` salvo vale como configuração do
+  agente e é o primeiro candidato do chat; a lista de modelos habilitados do
+  workspace continua validando, e um modelo inválido cai no padrão. O seletor
+  de modelo do composer grava no agente, não na conversa.
+- **Lista de gerenciamento:** `GET /agents` não devolve o agente de sistema
+  (`systemKey` nulo); só `?includeSystem=true` (lista "Conversar com") o
+  inclui. Seletores de delegação, atribuição e menção usam a lista padrão.
+- **Personalização:** avatar e modelo do Steel AI abrem pela engrenagem do
+  topo do chat (só admins), com um editor restrito que envia apenas esses dois
+  campos, sem nome, instruções ou gatilho.
+- **Conversa vazia:** qualquer agente, inclusive o Steel AI, mostra as
+  sugestões na própria conversa; `/ai` abre a conversa do Steel AI. A tela de
+  boas-vindas só aparece com `?prompt=` ou `?skill=`.
+- **Decisão aceita:** `ensureSystemAgent` roda no `GET` da lista com
+  `includeSystem=true` (escrita na leitura), de forma idempotente e tolerante a
+  corrida, para o agente existir desde a primeira visita.
+- **Índice parcial:** o índice único parcial de `ai_conversations` é criado na
+  migração normal, sem `CONCURRENTLY`, depois de arquivar as conversas
+  excedentes. A contagem de linhas da tabela não foi verificada (sem acesso
+  de leitura ao banco). Se o QA ou o deploy notar lentidão, a alternativa é um
+  índice `CONCURRENTLY` em migração separada.

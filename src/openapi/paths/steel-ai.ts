@@ -84,7 +84,7 @@ const routes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Listar conversas',
     description:
-      'Conversas do usuário no workspace: fixadas primeiro, depois `updatedAt` desc (máx. 100). `q` filtra pelo título.',
+      'Conversas do usuário com um agente (`agentId`; ausente = agente de sistema Steel AI): fixadas primeiro, depois `updatedAt` desc (máx. 100). `q` filtra pelo título. `archived=true` lista o histórico somente leitura em vez da conversa ativa.',
     query: ListAiConversationsQuerySchema,
     responses: {
       200: { description: 'Conversas.', schema: z.array(AiConversationDTO) },
@@ -95,13 +95,16 @@ const routes: RouteConfig[] = [
     method: 'post',
     path: '/workspaces/{id}/ai/conversations',
     tags: [TAG],
-    summary: 'Criar conversa',
+    summary: 'Abrir a conversa do agente',
     description:
-      'Abre uma conversa vazia. `mode`: `EXPLORE` (Ask, só leitura, padrão), `AGENT` (Build: propõe escritas que o usuário confirma) `AUTOPILOT` (escritas executam na hora, registradas no histórico de ações da IA) ou `TEST` (Teste: leituras reais, escritas simuladas — disponível sempre que a IA está ligada). `modelKey` opcional fixa o modelo da conversa.',
+      'Obtém ou cria (idempotente) a única conversa ativa do usuário com o agente `agentId` (ausente = agente de sistema Steel AI); se já existe, devolve a existente e ignora `mode`/`modelKey`. O agente precisa aceitar conversa e o workspace não pode estar em parada de emergência. `mode`: `EXPLORE` (Ask, só leitura, padrão), `AGENT` (Build: propõe escritas que o usuário confirma) `AUTOPILOT` (escritas executam na hora, registradas no histórico de ações da IA) ou `TEST` (Teste: leituras reais, escritas simuladas — disponível sempre que a IA está ligada). `modelKey` opcional fixa o modelo da conversa.',
     consent: true,
     body: CreateAiConversationSchema,
     responses: {
-      201: { description: 'Conversa criada.', schema: AiConversationDTO },
+      201: {
+        description: 'Conversa criada ou a já existente (sempre 201).',
+        schema: AiConversationDTO,
+      },
     },
     errors: [...MEMBER, AGENT_OFF, AUTOPILOT_OFF, MODEL_OFF],
   },

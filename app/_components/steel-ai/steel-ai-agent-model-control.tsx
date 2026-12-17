@@ -22,6 +22,7 @@ export function SteelAiAgentModelControl({
   modelKey,
   reasoningEffort = null,
   createdById,
+  isSystem = false,
 }: {
   workspaceId: string
   agentId: string
@@ -31,6 +32,7 @@ export function SteelAiAgentModelControl({
   reasoningEffort?: AiReasoningEffort | null
   /** Creator of the agent; managers and (with create access) its creator may edit it. */
   createdById: string | null
+  isSystem?: boolean
 }) {
   const { userId } = useSteelAiWorkspace()
   const catalog = useSteelAgentCatalog(workspaceId)
@@ -39,9 +41,13 @@ export function SteelAiAgentModelControl({
   const caps = capabilities.data
   // Same rule as the agent settings ("Cérebro"): manager, or the creator
   // with create access.
+  // The system agent has no creator and is managers-only.
   const canEdit =
     (catalog.data?.canManage ?? false) ||
-    ((catalog.data?.canCreate ?? false) && !!userId && createdById === userId)
+    (!isSystem &&
+      (catalog.data?.canCreate ?? false) &&
+      !!userId &&
+      createdById === userId)
   if (!caps || caps.models.length === 0) return null
 
   function change(next: string | null) {

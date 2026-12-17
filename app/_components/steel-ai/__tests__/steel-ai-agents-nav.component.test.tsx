@@ -1,10 +1,12 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mockFetch } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import { chatAgentsOf, SteelAiAgentsNav } from '../steel-ai-agents-nav'
 import { conversationIdFromPath } from '../steel-ai-sidebar'
 import { renderSteelAi } from './steel-ai-test-utils'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/acme/ai' }))
 
 const agent = (over: Partial<SteelAgentDTO>) =>
   ({
@@ -13,11 +15,13 @@ const agent = (over: Partial<SteelAgentDTO>) =>
     description: null,
     mode: 'CHAT',
     enabled: true,
+    isSystem: false,
     avatarConfig: { color: 'blue' },
     ...over,
   }) as unknown as SteelAgentDTO
 
 const AGENTS = [
+  agent({ id: 'sys', name: 'Steel AI', isSystem: true }),
   agent({ id: 'a2', name: 'Redator', mode: 'BOTH' }),
   agent({ id: 'a1', name: 'Atendente' }),
   agent({ id: 'a3', name: 'Rotina', mode: 'AUTONOMOUS' }),
@@ -27,8 +31,8 @@ const AGENTS = [
 const USAGE = [{ agentId: 'a2', costUsd: 0.42, calls: 7 }]
 
 describe('chatAgentsOf()', () => {
-  it('keeps active chat and both agents, sorted by name', () => {
-    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['a1', 'a2'])
+  it('keeps active chat and both agents, system first then by name', () => {
+    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['sys', 'a1', 'a2'])
   })
 })
 
@@ -46,10 +50,13 @@ describe('conversationIdFromPath()', () => {
 })
 
 describe('<SteelAiAgentsNav />', () => {
-  it('links to a new chat with each agent and marks the current one', async () => {
+  it('links to each agent (Steel AI included) and marks the current one', async () => {
     mockFetch([
       { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
-      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+      {
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+        data: AGENTS,
+      },
     ])
     renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
 
@@ -59,9 +66,10 @@ describe('<SteelAiAgentsNav />', () => {
     expect(
       screen.getByRole('link', { name: /^Redator/ }).getAttribute('href'),
     ).toBe('/acme/ai?agent=a2')
+    // The Steel AI system agent is a regular row, not a special entry.
     expect(
       screen.getByRole('link', { name: 'Steel AI' }).getAttribute('href'),
-    ).toBe('/acme/ai')
+    ).toBe('/acme/ai?agent=sys')
     expect(await screen.findByTitle('Gasto neste mês')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()
@@ -76,7 +84,7 @@ describe('<SteelAiAgentsNav />', () => {
     mockFetch([
       { match: /\/agents\/usage$/, data: [] },
       {
-        match: /\/workspaces\/ws_1\/agents$/,
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
         data: [agent({ mode: 'AUTONOMOUS' })],
       },
     ])
@@ -89,11 +97,37 @@ describe('<SteelAiAgentsNav />', () => {
     expect(container.querySelector('nav')).toBeNull()
   })
 
+  it('opens a read-only history of old conversations per agent', async () => {
+    const spy = mockFetch([
+      { match: /\/agents\/usage$/, data: [] },
+      {
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+        data: AGENTS,
+      },
+      {
+        match: /\/ai\/conversations\?/,
+        data: [{ id: 'old1', title: 'Conversa antiga', updatedAt: '2026-01-02' }],
+      },
+    ])
+    renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Histórico de Atendente' }),
+    )
+    const old = await screen.findByRole('link', { name: /Conversa antiga/ })
+    expect(old.getAttribute('href')).toBe('/acme/ai/old1')
+    expect(
+      spy.mock.calls.some(([url]) => String(url).includes('archived=true')),
+    ).toBe(true)
+  })
+
   it('warms the agent when the pointer reaches its link', async () => {
     const spy = mockFetch([
       { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
       { match: /\/workspaces\/ws_1\/agents\/a2$/, data: AGENTS[0] },
-      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+      {
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+        data: AGENTS,
+      },
     ])
     renderSteelAi(<SteelAiAgentsNav agentId={null} />)
     const link = await screen.findByRole('link', { name: /^Redator/ })

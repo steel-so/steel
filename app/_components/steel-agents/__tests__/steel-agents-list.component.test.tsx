@@ -27,7 +27,7 @@ function routes(
   agents: SteelAgentDTO[],
   agentsEnabled = true,
 ) {
-  mockFetch([
+  return mockFetch([
     { match: /\/ai-settings$/, data: { agentsEnabled } },
     {
       match: /\/workspaces\/ws_1\/agents\/catalog$/,
@@ -40,6 +40,17 @@ function routes(
 }
 
 describe('<SteelAgentsList />', () => {
+  it('asks for the management list without the Steel AI system agent', async () => {
+    const spy = routes({ canManage: false, canCreate: false }, [agent({})])
+    renderSteelAi(
+      <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
+    )
+    await screen.findByRole('link', { name: /Atendente/ })
+    const urls = spy.mock.calls.map(([url]) => String(url))
+    expect(urls.some((url) => /\/agents$/.test(url))).toBe(true)
+    expect(urls.some((url) => url.includes('includeSystem'))).toBe(false)
+  })
+
   it('lists chat and routine agents and opens each detail', async () => {
     routes({ canManage: false, canCreate: false }, [
       agent({}),

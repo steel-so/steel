@@ -74,13 +74,27 @@ export interface SteelAgentVersionEditInput {
 /** Run states that will change on their own (poll while visible). */
 const LIVE = new Set(['QUEUED', 'RUNNING'])
 
-export function useSteelAgents(workspaceId: string, enabled = true) {
+/**
+ * Agents of the workspace. The Steel AI system agent is only included with
+ * `includeSystem` (the "Conversar com" list), never in management or pickers.
+ */
+export function useSteelAgents(
+  workspaceId: string,
+  enabled = true,
+  includeSystem = false,
+) {
   return useQuery({
     enabled: enabled && Boolean(workspaceId),
-    queryKey: [...STEEL_AGENTS_KEY(workspaceId), 'list'],
+    queryKey: [
+      ...STEEL_AGENTS_KEY(workspaceId),
+      'list',
+      ...(includeSystem ? ['system'] : []),
+    ],
     queryFn: () =>
       apiFetch<SteelAgentDTO[]>(
-        base(workspaceId),
+        includeSystem
+          ? `${base(workspaceId)}?includeSystem=true`
+          : base(workspaceId),
         undefined,
         'Erro ao carregar os agentes',
       ),

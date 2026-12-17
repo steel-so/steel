@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { SteelAiAgentOpener } from '@/app/_components/steel-ai/steel-ai-agent-opener'
 import { SteelAiPageSkeleton } from '@/app/_components/steel-ai/steel-ai-page-skeleton'
 import { SteelAiWelcome } from '@/app/_components/steel-ai/steel-ai-welcome'
 
@@ -10,11 +11,7 @@ export const metadata: Metadata = {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
-async function WelcomeFromUrl({
-  searchParams,
-}: {
-  searchParams: SearchParams
-}) {
+async function OpenFromUrl({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams
   const search = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) {
@@ -23,9 +20,13 @@ async function WelcomeFromUrl({
   }
   const agent = search.get('agent') ?? ''
   // Keyed by the agent: `/ai?agent=a` → `/ai?agent=b` is the same route, so
-  // without it the draft, the files and the mode of the first chat would
-  // carry over to the second (and `?agent=` would only be seen after F5).
-  return <SteelAiWelcome key={agent} search={search.toString()} />
+  // without it the state of the first would carry over to the second.
+  // A prefilled prompt or skill still lands on the welcome composer; any
+  // other visit opens the agent's single conversation (ADR 0079).
+  if (search.has('prompt') || search.has('skill')) {
+    return <SteelAiWelcome key={agent} search={search.toString()} />
+  }
+  return <SteelAiAgentOpener key={agent} agentId={agent || null} />
 }
 
 export default function AiPage({
@@ -34,8 +35,8 @@ export default function AiPage({
   searchParams: SearchParams
 }) {
   return (
-    <Suspense fallback={<SteelAiPageSkeleton variant='welcome' />}>
-      <WelcomeFromUrl searchParams={searchParams} />
+    <Suspense fallback={<SteelAiPageSkeleton variant='chat' />}>
+      <OpenFromUrl searchParams={searchParams} />
     </Suspense>
   )
 }

@@ -118,7 +118,10 @@ const routes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Listar agentes',
     description:
-      'Agentes do workspace com ferramentas permitidas e a última execução. Membros e visualizadores leem; só admins gerenciam.',
+      'Agentes do workspace com ferramentas permitidas e a última execução. Membros e visualizadores leem; só admins gerenciam. O agente de sistema Steel AI só vem com `includeSystem=true` (lista "Conversar com"); a lista de gerenciamento e os seletores não o incluem.',
+    query: z.object({
+      includeSystem: z.literal('true').optional(),
+    }),
     responses: {
       200: { description: 'Agentes.', schema: z.array(SteelAgentDTO) },
     },

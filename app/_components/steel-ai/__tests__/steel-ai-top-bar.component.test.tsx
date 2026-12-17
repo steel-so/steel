@@ -20,9 +20,7 @@ describe('<SteelAiTopBar />', () => {
     )
     expect(screen.getByText('Pipeline do trimestre')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Executar agora' })).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'Novo chat' }).getAttribute('href'),
-    ).toBe('/acme/ai')
+    expect(screen.queryByRole('button', { name: 'Novo chat' })).toBeNull()
   })
 
   it('leaves the history to the app drawer (no own menu button)', () => {

@@ -107,7 +107,7 @@ export function workspaceCommands(slug: string): WorkspaceCommand[] {
     },
     {
       id: 'create.ai-chat',
-      label: 'Novo chat no Steel AI',
+      label: 'Abrir o Steel AI',
       href: `${base}/ai`,
     },
   ]

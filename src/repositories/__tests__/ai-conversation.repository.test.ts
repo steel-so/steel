@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
 import {
   seedAiConversation,
   seedAiMessage,
@@ -51,6 +52,99 @@ describe('AiConversationRepository', () => {
       ),
     )
     expect(filtered.map((c) => c.id)).toEqual([recent.id, old.id])
+  })
+
+  it('should keep one active conversation per agent and user, even under a race', async () => {
+    const { workspace, user } = await owner()
+    const other = await seedUser()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      mode: 'CHAT',
+    })
+    const input = {
+      workspaceId: workspace.id,
+      userId: user.id,
+      agentId: agent.id,
+    }
+
+    const results = await Promise.all([
+      AiConversationRepository.createActive(input),
+      AiConversationRepository.createActive(input),
+      AiConversationRepository.createActive(input),
+    ])
+    const values = results.map((r) => expectOk(r))
+    expect(values.filter((v) => v.created)).toHaveLength(1)
+    expect(new Set(values.map((v) => v.conversation.id)).size).toBe(1)
+
+    const active = expectOk(
+      await AiConversationRepository.findActive(
+        workspace.id,
+        user.id,
+        agent.id,
+      ),
+    )
+    expect(active?.id).toBe(values[0].conversation.id)
+
+    // Another user and another workspace are not affected.
+    expect(
+      expectOk(
+        await AiConversationRepository.createActive({
+          ...input,
+          userId: other.id,
+        }),
+      ).created,
+    ).toBe(true)
+    expect(
+      expectOk(
+        await AiConversationRepository.findActive(
+          'other-workspace',
+          user.id,
+          agent.id,
+        ),
+      ),
+    ).toBeNull()
+  })
+
+  it('should allow a new active conversation once the previous one is archived', async () => {
+    const { workspace, user } = await owner()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      mode: 'CHAT',
+    })
+    const old = await seedAiConversation(workspace.id, user.id, {
+      agentId: agent.id,
+      archivedAt: new Date(),
+    })
+
+    const created = expectOk(
+      await AiConversationRepository.createActive({
+        workspaceId: workspace.id,
+        userId: user.id,
+        agentId: agent.id,
+      }),
+    )
+    expect(created.created).toBe(true)
+    expect(created.conversation.id).not.toBe(old.id)
+
+    const archived = expectOk(
+      await AiConversationRepository.listByUser(
+        workspace.id,
+        user.id,
+        undefined,
+        agent.id,
+        true,
+      ),
+    )
+    const active = expectOk(
+      await AiConversationRepository.listByUser(
+        workspace.id,
+        user.id,
+        undefined,
+        agent.id,
+      ),
+    )
+    expect(archived.map((c) => c.id)).toEqual([old.id])
+    expect(active.map((c) => c.id)).toEqual([created.conversation.id])
   })
 
   it('should scope findById by workspace, owner and soft delete', async () => {

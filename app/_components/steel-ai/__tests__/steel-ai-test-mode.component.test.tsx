@@ -258,6 +258,7 @@ const AGENT: SteelAgentDTO = {
   evalMinPassRate: 0.8,
   simGateEnabled: false,
   simGateMinPassRate: 0.8,
+  isSystem: false,
   delegateAgentIds: [],
   publishedVersionId: null,
   challengerVersionId: null,

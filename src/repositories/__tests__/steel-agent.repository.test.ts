@@ -76,6 +76,31 @@ describe('SteelAgentRepository', () => {
     expect(list.map((a) => a.id)).toEqual([created.id])
   })
 
+  it('should leave the system agent out of the list unless asked', async () => {
+    const { workspace, owner } = await context()
+    const custom = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+    })
+    const system = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+      systemKey: 'steel-ai',
+    })
+
+    const managed = expectOk(
+      await SteelAgentRepository.listByWorkspace(workspace.id),
+    )
+    expect(managed.map((a) => a.id)).toEqual([custom.id])
+
+    const withSystem = expectOk(
+      await SteelAgentRepository.listByWorkspace(workspace.id, true),
+    )
+    expect(withSystem.map((a) => a.id).sort()).toEqual(
+      [custom.id, system.id].sort(),
+    )
+  })
+
   it('should scope findById to the workspace', async () => {
     const { workspace, owner } = await context()
     const other = await seedWorkspace()
