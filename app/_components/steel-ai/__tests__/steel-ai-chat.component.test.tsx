@@ -254,7 +254,7 @@ describe('<SteelAiChat />', () => {
     expect(await screen.findByText('Conversa não encontrada')).toBeTruthy()
     expect(
       screen
-        .getByText('Começar um novo chat')
+        .getByText('Voltar ao Steel AI')
         .closest('a')
         ?.getAttribute('href'),
     ).toBe('/acme/ai')

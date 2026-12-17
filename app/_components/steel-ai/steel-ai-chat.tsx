@@ -106,7 +106,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const [dockOffset, setDockOffset] = useState(0)
   const [showJump, setShowJump] = useState(false)
 
-  // Ctrl+Shift+O: new chat; Ctrl+Shift+Enter: confirm the newest pending
+  // Ctrl+Shift+O: open Steel AI; Ctrl+Shift+Enter: confirm the newest pending
   // action (its own double confirmation still applies to deletions).
   const navigate = useShortcuts()?.navigate
   useShortcut('ai.new-chat', () => {

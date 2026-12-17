@@ -992,7 +992,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = define([
     keys: ['mod+shift+o'],
     scope: 'ai',
     group: 'ai',
-    label: 'Novo chat',
+    label: 'Abrir o Steel AI',
     allowInInput: true,
     priority: 'P1',
   },
