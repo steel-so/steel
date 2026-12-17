@@ -138,6 +138,8 @@ describe('crm_campaign_save_draft', () => {
     expect(out.data).toEqual(saved)
     expect(out.summary).toContain('Rascunho criado')
     expect(out.summary).toContain('Escolha o template')
+    expect(out.summary).toContain('etapa Conteúdo')
+    expect(out.summary).toContain('CRM > E-mail > Campanhas')
     expect(out.target).toMatchObject({ type: 'crm_campaign', id: 'camp-1' })
   })
 

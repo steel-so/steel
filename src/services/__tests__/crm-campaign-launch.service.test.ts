@@ -264,6 +264,18 @@ describe('CrmCampaignLaunchService.launch', () => {
     )
   })
 
+  it('revalidates the open issues on the confirmation and does not launch', async () => {
+    get.mockResolvedValue(
+      ok(campaign({ issues: [{ step: 'content', message: 'Falta template' }] })),
+    )
+
+    expectErr(
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      'CRM_CAMPAIGN_INCOMPLETE',
+    )
+    expect(launch).not.toHaveBeenCalled()
+  })
+
   it('does not launch when the state changed since the proposal', async () => {
     gate.mockResolvedValue(err(whatsappQualityBlocked('TEMPLATE', 'boas')))
 

@@ -192,6 +192,39 @@ describe('crm_campaign_propose_launch', () => {
     expect(fieldOf(fields, 'Qualidade do número')).toBeUndefined()
   })
 
+  it('lists each pending item and where to fix it when the draft is incomplete', async () => {
+    plan.mockResolvedValue(
+      err({
+        code: 'CRM_CAMPAIGN_INCOMPLETE',
+        message: 'Informe o remetente do e-mail',
+        details: {
+          issues: [
+            { step: 'content', message: 'Informe o remetente do e-mail' },
+            {
+              step: 'audience',
+              message: 'Informe a base legal (LGPD) do envio por e-mail',
+            },
+          ],
+        },
+      } as never),
+    )
+
+    const error = expectErr(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      'CRM_CAMPAIGN_INCOMPLETE',
+    )
+
+    expect(error.message).toContain(
+      '- Informe o remetente do e-mail (etapa Conteúdo',
+    )
+    expect(error.message).toContain(
+      '- Informe a base legal (LGPD) do envio por e-mail (etapa Público',
+    )
+    expect(error.message).toContain(
+      'CRM > E-mail > Campanhas > abrir o rascunho',
+    )
+  })
+
   it('refuses to propose when a gate fails (nothing is stored)', async () => {
     plan.mockResolvedValue(
       err({ code: 'WHATSAPP_QUALITY_BLOCKED', message: 'RED' }),

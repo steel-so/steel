@@ -1,12 +1,16 @@
 import type { z } from 'zod'
-import { ok } from '@/src/lib/result'
+import { err, ok, type Result } from '@/src/lib/result'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
   CrmCampaignLaunchService,
 } from '@/src/services/crm-campaign-launch.service'
-import type { CrmCampaignLaunchPlanDTO } from '@/types/crm-campaign'
+import type {
+  CrmCampaignIssueDTO,
+  CrmCampaignLaunchPlanDTO,
+} from '@/types/crm-campaign'
 import type { AnySteelAiTool, SteelAiTool } from '../types'
+import { incompleteCampaignError } from './campaign-issues'
 import { afterFields, zodParser } from './shared'
 
 /**
@@ -60,7 +64,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       ctx.workspaceId,
       args.campaignId,
     )
-    if (!plan.ok) return plan
+    if (!plan.ok) return refusal(plan)
     const p = plan.value
     return ok({
       title: `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
@@ -75,7 +79,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       ctx.workspaceId,
       args.campaignId,
     )
-    if (!launched.ok) return launched
+    if (!launched.ok) return refusal(launched)
     const { id, name, status, messages } = launched.value
     return ok({
       data: launched.value,
@@ -83,6 +87,18 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+/** An incomplete draft is refused with each pending item and where to fix it. */
+function refusal<T>(result: Result<T>): Result<T> {
+  if (result.ok || result.error.code !== 'CRM_CAMPAIGN_INCOMPLETE') {
+    return result
+  }
+  const details = result.error.details as
+    | { issues?: CrmCampaignIssueDTO[] }
+    | undefined
+  if (!details?.issues?.length) return result
+  return err(incompleteCampaignError(details.issues))
 }
 
 function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
