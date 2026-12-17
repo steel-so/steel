@@ -334,6 +334,10 @@ describe('crm_apollo_propose_import', () => {
     expect(preview.summary).toContain('Estimativa')
     expect(preview.summary).toContain('teto de 360')
     expect(preview.summary).toContain('40 novos × 9')
+    expect(preview.summary).toContain('já importadas do Apollo são puladas')
+    expect(preview.summary).toContain('podem ser cobrados de novo')
+    expect(preview.summary).toContain('depois do enriquecimento')
+    expect(preview.summary).not.toContain('ainda não são leads')
     const fields = Object.fromEntries(
       (preview.fields ?? []).map((f) => [f.label, f.after]),
     )
@@ -378,6 +382,8 @@ describe('crm_apollo_propose_import', () => {
     )
     expect(out.data).toEqual(result)
     expect(out.summary).toContain('50')
+    expect(out.summary).toContain('Teto de 50 créditos')
+    expect(out.summary).toContain('podem ser cobrados de novo')
     expect(out.target).toMatchObject({
       type: 'crm_mailing_list',
       id: 'list_1',

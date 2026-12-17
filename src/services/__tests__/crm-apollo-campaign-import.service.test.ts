@@ -180,7 +180,7 @@ describe('CrmApolloCampaignService.planImport', () => {
     expect(without.ceilingCredits).toBe(150)
   })
 
-  it('refuses when every person is already a lead', async () => {
+  it('refuses when every person was already imported from Apollo', async () => {
     search.mockImplementation(paged(300, 1))
 
     expectErr(

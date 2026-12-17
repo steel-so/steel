@@ -407,7 +407,7 @@ export const CrmApolloCampaignService = {
     if (estimate.estimatedNew < 1) {
       return err(
         validationError(
-          'Todas as pessoas desta busca já são leads do workspace; não há o que importar.',
+          'Todas as pessoas desta busca já foram importadas do Apollo; não há o que importar.',
         ),
       )
     }
@@ -463,7 +463,7 @@ export const CrmApolloCampaignService = {
   },
   /**
    * Runs a confirmed AI import with the existing Apollo import service: finds
-   * the NEW people of the search (never already leads), creates the mailing
+   * the people of the search not yet imported from Apollo (deduped by Apollo id only: leads from other sources can be imported again), creates the mailing
    * list and queues the import, whose worker is the only thing that spends
    * credits. Re-checks the ceilings against the people actually found. Called
    * only from the confirmation route (ADR 0018), which claims the pending

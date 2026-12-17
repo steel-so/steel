@@ -114,7 +114,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo por id da pessoa e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
+    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -171,7 +171,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas que já são leads não custam. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
+    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas já importadas do Apollo são puladas e não custam; leads de outra origem (manual, CSV) não são detectados e podem custar de novo. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -210,6 +210,10 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   },
 }
 
+/** Honest scope of the dedupe, shown in the preview and the confirmation. */
+const DEDUPE_NOTE =
+  'Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento.'
+
 export const crmApolloProposeImportTool: SteelAiTool<
   z.output<typeof ApolloProposeImportSchema>
 > = {
@@ -219,7 +223,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista de e-mail/WhatsApp nova do workspace. Não importa nada: cria uma pendência com prévia (quantidade, estimativa de créditos com o teto novos × 9, filtros e nome da lista) que o usuário confirma com um clique; é aqui que se gastam créditos. Pede SEMPRE confirmação, mesmo no Autopilot. Use a conexão Apollo do próprio workspace. Informe quantity (obrigatório) e listName; no máximo 200 contatos e 1000 créditos de teto por importação, acima disso é recusada. Rode antes crm_apollo_preview_campaign, crm_apollo_check_duplicates e crm_apollo_estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou diga que é desconhecido). Só importa quem ainda não é lead. Celular (revealPhones) custa +8 créditos por pessoa; use só se o usuário pedir.',
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista de e-mail/WhatsApp nova do workspace. Não importa nada: cria uma pendência com prévia (quantidade, estimativa de créditos com o teto novos × 9, filtros e nome da lista) que o usuário confirma com um clique; é aqui que se gastam créditos. Pede SEMPRE confirmação, mesmo no Autopilot. Use a conexão Apollo do próprio workspace. Informe quantity (obrigatório) e listName; no máximo 200 contatos e 1000 créditos de teto por importação, acima disso é recusada. Rode antes crm_apollo_preview_campaign, crm_apollo_check_duplicates e crm_apollo_estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou diga que é desconhecido). Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento. Celular (revealPhones) custa +8 créditos por pessoa; use só se o usuário pedir.',
   parameters: {
     type: 'object',
     properties: {
@@ -256,7 +260,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
     const { applied, credits } = plan.value
     return ok({
       title: `Importar ${plan.value.quantity} contato(s) do Apollo para a lista “${args.listName}”`,
-      summary: `Estimativa de créditos (não é valor exato): teto de ${credits.max} (${plan.value.estimatedNew} novos × 9, com celular); ${plan.value.revealPhones ? 'celulares serão revelados' : `sem celular o teto é ${credits.maxWithoutPhones}`}. Só entram pessoas que ainda não são leads. Confirmar gasta créditos Apollo.`,
+      summary: `Estimativa de créditos (não é valor exato): teto de ${credits.max} (${plan.value.estimatedNew} novos × 9, com celular); ${plan.value.revealPhones ? 'celulares serão revelados' : `sem celular o teto é ${credits.maxWithoutPhones}`}. ${DEDUPE_NOTE} Confirmar gasta créditos Apollo.`,
       fields: afterFields([
         ['Lista', args.listName],
         ['Quantidade', plan.value.quantity],
@@ -283,7 +287,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
     if (!imported.ok) return imported
     return ok({
       data: imported.value,
-      summary: `Importação iniciada: ${imported.value.requested} contato(s) para a lista “${imported.value.listName}”`,
+      summary: `Importação iniciada: ${imported.value.requested} contato(s) para a lista “${imported.value.listName}”. Teto de ${imported.value.ceilingCredits} créditos (estimativa). ${DEDUPE_NOTE}`,
       target: {
         type: 'crm_mailing_list',
         id: imported.value.mailingListId,
