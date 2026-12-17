@@ -45,12 +45,12 @@ function draftProblem(draft: SteelAgentTriggerValue): string | null {
 export function SteelAgentRoutine({
   workspaceId,
   agent,
-  canEdit,
 }: {
   workspaceId: string
   agent: SteelAgentDTO
-  canEdit: boolean
 }) {
+  // The server decides with the same rule as the PATCH.
+  const canEdit = agent.canEdit ?? false
   const catalog = useSteelAgentCatalog(workspaceId)
   const update = useUpdateSteelAgent(workspaceId, agent.id)
   const events = catalog.data?.events ?? []

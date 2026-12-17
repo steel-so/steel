@@ -72,6 +72,10 @@ export const SteelAgentDTO = dto(
             'Responsável: o agente roda com as permissões desta pessoa. `null` = conta excluída (o agente não roda).',
         }),
       createdById: z.string().nullable(),
+      canEdit: z.boolean().optional().meta({
+        description:
+          'Se quem consulta pode editar este agente (mesma regra do `PATCH`).',
+      }),
       maxToolRounds: z.number().int(),
       monthlyRunCap: z.number().int().nullable(),
       lastRunAt: dateTime()

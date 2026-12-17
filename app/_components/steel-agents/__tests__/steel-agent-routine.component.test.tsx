@@ -25,6 +25,7 @@ function makeAgent(patch: Partial<SteelAgentDTO> = {}): SteelAgentDTO {
     timezone: 'America/Sao_Paulo',
     nextRunAt: null,
     lastRunAt: null,
+    canEdit: true,
     ...patch,
   } as SteelAgentDTO
 }
@@ -47,7 +48,7 @@ function setup(agent: SteelAgentDTO) {
       data: { ...agent, version: null },
     },
   ])
-  renderWithQuery(<SteelAgentRoutine workspaceId='ws1' agent={agent} canEdit />)
+  renderWithQuery(<SteelAgentRoutine workspaceId='ws1' agent={agent} />)
   return spy
 }
 
@@ -85,6 +86,17 @@ describe('<SteelAgentRoutine />', () => {
         'Rotina criada. O agente agora também roda sozinho (modo Ambos).',
       ),
     )
+  })
+
+  it('hides the actions from a creator the server says cannot edit', () => {
+    setup(
+      makeAgent({ ...scheduled, createdById: 'u1', canEdit: false }),
+    )
+    expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nova rotina' })).toBeNull()
   })
 
   it('lists the routine with its schedule, next run and state', () => {

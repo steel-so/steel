@@ -47,6 +47,7 @@ export type ToolLabelLookup = (name: string) => string | null
 export function toSteelAgentDTO(
   agent: SteelAgentWithRelations,
   kindOf: ToolKindLookup,
+  canEdit?: boolean,
 ): SteelAgentDTO {
   const [lastRun] = agent.runs
   return {
@@ -79,6 +80,7 @@ export function toSteelAgentDTO(
         }
       : null,
     createdById: agent.createdById,
+    ...(canEdit !== undefined && { canEdit }),
     maxToolRounds: agent.maxToolRounds,
     monthlyRunCap: agent.monthlyRunCap,
     lastRunAt: iso(agent.lastRunAt),

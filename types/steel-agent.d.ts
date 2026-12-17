@@ -93,6 +93,8 @@ export interface SteelAgentDTO {
   isSystem: boolean
   owner: SteelAgentUserDTO | null
   createdById: string | null
+  /** Whether the caller may edit this agent (same rule as `PATCH`). */
+  canEdit?: boolean
   maxToolRounds: number
   monthlyRunCap: number | null
   lastRunAt: string | null

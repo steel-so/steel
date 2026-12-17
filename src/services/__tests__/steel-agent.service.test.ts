@@ -260,6 +260,41 @@ describe('SteelAgentService — read', () => {
     expectErr(await SteelAgentService.list('u1', 'ws1'), 'DATABASE_ERROR')
   })
 
+  it('should flag canEdit with the same rule as update', async () => {
+    const mine = { ...AGENT, createdById: 'm1' }
+    agents.findById.mockResolvedValue(ok(mine))
+    agents.listByWorkspace.mockResolvedValue(ok([mine]))
+
+    // Creator, but the policy does not restrict creators: cannot edit.
+    member.mockResolvedValue(ok(MEMBER))
+    expect(
+      expectOk(await SteelAgentService.get('m1', 'ws1', 'agent1')).canEdit,
+    ).toBe(false)
+    expect(expectOk(await SteelAgentService.list('m1', 'ws1'))[0].canEdit).toBe(
+      false,
+    )
+
+    // Creators policy open to the role: the creator can edit.
+    policies.find.mockResolvedValue(
+      ok(
+        createFakeSteelAgentPolicy({
+          restrictCreators: true,
+          creatorRoles: ['MEMBER'],
+        }),
+      ),
+    )
+    expect(
+      expectOk(await SteelAgentService.get('m1', 'ws1', 'agent1')).canEdit,
+    ).toBe(true)
+
+    // Whoever has EDIT on the module can always edit.
+    policies.find.mockResolvedValue(ok(null))
+    member.mockResolvedValue(ok(ADMIN))
+    expect(
+      expectOk(await SteelAgentService.get('u1', 'ws1', 'agent1')).canEdit,
+    ).toBe(true)
+  })
+
   it('should deny non-members on every read', async () => {
     member.mockResolvedValue(err(forbidden()))
     expectErr(await SteelAgentService.list('x', 'ws1'), 'FORBIDDEN')
