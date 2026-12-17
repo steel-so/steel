@@ -144,11 +144,60 @@ export function useUpdateSteelAiConversation(workspaceId: string) {
         },
         'Erro ao atualizar a conversa',
       ),
-    onSuccess: () =>
+    // Pin, rename and model change only touch the user's own conversation, so
+    // the lists and the open conversation change at once and roll back if the
+    // server refuses; the refetch afterwards settles on the server's version.
+    onMutate: async ({ conversationId, data }) => {
+      const queryKey = STEEL_AI_CONVERSATIONS_KEY(workspaceId)
+      await queryClient.cancelQueries({ queryKey })
+      const previous = queryClient.getQueriesData<
+        AiConversationDTO | AiConversationDTO[]
+      >({ queryKey })
+      queryClient.setQueriesData<AiConversationDTO | AiConversationDTO[]>(
+        { queryKey },
+        (current) => {
+          if (Array.isArray(current)) {
+            return current.map((item) =>
+              item.id === conversationId
+                ? applyConversationPatch(item, data)
+                : item,
+            )
+          }
+          return current?.id === conversationId
+            ? applyConversationPatch(current, data)
+            : current
+        },
+      )
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      for (const [key, value] of context?.previous ?? []) {
+        queryClient.setQueryData(key, value)
+      }
+    },
+    onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: STEEL_AI_CONVERSATIONS_KEY(workspaceId),
       }),
   })
+}
+
+/** What the server will store for `data`, to show it before it answers. */
+export function applyConversationPatch(
+  conversation: AiConversationDTO,
+  data: UpdateAiConversationDTO,
+): AiConversationDTO {
+  return {
+    ...conversation,
+    ...(data.title !== undefined && { title: data.title.trim() }),
+    ...(data.mode !== undefined && { mode: data.mode }),
+    ...(data.modelKey !== undefined && { modelKey: data.modelKey }),
+    ...(data.pinned !== undefined && {
+      pinnedAt: data.pinned
+        ? (conversation.pinnedAt ?? new Date().toISOString())
+        : null,
+    }),
+  }
 }
 
 export function useDeleteSteelAiConversation(workspaceId: string) {
