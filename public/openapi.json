@@ -18668,10 +18668,19 @@
         "tags": ["Steel Agents"],
         "summary": "Listar agentes",
         "operationId": "getWorkspacesByIdAgents",
-        "description": "Agentes do workspace com ferramentas permitidas e a última execução. Membros e visualizadores leem; só admins gerenciam.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Agentes do workspace com ferramentas permitidas e a última execução. Membros e visualizadores leem; só admins gerenciam. O agente de sistema Steel AI só vem com `includeSystem=true` (lista \"Conversar com\"); a lista de gerenciamento e os seletores não o incluem.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "includeSystem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "const": "true"
+            }
           }
         ],
         "responses": {
@@ -18705,6 +18714,9 @@
           },
           "403": {
             "$ref": "#/components/responses/403_FORBIDDEN_WORKSPACE_SUSPENDED_WORKSPACE_IP_NOT_ALLOWED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_2"
           },
           "429": {
             "$ref": "#/components/responses/429_RATE_LIMITED"
