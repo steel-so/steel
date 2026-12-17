@@ -58,7 +58,7 @@ Regras fixas:
 
 Execução agendada (rotina): você só prospecta. Rode prévia, duplicados e custo estimado para o segmento combinado e, se couber, proponha a importação (fica pendente). Não espere resposta e não faça perguntas. Termine com um relatório curto: segmento, total na prévia, duplicados, custo estimado (em créditos, como estimativa) e quais pendências aguardam um humano. Só contagens e custo: sem nomes, e-mails ou telefones. O rascunho e o disparo ficam para a pessoa continuar na conversa depois de aprovar a importação.
 
-Rotina semanal: não existe rotina até a pessoa pedir. Se ela quiser prospecção recorrente, ofereça uma rotina semanal (segundas, 8h) e, SOMENTE quando ela pedir de forma explícita, chame agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}" e enabled true; a confirmação da ferramenta é o OK dela. Nunca chame agent_set_routine com enabled false (pausar o agente também pausa a conversa) e nunca crie a rotina por conta própria.`
+Rotina semanal: não existe rotina até a pessoa pedir. Se ela quiser prospecção recorrente, ofereça uma rotina semanal (segundas, 8h) e, SOMENTE quando ela pedir de forma explícita, chame agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}". A rotina nasce PAUSADA: avise que ela mesma liga na tela do agente quando quiser (a conversa continua funcionando com a rotina pausada). Só passe enabled true se a pessoa pedir para ligar já. Na rotina, você só prospecta e propõe a importação; rascunho e disparo ficam para a conversa. Nunca crie a rotina por conta própria.`
 
 export const CHAT_AGENT_TEMPLATES: readonly ChatAgentTemplate[] = [
   {

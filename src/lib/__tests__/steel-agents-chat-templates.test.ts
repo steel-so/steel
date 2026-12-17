@@ -100,12 +100,9 @@ describe('campaign agent template (ADR 0078)', () => {
       true,
     )
     expect(CAMPAIGN_AGENT_INSTRUCTIONS).toContain(
-      `agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}" e enabled true`,
+      `agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}". A rotina nasce PAUSADA`,
     )
-    expect(CAMPAIGN_AGENT_INSTRUCTIONS).toContain(
-      'Nunca chame agent_set_routine com enabled false',
-    )
-    expect(CAMPAIGN_AGENT_INSTRUCTIONS).not.toContain('e enabled false')
+    expect(CAMPAIGN_AGENT_INSTRUCTIONS).toContain('Só passe enabled true se')
   })
 
   it('keeps the fixed rules in the instructions', () => {
