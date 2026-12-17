@@ -108,6 +108,23 @@ describe('SteelCustomAgentSettings', () => {
     )
   })
 
+  it('shows "Padrão da conversa" when the agent has no chat mode and can clear it', async () => {
+    renderSettings('does')
+    const unset = screen.getByLabelText(/Padrão da conversa/) as HTMLInputElement
+    expect(unset.checked).toBe(true)
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(/Build/) as HTMLInputElement).disabled,
+      ).toBe(false),
+    )
+    fireEvent.click(screen.getByLabelText(/Build/))
+    fireEvent.click(screen.getByLabelText(/Padrão da conversa/))
+    expect(
+      (screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true)
+  })
+
   it('saves the new name', async () => {
     const spy = renderSettings('identity')
     fireEvent.change(screen.getByLabelText('Nome'), {

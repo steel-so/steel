@@ -52,7 +52,16 @@ export function resolveCustomAgentTab(tab: string | undefined): CustomAgentTab {
 
 type AgentChatMode = 'EXPLORE' | 'AGENT' | 'AUTOPILOT'
 
-const AGENT_CHAT_MODES: { value: AgentChatMode; hint: string }[] = [
+const AGENT_CHAT_MODES: {
+  value: AgentChatMode | null
+  label?: string
+  hint: string
+}[] = [
+  {
+    value: null,
+    label: 'Padrão da conversa',
+    hint: 'Sem modo próprio: cada conversa usa o modo em que foi iniciada (Ask, se nenhum).',
+  },
   {
     value: 'EXPLORE',
     hint: 'Só responde e consulta dados — não altera nada.',
@@ -133,8 +142,8 @@ export function SteelCustomAgentSettings({
   const [effort, setEffort] = useState<AiReasoningEffort | null>(
     agent.reasoningEffort,
   )
-  const [chatMode, setChatMode] = useState<AgentChatMode>(
-    agent.chatMode ?? 'EXPLORE',
+  const [chatMode, setChatMode] = useState<AgentChatMode | null>(
+    agent.chatMode,
   )
   const agentModeEnabled = capabilities.data?.agentModeEnabled ?? false
   const autopilotEnabled = capabilities.data?.autopilotEnabled ?? false
@@ -262,7 +271,7 @@ export function SteelCustomAgentSettings({
           title='Faz'
           hint='O modo padrão do chat com este agente. O chat só mostra o modo; o atalho Teste simula sem alterar nada.'
           pending={update.isPending}
-          dirty={canEdit && chatMode !== (agent.chatMode ?? 'EXPLORE')}
+          dirty={canEdit && chatMode !== agent.chatMode}
           onSave={() => save({ chatMode })}
         >
           <fieldset
@@ -276,7 +285,7 @@ export function SteelCustomAgentSettings({
                   (!agentModeEnabled || !autopilotEnabled))
               return (
                 <label
-                  key={option.value}
+                  key={option.value ?? 'default'}
                   className='flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm has-[:checked]:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60'
                 >
                   <input
@@ -289,7 +298,9 @@ export function SteelCustomAgentSettings({
                   />
                   <span className='grid gap-0.5'>
                     <span className='font-medium'>
-                      {STEEL_AI_MODE_LABEL[option.value]}
+                      {option.value
+                        ? STEEL_AI_MODE_LABEL[option.value]
+                        : option.label}
                     </span>
                     <span className='text-muted-foreground text-xs'>
                       {locked
