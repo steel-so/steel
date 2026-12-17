@@ -493,7 +493,9 @@ export const CrmApolloCampaignService = {
       isEstimate: true,
       credits: estimate.credits,
       ceilingCredits,
-      message: dto.message,
+      message: input.revealPhones
+        ? `Estimativa (não é valor exato): teto de ${ceilingCredits} créditos Apollo (${estimate.estimatedNew} novos × 9, com celular).`
+        : `Estimativa (não é valor exato): teto de ${ceilingCredits} créditos Apollo (${estimate.estimatedNew} novos × 1, sem celular).`,
       balance: dto.balance,
       applied: built.applied,
       limits: {

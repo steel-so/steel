@@ -257,10 +257,14 @@ export const crmApolloProposeImportTool: SteelAiTool<
       args,
     )
     if (!plan.ok) return plan
-    const { applied, credits } = plan.value
+    const { applied, credits, ceilingCredits, estimatedNew } = plan.value
+    // The ceiling follows revealPhones: new x 1 without phones, new x 9 with.
+    const ceilingText = plan.value.revealPhones
+      ? `teto de ${ceilingCredits} (${estimatedNew} novos × 9, com celular); celulares serão revelados`
+      : `teto de ${ceilingCredits} (${estimatedNew} novos × 1, sem celular)`
     return ok({
       title: `Importar ${plan.value.quantity} contato(s) do Apollo para a lista “${args.listName}”`,
-      summary: `Estimativa de créditos (não é valor exato): teto de ${credits.max} (${plan.value.estimatedNew} novos × 9, com celular); ${plan.value.revealPhones ? 'celulares serão revelados' : `sem celular o teto é ${credits.maxWithoutPhones}`}. ${DEDUPE_NOTE} Confirmar gasta créditos Apollo.`,
+      summary: `Estimativa de créditos (não é valor exato): ${ceilingText}. ${DEDUPE_NOTE} Confirmar gasta créditos Apollo.`,
       fields: afterFields([
         ['Lista', args.listName],
         ['Quantidade', plan.value.quantity],
@@ -271,7 +275,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
         ['Porte', applied.employeeRanges],
         ['Cargos', applied.titles],
         ['Revelar celulares', plan.value.revealPhones ? 'Sim' : 'Não'],
-        ['Créditos (teto)', credits.max],
+        ['Créditos (teto)', ceilingCredits],
         ['Créditos (esperado)', credits.expected],
         ['Saldo Apollo', 'Desconhecido: confira no painel da Apollo'],
       ]),

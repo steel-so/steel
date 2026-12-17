@@ -332,8 +332,10 @@ describe('crm_apollo_propose_import', () => {
     expect(preview.title).toContain('50')
     expect(preview.title).toContain('Clínicas Curitiba')
     expect(preview.summary).toContain('Estimativa')
-    expect(preview.summary).toContain('teto de 360')
-    expect(preview.summary).toContain('40 novos × 9')
+    expect(preview.summary).toContain('teto de 40')
+    expect(preview.summary).toContain('40 novos × 1, sem celular')
+    expect(preview.summary).not.toContain('teto de 360')
+    expect(preview.summary).not.toContain('sem celular o teto')
     expect(preview.summary).toContain('já importadas do Apollo são puladas')
     expect(preview.summary).toContain('podem ser cobrados de novo')
     expect(preview.summary).toContain('depois do enriquecimento')
@@ -347,7 +349,7 @@ describe('crm_apollo_propose_import', () => {
       Segmento: 'Saúde',
       Cidades: 'Curitiba, Brazil',
       'Revelar celulares': 'Não',
-      'Créditos (teto)': '360',
+      'Créditos (teto)': '40',
     })
     expect(fields['Saldo Apollo']).toContain('Desconhecido')
   })
@@ -375,14 +377,14 @@ describe('crm_apollo_propose_import', () => {
       WS,
       expect.not.objectContaining({ estimatedNew: 1, credits: 1 }),
     )
-    expect(preview.summary).toContain('40 novos × 9')
+    expect(preview.summary).toContain('40 novos × 1')
     expect(preview.summary).not.toContain('Sem duplicados')
   })
 
   it('recomputes the plan on every preview so a change alters it', async () => {
     svc.planImport.mockResolvedValueOnce(ok(plan))
     svc.planImport.mockResolvedValueOnce(
-      ok({ ...plan, estimatedNew: 10, credits: { ...plan.credits, max: 90 } }),
+      ok({ ...plan, estimatedNew: 10, ceilingCredits: 10 }),
     )
 
     const first = expectOk(await previewOf(crmApolloProposeImportTool, args))
@@ -390,7 +392,29 @@ describe('crm_apollo_propose_import', () => {
 
     expect(svc.planImport).toHaveBeenCalledTimes(2)
     expect(second.summary).not.toBe(first.summary)
-    expect(second.summary).toContain('10 novos × 9')
+    expect(second.summary).toContain('10 novos × 1')
+  })
+
+  it('shows the with-phones ceiling (new x 9) only when phones are revealed', async () => {
+    svc.planImport.mockResolvedValue(
+      ok({ ...plan, revealPhones: true, ceilingCredits: 360 }),
+    )
+
+    const preview = expectOk(
+      await previewOf(crmApolloProposeImportTool, {
+        ...args,
+        revealPhones: true,
+      }),
+    )
+
+    expect(preview.summary).toContain('teto de 360 (40 novos × 9, com celular)')
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({
+      'Revelar celulares': 'Sim',
+      'Créditos (teto)': '360',
+    })
   })
 
   it('refuses the preview when the plan is refused (ceilings, permission)', async () => {
