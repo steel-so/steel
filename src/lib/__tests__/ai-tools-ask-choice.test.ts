@@ -452,6 +452,64 @@ describe('ask_user_choice — entity options (server side)', () => {
     expect(JSON.stringify(data)).not.toContain('secret')
   })
 
+  it('should never expose a phone number used as the connection label', async () => {
+    connections.mockResolvedValue(
+      ok([
+        {
+          id: 'c1',
+          label: '+5511999990000',
+          provider: 'META',
+          status: 'CONNECTED',
+          phoneNumber: '+5511999990000',
+        },
+        {
+          id: 'c2',
+          label: 'Vendas',
+          provider: 'ZAPI',
+          status: 'CONNECTED',
+          phoneNumber: 'Vendas',
+        },
+        {
+          id: 'c3',
+          label: '(11) 99999-0000',
+          provider: 'ZAPI',
+          status: 'CONNECTED',
+          phoneNumber: '+5511999990000',
+        },
+      ] as never),
+    )
+    const args = {
+      question: 'Qual número?',
+      kind: 'entity',
+      entityType: 'whatsapp_connection',
+    }
+    const out = expectOk(await exec(args))
+    const data = out.data as AskUserChoiceData
+    expect(data.options.map((o) => o.label)).toEqual([
+      'Número WhatsApp',
+      'Número WhatsApp',
+      'Número WhatsApp',
+    ])
+    const run = await runReadTool(askUserChoiceTool, ctx, args)
+    for (const text of [JSON.stringify(data), run.content]) {
+      expect(text).not.toMatch(/\d{4}/)
+    }
+  })
+
+  it('should cut the list name, never the contact count', async () => {
+    lists.mockResolvedValue(
+      ok([list({ name: 'N'.repeat(200), memberCount: 1240 })]),
+    )
+    const data = await dataOf({
+      question: 'Qual lista?',
+      kind: 'entity',
+      entityType: 'mailing_list',
+    })
+    const label = data.options[0].label
+    expect([...label].length).toBeLessThanOrEqual(80)
+    expect(label.endsWith(' (1.240 contatos)')).toBe(true)
+  })
+
   it('should offer the fixed campaign channels without any service call', async () => {
     const data = await dataOf({
       question: 'Qual canal?',

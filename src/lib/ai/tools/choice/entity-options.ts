@@ -57,16 +57,23 @@ function countLabel(count: number, singular: string, plural: string): string {
 
 function option(
   id: string,
-  label: string,
+  name: string,
   description?: string,
+  suffix = '',
 ): ChoiceOption {
   const clean = sanitizeChoiceText(description, DESCRIPTION_MAX)
+  // The name gives way to the suffix (a count), never the other way around.
+  const room = Math.max(1, LABEL_MAX - [...suffix].length)
   return {
     id,
-    label: sanitizeChoiceText(label, LABEL_MAX),
+    label: `${sanitizeChoiceText(name, room)}${suffix}`,
     ...(clean && { description: clean }),
   }
 }
+
+/** Phone-like text: only digits, `+`, spaces, parentheses and hyphens. */
+const PHONE_LIKE = /^[\d+\s()-]+$/
+const GENERIC_CONNECTION_LABEL = 'Número WhatsApp'
 
 const PROVIDER_LABELS: Record<string, string> = {
   META: 'API oficial',
@@ -77,6 +84,15 @@ const CAMPAIGN_CHANNEL_LABELS: Record<
   z.output<typeof CrmCampaignChannelEnum>,
   string
 > = { WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' }
+
+/** LGPD: a number used as the label is personal data; use a generic name. */
+function connectionName(label: string, phoneNumber: string | null): string {
+  const text = label.trim()
+  if (!text || PHONE_LIKE.test(text) || text === phoneNumber?.trim()) {
+    return GENERIC_CONNECTION_LABEL
+  }
+  return text
+}
 
 type Resolver = (ctx: AiToolContext) => Promise<Result<ChoiceOption[]>>
 
@@ -94,7 +110,9 @@ const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
         .map((list) =>
           option(
             list.id,
-            `${list.name} (${countLabel(list.memberCount, 'contato', 'contatos')})`,
+            list.name,
+            undefined,
+            ` (${countLabel(list.memberCount, 'contato', 'contatos')})`,
           ),
         ),
     )
@@ -144,7 +162,7 @@ const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
         .map((connection) =>
           option(
             connection.id,
-            connection.label,
+            connectionName(connection.label, connection.phoneNumber),
             `WhatsApp · ${PROVIDER_LABELS[connection.provider] ?? connection.provider}`,
           ),
         ),
