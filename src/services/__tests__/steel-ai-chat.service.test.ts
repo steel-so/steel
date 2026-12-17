@@ -472,9 +472,12 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(request.messages).toEqual([
       { role: 'user', content: 'Oi, tudo bem?' },
     ])
-    // A greeting mentions no module: only the meta-tool is offered (the
-    // write tool is not even allowed in EXPLORE).
-    expect(request.tools?.map((t) => t.name)).toEqual(['steel_find_tools'])
+    // A greeting mentions no module: only the always-offered question tool
+    // and the meta-tool (the write tool is not even allowed in EXPLORE).
+    expect(request.tools?.map((t) => t.name)).toEqual([
+      'ask_user_choice',
+      'steel_find_tools',
+    ])
     expect(request.toolChoice).toBe('auto')
 
     // User row before the stream; the assistant row carries the message id.
@@ -758,6 +761,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
       'sd_list_tickets',
       'sd_create_ticket',
+      'ask_user_choice',
     ])
     expect(pendingRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -890,15 +894,17 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     )
   })
 
-  it('should not send tools when none is available', async () => {
+  it('should offer only the question tool when no domain tool is available', async () => {
     tools.list = []
     const fake = setup({
       rounds: [{ response: { text: 'ok' } }],
       conversationOverrides: { title: 'x' },
     })
     await send({ content: 'Oi' })
-    expect(fake.requests[0].tools).toBeUndefined()
-    expect(fake.requests[0].toolChoice).toBeUndefined()
+    expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'ask_user_choice',
+    ])
+    expect(fake.requests[0].toolChoice).toBe('auto')
   })
 
   it('should use the default timezone when the user has no preference', async () => {
@@ -1128,6 +1134,7 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
 
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
       'sd_list_tickets',
+      'ask_user_choice',
       'steel_find_tools',
     ])
   })
@@ -1141,6 +1148,7 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
       'sd_list_tickets',
       'sd_create_ticket',
+      'ask_user_choice',
       'steel_find_tools',
     ])
   })
@@ -1259,10 +1267,12 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
     const events = await send({ content: 'Oi! O que tenho para hoje?' })
 
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
+      'ask_user_choice',
       'steel_find_tools',
     ])
     expect(fake.requests[1].tools?.map((t) => t.name)).toEqual([
       'crm_list_leads',
+      'ask_user_choice',
       'steel_find_tools',
     ])
     const ends = events.filter((e) => e.type === 'tool.end') as {
@@ -1311,8 +1321,29 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
 
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
       'crm_list_leads',
+      'ask_user_choice',
       'steel_find_tools',
     ])
+  })
+
+  it('should offer ask_user_choice in Ask mode to an agent with an empty allowlist', async () => {
+    tools.list = [readTool]
+    const agent = createFakeSteelAgentWithRelations({
+      id: 'a1',
+      mode: 'CHAT',
+    })
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
+    mockedAccess.mockResolvedValue(ok(multiModule))
+
+    await send({ content: 'Oi', mode: 'EXPLORE' })
+
+    const names = fake.requests[0].tools?.map((t) => t.name) ?? []
+    expect(names).toContain('ask_user_choice')
+    expect(names).not.toContain('sd_list_tickets')
   })
 })
 

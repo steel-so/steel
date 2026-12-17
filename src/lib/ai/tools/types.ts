@@ -43,6 +43,8 @@ export interface AiToolOutput {
   data: unknown
   /** Short pt-BR summary shown in the transcript ("12 chamados encontrados"). */
   summary: string
+  /** Instruction for the model, sent next to `data` (never shown as data). */
+  note?: string
   /** Record touched by a write, for AiActionLog and deep links. */
   target?: { type: string; id: string; label?: string; href?: string }
 }
