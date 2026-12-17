@@ -1908,14 +1908,14 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
     execute,
   })
 
-  it('should only propose import and launch in a scheduled run, even configured AUTO', async () => {
+  it('should only propose import (scheduled) and launch (other triggers), even configured AUTO', async () => {
     registry.tools = [
       stub('crm_apollo_propose_import', 'CREATE', importExecute),
       stub('crm_campaign_propose_launch', 'ACTION', launchExecute),
     ]
     setup({
-      run: { triggerType: 'SCHEDULE' },
-      agent: { mode: 'BOTH', triggerType: 'SCHEDULE', cron: '0 8 * * 1' },
+      run: { triggerType: 'MANUAL' },
+      agent: { mode: 'BOTH' },
       tools: [
         { toolName: 'crm_apollo_propose_import', mode: 'AUTO' },
         { toolName: 'crm_campaign_propose_launch', mode: 'AUTO' },
@@ -1985,5 +1985,19 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
     })
     expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
     expect(fake.chat).not.toHaveBeenCalled()
+  })
+
+  it('should only propose the import in a scheduled run, even configured AUTO', async () => {
+    registry.tools = [stub('crm_apollo_propose_import', 'CREATE', importExecute)]
+    setup({
+      run: { triggerType: 'SCHEDULE' },
+      agent: { mode: 'BOTH', triggerType: 'SCHEDULE', cron: '0 8 * * 1' },
+      tools: [{ toolName: 'crm_apollo_propose_import', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_apollo_propose_import', {})] }],
+    })
+
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(importExecute).not.toHaveBeenCalled()
+    expect(pending.create).toHaveBeenCalledTimes(1)
   })
 })
