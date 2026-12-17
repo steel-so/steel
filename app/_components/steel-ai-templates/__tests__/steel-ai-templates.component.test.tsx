@@ -186,6 +186,8 @@ function agent(over: Partial<SteelAgentDTO> = {}): SteelAgentDTO {
     instructions: 'Monitore o SLA.',
     mode: 'AUTONOMOUS',
     modelKey: null,
+    chatMode: null,
+    reasoningEffort: null,
     avatarConfig: null,
     triggerType: 'SCHEDULE',
     cron: '*/30 8-18 * * 1-5',

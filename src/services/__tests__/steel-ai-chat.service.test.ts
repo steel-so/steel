@@ -5,7 +5,10 @@ import {
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
-import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
+import {
+  createFakeSteelAgentTool,
+  createFakeSteelAgentWithRelations,
+} from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -2008,7 +2011,7 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
 
     await send({ content: 'Oi' })
 
-    expect(fake.requests[0].system).toContain('Modo atual: AGENT')
+    expect(fake.requests[0].system).toContain('Modo atual: BUILD')
   })
 
   it('should let the message mode override the agent chatMode', async () => {
@@ -2020,7 +2023,7 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
 
     await send({ content: 'Oi', mode: 'EXPLORE' })
 
-    expect(fake.requests[0].system).toContain('Modo atual: EXPLORE')
+    expect(fake.requests[0].system).toContain('Modo atual: EXPLORAR')
   })
 
   it('should still refuse an agent chatMode the workspace switched off', async () => {
@@ -2065,7 +2068,11 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
     'crm_apollo_propose_import',
     'crm_campaign_propose_launch',
   ])('should keep %s as a pending action when the agent chatMode is AUTOPILOT', async (name) => {
-    agentWith({ chatMode: 'AUTOPILOT' })
+    // An agent chat only offers the tools the agent was given.
+    agentWith({
+      chatMode: 'AUTOPILOT',
+      tools: [createFakeSteelAgentTool({ toolName: name, mode: 'AUTO' })],
+    })
     const execute = vi.fn()
     tools.list = [readTool, { ...writeTool, name, execute }]
     setup({
