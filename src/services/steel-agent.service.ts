@@ -83,6 +83,7 @@ import type {
   SteelAgentUpdateResultDTO,
 } from '@/types/steel-agent'
 import { isModelUsable } from './ai-settings.service'
+import { checkSteelAiMode } from './ai-conversation.service'
 import { assertMember, type MembershipContext } from './authz'
 import { SteelAgentVersionService } from './steel-agent-version.service'
 import { loadMcpAgentTools } from './steel-mcp-tools'
@@ -306,6 +307,21 @@ async function validateModelKey(
     return err(aiModelNotEnabled())
   }
   return ok(true)
+}
+
+/**
+ * The default chat mode has to be one the workspace allows (same switches the
+ * chat checks on every message, so the server never trusts the client).
+ */
+async function validateChatMode(
+  workspaceId: string,
+  chatMode: 'EXPLORE' | 'AGENT' | 'AUTOPILOT' | null | undefined,
+): Promise<Result<true>> {
+  if (!chatMode) return ok(true)
+  const settings =
+    await WorkspaceAiSettingsRepository.findByWorkspace(workspaceId)
+  if (!settings.ok) return settings
+  return checkSteelAiMode(settings.value, chatMode)
 }
 
 /**
@@ -563,6 +579,8 @@ export const SteelAgentService = {
     if (!quota.ok) return quota
     const model = await validateModelKey(workspaceId, dto.modelKey)
     if (!model.ok) return model
+    const chatMode = await validateChatMode(workspaceId, dto.chatMode)
+    if (!chatMode.ok) return chatMode
     const avatar = normalizeAvatar(dto.avatarConfig)
     if (!avatar.ok) return avatar
 
@@ -602,6 +620,8 @@ export const SteelAgentService = {
       instructions: dto.instructions,
       mode: dto.mode,
       modelKey: dto.modelKey ?? null,
+      chatMode: dto.chatMode ?? null,
+      reasoningEffort: dto.reasoningEffort ?? null,
       avatarConfig: avatar.value ?? null,
       triggerType: dto.triggerType,
       ...trigger,
@@ -678,6 +698,8 @@ export const SteelAgentService = {
       const model = await validateModelKey(workspaceId, dto.modelKey)
       if (!model.ok) return model
     }
+    const chatMode = await validateChatMode(workspaceId, dto.chatMode)
+    if (!chatMode.ok) return chatMode
     const avatar = normalizeAvatar(dto.avatarConfig)
     if (!avatar.ok) return avatar
     if (dto.ownerId && dto.ownerId !== current.value.ownerId) {

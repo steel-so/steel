@@ -1,4 +1,5 @@
 import z from 'zod'
+import { AI_REASONING_EFFORTS } from '@/src/lib/ai/models'
 import { MAX_DELEGATES_PER_AGENT } from '@/src/lib/steel-agents/delegation'
 import { STEEL_AGENT_EVENT_KEYS } from '@/src/lib/steel-agents/events'
 import {
@@ -16,6 +17,12 @@ export const SteelAgentTriggerTypeSchema = z.enum([
   'MANUAL',
 ])
 export const SteelAgentModeSchema = z.enum(['CHAT', 'AUTONOMOUS', 'BOTH'])
+/**
+ * Default chat mode of an agent (Ask / Build / Autopilot). "Teste" is a chat
+ * shortcut, not a setting. The workspace switches are checked by the service.
+ */
+export const SteelAgentChatModeSchema = z.enum(['EXPLORE', 'AGENT', 'AUTOPILOT'])
+export const SteelAgentReasoningEffortSchema = z.enum(AI_REASONING_EFFORTS)
 export const SteelAgentToolModeSchema = z.enum(['AUTO', 'APPROVAL'])
 export const SteelAgentRunStatusSchema = z.enum([
   'QUEUED',
@@ -56,6 +63,10 @@ const baseFields = {
     .max(20_000),
   mode: SteelAgentModeSchema,
   modelKey: z.string().trim().min(1).max(120).nullable(),
+  /** Default chat mode; null = the conversation's own mode. */
+  chatMode: SteelAgentChatModeSchema.nullable(),
+  /** Reasoning effort; null = provider default. */
+  reasoningEffort: SteelAgentReasoningEffortSchema.nullable(),
   avatarConfig: z.record(z.string(), z.unknown()).nullable(),
   triggerType: SteelAgentTriggerTypeSchema,
   cron: z.string().trim().max(120).nullable(),
@@ -106,6 +117,8 @@ export const CreateSteelAgentSchema = z
     description: baseFields.description.optional(),
     mode: baseFields.mode.default('AUTONOMOUS'),
     modelKey: baseFields.modelKey.optional(),
+    chatMode: baseFields.chatMode.optional(),
+    reasoningEffort: baseFields.reasoningEffort.optional(),
     avatarConfig: baseFields.avatarConfig.optional(),
     cron: baseFields.cron.optional(),
     timezone: baseFields.timezone.default(STEEL_AGENT_DEFAULT_TIMEZONE),

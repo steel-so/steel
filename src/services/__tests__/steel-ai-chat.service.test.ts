@@ -5,7 +5,10 @@ import {
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
-import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
+import {
+  createFakeSteelAgentTool,
+  createFakeSteelAgentWithRelations,
+} from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -1984,5 +1987,107 @@ describe('SteelAiChatService.sendMessage() — prompt injection (ADR 0041)', () 
     expect(types(events)).toContain('action.pending')
     expect(types(events)).not.toContain('action.executed')
     expect(writeTool.execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('SteelAiChatService.sendMessage() — agent default mode and effort', () => {
+  const AUTOPILOT_ACCESS = { ...ACCESS, autopilotEnabled: true }
+
+  function agentWith(overrides: Record<string, unknown>) {
+    const agent = createFakeSteelAgentWithRelations({
+      id: 'a1',
+      mode: 'CHAT',
+      ...overrides,
+    })
+    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
+  }
+
+  it('should use the agent chatMode as the default mode of the conversation', async () => {
+    agentWith({ chatMode: 'AGENT' })
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1', mode: 'EXPLORE' },
+    })
+
+    await send({ content: 'Oi' })
+
+    expect(fake.requests[0].system).toContain('Modo atual: BUILD')
+  })
+
+  it('should let the message mode override the agent chatMode', async () => {
+    agentWith({ chatMode: 'AGENT' })
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+
+    await send({ content: 'Oi', mode: 'EXPLORE' })
+
+    expect(fake.requests[0].system).toContain('Modo atual: EXPLORAR')
+  })
+
+  it('should still refuse an agent chatMode the workspace switched off', async () => {
+    agentWith({ chatMode: 'AUTOPILOT' })
+    setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'Oi',
+    })
+
+    expectErr(result, 'AI_AUTOPILOT_DISABLED')
+  })
+
+  it('should pass the agent reasoningEffort to the provider', async () => {
+    agentWith({ reasoningEffort: 'high' })
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+
+    await send({ content: 'Oi' })
+
+    expect(fake.chatStream.mock.calls[0][0].reasoningEffort).toBe('high')
+  })
+
+  it('should not send an effort for an agent without one', async () => {
+    agentWith({ reasoningEffort: null })
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'a1' },
+    })
+
+    await send({ content: 'Oi' })
+
+    expect(fake.chatStream.mock.calls[0][0].reasoningEffort).toBeFalsy()
+  })
+
+  it.each([
+    'crm_apollo_propose_import',
+    'crm_campaign_propose_launch',
+  ])('should keep %s as a pending action when the agent chatMode is AUTOPILOT', async (name) => {
+    // An agent chat only offers the tools the agent was given.
+    agentWith({
+      chatMode: 'AUTOPILOT',
+      tools: [createFakeSteelAgentTool({ toolName: name, mode: 'AUTO' })],
+    })
+    const execute = vi.fn()
+    tools.list = [readTool, { ...writeTool, name, execute }]
+    setup({
+      rounds: [
+        { response: { toolCalls: [call('c1', name, {})] } },
+        { response: { text: 'Aguardando confirmação.' } },
+      ],
+      conversationOverrides: { agentId: 'a1', title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok(AUTOPILOT_ACCESS))
+
+    const events = await send({ content: 'Execute' })
+
+    expect(types(events)).toContain('action.pending')
+    expect(types(events)).not.toContain('action.executed')
+    expect(execute).not.toHaveBeenCalled()
   })
 })

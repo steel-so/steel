@@ -232,3 +232,30 @@ describe('version fields (A2)', () => {
     ).toBe(false)
   })
 })
+
+describe('agent default chat mode and reasoning effort', () => {
+  it('should accept Ask/Build/Autopilot and reject TEST', () => {
+    for (const chatMode of ['EXPLORE', 'AGENT', 'AUTOPILOT']) {
+      expect(UpdateSteelAgentSchema.safeParse({ chatMode }).success).toBe(true)
+    }
+    expect(
+      UpdateSteelAgentSchema.safeParse({ chatMode: 'TEST' }).success,
+    ).toBe(false)
+    expect(UpdateSteelAgentSchema.safeParse({ chatMode: null }).success).toBe(
+      true,
+    )
+  })
+
+  it('should accept only the closed effort list', () => {
+    expect(
+      UpdateSteelAgentSchema.safeParse({ reasoningEffort: 'medium' }).success,
+    ).toBe(true)
+    expect(
+      UpdateSteelAgentSchema.safeParse({ reasoningEffort: 'turbo' }).success,
+    ).toBe(false)
+    expect(
+      CreateSteelAgentSchema.safeParse({ ...base, reasoningEffort: 'low' })
+        .success,
+    ).toBe(true)
+  })
+})

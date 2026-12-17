@@ -41,6 +41,18 @@ export interface AiModelDefinition {
   label: string
   /** Absent only for definitions built outside the catalog (tests, legacy). */
   pricing?: AiModelPricing
+  /** The model accepts a reasoning effort (low / medium / high). */
+  reasoningEffort?: boolean
+}
+
+/** Closed list of reasoning efforts an agent may ask for. */
+export const AI_REASONING_EFFORTS = ['low', 'medium', 'high'] as const
+export type AiReasoningEffort = (typeof AI_REASONING_EFFORTS)[number]
+
+export const AI_REASONING_EFFORT_LABELS: Record<AiReasoningEffort, string> = {
+  low: 'Baixo',
+  medium: 'Médio',
+  high: 'Alto',
 }
 
 /*
@@ -79,6 +91,7 @@ export const AI_MODEL_CATALOG = [
     key: 'openai:gpt-5-mini',
     provider: 'openai',
     model: 'gpt-5-mini',
+    reasoningEffort: true,
     label: 'GPT-5 mini',
     pricing: {
       inputUsdPer1M: 0.25,
@@ -90,6 +103,7 @@ export const AI_MODEL_CATALOG = [
     key: 'openai:gpt-5',
     provider: 'openai',
     model: 'gpt-5',
+    reasoningEffort: true,
     label: 'GPT-5',
     pricing: {
       inputUsdPer1M: 1.25,
@@ -108,6 +122,7 @@ export const AI_MODEL_CATALOG = [
     key: 'anthropic:claude-sonnet-5',
     provider: 'anthropic',
     model: 'claude-sonnet-5',
+    reasoningEffort: true,
     label: 'Claude Sonnet 5',
     pricing: {
       inputUsdPer1M: 2,
@@ -119,6 +134,7 @@ export const AI_MODEL_CATALOG = [
     key: 'anthropic:claude-opus-5',
     provider: 'anthropic',
     model: 'claude-opus-5',
+    reasoningEffort: true,
     label: 'Claude Opus 5',
     pricing: {
       inputUsdPer1M: 5,
@@ -251,4 +267,15 @@ export const AI_TASK_TIMEOUT_MS: Record<AiTaskClass, number> = {
   CONVERSATION: 60_000,
   ASSISTANT: 120_000,
   AGENT: 120_000,
+}
+
+/** Whether the catalog model `key` ("<provider>:<model>") takes an effort. */
+export function aiModelSupportsEffort(key: string): boolean {
+  return CATALOG_BY_KEY.get(key)?.reasoningEffort === true
+}
+
+export function isAiReasoningEffort(
+  value: unknown,
+): value is AiReasoningEffort {
+  return (AI_REASONING_EFFORTS as readonly unknown[]).includes(value)
 }

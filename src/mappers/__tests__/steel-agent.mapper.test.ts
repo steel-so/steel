@@ -23,6 +23,26 @@ const kindOf = (name: string) =>
   name.includes('delete') ? ('DELETE' as const) : ('CREATE' as const)
 
 describe('steel agent mapper', () => {
+  it('should expose the default chat mode and a valid reasoning effort', () => {
+    const base = createFakeSteelAgentWithRelations({ id: 'a1' })
+    const dto = toSteelAgentDTO(
+      { ...base, chatMode: 'AUTOPILOT', reasoningEffort: 'high' },
+      kindOf,
+    )
+    expect(dto.chatMode).toBe('AUTOPILOT')
+    expect(dto.reasoningEffort).toBe('high')
+  })
+
+  it('should hide TEST and unknown effort values', () => {
+    const base = createFakeSteelAgentWithRelations({ id: 'a1' })
+    const dto = toSteelAgentDTO(
+      { ...base, chatMode: 'TEST', reasoningEffort: 'turbo' },
+      kindOf,
+    )
+    expect(dto.chatMode).toBeNull()
+    expect(dto.reasoningEffort).toBeNull()
+  })
+
   it('should map an agent with owner, effective modes and last run', () => {
     const agent = createFakeSteelAgentWithRelations({
       id: 'a1',

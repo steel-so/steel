@@ -40,6 +40,10 @@ export interface SteelAgentInput {
   mode?: SteelAgentModeDTO
   /** Chat model (null = workspace default). */
   modelKey?: string | null
+  /** Default chat mode (null = the conversation's own). */
+  chatMode?: 'EXPLORE' | 'AGENT' | 'AUTOPILOT' | null
+  /** Reasoning effort (null = provider default). */
+  reasoningEffort?: 'low' | 'medium' | 'high' | null
   avatarConfig?: Record<string, unknown> | null
   triggerType: SteelAgentTriggerTypeDTO
   cron: string | null

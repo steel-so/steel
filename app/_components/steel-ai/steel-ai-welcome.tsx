@@ -74,7 +74,7 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const skills = useEnabledAiSkills(workspaceId)
   const createConversation = useCreateSteelAiConversation(workspaceId)
   const [draft, setDraft] = useState('')
-  const [mode, setMode] = useState<AiConversationModeDTO>('EXPLORE')
+  const [mode, setMode] = useState<AiConversationModeDTO | null>(null)
   const [modelKey, setModelKey] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -108,7 +108,10 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const agentModeEnabled = caps?.agentModeEnabled ?? false
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
-  const effectiveMode = caps ? allowedSteelAiMode(mode, caps) : 'EXPLORE'
+  // With an agent, its configured mode is the starting point.
+  const chosenMode =
+    mode ?? (agentId ? agent.data?.chatMode : null) ?? 'EXPLORE'
+  const effectiveMode = caps ? allowedSteelAiMode(chosenMode, caps) : 'EXPLORE'
   const selectedModel = modelKey ?? caps?.modelKey ?? null
   const quota = caps?.quota
   const quotaExhausted = quota
@@ -236,6 +239,15 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
                     models: caps.models,
                     value: selectedModel,
                     onChange: setModelKey,
+                  }
+                : undefined
+            }
+            agentChat={
+              agentId
+                ? {
+                    testing: effectiveMode === 'TEST',
+                    onToggleTest: () =>
+                      setMode(effectiveMode === 'TEST' ? null : 'TEST'),
                   }
                 : undefined
             }

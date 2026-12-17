@@ -170,3 +170,27 @@ describe('createOpenAiProvider()', () => {
     expect(result.stopReason).toBe('refusal')
   })
 })
+
+describe('createOpenAiProvider() reasoning effort', () => {
+  async function send(model: string) {
+    const { client, create } = fakeClient({
+      output: [],
+      output_text: 'ok',
+      usage: { input_tokens: 1, output_tokens: 1 },
+    })
+    await createOpenAiProvider(client).chat({
+      model,
+      messages: [{ role: 'user', content: 'x' }],
+      reasoningEffort: 'low',
+    })
+    return create.mock.calls[0][0]
+  }
+
+  it('sends the effort to a reasoning model', async () => {
+    expect((await send('gpt-5')).reasoning).toEqual({ effort: 'low' })
+  })
+
+  it('ignores the effort on a model that does not support it', async () => {
+    expect((await send('gpt-4o-mini')).reasoning).toBeUndefined()
+  })
+})
