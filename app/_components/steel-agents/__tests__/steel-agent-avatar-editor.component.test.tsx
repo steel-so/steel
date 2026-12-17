@@ -43,3 +43,24 @@ describe('SteelAgentAvatarView', () => {
     expect(screen.getByTestId('agent-avatar')).toBeTruthy()
   })
 })
+
+describe('SteelAgentAvatarEditor preview', () => {
+  it('offers 18 colours and the six preview states', () => {
+    render(<SteelAgentAvatarEditor value={{}} onChange={vi.fn()} />)
+    expect(document.querySelectorAll('input[name="avatar-color"]')).toHaveLength(
+      18,
+    )
+    expect(
+      document.querySelectorAll('input[name="avatar-preview-state"]'),
+    ).toHaveLength(6)
+  })
+
+  it('changes the preview state without changing the avatar value', () => {
+    const onChange = vi.fn()
+    render(<SteelAgentAvatarEditor value={{}} onChange={onChange} />)
+    const working = screen.getByRole('radio', { name: 'Trabalhando' })
+    fireEvent.click(working)
+    expect((working as HTMLInputElement).checked).toBe(true)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
