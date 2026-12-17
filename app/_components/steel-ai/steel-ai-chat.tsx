@@ -135,7 +135,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
   const archived = Boolean(conversation.data?.archivedAt)
-  const chosenMode = mode ?? conversation.data?.mode ?? 'EXPLORE'
+  const chosenMode =
+    mode ?? chatAgent.data?.chatMode ?? conversation.data?.mode ?? 'EXPLORE'
   const effectiveMode = allowedSteelAiMode(chosenMode, caps ?? null)
   // The Steel AI system agent keeps its model as agent configuration.
   const systemAgent = chatAgent.data?.isSystem ? chatAgent.data : null
@@ -363,6 +364,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 workspaceId={workspaceId}
                 agentId={chatAgent.data.id}
                 modelKey={chatAgent.data.modelKey}
+                reasoningEffort={chatAgent.data.reasoningEffort}
                 createdById={chatAgent.data.createdById ?? null}
                 isSystem={chatAgent.data.isSystem}
               />
@@ -513,6 +515,15 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                       models: caps.models,
                       value: selectedModel,
                       onChange: changeModel,
+                    }
+                  : undefined
+              }
+              agentChat={
+                conversation.data?.agentId
+                  ? {
+                      testing: effectiveMode === 'TEST',
+                      onToggleTest: () =>
+                        setMode(effectiveMode === 'TEST' ? null : 'TEST'),
                     }
                   : undefined
               }

@@ -35,6 +35,8 @@ export function createFakeSteelAgent(
     monthlyRunCap: null,
     avatarConfig: null,
     modelKey: null,
+    chatMode: null,
+    reasoningEffort: null,
     mode: 'AUTONOMOUS',
     evalSetId: null,
     evalMinPassRate: 0.8,

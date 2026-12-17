@@ -1,4 +1,4 @@
-import type { AiProviderId } from './models'
+import type { AiProviderId, AiReasoningEffort } from './models'
 
 /**
  * Abstração de chat independente de provedor. Cobre exatamente o que as
@@ -70,6 +70,11 @@ export interface AiChatRequest {
   /** Força saída JSON aderente ao schema (structured outputs). */
   jsonSchema?: { name: string; schema: Record<string, unknown> }
   maxTokens?: number
+  /**
+   * Reasoning effort. Sent only when the provider adapter knows the model
+   * accepts it (see `aiModelSupportsEffort`); ignored otherwise.
+   */
+  reasoningEffort?: AiReasoningEffort
 }
 
 export interface AiUsageTokens {

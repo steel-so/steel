@@ -1,4 +1,5 @@
 import {
+  type AiConversationMode,
   type AiPendingAction,
   Prisma,
   type SteelAgent,
@@ -69,6 +70,8 @@ export interface SteelAgentWriteInput {
   instructions: string
   mode?: SteelAgentMode
   modelKey?: string | null
+  chatMode?: AiConversationMode | null
+  reasoningEffort?: string | null
   avatarConfig?: Prisma.InputJsonValue | null
   triggerType: SteelAgentTriggerType
   cron: string | null

@@ -32,13 +32,20 @@ const agent = {
   instructions: 'Atenda bem.',
   mode: 'CHAT',
   modelKey: null,
+  chatMode: null,
+  reasoningEffort: null,
   avatarConfig: { color: 'blue' },
   updatedAt: '2026-01-01T00:00:00.000Z',
 } as unknown as SteelAgentDTO
 
 function renderSettings(initialTab?: string) {
   const spy = mockFetch([
-    { match: /\/ai\/capabilities/, data: { modelKey: null, models: [] } },
+    { match: /\/ai\/capabilities/, data: {
+        modelKey: null,
+        models: [],
+        agentModeEnabled: true,
+        autopilotEnabled: true,
+      } },
     {
       method: 'PATCH',
       match: /\/workspaces\/ws1\/agents\/ag1$/,
@@ -59,13 +66,14 @@ function renderSettings(initialTab?: string) {
 }
 
 describe('SteelCustomAgentSettings', () => {
-  it('shows the seven tabs', () => {
+  it('shows the eight tabs', () => {
     renderSettings()
     for (const name of [
       'Visual',
       'Identidade',
       'Cérebro',
       'Instruções',
+      'Faz',
       'Memória',
       'Habilidades',
       'Rotinas',
@@ -82,6 +90,39 @@ describe('SteelCustomAgentSettings', () => {
   it('embeds memory and skills filtered by this agent', () => {
     renderSettings('memory')
     expect(screen.getByText('memoria-do-agente ag1')).toBeTruthy()
+  })
+
+  it('saves the default chat mode from the "Faz" tab', async () => {
+    const spy = renderSettings('does')
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(/Build/) as HTMLInputElement).disabled,
+      ).toBe(false),
+    )
+    fireEvent.click(screen.getByLabelText(/Build/))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
+        chatMode: 'AGENT',
+      }),
+    )
+  })
+
+  it('shows "Padrão da conversa" when the agent has no chat mode and can clear it', async () => {
+    renderSettings('does')
+    const unset = screen.getByLabelText(/Padrão da conversa/) as HTMLInputElement
+    expect(unset.checked).toBe(true)
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(/Build/) as HTMLInputElement).disabled,
+      ).toBe(false),
+    )
+    fireEvent.click(screen.getByLabelText(/Build/))
+    fireEvent.click(screen.getByLabelText(/Padrão da conversa/))
+    expect(
+      (screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true)
   })
 
   it('saves the new name', async () => {

@@ -180,6 +180,40 @@ describe('createAnthropicProvider()', () => {
   })
 })
 
+describe('createAnthropicProvider() reasoning effort', () => {
+  async function send(model: string, withSchema = false) {
+    const { client, create } = fakeClient(
+      message({ content: [{ type: 'text', text: 'ok' }] }),
+    )
+    await createAnthropicProvider(client).chat({
+      model,
+      messages: [{ role: 'user', content: 'x' }],
+      reasoningEffort: 'high',
+      ...(withSchema && {
+        jsonSchema: { name: 'r', schema: { type: 'object' } },
+      }),
+    })
+    return create.mock.calls[0][0]
+  }
+
+  it('sends the effort to a model that supports it', async () => {
+    expect((await send('claude-sonnet-5')).output_config).toEqual({
+      effort: 'high',
+    })
+  })
+
+  it('merges the effort with the json schema format', async () => {
+    expect((await send('claude-opus-5', true)).output_config).toEqual({
+      effort: 'high',
+      format: { type: 'json_schema', schema: { type: 'object' } },
+    })
+  })
+
+  it('ignores the effort on a model that does not support it', async () => {
+    expect((await send('claude-haiku-4-5')).output_config).toBeUndefined()
+  })
+})
+
 describe('toAnthropicMessages()', () => {
   it('should merge consecutive tool results into one user message', () => {
     const raw = [{ type: 'tool_use', id: 'a', name: 'x', input: {} }]

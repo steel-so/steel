@@ -3,6 +3,7 @@ import type {
   SteelAgentRunStep,
   SteelAgentVersion,
 } from '@prisma/client'
+import { isAiReasoningEffort } from '@/src/lib/ai/models'
 import type { AiToolKind } from '@/src/lib/ai/tools/types'
 import { effectiveToolMode } from '@/src/lib/steel-agents/tool-mode'
 import {
@@ -28,6 +29,16 @@ function iso(date: Date | null): string | null {
   return date ? date.toISOString() : null
 }
 
+/** Stored effort → DTO; an unknown stored value reads as "provider default". */
+function toReasoningEffort(value: string | null) {
+  return isAiReasoningEffort(value) ? value : null
+}
+
+/** "Teste" is a chat shortcut and never an agent default. */
+function toChatMode(value: SteelAgentWithRelations['chatMode']) {
+  return value === 'TEST' ? null : value
+}
+
 /** Tool name → kind (registry lookup injected so the mapper stays pure). */
 export type ToolKindLookup = (name: string) => AiToolKind | undefined
 /** Tool name → pt-BR label. */
@@ -45,6 +56,8 @@ export function toSteelAgentDTO(
     instructions: agent.instructions,
     mode: agent.mode,
     modelKey: agent.modelKey,
+    chatMode: toChatMode(agent.chatMode),
+    reasoningEffort: toReasoningEffort(agent.reasoningEffort),
     avatarConfig:
       agent.avatarConfig &&
       typeof agent.avatarConfig === 'object' &&

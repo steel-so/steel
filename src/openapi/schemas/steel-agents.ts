@@ -33,6 +33,20 @@ export const SteelAgentDTO = dto(
         description:
           'Modelo da conversa com o agente. `null` = padrão do workspace.',
       }),
+      chatMode: z
+        .enum(['EXPLORE', 'AGENT', 'AUTOPILOT'])
+        .nullable()
+        .meta({
+          description:
+            'Modo padrão do chat com o agente: `EXPLORE` (Ask), `AGENT` (Build) ou `AUTOPILOT`. `null` = o modo da própria conversa. O Autopilot nunca dispensa a confirmação das ferramentas sempre-confirmar.',
+        }),
+      reasoningEffort: z
+        .enum(['low', 'medium', 'high'])
+        .nullable()
+        .meta({
+          description:
+            'Esforço de raciocínio do modelo. `null` = padrão do provedor; ignorado por modelos que não o suportam.',
+        }),
       avatarConfig: z.record(z.string(), z.unknown()).nullable().meta({
         description: 'Visual do avatar. `null` = avatar padrão.',
       }),

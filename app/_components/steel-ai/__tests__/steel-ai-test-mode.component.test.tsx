@@ -239,6 +239,8 @@ const AGENT: SteelAgentDTO = {
   instructions: 'Crie tarefas.',
   mode: 'AUTONOMOUS',
   modelKey: null,
+  chatMode: null,
+  reasoningEffort: null,
   avatarConfig: null,
   triggerType: 'MANUAL',
   cron: null,

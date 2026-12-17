@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
+import { aiModelSupportsEffort } from './models'
 import {
   type AiChatRequest,
   type AiChatResponse,
@@ -141,8 +142,26 @@ function buildTools(request: AiChatRequest): ToolUnion[] {
   return tools
 }
 
+function buildOutputConfig(
+  request: AiChatRequest,
+): Anthropic.OutputConfig | undefined {
+  const effort =
+    request.reasoningEffort &&
+    aiModelSupportsEffort(`anthropic:${request.model}`)
+      ? request.reasoningEffort
+      : undefined
+  if (!request.jsonSchema && !effort) return undefined
+  return {
+    ...(effort && { effort }),
+    ...(request.jsonSchema && {
+      format: { type: 'json_schema', schema: request.jsonSchema.schema },
+    }),
+  } as Anthropic.OutputConfig
+}
+
 function buildParams(request: AiChatRequest): CreateParams {
   const tools = buildTools(request)
+  const outputConfig = buildOutputConfig(request)
   return {
     model: request.model,
     max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
@@ -151,11 +170,7 @@ function buildParams(request: AiChatRequest): CreateParams {
     ...(tools.length > 0 && { tools }),
     ...(tools.length > 0 &&
       request.toolChoice && { tool_choice: { type: request.toolChoice } }),
-    ...(request.jsonSchema && {
-      output_config: {
-        format: { type: 'json_schema', schema: request.jsonSchema.schema },
-      },
-    }),
+    ...(outputConfig && { output_config: outputConfig }),
   }
 }
 

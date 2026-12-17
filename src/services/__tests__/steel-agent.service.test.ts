@@ -342,6 +342,36 @@ describe('SteelAgentService.create', () => {
     expect(versions.ensureBaseline).toHaveBeenCalledTimes(1)
   })
 
+  it('should persist the default chat mode and effort', async () => {
+    settings.findByWorkspace.mockResolvedValue(
+      ok({ agentModeEnabled: true, autopilotEnabled: false } as never),
+    )
+    expectOk(
+      await SteelAgentService.create('admin1', 'ws1', {
+        ...baseCreate(),
+        chatMode: 'AGENT',
+        reasoningEffort: 'low',
+      }),
+    )
+    expect(agents.create.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ chatMode: 'AGENT', reasoningEffort: 'low' }),
+    )
+  })
+
+  it('should reject a chat mode the workspace switched off', async () => {
+    settings.findByWorkspace.mockResolvedValue(
+      ok({ agentModeEnabled: true, autopilotEnabled: false } as never),
+    )
+    expectErr(
+      await SteelAgentService.create('admin1', 'ws1', {
+        ...baseCreate(),
+        chatMode: 'AUTOPILOT',
+      }),
+      'AI_AUTOPILOT_DISABLED',
+    )
+    expect(agents.create).not.toHaveBeenCalled()
+  })
+
   it('should validate the gate set and still create when the baseline fails', async () => {
     expectOk(
       await SteelAgentService.create('admin1', 'ws1', {
@@ -407,6 +437,8 @@ describe('SteelAgentService.create', () => {
       expect.objectContaining({
         mode: 'CHAT',
         modelKey: null,
+        chatMode: null,
+        reasoningEffort: null,
         avatarConfig: { color: '#3b82f6' },
         triggerType: 'MANUAL',
       }),
@@ -529,6 +561,14 @@ describe('SteelAgentService.update', () => {
       }),
       'FORBIDDEN',
     )
+    expect(agents.update).not.toHaveBeenCalled()
+  })
+
+  it('should reject a default chat mode the workspace switched off', async () => {
+    settings.findByWorkspace.mockResolvedValue(
+      ok({ agentModeEnabled: false, autopilotEnabled: false } as never),
+    )
+    expectErr(await update({ chatMode: 'AGENT' }), 'AI_AGENT_MODE_DISABLED')
     expect(agents.update).not.toHaveBeenCalled()
   })
 
