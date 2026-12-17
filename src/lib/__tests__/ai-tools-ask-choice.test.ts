@@ -288,7 +288,9 @@ describe('ask_user_choice — single, multi and confirm', () => {
       ],
     })
     const [first] = data.options
-    expect(first.label).not.toMatch(/[\n\u0000\u202e]/)
+    for (const bad of ['\n', '\u0000', '\u202e']) {
+      expect(first.label.includes(bad)).toBe(false)
+    }
     expect([...first.label].length).toBeLessThanOrEqual(80)
     expect(first.label.endsWith('…')).toBe(true)
     expect([...(first.description ?? '')].length).toBeLessThanOrEqual(160)
@@ -624,7 +626,9 @@ describe('ask_user_choice — entity options (server side)', () => {
       entityType: 'mailing_list',
     })
     const label = data.options[0].label
-    expect(label).not.toMatch(/[\n\u0007]/)
+    for (const bad of ['\n', '\u0007']) {
+      expect(label.includes(bad)).toBe(false)
+    }
     expect([...label].length).toBeLessThanOrEqual(80)
   })
 
