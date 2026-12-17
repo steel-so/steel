@@ -91,3 +91,20 @@ export const ApolloCostEstimateSchema = ApolloCampaignSpecSchema.extend({
   revealPhones: z.boolean().default(false),
 })
 export type ApolloCostEstimateInput = z.output<typeof ApolloCostEstimateSchema>
+
+/**
+ * Import of the people a search finds (`crm_apollo_propose_import`). Only a
+ * proposal: the import (the step that spends credits) runs when a human
+ * confirms. `quantity` is required and refused above the AI import ceiling.
+ */
+export const ApolloProposeImportSchema = ApolloCampaignSpecSchema.extend({
+  /** People to import (new ones only). */
+  quantity: z.coerce.number().int().min(1),
+  /** Also reveal mobile numbers (+8 credits each). */
+  revealPhones: z.boolean().default(false),
+  /** Name of the mailing list that receives the imported people. */
+  listName: z.string().trim().min(1).max(200),
+})
+export type ApolloProposeImportInput = z.output<
+  typeof ApolloProposeImportSchema
+>
