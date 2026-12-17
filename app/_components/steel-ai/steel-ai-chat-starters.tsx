@@ -3,6 +3,7 @@
 import { CornerDownRightIcon } from '@hugeicons-pro/core-stroke-rounded'
 import { SteelIcon } from '@/components/icon/icon'
 import type { AiConversationModeDTO, AiModuleDTO } from '@/types/steel-ai'
+import { allowedSteelAiMode } from './steel-ai-mode-switch'
 import { STEEL_AI_MODULE_META, steelAiStartersFor } from './steel-ai-starters'
 
 /**
@@ -15,6 +16,7 @@ export function SteelAiChatStarters({
   agentModeEnabled,
   disabled,
   agentMode = null,
+  switches = null,
   onPick,
 }: {
   modules: AiModuleDTO[]
@@ -22,10 +24,13 @@ export function SteelAiChatStarters({
   disabled?: boolean
   /** Fixed chat mode of the agent (null = the starter's own mode). */
   agentMode?: AiConversationModeDTO | null
+  /** Workspace switches: a mode that was switched off falls back. */
+  switches?: { agentModeEnabled: boolean; autopilotEnabled: boolean } | null
   onPick: (prompt: string, mode: AiConversationModeDTO) => void
 }) {
+  const fixedMode = agentMode ? allowedSteelAiMode(agentMode, switches) : null
   const starters = steelAiStartersFor(modules, agentModeEnabled).map(
-    (starter) => ({ ...starter, mode: agentMode ?? starter.mode }),
+    (starter) => ({ ...starter, mode: fixedMode ?? starter.mode }),
   )
   if (starters.length === 0) return null
   return (

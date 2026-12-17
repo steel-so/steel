@@ -412,6 +412,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                   modules={caps?.modules ?? []}
                   agentModeEnabled={agentModeEnabled}
                   agentMode={chatAgent.data?.chatMode ?? null}
+                  switches={caps ?? null}
                   disabled={quotaExhausted || aiDisabled || archived}
                   onPick={(prompt, pickMode) => {
                     void submit(prompt, pickMode, {

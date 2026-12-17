@@ -38,4 +38,20 @@ describe('<SteelAiChatStarters />', () => {
     expect(onPick).toHaveBeenCalled()
     for (const [, mode] of onPick.mock.calls) expect(mode).toBe('EXPLORE')
   })
+
+  it('falls back from Autopilot when the workspace switched it off', () => {
+    const onPick = vi.fn()
+    render(
+      <SteelAiChatStarters
+        modules={modules}
+        agentModeEnabled
+        agentMode='AUTOPILOT'
+        switches={{ agentModeEnabled: true, autopilotEnabled: false }}
+        onPick={onPick}
+      />,
+    )
+    for (const button of screen.getAllByRole('button')) fireEvent.click(button)
+    expect(onPick).toHaveBeenCalled()
+    for (const [, mode] of onPick.mock.calls) expect(mode).toBe('AGENT')
+  })
 })
