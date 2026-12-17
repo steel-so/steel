@@ -206,6 +206,7 @@ export function SteelAiWelcome() {
           ) : null}
 
           <SteelAiComposer
+            agentName={agentId ? agent.data?.name : undefined}
             value={draft}
             onChange={setDraft}
             onSubmit={() => start(draft, effectiveMode, true)}
