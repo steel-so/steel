@@ -4,18 +4,18 @@ import { mockFetch } from '@/src/__tests__/component-utils'
 import { SteelAiAgentModelControl } from '../steel-ai-agent-model-control'
 import { capabilities, renderSteelAi, WS } from './steel-ai-test-utils'
 
-function setup(canManage: boolean, ownerId: string | null) {
+function setup(canManage: boolean, createdById: string | null) {
   mockFetch([
     { match: /\/ai\/capabilities/, data: capabilities() },
     { match: /\/agents\/catalog/, data: { canManage, tools: [] } },
   ])
-  // The provider of the test utils has no userId: the owner case is "not me".
+  // The provider of the test utils has no userId: the creator case is "not me".
   renderSteelAi(
     <SteelAiAgentModelControl
       workspaceId={WS}
       agentId='ag1'
       modelKey={null}
-      ownerId={ownerId}
+      createdById={createdById}
     />,
   )
 }
