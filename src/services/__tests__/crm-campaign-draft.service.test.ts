@@ -11,11 +11,19 @@ vi.mock('@/lib/axiom/logger', () => ({
 vi.mock('../crm-campaign.service', () => ({
   CrmCampaignService: { create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }))
+vi.mock('../crm-mailing-list.service', () => ({
+  CrmMailingListService: { list: vi.fn() },
+}))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { CrmCampaignDraftService } from '../crm-campaign-draft.service'
 import { CrmCampaignService } from '../crm-campaign.service'
+import { CrmMailingListService } from '../crm-mailing-list.service'
+
+const listLists = vi.mocked(CrmMailingListService.list)
+const lst = (id: string, name: string, archivedAt: string | null = null) =>
+  ({ id, name, archivedAt }) as never
 
 const create = vi.mocked(CrmCampaignService.create)
 const update = vi.mocked(CrmCampaignService.update)
@@ -37,6 +45,9 @@ const parse = (raw: Record<string, unknown>) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  listLists.mockResolvedValue(
+    ok([lst('list-1', 'Clínicas Curitiba'), lst('list-old', 'Antiga', 'x')]),
+  )
 })
 
 describe('SaveCrmCampaignDraftSchema', () => {
@@ -65,6 +76,66 @@ describe('SaveCrmCampaignDraftSchema', () => {
 })
 
 describe('CrmCampaignDraftService.save', () => {
+  it('refuses an unknown list id with the workspace lists, before creating anything', async () => {
+    const result = await CrmCampaignDraftService.save(
+      'u1',
+      'ws-1',
+      parse({ name: 'X', channel: 'EMAIL', mailingListIds: ['inventado'] }),
+    )
+
+    const error = expectErr(result, 'VALIDATION_ERROR')
+    expect(error.message).toContain('Nunca invente ids')
+    expect(error.message).toContain('“Clínicas Curitiba” (id list-1)')
+    // Archived lists are valid ids but not suggested.
+    expect(error.message).not.toContain('Antiga')
+    expect(error.details).toEqual({
+      availableLists: [{ id: 'list-1', name: 'Clínicas Curitiba' }],
+    })
+    expect(listLists).toHaveBeenCalledWith('u1', 'ws-1', {
+      archived: 'include',
+    })
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('says so when the workspace has no list at all', async () => {
+    listLists.mockResolvedValue(ok([]))
+
+    const error = expectErr(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({ campaignId: 'c1', mailingListIds: ['x'] }),
+      ),
+      'VALIDATION_ERROR',
+    )
+    expect(error.message).toContain('Não há listas')
+  })
+
+  it('does not look up lists when none is given, and propagates list errors', async () => {
+    create.mockResolvedValue(ok(detail()))
+    update.mockResolvedValue(ok(detail()))
+    expectOk(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({ name: 'X', channel: 'EMAIL' }),
+      ),
+    )
+    expect(listLists).not.toHaveBeenCalled()
+
+    listLists.mockResolvedValue(err(forbidden()))
+    expectErr(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({ name: 'X', channel: 'EMAIL', mailingListIds: ['list-1'] }),
+      ),
+      'FORBIDDEN',
+    )
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   it('creates a DRAFT and fills it, sending nothing', async () => {
     create.mockResolvedValue(ok(detail({ issues: [] })))
     update.mockResolvedValue(ok(detail()))

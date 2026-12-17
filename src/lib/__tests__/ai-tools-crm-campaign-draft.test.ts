@@ -62,6 +62,11 @@ describe('crm_campaign_save_draft', () => {
     }
   })
 
+  it('tells the model never to invent list ids', () => {
+    expect(crmCampaignSaveDraftTool.description).toContain('NUNCA invente')
+    expect(crmCampaignSaveDraftTool.description).toContain('mailingListId')
+  })
+
   it('is a registered, non-destructive write with a preview', () => {
     expect(CRM_AI_TOOLS).toContain(crmCampaignSaveDraftTool)
     expect(crmCampaignSaveDraftTool.kind).toBe('CREATE')
