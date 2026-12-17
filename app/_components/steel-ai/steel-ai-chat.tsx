@@ -328,7 +328,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
     : null
 
   return (
-    <div className='flex h-full w-full min-w-0 flex-col'>
+    <div className='flex h-full w-full min-w-0 flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''

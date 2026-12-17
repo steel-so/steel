@@ -160,7 +160,7 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
   }
 
   return (
-    <div className='flex h-full w-full min-w-0 flex-col'>
+    <div className='flex h-full w-full min-w-0 flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar />
       <div className='flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-6 sm:px-6 sm:py-8'>
         <div className='my-auto flex w-full max-w-2xl flex-col items-center gap-6 sm:gap-8'>

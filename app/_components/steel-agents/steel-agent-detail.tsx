@@ -242,7 +242,7 @@ function SteelAgentDetailView({
   )
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-col'>
+    <div className='flex h-full min-h-0 w-full flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar
         title={data.name}
         actions={
