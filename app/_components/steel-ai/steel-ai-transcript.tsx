@@ -1,7 +1,7 @@
 'use client'
 
 import { AiMagicIcon } from '@hugeicons-pro/core-stroke-rounded'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { AiFeedbackButtons } from '@/app/_components/steel-ai-quality/ai-feedback-buttons'
 import { SaveAsEvalCaseButton } from '@/app/_components/steel-ai-quality/save-as-eval-case'
 import { SteelIcon } from '@/components/icon/icon'
@@ -16,6 +16,7 @@ import type {
   AiToolCallDTO,
 } from '@/types/steel-ai'
 import { SteelAiMessageAttachments } from './steel-ai-attachments'
+import { SteelAiCampaignCard } from './steel-ai-campaign-card'
 import { citationsOf, SteelAiCitations } from './steel-ai-citations'
 import { useOptionalSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiExecutedActionCard } from './steel-ai-executed-action-card'
@@ -151,6 +152,11 @@ function AssistantBlock({
         {citations.length > 0 && !streaming ? (
           <SteelAiCitations citations={citations} />
         ) : null}
+        {toolCalls.map((call) =>
+          call.campaignCard ? (
+            <SteelAiCampaignCard key={call.id} card={call.campaignCard} />
+          ) : null,
+        )}
         {simulated.map((call) => (
           <SteelAiSimulatedActionCard key={call.id} call={call} />
         ))}
@@ -164,7 +170,12 @@ function AssistantBlock({
         ) : null}
         {pendingActions.map((action) =>
           action.autoExecuted ? (
-            <SteelAiExecutedActionCard key={action.id} action={action} />
+            <Fragment key={action.id}>
+              <SteelAiExecutedActionCard action={action} />
+              {action.campaignCard && action.status === 'EXECUTED' ? (
+                <SteelAiCampaignCard card={action.campaignCard} />
+              ) : null}
+            </Fragment>
           ) : (
             <SteelAiPendingActionCard
               key={action.id}

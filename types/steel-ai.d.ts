@@ -53,7 +53,89 @@ export interface AiToolCallDTO {
   simulation?: AiSimulatedActionDTO
   /** `steel_search` only: the sources found, linked under the answer. */
   citations?: AiCitationDTO[]
+  /** Campaign-by-conversation read tools (ADR 0078): the result as a card. */
+  campaignCard?: AiCampaignCardDTO
 }
+
+/**
+ * Result of a campaign tool (ADR 0077/0078) as the chat card shows it:
+ * counts, masked sample and ids only. Never an e-mail, phone or message
+ * excerpt of a person; names come already masked by the server.
+ */
+export type AiCampaignCardDTO =
+  | {
+      kind: 'apollo_preview'
+      totalEntries: number
+      segment: string | null
+      segmentNotFound: boolean
+      cities: string[]
+      employeeRanges: string[]
+      titles: string[]
+      droppedKeywords: string[]
+      sample: {
+        name: string
+        title: string | null
+        organizationName: string | null
+        hasEmail: boolean
+        directPhone: 'YES' | 'MAYBE' | 'NO'
+        alreadyImported: boolean
+      }[]
+    }
+  | {
+      kind: 'apollo_duplicates'
+      sample: {
+        totalEntries: number
+        checked: number
+        alreadyImported: number
+        new: number
+        estimatedNewTotal: number | null
+      } | null
+      provided: {
+        emails: { total: number; existing: number; new: number }
+        phones: { total: number; existing: number; new: number }
+        domains: { total: number; existing: number; new: number }
+        invalid: number
+        ignoredGenericDomains: string[]
+        notice: string | null
+      } | null
+    }
+  | {
+      kind: 'apollo_cost'
+      totalEntries: number
+      quantity: number
+      estimatedNew: number
+      revealPhones: boolean
+      credits: { expected: number; maxWithoutPhones: number; max: number }
+      /** `credits` null = unknown (the Apollo API exposes no balance). */
+      balance: { known: boolean; credits: number | null }
+      sampleChecked: number
+    }
+  | {
+      kind: 'apollo_import'
+      importId: string
+      mailingListId: string
+      listName: string
+      requested: number
+      revealPhones: boolean
+      ceilingCredits: number
+    }
+  | {
+      kind: 'campaign_draft'
+      campaignId: string
+      name: string
+      channel: 'WHATSAPP' | 'EMAIL'
+      created: boolean
+      lists: number
+      /** What still blocks the launch, each with where to complete it. */
+      issues: { message: string; where: string }[]
+    }
+  | {
+      kind: 'campaign_launch'
+      campaignId: string
+      name: string
+      status: string
+      messages: number
+    }
 
 /** A write simulated in Teste mode, built from the tool's preview. */
 export interface AiSimulatedActionDTO {
@@ -114,6 +196,8 @@ export interface AiPendingActionDTO {
   autoExecuted: boolean
   /** pt-BR outcome after execution (or the failure message). */
   resultSummary: string | null
+  /** Campaign tools (ADR 0078): the executed result as a card. */
+  campaignCard?: AiCampaignCardDTO
   error: string | null
   expiresAt: string
   decidedAt: string | null

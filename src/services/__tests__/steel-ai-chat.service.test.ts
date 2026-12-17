@@ -631,6 +631,51 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(ends[2].call.citations).toBeUndefined()
   })
 
+  it('should attach the campaign card to a campaign read tool call', async () => {
+    const costExecute = vi.fn().mockResolvedValue(
+      ok({
+        data: {
+          totalEntries: 10,
+          quantity: 5,
+          estimatedNew: 5,
+          revealPhones: false,
+          credits: { expected: 5, maxWithoutPhones: 5, max: 45 },
+          balance: { known: false },
+        },
+        summary: 'Estimativa',
+      }),
+    )
+    tools.list = [
+      {
+        ...readTool,
+        name: 'crm_apollo_estimate_cost',
+        module: null,
+        execute: costExecute,
+      },
+    ]
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [call('c1', 'crm_apollo_estimate_cost')],
+          },
+        },
+        { response: { text: 'Pronto.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+
+    const events = await send({ content: 'Quanto custa?' })
+    const end = events.find(
+      (e): e is Extract<SteelAiStreamEvent, { type: 'tool.end' }> =>
+        e.type === 'tool.end',
+    )
+    expect(end?.call.campaignCard).toMatchObject({
+      kind: 'apollo_cost',
+      credits: { max: 45 },
+    })
+  })
+
   it('should report read tool errors and unavailable tools to the model', async () => {
     readExecute.mockResolvedValue(err(forbidden()))
     setup({

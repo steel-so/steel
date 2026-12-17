@@ -5,6 +5,10 @@ import type {
   AiPendingAction,
   ModuleKind,
 } from '@prisma/client'
+import {
+  CAMPAIGN_READ_CARD_TOOLS,
+  readCampaignCard,
+} from '@/src/lib/ai/campaign/campaign-card'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import {
   readCitations,
@@ -178,6 +182,13 @@ export function toAiMessageDTOs(
       if (call.name === STEEL_SEARCH_TOOL_NAME && payload.status === 'done') {
         const citations = readCitations(payload.data)
         if (citations.length > 0) call.citations = citations
+      }
+      if (
+        CAMPAIGN_READ_CARD_TOOLS.has(call.name) &&
+        payload.status === 'done'
+      ) {
+        const card = readCampaignCard(call.name, payload.data)
+        if (card) call.campaignCard = card
       }
     }
   }
