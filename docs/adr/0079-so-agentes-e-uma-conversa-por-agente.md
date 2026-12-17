@@ -47,9 +47,12 @@ falando com "o Steel AI" ou com um agente.
    está no ADR 0078).
 6. **Campanha por conversa (ADR 0078):** o estado da campanha fica no rascunho
    da campanha (entidade própria), não na conversa; só as pendências de
-   confirmação (`AiPendingAction`) ficam ligadas à conversa. Com uma conversa
-   por (agente, usuário), as duas confirmações continuam na conversa do
-   agente que propôs.
+   confirmação (`AiPendingAction`) ficam ligadas à conversa. O rascunho vive
+   no `CrmCampaign` (DRAFT, addendum do ADR 0078), por workspace. A conversa
+   única por (agente, usuário) é só o canal em que a pessoa conduz e confirma:
+   trocar para uma conversa por agente não muda onde a campanha mora nem o
+   fluxo dos cartões de confirmação; cartões já confirmados continuam como
+   histórico.
 
 ### Barra lateral e faixa de fixados (PR próprio, item 8)
 
