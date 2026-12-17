@@ -41,6 +41,7 @@ import {
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
+import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
   type AiToolAccess,
@@ -268,6 +269,9 @@ async function* runTurn(
     !(allowlist?.has(getSkillTool.name) ?? false)
       ? availableTools(input.access, input.mode, [getSkillTool])
       : []),
+    // Structured questions (ADR 0080): read-only, so offered in every mode
+    // and to every chat, whatever the agent's tool allowlist.
+    ...availableTools(input.access, input.mode, CHOICE_AI_TOOLS),
   ]
   // Memory tools run in every mode, without confirmation (metadata); in an
   // agent chat they read and write that agent's own memory.

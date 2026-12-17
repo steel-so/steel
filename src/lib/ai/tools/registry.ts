@@ -22,6 +22,7 @@ import type { AiSimulatedActionDTO } from '@/types/steel-ai'
 import { MEMORY_TOOL_LABELS } from '../context/memory-tool-names'
 import type { AiToolSpec } from '../types'
 import { AGENT_CHAT_TOOLS } from './agent-self'
+import { CHOICE_AI_TOOLS } from './ask-choice'
 import { STEEL_AI_TOOLS } from './index'
 import {
   compactToolSpec,
@@ -231,7 +232,8 @@ export function findTool(
   // other through the services.
   return (
     STEEL_AI_TOOLS.find((tool) => tool.name === name) ??
-    AGENT_CHAT_TOOLS.find((tool) => tool.name === name)
+    AGENT_CHAT_TOOLS.find((tool) => tool.name === name) ??
+    CHOICE_AI_TOOLS.find((tool) => tool.name === name)
   )
 }
 
@@ -345,6 +347,7 @@ export async function runTool(
       status: 'done',
       summary: result.value.summary,
       data: result.value.data,
+      ...(result.value.note && { note: result.value.note }),
     }
     return {
       ok: true,
