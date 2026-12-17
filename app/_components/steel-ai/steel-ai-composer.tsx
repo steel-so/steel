@@ -71,6 +71,7 @@ export function SteelAiComposer({
   isSubmitting = false,
   disabled = false,
   placeholder = 'Pergunte qualquer coisa ao Steel AI…',
+  agentName,
   autoFocus,
   containerRef,
   className,
@@ -92,6 +93,8 @@ export function SteelAiComposer({
   isSubmitting?: boolean
   disabled?: boolean
   placeholder?: string
+  /** Custom agent being talked to; the default agent is Steel AI. */
+  agentName?: string
   autoFocus?: boolean
   containerRef?: Ref<HTMLFormElement>
   className?: string
@@ -214,7 +217,7 @@ export function SteelAiComposer({
         <textarea
           ref={textRef}
           data-composer
-          aria-label='Mensagem para o Steel AI'
+          aria-label={`Mensagem para o ${agentName || 'Steel AI'}`}
           {...(skills && {
             role: 'combobox',
             'aria-autocomplete': 'list' as const,

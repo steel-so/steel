@@ -37,6 +37,12 @@ describe('conversationIdFromPath()', () => {
     expect(conversationIdFromPath('/acme/ai/c1')).toBe('c1')
     expect(conversationIdFromPath('/acme/ai')).toBeNull()
   })
+
+  it('does not take the agents routes for a conversation id', () => {
+    expect(conversationIdFromPath('/acme/ai/agentes')).toBeNull()
+    expect(conversationIdFromPath('/acme/ai/agentes/')).toBeNull()
+    expect(conversationIdFromPath('/acme/ai/agentes/a1')).toBeNull()
+  })
 })
 
 describe('<SteelAiAgentsNav />', () => {

@@ -211,7 +211,8 @@ describe('<SteelAiModeSwitch />', () => {
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: /SLA em risco/ })).toBeNull()
 
-    fireEvent.change(screen.getByLabelText('Mensagem para o Steel AI'), {
+    expect(screen.queryByLabelText('Mensagem para o Steel AI')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Mensagem para o Atendente'), {
       target: { value: 'Oi' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }))

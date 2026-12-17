@@ -6,10 +6,17 @@ import { SteelAiAgentsNav } from './steel-ai-agents-nav'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiHistory } from './steel-ai-history'
 
-/** `/acme/ai/<id>` → "<id>" (null on the new-chat screen). */
+const RESERVED_AI_SEGMENTS = new Set(['agentes'])
+
+/**
+ * `/acme/ai/<id>` → "<id>" (null on the new-chat screen and on the agents
+ * pages, whose segments are routes, not conversation ids).
+ */
 export function conversationIdFromPath(pathname: string): string | null {
   const match = /\/ai\/([^/?#]+)\/?$/.exec(pathname)
-  return match ? decodeURIComponent(match[1]) : null
+  if (!match) return null
+  const id = decodeURIComponent(match[1])
+  return RESERVED_AI_SEGMENTS.has(id) ? null : id
 }
 
 /**

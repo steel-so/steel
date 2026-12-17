@@ -189,7 +189,7 @@ function AddMemory({
 
   async function add() {
     const text = content.trim()
-    if (!text) return
+    if (!text || create.isPending) return
     try {
       await create.mutateAsync({ scope, content: text })
       setContent('')
@@ -217,6 +217,12 @@ function AddMemory({
             : 'Ex.: Prefiro respostas curtas, em tópicos.'
         }
         onChange={(event) => setContent(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || event.shiftKey) return
+          if (event.nativeEvent.isComposing) return
+          event.preventDefault()
+          add()
+        }}
         className='field-sizing-content min-h-9 resize-none'
       />
       <Button

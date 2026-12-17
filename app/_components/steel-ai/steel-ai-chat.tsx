@@ -423,6 +423,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
               </SteelAiNotice>
             ) : null}
             <SteelAiComposer
+              agentName={chatAgent.data?.name}
               containerRef={composerRef}
               value={draft}
               onChange={setDraft}
