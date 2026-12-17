@@ -67,7 +67,7 @@ const MOBILE_STARTERS = 4
  * creates the conversation, hands the prompt to the chat screen and
  * navigates there — the chat screen docks the composer and streams.
  */
-export function SteelAiWelcome() {
+export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const { workspaceId, slug, firstName } = useSteelAiWorkspace()
   const router = useRouter()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -78,17 +78,23 @@ export function SteelAiWelcome() {
   const [modelKey, setModelKey] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [agentId, setAgentId] = useState<string | null>(null)
+  const [agentId, setAgentId] = useState<string | null>(() =>
+    search === undefined ? null : agentFromSearch(search),
+  )
   const agent = useSteelAgent(workspaceId, agentId ?? '')
   const caps = capabilities.data
   // "Usar no chat" on the Skills page links here with ?skill=<slug>.
+  // `search` comes from the page (server `searchParams`), so a client-side
+  // switch between `?agent=` values is seen without a reload; without it the
+  // address bar is read once, as before.
   useEffect(() => {
-    const slug = skillFromSearch(window.location.search)
+    const current = search ?? window.location.search
+    const slug = skillFromSearch(current)
     if (slug) setDraft(`/${slug} `)
-    const prompt = promptFromSearch(window.location.search)
+    const prompt = promptFromSearch(current)
     if (prompt) setDraft(prompt)
-    setAgentId(agentFromSearch(window.location.search))
-  }, [])
+    setAgentId(agentFromSearch(current))
+  }, [search])
   // No conversation yet: files wait until it is created on submit.
   const files = useSteelAiDraftAttachments({
     workspaceId,

@@ -11,12 +11,17 @@ import { SteelAiProvider } from '../steel-ai-context'
 export const WS = 'ws_1'
 export const SLUG = 'acme'
 
-export function renderSteelAi(ui: ReactElement) {
-  return renderWithQuery(
+/** Wraps `ui` in the workspace context (also needed on `rerender`). */
+export function withSteelAi(ui: ReactElement) {
+  return (
     <SteelAiProvider value={{ workspaceId: WS, slug: SLUG, firstName: 'Ana' }}>
       {ui}
-    </SteelAiProvider>,
+    </SteelAiProvider>
   )
+}
+
+export function renderSteelAi(ui: ReactElement) {
+  return renderWithQuery(withSteelAi(ui))
 }
 
 export function capabilities(

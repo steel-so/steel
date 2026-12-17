@@ -37,7 +37,11 @@ export function SteelAiSidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className='flex flex-col gap-4'>
       <SteelAiAgentsNav agentId={agentId} onNavigate={onNavigate} />
-      <SteelAiHistory agentId={agentId} onNavigate={onNavigate} />
+      <SteelAiHistory
+        key={agentId ?? 'default'}
+        agentId={agentId}
+        onNavigate={onNavigate}
+      />
     </div>
   )
 }

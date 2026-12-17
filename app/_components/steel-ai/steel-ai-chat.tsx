@@ -72,6 +72,14 @@ const STICK_THRESHOLD_PX = 80
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
 export function SteelAiChat({ conversationId }: { conversationId: string }) {
+  // Keyed so a hidden (Activity) or reused screen never carries the draft,
+  // stream, scroll and handoff of another conversation over.
+  return (
+    <SteelAiChatView key={conversationId} conversationId={conversationId} />
+  )
+}
+
+function SteelAiChatView({ conversationId }: { conversationId: string }) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)

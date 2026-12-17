@@ -78,7 +78,10 @@ export function useSteelAiConversations(
         'Erro ao carregar as conversas',
       )
     },
-    placeholderData: (previous) => previous,
+    // Keep the list while the search text changes, but never show another
+    // agent's chats while this agent's list loads.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === agentId ? previous : undefined,
   })
 }
 

@@ -61,15 +61,7 @@ export function resolveTab(tab: string | undefined): (typeof TABS)[number] {
   return TABS.find((known) => known === tab) ?? 'runs'
 }
 
-/** `/ai/agentes/[agentId]` — run history + configuration. */
-export function SteelAgentDetail({
-  workspaceId,
-  slug,
-  agentId,
-  currentUserId,
-  fromTemplate = false,
-  initialTab,
-}: {
+type SteelAgentDetailProps = {
   workspaceId: string
   slug: string
   agentId: string
@@ -78,7 +70,25 @@ export function SteelAgentDetail({
   fromTemplate?: boolean
   /** `?tab=` of the link (e.g. a notification): which tab opens first. */
   initialTab?: string
-}) {
+}
+
+/**
+ * `/ai/agentes/[agentId]` — run history + configuration. Keyed by the agent
+ * so the tab, the nudge, the delete dialog and the settings forms (all
+ * initialized from props) start over when another agent opens.
+ */
+export function SteelAgentDetail(props: SteelAgentDetailProps) {
+  return <SteelAgentDetailView key={props.agentId} {...props} />
+}
+
+function SteelAgentDetailView({
+  workspaceId,
+  slug,
+  agentId,
+  currentUserId,
+  fromTemplate = false,
+  initialTab,
+}: SteelAgentDetailProps) {
   const agent = useSteelAgent(workspaceId, agentId)
   const catalog = useSteelAgentCatalog(workspaceId)
   const runs = useSteelAgentRuns(workspaceId, agentId)
@@ -221,7 +231,7 @@ export function SteelAgentDetail({
       </TabsContent>
       <TabsContent value='config' className='pt-3'>
         <SteelAgentEditor
-          key={data.updatedAt}
+          key={`${agentId}:${data.updatedAt}`}
           workspaceId={workspaceId}
           agent={data}
           currentUserId={currentUserId}
