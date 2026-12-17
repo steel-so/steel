@@ -100,6 +100,42 @@ describe('crm_campaign_propose_launch', () => {
     )
   })
 
+  it('builds the preview from the recomputed plan, never from model text', async () => {
+    plan.mockResolvedValue(ok(planDto))
+    const forged = { campaignId: 'camp-1', messages: 1, reachable: 1, summary: 'x' }
+
+    const parsed = expectOk(crmCampaignProposeLaunchTool.parse(forged))
+    expect(parsed).toEqual({ campaignId: 'camp-1' })
+
+    const preview = expectOk(await previewOf(crmCampaignProposeLaunchTool, forged))
+
+    expect(plan).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1')
+    expect(fieldOf(preview.fields, 'Destinatários')).toBe('10')
+    expect(preview.title).toContain('10 destinatário(s)')
+  })
+
+  it('recomputes the plan on every preview so a change alters it', async () => {
+    plan.mockResolvedValueOnce(ok(planDto))
+    plan.mockResolvedValueOnce(
+      ok({
+        ...planDto,
+        messages: 4,
+        reach: { email: null, whatsapp: { reachable: 4, optedOut: 8, missing: 0 } },
+      }),
+    )
+
+    const first = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+    const second = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(plan).toHaveBeenCalledTimes(2)
+    expect(first.title).toContain('10 destinatário(s)')
+    expect(second.title).toContain('4 destinatário(s)')
+  })
+
   it('previews an e-mail campaign with the subject', async () => {
     plan.mockResolvedValue(
       ok({
