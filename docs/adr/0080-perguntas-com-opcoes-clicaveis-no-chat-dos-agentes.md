@@ -72,6 +72,10 @@ perguntas de conversa ("quer incluir o canal e-mail também?").
 
 - O cartão é desenhado a partir do resultado persistido da mensagem `TOOL` da
   ferramenta (`AiMessage.toolName`, `content`, `raw`). Não se espera migração.
+- A mensagem `TOOL` guarda em `raw` as opções oferecidas, com seus ids (as já
+  resolvidas pelo servidor no caso de `entity`). A revalidação da resposta
+  (`single`, `multi`, `entity`) compara os ids recebidos com essas opções, nunca
+  com o que o modelo diz.
 - Controles: botões/chips (`single`), caixas (`multi`), seletor com busca para
   listas e templates (`entity`) e, quando `allowOther`, a opção "Outro...".
 - Ao clicar, o cartão vira uma mensagem `USER` legível ("Canal: WhatsApp"),
