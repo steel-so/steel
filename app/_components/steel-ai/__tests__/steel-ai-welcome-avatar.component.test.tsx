@@ -45,7 +45,7 @@ describe('<SteelAiWelcome /> avatar', () => {
         },
       },
     ])
-    renderSteelAi(<SteelAiWelcome agentId='a9' />)
+    renderSteelAi(<SteelAiWelcome search='agent=a9' />)
     const avatar = await screen.findByTestId('avatar-view')
     expect(avatar.getAttribute('data-agent-id')).toBe('a9')
     expect(avatar.getAttribute('data-color')).toBe('green')
