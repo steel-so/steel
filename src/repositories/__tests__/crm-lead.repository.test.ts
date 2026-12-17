@@ -667,3 +667,63 @@ describe('CrmLeadRepository (lifecycle and failures)', () => {
     )
   })
 })
+
+describe('CrmLeadRepository.findMatchingContactKeys()', () => {
+  it('should return only the keys the workspace already has', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    await seedCrmLead(workspace.id, user.id, {
+      emails: ['Jane@Acme.com'],
+      phones: ['(81) 99999-0000'],
+    })
+
+    const found = expectOk(
+      await CrmLeadRepository.findMatchingContactKeys(workspace.id, {
+        emails: ['jane@acme.com', 'other@acme.com'],
+        phones: ['81999990000', '81888880000'],
+        domains: ['acme.com', 'nope.com'],
+      }),
+    )
+
+    expect([...found.emails]).toEqual(['jane@acme.com'])
+    expect([...found.phones]).toEqual(['81999990000'])
+    expect([...found.domains]).toEqual(['acme.com'])
+  })
+
+  it('should ignore deleted and other-workspace leads', async () => {
+    const [workspace, other, user] = await Promise.all([
+      seedWorkspace(),
+      seedWorkspace(),
+      seedUser(),
+    ])
+    await seedCrmLead(workspace.id, user.id, {
+      emails: ['gone@acme.com'],
+      deletedAt: new Date(),
+    })
+    await seedCrmLead(other.id, user.id, { emails: ['jane@acme.com'] })
+
+    const found = expectOk(
+      await CrmLeadRepository.findMatchingContactKeys(workspace.id, {
+        emails: ['gone@acme.com', 'jane@acme.com'],
+        phones: [],
+        domains: ['acme.com'],
+      }),
+    )
+
+    expect(found.emails.size).toBe(0)
+    expect(found.domains.size).toBe(0)
+  })
+
+  it('should return empty sets without keys', async () => {
+    const workspace = await seedWorkspace()
+
+    const found = expectOk(
+      await CrmLeadRepository.findMatchingContactKeys(workspace.id, {
+        emails: [],
+        phones: [],
+        domains: [],
+      }),
+    )
+
+    expect(found.emails.size + found.phones.size + found.domains.size).toBe(0)
+  })
+})

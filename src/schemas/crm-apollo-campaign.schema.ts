@@ -42,3 +42,40 @@ export const ApolloCampaignPreviewSchema = ApolloCampaignSpecSchema.extend({
 export type ApolloCampaignPreviewInput = z.output<
   typeof ApolloCampaignPreviewSchema
 >
+
+export const APOLLO_DEDUPE_SAMPLE_DEFAULT = 50
+export const APOLLO_DEDUPE_SAMPLE_MAX = 100
+const DEDUPE_KEYS_MAX = 200
+
+const keyList = z.array(z.string().trim().min(1).max(320)).max(DEDUPE_KEYS_MAX)
+
+/**
+ * Duplicate check against the workspace's leads: the Apollo search sample
+ * (by Apollo id) and/or contact keys the user already has (e-mails, phones,
+ * company domains).
+ */
+export const ApolloDuplicateCheckSchema = ApolloCampaignSpecSchema.extend({
+  sampleSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(APOLLO_DEDUPE_SAMPLE_DEFAULT)
+    .transform((n) => Math.min(n, APOLLO_DEDUPE_SAMPLE_MAX)),
+  emails: keyList.default([]),
+  phones: keyList.default([]),
+  domains: keyList.default([]),
+})
+export type ApolloDuplicateCheckInput = z.output<
+  typeof ApolloDuplicateCheckSchema
+>
+
+/** True when the spec carries anything to build an Apollo search from. */
+export function hasCampaignSpec(spec: ApolloCampaignSpec): boolean {
+  return (
+    !!spec.segment ||
+    spec.keywords.length > 0 ||
+    spec.cities.length > 0 ||
+    spec.employeeRanges.length > 0 ||
+    spec.titles.length > 0
+  )
+}

@@ -2,23 +2,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { forbidden } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
-import { ApolloCampaignPreviewSchema } from '@/src/schemas/crm-apollo-campaign.schema'
+import {
+  ApolloCampaignPreviewSchema,
+  ApolloDuplicateCheckSchema,
+} from '@/src/schemas/crm-apollo-campaign.schema'
 
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
+vi.mock('../authz')
+vi.mock('@/src/repositories/crm-lead.repository')
 vi.mock('../apollo-segment.service')
 vi.mock('../crm-apollo.service', () => ({
   CrmApolloService: { search: vi.fn() },
 }))
 
 import { logger } from '@/lib/axiom/logger'
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { ApolloSegmentService } from '../apollo-segment.service'
+import { assertModuleMember } from '../authz'
 import { CrmApolloCampaignService } from '../crm-apollo-campaign.service'
 import { CrmApolloService } from '../crm-apollo.service'
 
 const resolve = vi.mocked(ApolloSegmentService.resolve)
 const search = vi.mocked(CrmApolloService.search)
+const member = vi.mocked(assertModuleMember)
+const matchKeys = vi.mocked(CrmLeadRepository.findMatchingContactKeys)
 
 const RATE = { minuteLeft: 1, hourLeft: 1, dayLeft: 1 }
 const person = (n: number, alreadyImported = false) => ({
@@ -52,6 +61,10 @@ beforeEach(() => {
     }),
   )
   search.mockResolvedValue(ok(searchResult()))
+  member.mockResolvedValue(ok({} as never))
+  matchKeys.mockResolvedValue(
+    ok({ emails: new Set(), phones: new Set(), domains: new Set() }),
+  )
 })
 
 describe('CrmApolloCampaignService.preview', () => {
@@ -185,5 +198,154 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(serialized).not.toContain('Curitiba')
     expect(serialized).not.toContain('Ana')
     expect(serialized).not.toContain('Clínica')
+  })
+})
+
+const check = (over: Record<string, unknown> = {}) =>
+  ApolloDuplicateCheckSchema.parse(over)
+
+describe('CrmApolloCampaignService.checkDuplicates', () => {
+  it('counts new vs already imported people of the Apollo sample', async () => {
+    search.mockResolvedValue(
+      ok(
+        searchResult(
+          [person(1, true), person(2), person(3), person(4)],
+          1000,
+        ),
+      ),
+    )
+
+    const result = expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ segment: 'clinicas' }),
+      ),
+    )
+
+    expect(result.sample).toEqual({
+      totalEntries: 1000,
+      checked: 4,
+      alreadyImported: 1,
+      new: 3,
+      estimatedNewTotal: 750,
+      matchedBy: 'apollo_id',
+    })
+    expect(result.provided).toBeNull()
+    expect(search.mock.calls[0][2].perPage).toBe(50)
+  })
+
+  it('matches supplied e-mails, phones and domains in this workspace only', async () => {
+    matchKeys.mockResolvedValue(
+      ok({
+        emails: new Set(['ana@clinica.com']),
+        phones: new Set(['41999990000']),
+        domains: new Set(['clinica.com', 'outra.com']),
+      }),
+    )
+
+    const result = expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({
+          emails: ['Ana@Clinica.com', 'novo@x.com', 'ana@clinica.com', 'lixo'],
+          phones: ['(41) 99999-0000', '123'],
+          domains: ['https://www.clinica.com/contato', 'outra.com', 'novo.com'],
+        }),
+      ),
+    )
+
+    expect(matchKeys).toHaveBeenCalledWith('ws1', {
+      emails: ['ana@clinica.com', 'novo@x.com'],
+      phones: ['41999990000'],
+      domains: ['clinica.com', 'outra.com', 'novo.com'],
+    })
+    expect(search).not.toHaveBeenCalled()
+    expect(result.sample).toBeNull()
+    expect(result.provided).toEqual({
+      emails: { total: 2, existing: 1, new: 1 },
+      phones: { total: 1, existing: 1, new: 0 },
+      domains: { total: 3, existing: 2, new: 1 },
+      invalid: 2,
+    })
+  })
+
+  it('never returns the supplied keys or lead data', async () => {
+    matchKeys.mockResolvedValue(
+      ok({
+        emails: new Set(['ana@clinica.com']),
+        phones: new Set(),
+        domains: new Set(),
+      }),
+    )
+    const result = expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ emails: ['ana@clinica.com'] }),
+      ),
+    )
+
+    expect(JSON.stringify(result)).not.toContain('ana@')
+  })
+
+  it('requires something to check', async () => {
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates('u1', 'ws1', check()),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('stops on authorization failure before any lookup', async () => {
+    member.mockResolvedValue(err(forbidden()))
+
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ emails: ['a@b.com'] }),
+      ),
+      'FORBIDDEN',
+    )
+    expect(matchKeys).not.toHaveBeenCalled()
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('propagates repository and search errors', async () => {
+    matchKeys.mockResolvedValue(err(forbidden()))
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ emails: ['a@b.com'] }),
+      ),
+      'FORBIDDEN',
+    )
+
+    search.mockResolvedValue(err(forbidden()))
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ segment: 'clinicas' }),
+      ),
+      'FORBIDDEN',
+    )
+  })
+
+  it('logs counts only', async () => {
+    await CrmApolloCampaignService.checkDuplicates(
+      'u1',
+      'ws1',
+      check({ emails: ['ana@clinica.com'], phones: ['41999990000'] }),
+    )
+
+    const calls = vi.mocked(logger.info).mock.calls
+    const [event, fields] = calls[calls.length - 1]
+    expect(event).toBe('crm.apollo.duplicate_check')
+    const serialized = JSON.stringify(fields)
+    expect(serialized).not.toContain('ana@')
+    expect(serialized).not.toContain('41999990000')
   })
 })

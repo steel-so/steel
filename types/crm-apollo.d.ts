@@ -150,3 +150,32 @@ export interface CrmApolloCampaignPreviewDTO {
     titles: string[]
   }
 }
+
+export interface CrmApolloDedupeCountDTO {
+  total: number
+  existing: number
+  new: number
+}
+
+/** New vs already-existing, as counts only (no lead data is exposed). */
+export interface CrmApolloDuplicateCheckDTO {
+  /** The Apollo search sample, matched by Apollo person id. */
+  sample: {
+    totalEntries: number
+    checked: number
+    alreadyImported: number
+    new: number
+    /** `new` share of the sample scaled to `totalEntries` (estimate). */
+    estimatedNewTotal: number | null
+    /** Apollo hides e-mail, phone and domain before enrichment. */
+    matchedBy: 'apollo_id'
+  } | null
+  /** Keys the user supplied, matched against the workspace's leads. */
+  provided: {
+    emails: CrmApolloDedupeCountDTO
+    phones: CrmApolloDedupeCountDTO
+    domains: CrmApolloDedupeCountDTO
+    /** Supplied values that were not a valid e-mail, phone or domain. */
+    invalid: number
+  } | null
+}

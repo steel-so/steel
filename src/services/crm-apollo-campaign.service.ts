@@ -5,10 +5,18 @@ import {
   normalizeCatalogTerm,
   suggestKeywords,
 } from '@/src/lib/integrations/apollo-catalog'
+import {
+  countAgainst,
+  estimateNewTotal,
+  normalizeDedupeKeys,
+} from '@/src/lib/integrations/apollo-dedupe'
 import { err, ok, type Result } from '@/src/lib/result'
-import type {
-  ApolloCampaignPreviewInput,
-  ApolloCampaignSpec,
+import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
+import {
+  type ApolloCampaignPreviewInput,
+  type ApolloCampaignSpec,
+  type ApolloDuplicateCheckInput,
+  hasCampaignSpec,
 } from '@/src/schemas/crm-apollo-campaign.schema'
 import {
   type ApolloSearchFiltersDTO,
@@ -16,9 +24,11 @@ import {
 } from '@/src/schemas/crm-apollo.schema'
 import type {
   CrmApolloCampaignPreviewDTO,
+  CrmApolloDuplicateCheckDTO,
   CrmApolloSearchResultDTO,
 } from '@/types/crm-apollo'
 import { ApolloSegmentService } from './apollo-segment.service'
+import { assertModuleMember } from './authz'
 import { CrmApolloService } from './crm-apollo.service'
 
 /**
@@ -171,5 +181,94 @@ export const CrmApolloCampaignService = {
       sample,
       applied: built.applied,
     })
+  },
+  /**
+   * New vs already-existing people, as counts only. The Apollo sample is
+   * matched by Apollo id (the only identity before enrichment); e-mails,
+   * phones and company domains the user supplies are matched against the
+   * workspace's active leads. Nothing here spends credits.
+   */
+  async checkDuplicates(
+    actorId: string,
+    workspaceId: string,
+    input: ApolloDuplicateCheckInput,
+  ): Promise<Result<CrmApolloDuplicateCheckDTO>> {
+    const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
+      resource: 'leads',
+      action: 'CREATE',
+    })
+    if (!membership.ok) return membership
+
+    const withSpec = hasCampaignSpec(input)
+    const { keys, invalid } = normalizeDedupeKeys(input)
+    const hasKeys =
+      keys.emails.length + keys.phones.length + keys.domains.length > 0
+    if (!withSpec && !hasKeys) {
+      return err(
+        validationError(
+          'Informe filtros de busca (segmento, cidade, porte, cargo) ou e-mails, telefones ou domínios para checar.',
+        ),
+      )
+    }
+
+    let sample: CrmApolloDuplicateCheckDTO['sample'] = null
+    if (withSpec) {
+      const searched = await searchCampaign(
+        actorId,
+        workspaceId,
+        input,
+        input.sampleSize,
+      )
+      if (!searched.ok) return searched
+      const people = searched.value.result.people
+      const imported = people.filter((p) => p.alreadyImported).length
+      sample = {
+        totalEntries: searched.value.result.totalEntries,
+        checked: people.length,
+        alreadyImported: imported,
+        new: people.length - imported,
+        estimatedNewTotal: estimateNewTotal(
+          searched.value.result.totalEntries,
+          people.length,
+          people.length - imported,
+        ),
+        matchedBy: 'apollo_id',
+      }
+    }
+
+    let provided: CrmApolloDuplicateCheckDTO['provided'] = null
+    if (hasKeys || invalid > 0) {
+      const matched = await CrmLeadRepository.findMatchingContactKeys(
+        workspaceId,
+        keys,
+      )
+      if (!matched.ok) return matched
+      provided = {
+        emails: countAgainst(keys.emails, matched.value.emails),
+        phones: countAgainst(keys.phones, matched.value.phones),
+        domains: countAgainst(keys.domains, matched.value.domains),
+        invalid,
+      }
+    }
+
+    // Counts only: never the keys, filters or which lead matched (LGPD).
+    logger.info(
+      'crm.apollo.duplicate_check',
+      logFields(
+        { component: 'CrmApolloCampaignService', workspaceId },
+        {
+          sampleChecked: sample?.checked ?? null,
+          sampleExisting: sample?.alreadyImported ?? null,
+          emails: provided?.emails.total ?? 0,
+          emailsExisting: provided?.emails.existing ?? 0,
+          phones: provided?.phones.total ?? 0,
+          phonesExisting: provided?.phones.existing ?? 0,
+          domains: provided?.domains.total ?? 0,
+          domainsExisting: provided?.domains.existing ?? 0,
+          invalid,
+        },
+      ),
+    )
+    return ok({ sample, provided })
   },
 }
