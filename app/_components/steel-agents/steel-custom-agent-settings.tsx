@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { SteelAiMemoryPage } from '@/app/_components/steel-ai-memory/steel-ai-memory-page'
-import { SteelAiModelPicker } from '@/app/_components/steel-ai/steel-ai-model-picker'
+import { SteelAiModelSearchPicker } from '@/app/_components/steel-ai/steel-ai-model-search-picker'
 import { SteelAiSkillsPage } from '@/app/_components/steel-ai-skills/steel-ai-skills-page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +25,7 @@ import { SteelAgentAvatarEditor } from './steel-agent-avatar-editor'
 export const CUSTOM_AGENT_TABS = [
   { id: 'visual', label: 'Visual' },
   { id: 'identity', label: 'Identidade' },
-  { id: 'model', label: 'Modelo' },
+  { id: 'model', label: 'Cérebro' },
   { id: 'instructions', label: 'Instruções' },
   { id: 'memory', label: 'Memória' },
   { id: 'skills', label: 'Habilidades' },
@@ -180,17 +180,20 @@ export function SteelCustomAgentSettings({
 
       <TabsContent value='model' className='pt-3'>
         <Section
-          title='Modelo'
+          title='Cérebro'
           hint='O modelo de IA usado nas conversas deste agente.'
           pending={update.isPending}
           dirty={canEdit && modelKey !== agent.modelKey}
           onSave={() => save({ modelKey })}
         >
           {models.length > 0 ? (
-            <SteelAiModelPicker
+            <SteelAiModelSearchPicker
               models={models}
-              value={modelKey ?? capabilities.data?.modelKey ?? null}
-              onChange={(key) => setModelKey(key)}
+              defaultKey={capabilities.data?.modelKey ?? null}
+              value={modelKey}
+              onChange={setModelKey}
+              disabled={!canEdit}
+              align='start'
               className='h-9 w-fit border px-3'
             />
           ) : (

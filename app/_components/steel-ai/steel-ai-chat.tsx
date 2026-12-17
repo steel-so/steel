@@ -40,6 +40,7 @@ import {
   STEEL_AI_DEFAULT_ATTACHMENT_LIMITS,
   useSteelAiDraftAttachments,
 } from './steel-ai-attachments'
+import { SteelAiAgentModelControl } from './steel-ai-agent-model-control'
 import { SteelAiComposer } from './steel-ai-composer'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import {
@@ -325,6 +326,15 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
         }
+        actions={
+          chatAgent.data ? (
+            <SteelAiAgentModelControl
+              workspaceId={workspaceId}
+              agentId={chatAgent.data.id}
+              modelKey={chatAgent.data.modelKey}
+            />
+          ) : null
+        }
         avatar={
           chatAgent.data ? (
             <SteelAgentAvatarView
@@ -442,7 +452,8 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
                 ).accept,
               }}
               model={
-                caps
+                // Agents keep their model at the top of the chat.
+                caps && !conversation.data?.agentId
                   ? {
                       models: caps.models,
                       value: selectedModel,
