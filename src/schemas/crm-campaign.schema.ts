@@ -193,6 +193,73 @@ export const UpdateCrmCampaignSchema = z
 
 export type UpdateCrmCampaignDTO = z.infer<typeof UpdateCrmCampaignSchema>
 
+/**
+ * Draft saved by the AI (ADR 0078): creates a campaign in DRAFT (needs
+ * `name` and `channel`) or edits one (`campaignId`). Only what a draft
+ * stores; nothing here sends or schedules.
+ */
+export const SaveCrmCampaignDraftSchema = z
+  .object({
+    campaignId: z.string().min(1).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    channel: CrmCampaignChannelEnum.optional(),
+    /** Audience: lists of contacts (e.g. the one an Apollo import created). */
+    mailingListIds: z.array(z.string().min(1)).min(1).max(50).optional(),
+    whatsappConnectionId: z.string().min(1).optional(),
+    whatsappTemplateId: z.string().min(1).optional(),
+    whatsappText: z.string().trim().min(1).max(4000).optional(),
+    emailSubject: z.string().trim().min(1).max(200).optional(),
+    emailPreheader: z.string().trim().max(200).optional(),
+    emailTemplateId: z.string().min(1).optional(),
+    /** Optional link (ADR 0065): a form or an external page, never both. */
+    formId: z.string().min(1).optional(),
+    externalUrl: z
+      .url({ protocol: /^https?$/, error: 'Informe um link http(s) válido' })
+      .max(2000)
+      .optional(),
+    utmMedium: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .regex(/^[a-z0-9_-]+$/i, 'Use letras, números, "-" ou "_"')
+      .optional(),
+    /** Cadence. */
+    sendIntervalSeconds: z
+      .number()
+      .int()
+      .min(CRM_CAMPAIGN_SEND_INTERVAL_MIN_SECONDS)
+      .max(CRM_CAMPAIGN_SEND_INTERVAL_MAX_SECONDS)
+      .optional(),
+    sendWindowStartHour: z.number().int().min(0).max(23).optional(),
+    sendWindowEndHour: z.number().int().min(1).max(24).optional(),
+    sendWeekdaysOnly: z.boolean().optional(),
+    maxAttemptsPerLead: z.number().int().min(1).max(50).optional(),
+    stopOnReply: z.boolean().optional(),
+  })
+  .refine((v) => Boolean(v.campaignId) || Boolean(v.name && v.channel), {
+    message: 'Para criar um rascunho informe name e channel',
+    path: ['name'],
+  })
+  .refine((v) => !(v.formId && v.externalUrl), {
+    message: 'Informe só um destino: formId ou externalUrl',
+    path: ['externalUrl'],
+  })
+  .refine(
+    (v) =>
+      v.sendWindowStartHour === undefined ||
+      v.sendWindowEndHour === undefined ||
+      v.sendWindowStartHour !== v.sendWindowEndHour,
+    {
+      message: 'O início e o fim da janela de envio precisam ser diferentes',
+      path: ['sendWindowEndHour'],
+    },
+  )
+
+export type SaveCrmCampaignDraftInput = z.infer<
+  typeof SaveCrmCampaignDraftSchema
+>
+
 export const LaunchCrmCampaignSchema = z.object({
   /** Who launches declares the legal basis (LGPD) of every active channel. */
   confirmLegalBasis: z.literal(true, {
