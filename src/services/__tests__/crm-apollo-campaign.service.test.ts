@@ -41,7 +41,7 @@ const person = (n: number, alreadyImported = false) => ({
   title: 'Diretora',
   organizationName: 'Clínica Sorriso',
   hasEmail: true,
-  directPhone: 'MAYBE' as const,
+  directPhone: 'MAYBE' as 'YES' | 'MAYBE' | 'NO',
   alreadyImported,
 })
 const searchResult = (people = [person(1), person(2, true)], total = 340) => ({
