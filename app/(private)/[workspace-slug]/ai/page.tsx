@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { SteelAiPageSkeleton } from '@/app/_components/steel-ai/steel-ai-page-skeleton'
 import { SteelAiWelcome } from '@/app/_components/steel-ai/steel-ai-welcome'
 
 export const metadata: Metadata = {
@@ -33,7 +34,7 @@ export default function AiPage({
   searchParams: SearchParams
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SteelAiPageSkeleton variant='welcome' />}>
       <WelcomeFromUrl searchParams={searchParams} />
     </Suspense>
   )
