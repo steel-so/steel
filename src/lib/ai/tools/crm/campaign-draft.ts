@@ -24,7 +24,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM (nada é enviado, agendado nem iniciado). Para criar informe name e channel (WHATSAPP ou EMAIL); para editar informe campaignId e só o que muda. Campos: mailingListIds (público = listas, ex.: a lista importada do Apollo), whatsappConnectionId, whatsappTemplateId ou whatsappText, emailSubject/emailPreheader/emailTemplateId, link opcional (formId OU externalUrl; só exigido se a mensagem usar o link), utmMedium e cadência (sendIntervalSeconds, janela sendWindowStartHour/EndHour, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply). O retorno traz issues: o que ainda falta para poder iniciar o disparo, que é outro passo com confirmação própria. Remetente e base legal vêm da última campanha.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL). Editar: campaignId e só o que muda. Público: mailingListIds. Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
   parameters: {
     type: 'object',
     properties: {
