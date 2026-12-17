@@ -6,6 +6,7 @@ import {
   APOLLO_DEDUPE_SAMPLE_DEFAULT,
   APOLLO_DEDUPE_SAMPLE_MAX,
   ApolloCampaignPreviewSchema,
+  ApolloCostEstimateSchema,
   ApolloDuplicateCheckSchema,
 } from '@/src/schemas/crm-apollo-campaign.schema'
 import { CrmApolloCampaignService } from '@/src/services/crm-apollo-campaign.service'
@@ -159,7 +160,55 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   },
 }
 
+export const crmApolloEstimateCostTool: SteelAiTool<
+  z.output<typeof ApolloCostEstimateSchema>
+> = {
+  name: 'crm_apollo_estimate_cost',
+  label: 'Estimando custo em créditos Apollo',
+  module: 'CRM',
+  kind: 'READ',
+  description:
+    'Estima os créditos Apollo que uma importação desta busca gastaria (cerca de 1 por pessoa nova; +8 por celular se revealPhones) e informa o saldo atual. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso ao usuário e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre este custo (esperado e máximo) e o saldo ao usuário antes de propor importar.',
+  annotations: { idempotentHint: true },
+  parameters: {
+    type: 'object',
+    properties: {
+      ...apolloSpecParameters,
+      quantity: {
+        type: 'integer',
+        minimum: 1,
+        description:
+          'Quantas pessoas importar (padrão: todas do resultado, até o limite de 1000 por importação).',
+      },
+      revealPhones: {
+        type: 'boolean',
+        description:
+          'Revelar também celulares (+8 créditos cada). Padrão false.',
+      },
+    },
+    additionalProperties: false,
+  },
+  permission: { resource: 'leads', action: 'CREATE' },
+  parse: zodParser(ApolloCostEstimateSchema),
+  async execute(ctx, args) {
+    const estimate = await CrmApolloCampaignService.estimateCost(
+      ctx.actorId,
+      ctx.workspaceId,
+      args,
+    )
+    if (!estimate.ok) return estimate
+    const { credits, balance } = estimate.value
+    return ok({
+      data: estimate.value,
+      summary: `~${credits.expected} crédito(s) (máx. ${credits.max}); saldo ${
+        balance.known ? balance.credits : 'desconhecido'
+      }`,
+    })
+  },
+}
+
 export const CRM_APOLLO_TOOLS: AnySteelAiTool[] = [
   crmApolloPreviewCampaignTool,
   crmApolloCheckDuplicatesTool,
+  crmApolloEstimateCostTool,
 ]

@@ -1,5 +1,8 @@
 import z from 'zod'
-import { APOLLO_EMPLOYEE_RANGES } from '@/src/lib/integrations/apollo'
+import {
+  APOLLO_EMPLOYEE_RANGES,
+  APOLLO_MAX_IMPORT,
+} from '@/src/lib/integrations/apollo'
 
 /**
  * What the Steel AI sends to build an Apollo campaign preview (ADR 0078):
@@ -79,3 +82,12 @@ export function hasCampaignSpec(spec: ApolloCampaignSpec): boolean {
     spec.titles.length > 0
   )
 }
+
+/** Cost estimate of importing the people a search would return. */
+export const ApolloCostEstimateSchema = ApolloCampaignSpecSchema.extend({
+  /** People to import; defaults to every result (up to the import limit). */
+  quantity: z.coerce.number().int().min(1).max(APOLLO_MAX_IMPORT).optional(),
+  /** Also reveal mobile numbers (+8 credits each). */
+  revealPhones: z.boolean().default(false),
+})
+export type ApolloCostEstimateInput = z.output<typeof ApolloCostEstimateSchema>

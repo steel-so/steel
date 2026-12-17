@@ -4,11 +4,16 @@ import { forbidden } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 import {
   ApolloCampaignPreviewSchema,
+  ApolloCostEstimateSchema,
   ApolloDuplicateCheckSchema,
 } from '@/src/schemas/crm-apollo-campaign.schema'
 
 vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}))
+vi.mock('@/src/lib/integrations/apollo-webhook', () => ({
+  APOLLO_PHONE_CREDITS: 8,
+  isApolloPhoneRevealAvailable: vi.fn(() => true),
 }))
 vi.mock('../authz')
 vi.mock('@/src/repositories/crm-lead.repository')
@@ -347,5 +352,83 @@ describe('CrmApolloCampaignService.checkDuplicates', () => {
     const serialized = JSON.stringify(fields)
     expect(serialized).not.toContain('ana@')
     expect(serialized).not.toContain('41999990000')
+  })
+})
+
+const estimate = (over: Record<string, unknown> = {}) =>
+  ApolloCostEstimateSchema.parse({ segment: 'clinicas', ...over })
+
+describe('CrmApolloCampaignService.estimateCost', () => {
+  const people = [
+    { ...person(1, true), directPhone: 'NO' as const },
+    { ...person(2), directPhone: 'YES' as const },
+    { ...person(3), directPhone: 'NO' as const },
+    { ...person(4), directPhone: 'MAYBE' as const },
+  ]
+
+  beforeEach(() => {
+    search.mockResolvedValue(ok(searchResult(people, 400)))
+  })
+
+  it('estimates credits from the new share of the sample, with no spend', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', estimate()),
+    )
+
+    expect(search.mock.calls[0][2].perPage).toBe(100)
+    expect(result).toMatchObject({
+      creditsSpent: 0,
+      totalEntries: 400,
+      quantity: 400,
+      estimatedNew: 300,
+      sampleChecked: 4,
+      credits: { expected: 300, max: 400 },
+    })
+  })
+
+  it('adds 8 credits per phone when phones are revealed', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.estimateCost(
+        'u1',
+        'ws1',
+        estimate({ quantity: 100, revealPhones: true }),
+      ),
+    )
+
+    // 75 new people; half of the sample may have a phone (37.5 -> 38).
+    expect(result.estimatedNew).toBe(75)
+    expect(result.credits).toEqual({
+      expected: 75 + 38 * 8,
+      max: 100 + 100 * 8,
+    })
+  })
+
+  it('reports the balance as explicitly unknown', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', estimate()),
+    )
+
+    expect(result.balance).toMatchObject({ known: false, credits: null })
+    expect(result.balance.known === false && result.balance.message).toContain(
+      'desconhecido',
+    )
+  })
+
+  it('propagates search errors (not connected, forbidden)', async () => {
+    search.mockResolvedValue(err(forbidden()))
+
+    expectErr(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', estimate()),
+      'FORBIDDEN',
+    )
+  })
+
+  it('logs counts only', async () => {
+    await CrmApolloCampaignService.estimateCost('u1', 'ws1', estimate())
+
+    const calls = vi.mocked(logger.info).mock.calls
+    const [event, fields] = calls[calls.length - 1]
+    expect(event).toBe('crm.apollo.cost_estimate')
+    expect(JSON.stringify(fields)).not.toContain('Ana')
   })
 })

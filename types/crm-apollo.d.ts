@@ -179,3 +179,26 @@ export interface CrmApolloDuplicateCheckDTO {
     invalid: number
   } | null
 }
+
+export interface CrmApolloCostEstimateDTO {
+  /** Always 0: this is an estimate, nothing was enriched or imported. */
+  creditsSpent: 0
+  totalEntries: number
+  quantity: number
+  estimatedNew: number
+  perPersonCredits: number
+  perPhoneCredits: number
+  revealPhones: boolean
+  /** Phone reveal needs the Steel to be served over HTTPS. */
+  phoneRevealAvailable: boolean
+  credits: { expected: number; max: number }
+  /**
+   * Current Apollo balance. The Apollo API the Steel uses exposes no balance
+   * endpoint, so it is explicitly unknown (check it in the Apollo panel).
+   */
+  balance:
+    | { known: true; credits: number }
+    | { known: false; credits: null; message: string }
+  /** People of the 0-credit sample the estimate scales from. */
+  sampleChecked: number
+}

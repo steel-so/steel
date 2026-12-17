@@ -5,16 +5,20 @@ import {
   normalizeCatalogTerm,
   suggestKeywords,
 } from '@/src/lib/integrations/apollo-catalog'
+import { estimateApolloCredits } from '@/src/lib/integrations/apollo-cost'
 import {
   countAgainst,
   estimateNewTotal,
   normalizeDedupeKeys,
 } from '@/src/lib/integrations/apollo-dedupe'
+import { isApolloPhoneRevealAvailable } from '@/src/lib/integrations/apollo-webhook'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import {
+  APOLLO_DEDUPE_SAMPLE_MAX,
   type ApolloCampaignPreviewInput,
   type ApolloCampaignSpec,
+  type ApolloCostEstimateInput,
   type ApolloDuplicateCheckInput,
   hasCampaignSpec,
 } from '@/src/schemas/crm-apollo-campaign.schema'
@@ -24,6 +28,7 @@ import {
 } from '@/src/schemas/crm-apollo.schema'
 import type {
   CrmApolloCampaignPreviewDTO,
+  CrmApolloCostEstimateDTO,
   CrmApolloDuplicateCheckDTO,
   CrmApolloSearchResultDTO,
 } from '@/types/crm-apollo'
@@ -270,5 +275,62 @@ export const CrmApolloCampaignService = {
       ),
     )
     return ok({ sample, provided })
+  },
+  /**
+   * Credits an import of this search would cost, and the Apollo balance, so
+   * the user sees both before confirming anything. The estimate reads one
+   * 0-credit sample page; it never enriches (`bulk_match`) and never spends.
+   */
+  async estimateCost(
+    actorId: string,
+    workspaceId: string,
+    input: ApolloCostEstimateInput,
+  ): Promise<Result<CrmApolloCostEstimateDTO>> {
+    const searched = await searchCampaign(
+      actorId,
+      workspaceId,
+      input,
+      APOLLO_DEDUPE_SAMPLE_MAX,
+    )
+    if (!searched.ok) return searched
+    const { result } = searched.value
+    const people = result.people
+    const estimate = estimateApolloCredits({
+      totalEntries: result.totalEntries,
+      requested: input.quantity,
+      revealPhones: input.revealPhones,
+      sample: {
+        checked: people.length,
+        new: people.filter((p) => !p.alreadyImported).length,
+        withPhone: people.filter((p) => p.directPhone !== 'NO').length,
+      },
+    })
+    logger.info(
+      'crm.apollo.cost_estimate',
+      logFields(
+        { component: 'CrmApolloCampaignService', workspaceId },
+        {
+          totalEntries: result.totalEntries,
+          quantity: estimate.quantity,
+          estimatedNew: estimate.estimatedNew,
+          revealPhones: estimate.revealPhones,
+          expectedCredits: estimate.credits.expected,
+          maxCredits: estimate.credits.max,
+        },
+      ),
+    )
+    return ok({
+      creditsSpent: 0,
+      totalEntries: result.totalEntries,
+      ...estimate,
+      phoneRevealAvailable: isApolloPhoneRevealAvailable(),
+      balance: {
+        known: false,
+        credits: null,
+        message:
+          'Saldo de créditos desconhecido: a API do Apollo usada pelo Steel não informa o saldo. Confira no painel da Apollo antes de confirmar.',
+      },
+      sampleChecked: people.length,
+    })
   },
 }

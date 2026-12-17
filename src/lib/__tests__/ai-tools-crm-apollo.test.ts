@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CRM_APOLLO_TOOLS,
   crmApolloCheckDuplicatesTool,
+  crmApolloEstimateCostTool,
   crmApolloPreviewCampaignTool,
 } from '@/src/lib/ai/tools/crm/apollo'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
@@ -18,7 +19,11 @@ import {
 } from './ai-tools-crm.fixtures'
 
 vi.mock('@/src/services/crm-apollo-campaign.service', () => ({
-  CrmApolloCampaignService: { preview: vi.fn(), checkDuplicates: vi.fn() },
+  CrmApolloCampaignService: {
+    preview: vi.fn(),
+    checkDuplicates: vi.fn(),
+    estimateCost: vi.fn(),
+  },
 }))
 
 const svc = vi.mocked(CrmApolloCampaignService)
@@ -174,5 +179,69 @@ describe('crm_apollo_check_duplicates', () => {
   it('propagates service errors', async () => {
     svc.checkDuplicates.mockResolvedValue(err(forbiddenErr))
     expectErr(await run(crmApolloCheckDuplicatesTool, {}), 'FORBIDDEN')
+  })
+})
+
+describe('crm_apollo_estimate_cost', () => {
+  const dto = {
+    creditsSpent: 0 as const,
+    totalEntries: 400,
+    quantity: 400,
+    estimatedNew: 300,
+    perPersonCredits: 1,
+    perPhoneCredits: 8,
+    revealPhones: false,
+    phoneRevealAvailable: true,
+    credits: { expected: 300, max: 400 },
+    balance: {
+      known: false as const,
+      credits: null,
+      message: 'Saldo de créditos desconhecido',
+    },
+    sampleChecked: 4,
+  }
+
+  it('returns the estimate and says the balance is unknown', async () => {
+    svc.estimateCost.mockResolvedValue(ok(dto))
+
+    const out = expectOk(
+      await run(crmApolloEstimateCostTool, {
+        segment: 'clínicas',
+        quantity: 100,
+        revealPhones: true,
+      }),
+    )
+
+    expect(svc.estimateCost).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ quantity: 100, revealPhones: true }),
+    )
+    expect(out.data).toEqual(dto)
+    expect(out.summary).toContain('~300 crédito(s)')
+    expect(out.summary).toContain('saldo desconhecido')
+  })
+
+  it('shows the balance when it is known', async () => {
+    svc.estimateCost.mockResolvedValue(
+      ok({ ...dto, balance: { known: true, credits: 1200 } }),
+    )
+
+    const out = expectOk(
+      await run(crmApolloEstimateCostTool, { titles: ['CEO'] }),
+    )
+    expect(out.summary).toContain('saldo 1200')
+  })
+
+  it('rejects a quantity above the import limit', () => {
+    expectErr(
+      crmApolloEstimateCostTool.parse({ segment: 'x', quantity: 1001 }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('propagates service errors', async () => {
+    svc.estimateCost.mockResolvedValue(err(forbiddenErr))
+    expectErr(await run(crmApolloEstimateCostTool, {}), 'FORBIDDEN')
   })
 })
