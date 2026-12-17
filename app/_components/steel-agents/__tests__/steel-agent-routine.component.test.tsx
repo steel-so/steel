@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { notify } from '@/lib/notify'
 import {
   fetchBody,
   mockFetch,
@@ -70,6 +71,22 @@ describe('<SteelAgentRoutine />', () => {
     )
   })
 
+  it('tells a chat-only agent it now also runs on its own', async () => {
+    const spy = setup(makeAgent({ mode: 'CHAT' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nova rotina' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Criar rotina' }))
+    await waitFor(() =>
+      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
+        mode: 'BOTH',
+      }),
+    )
+    await waitFor(() =>
+      expect(notify.success).toHaveBeenCalledWith(
+        'Rotina criada. O agente agora também roda sozinho (modo Ambos).',
+      ),
+    )
+  })
+
   it('lists the routine with its schedule, next run and state', () => {
     setup(makeAgent(scheduled))
     expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
@@ -115,6 +132,7 @@ describe('<SteelAgentRoutine />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(patches(spy)).toHaveLength(0)
+    expect(within(dialog).getByText(/continua no modo Ambos/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({

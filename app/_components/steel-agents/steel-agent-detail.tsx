@@ -360,14 +360,22 @@ function SteelAgentDetailView({
               workspaceId={workspaceId}
               slug={slug}
               agent={data}
-              canEdit={canRun}
+              canEdit={
+                      canManage ||
+                      ((catalog.data?.canCreate ?? false) &&
+                        data.createdById === currentUserId)
+                    }
               initialTab={initialTab}
               routines={
                 <>
                   <SteelAgentRoutine
                     workspaceId={workspaceId}
                     agent={data}
-                    canEdit={canRun}
+                    canEdit={
+                      canManage ||
+                      ((catalog.data?.canCreate ?? false) &&
+                        data.createdById === currentUserId)
+                    }
                   />
                   {routineTabs}
                 </>
