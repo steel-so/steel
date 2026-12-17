@@ -25627,6 +25627,31 @@
                       "minLength": 1,
                       "maxLength": 64
                     }
+                  },
+                  "choiceAnswer": {
+                    "type": "object",
+                    "properties": {
+                      "toolCallId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "optionIds": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "other": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": ["toolCallId"]
                   }
                 }
               },
@@ -227296,6 +227321,79 @@
                   "required": ["kind"],
                   "additionalProperties": {},
                   "description": "Resultado de uma ferramenta de campanha (ADR 0078) para o cartão do chat: só contagens, amostra já mascarada e ids; nunca e-mail, telefone ou trecho de mensagem de pessoas."
+                },
+                "choiceCard": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "type": "string",
+                      "example": "Qual canal da campanha?"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["single", "multi", "entity", "confirm"]
+                    },
+                    "entityType": {
+                      "type": "string"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "label"]
+                      }
+                    },
+                    "allowOther": {
+                      "type": "boolean"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "answer": {
+                      "description": "Presente depois que o usuário respondeu.",
+                      "type": "object",
+                      "properties": {
+                        "optionIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "labels": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "other": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["optionIds", "labels"]
+                    },
+                    "expired": {
+                      "description": "O usuário digitou outra mensagem sem responder o cartão.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["question", "kind", "options", "allowOther"],
+                  "description": "Só em `ask_user_choice` (ADR 0080): a pergunta com opções clicáveis. Os rótulos são nomes e contagens do workspace, nunca dados pessoais."
                 }
               },
               "required": ["id", "name", "label", "module", "status"]
