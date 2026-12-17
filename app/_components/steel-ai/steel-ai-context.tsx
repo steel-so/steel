@@ -7,6 +7,8 @@ export interface SteelAiWorkspace {
   slug: string
   /** First name of the signed-in user, for the greeting. */
   firstName: string
+  /** Signed-in user id (to tell whether they own an agent). */
+  userId?: string
   /** OWNER/ADMIN: may save chat turns as eval cases (ADR 0039). */
   isAdmin?: boolean
 }

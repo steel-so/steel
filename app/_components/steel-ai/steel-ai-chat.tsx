@@ -41,6 +41,7 @@ import {
   STEEL_AI_DEFAULT_ATTACHMENT_LIMITS,
   useSteelAiDraftAttachments,
 } from './steel-ai-attachments'
+import { SteelAiAgentModelControl } from './steel-ai-agent-model-control'
 import { SteelAiComposer } from './steel-ai-composer'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import {
@@ -182,7 +183,9 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
         {
           content: text,
           mode: sendMode,
-          ...(options.modelKey && { modelKey: options.modelKey }),
+          // An agent's model is the agent's own: the server ignores this.
+          ...(options.modelKey &&
+            !conversation.data?.agentId && { modelKey: options.modelKey }),
           attachmentIds: attachments.map((a) => a.id),
         },
         { attachments },
@@ -206,7 +209,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
       }
       return true
     },
-    [stream.send, queryClient, workspaceId],
+    [stream.send, queryClient, workspaceId, conversation.data?.agentId],
   )
 
   const changeModel = useCallback(
@@ -348,6 +351,16 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
         }
+        actions={
+          chatAgent.data ? (
+            <SteelAiAgentModelControl
+              workspaceId={workspaceId}
+              agentId={chatAgent.data.id}
+              modelKey={chatAgent.data.modelKey}
+              createdById={chatAgent.data.createdById ?? null}
+            />
+          ) : null
+        }
         avatar={
           chatAgent.data ? (
             <SteelAgentAvatarView
@@ -467,7 +480,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 ).accept,
               }}
               model={
-                caps
+                // Agents keep their model at the top of the chat.
+                caps && !conversation.data?.agentId
                   ? {
                       models: caps.models,
                       value: selectedModel,
