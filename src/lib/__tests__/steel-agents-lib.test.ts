@@ -125,6 +125,9 @@ describe('steel agents events and tool mode', () => {
     expect(
       effectiveToolMode('CREATE', 'AUTO', 'crm_apollo_propose_import'),
     ).toBe('APPROVAL')
+    expect(
+      effectiveToolMode('ACTION', 'AUTO', 'crm_campaign_propose_launch'),
+    ).toBe('APPROVAL')
     expect(effectiveToolMode('CREATE', 'AUTO', 'crm_create_lead')).toBe('AUTO')
   })
 })

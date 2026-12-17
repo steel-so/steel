@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
+import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
+import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
+import { err, ok } from '@/src/lib/result'
+import { CrmCampaignLaunchService } from '@/src/services/crm-campaign-launch.service'
+import {
+  ctx,
+  expectErr,
+  expectOk,
+  forbiddenErr,
+  previewOf,
+  run,
+  WS,
+} from './ai-tools-crm.fixtures'
+
+vi.mock('@/src/services/crm-campaign-launch.service', () => ({
+  CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
+  CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
+}))
+
+const plan = vi.mocked(CrmCampaignLaunchService.plan)
+const launch = vi.mocked(CrmCampaignLaunchService.launch)
+
+const planDto = {
+  campaignId: 'camp-1',
+  name: 'Clínicas',
+  channels: ['WHATSAPP' as const],
+  lists: 1,
+  messages: 10,
+  reach: {
+    email: null,
+    whatsapp: { reachable: 10, optedOut: 2, missing: 0 },
+  },
+  whatsappTemplate: 'boas_vindas',
+  emailSubject: null,
+  sendWindowStartHour: 9,
+  sendWindowEndHour: 18,
+  sendWeekdaysOnly: true,
+  sendIntervalSeconds: 30,
+  scheduledAt: null,
+  planRemaining: 900,
+  numberQuality: 'YELLOW' as const,
+  templateQuality: 'GREEN' as const,
+  emailLegalBasis: null,
+  whatsappLegalBasis: 'LEGITIMATE_INTEREST' as const,
+}
+
+type Fields = { label: string; after?: string | null }[] | undefined
+
+const fieldOf = (fields: Fields, label: string) =>
+  fields?.find((f) => f.label === label)?.after
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('crm_campaign_propose_launch', () => {
+  it('is a registered customer-facing write on the always-confirm list', () => {
+    expect(CRM_AI_TOOLS).toContain(crmCampaignProposeLaunchTool)
+    expect(crmCampaignProposeLaunchTool.kind).toBe('ACTION')
+    expect(crmCampaignProposeLaunchTool.customerFacing).toBe(true)
+    expect(crmCampaignProposeLaunchTool.annotations?.openWorldHint).toBe(true)
+    expect(typeof crmCampaignProposeLaunchTool.preview).toBe('function')
+    expect(ALWAYS_CONFIRM_TOOL_NAMES.has('crm_campaign_propose_launch')).toBe(
+      true,
+    )
+    expect(crmCampaignProposeLaunchTool.permission).toEqual({
+      resource: 'email',
+      action: 'EDIT',
+    })
+  })
+
+  it('needs the campaign id', () => {
+    expectErr(crmCampaignProposeLaunchTool.parse({}), 'VALIDATION_ERROR')
+    expectOk(crmCampaignProposeLaunchTool.parse({ campaignId: 'camp-1' }))
+  })
+
+  it('previews the final summary and the opt-in warning without launching', async () => {
+    plan.mockResolvedValue(ok(planDto))
+
+    const preview = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(plan).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1')
+    expect(launch).not.toHaveBeenCalled()
+    expect(preview.title).toContain('10 destinatário(s)')
+    expect(preview.summary).toContain('não prova de consentimento')
+    const { fields } = preview
+    expect(fieldOf(fields, 'Canal')).toBe('WhatsApp')
+    expect(fieldOf(fields, 'Destinatários')).toBe('10')
+    expect(fieldOf(fields, 'Fora por descadastro')).toBe('2')
+    expect(fieldOf(fields, 'Template WhatsApp')).toBe('boas_vindas')
+    expect(fieldOf(fields, 'Janela de envio')).toBe('9h–18h (só dias úteis)')
+    expect(fieldOf(fields, 'Início')).toBe('Ao confirmar')
+    expect(fieldOf(fields, 'Qualidade do número')).toBe('Média (amarela)')
+    expect(fieldOf(fields, 'Limite do plano restante')).toBe(
+      '900 mensagem(ns) de WhatsApp no mês',
+    )
+  })
+
+  it('previews an e-mail campaign with the subject', async () => {
+    plan.mockResolvedValue(
+      ok({
+        ...planDto,
+        channels: ['EMAIL'],
+        reach: {
+          email: { reachable: 5, optedOut: 0, missing: 0 },
+          whatsapp: null,
+        },
+        messages: 5,
+        whatsappTemplate: null,
+        emailSubject: 'Novidades',
+        planRemaining: null,
+        numberQuality: null,
+        templateQuality: null,
+        whatsappLegalBasis: null,
+        emailLegalBasis: 'CONSENT',
+      }),
+    )
+
+    const preview = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+    const { fields } = preview
+
+    expect(fieldOf(fields, 'Canal')).toBe('E-mail')
+    expect(fieldOf(fields, 'Assunto do e-mail')).toBe('Novidades')
+    expect(fieldOf(fields, 'Limite do plano restante')).toBe(
+      'Sem limite aplicável',
+    )
+    expect(fieldOf(fields, 'Base legal (e-mail)')).toBe('Consentimento')
+    expect(fieldOf(fields, 'Qualidade do número')).toBeUndefined()
+  })
+
+  it('refuses to propose when a gate fails (nothing is stored)', async () => {
+    plan.mockResolvedValue(
+      err({ code: 'WHATSAPP_QUALITY_BLOCKED', message: 'RED' }),
+    )
+    expectErr(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      'WHATSAPP_QUALITY_BLOCKED',
+    )
+  })
+
+  it('launches with the context identity after the confirmation', async () => {
+    launch.mockResolvedValue(
+      ok({ id: 'camp-1', name: 'Clínicas', status: 'SENDING', messages: 10 }),
+    )
+
+    const out = expectOk(
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(launch).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1')
+    expect(out.summary).toContain('Disparo iniciado')
+    expect(out.target).toMatchObject({ type: 'crm_campaign', id: 'camp-1' })
+  })
+
+  it('says scheduled when the campaign starts later', async () => {
+    launch.mockResolvedValue(
+      ok({ id: 'camp-1', name: 'Clínicas', status: 'SCHEDULED', messages: 3 }),
+    )
+    const out = expectOk(
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+    expect(out.summary).toContain('agendado')
+  })
+
+  it('propagates the service refusal (permission, already launched)', async () => {
+    launch.mockResolvedValue(err(forbiddenErr))
+    expectErr(
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      'FORBIDDEN',
+    )
+  })
+})

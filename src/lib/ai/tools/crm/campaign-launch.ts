@@ -1,0 +1,132 @@
+import type { z } from 'zod'
+import { ok } from '@/src/lib/result'
+import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
+import {
+  CAMPAIGN_OPT_IN_NOTICE,
+  CrmCampaignLaunchService,
+} from '@/src/services/crm-campaign-launch.service'
+import type { CrmCampaignLaunchPlanDTO } from '@/types/crm-campaign'
+import type { AnySteelAiTool, SteelAiTool } from '../types'
+import { afterFields, zodParser } from './shared'
+
+/**
+ * Launch of a campaign draft (ADR 0078, confirmation 2). The model only
+ * PROPOSES: the tool is on the always-confirm list, so a human click is
+ * needed in any mode. `preview` validates every gate and shows the final
+ * summary; `execute` (after the click) validates again and calls the
+ * existing launch of the CRM campaign (ADR 0065), which applies the plan,
+ * opt-out, window and pace.
+ */
+
+const CHANNEL_LABEL = { WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' } as const
+
+const QUALITY_LABEL = {
+  GREEN: 'Alta (verde)',
+  YELLOW: 'Média (amarela)',
+  RED: 'Baixa (vermelha)',
+  UNKNOWN: 'Desconhecida',
+} as const
+
+const BASIS_LABEL: Record<string, string> = {
+  CONSENT: 'Consentimento',
+  LEGITIMATE_INTEREST: 'Legítimo interesse',
+  CONTRACT: 'Execução de contrato',
+}
+
+export const crmCampaignProposeLaunchTool: SteelAiTool<
+  z.output<typeof ProposeCrmCampaignLaunchSchema>
+> = {
+  name: 'crm_campaign_propose_launch',
+  label: 'Propondo o disparo da campanha',
+  module: 'CRM',
+  kind: 'ACTION',
+  customerFacing: true,
+  annotations: { destructiveHint: false, openWorldHint: true },
+  description:
+    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
+  parameters: {
+    type: 'object',
+    properties: {
+      campaignId: { type: 'string', description: 'Rascunho a disparar.' },
+    },
+    required: ['campaignId'],
+    additionalProperties: false,
+  },
+  permission: { resource: 'email', action: 'EDIT' },
+  parse: zodParser(ProposeCrmCampaignLaunchSchema),
+  async preview(ctx, args) {
+    const plan = await CrmCampaignLaunchService.plan(
+      ctx.actorId,
+      ctx.workspaceId,
+      args.campaignId,
+    )
+    if (!plan.ok) return plan
+    const p = plan.value
+    return ok({
+      title: `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
+      summary: `Confirmar ENVIA as mensagens a pessoas de fora, respeitando descadastro, janela e ritmo. ${CAMPAIGN_OPT_IN_NOTICE}`,
+      fields: afterFields(fieldsOf(p)),
+      target: { type: 'crm_campaign', id: p.campaignId, label: p.name },
+    })
+  },
+  async execute(ctx, args) {
+    const launched = await CrmCampaignLaunchService.launch(
+      ctx.actorId,
+      ctx.workspaceId,
+      args.campaignId,
+    )
+    if (!launched.ok) return launched
+    const { id, name, status, messages } = launched.value
+    return ok({
+      data: launched.value,
+      summary: `Disparo ${status === 'SCHEDULED' ? 'agendado' : 'iniciado'}: “${name}”, ${messages} destinatário(s). O envio segue a janela e o ritmo da campanha.`,
+      target: { type: 'crm_campaign', id, label: name },
+    })
+  },
+}
+
+function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
+  const { email, whatsapp } = p.reach
+  const weekdays = p.sendWeekdaysOnly ? ' (só dias úteis)' : ''
+  const window =
+    p.sendWindowStartHour === null
+      ? 'Sem janela definida'
+      : `${p.sendWindowStartHour}h–${p.sendWindowEndHour ?? '?'}h${weekdays}`
+  return [
+    ['Canal', p.channels.map((c) => CHANNEL_LABEL[c])],
+    ['Público', `${p.lists} lista(s)`],
+    ['Destinatários', p.messages],
+    ['WhatsApp alcançáveis', whatsapp?.reachable],
+    ['E-mail alcançáveis', email?.reachable],
+    [
+      'Fora por descadastro',
+      (whatsapp?.optedOut ?? 0) + (email?.optedOut ?? 0),
+    ],
+    ['Template WhatsApp', p.whatsappTemplate],
+    ['Assunto do e-mail', p.emailSubject],
+    ['Janela de envio', window],
+    ['Intervalo (s)', p.sendIntervalSeconds],
+    ['Início', p.scheduledAt ?? 'Ao confirmar'],
+    [
+      'Limite do plano restante',
+      p.planRemaining === null
+        ? 'Sem limite aplicável'
+        : `${p.planRemaining} mensagem(ns) de WhatsApp no mês`,
+    ],
+    ['Qualidade do número', p.numberQuality && QUALITY_LABEL[p.numberQuality]],
+    [
+      'Qualidade do template',
+      p.templateQuality && QUALITY_LABEL[p.templateQuality],
+    ],
+    ['Base legal (WhatsApp)', basis(p.whatsappLegalBasis)],
+    ['Base legal (e-mail)', basis(p.emailLegalBasis)],
+  ]
+}
+
+function basis(value: string | null): string | null {
+  return value ? (BASIS_LABEL[value] ?? value) : null
+}
+
+export const CRM_CAMPAIGN_LAUNCH_TOOLS: AnySteelAiTool[] = [
+  crmCampaignProposeLaunchTool,
+]
