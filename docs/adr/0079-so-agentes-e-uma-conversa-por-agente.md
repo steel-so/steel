@@ -38,12 +38,18 @@ falando com "o Steel AI" ou com um agente.
      configurações do agente.
    - **Modo (Ask/Build/Autopilot)** vai para as configurações do agente (seção
      "Faz" ou "Regras > Permissões"). O Autopilot continua ignorado nas
-     ferramentas sempre-confirmar (ADR 0021).
+     ferramentas sempre-confirmar (ADR 0021; lista em ADR 0078).
    - O chat mostra apenas um indicador do modo; "Teste" fica como atalho de
      simulação do agente.
 5. **Invariantes mantidos:** isolamento multi-tenant por workspace, kill
    switch do workspace, limites de plano, confirmação no servidor (ADR 0018) e
-   Autopilot nunca aplicado às ferramentas sempre-confirmar (ADR 0021).
+   Autopilot nunca aplicado às ferramentas sempre-confirmar (ADR 0021; a lista
+   está no ADR 0078).
+6. **Campanha por conversa (ADR 0078):** o estado da campanha fica no rascunho
+   da campanha (entidade própria), não na conversa; só as pendências de
+   confirmação (`AiPendingAction`) ficam ligadas à conversa. Com uma conversa
+   por (agente, usuário), as duas confirmações continuam na conversa do
+   agente que propôs.
 
 ### Barra lateral e faixa de fixados (PR próprio, item 8)
 
