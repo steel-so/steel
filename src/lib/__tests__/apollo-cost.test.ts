@@ -9,7 +9,7 @@ import { estimateApolloCredits } from '@/src/lib/integrations/apollo-cost'
 const sample = { checked: 10, new: 8, withPhone: 5 }
 
 describe('estimateApolloCredits', () => {
-  it('charges 1 credit per new person, with 1 per person as ceiling', () => {
+  it('charges 1 credit per new person; the ceiling is new x 9', () => {
     const estimate = estimateApolloCredits({
       totalEntries: 200,
       revealPhones: false,
@@ -18,7 +18,11 @@ describe('estimateApolloCredits', () => {
 
     expect(estimate.quantity).toBe(200)
     expect(estimate.estimatedNew).toBe(160)
-    expect(estimate.credits).toEqual({ expected: 160, max: 200 })
+    expect(estimate.credits).toEqual({
+      expected: 160,
+      maxWithoutPhones: 160,
+      max: 1440,
+    })
   })
 
   it('adds 8 credits per phone when revealing', () => {
@@ -29,8 +33,12 @@ describe('estimateApolloCredits', () => {
       sample,
     })
 
-    // 80 new, half may have a phone: 80 + 40 * 8; ceiling 100 + 100 * 8.
-    expect(estimate.credits).toEqual({ expected: 400, max: 900 })
+    // 80 new, half may have a phone: 80 + 40 * 8; ceiling 80 * 9.
+    expect(estimate.credits).toEqual({
+      expected: 400,
+      maxWithoutPhones: 80,
+      max: 720,
+    })
     expect(estimate.perPhoneCredits).toBe(8)
   })
 
@@ -59,7 +67,11 @@ describe('estimateApolloCredits', () => {
       sample: { checked: 0, new: 0, withPhone: 0 },
     })
 
-    expect(estimate.credits).toEqual({ expected: 30, max: 30 })
+    expect(estimate.credits).toEqual({
+      expected: 30,
+      maxWithoutPhones: 30,
+      max: 270,
+    })
   })
 
   it('is zero for an empty result', () => {
@@ -69,6 +81,10 @@ describe('estimateApolloCredits', () => {
       sample: { checked: 0, new: 0, withPhone: 0 },
     })
 
-    expect(estimate.credits).toEqual({ expected: 0, max: 0 })
+    expect(estimate.credits).toEqual({
+      expected: 0,
+      maxWithoutPhones: 0,
+      max: 0,
+    })
   })
 })

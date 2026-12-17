@@ -316,6 +316,7 @@ export const CrmApolloCampaignService = {
           revealPhones: estimate.revealPhones,
           expectedCredits: estimate.credits.expected,
           maxCredits: estimate.credits.max,
+          maxCreditsWithoutPhones: estimate.credits.maxWithoutPhones,
         },
       ),
     )
@@ -323,6 +324,8 @@ export const CrmApolloCampaignService = {
       creditsSpent: 0,
       totalEntries: result.totalEntries,
       ...estimate,
+      isEstimate: true,
+      message: `Estimativa (não é valor exato): teto de ${estimate.credits.max} créditos Apollo (${estimate.estimatedNew} novos × 9, com celular). Sem celular, o teto é ${estimate.credits.maxWithoutPhones}.`,
       phoneRevealAvailable: isApolloPhoneRevealAvailable(),
       balance: {
         known: false,

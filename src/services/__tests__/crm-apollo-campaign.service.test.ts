@@ -382,8 +382,12 @@ describe('CrmApolloCampaignService.estimateCost', () => {
       quantity: 400,
       estimatedNew: 300,
       sampleChecked: 4,
-      credits: { expected: 300, max: 400 },
+      isEstimate: true,
+      credits: { expected: 300, maxWithoutPhones: 300, max: 2700 },
     })
+    expect(result.message).toContain('Estimativa')
+    expect(result.message).toContain('teto de 2700')
+    expect(result.message).toContain('300 novos × 9')
   })
 
   it('adds 8 credits per phone when phones are revealed', async () => {
@@ -399,7 +403,8 @@ describe('CrmApolloCampaignService.estimateCost', () => {
     expect(result.estimatedNew).toBe(75)
     expect(result.credits).toEqual({
       expected: 75 + 38 * 8,
-      max: 100 + 100 * 8,
+      maxWithoutPhones: 75,
+      max: 75 * 9,
     })
   })
 

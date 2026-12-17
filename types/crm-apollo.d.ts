@@ -191,7 +191,17 @@ export interface CrmApolloCostEstimateDTO {
   revealPhones: boolean
   /** Phone reveal needs the Steel to be served over HTTPS. */
   phoneRevealAvailable: boolean
-  credits: { expected: number; max: number }
+  /** Always true: these are estimates, never an exact charge. */
+  isEstimate: true
+  credits: {
+    expected: number
+    /** Ceiling without phones (new x 1). */
+    maxWithoutPhones: number
+    /** Ceiling with a phone for everyone (new x 9): show this one. */
+    max: number
+  }
+  /** pt-BR text to show the user as is: "estimativa" + the ceiling. */
+  message: string
   /**
    * Current Apollo balance. The Apollo API the Steel uses exposes no balance
    * endpoint, so it is explicitly unknown (check it in the Apollo panel).

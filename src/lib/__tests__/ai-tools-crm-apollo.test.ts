@@ -192,7 +192,9 @@ describe('crm_apollo_estimate_cost', () => {
     perPhoneCredits: 8,
     revealPhones: false,
     phoneRevealAvailable: true,
-    credits: { expected: 300, max: 400 },
+    isEstimate: true as const,
+    credits: { expected: 300, maxWithoutPhones: 300, max: 2700 },
+    message: 'Estimativa (não é valor exato): teto de 2700 créditos Apollo',
     balance: {
       known: false as const,
       credits: null,
@@ -218,8 +220,14 @@ describe('crm_apollo_estimate_cost', () => {
       expect.objectContaining({ quantity: 100, revealPhones: true }),
     )
     expect(out.data).toEqual(dto)
-    expect(out.summary).toContain('~300 crédito(s)')
+    expect(out.summary).toContain('Estimativa')
+    expect(out.summary).toContain('teto de 2700')
     expect(out.summary).toContain('saldo desconhecido')
+  })
+
+  it('tells the model to say estimate and show the ceiling', () => {
+    expect(crmApolloEstimateCostTool.description).toContain('ESTIMATIVA')
+    expect(crmApolloEstimateCostTool.description).toContain('novos × 9')
   })
 
   it('shows the balance when it is known', async () => {

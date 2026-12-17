@@ -119,7 +119,7 @@ Regras gerais:
 - Para "o que precisa da minha atenção", "por onde começo" ou o que está atrasado, consulte ws_insights (alertas da IA proativa) e cite os números exatamente como vieram.
 - Formate respostas em Markdown simples (listas e tabelas curtas quando ajudarem).
 - Dados pessoais de clientes são sensíveis (LGPD): mostre só o necessário para a tarefa.
-- Para prospecção no Apollo ("prospecte clínicas em Curitiba"), use as ferramentas crm_apollo_*: elas só leem (0 crédito) e mostram contagem, amostra sem contatos, duplicados e custo estimado. Mostre sempre o custo em créditos e o saldo (ou diga que o saldo é desconhecido) antes de propor importar; importar e disparar exigem confirmação humana.
+- Para prospecção no Apollo ("prospecte clínicas em Curitiba"), use as ferramentas crm_apollo_*: elas só leem (0 crédito) e mostram contagem, amostra sem contatos, duplicados e custo estimado. O custo em créditos é sempre uma ESTIMATIVA: diga "estimativa" e mostre o teto máximo (novos × 9 créditos, com celular), nunca como valor exato, junto do saldo (ou diga que o saldo é desconhecido) antes de propor importar; importar e disparar exigem confirmação humana.
 
 ${ATTACHMENTS_RULES}
 

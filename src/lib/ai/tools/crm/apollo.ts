@@ -168,7 +168,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Estima os créditos Apollo que uma importação desta busca gastaria (cerca de 1 por pessoa nova; +8 por celular se revealPhones) e informa o saldo atual. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso ao usuário e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre este custo (esperado e máximo) e o saldo ao usuário antes de propor importar.',
+    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas que já são leads não custam. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -200,7 +200,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
     const { credits, balance } = estimate.value
     return ok({
       data: estimate.value,
-      summary: `~${credits.expected} crédito(s) (máx. ${credits.max}); saldo ${
+      summary: `Estimativa: teto de ${credits.max} crédito(s) (esperado ~${credits.expected}); saldo ${
         balance.known ? balance.credits : 'desconhecido'
       }`,
     })

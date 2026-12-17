@@ -29,7 +29,9 @@ export interface ApolloCostEstimate {
   credits: {
     /** Likely spend: new people only, phones by the sample's phone share. */
     expected: number
-    /** Ceiling: everybody enriched and every phone revealed. */
+    /** Ceiling without phones: new people x 1. */
+    maxWithoutPhones: number
+    /** Ceiling with a phone for every new person: new people x 9. */
     max: number
   }
 }
@@ -56,7 +58,6 @@ export function estimateApolloCredits(input: {
   const expectedPhones = input.revealPhones
     ? Math.round(estimatedNew * phoneShare)
     : 0
-  const maxPhones = input.revealPhones ? quantity : 0
   return {
     quantity,
     estimatedNew,
@@ -67,8 +68,9 @@ export function estimateApolloCredits(input: {
       expected:
         estimatedNew * APOLLO_CREDITS_PER_PERSON +
         expectedPhones * APOLLO_PHONE_CREDITS,
-      max:
-        quantity * APOLLO_CREDITS_PER_PERSON + maxPhones * APOLLO_PHONE_CREDITS,
+      maxWithoutPhones: estimatedNew * APOLLO_CREDITS_PER_PERSON,
+      // Already-leads never reach Apollo, so only new people count.
+      max: estimatedNew * (APOLLO_CREDITS_PER_PERSON + APOLLO_PHONE_CREDITS),
     },
   }
 }
