@@ -18,6 +18,10 @@ import type {
 import { SteelAiMessageAttachments } from './steel-ai-attachments'
 import { SteelAiCampaignCard } from './steel-ai-campaign-card'
 import { citationsOf, SteelAiCitations } from './steel-ai-citations'
+import {
+  type SteelAiChoiceAnswer,
+  SteelAiChoiceCard,
+} from './steel-ai-choice-card'
 import { useOptionalSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiExecutedActionCard } from './steel-ai-executed-action-card'
 import { SteelAiMarkdown } from './steel-ai-markdown'
@@ -67,6 +71,10 @@ export interface SteelAiRunForReal {
   busy: boolean
 }
 
+type ChoiceAnswerHandler = (
+  answer: SteelAiChoiceAnswer,
+) => Promise<boolean> | boolean
+
 type SimulatedCall = AiToolCallDTO & {
   simulation: NonNullable<AiToolCallDTO['simulation']>
 }
@@ -80,6 +88,7 @@ function AssistantBlock({
   footer,
   runForReal,
   actions,
+  onChoiceAnswer,
 }: {
   workspaceId: string
   content: string
@@ -90,6 +99,8 @@ function AssistantBlock({
   runForReal?: SteelAiRunForReal
   /** Feedback row of a persisted answer. */
   actions?: ReactNode
+  /** Absent: the question can no longer be answered (it expires). */
+  onChoiceAnswer?: ChoiceAnswerHandler
 }) {
   const thinking = streaming && !content && toolCalls.length === 0
   const simulated = toolCalls.filter(
@@ -157,6 +168,17 @@ function AssistantBlock({
             <SteelAiCampaignCard key={call.id} card={call.campaignCard} />
           ) : null,
         )}
+        {toolCalls.map((call) =>
+          call.choiceCard ? (
+            <SteelAiChoiceCard
+              key={call.id}
+              callId={call.id}
+              card={call.choiceCard}
+              disabled={streaming}
+              onAnswer={onChoiceAnswer}
+            />
+          ) : null,
+        )}
         {simulated.map((call) => (
           <SteelAiSimulatedActionCard key={call.id} call={call} />
         ))}
@@ -219,6 +241,7 @@ export function SteelAiTranscript({
   pendingAttachments = [],
   live,
   runForReal,
+  onChoiceAnswer,
 }: {
   workspaceId: string
   messages: AiMessageDTO[]
@@ -227,6 +250,8 @@ export function SteelAiTranscript({
   live: SteelAiLiveMessage | null
   /** Offered on the last assistant turn only (when it simulated writes). */
   runForReal?: SteelAiRunForReal
+  /** Answers a choice card; cards expire once a newer message is sent. */
+  onChoiceAnswer?: ChoiceAnswerHandler
 }) {
   const lastId = live ? null : messages.at(-1)?.id
   const isAdmin = useOptionalSteelAiWorkspace()?.isAdmin ?? false
@@ -251,6 +276,11 @@ export function SteelAiTranscript({
             toolCalls={message.toolCalls}
             pendingActions={message.pendingActions}
             runForReal={message.id === lastId ? runForReal : undefined}
+            onChoiceAnswer={
+              message.id === lastId && pendingUserMessage === null && !live
+                ? onChoiceAnswer
+                : undefined
+            }
             actions={
               message.content.trim() ? (
                 <div className='flex flex-wrap items-center gap-1'>
@@ -294,6 +324,7 @@ export function SteelAiTranscript({
           streaming={live.status === 'streaming'}
           footer={live.status === 'stopped' ? 'Resposta interrompida.' : null}
           runForReal={live.status === 'streaming' ? undefined : runForReal}
+          onChoiceAnswer={onChoiceAnswer}
         />
       ) : null}
     </div>

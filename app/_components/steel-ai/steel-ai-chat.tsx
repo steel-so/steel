@@ -37,12 +37,14 @@ import {
   useUpdateSteelAiConversation,
 } from '@/src/hooks/use-steel-ai'
 import { isQuotaExceeded } from '@/src/lib/ai/quota'
+import type { SendAiMessageInput } from '@/src/schemas/steel-ai.schema'
 import type { AiAttachmentDTO, AiConversationModeDTO } from '@/types/steel-ai'
 import {
   STEEL_AI_DEFAULT_ATTACHMENT_LIMITS,
   useSteelAiDraftAttachments,
 } from './steel-ai-attachments'
 import { SteelAiAgentModelControl } from './steel-ai-agent-model-control'
+import type { SteelAiChoiceAnswer } from './steel-ai-choice-card'
 import { SteelAiComposer } from './steel-ai-composer'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import {
@@ -180,6 +182,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
       options: {
         attachments?: AiAttachmentDTO[]
         modelKey?: string | null
+        /** Answer to a choice card (ids are revalidated on the server). */
+        choiceAnswer?: SendAiMessageInput['choiceAnswer']
       } = {},
     ) => {
       const text = content.trim()
@@ -195,6 +199,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
           ...(options.modelKey &&
             !conversation.data?.agentId && { modelKey: options.modelKey }),
           attachmentIds: attachments.map((a) => a.id),
+          ...(options.choiceAnswer && { choiceAnswer: options.choiceAnswer }),
         },
         { attachments },
       )
@@ -212,12 +217,28 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
       }
       // Rejected before streaming: nothing was saved, give the text back.
       if (result.error && result.error.status !== null) {
-        setDraft((current) => (current.trim() ? current : text))
+        // A refused card answer is not typed text: nothing to give back.
+        if (!options.choiceAnswer) {
+          setDraft((current) => (current.trim() ? current : text))
+        }
         return false
       }
       return true
     },
     [stream.send, queryClient, workspaceId, conversation.data?.agentId],
+  )
+
+  const answerChoice = useCallback(
+    (answer: SteelAiChoiceAnswer) =>
+      submit(answer.text, effectiveMode, {
+        modelKey: selectedModel,
+        choiceAnswer: {
+          toolCallId: answer.toolCallId,
+          optionIds: answer.optionIds,
+          ...(answer.other && { other: answer.other }),
+        },
+      }),
+    [submit, effectiveMode, selectedModel],
   )
 
   const changeModel = useCallback(
@@ -430,6 +451,11 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 pendingUserMessage={stream.pendingUserMessage}
                 pendingAttachments={stream.pendingAttachments}
                 live={stream.live}
+                onChoiceAnswer={
+                  aiDisabled || quotaExhausted || archived
+                    ? undefined
+                    : answerChoice
+                }
                 runForReal={
                   aiDisabled || quotaExhausted
                     ? undefined
