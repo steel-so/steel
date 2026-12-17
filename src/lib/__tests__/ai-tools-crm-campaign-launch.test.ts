@@ -189,6 +189,7 @@ describe('crm_campaign_propose_launch', () => {
     )
     expect(fieldOf(fields, 'Base legal (e-mail)')).toBe('Consentimento')
     expect(fieldOf(fields, 'Remetente do e-mail')).toBe('contato@clinica.com')
+    expect(preview.summary).toContain('não prova de consentimento')
     expect(fieldOf(fields, 'Qualidade do número')).toBeUndefined()
   })
 

@@ -34,7 +34,10 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { assertCampaignSendAllowed } from '@/src/lib/whatsapp/campaign-quality-gate'
 import { metaNumberQualityOf } from '@/src/lib/whatsapp/meta-number-quality'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
-import { CrmCampaignLaunchService } from '../crm-campaign-launch.service'
+import {
+  CAMPAIGN_OPT_IN_NOTICE,
+  CrmCampaignLaunchService,
+} from '../crm-campaign-launch.service'
 import { CrmCampaignService } from '../crm-campaign.service'
 import { WhatsAppUsageService } from '../whatsapp-usage.service'
 
@@ -237,6 +240,14 @@ describe('CrmCampaignLaunchService.plan', () => {
       await CrmCampaignLaunchService.plan('u1', 'ws-1', 'camp-1'),
       'FORBIDDEN',
     )
+  })
+})
+
+describe('CAMPAIGN_OPT_IN_NOTICE', () => {
+  it('warns that consent is guidance and that messages carry the unsubscribe link', () => {
+    expect(CAMPAIGN_OPT_IN_NOTICE).toContain('não prova de consentimento')
+    expect(CAMPAIGN_OPT_IN_NOTICE).toContain('link de descadastro')
+    expect(CAMPAIGN_OPT_IN_NOTICE).toContain('opt-out')
   })
 })
 
