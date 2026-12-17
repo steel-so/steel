@@ -151,6 +151,25 @@ describe('<SteelAiMemoryPage />', () => {
     )
   })
 
+  it('adds a personal fact with Enter and breaks the line with Shift+Enter', async () => {
+    const spy = setup()
+    render()
+    const box = await screen.findByLabelText('Novo fato pessoal')
+    fireEvent.change(box, { target: { value: 'Prefiro tabelas' } })
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    const posted = spy.mock.calls.some(([, init]) => init?.method === 'POST')
+    expect(posted).toBe(false)
+
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() =>
+      expect(fetchBody(spy, '/ai/memories')).toEqual({
+        scope: 'PERSONAL',
+        content: 'Prefiro tabelas',
+      }),
+    )
+  })
+
   it('reports a refused fact', async () => {
     mockFetch([
       { match: '/ai/memories', data: list() },
