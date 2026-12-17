@@ -44,14 +44,25 @@ export function AgentAvatar({
   // An empty label marks the avatar as decorative (the lib does the same).
   const decorative = label === ''
   const svg = renderAvatarSvg(resolveAgentAvatarDefinition(config), { size, color })
+  const style = { display: 'inline-block', width: size, height: size }
+  if (decorative) {
+    return (
+      <span
+        aria-hidden
+        data-testid='agent-avatar'
+        className={className}
+        style={style}
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    )
+  }
   return (
     <span
-      role={decorative ? undefined : 'img'}
-      aria-label={decorative ? undefined : label}
-      aria-hidden={decorative ? true : undefined}
+      role='img'
+      aria-label={label}
       data-testid='agent-avatar'
       className={className}
-      style={{ display: 'inline-block', width: size, height: size }}
+      style={style}
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   )
