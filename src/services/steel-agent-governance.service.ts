@@ -111,6 +111,7 @@ function buildAgent(agent: SteelAgentWithRelations, ctx: Context) {
       mode: effectiveToolMode(
         meta.kind === 'UNKNOWN' ? undefined : meta.kind,
         t.mode,
+        t.toolName,
       ),
     }
   })

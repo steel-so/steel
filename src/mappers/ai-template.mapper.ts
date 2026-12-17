@@ -63,7 +63,9 @@ function templateTools(
       module: tool.module,
       kind: tool.kind,
       mode:
-        tool.kind === 'READ' ? 'AUTO' : effectiveToolMode(tool.kind, spec.mode),
+        tool.kind === 'READ'
+          ? 'AUTO'
+          : effectiveToolMode(tool.kind, spec.mode, spec.toolName),
     })
   }
   return out

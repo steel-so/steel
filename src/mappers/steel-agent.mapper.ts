@@ -71,7 +71,7 @@ export function toSteelAgentDTO(
     nextRunAt: iso(agent.nextRunAt),
     tools: agent.tools.map((tool) => ({
       toolName: tool.toolName,
-      mode: effectiveToolMode(kindOf(tool.toolName), tool.mode),
+      mode: effectiveToolMode(kindOf(tool.toolName), tool.mode, tool.toolName),
     })),
     delegateAgentIds: (agent.delegates ?? []).map((d) => d.targetAgentId),
     lastRun: lastRun
@@ -108,7 +108,7 @@ export function toSteelAgentVersionDTO(
     maxToolRounds: version.maxToolRounds,
     tools: parseVersionTools(version.tools).map((tool) => ({
       toolName: tool.toolName,
-      mode: effectiveToolMode(kindOf(tool.toolName), tool.mode),
+      mode: effectiveToolMode(kindOf(tool.toolName), tool.mode, tool.toolName),
     })),
     changeNote: version.changeNote,
     rolloutPercent: version.rolloutPercent,

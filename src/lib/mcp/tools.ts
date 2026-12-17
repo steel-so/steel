@@ -11,6 +11,7 @@ import {
   mcpIdempotencyKeyReused,
   validationError,
 } from '@/src/errors/app-error'
+import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
   type AiToolAccess,
   hasToolAccess,
@@ -42,7 +43,7 @@ import { recordMcpToolUsage } from './tool-usage'
  *
  * Writes (mcp-governance): tools that are not `customerFacing` run at once
  * and are logged (AiActionLog source MCP + audit); `customerFacing` ones
- * become an AiPendingAction that the user confirms in the Steel inbox —
+ * (and the always-confirm list, ADR 0078) become an AiPendingAction that the user confirms in the Steel inbox —
  * the result carries the absolute `confirmUrl`. MCP elicitation is not
  * used: it needs a server→client request inside the call, which the
  * stateless transport (a fresh server per POST, JSON responses) cannot
@@ -106,6 +107,11 @@ const IDEMPOTENCY_KEY_SCHEMA = {
 const CONFIRMATION_NOTE =
   'Confirmação humana: esta ação não é executada na hora. A chamada cria uma pendência e devolve `confirmUrl`, o link em que a pessoa que autorizou o app confirma no Steel em até 30 minutos.'
 
+/** Customer-facing or always-confirm (ADR 0078): never runs without a click. */
+function needsHumanConfirmation(tool: AnySteelAiTool): boolean {
+  return !!tool.customerFacing || isAlwaysConfirmTool(tool)
+}
+
 /** Steel AI tool → MCP tool definition (full JSON Schema, not compacted). */
 export function toMcpTool(tool: AnySteelAiTool): Tool {
   const hints = tool.annotations
@@ -122,7 +128,7 @@ export function toMcpTool(tool: AnySteelAiTool): Tool {
   return {
     name: tool.name,
     title: tool.label,
-    description: tool.customerFacing
+    description: needsHumanConfirmation(tool)
       ? `${tool.description}\n\n${CONFIRMATION_NOTE}`
       : tool.description,
     inputSchema: inputSchema as Tool['inputSchema'],
@@ -397,7 +403,7 @@ async function callMcpWrite(
   const watched = watchedTool(tool, grant, () => {
     threw = true
   })
-  const result = tool.customerFacing
+  const result = needsHumanConfirmation(tool)
     ? await proposeWrite(watched, grant, split.args, options)
     : await executeWrite(watched, grant, split.args, options)
 
@@ -407,7 +413,7 @@ async function callMcpWrite(
     errorCode: result.isError ? errorCodeOf(result) : undefined,
     writeStatus: result.isError
       ? undefined
-      : tool.customerFacing
+      : needsHumanConfirmation(tool)
         ? 'pending_confirmation'
         : 'executed',
   })

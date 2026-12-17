@@ -187,7 +187,7 @@ async function validateTools(
     }
     out.push({
       toolName: tool.name,
-      mode: effectiveToolMode(tool.kind, input.mode),
+      mode: effectiveToolMode(tool.kind, input.mode, tool.name),
     })
   }
   return ok(out)
