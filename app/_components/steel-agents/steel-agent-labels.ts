@@ -86,6 +86,19 @@ export function describeTrigger(
   return 'Só pelo botão "Executar agora"'
 }
 
+/** Short "when" of a routine: the frequency or the event, no timezone. */
+export function routineWhenLabel(
+  agent: Pick<SteelAgentDTO, 'triggerType' | 'cron' | 'eventKey'>,
+  events: SteelAgentEventDTO[] = [],
+): string {
+  if (agent.triggerType === 'SCHEDULE') {
+    const preset = CRON_PRESETS.find((p) => p.cron === agent.cron)
+    return preset?.label ?? `Cron ${agent.cron ?? ''}`
+  }
+  const event = events.find((e) => e.key === agent.eventKey)
+  return `Quando: ${event?.label ?? agent.eventKey ?? '—'}`
+}
+
 /** Date/time in the agent timezone (never the browser's). */
 export function formatAgentDate(iso: string | null, timezone: string): string {
   if (!iso) return '—'

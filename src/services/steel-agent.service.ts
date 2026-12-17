@@ -165,6 +165,19 @@ function mayChangeAgent(
   )
 }
 
+/** Whether the caller may edit this agent: the same rule `update` enforces. */
+function canEditAgent(
+  membership: MembershipContext,
+  policy: SteelAgentPolicy | null,
+  agent: { systemKey: string | null; createdById: string | null },
+  actorId: string,
+): boolean {
+  // The system agent has no creator: only managers customize it.
+  return isSystemAgent(agent)
+    ? canManageSteelAgents(membership)
+    : mayChangeAgent(membership, policy, 'EDIT', actorId, agent.createdById)
+}
+
 async function enabledModules(
   workspaceId: string,
 ): Promise<Result<ModuleKind[]>> {
@@ -484,6 +497,8 @@ export const SteelAgentService = {
       action: 'VIEW',
     })
     if (!membership.ok) return membership
+    const policy = await SteelAgentPolicyRepository.find(workspaceId)
+    if (!policy.ok) return policy
     // Management lists, pickers and delegation never show the "Steel AI"
     // system agent; only the "Conversar com" list asks for it (and it is
     // created on the first visit).
@@ -497,7 +512,15 @@ export const SteelAgentService = {
     )
     if (!agents.ok) return agents
     const { kindOf } = await toolLookups(workspaceId)
-    return ok(agents.value.map((agent) => toSteelAgentDTO(agent, kindOf)))
+    return ok(
+      agents.value.map((agent) =>
+        toSteelAgentDTO(
+          agent,
+          kindOf,
+          canEditAgent(membership.value, policy.value, agent, actorId),
+        ),
+      ),
+    )
   },
 
   async get(
@@ -510,10 +533,18 @@ export const SteelAgentService = {
       action: 'VIEW',
     })
     if (!membership.ok) return membership
+    const policy = await SteelAgentPolicyRepository.find(workspaceId)
+    if (!policy.ok) return policy
     const agent = await SteelAgentRepository.findById(agentId, workspaceId)
     if (!agent.ok) return agent
     const { kindOf } = await toolLookups(workspaceId)
-    return ok(toSteelAgentDTO(agent.value, kindOf))
+    return ok(
+      toSteelAgentDTO(
+        agent.value,
+        kindOf,
+        canEditAgent(membership.value, policy.value, agent.value, actorId),
+      ),
+    )
   },
 
   /** Tools and events the editor may offer (enabled modules only). */
@@ -682,7 +713,13 @@ export const SteelAgentService = {
       },
     })
     const { kindOf } = await toolLookups(workspaceId)
-    return ok(toSteelAgentDTO(created.value, kindOf))
+    return ok(
+      toSteelAgentDTO(
+        created.value,
+        kindOf,
+        canEditAgent(membership.value, policy.value, created.value, actorId),
+      ),
+    )
   },
 
   async update(
@@ -868,7 +905,7 @@ export const SteelAgentService = {
     })
     const { kindOf } = await toolLookups(workspaceId)
     return ok({
-      ...toSteelAgentDTO(updated.value, kindOf),
+      ...toSteelAgentDTO(updated.value, kindOf, true),
       version: version ? toSteelAgentVersionRefDTO(version) : null,
     })
   },
@@ -910,7 +947,13 @@ export const SteelAgentService = {
       meta: { workspaceId, name: current.value.name },
     })
     const { kindOf } = await toolLookups(workspaceId)
-    return ok(toSteelAgentDTO(current.value, kindOf))
+    return ok(
+      toSteelAgentDTO(
+        current.value,
+        kindOf,
+        canEditAgent(membership.value, policy.value, current.value, actorId),
+      ),
+    )
   },
 
   /** "Executar agora": the owner or a manager; paused agents refuse. */
