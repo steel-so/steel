@@ -25,7 +25,10 @@ import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/src/hooks/_fetch'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
-import { useSteelAgent } from '@/src/hooks/use-steel-agents'
+import {
+  useSteelAgent,
+  useUpdateSteelAgent,
+} from '@/src/hooks/use-steel-agents'
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
@@ -46,6 +49,7 @@ import {
   type SteelAiPendingPrompt,
   takeSteelAiPrompt,
 } from './steel-ai-handoff'
+import { SteelAiChatStarters } from './steel-ai-chat-starters'
 import { STEEL_AI_UNTITLED } from './steel-ai-history'
 import {
   AGENT_MODE_DISABLED_HINT,
@@ -58,6 +62,7 @@ import {
   STEEL_AI_TEST_NOTICE,
   SteelAiNotice,
 } from './steel-ai-notice'
+import { SteelAiSystemAgentSettings } from './steel-ai-system-agent-settings'
 import { SteelAiTopBar } from './steel-ai-top-bar'
 import {
   SteelAiTranscript,
@@ -72,13 +77,17 @@ const STICK_THRESHOLD_PX = 80
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
 export function SteelAiChat({ conversationId }: { conversationId: string }) {
-  const { workspaceId, slug } = useSteelAiWorkspace()
+  const { workspaceId, slug, isAdmin } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
   const skills = useEnabledAiSkills(workspaceId)
   const conversation = useSteelAiConversation(workspaceId, conversationId)
   // Conversation of a custom agent: its avatar goes in the header.
   const chatAgent = useSteelAgent(workspaceId, conversation.data?.agentId ?? '')
+  const updateChatAgent = useUpdateSteelAgent(
+    workspaceId,
+    conversation.data?.agentId ?? '',
+  )
   const messages = useSteelAiMessages(workspaceId, conversationId)
   const stream = useSteelAiStream(workspaceId, conversationId)
   const updateConversation = useUpdateSteelAiConversation(workspaceId)
@@ -125,8 +134,14 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const archived = Boolean(conversation.data?.archivedAt)
   const chosenMode = mode ?? conversation.data?.mode ?? 'EXPLORE'
   const effectiveMode = allowedSteelAiMode(chosenMode, caps ?? null)
+  // The Steel AI system agent keeps its model as agent configuration.
+  const systemAgent = chatAgent.data?.isSystem ? chatAgent.data : null
   const selectedModel =
-    modelKey ?? conversation.data?.modelKey ?? caps?.modelKey ?? null
+    modelKey ??
+    systemAgent?.modelKey ??
+    conversation.data?.modelKey ??
+    caps?.modelKey ??
+    null
   const quota = caps?.quota
   const quotaExhausted = quota
     ? isQuotaExceeded(quota.usedUsd, quota.quotaUsd)
@@ -190,12 +205,21 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const changeModel = useCallback(
     (key: string) => {
       setModelKey(key)
+      if (systemAgent) {
+        updateChatAgent.mutate({ modelKey: key }, { onError: notify.error })
+        return
+      }
       updateConversation.mutate(
         { conversationId, data: { modelKey: key } },
         { onError: notify.error },
       )
     },
-    [conversationId, updateConversation.mutate],
+    [
+      conversationId,
+      systemAgent,
+      updateChatAgent.mutate,
+      updateConversation.mutate,
+    ],
   )
 
   /**
@@ -326,6 +350,15 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
         }
+        actions={
+          systemAgent && isAdmin ? (
+            <SteelAiSystemAgentSettings
+              key={`${systemAgent.id}:${systemAgent.updatedAt}`}
+              workspaceId={workspaceId}
+              agent={systemAgent}
+            />
+          ) : undefined
+        }
         avatar={
           chatAgent.data ? (
             <SteelAgentAvatarView
@@ -350,9 +383,21 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
                 Não foi possível carregar as mensagens desta conversa.
               </SteelAiNotice>
             ) : isEmpty && !handoff ? (
-              <p className='pt-16 text-center text-muted-foreground text-sm'>
-                Envie uma mensagem para começar.
-              </p>
+              <>
+                <p className='pt-16 text-center text-muted-foreground text-sm'>
+                  Envie uma mensagem para começar.
+                </p>
+                <SteelAiChatStarters
+                  modules={caps?.modules ?? []}
+                  agentModeEnabled={agentModeEnabled}
+                  disabled={quotaExhausted || aiDisabled || archived}
+                  onPick={(prompt, pickMode) => {
+                    void submit(prompt, pickMode, {
+                      modelKey: selectedModel,
+                    })
+                  }}
+                />
+              </>
             ) : (
               <SteelAiTranscript
                 workspaceId={workspaceId}

@@ -1184,6 +1184,25 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
     expect(fake.requests[0].system ?? '').not.toContain('atua como o agente')
   })
 
+  it('should prefer the saved model of the system agent, still validated by prepare', async () => {
+    setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'sys1', modelKey: 'openai:gpt-5' },
+    })
+    vi.mocked(resolveChatAgent).mockResolvedValue(
+      ok({ ...SYSTEM_AGENT, modelKey: 'anthropic:claude-sonnet-5' }),
+    )
+
+    await send({ content: 'Oi' })
+
+    expect(aiUsage.prepare).toHaveBeenCalledWith(
+      'ws1',
+      'STEEL_ASSISTANT',
+      'u1',
+      ['anthropic:claude-sonnet-5', undefined, 'openai:gpt-5'],
+    )
+  })
+
   it('should block the system agent chat on the workspace kill switch', async () => {
     setup({ conversationOverrides: { agentId: null } })
     vi.mocked(resolveChatAgent).mockResolvedValue(err(steelAgentsPaused()))

@@ -795,7 +795,15 @@ export const SteelAiChatService = {
       actorId,
       agent
         ? [agent.modelKey]
-        : [input.modelKey, conversation.value.modelKey],
+        : [
+            // The system agent's saved model is its configuration (ADR
+            // 0079); the allow-list check in `prepare` still decides.
+            ...(isSystemAgent(chatAgent.value) && chatAgent.value.modelKey
+              ? [chatAgent.value.modelKey]
+              : []),
+            input.modelKey,
+            conversation.value.modelKey,
+          ],
     )
     if (!prepared.ok) return prepared
 

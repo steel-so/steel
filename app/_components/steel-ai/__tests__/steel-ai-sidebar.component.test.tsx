@@ -22,7 +22,10 @@ const AGENT = { ...base, id: 'a1', name: 'Atendente', isSystem: false }
 function setup() {
   return mockFetch([
     { match: /\/agents\/usage$/, data: [] },
-    { match: /\/workspaces\/ws_1\/agents$/, data: [SYSTEM, AGENT] },
+    {
+      match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+      data: [SYSTEM, AGENT],
+    },
     {
       match: /\/ai\/conversations\/c9$/,
       data: conversation({ id: 'c9', agentId: 'a1' }),

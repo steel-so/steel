@@ -461,16 +461,24 @@ export const SteelAgentService = {
   async list(
     actorId: string,
     workspaceId: string,
+    includeSystem = false,
   ): Promise<Result<SteelAgentDTO[]>> {
     const membership = await assertMember(actorId, workspaceId, {
       resource: RESOURCE,
       action: 'VIEW',
     })
     if (!membership.ok) return membership
-    // The "Steel AI" system agent is part of the list from the first visit.
-    const system = await ensureSystemAgent(workspaceId)
-    if (!system.ok) return system
-    const agents = await SteelAgentRepository.listByWorkspace(workspaceId)
+    // Management lists, pickers and delegation never show the "Steel AI"
+    // system agent; only the "Conversar com" list asks for it (and it is
+    // created on the first visit).
+    if (includeSystem) {
+      const system = await ensureSystemAgent(workspaceId)
+      if (!system.ok) return system
+    }
+    const agents = await SteelAgentRepository.listByWorkspace(
+      workspaceId,
+      includeSystem,
+    )
     if (!agents.ok) return agents
     const { kindOf } = await toolLookups(workspaceId)
     return ok(agents.value.map((agent) => toSteelAgentDTO(agent, kindOf)))

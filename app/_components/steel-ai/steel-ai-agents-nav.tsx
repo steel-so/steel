@@ -55,7 +55,7 @@ export function SteelAiAgentsNav({
   onNavigate?: () => void
 }) {
   const { workspaceId, slug } = useSteelAiWorkspace()
-  const agents = useSteelAgents(workspaceId)
+  const agents = useSteelAgents(workspaceId, true, true)
   const usage = useSteelAgentsUsage(workspaceId)
   const list = chatAgentsOf(agents.data ?? [])
   const costs = new Map((usage.data ?? []).map((c) => [c.agentId, c.costUsd]))

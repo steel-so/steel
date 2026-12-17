@@ -236,10 +236,18 @@ describe('SteelAgentService — read', () => {
       .mockResolvedValueOnce(ok(null))
       .mockResolvedValueOnce(ok(SYSTEM_AGENT))
     agents.createSystem.mockResolvedValue(ok({ created: true }))
-    expectOk(await SteelAgentService.list('u1', 'ws1'))
+    expectOk(await SteelAgentService.list('u1', 'ws1', true))
+    expect(agents.listByWorkspace).toHaveBeenCalledWith('ws1', true)
     expect(agents.createSystem).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceId: 'ws1', systemKey: 'steel-ai' }),
     )
+  })
+
+  it('should keep the system agent out of the management list', async () => {
+    expectOk(await SteelAgentService.list('u1', 'ws1'))
+    expect(agents.listByWorkspace).toHaveBeenCalledWith('ws1', false)
+    expect(agents.findSystem).not.toHaveBeenCalled()
+    expect(agents.createSystem).not.toHaveBeenCalled()
   })
 
   it('should get one agent and propagate errors', async () => {

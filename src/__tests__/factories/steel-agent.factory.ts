@@ -178,6 +178,7 @@ export async function seedSteelAgent(data: {
   lastRunAt?: Date | null
   mode?: SteelAgent['mode']
   modelKey?: string | null
+  systemKey?: string | null
   avatarConfig?: Prisma.InputJsonValue
   tools?: { toolName: string; mode: SteelAgentTool['mode'] }[]
 }) {

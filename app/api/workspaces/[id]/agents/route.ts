@@ -14,7 +14,7 @@ import {
 
 type Params = { params: Promise<{ id: string }> }
 
-export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
+export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
 
@@ -22,7 +22,13 @@ export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {
   if (!limit.ok) return handleError(limit.error)
 
   const { id } = await ctx.params
-  const result = await SteelAgentService.list(auth.value.user.id, id)
+  const includeSystem =
+    request.nextUrl.searchParams.get('includeSystem') === 'true'
+  const result = await SteelAgentService.list(
+    auth.value.user.id,
+    id,
+    includeSystem,
+  )
   if (!result.ok) return handleError(result.error)
 
   return successResponse(result.value)

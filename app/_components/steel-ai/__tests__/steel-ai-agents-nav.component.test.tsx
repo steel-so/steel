@@ -53,7 +53,10 @@ describe('<SteelAiAgentsNav />', () => {
   it('links to each agent (Steel AI included) and marks the current one', async () => {
     mockFetch([
       { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
-      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+      {
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+        data: AGENTS,
+      },
     ])
     renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
 
@@ -81,7 +84,7 @@ describe('<SteelAiAgentsNav />', () => {
     mockFetch([
       { match: /\/agents\/usage$/, data: [] },
       {
-        match: /\/workspaces\/ws_1\/agents$/,
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
         data: [agent({ mode: 'AUTONOMOUS' })],
       },
     ])
@@ -97,7 +100,10 @@ describe('<SteelAiAgentsNav />', () => {
   it('opens a read-only history of old conversations per agent', async () => {
     const spy = mockFetch([
       { match: /\/agents\/usage$/, data: [] },
-      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+      {
+        match: /\/workspaces\/ws_1\/agents\?includeSystem=true$/,
+        data: AGENTS,
+      },
       {
         match: /\/ai\/conversations\?/,
         data: [{ id: 'old1', title: 'Conversa antiga', updatedAt: '2026-01-02' }],

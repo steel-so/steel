@@ -102,12 +102,18 @@ function withJsonFields<
 
 /** Steel Agents and their allowed tools. */
 export const SteelAgentRepository = {
+  /**
+   * Agents of the workspace. The Steel AI system agent is left out unless
+   * `includeSystem` (only the "Conversar com" list wants it): it is not
+   * editable, delegable or assignable like the others.
+   */
   async listByWorkspace(
     workspaceId: string,
+    includeSystem = false,
   ): Promise<Result<SteelAgentWithRelations[]>> {
     try {
       const agents = await prisma.steelAgent.findMany({
-        where: { workspaceId },
+        where: { workspaceId, ...(includeSystem ? {} : { systemKey: null }) },
         include: AGENT_INCLUDE,
         orderBy: { createdAt: 'desc' },
       })
