@@ -2206,3 +2206,186 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
     expect(execute).not.toHaveBeenCalled()
   })
 })
+
+describe('SteelAiChatService.sendMessage() — choice cards', () => {
+  const offered = {
+    question: 'Qual canal?',
+    kind: 'single',
+    allowOther: true,
+    status: 'awaiting_user',
+    options: [
+      { id: 'wa', label: 'WhatsApp' },
+      { id: 'em', label: 'E-mail' },
+    ],
+  }
+  const toolRow = createFakeAiMessage({
+    id: 'tool1',
+    role: 'TOOL',
+    toolCallId: 'c1',
+    toolName: 'ask_user_choice',
+    content: '{}',
+    raw: offered,
+    createdAt: new Date('2026-10-06T12:00:00.000Z'),
+  })
+
+  async function drain(
+    result: Awaited<ReturnType<typeof SteelAiChatService.sendMessage>>,
+  ) {
+    const events: SteelAiStreamEvent[] = []
+    for await (const event of expectOk(result)) events.push(event)
+    return events
+  }
+
+  function answering() {
+    const fake = setup({ rounds: [{ response: { text: 'Certo.' } }] })
+    messages.findToolResult.mockResolvedValue(ok(toolRow))
+    messages.hasUserMessageAfter.mockResolvedValue(ok(false))
+    return fake
+  }
+
+  it('should persist the options offered by ask_user_choice in the TOOL row raw', async () => {
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'ask_user_choice', {
+                question: 'Qual canal?',
+                kind: 'single',
+                options: [
+                  { id: 'wa', label: 'WhatsApp' },
+                  { id: 'em', label: 'E-mail' },
+                ],
+              }),
+            ],
+          },
+        },
+        { response: { text: 'Aguardo.' } },
+      ],
+    })
+
+    const events = await send({ content: 'Quero uma campanha' })
+
+    const toolEnd = events.find((e) => e.type === 'tool.end')
+    expect(toolEnd).toMatchObject({
+      call: {
+        choiceCard: {
+          question: 'Qual canal?',
+          kind: 'single',
+          options: [
+            { id: 'wa', label: 'WhatsApp' },
+            { id: 'em', label: 'E-mail' },
+          ],
+        },
+      },
+    })
+    const toolRowSaved = messages.createMany.mock.calls[1][0][1]
+    expect(toolRowSaved.raw).toMatchObject({
+      kind: 'single',
+      options: [{ id: 'wa' }, { id: 'em' }],
+    })
+  })
+
+  it('should refuse an option id the client forged, saving nothing', async () => {
+    const fake = answering()
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'WhatsApp',
+      choiceAnswer: { toolCallId: 'c1', optionIds: ['forjado'] },
+    })
+
+    expectErr(result, 'VALIDATION_ERROR')
+    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(fake.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('should refuse an answer to a question that does not exist', async () => {
+    answering()
+    messages.findToolResult.mockResolvedValue(ok(null))
+
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'x',
+        choiceAnswer: { toolCallId: 'nope', optionIds: ['wa'] },
+      }),
+      'VALIDATION_ERROR',
+    )
+    expect(messages.createMany).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a free text when the question does not allow it', async () => {
+    answering()
+    messages.findToolResult.mockResolvedValue(
+      ok({ ...toolRow, raw: { ...offered, allowOther: false } }),
+    )
+
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'x',
+        choiceAnswer: { toolCallId: 'c1', optionIds: [], other: 'Telegram' },
+      }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('should refuse a question that was already answered or expired', async () => {
+    answering()
+    messages.hasUserMessageAfter.mockResolvedValue(ok(true))
+
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'WhatsApp',
+        choiceAnswer: { toolCallId: 'c1', optionIds: ['wa'] },
+      }),
+      'CONFLICT',
+    )
+    expect(messages.createMany).not.toHaveBeenCalled()
+  })
+
+  it('should accept a valid id, store it in raw and tell the model the id', async () => {
+    const fake = answering()
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      // The text comes from the server: whatever the client typed is ignored.
+      content: 'texto do cliente',
+      choiceAnswer: { toolCallId: 'c1', optionIds: ['wa'] },
+    })
+    await drain(result)
+
+    expect(messages.createMany.mock.calls[0][0]).toEqual([
+      {
+        conversationId: 'conv1',
+        role: 'USER',
+        content: 'WhatsApp',
+        raw: {
+          choiceAnswer: {
+            toolCallId: 'c1',
+            optionIds: ['wa'],
+            labels: ['WhatsApp'],
+          },
+        },
+      },
+    ])
+    const last = fake.requests[0].messages.at(-1)
+    expect(last?.content).toContain('WhatsApp')
+    expect(last?.content).toContain('ids: wa')
+    expect(last?.content).not.toContain('texto do cliente')
+  })
+
+  it('should store the free text of "Outro" without ids', async () => {
+    answering()
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: '',
+      choiceAnswer: { toolCallId: 'c1', optionIds: [], other: 'Telegram' },
+    })
+    await drain(result)
+
+    expect(messages.createMany.mock.calls[0][0][0]).toMatchObject({
+      content: 'Telegram',
+      raw: {
+        choiceAnswer: { toolCallId: 'c1', optionIds: [], other: 'Telegram' },
+      },
+    })
+  })
+})

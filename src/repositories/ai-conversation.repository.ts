@@ -241,6 +241,39 @@ export const AiMessageRepository = {
     }
   },
 
+  /** The TOOL row of one tool call of a conversation (null when absent). */
+  async findToolResult(
+    conversationId: string,
+    toolCallId: string,
+    toolName: string,
+  ): Promise<Result<AiMessage | null>> {
+    try {
+      const row = await prisma.aiMessage.findFirst({
+        where: { conversationId, role: 'TOOL', toolCallId, toolName },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })
+      return ok(row)
+    } catch (error) {
+      return err(dbError('Failed to find AI tool result', error))
+    }
+  },
+
+  /** Whether the user wrote anything after `after` (a card is then closed). */
+  async hasUserMessageAfter(
+    conversationId: string,
+    after: Date,
+  ): Promise<Result<boolean>> {
+    try {
+      const row = await prisma.aiMessage.findFirst({
+        where: { conversationId, role: 'USER', createdAt: { gt: after } },
+        select: { id: true },
+      })
+      return ok(row !== null)
+    } catch (error) {
+      return err(dbError('Failed to check AI user messages', error))
+    }
+  },
+
   async countByRole(
     conversationId: string,
     role: AiMessageRole,

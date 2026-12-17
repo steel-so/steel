@@ -109,6 +109,10 @@ import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
 import { resolveChatAgent } from './steel-agent-chat'
 import { ensureSystemAgent } from './steel-agent-system'
+import {
+  type ResolvedChoiceAnswer,
+  resolveChoiceAnswer,
+} from './steel-ai-choice-answer'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -773,7 +777,6 @@ export const SteelAiChatService = {
     const access = await resolveToolAccess(actorId, workspaceId)
     if (!access.ok) return access
     if (!access.value.aiEnabled) return err(aiDisabled())
-    const content = input.content?.trim() ?? ''
 
     const conversation = await AiConversationRepository.findById(
       conversationId,
@@ -790,6 +793,18 @@ export const SteelAiChatService = {
     if (conversation.value.archivedAt) {
       return err(conflict('Esta conversa é histórico e está somente leitura.'))
     }
+    // An answer to a choice card is revalidated against the options saved with
+    // the question; the text sent is rebuilt from them, never the client's.
+    let choice: ResolvedChoiceAnswer | null = null
+    if (input.choiceAnswer) {
+      const resolved = await resolveChoiceAnswer(
+        conversationId,
+        input.choiceAnswer,
+      )
+      if (!resolved.ok) return resolved
+      choice = resolved.value
+    }
+    const content = choice ? choice.content : (input.content?.trim() ?? '')
     let chatAgentRowId = conversation.value.agentId
     if (!chatAgentRowId) {
       const system = await ensureSystemAgent(workspaceId)
@@ -850,7 +865,10 @@ export const SteelAiChatService = {
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),
         AiMessageRepository.listRecent(conversationId, HISTORY_MAX_ROWS),
-        resolveSkillInvocation(ctx, content),
+        // A picked label is data: it never invokes a skill ("/slug").
+        choice
+          ? Promise.resolve({ skill: null, content })
+          : resolveSkillInvocation(ctx, content),
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
       ])
@@ -885,7 +903,12 @@ export const SteelAiChatService = {
     }
 
     const saved = await AiMessageRepository.createMany([
-      { conversationId, role: 'USER', content },
+      {
+        conversationId,
+        role: 'USER',
+        content,
+        ...(choice && { raw: choice.raw }),
+      },
     ])
     if (!saved.ok) return saved
     if (attachments.value.length > 0) {
@@ -902,10 +925,13 @@ export const SteelAiChatService = {
     )
 
     const skill = invocation.skill
-    const modelText =
+    const typedText =
       skill && !invocation.content.trim()
         ? `Execute a skill /${skill.slug}.`
         : invocation.content
+    const modelText = choice?.note
+      ? `${typedText}\n\n${choice.note}`
+      : typedText
     const system = buildSteelAiSystemPrompt({
       userName: user.value.name,
       workspaceName: workspace.value.name,

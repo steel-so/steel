@@ -1,4 +1,5 @@
 import type { AiMessage as AiMessageRow } from '@prisma/client'
+import { choiceAnswerNote, readStoredChoiceAnswer } from './choice-card'
 import type { AiProviderId } from './models'
 import { CHARS_PER_TOKEN } from './tools/selection'
 import { ACTION_RESULT_PREFIX, serializeToolResult } from './tools/tool-result'
@@ -165,7 +166,10 @@ export function toProviderHistory(
     flushUnanswered()
     if (row.role === 'USER') {
       const note = attachmentNotes.get(row.id)
-      out.push(userMessage(note ? `${row.content}\n\n${note}` : row.content))
+      const stored = readStoredChoiceAnswer(row.raw)
+      const choiceNote = stored ? choiceAnswerNote(stored) : ''
+      const text = choiceNote ? `${row.content}\n\n${choiceNote}` : row.content
+      out.push(userMessage(note ? `${text}\n\n${note}` : text))
       continue
     }
 

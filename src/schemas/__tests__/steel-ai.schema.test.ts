@@ -76,4 +76,24 @@ describe('steel-ai schemas', () => {
         .success,
     ).toBe(false)
   })
+
+  it('accepts a choice answer without text and defaults the ids', () => {
+    const parsed = SendAiMessageSchema.parse({
+      choiceAnswer: { toolCallId: 'call_1', other: 'Telegram' },
+    })
+    expect(parsed.choiceAnswer).toEqual({
+      toolCallId: 'call_1',
+      optionIds: [],
+      other: 'Telegram',
+    })
+  })
+
+  it('rejects a choice answer without the question it answers', () => {
+    expect(
+      SendAiMessageSchema.safeParse({
+        content: 'WhatsApp',
+        choiceAnswer: { toolCallId: '', optionIds: ['wa'] },
+      }).success,
+    ).toBe(false)
+  })
 })
