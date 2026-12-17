@@ -15,45 +15,48 @@ vi.mock('next/navigation', () => ({
     new URLSearchParams(nav.agent ? `agent=${nav.agent}` : ''),
 }))
 
-const AGENT = {
-  id: 'a1',
-  name: 'Atendente',
-  mode: 'CHAT',
-  enabled: true,
-  avatarConfig: null,
-}
+const base = { mode: 'CHAT', enabled: true, avatarConfig: null }
+const SYSTEM = { ...base, id: 'sys', name: 'Steel AI', isSystem: true }
+const AGENT = { ...base, id: 'a1', name: 'Atendente', isSystem: false }
 
 function setup() {
   return mockFetch([
     { match: /\/agents\/usage$/, data: [] },
-    { match: /\/workspaces\/ws_1\/agents$/, data: [AGENT] },
+    { match: /\/workspaces\/ws_1\/agents$/, data: [SYSTEM, AGENT] },
     {
       match: /\/ai\/conversations\/c9$/,
       data: conversation({ id: 'c9', agentId: 'a1' }),
-    },
-    {
-      match: /\/ai\/conversations\?agentId=a1$/,
-      data: [conversation({ id: 'c9', title: 'Dúvida do cliente' })],
     },
     { match: /\/ai\/conversations(\?|$)/, data: [] },
   ])
 }
 
+const current = (name: string) =>
+  screen.getByRole('link', { name }).getAttribute('aria-current')
+
 describe('<SteelAiSidebar />', () => {
-  it('follows ?agent= on the new-chat screen', async () => {
+  it('lists only agents: no Recentes and no Novo chat', async () => {
     nav.pathname = '/acme/ai'
-    nav.agent = 'a1'
+    nav.agent = null
     const spy = setup()
     renderSteelAi(<SteelAiSidebar />)
-    expect(await screen.findByText('Dúvida do cliente')).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Steel AI' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Atendente' })).toBeTruthy()
+    expect(screen.queryByText('Recentes')).toBeNull()
+    expect(screen.queryByText('Novo chat')).toBeNull()
     expect(
-      screen
-        .getByRole('link', { name: 'Atendente' })
-        .getAttribute('aria-current'),
-    ).toBe('true')
-    expect(
-      spy.mock.calls.some(([url]) => String(url).includes('agentId=a1')),
-    ).toBe(true)
+      spy.mock.calls.some(([url]) => String(url).includes('/ai/conversations')),
+    ).toBe(false)
+  })
+
+  it('follows ?agent= on the opening screen', async () => {
+    nav.pathname = '/acme/ai'
+    nav.agent = 'a1'
+    setup()
+    renderSteelAi(<SteelAiSidebar />)
+    await screen.findByRole('link', { name: 'Atendente' })
+    expect(current('Atendente')).toBe('true')
+    expect(current('Steel AI')).toBeNull()
   })
 
   it('follows the agent of the open conversation', async () => {
@@ -61,21 +64,16 @@ describe('<SteelAiSidebar />', () => {
     nav.agent = null
     setup()
     renderSteelAi(<SteelAiSidebar />)
-    expect(await screen.findByText('Dúvida do cliente')).toBeTruthy()
+    await screen.findByRole('link', { name: 'Atendente' })
+    await vi.waitFor(() => expect(current('Atendente')).toBe('true'))
   })
 
-  it('shows the default history without an agent', async () => {
+  it('marks the Steel AI system agent when none is picked', async () => {
     nav.pathname = '/acme/ai'
     nav.agent = null
     setup()
     renderSteelAi(<SteelAiSidebar />)
-    expect(
-      await screen.findByText('Suas conversas com o Steel AI aparecem aqui.'),
-    ).toBeTruthy()
-    expect(
-      (await screen.findByRole('link', { name: 'Steel AI' })).getAttribute(
-        'aria-current',
-      ),
-    ).toBe('true')
+    await screen.findByRole('link', { name: 'Steel AI' })
+    expect(current('Steel AI')).toBe('true')
   })
 })

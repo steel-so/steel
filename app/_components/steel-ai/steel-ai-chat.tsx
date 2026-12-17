@@ -122,6 +122,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const agentModeEnabled = caps?.agentModeEnabled ?? false
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
+  const archived = Boolean(conversation.data?.archivedAt)
   const chosenMode = mode ?? conversation.data?.mode ?? 'EXPLORE'
   const effectiveMode = allowedSteelAiMode(chosenMode, caps ?? null)
   const selectedModel =
@@ -303,7 +304,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
             render={<Link href={`/${slug}/ai`} />}
             nativeButton={false}
           >
-            Começar um novo chat
+            Voltar ao Steel AI
           </Button>
         </div>
       </div>
@@ -452,7 +453,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
               }
               skills={skills}
               isStreaming={stream.isStreaming}
-              disabled={quotaExhausted || aiDisabled}
+              disabled={quotaExhausted || aiDisabled || archived}
               placeholder='Responda ao Steel AI…'
               autoFocus
               style={

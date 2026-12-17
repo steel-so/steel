@@ -14,12 +14,17 @@ const LIST_LIMIT = 100
 
 /** Steel AI conversations — always scoped by workspace **and** owner. */
 export const AiConversationRepository = {
-  /** Pinned first, then most recently updated. `q` filters the title. */
+  /**
+   * Pinned first, then most recently updated. `q` filters the title.
+   * `agentId` scopes the list to one agent (absent = legacy rows without
+   * one); `archived` lists the read-only history instead of the active chat.
+   */
   async listByUser(
     workspaceId: string,
     userId: string,
     q?: string,
     agentId?: string | null,
+    archived = false,
   ): Promise<Result<AiConversation[]>> {
     try {
       const conversations = await prisma.aiConversation.findMany({
@@ -27,8 +32,8 @@ export const AiConversationRepository = {
           workspaceId,
           userId,
           deletedAt: null,
-          // No agent = the default "Steel IA" history, kept apart per agent.
           agentId: agentId ?? null,
+          archivedAt: archived ? { not: null } : null,
           ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
         },
         orderBy: [
@@ -56,6 +61,61 @@ export const AiConversationRepository = {
       return ok(conversation)
     } catch (error) {
       return err(dbError('Failed to find AI conversation', error))
+    }
+  },
+
+  /** The active (non-archived) conversation of a user with an agent. */
+  async findActive(
+    workspaceId: string,
+    userId: string,
+    agentId: string,
+  ): Promise<Result<AiConversation | null>> {
+    try {
+      const conversation = await prisma.aiConversation.findFirst({
+        where: {
+          workspaceId,
+          userId,
+          agentId,
+          deletedAt: null,
+          archivedAt: null,
+        },
+        orderBy: { updatedAt: 'desc' },
+      })
+      return ok(conversation)
+    } catch (error) {
+      return err(dbError('Failed to find active AI conversation', error))
+    }
+  },
+
+  /**
+   * Creates the active conversation of (agent, user). Under a race the
+   * partial unique index rejects the loser (P2002): it gets the winner's row
+   * back with `created: false`.
+   */
+  async createActive(data: {
+    workspaceId: string
+    userId: string
+    agentId: string
+    title?: string | null
+    mode?: AiConversationMode
+    modelKey?: string | null
+  }): Promise<Result<{ conversation: AiConversation; created: boolean }>> {
+    try {
+      const conversation = await prisma.aiConversation.create({ data })
+      return ok({ conversation, created: true })
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'P2002') {
+        const winner = await this.findActive(
+          data.workspaceId,
+          data.userId,
+          data.agentId,
+        )
+        if (!winner.ok) return winner
+        if (winner.value) {
+          return ok({ conversation: winner.value, created: false })
+        }
+      }
+      return err(dbError('Failed to create AI conversation', error))
     }
   },
 

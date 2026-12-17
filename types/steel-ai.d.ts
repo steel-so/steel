@@ -30,9 +30,11 @@ export interface AiConversationDTO {
   title: string | null
   mode: AiConversationModeDTO
   modelKey: string | null
-  /** Custom agent of the conversation (null = the default "Steel IA"). */
+  /** Agent of the conversation (null only on legacy, not yet backfilled rows). */
   agentId: string | null
   pinnedAt: string | null
+  /** Set = read-only history; the active conversation of an agent is not archived. */
+  archivedAt: string | null
   createdAt: string
   updatedAt: string
 }

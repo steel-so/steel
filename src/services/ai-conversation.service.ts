@@ -1,5 +1,6 @@
 import type { WorkspaceAiSettings } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
+import { conflict } from '@/src/errors'
 import {
   aiAgentModeDisabled,
   aiAutopilotDisabled,
@@ -28,6 +29,7 @@ import type { AiConversationDTO, AiMessageDTO } from '@/types/steel-ai'
 import { isModelUsable } from './ai-settings.service'
 import { assertMember } from './authz'
 import { resolveChatAgent } from './steel-agent-chat'
+import { ensureSystemAgent } from './steel-agent-system'
 
 /**
  * Whether `mode` may run under these switches: AGENT and AUTOPILOT need the
@@ -101,59 +103,92 @@ export const AiConversationService = {
     workspaceId: string,
     q?: string,
     agentId?: string,
+    archived = false,
   ): Promise<Result<AiConversationDTO[]>> {
     const allowed = await gate(actorId, workspaceId)
     if (!allowed.ok) return allowed
+
+    // No agent given = the Steel AI system agent (there is no agentless chat).
+    let targetId = agentId
+    if (!targetId) {
+      const system = await ensureSystemAgent(workspaceId)
+      if (!system.ok) return system
+      targetId = system.value.id
+    }
 
     const result = await AiConversationRepository.listByUser(
       workspaceId,
       actorId,
       q,
-      agentId,
+      targetId,
+      archived,
     )
     if (!result.ok) return result
     return ok(result.value.map(toAiConversationDTO))
   },
 
+  /**
+   * "Open the conversation of an agent": get-or-create, idempotent. There is
+   * one active conversation per (agent, user); no `agentId` means the Steel AI
+   * system agent. The agent must be able to chat now (kill switch included).
+   * `mode` and `modelKey` only apply when the conversation is created.
+   */
   async create(
     actorId: string,
     workspaceId: string,
     dto: CreateAiConversationDTO,
   ): Promise<Result<AiConversationDTO>> {
+    const member = await gate(actorId, workspaceId)
+    if (!member.ok) return member
+
+    let agentId = dto.agentId
+    if (!agentId) {
+      const system = await ensureSystemAgent(workspaceId)
+      if (!system.ok) return system
+      agentId = system.value.id
+    }
+    const agent = await resolveChatAgent(workspaceId, agentId)
+    if (!agent.ok) return agent
+
+    const existing = await AiConversationRepository.findActive(
+      workspaceId,
+      actorId,
+      agentId,
+    )
+    if (!existing.ok) return existing
+    if (existing.value) return ok(toAiConversationDTO(existing.value))
+
     const allowed = await gate(actorId, workspaceId, dto.mode)
     if (!allowed.ok) return allowed
     const model = checkModelKey(allowed.value, dto.modelKey)
     if (!model.ok) return model
 
-    if (dto.agentId) {
-      const agent = await resolveChatAgent(workspaceId, dto.agentId)
-      if (!agent.ok) return agent
-    }
-
-    const created = await AiConversationRepository.create({
+    const created = await AiConversationRepository.createActive({
       workspaceId,
       userId: actorId,
+      agentId,
       title: dto.title || null,
       mode: dto.mode,
       modelKey: dto.modelKey ?? null,
-      ...(dto.agentId && { agentId: dto.agentId }),
     })
     if (!created.ok) return created
 
-    auditMutation({
-      entity: 'ai_conversation',
-      action: 'create',
-      actorId,
-      targetId: created.value.id,
-      meta: {
-        workspaceId,
-        mode: dto.mode,
-        modelKey: dto.modelKey ?? null,
-        agentId: dto.agentId ?? null,
-      },
-    })
+    if (created.value.created) {
+      auditMutation({
+        entity: 'ai_conversation',
+        action: 'create',
+        actorId,
+        targetId: created.value.conversation.id,
+        meta: {
+          workspaceId,
+          mode: dto.mode,
+          modelKey: dto.modelKey ?? null,
+          agentId,
+        },
+      })
+    }
 
-    return ok(toAiConversationDTO(created.value))
+    return ok(toAiConversationDTO(created.value.conversation))
   },
 
   async get(
@@ -188,6 +223,9 @@ export const AiConversationService = {
       actorId,
     )
     if (!conversation.ok) return conversation
+    if (conversation.value.archivedAt) {
+      return err(conflict('Esta conversa é histórico e está somente leitura.'))
+    }
 
     const model = checkModelKey(allowed.value, dto.modelKey)
     if (!model.ok) return model

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SteelAiWelcome } from '@/app/_components/steel-ai/steel-ai-welcome'
+import { SteelAiAgentOpener } from '@/app/_components/steel-ai/steel-ai-agent-opener'
 
 export const metadata: Metadata = {
   title: 'Steel AI | Steel',
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function AiPage() {
-  return <SteelAiWelcome />
+  return <SteelAiAgentOpener />
 }

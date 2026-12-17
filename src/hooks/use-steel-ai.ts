@@ -55,22 +55,29 @@ export function useSteelAiCapabilities(workspaceId: string) {
 }
 
 /**
- * Conversations of the current user (pinned first, then most recent). With
- * `agentId` only the chats with that custom agent; without it, only the
- * default Steel IA ones.
+ * Conversations of the current user with one agent (absent = the Steel AI
+ * system agent). `archived` lists the read-only history (ADR 0079) instead
+ * of the active conversation.
  */
 export function useSteelAiConversations(
   workspaceId: string,
   q = '',
   agentId: string | null = null,
+  archived = false,
 ) {
   const query = q.trim()
   return useQuery({
-    queryKey: [...STEEL_AI_CONVERSATIONS_KEY(workspaceId), query, agentId],
+    queryKey: [
+      ...STEEL_AI_CONVERSATIONS_KEY(workspaceId),
+      query,
+      agentId,
+      archived,
+    ],
     queryFn: () => {
       const params = new URLSearchParams()
       if (query) params.set('q', query)
       if (agentId) params.set('agentId', agentId)
+      if (archived) params.set('archived', 'true')
       const search = params.toString()
       return apiFetch<AiConversationDTO[]>(
         `${base(workspaceId)}/conversations${search ? `?${search}` : ''}`,

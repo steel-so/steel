@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createFakeWorkspaceAiSettings } from '@/src/__tests__/factories/ai-settings.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import { createFakeProfile } from '@/src/__tests__/factories/profile.factory'
+import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import {
   createFakeAiActionLog,
   createFakeAiAttachment,
@@ -11,7 +12,10 @@ import {
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError } from '@/src/errors'
-import { aiConversationNotFound } from '@/src/errors/app-error'
+import {
+  aiConversationNotFound,
+  steelAgentsPaused,
+} from '@/src/errors/app-error'
 import { err, ok } from '@/src/lib/result'
 
 vi.mock('@/src/repositories/membership.repository')
@@ -30,6 +34,8 @@ vi.mock('@/src/services/ai-settings.service', async (importOriginal) => ({
   ),
 }))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
+vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
+vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
@@ -46,6 +52,8 @@ import {
   AiConversationService,
   checkSteelAiMode,
 } from '../ai-conversation.service'
+import { resolveChatAgent } from '../steel-agent-chat'
+import { ensureSystemAgent } from '../steel-agent-system'
 
 const attachments = vi.mocked(AiAttachmentRepository)
 
@@ -63,6 +71,13 @@ const conversation = createFakeAiConversation({
   userId: 'u1',
 })
 
+const SYSTEM_AGENT = createFakeSteelAgentWithRelations({
+  id: 'sys1',
+  workspaceId: 'ws1',
+  systemKey: 'steel-ai',
+  mode: 'CHAT',
+})
+
 function asMember(role: 'OWNER' | 'MEMBER' | null = 'MEMBER') {
   memberships.findByUserAndWorkspace.mockResolvedValue(
     ok(role ? createFakeMembership({ role }) : null),
@@ -70,6 +85,9 @@ function asMember(role: 'OWNER' | 'MEMBER' | null = 'MEMBER') {
   conversations.findById.mockResolvedValue(ok(conversation))
   settings.findByWorkspace.mockResolvedValue(ok(null))
   attachments.listSentByConversation.mockResolvedValue(ok([]))
+  vi.mocked(ensureSystemAgent).mockResolvedValue(ok(SYSTEM_AGENT))
+  vi.mocked(resolveChatAgent).mockResolvedValue(ok(SYSTEM_AGENT))
+  conversations.findActive.mockResolvedValue(ok(null))
 }
 
 describe('AiConversationService', () => {
@@ -82,8 +100,103 @@ describe('AiConversationService', () => {
       'ws1',
       'u1',
       'cha',
-      undefined,
+      'sys1',
+      false,
     )
+  })
+
+  it('list() should list the archived history of an agent on request', async () => {
+    asMember()
+    conversations.listByUser.mockResolvedValue(ok([conversation]))
+    expectOk(
+      await AiConversationService.list('u1', 'ws1', undefined, 'a1', true),
+    )
+    expect(conversations.listByUser).toHaveBeenCalledWith(
+      'ws1',
+      'u1',
+      undefined,
+      'a1',
+      true,
+    )
+    expect(ensureSystemAgent).not.toHaveBeenCalled()
+  })
+
+  it('create() should return the existing active conversation (idempotent)', async () => {
+    asMember()
+    conversations.findActive.mockResolvedValue(ok(conversation))
+    const dto = expectOk(
+      await AiConversationService.create('u1', 'ws1', { mode: 'EXPLORE' }),
+    )
+    expect(dto.id).toBe('conv1')
+    expect(conversations.findActive).toHaveBeenCalledWith('ws1', 'u1', 'sys1')
+    expect(conversations.createActive).not.toHaveBeenCalled()
+    expect(audit).not.toHaveBeenCalled()
+  })
+
+  it('create() should open the conversation of the requested agent', async () => {
+    asMember()
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation: { ...conversation, agentId: 'a1' }, created: true }),
+    )
+    const dto = expectOk(
+      await AiConversationService.create('u1', 'ws1', {
+        mode: 'EXPLORE',
+        agentId: 'a1',
+      }),
+    )
+    expect(dto.agentId).toBe('a1')
+    expect(ensureSystemAgent).not.toHaveBeenCalled()
+    expect(resolveChatAgent).toHaveBeenCalledWith('ws1', 'a1')
+    expect(conversations.findActive).toHaveBeenCalledWith('ws1', 'u1', 'a1')
+  })
+
+  it('create() should return the winner of a race without auditing twice', async () => {
+    asMember()
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation, created: false }),
+    )
+    expect(
+      expectOk(
+        await AiConversationService.create('u1', 'ws1', { mode: 'EXPLORE' }),
+      ).id,
+    ).toBe('conv1')
+    expect(audit).not.toHaveBeenCalled()
+  })
+
+  it('create() should respect the workspace kill switch, also for the system agent', async () => {
+    asMember()
+    vi.mocked(resolveChatAgent).mockResolvedValue(err(steelAgentsPaused()))
+    expectErr(
+      await AiConversationService.create('u1', 'ws1', { mode: 'EXPLORE' }),
+      'STEEL_AGENTS_PAUSED',
+    )
+    expect(conversations.createActive).not.toHaveBeenCalled()
+  })
+
+  it('create() should scope the conversation to the caller workspace', async () => {
+    asMember()
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation, created: true }),
+    )
+    expectOk(
+      await AiConversationService.create('u1', 'ws2', { mode: 'EXPLORE' }),
+    )
+    expect(ensureSystemAgent).toHaveBeenCalledWith('ws2')
+    expect(conversations.findActive).toHaveBeenCalledWith('ws2', 'u1', 'sys1')
+  })
+
+  it('update() should refuse to change an archived conversation', async () => {
+    asMember()
+    conversations.findById.mockResolvedValue(
+      ok({ ...conversation, archivedAt: new Date() }),
+    )
+    expectErr(
+      await AiConversationService.update('u1', 'ws1', 'conv1', {
+        title: 'x',
+      }),
+      'CONFLICT',
+    )
+    expect(conversations.update).not.toHaveBeenCalled()
   })
 
   it('list() should reject non-members and propagate failures', async () => {
@@ -97,7 +210,9 @@ describe('AiConversationService', () => {
 
   it('create() should create an explore conversation and audit it', async () => {
     asMember()
-    conversations.create.mockResolvedValue(ok(conversation))
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation: conversation, created: true }),
+    )
     const dto = expectOk(
       await AiConversationService.create('u1', 'ws1', {
         title: '',
@@ -105,9 +220,10 @@ describe('AiConversationService', () => {
       }),
     )
     expect(dto.id).toBe('conv1')
-    expect(conversations.create).toHaveBeenCalledWith({
+    expect(conversations.createActive).toHaveBeenCalledWith({
       workspaceId: 'ws1',
       userId: 'u1',
+      agentId: 'sys1',
       title: null,
       mode: 'EXPLORE',
       modelKey: null,
@@ -119,7 +235,9 @@ describe('AiConversationService', () => {
 
   it('create() should allow AGENT only while the workspace switch is on', async () => {
     asMember()
-    conversations.create.mockResolvedValue(ok(conversation))
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation: conversation, created: true }),
+    )
     settings.findByWorkspace.mockResolvedValue(
       ok(createFakeWorkspaceAiSettings({ agentModeEnabled: true })),
     )
@@ -147,7 +265,7 @@ describe('AiConversationService', () => {
       'FORBIDDEN',
     )
     asMember()
-    conversations.create.mockResolvedValue(err(databaseError()))
+    conversations.createActive.mockResolvedValue(err(databaseError()))
     expectErr(
       await AiConversationService.create('u1', 'ws1', { mode: 'EXPLORE' }),
       'DATABASE_ERROR',
@@ -447,8 +565,8 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
     settings.findByWorkspace.mockResolvedValue(
       ok(createFakeWorkspaceAiSettings({ autopilotEnabled: true })),
     )
-    conversations.create.mockResolvedValue(
-      ok({ ...conversation, mode: 'AUTOPILOT' }),
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation: { ...conversation, mode: 'AUTOPILOT' }, created: true }),
     )
     expect(
       expectOk(
@@ -459,8 +577,8 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
 
   it('create() should keep a usable model pick and refuse others', async () => {
     asMember()
-    conversations.create.mockResolvedValue(
-      ok({ ...conversation, modelKey: 'openai:gpt-5' }),
+    conversations.createActive.mockResolvedValue(
+      ok({ conversation: { ...conversation, modelKey: 'openai:gpt-5' }, created: true }),
     )
     expectOk(
       await AiConversationService.create('u1', 'ws1', {
@@ -468,7 +586,7 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
         modelKey: 'openai:gpt-5',
       }),
     )
-    expect(conversations.create).toHaveBeenCalledWith(
+    expect(conversations.createActive).toHaveBeenCalledWith(
       expect.objectContaining({ modelKey: 'openai:gpt-5' }),
     )
 

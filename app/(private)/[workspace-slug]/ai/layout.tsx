@@ -1,16 +1,12 @@
-import { PlusSignIcon } from '@hugeicons-pro/core-stroke-rounded'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 import {
   ContextHeader,
-  ContextPrimaryAction,
   ContextSidebar,
 } from '@/app/_components/navigation/sidebar-context'
 import { SteelAiProvider } from '@/app/_components/steel-ai/steel-ai-context'
 import { SteelAiSidebar } from '@/app/_components/steel-ai/steel-ai-sidebar'
-import { SteelIcon } from '@/components/icon/icon'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { isPrivilegedRole } from '@/src/services/authz'
 import { MembershipService } from '@/src/services/membership.service'
@@ -50,18 +46,7 @@ export default async function AiLayout({
     >
       <div className='hidden h-full shrink-0 md:block'>
         <ContextSidebar>
-          <ContextHeader
-            title='Steel AI'
-            primaryAction={
-              <ContextPrimaryAction
-                render={<Link href={`/${slug}/ai`} />}
-                nativeButton={false}
-              >
-                <SteelIcon icon={PlusSignIcon} strokeWidth={2} />
-                Novo chat
-              </ContextPrimaryAction>
-            }
-          />
+          <ContextHeader title='Steel AI' />
           <SteelAiSidebar />
         </ContextSidebar>
       </div>

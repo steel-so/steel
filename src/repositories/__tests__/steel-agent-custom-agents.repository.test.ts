@@ -64,6 +64,8 @@ describe('custom agents schema (migration 20261229110000)', () => {
       where: { id: conversation.id },
     })
     expect(kept?.agentId).toBeNull()
+    // Its chats stay as read-only history.
+    expect(kept?.archivedAt).not.toBeNull()
     const keptMemory = await prisma.aiMemory.findUnique({
       where: { id: memory.id },
     })

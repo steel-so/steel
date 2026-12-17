@@ -341,7 +341,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = define([
     keys: 'c i',
     scope: 'global',
     group: 'actions',
-    label: 'Novo chat no Steel AI',
+    label: 'Abrir o Steel AI',
     priority: 'P2',
   },
   {

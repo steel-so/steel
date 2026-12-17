@@ -70,8 +70,15 @@ export const AiConversationDTO = dto(
       title: z.string().nullable(),
       mode: AiMode,
       modelKey: z.string().nullable(),
-      agentId: z.string().nullable(),
+      agentId: z.string().nullable().meta({
+        description:
+          'Agente da conversa. `null` só em linhas legadas ainda sem backfill.',
+      }),
       pinnedAt: dateTime().nullable(),
+      archivedAt: dateTime().nullable().meta({
+        description:
+          'Preenchido = histórico somente leitura. A conversa ativa de um agente não é arquivada.',
+      }),
       createdAt: dateTime(),
       updatedAt: dateTime(),
     })

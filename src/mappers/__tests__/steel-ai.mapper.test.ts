@@ -38,10 +38,15 @@ describe('toAiConversationDTO()', () => {
       modelKey: 'openai:gpt-4o-mini',
       agentId: null,
       pinnedAt: '2026-10-06T12:05:00.000Z',
+      archivedAt: null,
       createdAt: '2026-10-06T12:00:00.000Z',
       updatedAt: '2026-10-06T12:00:00.000Z',
     })
     expect(toAiConversationDTO({ ...row, pinnedAt: null }).pinnedAt).toBeNull()
+    const archivedAt = new Date('2026-10-07T00:00:00.000Z')
+    expect(toAiConversationDTO({ ...row, archivedAt }).archivedAt).toBe(
+      '2026-10-07T00:00:00.000Z',
+    )
   })
 })
 

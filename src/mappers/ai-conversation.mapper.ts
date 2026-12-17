@@ -38,6 +38,7 @@ export function toAiConversationDTO(row: AiConversation): AiConversationDTO {
     modelKey: row.modelKey,
     agentId: row.agentId,
     pinnedAt: row.pinnedAt ? row.pinnedAt.toISOString() : null,
+    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

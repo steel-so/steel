@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { mockFetch } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import { chatAgentsOf, SteelAiAgentsNav } from '../steel-ai-agents-nav'
 import { conversationIdFromPath } from '../steel-ai-sidebar'
 import { renderSteelAi } from './steel-ai-test-utils'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/acme/ai' }))
 
 const agent = (over: Partial<SteelAgentDTO>) =>
   ({
@@ -90,5 +92,25 @@ describe('<SteelAiAgentsNav />', () => {
     expect(manage.getAttribute('href')).toBe('/acme/ai/agentes')
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(container.querySelector('nav')).toBeNull()
+  })
+
+  it('opens a read-only history of old conversations per agent', async () => {
+    const spy = mockFetch([
+      { match: /\/agents\/usage$/, data: [] },
+      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+      {
+        match: /\/ai\/conversations\?/,
+        data: [{ id: 'old1', title: 'Conversa antiga', updatedAt: '2026-01-02' }],
+      },
+    ])
+    renderSteelAi(<SteelAiAgentsNav agentId='a1' />)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Histórico de Atendente' }),
+    )
+    const old = await screen.findByRole('link', { name: /Conversa antiga/ })
+    expect(old.getAttribute('href')).toBe('/acme/ai/old1')
+    expect(
+      spy.mock.calls.some(([url]) => String(url).includes('archived=true')),
+    ).toBe(true)
   })
 })

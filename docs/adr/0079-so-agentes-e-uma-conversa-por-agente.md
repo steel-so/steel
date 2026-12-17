@@ -104,3 +104,28 @@ implementada, cada migração segue estas regras:
   workspace; desligá-lo bloqueia o chat padrão, e a interface deve explicar o
   motivo em vez de mostrar uma conversa vazia.
 - Revisitar se surgir demanda real por conversas paralelas com o mesmo agente.
+
+## Implementação e reversão
+
+Migração `20261230100000_steel_ai_one_conversation_per_agent` (aditiva e
+idempotente; só vai a produção com o OK do membro do produto):
+
+- `steel_agents.system_key` (único por workspace) marca o agente de sistema
+  `steel-ai`; `ai_conversations.archived_at` marca o histórico.
+- Backfill: cria o agente de sistema (id determinístico) nos workspaces com
+  conversa sem agente e aponta essas conversas para ele.
+- Antes do índice, arquiva (sem apagar) as conversas ativas excedentes por
+  (workspace, agente, usuário), mantendo a mais recente.
+- Índice único parcial `ai_conversations_active_agent_user_key` só sobre as
+  conversas ativas (`archived_at` e `deleted_at` nulos, `agent_id` não nulo).
+
+Código: `ensureSystemAgent` cria o agente sob demanda; abrir um agente é
+get-or-create (violação de unicidade relê a vencedora); conversa arquivada é
+somente leitura (409). A criação do agente de sistema não conta no limite do
+plano. O agente de sistema só aceita mudar avatar e modelo e não é excluído.
+
+Reversão: `rollback.sql` na pasta da migração, executado à mão em transação:
+remove o índice, devolve `agent_id` nulo às conversas do agente de sistema e
+zera `archived_at`. As colunas ficam (inofensivas) e nada é apagado; a
+exclusão dos agentes de sistema é opcional e vem comentada. Desfazer o
+arquivamento volta a permitir várias conversas por agente e usuário.
