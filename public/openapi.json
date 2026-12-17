@@ -18771,6 +18771,28 @@
                       }
                     ]
                   },
+                  "chatMode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["EXPLORE", "AGENT", "AUTOPILOT"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reasoningEffort": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["low", "medium", "high"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "avatarConfig": {
                     "anyOf": [
                       {
@@ -20179,6 +20201,28 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "chatMode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["EXPLORE", "AGENT", "AUTOPILOT"]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reasoningEffort": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": ["low", "medium", "high"]
                       },
                       {
                         "type": "null"
@@ -284815,6 +284859,30 @@
             "description": "Modelo da conversa com o agente. `null` = padrão do workspace.",
             "type": ["string", "null"]
           },
+          "chatMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["EXPLORE", "AGENT", "AUTOPILOT"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Modo padrão do chat com o agente: `EXPLORE` (Ask), `AGENT` (Build) ou `AUTOPILOT`. `null` = o modo da própria conversa. O Autopilot nunca dispensa a confirmação das ferramentas sempre-confirmar."
+          },
+          "reasoningEffort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Esforço de raciocínio do modelo. `null` = padrão do provedor; ignorado por modelos que não o suportam."
+          },
           "avatarConfig": {
             "anyOf": [
               {
@@ -285021,6 +285089,8 @@
           "instructions",
           "mode",
           "modelKey",
+          "chatMode",
+          "reasoningEffort",
           "avatarConfig",
           "triggerType",
           "cron",
@@ -286229,6 +286299,30 @@
             "description": "Modelo da conversa com o agente. `null` = padrão do workspace.",
             "type": ["string", "null"]
           },
+          "chatMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["EXPLORE", "AGENT", "AUTOPILOT"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Modo padrão do chat com o agente: `EXPLORE` (Ask), `AGENT` (Build) ou `AUTOPILOT`. `null` = o modo da própria conversa. O Autopilot nunca dispensa a confirmação das ferramentas sempre-confirmar."
+          },
+          "reasoningEffort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Esforço de raciocínio do modelo. `null` = padrão do provedor; ignorado por modelos que não o suportam."
+          },
           "avatarConfig": {
             "anyOf": [
               {
@@ -286446,6 +286540,8 @@
           "instructions",
           "mode",
           "modelKey",
+          "chatMode",
+          "reasoningEffort",
           "avatarConfig",
           "triggerType",
           "cron",
