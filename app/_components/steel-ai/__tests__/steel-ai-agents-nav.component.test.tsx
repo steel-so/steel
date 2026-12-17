@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { mockFetch } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
@@ -87,5 +87,21 @@ describe('<SteelAiAgentsNav />', () => {
     expect(manage.getAttribute('href')).toBe('/acme/ai/agentes')
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(container.querySelector('nav')).toBeNull()
+  })
+
+  it('warms the agent when the pointer reaches its link', async () => {
+    const spy = mockFetch([
+      { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
+      { match: /\/workspaces\/ws_1\/agents\/a2$/, data: AGENTS[0] },
+      { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
+    ])
+    renderSteelAi(<SteelAiAgentsNav agentId={null} />)
+    const link = await screen.findByRole('link', { name: /^Redator/ })
+    const detailCalls = () =>
+      spy.mock.calls.filter(([url]) => String(url).endsWith('/agents/a2'))
+    expect(detailCalls()).toHaveLength(0)
+
+    fireEvent.pointerEnter(link)
+    await waitFor(() => expect(detailCalls()).toHaveLength(1))
   })
 })

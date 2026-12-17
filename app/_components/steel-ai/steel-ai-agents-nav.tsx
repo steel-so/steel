@@ -8,6 +8,7 @@ import { formatUsd } from '@/app/_components/steel-ai-usage/usage-format'
 import { SteelIcon } from '@/components/icon/icon'
 import { cn } from '@/lib/utils'
 import {
+  usePrefetchSteelAgent,
   useSteelAgents,
   useSteelAgentsUsage,
 } from '@/src/hooks/use-steel-agents'
@@ -41,6 +42,7 @@ export function SteelAiAgentsNav({
   const { workspaceId, slug } = useSteelAiWorkspace()
   const agents = useSteelAgents(workspaceId)
   const usage = useSteelAgentsUsage(workspaceId)
+  const prefetchAgent = usePrefetchSteelAgent(workspaceId)
   const list = chatAgentsOf(agents.data ?? [])
   const costs = new Map((usage.data ?? []).map((c) => [c.agentId, c.costUsd]))
 
@@ -73,6 +75,7 @@ export function SteelAiAgentsNav({
                 active={agentId === agent.id}
                 onNavigate={onNavigate}
                 cost={costs.get(agent.id) ?? null}
+                onIntent={() => prefetchAgent(agent.id)}
                 leading={
                   <SteelAgentAvatarView
                     avatarConfig={agent.avatarConfig}
@@ -88,6 +91,7 @@ export function SteelAiAgentsNav({
       ) : null}
       <Link
         href={`/${slug}/ai/agentes`}
+        prefetch
         onClick={onNavigate}
         className='flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
       >
@@ -108,6 +112,7 @@ function AgentRow({
   active,
   leading,
   cost = null,
+  onIntent,
   onNavigate,
 }: {
   href: string
@@ -116,6 +121,8 @@ function AgentRow({
   leading: ReactNode
   /** Spend this month in USD (null = unknown or none). */
   cost?: number | null
+  /** Pointer or focus on the row: warm what the destination needs. */
+  onIntent?: () => void
   onNavigate?: () => void
 }) {
   return (
@@ -127,7 +134,10 @@ function AgentRow({
     >
       <Link
         href={href}
+        prefetch
         onClick={onNavigate}
+        onPointerEnter={onIntent}
+        onFocus={onIntent}
         aria-current={active ? 'true' : undefined}
         title={label}
         className='flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'

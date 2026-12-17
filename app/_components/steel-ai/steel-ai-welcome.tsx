@@ -67,7 +67,7 @@ const MOBILE_STARTERS = 4
  * creates the conversation, hands the prompt to the chat screen and
  * navigates there — the chat screen docks the composer and streams.
  */
-export function SteelAiWelcome() {
+export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const { workspaceId, slug, firstName } = useSteelAiWorkspace()
   const router = useRouter()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -78,17 +78,25 @@ export function SteelAiWelcome() {
   const [modelKey, setModelKey] = useState<string | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [agentId, setAgentId] = useState<string | null>(null)
+  // With `search` (from the server page) the agent is derived on every render,
+  // never stored: nothing can lag behind the URL when clicks come fast.
+  const [legacyAgentId, setLegacyAgentId] = useState<string | null>(null)
+  const agentId =
+    search === undefined ? legacyAgentId : agentFromSearch(search)
   const agent = useSteelAgent(workspaceId, agentId ?? '')
   const caps = capabilities.data
   // "Usar no chat" on the Skills page links here with ?skill=<slug>.
+  // `search` comes from the page (server `searchParams`), so a client-side
+  // switch between `?agent=` values is seen without a reload; without it the
+  // address bar is read once, as before.
   useEffect(() => {
-    const slug = skillFromSearch(window.location.search)
+    const current = search ?? window.location.search
+    const slug = skillFromSearch(current)
     if (slug) setDraft(`/${slug} `)
-    const prompt = promptFromSearch(window.location.search)
+    const prompt = promptFromSearch(current)
     if (prompt) setDraft(prompt)
-    setAgentId(agentFromSearch(window.location.search))
-  }, [])
+    if (search === undefined) setLegacyAgentId(agentFromSearch(current))
+  }, [search])
   // No conversation yet: files wait until it is created on submit.
   const files = useSteelAiDraftAttachments({
     workspaceId,
@@ -154,7 +162,7 @@ export function SteelAiWelcome() {
   }
 
   return (
-    <div className='flex h-full w-full min-w-0 flex-col'>
+    <div className='flex h-full w-full min-w-0 flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar />
       <div className='flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-3 py-6 sm:px-6 sm:py-8'>
         <div className='my-auto flex w-full max-w-2xl flex-col items-center gap-6 sm:gap-8'>

@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAiSettings } from '@/src/hooks/use-ai-settings'
 import { useAiTemplates } from '@/src/hooks/use-ai-templates'
 import {
+  usePrefetchSteelAgent,
   useSteelAgentCatalog,
   useSteelAgents,
 } from '@/src/hooks/use-steel-agents'
@@ -47,6 +48,7 @@ export function SteelAgentsList({
   const templates = useAiTemplates(workspaceId)
   const settings = useAiSettings(workspaceId)
   const router = useRouter()
+  const prefetchAgent = usePrefetchSteelAgent(workspaceId)
   const [gallery, setGallery] = useState(false)
   const [guided, setGuided] = useState(false)
   const [wizard, setWizard] = useState(false)
@@ -59,7 +61,7 @@ export function SteelAgentsList({
   const runsPaused = settings.data?.agentsEnabled === false
 
   return (
-    <div className='flex h-full min-h-0 w-full flex-col'>
+    <div className='flex h-full min-h-0 w-full flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar
         title='Agentes'
         actions={
@@ -214,6 +216,9 @@ export function SteelAgentsList({
                   <li key={agent.id}>
                     <Link
                       href={`/${slug}/ai/agentes/${agent.id}`}
+                      prefetch
+                      onPointerEnter={() => prefetchAgent(agent.id)}
+                      onFocus={() => prefetchAgent(agent.id)}
                       className='flex flex-col gap-1.5 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 sm:flex-row sm:items-center sm:gap-4'
                     >
                       {agent.mode === 'AUTONOMOUS' ? null : (
