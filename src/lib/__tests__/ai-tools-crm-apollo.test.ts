@@ -246,6 +246,7 @@ describe('crm_apollo_estimate_cost', () => {
   it('tells the model to say estimate and show the ceiling', () => {
     expect(crmApolloEstimateCostTool.description).toContain('ESTIMATIVA')
     expect(crmApolloEstimateCostTool.description).toContain('novos × 9')
+    expect(crmApolloEstimateCostTool.description).toContain('novos × 1')
   })
 
   it('shows the balance when it is known', async () => {
@@ -305,6 +306,14 @@ describe('crm_apollo_propose_import', () => {
     expect(typeof crmApolloProposeImportTool.preview).toBe('function')
     expect(crmApolloProposeImportTool.description).toContain('SEMPRE')
     expect(crmApolloProposeImportTool.description).toContain('ESTIMATIVA')
+  })
+
+  it('tells the model to call the tool in the same turn, never a text proposal', () => {
+    const text = crmApolloProposeImportTool.description
+    expect(text).toContain('CHAME esta ferramenta no mesmo turno')
+    expect(text).toContain('nunca descreva a proposta só em texto')
+    expect(text).toContain('sem tentar')
+    expect(text).toContain('pergunte antes')
   })
 
   it('requires quantity and listName', () => {

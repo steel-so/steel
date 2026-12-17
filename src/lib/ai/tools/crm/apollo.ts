@@ -171,7 +171,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas já importadas do Apollo são puladas e não custam; leads de outra origem (manual, CSV) não são detectados e podem custar de novo. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
+    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), e também o teto sem celular (credits.maxWithoutPhones = novos × 1), que é o que vale quando o usuário não pede celular; o esperado é só referência. Pessoas já importadas do Apollo são puladas e não custam; leads de outra origem (manual, CSV) não são detectados e podem custar de novo. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -223,7 +223,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Pessoas já importadas do Apollo são puladas. Leads de outra origem (manual, CSV) podem ser cobrados de novo; o e-mail só é deduplicado após o enriquecimento. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Quando o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Pessoas já importadas do Apollo são puladas. Leads de outra origem (manual, CSV) podem ser cobrados de novo; o e-mail só é deduplicado após o enriquecimento. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
   parameters: {
     type: 'object',
     properties: {
