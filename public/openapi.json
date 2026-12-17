@@ -284990,6 +284990,10 @@
           "createdById": {
             "type": ["string", "null"]
           },
+          "canEdit": {
+            "description": "Se quem consulta pode editar este agente (mesma regra do `PATCH`).",
+            "type": "boolean"
+          },
           "maxToolRounds": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -286434,6 +286438,10 @@
           },
           "createdById": {
             "type": ["string", "null"]
+          },
+          "canEdit": {
+            "description": "Se quem consulta pode editar este agente (mesma regra do `PATCH`).",
+            "type": "boolean"
           },
           "maxToolRounds": {
             "type": "integer",
