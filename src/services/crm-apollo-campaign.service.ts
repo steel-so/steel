@@ -1,7 +1,7 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { validationError } from '@/src/errors'
+import { forbidden, validationError } from '@/src/errors'
 import type { AppError } from '@/src/errors/app-error'
 import { APOLLO_MAX_PER_PAGE } from '@/src/lib/integrations/apollo'
 import {
@@ -188,6 +188,20 @@ export async function searchCampaign(
 ): Promise<
   Result<{ built: BuiltCampaignSearch; result: CrmApolloSearchResultDTO }>
 > {
+  // The result marks who is already imported (`alreadyImported`) and feeds
+  // the new-vs-existing counts: that is a read of leads, so VIEW is needed
+  // besides the CREATE the Apollo search asks for. Refused with no data.
+  const reading = await assertModuleMember(actorId, workspaceId, 'CRM', {
+    resource: 'leads',
+    action: 'VIEW',
+  })
+  if (!reading.ok) {
+    return err(
+      forbidden(
+        'Você precisa de permissão para ver leads (CRM) para consultar a Apollo por aqui: a prévia mostra quem já foi importado.',
+      ),
+    )
+  }
   const built = await buildCampaignSearch(spec)
   if (!built.ok) return built
   const result = await CrmApolloService.search(actorId, workspaceId, {

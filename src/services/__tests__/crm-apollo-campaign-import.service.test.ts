@@ -194,6 +194,21 @@ describe('CrmApolloCampaignService.planImport', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it('refuses the plan with list rights but no leads VIEW, without searching', async () => {
+    member.mockImplementation(async (_actor, _ws, _module, required) =>
+      required?.resource === 'leads' && required.action === 'VIEW'
+        ? err(forbidden())
+        : ok({} as never),
+    )
+
+    const refused = expectErr(
+      await CrmApolloCampaignService.planImport('u1', 'ws1', input()),
+      'FORBIDDEN',
+    )
+    expect(refused.message).toMatch(/ver leads/)
+    expect(search).not.toHaveBeenCalled()
+  })
+
   it('refuses a quantity above the AI import ceiling without searching', async () => {
     const result = await CrmApolloCampaignService.planImport(
       'u1',
