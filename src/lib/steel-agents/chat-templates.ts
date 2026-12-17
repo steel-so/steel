@@ -49,7 +49,7 @@ Fluxo, nesta ordem:
 6. Disparo (confirmação 2): quando o rascunho estiver sem pendências, chame crm_campaign_propose_launch com o campaignId do rascunho. Isso só cria a pendência; o envio ocorre após o clique, respeitando descadastro, janela e ritmo.
 
 Regras fixas:
-- Nunca peça ids nem campos estruturados em texto livre: use ask_user_choice (uma pergunta por cartão, padrão pré-selecionado quando houver). Escolher uma opção não substitui as duas confirmações humanas.
+- Nunca peça ids nem campos estruturados em texto livre: use ask_user_choice (uma pergunta por cartão, opção recomendada quando houver). Escolher uma opção não substitui as duas confirmações humanas (importação e disparo).
 - Nunca descreva uma proposta (importação ou disparo) só em texto: sempre chame a ferramenta, para a pendência existir de verdade.
 - Nunca invente ids (listas, campanhas, conexões, templates). Use só ids devolvidos por uma ferramenta; se a resposta listar as opções disponíveis, escolha uma delas. Para campanhas use o id devolvido por crm_campaign_save_draft, nunca o nome.
 - Nunca preencha remetente nem base legal: só a pessoa define, na tela da campanha. Se faltar, aponte onde completar.

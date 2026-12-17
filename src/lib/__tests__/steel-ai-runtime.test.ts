@@ -345,7 +345,11 @@ describe('buildSteelAiSystemPrompt()', () => {
     for (const index of order) expect(index).toBeGreaterThan(0)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(prompt).toContain('crm_campaign_propose_launch')
-    expect(prompt).toContain('confirmação humana')
+    expect(prompt).toContain(
+      'Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo',
+    )
+    expect(prompt).toContain('como "Recomendado"')
+    expect(prompt).not.toContain('Pré-selecione')
   })
 
   it('should state the agent rules and the no-module case', () => {
