@@ -223,11 +223,11 @@ export function SteelAgentsList({
                     >
                       {agent.mode === 'AUTONOMOUS' ? null : (
                         <SteelAgentAvatarView
+                          agentId={agent.id}
                           avatarConfig={agent.avatarConfig}
                           size={36}
                           className='shrink-0'
                           live
-                          still
                         />
                       )}
                       <div className='min-w-0 flex-1 space-y-0.5'>
