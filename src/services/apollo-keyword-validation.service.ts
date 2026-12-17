@@ -117,10 +117,23 @@ export const ApolloKeywordValidationService = {
    * Nothing of the borrowed workspace is written to the catalog. A key that
    * hits 429/401/403 (or runs low on the minute window) is dropped for this
    * tick and the next one takes over. No key at all: no-op with a warning.
+   * Low-specificity terms are set INACTIVE first, without any count.
    */
   async run(
     now: Date = new Date(),
   ): Promise<Result<KeywordValidationOutcome>> {
+    // Low-specificity terms are never counted (no Apollo call): they go (or
+    // stay) INACTIVE, so the resolve never suggests them. DISABLED is kept.
+    const cleaned = await ApolloKeywordRepository.inactivateLowSpecificity()
+    if (!cleaned.ok) {
+      logger.warn(
+        'apollo.keyword_validation.low_specificity_failed',
+        logFields(
+          { component: 'ApolloKeywordValidationService' },
+          { code: cleaned.error.code },
+        ),
+      )
+    }
     const due = await ApolloKeywordRepository.listForValidation(
       APOLLO_VALIDATION_BATCH,
       new Date(now.getTime() - APOLLO_VALIDATION_STALE_MS),

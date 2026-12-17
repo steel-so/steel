@@ -32,6 +32,19 @@ describe('collectHarvestTerms', () => {
   })
 })
 
+describe('collectHarvestTerms low specificity', () => {
+  it('drops low-specificity terms and keeps the others', () => {
+    expect(
+      collectHarvestTerms([
+        {
+          organizationKeywords: ['Services', ' B2C ', 'hospital'],
+          organizationIndustries: ['Health Care', 'hospitals & health care'],
+        },
+      ]),
+    ).toEqual(['hospital', 'hospitals & health care'])
+  })
+})
+
 describe('ApolloHarvestService.recordFromEnriched', () => {
   it('stores the terms as HARVEST in one call', async () => {
     await ApolloHarvestService.recordFromEnriched([

@@ -69,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   keywords.listForValidation.mockResolvedValue(ok([kw('a'), kw('b')]))
   keywords.recordCount.mockResolvedValue(ok(kw('x')))
+  keywords.inactivateLowSpecificity.mockResolvedValue(ok(0))
   catalogKey.mockReturnValue('env-key')
   integrations.listValidByKind.mockResolvedValue(ok([]))
   integrations.markError.mockResolvedValue(ok(undefined))
@@ -294,5 +295,30 @@ describe('rotate', () => {
     const tick = 20 * 60 * 1000
     expect(rotate(['a', 'b', 'c'], new Date(tick))).toEqual(['b', 'c', 'a'])
     expect(rotate(['a', 'b', 'c'], new Date(3 * tick))).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('low-specificity terms', () => {
+  it('inactivates them before counting, with no Apollo call for them', async () => {
+    keywords.inactivateLowSpecificity.mockResolvedValue(ok(10))
+    search.mockResolvedValue(reply(5))
+    await ApolloKeywordValidationService.run(NOW)
+    expect(keywords.inactivateLowSpecificity).toHaveBeenCalledTimes(1)
+    // the due list comes from the repo, which already excludes them
+    expect(search).toHaveBeenCalledTimes(2)
+    expect(keywords.recordCount).toHaveBeenCalledTimes(2)
+  })
+
+  it('cleans up even when there is no key, and survives a failure', async () => {
+    catalogKey.mockReturnValue(null)
+    keywords.inactivateLowSpecificity.mockResolvedValue(
+      err(crmApolloRequestFailed()),
+    )
+    const outcome = expectOk(await ApolloKeywordValidationService.run(NOW))
+    expect(outcome.stopped).toBe('no_key')
+    expect(logger.warn).toHaveBeenCalledWith(
+      'apollo.keyword_validation.low_specificity_failed',
+      expect.anything(),
+    )
   })
 })

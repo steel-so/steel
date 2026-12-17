@@ -3,7 +3,10 @@ import type {
   ApolloKeywordOrigin,
   ApolloKeywordStatus,
 } from '@prisma/client'
-import { uniqueCatalogTerms } from '@/src/lib/integrations/apollo-catalog'
+import {
+  APOLLO_LOW_SPECIFICITY_TERMS,
+  uniqueCatalogTerms,
+} from '@/src/lib/integrations/apollo-catalog'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -91,7 +94,8 @@ export const ApolloKeywordRepository = {
   /**
    * Keywords never counted first, then the stalest count. Only the ones not
    * counted since `staleBefore`; a keyword the admin switched off (DISABLED)
-   * is locked and never returned.
+   * is locked and never returned, nor is a low-specificity term (it is never
+   * counted: see `inactivateLowSpecificity`).
    */
   async listForValidation(
     limit: number,
@@ -103,6 +107,7 @@ export const ApolloKeywordRepository = {
           where: {
             OR: [{ lastCountAt: null }, { lastCountAt: { lt: staleBefore } }],
             status: { not: 'DISABLED' },
+            normalizedTerm: { notIn: [...APOLLO_LOW_SPECIFICITY_TERMS] },
           },
           orderBy: [
             { lastCountAt: { sort: 'asc', nulls: 'first' } },
@@ -113,6 +118,26 @@ export const ApolloKeywordRepository = {
       )
     } catch (error) {
       return err(dbError('Failed to list Apollo keywords to validate', error))
+    }
+  },
+
+  /**
+   * Turns the low-specificity terms INACTIVE without any Apollo call. A
+   * DISABLED keyword stays untouched and none is ever made ACTIVE. Returns how
+   * many rows changed.
+   */
+  async inactivateLowSpecificity(): Promise<Result<number>> {
+    try {
+      const changed = await prisma.apolloKeyword.updateMany({
+        where: {
+          normalizedTerm: { in: [...APOLLO_LOW_SPECIFICITY_TERMS] },
+          status: { notIn: ['DISABLED', 'INACTIVE'] },
+        },
+        data: { status: 'INACTIVE' },
+      })
+      return ok(changed.count)
+    } catch (error) {
+      return err(dbError('Failed to inactivate low-specificity keywords', error))
     }
   },
 
