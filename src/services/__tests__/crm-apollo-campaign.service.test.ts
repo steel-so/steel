@@ -442,6 +442,25 @@ describe('CrmApolloCampaignService.checkDuplicates', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it('needs leads VIEW to match typed keys against the workspace leads', async () => {
+    member.mockResolvedValueOnce(ok({} as never))
+    member.mockResolvedValueOnce(err(forbidden()))
+
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ emails: ['a@b.com'] }),
+      ),
+      'FORBIDDEN',
+    )
+    expect(member).toHaveBeenLastCalledWith('u1', 'ws1', 'CRM', {
+      resource: 'leads',
+      action: 'VIEW',
+    })
+    expect(matchKeys).not.toHaveBeenCalled()
+  })
+
   it('propagates repository and search errors', async () => {
     matchKeys.mockResolvedValue(err(forbidden()))
     expectErr(

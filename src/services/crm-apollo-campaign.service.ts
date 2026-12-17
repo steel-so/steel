@@ -335,6 +335,14 @@ export const CrmApolloCampaignService = {
 
     let provided: CrmApolloDuplicateCheckDTO['provided'] = null
     if (hasKeys || invalid > 0 || ignoredGenericDomains.length > 0) {
+      // Matching typed keys against the workspace's leads discloses whether
+      // a person is already there: that is a read of leads (VIEW), not only
+      // the CREATE the Apollo search asks for.
+      const reading = await assertModuleMember(actorId, workspaceId, 'CRM', {
+        resource: 'leads',
+        action: 'VIEW',
+      })
+      if (!reading.ok) return reading
       const matched = await CrmLeadRepository.findMatchingContactKeys(
         workspaceId,
         keys,
