@@ -2082,7 +2082,8 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
       mode: 'CHAT',
       ...overrides,
     })
-    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
+    // Once: `setup()` resets the default agent after this runs.
+    vi.mocked(resolveChatAgent).mockResolvedValueOnce(ok(agent))
   }
 
   it('should use the agent chatMode as the default mode of the conversation', async () => {
