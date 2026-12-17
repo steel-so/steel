@@ -130,6 +130,8 @@ que o modelo não alcança.
   desta PR: `resolveChatAgent` deixou de recusar agente desligado; continuam
   valendo `agentAcceptsChat` e o kill switch do workspace. Antes, pausar o
   agente também pausava a conversa.
+  Agente desligado também recusa execução manual e atribuição: não trabalha
+  sozinho nem recebe trabalho, mas pode ser consultado no chat (Tech Lead).
 - A execução agendada não recebe `crm_campaign_save_draft` nem
   `crm_campaign_propose_launch`, qualquer que seja a configuração do agente
   (`SCHEDULED_RUN_BLOCKED_TOOLS`, filtrado no runner com gatilho `SCHEDULE`):
