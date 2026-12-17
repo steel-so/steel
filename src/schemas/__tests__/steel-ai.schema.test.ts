@@ -7,8 +7,8 @@ import {
 } from '@/src/schemas/steel-ai.schema'
 
 describe('steel-ai schemas', () => {
-  it('defaults a new conversation to explore mode', () => {
-    expect(CreateAiConversationSchema.parse({})).toEqual({ mode: 'EXPLORE' })
+  it('leaves mode unset on a new conversation so the server decides', () => {
+    expect(CreateAiConversationSchema.parse({})).toEqual({})
     expect(
       CreateAiConversationSchema.parse({ title: ' Plano ', mode: 'AGENT' }),
     ).toEqual({ title: 'Plano', mode: 'AGENT' })
