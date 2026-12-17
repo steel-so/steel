@@ -182,6 +182,13 @@ export const AiConversationService = {
         change,
       )
       if (!updated.ok) return updated
+      auditMutation({
+        entity: 'ai_conversation',
+        action: 'update',
+        actorId,
+        targetId: existing.value.id,
+        meta: { workspaceId, fields: Object.keys(change) },
+      })
       return ok(toAiConversationDTO(updated.value))
     }
 

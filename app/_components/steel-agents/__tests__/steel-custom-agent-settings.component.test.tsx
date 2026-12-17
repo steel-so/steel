@@ -64,7 +64,7 @@ describe('SteelCustomAgentSettings', () => {
     for (const name of [
       'Visual',
       'Identidade',
-      'Modelo',
+      'Cérebro',
       'Instruções',
       'Memória',
       'Habilidades',

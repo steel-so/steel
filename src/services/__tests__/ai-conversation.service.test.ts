@@ -578,6 +578,13 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
       mode: 'AUTOPILOT',
     })
     expect(dto.mode).toBe('AUTOPILOT')
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'update',
+        targetId: conversation.id,
+        meta: { workspaceId: 'ws1', fields: ['mode'] },
+      }),
+    )
     expect(conversations.createActive).not.toHaveBeenCalled()
   })
 

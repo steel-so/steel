@@ -41,6 +41,7 @@ export default async function AiLayout({
         workspaceId: membership.value.workspaceId,
         slug,
         firstName,
+        userId: session.value.user.id,
         isAdmin: isPrivilegedRole(membership.value.role),
       }}
     >

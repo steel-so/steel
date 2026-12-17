@@ -1,0 +1,77 @@
+import { fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { mockFetch } from '@/src/__tests__/component-utils'
+import {
+  renderSteelAi,
+  withSteelAi,
+} from '../../steel-ai/__tests__/steel-ai-test-utils'
+import { SteelAgentDetail } from '../steel-agent-detail'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/acme/ai/agentes/ag1',
+}))
+vi.mock('@/lib/notify', () => ({
+  notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+}))
+
+function agent(id: string, name: string) {
+  return {
+    id,
+    name,
+    description: null,
+    instructions: '',
+    mode: 'AUTONOMOUS',
+    enabled: true,
+    triggerType: 'MANUAL',
+    cron: null,
+    eventKey: null,
+    timezone: 'America/Sao_Paulo',
+    nextRunAt: null,
+    owner: { id: 'u1', name: 'Ana' },
+    avatarConfig: null,
+    modelKey: null,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  }
+}
+
+function setup() {
+  mockFetch([
+    { match: /\/agents\/ag1$/, data: agent('ag1', 'Triagem') },
+    { match: /\/agents\/ag2$/, data: agent('ag2', 'Funil') },
+    { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
+    { match: /\/agents\/ag\d\/runs/, data: [] },
+  ])
+}
+
+function detail(agentId: string) {
+  return (
+    <SteelAgentDetail
+      workspaceId='ws_1'
+      slug='acme'
+      agentId={agentId}
+      currentUserId='u1'
+      fromTemplate
+    />
+  )
+}
+
+describe('<SteelAgentDetail />', () => {
+  it('starts over when another agent opens (nudge dismissed on the first)', async () => {
+    setup()
+    const view = renderSteelAi(detail('ag1'))
+    expect(
+      await screen.findByRole('heading', { name: 'Triagem' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('note')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar aviso' }))
+    expect(screen.queryByRole('note')).toBeNull()
+
+    // Same component instance, other agent: no state of ag1 may survive.
+    view.rerender(withSteelAi(detail('ag2')))
+    expect(await screen.findByRole('heading', { name: 'Funil' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Triagem' })).toBeNull()
+    expect(screen.getByRole('note')).toBeTruthy()
+  })
+})

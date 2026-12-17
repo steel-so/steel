@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import {
+  usePrefetchSteelAgent,
   useSteelAgents,
   useSteelAgentsUsage,
 } from '@/src/hooks/use-steel-agents'
@@ -57,6 +58,7 @@ export function SteelAiAgentsNav({
   const { workspaceId, slug } = useSteelAiWorkspace()
   const agents = useSteelAgents(workspaceId, true, true)
   const usage = useSteelAgentsUsage(workspaceId)
+  const prefetchAgent = usePrefetchSteelAgent(workspaceId)
   const list = chatAgentsOf(agents.data ?? [])
   const costs = new Map((usage.data ?? []).map((c) => [c.agentId, c.costUsd]))
 
@@ -79,10 +81,13 @@ export function SteelAiAgentsNav({
                 onNavigate={onNavigate}
                 cost={costs.get(agent.id) ?? null}
                 history={{ agentId: agent.id }}
+                onIntent={() => prefetchAgent(agent.id)}
                 leading={
                   <SteelAgentAvatarView
                     avatarConfig={agent.avatarConfig}
                     size={20}
+                    live
+                    still
                   />
                 }
               />
@@ -92,6 +97,7 @@ export function SteelAiAgentsNav({
       ) : null}
       <Link
         href={`/${slug}/ai/agentes`}
+        prefetch
         onClick={onNavigate}
         className='flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
       >
@@ -113,6 +119,7 @@ function AgentRow({
   leading,
   cost = null,
   history,
+  onIntent,
   onNavigate,
 }: {
   href: string
@@ -123,6 +130,8 @@ function AgentRow({
   cost?: number | null
   /** Agent whose read-only history the "Histórico" action opens. */
   history: { agentId: string }
+  /** Pointer or focus on the row: warm what the destination needs. */
+  onIntent?: () => void
   onNavigate?: () => void
 }) {
   return (
@@ -134,7 +143,10 @@ function AgentRow({
     >
       <Link
         href={href}
+        prefetch
         onClick={onNavigate}
+        onPointerEnter={onIntent}
+        onFocus={onIntent}
         aria-current={active ? 'true' : undefined}
         title={label}
         className='flex min-w-0 items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'

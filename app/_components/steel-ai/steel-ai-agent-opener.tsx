@@ -1,25 +1,19 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCreateSteelAiConversation } from '@/src/hooks/use-steel-ai'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiNotice } from './steel-ai-notice'
-import { SteelAiWelcome } from './steel-ai-welcome'
 
 /**
  * `/ai` (ADR 0079): opens the agent's single conversation, creating it when
- * it does not exist (the agent comes from `?agent=`, none = Steel AI). A
- * `?prompt=` or `?skill=` prefill still lands on the welcome composer.
+ * it does not exist. The page passes the agent from `?agent=` (none = Steel
+ * AI) and decides when the welcome composer is shown instead (a prefilled
+ * `?prompt=` or `?skill=`).
  */
-export function SteelAiAgentOpener() {
-  const search = useSearchParams()
-  if (search.has('prompt') || search.has('skill')) return <SteelAiWelcome />
-  return <OpenAgentConversation agentId={search.get('agent')} />
-}
-
-function OpenAgentConversation({ agentId }: { agentId: string | null }) {
+export function SteelAiAgentOpener({ agentId }: { agentId: string | null }) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const router = useRouter()
   const open = useCreateSteelAiConversation(workspaceId)

@@ -39,4 +39,12 @@ describe('AgentAvatar', () => {
       screen.getByTestId('agent-avatar').querySelector('svg'),
     ).not.toBeNull()
   })
+
+  it('is decorative when the label is empty', () => {
+    render(<AgentAvatar label='' />)
+    const el = screen.getByTestId('agent-avatar')
+    expect(el.getAttribute('aria-hidden')).toBe('true')
+    expect(el.getAttribute('role')).toBeNull()
+    expect(el.getAttribute('aria-label')).toBeNull()
+  })
 })

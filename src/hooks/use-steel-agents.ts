@@ -112,17 +112,35 @@ export function useSteelAgentsUsage(workspaceId: string, enabled = true) {
   })
 }
 
+const fetchSteelAgent = (workspaceId: string, agentId: string) =>
+  apiFetch<SteelAgentDTO>(
+    `${base(workspaceId)}/${agentId}`,
+    undefined,
+    'Erro ao carregar o agente',
+  )
+
 export function useSteelAgent(workspaceId: string, agentId: string) {
   return useQuery({
     queryKey: AGENT_KEY(workspaceId, agentId),
-    queryFn: () =>
-      apiFetch<SteelAgentDTO>(
-        `${base(workspaceId)}/${agentId}`,
-        undefined,
-        'Erro ao carregar o agente',
-      ),
+    queryFn: () => fetchSteelAgent(workspaceId, agentId),
     enabled: Boolean(agentId),
   })
+}
+
+/**
+ * Warms the cache of one agent (hover / focus of a link to it) so the screen
+ * it opens paints without waiting. Read-only; a fresh entry is not refetched.
+ */
+export function usePrefetchSteelAgent(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return (agentId: string) => {
+    if (!workspaceId || !agentId) return
+    void queryClient.prefetchQuery({
+      queryKey: AGENT_KEY(workspaceId, agentId),
+      queryFn: () => fetchSteelAgent(workspaceId, agentId),
+      staleTime: 30 * 1000,
+    })
+  }
 }
 
 export function useSteelAgentCatalog(workspaceId: string) {

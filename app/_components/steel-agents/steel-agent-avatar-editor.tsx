@@ -1,18 +1,31 @@
 'use client'
 
 import { validateAvatar } from 'open-bot-avatar'
+import { useState } from 'react'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import {
+  AVATAR_COLORS,
   AVATAR_EYE_SIZES,
   AVATAR_SHAPES,
   type AgentAvatarConfig,
 } from '@/src/lib/steel-agents/avatar'
-import { CUSTOM_AGENT_COLORS } from '@/src/lib/steel-agents/custom-agent'
+import type { AgentAvatarState } from '@/src/lib/steel-agents/avatar-state'
 import { AgentAvatar } from './steel-agent-avatar'
+import { AgentAvatarLive } from './steel-agent-avatar-live'
 import { SteelAgentRadioChoice } from './steel-agent-radio-choice'
 
 const DEFAULT_SHAPE_ID = 'mug'
+
+/** States the person can try on the preview (the preview only). */
+const PREVIEW_STATES: { id: AgentAvatarState; label: string }[] = [
+  { id: 'idle', label: 'Parado' },
+  { id: 'thinking', label: 'Pensando' },
+  { id: 'working', label: 'Trabalhando' },
+  { id: 'waiting', label: 'Aguardando' },
+  { id: 'blocked', label: 'Bloqueado' },
+  { id: 'done', label: 'Concluído' },
+]
 
 /** Eye size of a definition, as the closest preset. */
 function eyeSizeOf(config: AgentAvatarConfig): string {
@@ -37,7 +50,8 @@ export function SteelAgentAvatarEditor({
   disabled?: boolean
 }) {
   const shapeId = value.definition?.id ?? DEFAULT_SHAPE_ID
-  const color = value.color ?? CUSTOM_AGENT_COLORS[0].hex
+  const color = value.color ?? AVATAR_COLORS[0].hex
+  const [previewState, setPreviewState] = useState<AgentAvatarState>('idle')
 
   function pickShape(id: string) {
     const shape = AVATAR_SHAPES.find((s) => s.id === id)
@@ -63,15 +77,38 @@ export function SteelAgentAvatarEditor({
 
   return (
     <div className='space-y-5'>
-      <div className='flex items-center gap-4'>
-        <AgentAvatar
+      <div className='flex flex-col items-center gap-3'>
+        <AgentAvatarLive
           config={value.definition}
-          color={value.color}
-          size={72}
-          className='shrink-0 rounded-xl border bg-card p-1'
+          color={color}
+          size={112}
+          state={previewState}
+          className='shrink-0'
+          label='Prévia do avatar'
         />
-        <p className='text-muted-foreground text-xs'>
-          Prévia. O avatar aparece na lista de agentes e no chat.
+        <fieldset
+          aria-label='Estado da prévia'
+          className='flex min-w-0 flex-wrap justify-center gap-1.5'
+        >
+          {PREVIEW_STATES.map((option) => (
+            <SteelAgentRadioChoice
+              key={option.id}
+              name='avatar-preview-state'
+              label={option.label}
+              checked={previewState === option.id}
+              onSelect={() => setPreviewState(option.id)}
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 text-xs',
+                previewState === option.id &&
+                  'border-foreground bg-muted font-medium',
+              )}
+            >
+              {option.label}
+            </SteelAgentRadioChoice>
+          ))}
+        </fieldset>
+        <p className='text-center text-muted-foreground text-xs'>
+          Prévia animada: escolha um estado para ver o avatar em ação.
         </p>
       </div>
 
@@ -94,7 +131,12 @@ export function SteelAgentAvatarEditor({
                 shapeId === shape.id && 'border-foreground',
               )}
             >
-              <AgentAvatar config={shape} color={value.color} size={44} />
+              <AgentAvatar
+                config={shape}
+                color={color}
+                size={44}
+                label=''
+              />
             </SteelAgentRadioChoice>
           ))}
         </fieldset>
@@ -104,9 +146,9 @@ export function SteelAgentAvatarEditor({
         <Label id='avatar-color-label'>Cor</Label>
         <fieldset
           aria-labelledby='avatar-color-label'
-          className='flex min-w-0 gap-2'
+          className='flex min-w-0 flex-wrap gap-2'
         >
-          {CUSTOM_AGENT_COLORS.map((option) => (
+          {AVATAR_COLORS.map((option) => (
             <SteelAgentRadioChoice
               key={option.key}
               name='avatar-color'

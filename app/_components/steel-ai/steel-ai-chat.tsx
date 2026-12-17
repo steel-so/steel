@@ -19,16 +19,14 @@ import {
   useShortcuts,
 } from '@/app/_components/shortcuts/shortcuts-provider'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
+import { useAgentAvatarState } from '@/app/_components/steel-agents/use-agent-avatar-state'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/src/hooks/_fetch'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
-import {
-  useSteelAgent,
-  useUpdateSteelAgent,
-} from '@/src/hooks/use-steel-agents'
+import { useSteelAgent } from '@/src/hooks/use-steel-agents'
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
@@ -43,6 +41,7 @@ import {
   STEEL_AI_DEFAULT_ATTACHMENT_LIMITS,
   useSteelAiDraftAttachments,
 } from './steel-ai-attachments'
+import { SteelAiAgentModelControl } from './steel-ai-agent-model-control'
 import { SteelAiComposer } from './steel-ai-composer'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import {
@@ -77,6 +76,14 @@ const STICK_THRESHOLD_PX = 80
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
 export function SteelAiChat({ conversationId }: { conversationId: string }) {
+  // Keyed so a hidden (Activity) or reused screen never carries the draft,
+  // stream, scroll and handoff of another conversation over.
+  return (
+    <SteelAiChatView key={conversationId} conversationId={conversationId} />
+  )
+}
+
+function SteelAiChatView({ conversationId }: { conversationId: string }) {
   const { workspaceId, slug, isAdmin } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -84,10 +91,6 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const conversation = useSteelAiConversation(workspaceId, conversationId)
   // Conversation of a custom agent: its avatar goes in the header.
   const chatAgent = useSteelAgent(workspaceId, conversation.data?.agentId ?? '')
-  const updateChatAgent = useUpdateSteelAgent(
-    workspaceId,
-    conversation.data?.agentId ?? '',
-  )
   const messages = useSteelAiMessages(workspaceId, conversationId)
   const stream = useSteelAiStream(workspaceId, conversationId)
   const updateConversation = useUpdateSteelAiConversation(workspaceId)
@@ -137,15 +140,25 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   // The Steel AI system agent keeps its model as agent configuration.
   const systemAgent = chatAgent.data?.isSystem ? chatAgent.data : null
   const selectedModel =
-    modelKey ??
-    systemAgent?.modelKey ??
-    conversation.data?.modelKey ??
-    caps?.modelKey ??
-    null
+    modelKey ?? conversation.data?.modelKey ?? caps?.modelKey ?? null
   const quota = caps?.quota
   const quotaExhausted = quota
     ? isQuotaExceeded(quota.usedUsd, quota.quotaUsd)
     : false
+
+  // Avatar state from signals the chat already has (no extra requests).
+  const lastReply = [...(messages.data ?? [])]
+    .reverse()
+    .find((message) => message.role === 'ASSISTANT')
+  const avatarState = useAgentAvatarState({
+    isStreaming: stream.isStreaming,
+    toolCalls: stream.live?.toolCalls ?? [],
+    pendingActions: [
+      ...(stream.live?.pendingActions ?? []),
+      ...(lastReply?.pendingActions ?? []),
+    ],
+    blocked: Boolean(stream.error) || aiDisabled || quotaExhausted,
+  })
 
   const scrollToBottom = useCallback((smooth = false) => {
     const node = scrollRef.current
@@ -175,7 +188,9 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
         {
           content: text,
           mode: sendMode,
-          ...(options.modelKey && { modelKey: options.modelKey }),
+          // An agent's model is the agent's own: the server ignores this.
+          ...(options.modelKey &&
+            !conversation.data?.agentId && { modelKey: options.modelKey }),
           attachmentIds: attachments.map((a) => a.id),
         },
         { attachments },
@@ -199,27 +214,18 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
       }
       return true
     },
-    [stream.send, queryClient, workspaceId],
+    [stream.send, queryClient, workspaceId, conversation.data?.agentId],
   )
 
   const changeModel = useCallback(
     (key: string) => {
       setModelKey(key)
-      if (systemAgent) {
-        updateChatAgent.mutate({ modelKey: key }, { onError: notify.error })
-        return
-      }
       updateConversation.mutate(
         { conversationId, data: { modelKey: key } },
         { onError: notify.error },
       )
     },
-    [
-      conversationId,
-      systemAgent,
-      updateChatAgent.mutate,
-      updateConversation.mutate,
-    ],
+    [conversationId, updateConversation.mutate],
   )
 
   /**
@@ -345,26 +351,38 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
     : null
 
   return (
-    <div className='flex h-full w-full min-w-0 flex-col'>
+    <div className='flex h-full w-full min-w-0 flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
         }
         actions={
-          systemAgent && isAdmin ? (
-            <SteelAiSystemAgentSettings
-              key={`${systemAgent.id}:${systemAgent.updatedAt}`}
-              workspaceId={workspaceId}
-              agent={systemAgent}
-            />
-          ) : undefined
+          <>
+            {chatAgent.data ? (
+              <SteelAiAgentModelControl
+                workspaceId={workspaceId}
+                agentId={chatAgent.data.id}
+                modelKey={chatAgent.data.modelKey}
+                createdById={chatAgent.data.createdById ?? null}
+              />
+            ) : null}
+            {systemAgent && isAdmin ? (
+              <SteelAiSystemAgentSettings
+                key={`${systemAgent.id}:${systemAgent.updatedAt}`}
+                workspaceId={workspaceId}
+                agent={systemAgent}
+              />
+            ) : null}
+          </>
         }
         avatar={
           chatAgent.data ? (
             <SteelAgentAvatarView
               avatarConfig={chatAgent.data.avatarConfig}
-              size={24}
+              size={28}
               className='shrink-0'
+              live
+              state={avatarState}
             />
           ) : null
         }
@@ -488,7 +506,8 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
                 ).accept,
               }}
               model={
-                caps
+                // Agents keep their model at the top of the chat.
+                caps && !conversation.data?.agentId
                   ? {
                       models: caps.models,
                       value: selectedModel,
