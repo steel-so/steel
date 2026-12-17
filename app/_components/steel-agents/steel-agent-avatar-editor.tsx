@@ -9,13 +9,13 @@ import {
   AVATAR_EYE_SIZES,
   AVATAR_SHAPES,
   type AgentAvatarConfig,
+  DEFAULT_AGENT_AVATAR_COLOR,
+  DEFAULT_AGENT_AVATAR_SHAPE_ID,
 } from '@/src/lib/steel-agents/avatar'
 import type { AgentAvatarState } from '@/src/lib/steel-agents/avatar-state'
 import { AgentAvatar } from './steel-agent-avatar'
 import { AgentAvatarLive } from './steel-agent-avatar-live'
 import { SteelAgentRadioChoice } from './steel-agent-radio-choice'
-
-const DEFAULT_SHAPE_ID = 'mug'
 
 /** States the person can try on the preview (the preview only). */
 const PREVIEW_STATES: { id: AgentAvatarState; label: string }[] = [
@@ -49,8 +49,8 @@ export function SteelAgentAvatarEditor({
   onChange: (next: AgentAvatarConfig) => void
   disabled?: boolean
 }) {
-  const shapeId = value.definition?.id ?? DEFAULT_SHAPE_ID
-  const color = value.color ?? AVATAR_COLORS[0].hex
+  const shapeId = value.definition?.id ?? DEFAULT_AGENT_AVATAR_SHAPE_ID
+  const color = value.color ?? DEFAULT_AGENT_AVATAR_COLOR
   const [previewState, setPreviewState] = useState<AgentAvatarState>('idle')
 
   function pickShape(id: string) {
@@ -68,7 +68,8 @@ export function SteelAgentAvatarEditor({
   function pickEyes(id: string) {
     const preset = AVATAR_EYE_SIZES.find((s) => s.id === id)
     const base =
-      value.definition ?? AVATAR_SHAPES.find((s) => s.id === DEFAULT_SHAPE_ID)
+      value.definition ??
+      AVATAR_SHAPES.find((s) => s.id === DEFAULT_AGENT_AVATAR_SHAPE_ID)
     if (!preset || !base) return
     const next = { ...base, eyes: { ...base.eyes, scale: preset.scale } }
     // A size that does not fit this silhouette is not offered.
