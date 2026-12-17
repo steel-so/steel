@@ -58,3 +58,11 @@ que o modelo não alcança.
   (teto) e 10 páginas de busca. Acima disso a importação é recusada.
 - A lista "sempre confirma" (`always-confirm.ts`) ignora o Autopilot: a
   importação só ocorre após o clique humano, em qualquer modo.
+- Deduplicação da importação: antes do enriquecimento só se descartam
+  pessoas já importadas do Apollo (por id do Apollo, sem crédito). Depois do
+  `bulk_match` e antes de criar o lead, `CrmLeadService.intake` já evita
+  duplicar por e-mail/telefone (contra leads em aberto) e conta como
+  `duplicate_lead`, coberto em `crm-apollo-import-runner.service.test.ts`.
+  Limitação: o e-mail só é conhecido após o enriquecimento, então o crédito
+  daquela pessoa já foi gasto; o teto (novos × 9) não desconta leads de outra
+  origem (cadastro manual, CSV).
