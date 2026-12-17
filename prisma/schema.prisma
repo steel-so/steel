@@ -6001,10 +6001,15 @@ model AiConversation {
   mode        AiConversationMode @default(EXPLORE)
   /// Model used by the last turn ("<provider>:<model>"), informational.
   modelKey    String?            @map("model_key")
-  /// Custom agent this conversation is with (null = the default "Steel IA").
-  /// SET NULL on agent deletion keeps the user's private history.
+  /// Agent this conversation is with. Every chat is with an agent (ADR 0079):
+  /// null only on legacy rows not backfilled yet, or after the agent was
+  /// deleted (SET NULL keeps the user's private history).
   agentId     String?            @map("agent_id")
   pinnedAt    DateTime?          @map("pinned_at")
+  /// Set = read-only history. At most one non-archived, non-deleted
+  /// conversation per (workspace, agent, user): partial unique index
+  /// `ai_conversations_active_agent_user_key` (not expressible in Prisma).
+  archivedAt  DateTime?          @map("archived_at")
   createdAt   DateTime           @default(now()) @map("created_at")
   updatedAt   DateTime           @updatedAt @map("updated_at")
   deletedAt   DateTime?          @map("deleted_at")
@@ -9420,6 +9425,9 @@ model SteelAgent {
   simGateEnabled      Boolean  @default(false) @map("sim_gate_enabled")
   /// A2+A3: minimum share (0..1) of passing simulation cases.
   simGateMinPassRate  Float    @default(0.8) @map("sim_gate_min_pass_rate")
+  /// Reserved key of the per-workspace system agent ("steel-ai", ADR 0079);
+  /// null for the agents people create. Cannot be deleted.
+  systemKey     String?               @map("system_key")
   /// Last cron occurrence already dispatched (schedule dedupe).
   lastRunAt     DateTime?             @map("last_run_at")
   nextRunAt     DateTime?             @map("next_run_at")
@@ -9443,6 +9451,7 @@ model SteelAgent {
   memories      AiMemory[]
   skills        AiSkill[]
 
+  @@unique([workspaceId, systemKey])
   @@index([workspaceId])
   @@index([triggerType, enabled])
   @@map("steel_agents")
