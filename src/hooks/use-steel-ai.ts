@@ -39,6 +39,15 @@ export const STEEL_AI_MESSAGES_KEY = (
 export const STEEL_AI_CAPABILITIES_KEY = (workspaceId: string) =>
   [...STEEL_AI_KEY(workspaceId), 'capabilities'] as const
 
+/** Key of one list of conversations: search text, then the agent (or null). */
+const conversationsListKey = (
+  workspaceId: string,
+  query: string,
+  agentId: string | null,
+) => [...STEEL_AI_CONVERSATIONS_KEY(workspaceId), query, agentId] as const
+
+const conversationsListAgentId = (key: readonly unknown[]) => key.at(-1)
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
 export function useSteelAiCapabilities(workspaceId: string) {
@@ -66,7 +75,7 @@ export function useSteelAiConversations(
 ) {
   const query = q.trim()
   return useQuery({
-    queryKey: [...STEEL_AI_CONVERSATIONS_KEY(workspaceId), query, agentId],
+    queryKey: conversationsListKey(workspaceId, query, agentId),
     queryFn: () => {
       const params = new URLSearchParams()
       if (query) params.set('q', query)
@@ -81,7 +90,10 @@ export function useSteelAiConversations(
     // Keep the list while the search text changes, but never show another
     // agent's chats while this agent's list loads.
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[3] === agentId ? previous : undefined,
+      previousQuery &&
+      conversationsListAgentId(previousQuery.queryKey) === agentId
+        ? previous
+        : undefined,
   })
 }
 
