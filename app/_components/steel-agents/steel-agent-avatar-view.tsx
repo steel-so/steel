@@ -1,4 +1,6 @@
+import { memo } from 'react'
 import { readAgentAvatarConfig } from '@/src/lib/steel-agents/avatar'
+import { useSharedAgentAvatarState } from './agent-avatar-state-store'
 import { AgentAvatar } from './steel-agent-avatar'
 import {
   AgentAvatarLive,
@@ -11,9 +13,15 @@ import {
  *
  * - default: static flat SVG (server-safe, cheapest);
  * - `live` + `state`: animated Fluffy, for the one or few avatars on screen;
- * - `live` + `still`: one painted Fluffy frame, for lists and pickers.
+ * - `live` + `still`: one painted Fluffy frame (only for the editor gallery).
+ *
+ * With `agentId`, a live avatar follows the shared state of that agent (the
+ * chat publishes it), so every avatar of the same agent shows the same
+ * state. An explicit `state` wins. Memoized: a list does not re-render when
+ * one agent changes state.
  */
-export function SteelAgentAvatarView({
+function SteelAgentAvatarViewImpl({
+  agentId,
   avatarConfig,
   size,
   className,
@@ -21,6 +29,7 @@ export function SteelAgentAvatarView({
   state,
   still,
 }: {
+  agentId?: string | null
   avatarConfig: Record<string, unknown> | null | undefined
   size?: number
   className?: string
@@ -29,6 +38,7 @@ export function SteelAgentAvatarView({
   still?: boolean
 }) {
   const config = readAgentAvatarConfig(avatarConfig)
+  const sharedState = useSharedAgentAvatarState(live ? agentId : null)
   if (live) {
     return (
       <AgentAvatarLive
@@ -36,7 +46,7 @@ export function SteelAgentAvatarView({
         color={config.color}
         size={size}
         className={className}
-        state={state}
+        state={state ?? sharedState}
         still={still}
       />
     )
@@ -50,3 +60,5 @@ export function SteelAgentAvatarView({
     />
   )
 }
+
+export const SteelAgentAvatarView = memo(SteelAgentAvatarViewImpl)
