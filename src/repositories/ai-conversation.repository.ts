@@ -290,11 +290,6 @@ export const AiMessageRepository = {
   },
 
   /**
-   * Inserts the rows of one round in order. `createdAt` is strictly
-   * increasing (1 ms apart) so the transcript order survives rows written
-   * within the same millisecond.
-   */
-  /**
    * Writes the USER row that answers a choice card. The TOOL row is locked
    * (`FOR UPDATE`) and the "already closed" check runs again under the lock,
    * so two concurrent answers to the same question cannot both be written:
@@ -334,6 +329,11 @@ export const AiMessageRepository = {
     }
   },
 
+  /**
+   * Inserts the rows of one round in order. `createdAt` is strictly
+   * increasing (1 ms apart) so the transcript order survives rows written
+   * within the same millisecond.
+   */
   async createMany(rows: CreateAiMessageInput[]): Promise<Result<AiMessage[]>> {
     try {
       const base = nextStamps(rows.length)

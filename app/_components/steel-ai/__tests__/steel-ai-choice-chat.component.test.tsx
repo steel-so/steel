@@ -151,7 +151,7 @@ describe('<SteelAiChat /> — choice card', () => {
     fireEvent.change(box, { target: { value: 'Prefiro conversar antes' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }))
 
-    expect(screen.getByText('Pergunta expirada')).toBeTruthy()
+    expect(await screen.findByText('Pergunta expirada')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
   })
 

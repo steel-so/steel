@@ -229,15 +229,15 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
   )
 
   const answerChoice = useCallback(
-    (answer: SteelAiChoiceAnswer) =>
-      submit(answer.text, effectiveMode, {
+    async (answer: SteelAiChoiceAnswer) =>
+      (await submit(answer.text, effectiveMode, {
         modelKey: selectedModel,
         choiceAnswer: {
           toolCallId: answer.toolCallId,
           optionIds: answer.optionIds,
           ...(answer.other && { other: answer.other }),
         },
-      }),
+      })) === true,
     [submit, effectiveMode, selectedModel],
   )
 
