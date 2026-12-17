@@ -138,12 +138,9 @@ export function SteelAgentEditor({
     )
   }
   const { tools, events, agentModeEnabled } = catalog.data
-  // Existing agent: the server says (same rule as PATCH). New: may create.
+  // Existing agent: the server decides (same rule as PATCH). New: may create.
   const canEdit = agent
-    ? (agent.canEdit ??
-      (canManage ||
-        ((catalog.data?.canCreate ?? false) &&
-          agent.createdById === currentUserId)))
+    ? (agent.canEdit ?? false)
     : canManage || (catalog.data?.canCreate ?? false)
   const disabled = !canEdit || saving
   const hasWrites = form.tools.some(
@@ -276,7 +273,7 @@ export function SteelAgentEditor({
           value={form}
           events={events}
           disabled={disabled}
-          onChange={set}
+          onChange={(key, next) => set(key, next as never)}
         />
       </FieldGroup>
 
