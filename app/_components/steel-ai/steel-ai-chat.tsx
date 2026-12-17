@@ -336,7 +336,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
               agentId={chatAgent.data.id}
               modelKey={chatAgent.data.modelKey}
               reasoningEffort={chatAgent.data.reasoningEffort}
-              ownerId={chatAgent.data.owner?.id ?? null}
+              createdById={chatAgent.data.createdById ?? null}
             />
           ) : null
         }

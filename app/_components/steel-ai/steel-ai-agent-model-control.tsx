@@ -21,7 +21,7 @@ export function SteelAiAgentModelControl({
   agentId,
   modelKey,
   reasoningEffort = null,
-  ownerId,
+  createdById,
 }: {
   workspaceId: string
   agentId: string
@@ -29,17 +29,19 @@ export function SteelAiAgentModelControl({
   modelKey: string | null
   /** The agent's stored effort; null = provider default. */
   reasoningEffort?: AiReasoningEffort | null
-  /** Owner of the agent; owners and managers may edit it. */
-  ownerId: string | null
+  /** Creator of the agent; managers and (with create access) its creator may edit it. */
+  createdById: string | null
 }) {
   const { userId } = useSteelAiWorkspace()
   const catalog = useSteelAgentCatalog(workspaceId)
   const capabilities = useSteelAiCapabilities(workspaceId)
   const update = useUpdateSteelAgent(workspaceId, agentId)
   const caps = capabilities.data
-  // Same rule as the agent settings ("Cérebro"): manager or owner.
+  // Same rule as the agent settings ("Cérebro"): manager, or the creator
+  // with create access.
   const canEdit =
-    (catalog.data?.canManage ?? false) || (!!userId && ownerId === userId)
+    (catalog.data?.canManage ?? false) ||
+    ((catalog.data?.canCreate ?? false) && !!userId && createdById === userId)
   if (!caps || caps.models.length === 0) return null
 
   function change(next: string | null) {
