@@ -57,6 +57,44 @@ export interface AiToolCallDTO {
   citations?: AiCitationDTO[]
   /** Campaign-by-conversation read tools (ADR 0078): the result as a card. */
   campaignCard?: AiCampaignCardDTO
+  /** `ask_user_choice` only (ADR 0080): the question as a clickable card. */
+  choiceCard?: AiChoiceCardDTO
+}
+
+export type AiChoiceKindDTO = 'single' | 'multi' | 'entity' | 'confirm'
+
+export interface AiChoiceOptionDTO {
+  id: string
+  label: string
+  description?: string
+}
+
+/** What the user picked, as stored with the answer message. */
+export interface AiChoiceAnswerDTO {
+  optionIds: string[]
+  /** Labels of the picked options (read-only card). */
+  labels: string[]
+  /** Free text of "Outro…" (then `optionIds` is empty). */
+  other?: string
+}
+
+/**
+ * A structured question of the agent (ADR 0080). Options are the ones the
+ * server offered (workspace records for `entity`): labels carry a name and a
+ * count, never personal data. `answer` is set once the user answered;
+ * `expired` once they typed something else instead.
+ */
+export interface AiChoiceCardDTO {
+  question: string
+  kind: AiChoiceKindDTO
+  entityType?: string
+  options: AiChoiceOptionDTO[]
+  allowOther: boolean
+  /** Entity kind: matches before the cap, when more than the offered ones. */
+  total?: number
+  truncated?: boolean
+  answer?: AiChoiceAnswerDTO
+  expired?: boolean
 }
 
 /**

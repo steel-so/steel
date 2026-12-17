@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { type AppError, validationError } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
+import { ASK_USER_CHOICE_TOOL_NAME } from '../choice-card'
 import {
   CHOICE_ENTITY_TYPES,
   type ChoiceOption,
@@ -30,7 +31,7 @@ import type { AnySteelAiTool, SteelAiTool } from './types'
  * runtime offers it in every chat, like the skill and memory tools.
  */
 
-export const ASK_USER_CHOICE_TOOL_NAME = 'ask_user_choice'
+export { ASK_USER_CHOICE_TOOL_NAME }
 
 export const CHOICE_KINDS = ['single', 'multi', 'entity', 'confirm'] as const
 export type ChoiceKind = (typeof CHOICE_KINDS)[number]

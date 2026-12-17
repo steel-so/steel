@@ -16,6 +16,10 @@ import {
   CAMPAIGN_READ_CARD_TOOLS,
   readCampaignCard,
 } from '@/src/lib/ai/campaign/campaign-card'
+import {
+  ASK_USER_CHOICE_TOOL_NAME,
+  readChoiceCard,
+} from '@/src/lib/ai/choice-card'
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
@@ -335,7 +339,7 @@ async function* runTurn(
     forceText: boolean,
   ): AsyncGenerator<
     SteelAiStreamEvent,
-    { content: string; proposed: boolean },
+    { content: string; proposed: boolean; raw?: Prisma.InputJsonValue },
     undefined
   > {
     const running = toAiToolCallDTO(toolCall, toolMeta, 'running')
@@ -354,6 +358,9 @@ async function* runTurn(
     let simulation: AiToolCallDTO['simulation']
     let citations: AiToolCallDTO['citations']
     let campaignCard: AiToolCallDTO['campaignCard']
+    let choiceCard: AiToolCallDTO['choiceCard']
+    /** Options offered by `ask_user_choice`, kept to revalidate the answer. */
+    let raw: Prisma.InputJsonValue | undefined
     // Teste: every write — memory included — is simulated here, on the
     // server; `execute` is never reached for it.
     const simulated =
@@ -419,6 +426,10 @@ async function* runTurn(
       if (run.ok && CAMPAIGN_READ_CARD_TOOLS.has(tool.name)) {
         campaignCard =
           readCampaignCard(tool.name, run.output.data) ?? undefined
+      }
+      if (run.ok && tool.name === ASK_USER_CHOICE_TOOL_NAME) {
+        choiceCard = readChoiceCard(run.output.data) ?? undefined
+        if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
       }
     } else if (
       input.mode === 'AUTOPILOT' &&
@@ -493,10 +504,11 @@ async function* runTurn(
       ...(simulation && { simulation }),
       ...(citations && { citations }),
       ...(campaignCard && { campaignCard }),
+      ...(choiceCard && { choiceCard }),
     }
     toolCalls.push(finished)
     yield { type: 'tool.end', call: finished }
-    return { content, proposed }
+    return { content, proposed, ...(raw && { raw }) }
   }
 
   try {
@@ -571,6 +583,7 @@ async function* runTurn(
           toolCallId: toolCall.id,
           toolName: toolCall.name,
           content: handled.content,
+          ...(handled.raw && { raw: handled.raw }),
         })
         toolMessages.push({
           role: 'tool',

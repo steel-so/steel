@@ -157,6 +157,102 @@ describe('campaign cards', () => {
   })
 })
 
+describe('choice cards', () => {
+  const offered = {
+    question: 'Qual canal?',
+    kind: 'single',
+    allowOther: false,
+    status: 'awaiting_user',
+    options: [
+      { id: 'wa', label: 'WhatsApp' },
+      { id: 'em', label: 'E-mail' },
+    ],
+  }
+  const asked = [
+    createFakeAiMessage({ id: 'u1', role: 'USER' }),
+    createFakeAiMessage({
+      id: 'a1',
+      role: 'ASSISTANT',
+      content: '',
+      toolCalls: [{ id: 'c1', name: 'ask_user_choice', arguments: {} }],
+    }),
+    createFakeAiMessage({
+      id: 't1',
+      role: 'TOOL',
+      toolName: 'ask_user_choice',
+      toolCallId: 'c1',
+      content: JSON.stringify({ status: 'done', data: 'truncado' }),
+      raw: offered,
+    }),
+  ]
+
+  it('should build the card from the options kept in the TOOL row raw', () => {
+    const [, turn] = toAiMessageDTOs(asked, [], meta)
+    expect(turn.toolCalls[0].choiceCard).toEqual({
+      question: 'Qual canal?',
+      kind: 'single',
+      options: offered.options,
+      allowOther: false,
+    })
+  })
+
+  it('should not build a card when there is nothing to offer', () => {
+    const rows = [
+      ...asked.slice(0, 2),
+      { ...asked[2], raw: { ...offered, status: 'no_options', options: [] } },
+    ]
+    const [, turn] = toAiMessageDTOs(rows, [], meta)
+    expect(turn.toolCalls[0].choiceCard).toBeUndefined()
+  })
+
+  it('should mark the card answered with the stored labels', () => {
+    const rows = [
+      ...asked,
+      createFakeAiMessage({
+        id: 'u2',
+        role: 'USER',
+        content: 'WhatsApp',
+        raw: {
+          choiceAnswer: {
+            toolCallId: 'c1',
+            optionIds: ['wa'],
+            labels: ['WhatsApp'],
+          },
+        },
+      }),
+    ]
+    const [, turn] = toAiMessageDTOs(rows, [], meta)
+    expect(turn.toolCalls[0].choiceCard?.answer).toEqual({
+      optionIds: ['wa'],
+      labels: ['WhatsApp'],
+    })
+    expect(turn.toolCalls[0].choiceCard?.expired).toBeUndefined()
+  })
+
+  it('should expire the card when the user typed something else', () => {
+    const rows = [
+      ...asked,
+      createFakeAiMessage({ id: 'u2', role: 'USER', content: 'Deixa pra lá' }),
+    ]
+    const [, turn] = toAiMessageDTOs(rows, [], meta)
+    expect(turn.toolCalls[0].choiceCard?.expired).toBe(true)
+    expect(turn.toolCalls[0].choiceCard?.answer).toBeUndefined()
+  })
+
+  it('should not accept an answer that points at another tool call', () => {
+    const rows = [
+      ...asked,
+      createFakeAiMessage({
+        id: 'u2',
+        role: 'USER',
+        raw: { choiceAnswer: { toolCallId: 'other', optionIds: ['wa'] } },
+      }),
+    ]
+    const [, turn] = toAiMessageDTOs(rows, [], meta)
+    expect(turn.toolCalls[0].choiceCard?.expired).toBe(true)
+  })
+})
+
 describe('toAiActionLogDTO()', () => {
   it('should map every column', () => {
     const row = createFakeAiActionLog({ id: 'l1' })

@@ -9,6 +9,11 @@ import {
   CAMPAIGN_READ_CARD_TOOLS,
   readCampaignCard,
 } from '@/src/lib/ai/campaign/campaign-card'
+import {
+  ASK_USER_CHOICE_TOOL_NAME,
+  readChoiceCard,
+  readStoredChoiceAnswer,
+} from '@/src/lib/ai/choice-card'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import {
   readCitations,
@@ -23,6 +28,7 @@ import {
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolCall } from '@/src/lib/ai/types'
 import type {
+  AiChoiceCardDTO,
   AiConversationDTO,
   AiMessageDTO,
   AiToolCallDTO,
@@ -116,6 +122,8 @@ export function toAiMessageDTOs(
     filesByMessage.set(file.messageId, list)
   }
   let turn: AiMessageDTO | null = null
+  /** Choice cards still unanswered: the next USER row answers or expires them. */
+  let openCards: { callId: string; card: AiChoiceCardDTO }[] = []
 
   const openTurn = (row: AiMessage): AiMessageDTO => {
     const created: AiMessageDTO = {
@@ -135,6 +143,19 @@ export function toAiMessageDTOs(
   for (const row of rows) {
     if (row.role === 'USER') {
       turn = null
+      const stored = readStoredChoiceAnswer(row.raw)
+      for (const { callId, card } of openCards) {
+        if (stored?.toolCallId === callId) {
+          card.answer = {
+            optionIds: stored.optionIds,
+            labels: stored.labels,
+            ...(stored.other && { other: stored.other }),
+          }
+        } else {
+          card.expired = true
+        }
+      }
+      openCards = []
       result.push({
         id: row.id,
         conversationId: row.conversationId,
@@ -190,6 +211,17 @@ export function toAiMessageDTOs(
       ) {
         const card = readCampaignCard(call.name, payload.data)
         if (card) call.campaignCard = card
+      }
+      if (
+        call.name === ASK_USER_CHOICE_TOOL_NAME &&
+        payload.status === 'done'
+      ) {
+        // The options live in `raw` (the content may be truncated).
+        const choice = readChoiceCard(row.raw ?? payload.data)
+        if (choice) {
+          call.choiceCard = choice
+          openCards.push({ callId: call.id, card: choice })
+        }
       }
     }
   }
