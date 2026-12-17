@@ -260,6 +260,15 @@ export type SaveCrmCampaignDraftInput = z.infer<
   typeof SaveCrmCampaignDraftSchema
 >
 
+/** AI proposal to launch a DRAFT campaign (ADR 0078, confirmation 2). */
+export const ProposeCrmCampaignLaunchSchema = z.object({
+  campaignId: z.string().min(1),
+})
+
+export type ProposeCrmCampaignLaunchInput = z.infer<
+  typeof ProposeCrmCampaignLaunchSchema
+>
+
 export const LaunchCrmCampaignSchema = z.object({
   /** Who launches declares the legal basis (LGPD) of every active channel. */
   confirmLegalBasis: z.literal(true, {
