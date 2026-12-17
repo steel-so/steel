@@ -89,3 +89,13 @@ que o modelo não alcança.
   pessoais.
 - Canais: o rascunho e o disparo aceitam WhatsApp (template Meta aprovado) e
   e-mail, com o descadastro e o link de clique do fluxo existente.
+- Limite de plano: `docs/plans-review.md` só traz o limite de e-mails de
+  newsletter (`newsletterEmailsPerMonth`) e o de mensagens de WhatsApp por mês.
+  Campanhas de e-mail do CRM não têm limite de plano próprio, então o resumo
+  mostra "Sem limite aplicável"; só o WhatsApp é checado contra o saldo mensal.
+- Remetente e base legal: nenhuma tool aceita `emailFrom`, `emailLegalBasis`
+  nem `whatsappLegalBasis`. Só o default do serviço (último rascunho do próprio
+  workspace) os preenche; o que faltar vira pendência (`issues`) e a resposta
+  diz onde completar (CRM > E-mail > Campanhas > abrir o rascunho, etapa do
+  assistente indicada pelo `step`). O resumo do disparo mostra remetente e base
+  legal para o humano conferir.
