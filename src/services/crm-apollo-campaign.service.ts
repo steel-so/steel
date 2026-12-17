@@ -2,6 +2,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { validationError } from '@/src/errors'
+import type { AppError } from '@/src/errors/app-error'
 import { APOLLO_MAX_PER_PAGE } from '@/src/lib/integrations/apollo'
 import {
   APOLLO_AI_IMPORT_MAX_CONTACTS,
@@ -66,6 +67,36 @@ export interface BuiltCampaignSearch {
   applied: Applied
 }
 
+/** Active segments listed in the refusal (a reasonable cap). */
+const SEGMENT_LIST_LIMIT = 15
+
+/** Refusal that tells which ACTIVE catalog segments the user can pick. */
+async function segmentRequiredError(
+  spec: ApolloCampaignSpec,
+  notFound: boolean,
+): Promise<AppError> {
+  const requested = spec.segment
+  const active = await ApolloSegmentService.listActive(SEGMENT_LIST_LIMIT)
+  const available = active.ok ? active.value : []
+  const list =
+    available.length > 0
+      ? ` Segmentos ativos: ${available.map((s) => `${s.name} (${s.slug})`).join(', ')}.`
+      : ' Não há segmentos ativos no catálogo no momento.'
+  const lead = notFound
+    ? `Segmento “${requested}” não encontrado no catálogo ativo. A busca não roda só com cidade ou porte.`
+    : 'Informe um segmento ativo do catálogo ou um cargo: a busca não roda só com cidade ou porte.'
+  return validationError(`${lead}${list} Escolha um segmento ou refine.`, {
+    availableSegments: available,
+    applied: {
+      segment: null,
+      segmentNotFound: notFound,
+      cities: spec.cities,
+      employeeRanges: spec.employeeRanges,
+      titles: spec.titles,
+    },
+  })
+}
+
 /** Spec -> Apollo filters, resolving the segment against the catalog. */
 export async function buildCampaignSearch(
   spec: ApolloCampaignSpec,
@@ -96,6 +127,16 @@ export async function buildCampaignSearch(
       else droppedKeywords.push(wanted)
     }
     keywords = [...new Set(keywords)]
+  }
+
+  // A segment the catalog does not hold as ACTIVE never turns into a broad
+  // search by city or size alone; neither does a request with no segment,
+  // catalog keyword or title at all.
+  const noSegmentFound = !!spec.segment && !segmentFound
+  const nothingStrong =
+    !spec.segment && keywords.length === 0 && spec.titles.length === 0
+  if (noSegmentFound || nothingStrong) {
+    return err(await segmentRequiredError(spec, noSegmentFound))
   }
 
   const naicsCodes = catalog?.naicsCodes ?? []

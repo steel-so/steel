@@ -3,6 +3,7 @@ import { ok } from '@/src/lib/result'
 import { SaveCrmCampaignDraftSchema } from '@/src/schemas/crm-campaign.schema'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
 import type { AnySteelAiTool, SteelAiTool } from '../types'
+import { describeCampaignIssues } from './campaign-issues'
 import { afterFields, zodParser } from './shared'
 
 /**
@@ -114,7 +115,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       data: saved.value,
       summary: `${created ? 'Rascunho criado' : 'Rascunho atualizado'}: “${name}”. ${
         issues.length > 0
-          ? `Falta para iniciar: ${issues.map((i) => i.message).join('; ')}`
+          ? `Falta para iniciar:\n${describeCampaignIssues(issues)}`
           : 'Pronto para iniciar o disparo (outro passo, com confirmação).'
       }`,
       target: { type: 'crm_campaign', id, label: name },

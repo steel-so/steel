@@ -65,4 +65,16 @@ export const ApolloSegmentService = {
       segments: matched.map((s) => ({ slug: s.slug, name: s.name })),
     })
   },
+  /** Active catalog segments (name + slug) to offer when a search needs one. */
+  async listActive(
+    limit = 15,
+  ): Promise<Result<Array<{ slug: string; name: string }>>> {
+    const segments = await ApolloSegmentRepository.list(true)
+    if (!segments.ok) return segments
+    return ok(
+      segments.value
+        .slice(0, limit)
+        .map((segment) => ({ slug: segment.slug, name: segment.name })),
+    )
+  },
 }

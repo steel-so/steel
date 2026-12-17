@@ -499,3 +499,46 @@ export interface CrmCampaignDraftSavedDTO {
   /** What the launch (PR 3c, after a human confirmation) would still refuse. */
   issues: CrmCampaignIssueDTO[]
 }
+
+/**
+ * Final summary of a campaign launch proposed from the conversation (ADR
+ * 0078, confirmation 2). Counts only: no recipient data.
+ */
+export interface CrmCampaignLaunchPlanDTO {
+  campaignId: string
+  name: string
+  channels: ('WHATSAPP' | 'EMAIL')[]
+  lists: number
+  /** Messages that would go out: reachable e-mail + WhatsApp recipients. */
+  messages: number
+  reach: {
+    email: CrmCampaignChannelReachDTO | null
+    whatsapp: CrmCampaignChannelReachDTO | null
+  }
+  /** Approved Meta template (WhatsApp) and e-mail subject. */
+  whatsappTemplate: string | null
+  emailSubject: string | null
+  /** E-mail sender (From) of the draft, for the human to check. */
+  emailFrom: string | null
+  sendWindowStartHour: number | null
+  sendWindowEndHour: number | null
+  sendWeekdaysOnly: boolean
+  sendIntervalSeconds: number | null
+  /** Future date when the campaign is scheduled; null = starts on confirm. */
+  scheduledAt: string | null
+  /** Monthly WhatsApp message limit left; null = no limit applies. */
+  planRemaining: number | null
+  /** Meta rating of the number and of the template (ADR 0070). */
+  numberQuality: CrmCampaignTemplateQualityDTO | null
+  templateQuality: CrmCampaignTemplateQualityDTO | null
+  emailLegalBasis: CrmCampaignLegalBasisDTO | null
+  whatsappLegalBasis: CrmCampaignLegalBasisDTO | null
+}
+
+/** What the confirmed launch returns. */
+export interface CrmCampaignLaunchedDTO {
+  id: string
+  name: string
+  status: CrmCampaignStatusDTO
+  messages: number
+}

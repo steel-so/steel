@@ -242,6 +242,7 @@ describe('tool registry validation: MCP hints', () => {
       .sort()
     expect(customerFacing).toEqual([
       'act_run',
+      'crm_campaign_propose_launch',
       'sd_cancel_ticket',
       'sd_move_ticket_phase',
       'sd_reply_to_requester',

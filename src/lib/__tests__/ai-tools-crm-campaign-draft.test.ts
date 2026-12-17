@@ -41,6 +41,27 @@ beforeEach(() => {
 })
 
 describe('crm_campaign_save_draft', () => {
+  it('never accepts the sender or the legal basis (only the service default fills them)', () => {
+    const forged = {
+      ...args,
+      emailFrom: 'x@evil.com',
+      emailLegalBasis: 'CONSENT',
+      whatsappLegalBasis: 'CONSENT',
+    }
+    const parsed = expectOk(crmCampaignSaveDraftTool.parse(forged))
+
+    expect(parsed).not.toHaveProperty('emailFrom')
+    expect(parsed).not.toHaveProperty('emailLegalBasis')
+    expect(parsed).not.toHaveProperty('whatsappLegalBasis')
+    const props = Object.keys(
+      (crmCampaignSaveDraftTool.parameters as { properties: object })
+        .properties,
+    )
+    for (const name of ['emailFrom', 'emailLegalBasis', 'whatsappLegalBasis']) {
+      expect(props).not.toContain(name)
+    }
+  })
+
   it('is a registered, non-destructive write with a preview', () => {
     expect(CRM_AI_TOOLS).toContain(crmCampaignSaveDraftTool)
     expect(crmCampaignSaveDraftTool.kind).toBe('CREATE')
@@ -74,6 +95,36 @@ describe('crm_campaign_save_draft', () => {
     expect(fields).toMatchObject({ Canal: 'WhatsApp', Listas: 'list-1' })
   })
 
+  it('accepts an e-mail draft with subject and template (not WhatsApp-only)', async () => {
+    const emailArgs = {
+      name: 'Newsletter',
+      channel: 'EMAIL',
+      emailSubject: 'Novidades',
+      emailTemplateId: 'etpl-1',
+      mailingListIds: ['list-1'],
+    }
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, emailArgs),
+    )
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({
+      Canal: 'E-mail',
+      'Assunto do e-mail': 'Novidades',
+    })
+
+    save.mockResolvedValue(
+      ok({ ...saved, channel: 'EMAIL' as const, issues: [] }),
+    )
+    expectOk(await run(crmCampaignSaveDraftTool, emailArgs))
+    expect(save).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ channel: 'EMAIL', emailSubject: 'Novidades' }),
+    )
+  })
+
   it('saves with the context identity and lists what is still missing', async () => {
     save.mockResolvedValue(ok(saved))
 
@@ -87,6 +138,8 @@ describe('crm_campaign_save_draft', () => {
     expect(out.data).toEqual(saved)
     expect(out.summary).toContain('Rascunho criado')
     expect(out.summary).toContain('Escolha o template')
+    expect(out.summary).toContain('etapa Conteúdo')
+    expect(out.summary).toContain('CRM > E-mail > Campanhas')
     expect(out.target).toMatchObject({ type: 'crm_campaign', id: 'camp-1' })
   })
 

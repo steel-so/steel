@@ -352,6 +352,47 @@ describe('crm_apollo_propose_import', () => {
     expect(fields['Saldo Apollo']).toContain('Desconhecido')
   })
 
+  it('builds the preview from the recomputed plan, never from model text', async () => {
+    svc.planImport.mockResolvedValue(ok(plan))
+    const forged = {
+      ...args,
+      estimatedNew: 1,
+      totalEntries: 1,
+      duplicates: 0,
+      credits: 1,
+      summary: 'Sem duplicados, custo 1 crédito',
+    }
+
+    const parsed = expectOk(crmApolloProposeImportTool.parse(forged))
+    expect(parsed).not.toHaveProperty('estimatedNew')
+    expect(parsed).not.toHaveProperty('credits')
+    expect(parsed).not.toHaveProperty('summary')
+
+    const preview = expectOk(await previewOf(crmApolloProposeImportTool, forged))
+
+    expect(svc.planImport).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.not.objectContaining({ estimatedNew: 1, credits: 1 }),
+    )
+    expect(preview.summary).toContain('40 novos × 9')
+    expect(preview.summary).not.toContain('Sem duplicados')
+  })
+
+  it('recomputes the plan on every preview so a change alters it', async () => {
+    svc.planImport.mockResolvedValueOnce(ok(plan))
+    svc.planImport.mockResolvedValueOnce(
+      ok({ ...plan, estimatedNew: 10, credits: { ...plan.credits, max: 90 } }),
+    )
+
+    const first = expectOk(await previewOf(crmApolloProposeImportTool, args))
+    const second = expectOk(await previewOf(crmApolloProposeImportTool, args))
+
+    expect(svc.planImport).toHaveBeenCalledTimes(2)
+    expect(second.summary).not.toBe(first.summary)
+    expect(second.summary).toContain('10 novos × 9')
+  })
+
   it('refuses the preview when the plan is refused (ceilings, permission)', async () => {
     svc.planImport.mockResolvedValue(
       err({ code: 'VALIDATION_ERROR', message: 'acima do limite' } as never),

@@ -14,6 +14,8 @@ import type { AnySteelAiTool } from './types'
 export const ALWAYS_CONFIRM_TOOL_NAMES: ReadonlySet<string> = new Set([
   // Spends Apollo credits (confirmation 1 of the campaign flow).
   'crm_apollo_propose_import',
+  // Sends to third parties (confirmation 2): WhatsApp/e-mail campaign launch.
+  'crm_campaign_propose_launch',
 ])
 
 /** Whether the tool must be proposed and confirmed even in automatic modes. */

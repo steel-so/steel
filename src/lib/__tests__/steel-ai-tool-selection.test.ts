@@ -121,6 +121,7 @@ describe('text helpers', () => {
     expect(detectModules('Prospecte clínicas em Curitiba')).toContain('CRM')
     expect(detectModules('Importe os contatos do Apollo')).toContain('CRM')
     expect(detectModules('Salve o rascunho da campanha')).toContain('CRM')
+    expect(detectModules('Inicie o disparo da campanha')).toContain('CRM')
   })
 
   it('should spot a change request', () => {

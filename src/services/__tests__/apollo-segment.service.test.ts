@@ -120,6 +120,22 @@ describe('ApolloSegmentService.resolve', () => {
     expect(ApolloSegmentRepository.list).toHaveBeenCalledWith(true)
   })
 
+  it('lists active segments as name and slug, capped by the limit', async () => {
+    vi.mocked(ApolloSegmentRepository.list).mockResolvedValue(
+      ok([
+        segment({}),
+        segment({ id: 's2', slug: 'educacao', name: 'Educação' }),
+        segment({ id: 's3', slug: 'varejo', name: 'Varejo' }),
+      ]),
+    )
+
+    expect(expectOk(await ApolloSegmentService.listActive(2))).toEqual([
+      { slug: 'saude', name: 'Saúde' },
+      { slug: 'educacao', name: 'Educação' },
+    ])
+    expect(ApolloSegmentRepository.list).toHaveBeenCalledWith(true)
+  })
+
   it('resolves other segments by their own words', async () => {
     const resolved = expectOk(await ApolloSegmentService.resolve('escola'))
     expect(resolved.segments.map((s) => s.slug)).toEqual(['educacao'])

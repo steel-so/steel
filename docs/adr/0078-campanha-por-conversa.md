@@ -66,3 +66,43 @@ que o modelo não alcança.
   Limitação: o e-mail só é conhecido após o enriquecimento, então o crédito
   daquela pessoa já foi gasto; o teto (novos × 9) não desconta leads de outra
   origem (cadastro manual, CSV).
+
+## Adendo (2026-12-17): implementação do PR 3c (confirmação 2)
+
+- Sem infraestrutura nova de envio: `crm_campaign_propose_launch` só propõe;
+  ao confirmar, o servidor revalida e chama o `CrmCampaignService.launch`
+  existente sobre o rascunho `DRAFT` (plano, opt-out/descadastro, janela e
+  ritmo, link de clique/abertura e webhook do Resend, ADR 0065). Entra na
+  lista "sempre confirma": ignora Autopilot no chat, MCP, Steel Agents e
+  WhatsApp.
+- Travas antes de propor e de novo ao confirmar: campanha em `DRAFT` sem
+  pendências, número/template `RED` recusa (`assertCampaignSendAllowed`,
+  ADR 0070), público alcançável maior que zero (opt-out e bloqueio já fora) e
+  limite mensal de mensagens de WhatsApp da Comunicação. Campanhas de e-mail
+  não têm limite de plano próprio (o teto mensal é o da newsletter), então a
+  prévia mostra "sem limite aplicável".
+- Idempotência: o claim `PENDING → EXECUTED` da ADR 0018 e a transição
+  só-`DRAFT` do disparo impedem enviar duas vezes; se o resumo mudar entre a
+  prévia e o clique, vale o fingerprint (`AI_PENDING_ACTION_CHANGED`).
+- A prévia traz o aviso de opt-in (orientação, não prova de consentimento) e
+  mostra só contagens; auditoria `crm_campaign`/`accept` e logs sem dados
+  pessoais.
+- Canais: o rascunho e o disparo aceitam WhatsApp (template Meta aprovado) e
+  e-mail, com o descadastro e o link de clique do fluxo existente.
+- Limite de plano: `docs/plans-review.md` só traz o limite de e-mails de
+  newsletter (`newsletterEmailsPerMonth`) e o de mensagens de WhatsApp por mês.
+  Campanhas de e-mail do CRM não têm limite de plano próprio, então o resumo
+  mostra "Sem limite aplicável"; só o WhatsApp é checado contra o saldo mensal.
+- Remetente e base legal: nenhuma tool aceita `emailFrom`, `emailLegalBasis`
+  nem `whatsappLegalBasis`. Só o default do serviço (último rascunho do próprio
+  workspace) os preenche; o que faltar vira pendência (`issues`) e a resposta
+  diz onde completar (CRM > E-mail > Campanhas > abrir o rascunho, etapa do
+  assistente indicada pelo `step`). O resumo do disparo mostra remetente e base
+  legal para o humano conferir.
+- Declaração da base legal: como a rota manual (`LaunchCrmCampaignSchema`,
+  `confirmLegalBasis: true`), o `launch` do serviço de disparo por IA recusa
+  sem a declaração e não chama o disparo. Só a execução após o clique no card
+  a envia; o campo não existe no schema da tool, então o modelo nunca o passa.
+  O card diz "Ao confirmar, você declara a base legal X" e a auditoria
+  (`crm_campaign`/`accept`) registra `legalBasisDeclared` (quem e a base de cada
+  canal ativo). Base vazia no canal ativo é pendência e bloqueia.

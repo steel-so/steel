@@ -72,7 +72,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Prévia de uma prospecção no Apollo SEM gastar crédito: monta a busca a partir de um segmento do catálogo (só palavras-chave ativas) e filtros de cidade, porte e cargo, e devolve o total de pessoas e uma pequena amostra (nome com sobrenome ocultado, cargo, empresa e se há e-mail/telefone; nunca os contatos). Usa a conexão Apollo do próprio workspace. Use antes de propor importar ou criar campanha; para custo e duplicados use crm_apollo_estimate_cost e crm_apollo_check_duplicates.',
+    'Prévia de uma prospecção no Apollo SEM gastar crédito: monta a busca a partir de um segmento do catálogo (só palavras-chave ativas) e filtros de cidade, porte e cargo, e devolve o total de pessoas e uma pequena amostra (nome com sobrenome ocultado, cargo, empresa e se há e-mail/telefone; nunca os contatos). Usa a conexão Apollo do próprio workspace. Use antes de propor importar ou criar campanha; para custo e duplicados use crm_apollo_estimate_cost e crm_apollo_check_duplicates. Se segmentNotFound vier true, avise que o segmento não está no catálogo ativo e que o resultado usa só os outros filtros.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -114,7 +114,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
+    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar. Só afirme duplicados, "sem duplicados" ou domínios ignorados após chamar esta ferramenta no turno.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
