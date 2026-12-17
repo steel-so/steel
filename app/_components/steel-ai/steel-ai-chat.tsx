@@ -3,6 +3,7 @@
 import {
   Airplane01Icon,
   ArrowDown01Icon,
+  Clock01Icon,
   TestTube01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useQueryClient } from '@tanstack/react-query'
@@ -55,6 +56,7 @@ import {
   allowedSteelAiMode,
 } from './steel-ai-mode-switch'
 import {
+  STEEL_AI_ARCHIVED_NOTICE,
   STEEL_AI_AUTOPILOT_NOTICE,
   STEEL_AI_DISABLED_MESSAGE,
   STEEL_AI_QUOTA_MESSAGE,
@@ -466,6 +468,11 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
             ) : quotaExhausted && stream.error?.code !== 'AI_QUOTA_EXCEEDED' ? (
               <SteelAiNotice>{STEEL_AI_QUOTA_MESSAGE}</SteelAiNotice>
             ) : null}
+            {archived ? (
+              <SteelAiNotice tone='info' icon={Clock01Icon}>
+                {STEEL_AI_ARCHIVED_NOTICE}
+              </SteelAiNotice>
+            ) : null}
             {effectiveMode === 'AUTOPILOT' && !aiDisabled ? (
               <SteelAiNotice tone='info' icon={Airplane01Icon}>
                 {STEEL_AI_AUTOPILOT_NOTICE}
@@ -532,7 +539,11 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
               skills={skills}
               isStreaming={stream.isStreaming}
               disabled={quotaExhausted || aiDisabled || archived}
-              placeholder='Responda ao Steel AI…'
+              placeholder={
+                chatAgent.data && !chatAgent.data.isSystem
+                  ? `Responda a ${chatAgent.data.name}…`
+                  : 'Responda ao Steel AI…'
+              }
               autoFocus
               style={
                 dockOffset > 0

@@ -15,6 +15,9 @@ export const STEEL_AI_TEST_NOTICE =
 export const STEEL_AI_QUOTA_MESSAGE =
   'A cota mensal de IA do workspace foi atingida. Peça a um administrador para ajustá-la em Ajustes > Steel IA ou aguarde o próximo mês.'
 
+export const STEEL_AI_ARCHIVED_NOTICE =
+  'Esta conversa é histórico e está somente leitura.'
+
 /**
  * Inline notice above the composer: `error` for quota, switches and
  * failures; `info` for calm status lines (e.g. Autopilot on).

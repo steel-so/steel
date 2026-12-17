@@ -60,7 +60,7 @@ describe('<SteelAiAgentOpener />', () => {
     ).toBeTruthy()
   })
 
-  it('ignores a late answer for an agent that is no longer the last asked', async () => {
+  it('ignores a late answer for an agent no longer asked for', async () => {
     let releaseA: (() => void) | undefined
     const gateA = new Promise<void>((resolve) => {
       releaseA = resolve
