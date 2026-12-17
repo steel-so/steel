@@ -232,8 +232,9 @@ export function SteelCustomAgentWizard({
               Modelo: {model?.label ?? 'padrão do workspace'}.
             </p>
             <p className='text-muted-foreground'>
-              O agente só conversa: não tem rotinas. Ações que gravam dados
-              continuam pedindo a sua confirmação.
+              {(answers.tools?.length ?? 0) > 0
+                ? 'O agente conversa e não tem rotina ativa: a rotina semanal é oferecida no chat e nasce desligada. Importar contatos e disparar campanhas sempre pedem a sua confirmação.'
+                : 'O agente só conversa: não tem rotinas. Ações que gravam dados continuam pedindo a sua confirmação.'}
             </p>
           </div>
         ) : null}
