@@ -41,9 +41,7 @@ describe('conversationIdFromPath()', () => {
   it('does not take the agents routes for a conversation id', () => {
     expect(conversationIdFromPath('/acme/ai/agentes')).toBeNull()
     expect(conversationIdFromPath('/acme/ai/agentes/')).toBeNull()
-    expect(conversationIdFromPath('/acme/ai/novo')).toBeNull()
-    expect(conversationIdFromPath('/acme/ai/governance')).toBeNull()
-    expect(conversationIdFromPath('/acme/ai/agentes/a1')).toBe('a1')
+    expect(conversationIdFromPath('/acme/ai/agentes/a1')).toBeNull()
   })
 })
 

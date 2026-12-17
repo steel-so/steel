@@ -6,7 +6,7 @@ import { SteelAiAgentsNav } from './steel-ai-agents-nav'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiHistory } from './steel-ai-history'
 
-const RESERVED_AI_SEGMENTS = new Set(['agentes', 'novo', 'governance'])
+const RESERVED_AI_SEGMENTS = new Set(['agentes'])
 
 /**
  * `/acme/ai/<id>` → "<id>" (null on the new-chat screen and on the agents

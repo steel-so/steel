@@ -189,7 +189,7 @@ function AddMemory({
 
   async function add() {
     const text = content.trim()
-    if (!text) return
+    if (!text || create.isPending) return
     try {
       await create.mutateAsync({ scope, content: text })
       setContent('')
