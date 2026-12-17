@@ -4,7 +4,9 @@ import {
   crmApolloCheckDuplicatesTool,
   crmApolloEstimateCostTool,
   crmApolloPreviewCampaignTool,
+  crmApolloProposeImportTool,
 } from '@/src/lib/ai/tools/crm/apollo'
+import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { err, ok } from '@/src/lib/result'
 import { CrmApolloCampaignService } from '@/src/services/crm-apollo-campaign.service'
@@ -14,6 +16,7 @@ import {
   expectErr,
   expectOk,
   forbiddenErr,
+  previewOf,
   run,
   WS,
 } from './ai-tools-crm.fixtures'
@@ -23,6 +26,8 @@ vi.mock('@/src/services/crm-apollo-campaign.service', () => ({
     preview: vi.fn(),
     checkDuplicates: vi.fn(),
     estimateCost: vi.fn(),
+    planImport: vi.fn(),
+    runImport: vi.fn(),
   },
 }))
 
@@ -50,17 +55,29 @@ beforeEach(() => {
 })
 
 describe('CRM Apollo tools registry', () => {
-  it('registers only READ CRM tools prefixed crm_apollo_', () => {
+  it('registers CRM tools prefixed crm_apollo_: reads plus one confirmed write', () => {
     expect(CRM_APOLLO_TOOLS.length).toBeGreaterThan(0)
     for (const tool of CRM_APOLLO_TOOLS) {
       expect(tool.name).toMatch(/^crm_apollo_[a-z_]+$/)
-      expect(tool.kind).toBe('READ')
       expect(tool.module).toBe('CRM')
-      expect(tool.preview).toBeUndefined()
       expect(tool.permission).toEqual({ resource: 'leads', action: 'CREATE' })
+      if (tool.kind === 'READ') expect(tool.preview).toBeUndefined()
     }
+    const writes = CRM_APOLLO_TOOLS.filter((t) => t.kind !== 'READ')
+    expect(writes.map((t) => t.name)).toEqual(['crm_apollo_propose_import'])
     const names = CRM_AI_TOOLS.map((t) => t.name)
     for (const tool of CRM_APOLLO_TOOLS) expect(names).toContain(tool.name)
+  })
+
+  it('keeps every always-confirm tool registered as a write', () => {
+    for (const name of ALWAYS_CONFIRM_TOOL_NAMES) {
+      const tool = CRM_AI_TOOLS.find((t) => t.name === name)
+      expect(tool, name).toBeDefined()
+      expect(tool?.kind, name).not.toBe('READ')
+    }
+    expect(ALWAYS_CONFIRM_TOOL_NAMES.has('crm_apollo_propose_import')).toBe(
+      true,
+    )
   })
 })
 
@@ -252,5 +269,123 @@ describe('crm_apollo_estimate_cost', () => {
   it('propagates service errors', async () => {
     svc.estimateCost.mockResolvedValue(err(forbiddenErr))
     expectErr(await run(crmApolloEstimateCostTool, {}), 'FORBIDDEN')
+  })
+})
+
+describe('crm_apollo_propose_import', () => {
+  const plan = {
+    creditsSpent: 0 as const,
+    listName: 'Clínicas Curitiba',
+    totalEntries: 340,
+    quantity: 50,
+    estimatedNew: 40,
+    revealPhones: false,
+    isEstimate: true as const,
+    credits: { expected: 40, maxWithoutPhones: 40, max: 360 },
+    ceilingCredits: 40,
+    message: 'Estimativa (não é valor exato): teto de 360 créditos Apollo',
+    balance: {
+      known: false as const,
+      credits: null,
+      message: 'Saldo desconhecido',
+    },
+    applied: { ...previewDto.applied },
+    limits: { maxContacts: 200, maxCredits: 1000 },
+  }
+  const args = {
+    segment: 'clínicas',
+    cities: ['Curitiba, Brazil'],
+    quantity: 50,
+    listName: 'Clínicas Curitiba',
+  }
+
+  it('is a non-destructive CREATE that needs a preview', () => {
+    expect(crmApolloProposeImportTool.kind).toBe('CREATE')
+    expect(crmApolloProposeImportTool.annotations?.destructiveHint).toBe(false)
+    expect(typeof crmApolloProposeImportTool.preview).toBe('function')
+    expect(crmApolloProposeImportTool.description).toContain('SEMPRE')
+    expect(crmApolloProposeImportTool.description).toContain('ESTIMATIVA')
+  })
+
+  it('requires quantity and listName', () => {
+    expectErr(
+      crmApolloProposeImportTool.parse({ segment: 'x', listName: 'L' }),
+      'VALIDATION_ERROR',
+    )
+    expectErr(
+      crmApolloProposeImportTool.parse({ segment: 'x', quantity: 10 }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('previews quantity, estimate with ceiling and list without importing', async () => {
+    svc.planImport.mockResolvedValue(ok(plan))
+
+    const preview = expectOk(await previewOf(crmApolloProposeImportTool, args))
+
+    expect(svc.planImport).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ quantity: 50, listName: 'Clínicas Curitiba' }),
+    )
+    expect(svc.runImport).not.toHaveBeenCalled()
+    expect(preview.title).toContain('50')
+    expect(preview.title).toContain('Clínicas Curitiba')
+    expect(preview.summary).toContain('Estimativa')
+    expect(preview.summary).toContain('teto de 360')
+    expect(preview.summary).toContain('40 novos × 9')
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({
+      Lista: 'Clínicas Curitiba',
+      Quantidade: '50',
+      Segmento: 'Saúde',
+      Cidades: 'Curitiba, Brazil',
+      'Revelar celulares': 'Não',
+      'Créditos (teto)': '360',
+    })
+    expect(fields['Saldo Apollo']).toContain('Desconhecido')
+  })
+
+  it('refuses the preview when the plan is refused (ceilings, permission)', async () => {
+    svc.planImport.mockResolvedValue(
+      err({ code: 'VALIDATION_ERROR', message: 'acima do limite' } as never),
+    )
+    expectErr(
+      await previewOf(crmApolloProposeImportTool, args),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('imports only on execute, with the context identity', async () => {
+    const result = {
+      importId: 'imp_1',
+      mailingListId: 'list_1',
+      listName: 'Clínicas Curitiba',
+      requested: 50,
+      revealPhones: false,
+      ceilingCredits: 50,
+    }
+    svc.runImport.mockResolvedValue(ok(result))
+
+    const out = expectOk(await run(crmApolloProposeImportTool, args))
+
+    expect(svc.runImport).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ quantity: 50, revealPhones: false }),
+    )
+    expect(out.data).toEqual(result)
+    expect(out.summary).toContain('50')
+    expect(out.target).toMatchObject({
+      type: 'crm_mailing_list',
+      id: 'list_1',
+    })
+  })
+
+  it('propagates execute errors', async () => {
+    svc.runImport.mockResolvedValue(err(forbiddenErr))
+    expectErr(await run(crmApolloProposeImportTool, args), 'FORBIDDEN')
   })
 })
