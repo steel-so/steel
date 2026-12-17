@@ -16,7 +16,11 @@ import {
   forbidden,
   notFound,
 } from '@/src/errors'
-import { aiConversationNotFound, validationError } from '@/src/errors/app-error'
+import {
+  aiConversationNotFound,
+  steelAgentsPaused,
+  validationError,
+} from '@/src/errors/app-error'
 import type { AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import type {
   AiChatRequest,
@@ -31,6 +35,7 @@ import type { SteelAiStreamEvent } from '@/types/steel-ai'
 const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 
 vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
+vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
 
 vi.mock('@/src/lib/ai/tools/registry', async (importOriginal) => {
   const actual =
@@ -122,6 +127,7 @@ import {
   type PreparedAiCall,
 } from '@/src/services/ai-usage.service'
 import { resolveChatAgent } from '../steel-agent-chat'
+import { ensureSystemAgent } from '../steel-agent-system'
 import {
   dominantModule,
   STEEL_AI_MAX_TOOL_ROUNDS,
@@ -236,6 +242,13 @@ function prepared(provider: AiProvider): PreparedAiCall {
   }
 }
 
+const SYSTEM_AGENT = createFakeSteelAgentWithRelations({
+  id: 'sys1',
+  workspaceId: 'ws1',
+  systemKey: 'steel-ai',
+  mode: 'CHAT',
+})
+
 const conversation = createFakeAiConversation({
   id: 'conv1',
   workspaceId: 'ws1',
@@ -253,6 +266,8 @@ function setup(
 ) {
   const fake = fakeProvider(options.rounds ?? [], options.title)
   mockedAccess.mockResolvedValue(ok(ACCESS))
+  vi.mocked(ensureSystemAgent).mockResolvedValue(ok(SYSTEM_AGENT))
+  vi.mocked(resolveChatAgent).mockResolvedValue(ok(SYSTEM_AGENT))
   conversations.findById.mockResolvedValue(
     ok({ ...conversation, ...options.conversationOverrides }),
   )
@@ -1129,17 +1144,66 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
 
   it('should offer the self-management tools only in a custom agent chat', async () => {
     const agent = createFakeSteelAgentWithRelations({ id: 'a1', mode: 'CHAT' })
-    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
     const fake = setup({
       rounds: [{ response: { text: 'Ok.' } }],
       conversationOverrides: { agentId: 'a1' },
     })
+    vi.mocked(resolveChatAgent).mockResolvedValue(ok(agent))
 
     await send({ content: 'Oi', mode: 'AGENT' })
 
     const names = fake.requests[0].tools?.map((t) => t.name) ?? []
     expect(names).toEqual(
       expect.arrayContaining(['agent_save_skill', 'agent_set_routine']),
+    )
+  })
+
+  it('should resolve a chat without agent to the Steel AI system agent', async () => {
+    setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: null },
+    })
+
+    await send({ content: 'Oi' })
+
+    expect(ensureSystemAgent).toHaveBeenCalledWith('ws1')
+    expect(resolveChatAgent).toHaveBeenCalledWith('ws1', 'sys1')
+  })
+
+  it('should keep the default assistant (no agent tools or prompt) for the system agent', async () => {
+    const fake = setup({
+      rounds: [{ response: { text: 'Ok.' } }],
+      conversationOverrides: { agentId: 'sys1' },
+    })
+
+    await send({ content: 'Oi', mode: 'AGENT' })
+
+    expect(ensureSystemAgent).not.toHaveBeenCalled()
+    const names = fake.requests[0].tools?.map((t) => t.name) ?? []
+    expect(names).not.toContain('agent_save_skill')
+    expect(fake.requests[0].system ?? '').not.toContain('atua como o agente')
+  })
+
+  it('should block the system agent chat on the workspace kill switch', async () => {
+    setup({ conversationOverrides: { agentId: null } })
+    vi.mocked(resolveChatAgent).mockResolvedValue(err(steelAgentsPaused()))
+
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'Oi',
+      }),
+      'STEEL_AGENTS_PAUSED',
+    )
+  })
+
+  it('should refuse to send to an archived (read-only) conversation', async () => {
+    setup({ conversationOverrides: { archivedAt: new Date() } })
+
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'Oi',
+      }),
+      'CONFLICT',
     )
   })
 

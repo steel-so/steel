@@ -1,6 +1,6 @@
 'use client'
 
-import { AiBrain01Icon, AiMagicIcon } from '@hugeicons-pro/core-stroke-rounded'
+import { AiBrain01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
@@ -14,27 +14,34 @@ import {
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import { useSteelAiWorkspace } from './steel-ai-context'
 
-/** Agents that can be talked to: chat or both modes, not paused. */
+/**
+ * Agents that can be talked to: chat or both modes, not paused. The Steel AI
+ * system agent comes first, the others by name.
+ */
 export function chatAgentsOf(agents: SteelAgentDTO[]): SteelAgentDTO[] {
   return agents
     .filter(
       (agent) =>
         agent.enabled && (agent.mode === 'CHAT' || agent.mode === 'BOTH'),
     )
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    .sort(
+      (a, b) =>
+        Number(b.isSystem) - Number(a.isSystem) ||
+        a.name.localeCompare(b.name, 'pt-BR'),
+    )
 }
 
 /**
- * "Conversar com": the default Steel IA and the workspace's chat agents.
- * Picking one starts a new chat with it (`?agent=`) and scopes the history
- * below to that agent. "Gerenciar agentes" is always there, so the list and
- * "Novo agente" stay reachable even before the first agent exists.
+ * "Conversar com": one row per chat agent, the Steel AI system agent being
+ * one of them (ADR 0079). Picking one opens its conversation (`?agent=`).
+ * "Gerenciar agentes" is always there, so the list and "Novo agente" stay
+ * reachable.
  */
 export function SteelAiAgentsNav({
   agentId,
   onNavigate,
 }: {
-  /** Agent in focus (null = the default Steel IA). */
+  /** Agent in focus (null = none picked yet: the Steel AI system agent). */
   agentId: string | null
   onNavigate?: () => void
 }) {
@@ -52,25 +59,14 @@ export function SteelAiAgentsNav({
             Conversar com
           </h4>
           <ul className='space-y-0.5'>
-            <AgentRow
-              href={`/${slug}/ai`}
-              label='Steel AI'
-              active={agentId === null}
-              onNavigate={onNavigate}
-              leading={
-                <SteelIcon
-                  icon={AiMagicIcon}
-                  strokeWidth={2}
-                  className='size-4 shrink-0 text-muted-foreground'
-                />
-              }
-            />
             {list.map((agent) => (
               <AgentRow
                 key={agent.id}
                 href={`/${slug}/ai?agent=${encodeURIComponent(agent.id)}`}
                 label={agent.name}
-                active={agentId === agent.id}
+                active={
+                  agentId === agent.id || (agentId === null && agent.isSystem)
+                }
                 onNavigate={onNavigate}
                 cost={costs.get(agent.id) ?? null}
                 leading={

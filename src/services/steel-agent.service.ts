@@ -9,7 +9,7 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { forbidden } from '@/src/errors'
+import { conflict, forbidden } from '@/src/errors'
 import {
   aiModelNotEnabled,
   steelAgentAutoNotAllowed,
@@ -47,6 +47,10 @@ import {
   normalizeSteelAgentTrigger,
   steelAgentTriggerProblem,
 } from '@/src/lib/steel-agents/schedule'
+import {
+  isSystemAgent,
+  SYSTEM_AGENT_EDITABLE_FIELDS,
+} from '@/src/lib/steel-agents/system-agent'
 import { effectiveToolMode } from '@/src/lib/steel-agents/tool-mode'
 import { versionContentChanged } from '@/src/lib/steel-agents/versions'
 import {
@@ -84,6 +88,7 @@ import type {
 } from '@/types/steel-agent'
 import { isModelUsable } from './ai-settings.service'
 import { assertMember, type MembershipContext } from './authz'
+import { ensureSystemAgent } from './steel-agent-system'
 import { SteelAgentVersionService } from './steel-agent-version.service'
 import { loadMcpAgentTools } from './steel-mcp-tools'
 
@@ -462,6 +467,9 @@ export const SteelAgentService = {
       action: 'VIEW',
     })
     if (!membership.ok) return membership
+    // The "Steel AI" system agent is part of the list from the first visit.
+    const system = await ensureSystemAgent(workspaceId)
+    if (!system.ok) return system
     const agents = await SteelAgentRepository.listByWorkspace(workspaceId)
     if (!agents.ok) return agents
     const { kindOf } = await toolLookups(workspaceId)
@@ -673,6 +681,14 @@ export const SteelAgentService = {
     ) {
       return err(forbidden())
     }
+    if (isSystemAgent(current.value)) {
+      const allowed = new Set<string>(SYSTEM_AGENT_EDITABLE_FIELDS)
+      if (Object.keys(dto).some((key) => !allowed.has(key))) {
+        return err(
+          conflict('O agente Steel AI é do sistema: só avatar e modelo mudam.'),
+        )
+      }
+    }
 
     if (dto.modelKey) {
       const model = await validateModelKey(workspaceId, dto.modelKey)
@@ -848,6 +864,11 @@ export const SteelAgentService = {
       )
     ) {
       return err(forbidden())
+    }
+    if (isSystemAgent(current.value)) {
+      return err(
+        conflict('O agente Steel AI é do sistema e não pode ser excluído.'),
+      )
     }
     const deleted = await SteelAgentRepository.delete(agentId)
     if (!deleted.ok) return deleted

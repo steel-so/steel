@@ -121,6 +121,13 @@ const VIEWER = {
   permissions: SYSTEM_PROFILE_PERMISSIONS.VIEWER,
 }
 
+const SYSTEM_AGENT = createFakeSteelAgentWithRelations({
+  id: 'sys1',
+  workspaceId: 'ws1',
+  systemKey: 'steel-ai',
+  mode: 'CHAT',
+})
+
 const AGENT = createFakeSteelAgentWithRelations({
   id: 'agent1',
   workspaceId: 'ws1',
@@ -168,6 +175,7 @@ beforeEach(() => {
     ok(createFakeMembership() as never),
   )
   agents.listByWorkspace.mockResolvedValue(ok([AGENT]))
+  agents.findSystem.mockResolvedValue(ok(SYSTEM_AGENT))
   agents.findById.mockResolvedValue(ok(AGENT))
   workspaces.findById.mockResolvedValue(ok({ activePlan: 'FREE' } as never))
   agents.countByWorkspace.mockResolvedValue(ok(0))
@@ -221,6 +229,17 @@ describe('SteelAgentService — read', () => {
       { toolName: 'crm_delete_task', mode: 'APPROVAL' },
       { toolName: 'gone_tool', mode: 'AUTO' },
     ])
+  })
+
+  it('should create the system agent on list when it does not exist yet', async () => {
+    agents.findSystem
+      .mockResolvedValueOnce(ok(null))
+      .mockResolvedValueOnce(ok(SYSTEM_AGENT))
+    agents.createSystem.mockResolvedValue(ok({ created: true }))
+    expectOk(await SteelAgentService.list('u1', 'ws1'))
+    expect(agents.createSystem).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: 'ws1', systemKey: 'steel-ai' }),
+    )
   })
 
   it('should get one agent and propagate errors', async () => {
@@ -466,6 +485,26 @@ describe('SteelAgentService.update', () => {
   const update = (dto: UpdateSteelAgentDTO) =>
     SteelAgentService.update('admin1', 'ws1', 'agent1', dto)
 
+  it('should only let avatar and model change on the system agent', async () => {
+    agents.findById.mockResolvedValue(ok(SYSTEM_AGENT))
+    expectErr(
+      await SteelAgentService.update('admin1', 'ws1', 'sys1', { name: 'x' }),
+      'CONFLICT',
+    )
+    expectErr(
+      await SteelAgentService.update('admin1', 'ws1', 'sys1', {
+        instructions: 'x',
+      }),
+      'CONFLICT',
+    )
+    expect(agents.update).not.toHaveBeenCalled()
+    expectOk(
+      await SteelAgentService.update('admin1', 'ws1', 'sys1', {
+        avatarConfig: null,
+      }),
+    )
+  })
+
   it('should refuse a chat-only agent with a schedule trigger', async () => {
     expectErr(
       await update({
@@ -651,6 +690,12 @@ describe('SteelAgentService.delete', () => {
     )
     expect(dto.id).toBe('agent1')
     expect(member).toHaveBeenCalledWith('admin1', 'ws1')
+  })
+
+  it('should never delete the Steel AI system agent', async () => {
+    agents.findById.mockResolvedValue(ok(SYSTEM_AGENT))
+    expectErr(await SteelAgentService.delete('a', 'ws1', 'sys1'), 'CONFLICT')
+    expect(agents.delete).not.toHaveBeenCalled()
   })
 
   it('should propagate errors', async () => {

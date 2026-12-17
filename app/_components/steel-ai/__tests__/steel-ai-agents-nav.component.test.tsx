@@ -13,11 +13,13 @@ const agent = (over: Partial<SteelAgentDTO>) =>
     description: null,
     mode: 'CHAT',
     enabled: true,
+    isSystem: false,
     avatarConfig: { color: 'blue' },
     ...over,
   }) as unknown as SteelAgentDTO
 
 const AGENTS = [
+  agent({ id: 'sys', name: 'Steel AI', isSystem: true }),
   agent({ id: 'a2', name: 'Redator', mode: 'BOTH' }),
   agent({ id: 'a1', name: 'Atendente' }),
   agent({ id: 'a3', name: 'Rotina', mode: 'AUTONOMOUS' }),
@@ -27,8 +29,8 @@ const AGENTS = [
 const USAGE = [{ agentId: 'a2', costUsd: 0.42, calls: 7 }]
 
 describe('chatAgentsOf()', () => {
-  it('keeps active chat and both agents, sorted by name', () => {
-    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['a1', 'a2'])
+  it('keeps active chat and both agents, system first then by name', () => {
+    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['sys', 'a1', 'a2'])
   })
 })
 
@@ -46,7 +48,7 @@ describe('conversationIdFromPath()', () => {
 })
 
 describe('<SteelAiAgentsNav />', () => {
-  it('links to a new chat with each agent and marks the current one', async () => {
+  it('links to each agent (Steel AI included) and marks the current one', async () => {
     mockFetch([
       { match: /\/workspaces\/ws_1\/agents\/usage$/, data: USAGE },
       { match: /\/workspaces\/ws_1\/agents$/, data: AGENTS },
@@ -59,9 +61,10 @@ describe('<SteelAiAgentsNav />', () => {
     expect(
       screen.getByRole('link', { name: /^Redator/ }).getAttribute('href'),
     ).toBe('/acme/ai?agent=a2')
+    // The Steel AI system agent is a regular row, not a special entry.
     expect(
       screen.getByRole('link', { name: 'Steel AI' }).getAttribute('href'),
-    ).toBe('/acme/ai')
+    ).toBe('/acme/ai?agent=sys')
     expect(await screen.findByTitle('Gasto neste mês')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()

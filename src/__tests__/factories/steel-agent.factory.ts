@@ -40,6 +40,7 @@ export function createFakeSteelAgent(
     evalMinPassRate: 0.8,
     simGateEnabled: false,
     simGateMinPassRate: 0.8,
+    systemKey: null,
     publishedVersionId: null,
     challengerVersionId: null,
     lastRunAt: null,

@@ -3,6 +3,7 @@ import type { AiConversation, ModuleKind, Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { conflict } from '@/src/errors'
 import { aiDisabled, aiToolNotAllowed } from '@/src/errors/app-error'
 import {
   AI_ATTACHMENT_ACCEPT,
@@ -69,6 +70,7 @@ import {
   agentPromptSection,
   agentToolAllowlist,
 } from '@/src/lib/steel-agents/chat'
+import { isSystemAgent } from '@/src/lib/steel-agents/system-agent'
 import { toAiToolCallDTO } from '@/src/mappers/ai-conversation.mapper'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
 import { AiAttachmentRepository } from '@/src/repositories/ai-attachment.repository'
@@ -97,6 +99,7 @@ import { listUsableAiModels } from './ai-model-options'
 import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
 import { resolveChatAgent } from './steel-agent-chat'
+import { ensureSystemAgent } from './steel-agent-system'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -196,6 +199,11 @@ interface TurnInput {
   previousMessages: string[]
   /** Custom agent chat: only these tools are offered (null = the default). */
   toolAllowlist: Set<string> | null
+  /**
+   * Custom (non-system) agent of the chat: its own tools and memory. Null for
+   * the Steel AI system agent, which behaves as the default assistant.
+   */
+  chatAgentId: string | null
 }
 
 async function generateTitle(
@@ -247,10 +255,10 @@ async function* runTurn(
     // Self-management (save a skill, set the routine) and the agent's own
     // skills: only in an agent chat; the writes still need the person's
     // confirmation.
-    ...(conversation.agentId
+    ...(input.chatAgentId
       ? availableTools(input.access, input.mode, AGENT_CHAT_TOOLS)
       : []),
-    ...(conversation.agentId &&
+    ...(input.chatAgentId &&
     !(allowlist?.has(getSkillTool.name) ?? false)
       ? availableTools(input.access, input.mode, [getSkillTool])
       : []),
@@ -281,7 +289,7 @@ async function* runTurn(
     actorId: input.actorId,
     source: 'assistant',
     conversationId: conversation.id,
-    ...(conversation.agentId && { chatAgentId: conversation.agentId }),
+    ...(input.chatAgentId && { chatAgentId: input.chatAgentId }),
   }
   const messages: AiMessage[] = [...input.history]
   const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
@@ -761,15 +769,25 @@ export const SteelAiChatService = {
 
     // Conversation with a custom agent: its instructions and model apply;
     // its memory is its own and the default skills stay out of its prompt.
-    let agent: SteelAgentWithRelations | null = null
-    if (conversation.value.agentId) {
-      const chatAgent = await resolveChatAgent(
-        workspaceId,
-        conversation.value.agentId,
-      )
-      if (!chatAgent.ok) return chatAgent
-      agent = chatAgent.value
+    // A chat without an agent (legacy row) is a chat with the Steel AI system
+    // agent (ADR 0079). The system agent obeys the same switches but keeps the
+    // default prompt, tools, model and memory: only custom agents change them.
+    if (conversation.value.archivedAt) {
+      return err(conflict('Esta conversa é histórico e está somente leitura.'))
     }
+    let chatAgentRowId = conversation.value.agentId
+    if (!chatAgentRowId) {
+      const system = await ensureSystemAgent(workspaceId)
+      if (!system.ok) return system
+      chatAgentRowId = system.value.id
+    }
+    const chatAgent = await resolveChatAgent(workspaceId, chatAgentRowId)
+    if (!chatAgent.ok) return chatAgent
+    const agent: SteelAgentWithRelations | null = isSystemAgent(
+      chatAgent.value,
+    )
+      ? null
+      : chatAgent.value
 
     const prepared = await AiUsageService.prepare(
       workspaceId,
@@ -892,6 +910,7 @@ export const SteelAiChatService = {
           .map((row) => row.content)
           .reverse(),
         toolAllowlist: agent ? agentToolAllowlist(agent) : null,
+        chatAgentId: agent?.id ?? null,
       }),
     )
   },

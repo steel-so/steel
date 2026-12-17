@@ -41,6 +41,10 @@ export const SteelAgentDTO = dto(
       timezone: z.string().meta({ example: 'America/Sao_Paulo' }),
       eventKey: z.string().nullable().meta({ example: 'sd.ticket.created' }),
       enabled: z.boolean(),
+      isSystem: z.boolean().meta({
+        description:
+          'Agente de sistema "Steel AI" do workspace (criado sob demanda): não pode ser excluído e só avatar e modelo são editáveis.',
+      }),
       owner: z
         .object({
           id: z.string(),

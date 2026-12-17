@@ -22,6 +22,7 @@ export function createFakeAiConversation(
     modelKey: null,
     agentId: null,
     pinnedAt: null,
+    archivedAt: null,
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
