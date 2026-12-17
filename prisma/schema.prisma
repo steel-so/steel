@@ -9406,6 +9406,10 @@ model SteelAgent {
   /// Chat model ("<provider>:<model>"); null = workspace default.
   modelKey      String?               @map("model_key")
   mode          SteelAgentMode        @default(AUTONOMOUS)
+  /// Default chat mode (Ask/Build/Autopilot/Teste); null = the conversation's own.
+  chatMode        AiConversationMode? @map("chat_mode")
+  /// Reasoning effort ("low" | "medium" | "high"); null = provider default.
+  reasoningEffort String?             @map("reasoning_effort")
   /// Optional cap of runs per calendar month (null = unlimited).
   monthlyRunCap Int?                  @map("monthly_run_cap")
   /// A2: eval set that gates new versions (null = edits publish at once).
