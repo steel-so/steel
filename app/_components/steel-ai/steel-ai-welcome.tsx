@@ -168,6 +168,7 @@ export function SteelAiWelcome() {
               <SteelAgentAvatarView
                 avatarConfig={agent.data.avatarConfig}
                 size={56}
+                live
               />
             ) : null}
             <div className='space-y-1.5'>
