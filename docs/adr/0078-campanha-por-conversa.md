@@ -107,3 +107,33 @@ que o modelo não alcança.
   O card diz "Ao confirmar, você declara a base legal X" e a auditoria
   (`crm_campaign`/`accept`) registra `legalBasisDeclared` (quem e a base de cada
   canal ativo). Base vazia no canal ativo é pendência e bloqueia.
+
+## Adendo (2026-12-17): Agente de Campanhas pré-pronto (PR 4)
+
+- O "Agente de Campanhas" é um modelo do catálogo existente
+  (`CHAT_AGENT_TEMPLATES`, id `campaigns`), criado com um clique no assistente
+  de novo agente. Não há sistema paralelo: o modelo só preenche nome,
+  descrição, instruções e a lista de tools do agente comum.
+- Tools: prévia, duplicados e estimativa (leitura, automáticas), mais
+  `crm_apollo_propose_import`, `crm_campaign_save_draft` e
+  `crm_campaign_propose_launch`, todas em aprovação. Nenhuma tool de envio
+  direto. Importar e disparar seguem na lista "sempre confirma": mesmo
+  configuradas como AUTO, o runner (`effectiveToolMode`) as transforma em
+  `AiPendingAction`, e só o clique humano executa (ADR 0018/0021).
+- Rotina semanal: nada é agendado na criação (gatilho manual, sem cron). O
+  agente oferece a rotina e, a pedido, chama `agent_set_routine` (modo
+  `BOTH`) com `0 8 * * 1` e `enabled false`: nasce desligada e a pessoa a liga
+  na tela de Agentes. A execução agendada só prospecta (prévia, duplicados,
+  custo estimado), propõe a importação como pendência e termina com um
+  relatório de contagens e custo, sem dados pessoais. O rascunho e o disparo
+  (2ª confirmação) continuam na conversa depois que a importação é aprovada,
+  pois dependem da lista criada por ela e de remetente e base legal que só a
+  pessoa define.
+- Execução simultânea: o despacho agendado reivindica cada ocorrência de forma
+  atômica (`claimOccurrence`) e cada execução é reivindicada uma vez
+  (`QUEUED → RUNNING`); não foi criada trava nova. Auditoria e logs são os do
+  serviço de agentes e do runner (`steel_agent`, `steel_agent_run`), sem PII.
+- `crm_campaign_propose_launch` com id desconhecido ou fora de `DRAFT` devolve
+  os rascunhos disponíveis (nome e id, no máximo 10), como a lista de listas
+  do rascunho; a descrição manda usar o id de `crm_campaign_save_draft`, nunca
+  o nome.

@@ -38,3 +38,16 @@ roda; o resto é escrita e segue aprovação/AUTO. SSRF: mesmo guard dos webhook
 (`checkWebhookUrl`), verificado ao salvar e a cada requisição, sem redirects. A
 resolução de DNS não é fixada na conexão (mesmo nível dos webhooks). Simulações
 de persona não oferecem ferramentas MCP.
+
+## Agente de Campanhas (modelo pronto)
+
+Em Steel IA > Agentes > Novo agente, "Começar de um modelo" > **Agente de
+Campanhas** cria um agente que conduz a prospecção no Apollo e a campanha:
+prévia (sem custo), duplicados, custo estimado, importação, rascunho e
+disparo. Ele só **propõe** a importação e o disparo: ambos viram pendências que
+você confirma com um clique, sempre, inclusive em Autopilot e em rotina.
+
+A rotina semanal não vem ligada. Peça no chat "crie a rotina semanal": o
+agente propõe segundas às 8h, desligada; você a liga na tela do agente. Cada
+execução agendada traz um relatório com contagens e custo estimado, sem dados
+pessoais, e deixa a importação pendente para você aprovar.
