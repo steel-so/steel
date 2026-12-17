@@ -19,6 +19,7 @@ import {
   useShortcut,
   useShortcuts,
 } from '@/app/_components/shortcuts/shortcuts-provider'
+import { setAgentAvatarState } from '@/app/_components/steel-agents/agent-avatar-state-store'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
 import { useAgentAvatarState } from '@/app/_components/steel-agents/use-agent-avatar-state'
 import { SteelIcon } from '@/components/icon/icon'
@@ -162,6 +163,17 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
     ],
     blocked: Boolean(stream.error) || aiDisabled || quotaExhausted,
   })
+  // Publish it for every avatar of this agent (sidebar, top bar, welcome).
+  const chatAgentId = chatAgent.data?.id
+  useEffect(() => {
+    if (chatAgentId) setAgentAvatarState(chatAgentId, avatarState)
+  }, [chatAgentId, avatarState])
+  useEffect(
+    () => () => {
+      if (chatAgentId) setAgentAvatarState(chatAgentId, 'idle')
+    },
+    [chatAgentId],
+  )
 
   const scrollToBottom = useCallback((smooth = false) => {
     const node = scrollRef.current
@@ -383,11 +395,11 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
         avatar={
           chatAgent.data ? (
             <SteelAgentAvatarView
+              agentId={chatAgent.data.id}
               avatarConfig={chatAgent.data.avatarConfig}
               size={28}
               className='shrink-0'
               live
-              state={avatarState}
             />
           ) : null
         }
