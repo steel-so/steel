@@ -23,6 +23,7 @@ import {
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiHistory } from './steel-ai-history'
+import { requestSteelAiAgent } from './steel-ai-open-intent'
 
 /**
  * Agents that can be talked to: chat or both modes, not paused. The Steel AI
@@ -78,7 +79,10 @@ export function SteelAiAgentsNav({
                 active={
                   agentId === agent.id || (agentId === null && agent.isSystem)
                 }
-                onNavigate={onNavigate}
+                onNavigate={() => {
+                  requestSteelAiAgent(agent.id)
+                  onNavigate?.()
+                }}
                 cost={costs.get(agent.id) ?? null}
                 history={{ agentId: agent.id }}
                 onIntent={() => prefetchAgent(agent.id)}

@@ -6,6 +6,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCreateSteelAiConversation } from '@/src/hooks/use-steel-ai'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiNotice } from './steel-ai-notice'
+import {
+  clearSteelAiAgentRequest,
+  isSteelAiAgentCurrent,
+  requestSteelAiAgent,
+} from './steel-ai-open-intent'
 
 /**
  * `/ai` (ADR 0079): opens the agent's single conversation, creating it when
@@ -24,9 +29,17 @@ export function SteelAiAgentOpener({ agentId }: { agentId: string | null }) {
     const key = agentId ?? ''
     if (started.current === key) return
     started.current = key
+    // A mounted opener is the latest request, even when it came from a
+    // plain URL visit instead of a sidebar click.
+    requestSteelAiAgent(agentId)
     mutate(agentId ? { agentId } : {}, {
-      onSuccess: (conversation) =>
-        router.replace(`/${slug}/ai/${conversation.id}`),
+      onSuccess: (conversation) => {
+        // A late answer for an agent that is no longer the one asked for
+        // must not hijack the navigation of the newer click.
+        if (!isSteelAiAgentCurrent(agentId)) return
+        clearSteelAiAgentRequest(agentId)
+        router.replace(`/${slug}/ai/${conversation.id}`)
+      },
     })
   }, [agentId, mutate, router, slug])
 
