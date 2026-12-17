@@ -15,6 +15,7 @@ import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
   aiQuotaExceeded,
+  conflict,
   databaseError,
   forbidden,
   notFound,
@@ -290,6 +291,9 @@ function setup(
   messages.listRecent.mockResolvedValue(ok(options.history ?? []))
   messages.createMany.mockImplementation(async (rows) =>
     ok(rows.map((row) => createFakeAiMessage({ ...(row as object) }) as never)),
+  )
+  messages.createChoiceAnswer.mockImplementation(async (_toolId, row) =>
+    ok(createFakeAiMessage({ ...(row as object) }) as never),
   )
   pendingRepo.create.mockImplementation(async (data) =>
     ok(
@@ -2295,7 +2299,7 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
     })
 
     expectErr(result, 'VALIDATION_ERROR')
-    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(messages.createChoiceAnswer).not.toHaveBeenCalled()
     expect(fake.chatStream).not.toHaveBeenCalled()
   })
 
@@ -2310,7 +2314,7 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
       }),
       'VALIDATION_ERROR',
     )
-    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(messages.createChoiceAnswer).not.toHaveBeenCalled()
   })
 
   it('should refuse a free text when the question does not allow it', async () => {
@@ -2339,7 +2343,7 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
       }),
       'CONFLICT',
     )
-    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(messages.createChoiceAnswer).not.toHaveBeenCalled()
   })
 
   it('should accept a valid id, store it in raw and tell the model the id', async () => {
@@ -2352,20 +2356,18 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
     })
     await drain(result)
 
-    expect(messages.createMany.mock.calls[0][0]).toEqual([
-      {
-        conversationId: 'conv1',
-        role: 'USER',
-        content: 'WhatsApp',
-        raw: {
-          choiceAnswer: {
-            toolCallId: 'c1',
-            optionIds: ['wa'],
-            labels: ['WhatsApp'],
-          },
+    expect(messages.createChoiceAnswer).toHaveBeenCalledWith('tool1', {
+      conversationId: 'conv1',
+      role: 'USER',
+      content: 'WhatsApp',
+      raw: {
+        choiceAnswer: {
+          toolCallId: 'c1',
+          optionIds: ['wa'],
+          labels: ['WhatsApp'],
         },
       },
-    ])
+    })
     const last = fake.requests[0].messages.at(-1)
     expect(last?.content).toContain('WhatsApp')
     expect(last?.content).toContain('ids: wa')
@@ -2381,11 +2383,26 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
     })
     await drain(result)
 
-    expect(messages.createMany.mock.calls[0][0][0]).toMatchObject({
+    expect(messages.createChoiceAnswer.mock.calls[0][1]).toMatchObject({
       content: 'Telegram',
       raw: {
         choiceAnswer: { toolCallId: 'c1', optionIds: [], other: 'Telegram' },
       },
     })
+  })
+
+  it('should refuse with CONFLICT when the locked write finds the card closed', async () => {
+    answering()
+    // Both sends passed the early check; the lock makes the loser fail here.
+    messages.createChoiceAnswer.mockResolvedValue(
+      err(conflict('Esta pergunta já foi respondida ou expirou')),
+    )
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'x',
+      choiceAnswer: { toolCallId: 'c1', optionIds: ['wa'] },
+    })
+
+    expectErr(result, 'CONFLICT')
   })
 })

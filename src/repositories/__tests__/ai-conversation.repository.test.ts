@@ -332,4 +332,37 @@ describe('AiMessageRepository', () => {
       'DATABASE_ERROR',
     )
   })
+
+  it('should write only one answer when two answers race for the same card', async () => {
+    const { workspace, user } = await owner()
+    const conversation = await seedAiConversation(workspace.id, user.id)
+    const tool = await seedAiMessage(conversation.id, {
+      role: 'TOOL',
+      toolCallId: 'c1',
+      toolName: 'ask_user_choice',
+      content: '{}',
+      createdAt: new Date(Date.now() - 1000),
+    })
+    const answer = (content: string) => ({
+      conversationId: conversation.id,
+      role: 'USER' as const,
+      content,
+      raw: { choiceAnswer: { toolCallId: 'c1', optionIds: [content] } },
+    })
+
+    const results = await Promise.all([
+      AiMessageRepository.createChoiceAnswer(tool.id, answer('wa')),
+      AiMessageRepository.createChoiceAnswer(tool.id, answer('em')),
+    ])
+
+    const failed = results.filter((r) => !r.ok)
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    expect(failed).toHaveLength(1)
+    expectErr(failed[0], 'CONFLICT')
+    const users = await prisma.aiMessage.findMany({
+      where: { conversationId: conversation.id, role: 'USER' },
+    })
+    expect(users).toHaveLength(1)
+  })
 })
+

@@ -902,19 +902,28 @@ export const SteelAiChatService = {
       })
     }
 
-    const saved = await AiMessageRepository.createMany([
-      {
-        conversationId,
-        role: 'USER',
-        content,
-        ...(choice && { raw: choice.raw }),
-      },
-    ])
+    const userRow = {
+      conversationId,
+      role: 'USER' as const,
+      content,
+      ...(choice && { raw: choice.raw }),
+    }
+    // A choice answer is written under a lock on the question's TOOL row, so
+    // two concurrent answers cannot both land (the second gets a CONFLICT).
+    const saved = choice
+      ? await AiMessageRepository.createChoiceAnswer(
+          choice.toolMessageId,
+          userRow,
+        )
+      : await AiMessageRepository.createMany([userRow])
     if (!saved.ok) return saved
+    const userMessage = Array.isArray(saved.value)
+      ? saved.value[0]
+      : saved.value
     if (attachments.value.length > 0) {
       const bound = await AiAttachmentRepository.attachToMessage(
         attachments.value.map((a) => a.id),
-        saved.value[0].id,
+        userMessage.id,
       )
       if (!bound.ok) return bound
     }

@@ -16,6 +16,8 @@ import type { AiChoiceAnswerInput } from '@/src/schemas/steel-ai.schema'
 
 /** A choice answer that passed the server-side revalidation. */
 export interface ResolvedChoiceAnswer {
+  /** The TOOL row that holds the question; it is locked when saving. */
+  toolMessageId: string
   /** Human-readable text of the USER message (labels, or the free text). */
   content: string
   /** Stored in the USER message `raw`. */
@@ -74,6 +76,7 @@ export async function resolveChoiceAnswer(
     ...(checked.value.other && { other: checked.value.other }),
   }
   return ok({
+    toolMessageId: row.value.id,
     content: checked.value.other ?? labels.join(', '),
     raw: { [CHOICE_ANSWER_RAW_KEY]: answer } as Prisma.InputJsonValue,
     note: choiceAnswerNote(answer),
