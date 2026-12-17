@@ -14,14 +14,19 @@ export function SteelAiChatStarters({
   modules,
   agentModeEnabled,
   disabled,
+  agentMode = null,
   onPick,
 }: {
   modules: AiModuleDTO[]
   agentModeEnabled: boolean
   disabled?: boolean
+  /** Fixed chat mode of the agent (null = the starter's own mode). */
+  agentMode?: AiConversationModeDTO | null
   onPick: (prompt: string, mode: AiConversationModeDTO) => void
 }) {
-  const starters = steelAiStartersFor(modules, agentModeEnabled)
+  const starters = steelAiStartersFor(modules, agentModeEnabled).map(
+    (starter) => ({ ...starter, mode: agentMode ?? starter.mode }),
+  )
   if (starters.length === 0) return null
   return (
     <div className='space-y-1 pt-10'>
