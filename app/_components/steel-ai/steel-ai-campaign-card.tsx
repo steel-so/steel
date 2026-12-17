@@ -124,7 +124,6 @@ function PreviewBody({ card }: { card: Card<'apollo_preview'> }) {
             {card.sample.map((person, index) => (
               <li
                 // The sample has no stable id by design (no Apollo ids).
-                // biome-ignore lint/suspicious/noArrayIndexKey: ordered, static list
                 key={index}
                 className='flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2'
               >
