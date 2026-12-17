@@ -73,6 +73,28 @@ export function readAgentAvatarConfig(raw: unknown): AgentAvatarConfig {
 /** Gallery of silhouettes of the library. */
 export const AVATAR_SHAPES: AvatarDefinition[] = examples
 
+/** Body colours offered by the avatar editor (hex is what gets stored). */
+export const AVATAR_COLORS = [
+  { key: 'blue', label: 'Azul', hex: '#3b82f6' },
+  { key: 'red', label: 'Vermelho', hex: '#ef4444' },
+  { key: 'orange', label: 'Laranja', hex: '#f97316' },
+  { key: 'yellow', label: 'Amarelo', hex: '#eab308' },
+  { key: 'lime', label: 'Lima', hex: '#84cc16' },
+  { key: 'green', label: 'Verde', hex: '#22c55e' },
+  { key: 'teal', label: 'Turquesa', hex: '#14b8a6' },
+  { key: 'sky', label: 'Celeste', hex: '#38bdf8' },
+  { key: 'royal', label: 'Safira', hex: '#2563eb' },
+  { key: 'navy', label: 'Marinho', hex: '#3730a3' },
+  { key: 'indigo', label: 'Índigo', hex: '#6366f1' },
+  { key: 'violet', label: 'Violeta', hex: '#8b5cf6' },
+  { key: 'magenta', label: 'Magenta', hex: '#d946ef' },
+  { key: 'pink', label: 'Rosa', hex: '#f472b6' },
+  { key: 'crimson', label: 'Carmim', hex: '#be123c' },
+  { key: 'brown', label: 'Marrom', hex: '#92400e' },
+  { key: 'sand', label: 'Areia', hex: '#d6b98c' },
+  { key: 'gray', label: 'Cinza', hex: '#9ca3af' },
+] as const
+
 export const AVATAR_EYE_SIZES = [
   { id: 'small', label: 'Pequenos', scale: 0.85 },
   { id: 'normal', label: 'Normais', scale: 1 },

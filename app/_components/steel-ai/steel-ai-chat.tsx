@@ -19,6 +19,7 @@ import {
   useShortcuts,
 } from '@/app/_components/shortcuts/shortcuts-provider'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
+import { useAgentAvatarState } from '@/app/_components/steel-agents/use-agent-avatar-state'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
@@ -73,6 +74,14 @@ const STICK_THRESHOLD_PX = 80
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
 export function SteelAiChat({ conversationId }: { conversationId: string }) {
+  // Keyed so a hidden (Activity) or reused screen never carries the draft,
+  // stream, scroll and handoff of another conversation over.
+  return (
+    <SteelAiChatView key={conversationId} conversationId={conversationId} />
+  )
+}
+
+function SteelAiChatView({ conversationId }: { conversationId: string }) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -132,6 +141,20 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const quotaExhausted = quota
     ? isQuotaExceeded(quota.usedUsd, quota.quotaUsd)
     : false
+
+  // Avatar state from signals the chat already has (no extra requests).
+  const lastReply = [...(messages.data ?? [])]
+    .reverse()
+    .find((message) => message.role === 'ASSISTANT')
+  const avatarState = useAgentAvatarState({
+    isStreaming: stream.isStreaming,
+    toolCalls: stream.live?.toolCalls ?? [],
+    pendingActions: [
+      ...(stream.live?.pendingActions ?? []),
+      ...(lastReply?.pendingActions ?? []),
+    ],
+    blocked: Boolean(stream.error) || aiDisabled || quotaExhausted,
+  })
 
   const scrollToBottom = useCallback((smooth = false) => {
     const node = scrollRef.current
@@ -324,7 +347,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
     : null
 
   return (
-    <div className='flex h-full w-full min-w-0 flex-col'>
+    <div className='flex h-full w-full min-w-0 flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
       <SteelAiTopBar
         title={
           conversation.data ? conversation.data.title || STEEL_AI_UNTITLED : ''
@@ -344,8 +367,10 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
           chatAgent.data ? (
             <SteelAgentAvatarView
               avatarConfig={chatAgent.data.avatarConfig}
-              size={24}
+              size={28}
               className='shrink-0'
+              live
+              state={avatarState}
             />
           ) : null
         }

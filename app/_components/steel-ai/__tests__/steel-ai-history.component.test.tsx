@@ -109,6 +109,56 @@ describe('<SteelAiHistory />', () => {
     )
   })
 
+  it('moves a conversation to the pinned group before the server answers', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockFetch([
+      {
+        method: 'PATCH',
+        match: '/ai/conversations/',
+        handler: async () => {
+          await gate
+          return LIST[1]
+        },
+      },
+      { match: /\/ai\/conversations(\?|$)/, data: LIST },
+    ])
+    renderSteelAi(<SteelAiHistory />)
+    await openMenu('Pipeline do trimestre')
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Fixar' }))
+
+    await waitFor(() => {
+      const pinned = screen.getByText('Fixadas').closest('section')
+      expect(
+        within(pinned as HTMLElement).getByText('Pipeline do trimestre'),
+      ).toBeTruthy()
+    })
+    release()
+  })
+
+  it('puts the old state back when the update is refused', async () => {
+    mockFetch([
+      {
+        method: 'PATCH',
+        match: '/ai/conversations/',
+        status: 500,
+        error: 'falhou',
+      },
+      { match: /\/ai\/conversations(\?|$)/, data: LIST },
+    ])
+    renderSteelAi(<SteelAiHistory />)
+    await openMenu('Pipeline do trimestre')
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Fixar' }))
+
+    await waitFor(() => expect(notify.error).toHaveBeenCalled())
+    const recent = screen.getByText('Recentes').closest('section')
+    expect(
+      within(recent as HTMLElement).getByText('Pipeline do trimestre'),
+    ).toBeTruthy()
+  })
+
   it('deletes after confirmation and leaves the open conversation', async () => {
     const spy = setup()
     renderSteelAi(<SteelAiHistory />)
