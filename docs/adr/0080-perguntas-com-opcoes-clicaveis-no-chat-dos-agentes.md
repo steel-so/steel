@@ -45,7 +45,7 @@ leitura `ask_user_choice`, e a tela mostra um cartão com opções clicáveis.
   {
     question: string
     kind: 'single' | 'multi' | 'entity' | 'confirm'
-    entityType?: 'mailing_list' | 'whatsapp_template' | 'channel' | 'segment' | …
+    entityType?: 'mailing_list' | 'whatsapp_template' | 'campaign_channel' | 'whatsapp_connection' | 'segment' | …
     options?: { id: string; label: string; description?: string }[]
     allowOther?: boolean
   }
@@ -91,7 +91,7 @@ perguntas de conversa ("quer incluir o canal e-mail também?").
 - Nunca pedir ID nem listar campos em texto.
 - Uma pergunta por cartão.
 - Padrões sensatos já pré-selecionados.
-- Fluxo de campanha: coletar canal, listas, template e janela/intervalo com
+- Fluxo de campanha: coletar canal da campanha (WhatsApp ou e-mail; `campaign_channel`), o número de WhatsApp (`whatsapp_connection`, só se o canal for WhatsApp), listas, template e janela/intervalo com
   cartões; então chamar `crm_campaign_save_draft` e mostrar o cartão de
   campanha existente (`steel-ai-campaign-card`), em vez de perguntas em texto.
 
