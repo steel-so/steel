@@ -24811,7 +24811,7 @@
         "tags": ["Steel AI"],
         "summary": "Listar conversas",
         "operationId": "getWorkspacesByIdAiConversations",
-        "description": "Conversas do usuário no workspace: fixadas primeiro, depois `updatedAt` desc (máx. 100). `q` filtra pelo título.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Conversas do usuário com um agente (`agentId`; ausente = agente de sistema Steel AI): fixadas primeiro, depois `updatedAt` desc (máx. 100). `q` filtra pelo título. `archived=true` lista o histórico somente leitura em vez da conversa ativa.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -24834,6 +24834,15 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "const": "true"
             }
           }
         ],
@@ -24884,9 +24893,9 @@
       },
       "post": {
         "tags": ["Steel AI"],
-        "summary": "Criar conversa",
+        "summary": "Abrir a conversa do agente",
         "operationId": "postWorkspacesByIdAiConversations",
-        "description": "Abre uma conversa vazia. `mode`: `EXPLORE` (Ask, só leitura, padrão), `AGENT` (Build: propõe escritas que o usuário confirma) `AUTOPILOT` (escritas executam na hora, registradas no histórico de ações da IA) ou `TEST` (Teste: leituras reais, escritas simuladas — disponível sempre que a IA está ligada). `modelKey` opcional fixa o modelo da conversa.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Obtém ou cria (idempotente) a única conversa ativa do usuário com o agente `agentId` (ausente = agente de sistema Steel AI); se já existe, devolve a existente e ignora `mode`/`modelKey`. O agente precisa aceitar conversa e o workspace não pode estar em parada de emergência. `mode`: `EXPLORE` (Ask, só leitura, padrão), `AGENT` (Build: propõe escritas que o usuário confirma) `AUTOPILOT` (escritas executam na hora, registradas no histórico de ações da IA) ou `TEST` (Teste: leituras reais, escritas simuladas — disponível sempre que a IA está ligada). `modelKey` opcional fixa o modelo da conversa.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -24932,7 +24941,7 @@
         },
         "responses": {
           "201": {
-            "description": "Conversa criada.",
+            "description": "Conversa criada ou a já existente (sempre 201).",
             "content": {
               "application/json": {
                 "schema": {
@@ -226113,6 +226122,7 @@
             "type": ["string", "null"]
           },
           "agentId": {
+            "description": "Agente da conversa. `null` só em linhas legadas ainda sem backfill.",
             "type": ["string", "null"]
           },
           "pinnedAt": {
@@ -226126,6 +226136,18 @@
               }
             ]
           },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preenchido = histórico somente leitura. A conversa ativa de um agente não é arquivada."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -226135,7 +226157,17 @@
             "format": "date-time"
           }
         },
-        "required": ["id", "title", "mode", "modelKey", "agentId", "pinnedAt", "createdAt", "updatedAt"],
+        "required": [
+          "id",
+          "title",
+          "mode",
+          "modelKey",
+          "agentId",
+          "pinnedAt",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
         "description": "Conversa com o Steel AI (privada do usuário)."
       },
       "AiDigestSettings": {
@@ -284846,6 +284878,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "isSystem": {
+            "type": "boolean",
+            "description": "Agente de sistema \"Steel AI\" do workspace (criado sob demanda): não pode ser excluído e só avatar e modelo são editáveis."
+          },
           "owner": {
             "anyOf": [
               {
@@ -285027,6 +285063,7 @@
           "timezone",
           "eventKey",
           "enabled",
+          "isSystem",
           "owner",
           "createdById",
           "maxToolRounds",
@@ -286260,6 +286297,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "isSystem": {
+            "type": "boolean",
+            "description": "Agente de sistema \"Steel AI\" do workspace (criado sob demanda): não pode ser excluído e só avatar e modelo são editáveis."
+          },
           "owner": {
             "anyOf": [
               {
@@ -286452,6 +286493,7 @@
           "timezone",
           "eventKey",
           "enabled",
+          "isSystem",
           "owner",
           "createdById",
           "maxToolRounds",
