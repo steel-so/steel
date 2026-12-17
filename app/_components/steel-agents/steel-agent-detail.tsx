@@ -47,6 +47,7 @@ import {
   TEST_RUN_LABEL,
   TRIGGER_LABEL,
 } from './steel-agent-labels'
+import { SteelAgentRoutine } from './steel-agent-routine'
 import { SteelAgentSimulations } from './steel-agent-simulations'
 import { SteelAgentVersions } from './steel-agent-versions'
 import { SteelCustomAgentSettings } from './steel-custom-agent-settings'
@@ -361,7 +362,16 @@ function SteelAgentDetailView({
               agent={data}
               canEdit={canRun}
               initialTab={initialTab}
-              routines={routineTabs}
+              routines={
+                <>
+                  <SteelAgentRoutine
+                    workspaceId={workspaceId}
+                    agent={data}
+                    canEdit={canRun}
+                  />
+                  {routineTabs}
+                </>
+              }
             />
           ) : (
             routineTabs
