@@ -4,6 +4,7 @@ import { databaseError, forbidden } from '@/src/errors'
 import {
   APOLLO_AI_IMPORT_MAX_CONTACTS,
   APOLLO_AI_IMPORT_MAX_CREDITS,
+  APOLLO_AI_IMPORT_MAX_PAGES,
 } from '@/src/lib/integrations/apollo-ai-import'
 import { err, ok } from '@/src/lib/result'
 import { ApolloProposeImportSchema } from '@/src/schemas/crm-apollo-campaign.schema'
@@ -401,6 +402,60 @@ describe('CrmApolloCampaignService.runImport', () => {
     expectErr(
       await CrmApolloCampaignService.runImport('u1', 'ws1', input()),
       'FORBIDDEN',
+    )
+    expect(createImport).not.toHaveBeenCalled()
+  })
+})
+
+describe('CrmApolloCampaignService.runImport — repeated and parallel confirms', () => {
+  it('replans on every confirmation: a second confirm of the same proposal imports nobody twice', async () => {
+    search.mockImplementation(paged(300, 4))
+    expectOk(
+      await CrmApolloCampaignService.runImport('u1', 'ws1', input()),
+    )
+    expect(createImport).toHaveBeenCalledTimes(1)
+
+    // After the first import everyone is already imported (same Apollo ids).
+    search.mockImplementation(paged(300, 1))
+    expectErr(
+      await CrmApolloCampaignService.runImport('u1', 'ws1', input()),
+      'VALIDATION_ERROR',
+    )
+    expect(createImport).toHaveBeenCalledTimes(1)
+    expect(createList).toHaveBeenCalledTimes(1)
+  })
+
+  it('never reads past the page ceiling while looking for new people', async () => {
+    search
+      .mockImplementationOnce(paged(300))
+      .mockImplementation(paged(5000, 1))
+
+    expectErr(
+      await CrmApolloCampaignService.runImport('u1', 'ws1', input()),
+      'VALIDATION_ERROR',
+    )
+    const pages = search.mock.calls.map(([, , dto]) => dto.page)
+    expect(Math.max(...pages)).toBeLessThanOrEqual(APOLLO_AI_IMPORT_MAX_PAGES)
+    expect(createImport).not.toHaveBeenCalled()
+  })
+
+  it('re-applies the contact and credit ceilings at confirmation time', async () => {
+    search.mockImplementation(paged(500))
+    expectErr(
+      await CrmApolloCampaignService.runImport(
+        'u1',
+        'ws1',
+        input({ quantity: 150, revealPhones: true }),
+      ),
+      'VALIDATION_ERROR',
+    )
+    expectErr(
+      await CrmApolloCampaignService.runImport(
+        'u1',
+        'ws1',
+        input({ quantity: APOLLO_AI_IMPORT_MAX_CONTACTS + 1 }),
+      ),
+      'VALIDATION_ERROR',
     )
     expect(createImport).not.toHaveBeenCalled()
   })
