@@ -160,7 +160,9 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
         {
           content: text,
           mode: sendMode,
-          ...(options.modelKey && { modelKey: options.modelKey }),
+          // An agent's model is the agent's own: the server ignores this.
+          ...(options.modelKey &&
+            !conversation.data?.agentId && { modelKey: options.modelKey }),
           attachmentIds: attachments.map((a) => a.id),
         },
         { attachments },
@@ -184,7 +186,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
       }
       return true
     },
-    [stream.send, queryClient, workspaceId],
+    [stream.send, queryClient, workspaceId, conversation.data?.agentId],
   )
 
   const changeModel = useCallback(
@@ -332,6 +334,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
               workspaceId={workspaceId}
               agentId={chatAgent.data.id}
               modelKey={chatAgent.data.modelKey}
+              ownerId={chatAgent.data.owner?.id ?? null}
             />
           ) : null
         }

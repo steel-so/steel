@@ -3,9 +3,11 @@
 import { notify } from '@/lib/notify'
 import {
   type SteelAgentInput,
+  useSteelAgentCatalog,
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
+import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiModelSearchPicker } from './steel-ai-model-search-picker'
 
 /**
@@ -17,15 +19,23 @@ export function SteelAiAgentModelControl({
   workspaceId,
   agentId,
   modelKey,
+  ownerId,
 }: {
   workspaceId: string
   agentId: string
   /** The agent's stored model; null = the workspace default. */
   modelKey: string | null
+  /** Owner of the agent; owners and managers may edit it. */
+  ownerId: string | null
 }) {
+  const { userId } = useSteelAiWorkspace()
+  const catalog = useSteelAgentCatalog(workspaceId)
   const capabilities = useSteelAiCapabilities(workspaceId)
   const update = useUpdateSteelAgent(workspaceId, agentId)
   const caps = capabilities.data
+  // Same rule as the agent settings ("Cérebro"): manager or owner.
+  const canEdit =
+    (catalog.data?.canManage ?? false) || (!!userId && ownerId === userId)
   if (!caps || caps.models.length === 0) return null
 
   function change(next: string | null) {
@@ -39,7 +49,7 @@ export function SteelAiAgentModelControl({
       defaultKey={caps.modelKey}
       value={modelKey}
       onChange={change}
-      disabled={update.isPending}
+      disabled={!canEdit || update.isPending}
       className='max-w-40 sm:max-w-56'
     />
   )
