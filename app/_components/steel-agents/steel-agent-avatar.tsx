@@ -15,9 +15,12 @@ export interface AgentAvatarProps {
   /** Body color as #rgb or #rrggbb. Invalid values fall back to the library default. */
   color?: string
   className?: string
+  /** Accessible name. Defaults to "Avatar do agente". */
+  label?: string
 }
 
-function resolveDefinition(config: unknown): AvatarDefinition {
+/** Valid definition of a stored config, or the default shape. */
+export function resolveAgentAvatarDefinition(config: unknown): AvatarDefinition {
   if (config != null) {
     const result = validateAvatar(config)
     if (result.ok) return result.value
@@ -36,12 +39,13 @@ export function AgentAvatar({
   size = DEFAULT_SIZE,
   color,
   className,
+  label = 'Avatar do agente',
 }: AgentAvatarProps) {
-  const svg = renderAvatarSvg(resolveDefinition(config), { size, color })
+  const svg = renderAvatarSvg(resolveAgentAvatarDefinition(config), { size, color })
   return (
     <span
       role='img'
-      aria-label='Avatar do agente'
+      aria-label={label}
       data-testid='agent-avatar'
       className={className}
       style={{ display: 'inline-block', width: size, height: size }}

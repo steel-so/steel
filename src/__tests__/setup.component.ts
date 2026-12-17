@@ -24,6 +24,14 @@ vi.mock('better-auth/react', () => {
   return { createAuthClient: () => inert([]) }
 })
 
+// The animated avatar lib needs canvas/WebGL, which jsdom lacks. Component
+// tests get an inert one (the static avatar stays); the avatar tests mock it
+// themselves to assert mount/update/destroy.
+vi.mock('open-bot-avatar/dom', () => ({
+  mountAvatar: () => ({ update: () => {}, destroy: () => {} }),
+}))
+vi.mock('open-bot-avatar/materials/fluffy', () => ({ fluffy: {} }))
+
 // jsdom lacks a handful of layout/browser APIs that Base UI, input-otp,
 // cmdk and friends touch on mount. Minimal no-op polyfills keep those
 // components renderable; tests assert behavior, never layout.
