@@ -1,6 +1,5 @@
 import {
   steelAgentChatUnavailable,
-  steelAgentDisabled,
   steelAgentsPaused,
 } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -13,8 +12,9 @@ import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-gover
 
 /**
  * The agent a conversation is held with, only if it may talk right now:
- * same workspace, chat enabled in its mode, active, and the workspace
- * emergency stop (governance kill switch) off. Never throws.
+ * same workspace, chat enabled in its mode and the workspace emergency
+ * stop (governance kill switch) off. The agent's `enabled` switch only
+ * governs autonomous runs (runner/dispatcher), never the chat. Never throws.
  */
 export async function resolveChatAgent(
   workspaceId: string,
@@ -25,7 +25,6 @@ export async function resolveChatAgent(
   if (!agentAcceptsChat(agent.value.mode)) {
     return err(steelAgentChatUnavailable())
   }
-  if (!agent.value.enabled) return err(steelAgentDisabled())
   const policy = await SteelAgentPolicyRepository.find(workspaceId)
   if (!policy.ok) return policy
   if (policy.value?.killedAt) return err(steelAgentsPaused())

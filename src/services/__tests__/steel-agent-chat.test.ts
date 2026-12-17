@@ -47,9 +47,17 @@ describe('resolveChatAgent()', () => {
     )
   })
 
-  it('refuses a paused agent', async () => {
+  it('still chats with an agent whose autonomous runs are switched off', async () => {
     setup({ enabled: false })
-    expectErr(await resolveChatAgent('ws1', 'a1'), 'STEEL_AGENT_DISABLED')
+    expect(expectOk(await resolveChatAgent('ws1', 'a1')).id).toBe('a1')
+  })
+
+  it('keeps refusing a switched-off agent that has no chat mode', async () => {
+    setup({ enabled: false, mode: 'AUTONOMOUS' })
+    expectErr(
+      await resolveChatAgent('ws1', 'a1'),
+      'STEEL_AGENT_CHAT_UNAVAILABLE',
+    )
   })
 
   it('respects the workspace kill switch', async () => {
