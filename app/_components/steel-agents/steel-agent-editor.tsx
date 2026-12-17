@@ -39,10 +39,9 @@ import type {
   SteelAgentTriggerTypeDTO,
 } from '@/types/steel-agent'
 import { SteelAgentDelegation } from './steel-agent-delegation'
-import { CRON_PRESETS, TIMEZONES, TRIGGER_LABEL } from './steel-agent-labels'
+import { TRIGGER_LABEL } from './steel-agent-labels'
 import { SteelAgentToolPicker } from './steel-agent-tool-picker'
-
-const CUSTOM = '__custom__'
+import { SteelAgentTriggerFields } from './steel-agent-trigger-fields'
 
 function initialState(
   agent: SteelAgentDTO | undefined,
@@ -144,9 +143,6 @@ export function SteelAgentEditor({
     ((catalog.data?.canCreate ?? false) &&
       (!agent || agent.createdById === currentUserId))
   const disabled = !canEdit || saving
-  const preset = CRON_PRESETS.some((p) => p.cron === form.cron)
-    ? (form.cron as string)
-    : CUSTOM
   const hasWrites = form.tools.some(
     (t) => tools.find((tool) => tool.name === t.toolName)?.kind !== 'READ',
   )
@@ -273,100 +269,12 @@ export function SteelAgentEditor({
           </Select>
         </Field>
 
-        {form.triggerType === 'SCHEDULE' ? (
-          <div className='grid gap-4 sm:grid-cols-3'>
-            <Field>
-              <FieldLabel>Frequência</FieldLabel>
-              <Select
-                items={[
-                  ...CRON_PRESETS.map((p) => ({
-                    value: p.cron,
-                    label: p.label,
-                  })),
-                  { value: CUSTOM, label: 'Personalizada (cron)' },
-                ]}
-                value={preset}
-                disabled={disabled}
-                onValueChange={(next) => {
-                  if (next && next !== CUSTOM) set('cron', next as string)
-                  if (next === CUSTOM) set('cron', '')
-                }}
-              >
-                <SelectTrigger aria-label='Frequência' className='w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CRON_PRESETS.map((p) => (
-                    <SelectItem key={p.cron} value={p.cron}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value={CUSTOM}>Personalizada (cron)</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor='agent-cron'>Expressão cron</FieldLabel>
-              <Input
-                id='agent-cron'
-                value={form.cron ?? ''}
-                disabled={disabled}
-                onChange={(e) => set('cron', e.target.value)}
-                placeholder='minuto hora dia mês dia-da-semana'
-                className='font-mono'
-              />
-            </Field>
-            <Field>
-              <FieldLabel>Fuso horário</FieldLabel>
-              <Select
-                items={TIMEZONES.map((tz) => ({ value: tz, label: tz }))}
-                value={form.timezone}
-                disabled={disabled}
-                onValueChange={(next) =>
-                  next && set('timezone', next as string)
-                }
-              >
-                <SelectTrigger aria-label='Fuso horário' className='w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TIMEZONES.map((tz) => (
-                    <SelectItem key={tz} value={tz}>
-                      {tz}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-        ) : null}
-
-        {form.triggerType === 'EVENT' ? (
-          <Field>
-            <FieldLabel>Evento</FieldLabel>
-            <Select
-              items={events.map((e) => ({ value: e.key, label: e.label }))}
-              value={form.eventKey ?? ''}
-              disabled={disabled}
-              onValueChange={(next) => next && set('eventKey', next as string)}
-            >
-              <SelectTrigger aria-label='Evento' className='w-full sm:w-96'>
-                <SelectValue placeholder='Escolha o evento' />
-              </SelectTrigger>
-              <SelectContent>
-                {events.map((e) => (
-                  <SelectItem key={e.key} value={e.key}>
-                    {e.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              {events.find((e) => e.key === form.eventKey)?.description ??
-                'O agente roda a cada vez que o evento acontecer.'}
-            </FieldDescription>
-          </Field>
-        ) : null}
+        <SteelAgentTriggerFields
+          value={form}
+          events={events}
+          disabled={disabled}
+          onChange={set}
+        />
       </FieldGroup>
 
       <FieldGroup>
