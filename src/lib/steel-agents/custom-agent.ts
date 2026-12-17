@@ -57,7 +57,7 @@ function avatarOf(answers: CustomAgentAnswers): Record<string, unknown> {
 }
 
 /**
- * Body of a chat agent: manual trigger (no routines, they are offered in the chat and start off), owned by who
+ * Body of a chat agent: manual trigger (no routines; a template may offer one in the chat), owned by who
  * creates it. Creation still goes through the governance of the workspace.
  */
 export function buildCustomAgentInput(

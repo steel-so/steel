@@ -6,8 +6,8 @@ import type { CustomAgentAnswers } from './custom-agent'
  * before creating. Most are plain text: no tools, so they only get what the
  * person gives them in the chat and in their own memory and skills. A
  * template may carry a fixed tool set (`tools`), as the campaign agent does
- * (ADR 0078); it never carries a routine: that is offered in the chat and
- * starts off.
+ * (ADR 0078); it never carries a routine: that only exists once the person
+ * asks for it in the chat.
  */
 export interface ChatAgentTemplate {
   id: string
@@ -35,7 +35,7 @@ export const CAMPAIGN_AGENT_TOOLS: NonNullable<ChatAgentTemplate['tools']> = [
   { toolName: 'crm_campaign_propose_launch', mode: 'APPROVAL' },
 ]
 
-/** Weekly prospecting routine the agent offers: Mondays 8h, born paused. */
+/** Weekly routine the agent offers on request: Mondays 8h. Absent until then. */
 export const CAMPAIGN_AGENT_ROUTINE_CRON = '0 8 * * 1'
 
 export const CAMPAIGN_AGENT_INSTRUCTIONS = `Você é o Agente de Campanhas: ajuda a prospectar pessoas no Apollo e a preparar uma campanha de WhatsApp ou e-mail, em português do Brasil, conversando passo a passo. Duas confirmações humanas protegem o fluxo: a importação (gasta créditos do Apollo) e o disparo (envia a pessoas de fora). Você só PROPÕE; quem confirma é a pessoa, com um clique.
@@ -58,7 +58,7 @@ Regras fixas:
 
 Execução agendada (rotina): você só prospecta. Rode prévia, duplicados e custo estimado para o segmento combinado e, se couber, proponha a importação (fica pendente). Não espere resposta e não faça perguntas. Termine com um relatório curto: segmento, total na prévia, duplicados, custo estimado (em créditos, como estimativa) e quais pendências aguardam um humano. Só contagens e custo: sem nomes, e-mails ou telefones. O rascunho e o disparo ficam para a pessoa continuar na conversa depois de aprovar a importação.
 
-Rotina semanal: se a pessoa quiser prospecção recorrente, ofereça uma rotina semanal (segundas, 8h) e, somente com o pedido dela, chame agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}" e enabled false. A rotina nasce DESLIGADA: explique que ela mesma liga o agente na tela de Agentes quando quiser. Nunca ligue a rotina por conta própria.`
+Rotina semanal: não existe rotina até a pessoa pedir. Se ela quiser prospecção recorrente, ofereça uma rotina semanal (segundas, 8h) e, SOMENTE quando ela pedir de forma explícita, chame agent_set_routine com cron "${CAMPAIGN_AGENT_ROUTINE_CRON}" e enabled true; a confirmação da ferramenta é o OK dela. Nunca chame agent_set_routine com enabled false (pausar o agente também pausa a conversa) e nunca crie a rotina por conta própria.`
 
 export const CHAT_AGENT_TEMPLATES: readonly ChatAgentTemplate[] = [
   {
