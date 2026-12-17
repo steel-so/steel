@@ -4,9 +4,12 @@ import {
   renderAvatarSvg,
   validateAvatar,
 } from 'open-bot-avatar'
+import {
+  DEFAULT_AGENT_AVATAR_COLOR,
+  DEFAULT_AGENT_AVATAR_SHAPE_ID,
+} from '@/src/lib/steel-agents/avatar'
 
 const DEFAULT_SIZE = 40
-const FALLBACK_ID = 'mug'
 
 export interface AgentAvatarProps {
   /** Geometry-only avatar definition (JSON). Invalid or missing falls back to the default. */
@@ -25,7 +28,7 @@ export function resolveAgentAvatarDefinition(config: unknown): AvatarDefinition 
     const result = validateAvatar(config)
     if (result.ok) return result.value
   }
-  return getExample(FALLBACK_ID) as AvatarDefinition
+  return getExample(DEFAULT_AGENT_AVATAR_SHAPE_ID) as AvatarDefinition
 }
 
 /**
@@ -37,7 +40,7 @@ export function resolveAgentAvatarDefinition(config: unknown): AvatarDefinition 
 export function AgentAvatar({
   config,
   size = DEFAULT_SIZE,
-  color,
+  color = DEFAULT_AGENT_AVATAR_COLOR,
   className,
   label = 'Avatar do agente',
 }: AgentAvatarProps) {

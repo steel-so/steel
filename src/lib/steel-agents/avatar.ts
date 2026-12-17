@@ -95,6 +95,14 @@ export const AVATAR_COLORS = [
   { key: 'gray', label: 'Cinza', hex: '#9ca3af' },
 ] as const
 
+/**
+ * Look of an agent with no stored `avatarConfig`: the sidebar, the chat and
+ * the editor all start from this, so what the editor opens on is what the
+ * rest of the app shows.
+ */
+export const DEFAULT_AGENT_AVATAR_COLOR = '#f97316'
+export const DEFAULT_AGENT_AVATAR_SHAPE_ID = 'mug'
+
 export const AVATAR_EYE_SIZES = [
   { id: 'small', label: 'Pequenos', scale: 0.85 },
   { id: 'normal', label: 'Normais', scale: 1 },

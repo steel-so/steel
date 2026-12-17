@@ -3,6 +3,7 @@
 import type { AvatarDefinition } from 'open-bot-avatar'
 import type { MountedAvatar } from 'open-bot-avatar/dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { DEFAULT_AGENT_AVATAR_COLOR } from '@/src/lib/steel-agents/avatar'
 import {
   AgentAvatar,
   resolveAgentAvatarDefinition,
@@ -61,7 +62,7 @@ function materialOf(lib: AvatarLib, material: AgentAvatarMaterial) {
 export function AgentAvatarLive({
   config,
   size = DEFAULT_SIZE,
-  color,
+  color = DEFAULT_AGENT_AVATAR_COLOR,
   state = 'idle',
   material = 'fluffy',
   still = false,

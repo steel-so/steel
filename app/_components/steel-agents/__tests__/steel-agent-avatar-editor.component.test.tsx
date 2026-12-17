@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { examples } from 'open-bot-avatar'
 import { describe, expect, it, vi } from 'vitest'
 import { SteelAgentAvatarEditor } from '../steel-agent-avatar-editor'
+import { DEFAULT_AGENT_AVATAR_COLOR } from '@/src/lib/steel-agents/avatar'
 import { SteelAgentAvatarView } from '../steel-agent-avatar-view'
 
 describe('SteelAgentAvatarEditor', () => {
@@ -62,5 +63,20 @@ describe('SteelAgentAvatarEditor preview', () => {
     fireEvent.click(working)
     expect((working as HTMLInputElement).checked).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('default avatar shared by the editor and the sidebar', () => {
+  it('opens the editor on the colour the avatar view renders', () => {
+    render(<SteelAgentAvatarEditor value={{}} onChange={vi.fn()} />)
+    const checked = document.querySelector<HTMLInputElement>(
+      'input[name="avatar-color"]:checked',
+    )
+    expect(checked?.getAttribute('aria-label')).toBe('Laranja')
+
+    const { container } = render(<SteelAgentAvatarView avatarConfig={null} />)
+    expect(container.innerHTML.toLowerCase()).toContain(
+      DEFAULT_AGENT_AVATAR_COLOR,
+    )
   })
 })
