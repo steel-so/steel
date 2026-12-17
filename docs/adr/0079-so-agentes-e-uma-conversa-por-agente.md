@@ -148,3 +148,8 @@ arquivamento volta a permitir várias conversas por agente e usuário.
 - **Decisão aceita:** `ensureSystemAgent` roda no `GET` da lista com
   `includeSystem=true` (escrita na leitura), de forma idempotente e tolerante a
   corrida, para o agente existir desde a primeira visita.
+- **Índice parcial:** o índice único parcial de `ai_conversations` é criado na
+  migração normal, sem `CONCURRENTLY`, depois de arquivar as conversas
+  excedentes. A contagem de linhas da tabela não foi verificada (sem acesso
+  de leitura ao banco). Se o QA ou o deploy notar lentidão, a alternativa é um
+  índice `CONCURRENTLY` em migração separada.
