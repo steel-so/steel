@@ -72,7 +72,9 @@ describe('SteelAiModelSearchPicker', () => {
 
   it('does not report the model already selected', async () => {
     const onChange = open()
-    fireEvent.click(await screen.findByRole('button', { name: /GPT-4o mini/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: /GPT-4o mini/, pressed: true }),
+    )
     expect(onChange).not.toHaveBeenCalled()
   })
 })
