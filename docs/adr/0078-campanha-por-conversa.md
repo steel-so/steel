@@ -66,3 +66,26 @@ que o modelo não alcança.
   Limitação: o e-mail só é conhecido após o enriquecimento, então o crédito
   daquela pessoa já foi gasto; o teto (novos × 9) não desconta leads de outra
   origem (cadastro manual, CSV).
+
+## Adendo (2026-12-17): implementação do PR 3c (confirmação 2)
+
+- Sem infraestrutura nova de envio: `crm_campaign_propose_launch` só propõe;
+  ao confirmar, o servidor revalida e chama o `CrmCampaignService.launch`
+  existente sobre o rascunho `DRAFT` (plano, opt-out/descadastro, janela e
+  ritmo, link de clique/abertura e webhook do Resend, ADR 0065). Entra na
+  lista "sempre confirma": ignora Autopilot no chat, MCP, Steel Agents e
+  WhatsApp.
+- Travas antes de propor e de novo ao confirmar: campanha em `DRAFT` sem
+  pendências, número/template `RED` recusa (`assertCampaignSendAllowed`,
+  ADR 0070), público alcançável maior que zero (opt-out e bloqueio já fora) e
+  limite mensal de mensagens de WhatsApp da Comunicação. Campanhas de e-mail
+  não têm limite de plano próprio (o teto mensal é o da newsletter), então a
+  prévia mostra "sem limite aplicável".
+- Idempotência: o claim `PENDING → EXECUTED` da ADR 0018 e a transição
+  só-`DRAFT` do disparo impedem enviar duas vezes; se o resumo mudar entre a
+  prévia e o clique, vale o fingerprint (`AI_PENDING_ACTION_CHANGED`).
+- A prévia traz o aviso de opt-in (orientação, não prova de consentimento) e
+  mostra só contagens; auditoria `crm_campaign`/`accept` e logs sem dados
+  pessoais.
+- Canais: o rascunho e o disparo aceitam WhatsApp (template Meta aprovado) e
+  e-mail, com o descadastro e o link de clique do fluxo existente.

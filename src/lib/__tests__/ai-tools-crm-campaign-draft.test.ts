@@ -74,6 +74,36 @@ describe('crm_campaign_save_draft', () => {
     expect(fields).toMatchObject({ Canal: 'WhatsApp', Listas: 'list-1' })
   })
 
+  it('accepts an e-mail draft with subject and template (not WhatsApp-only)', async () => {
+    const emailArgs = {
+      name: 'Newsletter',
+      channel: 'EMAIL',
+      emailSubject: 'Novidades',
+      emailTemplateId: 'etpl-1',
+      mailingListIds: ['list-1'],
+    }
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, emailArgs),
+    )
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({
+      Canal: 'E-mail',
+      'Assunto do e-mail': 'Novidades',
+    })
+
+    save.mockResolvedValue(
+      ok({ ...saved, channel: 'EMAIL' as const, issues: [] }),
+    )
+    expectOk(await run(crmCampaignSaveDraftTool, emailArgs))
+    expect(save).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ channel: 'EMAIL', emailSubject: 'Novidades' }),
+    )
+  })
+
   it('saves with the context identity and lists what is still missing', async () => {
     save.mockResolvedValue(ok(saved))
 
