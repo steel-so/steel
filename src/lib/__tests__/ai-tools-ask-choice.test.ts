@@ -226,7 +226,7 @@ describe('ask_user_choice — validation', () => {
       'VALIDATION_ERROR',
     )
     expectErr(
-      askUserChoiceTool.parse({ ...SINGLE, entityType: 'channel' }),
+      askUserChoiceTool.parse({ ...SINGLE, entityType: 'campaign_channel' }),
       'VALIDATION_ERROR',
     )
     expectErr(
@@ -425,7 +425,7 @@ describe('ask_user_choice — entity options (server side)', () => {
     ])
   })
 
-  it('should list connected sending numbers as channels without the phone', async () => {
+  it('should list connected sending numbers as whatsapp_connection without the phone', async () => {
     connections.mockResolvedValue(
       ok([
         {
@@ -443,13 +443,39 @@ describe('ask_user_choice — entity options (server side)', () => {
     const data = await dataOf({
       question: 'Qual número?',
       kind: 'entity',
-      entityType: 'channel',
+      entityType: 'whatsapp_connection',
     })
     expect(data.options).toEqual([
       { id: 'c1', label: 'Comercial', description: 'WhatsApp · API oficial' },
     ])
     expect(JSON.stringify(data)).not.toContain('5511')
     expect(JSON.stringify(data)).not.toContain('secret')
+  })
+
+  it('should offer the fixed campaign channels without any service call', async () => {
+    const data = await dataOf({
+      question: 'Qual canal?',
+      kind: 'entity',
+      entityType: 'campaign_channel',
+    })
+    expect(data.options).toEqual([
+      { id: 'WHATSAPP', label: 'WhatsApp' },
+      { id: 'EMAIL', label: 'E-mail' },
+    ])
+    expect(connections).not.toHaveBeenCalled()
+    expect(lists).not.toHaveBeenCalled()
+    expect(templates).not.toHaveBeenCalled()
+  })
+
+  it('should reject the old channel entity type', () => {
+    expectErr(
+      askUserChoiceTool.parse({
+        question: 'Qual?',
+        kind: 'entity',
+        entityType: 'channel',
+      }),
+      'VALIDATION_ERROR',
+    )
   })
 
   it('should filter by search (case and accent insensitive) and keep it in the payload', async () => {

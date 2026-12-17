@@ -1,5 +1,7 @@
+import type { z } from 'zod'
 import { validationError } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
+import { CrmCampaignChannelEnum } from '@/src/schemas/crm-campaign.schema'
 import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
 import { WhatsAppConnectionService } from '@/src/services/whatsapp-connection.service'
 import { WhatsAppTemplateService } from '@/src/services/whatsapp-template.service'
@@ -26,7 +28,8 @@ import {
 export const CHOICE_ENTITY_TYPES = [
   'mailing_list',
   'whatsapp_template',
-  'channel',
+  'campaign_channel',
+  'whatsapp_connection',
 ] as const
 export type ChoiceEntityType = (typeof CHOICE_ENTITY_TYPES)[number]
 
@@ -70,6 +73,11 @@ const PROVIDER_LABELS: Record<string, string> = {
   ZAPI: 'Z-API',
 }
 
+const CAMPAIGN_CHANNEL_LABELS: Record<
+  z.output<typeof CrmCampaignChannelEnum>,
+  string
+> = { WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' }
+
 type Resolver = (ctx: AiToolContext) => Promise<Result<ChoiceOption[]>>
 
 const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
@@ -107,8 +115,20 @@ const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
     )
   },
 
+  // Fixed list of the campaign channel enum: no database call.
+  async campaign_channel() {
+    return ok(
+      CrmCampaignChannelEnum.options
+        .map((channel) => option(channel, CAMPAIGN_CHANNEL_LABELS[channel]))
+        .sort(
+          (a, b) =>
+            (a.id === 'WHATSAPP' ? 0 : 1) - (b.id === 'WHATSAPP' ? 0 : 1),
+        ),
+    )
+  },
+
   // WhatsApp numbers (connections) that are connected and can send.
-  async channel(ctx) {
+  async whatsapp_connection(ctx) {
     const connections = await WhatsAppConnectionService.list(
       ctx.actorId,
       ctx.workspaceId,
