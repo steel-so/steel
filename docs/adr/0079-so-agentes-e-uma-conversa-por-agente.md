@@ -32,14 +32,35 @@ falando com "o Steel AI" ou com um agente.
    abre essa conversa. "Novo chat" e a seção "Recentes" da barra lateral saem.
 3. **Conversas antigas são preservadas** como histórico acessível
    (arquivadas). Nada é apagado e não há merge destrutivo de conversas.
-4. **Modo e modelo são configuração do agente**, não do compositor. O chat
-   mostra apenas um indicador do modo; "Teste" fica como atalho de simulação
-   do agente.
+4. **Modo e modelo são configuração do agente**, não do compositor.
+   - **Modelo e esforço** ficam no topo do chat do agente (dropdown com busca,
+     opção "predefinido" e esforço) e também na seção "Cérebro" das
+     configurações do agente.
+   - **Modo (Ask/Build/Autopilot)** vai para as configurações do agente (seção
+     "Faz" ou "Regras > Permissões"). O Autopilot continua ignorado nas
+     ferramentas sempre-confirmar (ADR 0021).
+   - O chat mostra apenas um indicador do modo; "Teste" fica como atalho de
+     simulação do agente.
 5. **Invariantes mantidos:** isolamento multi-tenant por workspace, kill
    switch do workspace, limites de plano, confirmação no servidor (ADR 0018) e
    Autopilot nunca aplicado às ferramentas sempre-confirmar (ADR 0021).
 
-### Migração futura (não faz parte desta PR)
+### Barra lateral e faixa de fixados (PR próprio, item 8)
+
+Entra em PR separado, depois da implementação das decisões 1 e 2:
+
+- **Barra lateral esquerda** nova: busca, botão "+", agentes fixados em
+  destaque, pastas colapsáveis e uma linha por agente (avatar, nome, hora,
+  prévia da última mensagem e contador de não lidas). Sem "Recentes" e sem
+  "Steel AI" avulso (ele é um agente como os outros).
+- **Faixa direita** com os agentes fixados.
+- Pasta, fixado e ordem podem exigir migração (aditiva), com OK do membro antes
+  do merge, como nas demais.
+- **Os mockups são só referência visual** de outro app (OpenBot). Reproduz-se
+  o layout e o comportamento com os componentes e tokens do Steel, sem copiar
+  código nem marca, e adaptando termos e modelos ao Steel.
+
+### Migração futura das decisões 1 e 2 (não faz parte desta PR)
 
 Esta PR só registra a decisão; nenhum código nem migration muda. Quando
 implementada, cada migração segue estas regras:
