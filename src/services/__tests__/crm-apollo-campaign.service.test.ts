@@ -33,6 +33,11 @@ const resolve = vi.mocked(ApolloSegmentService.resolve)
 const search = vi.mocked(CrmApolloService.search)
 const member = vi.mocked(assertModuleMember)
 const matchKeys = vi.mocked(CrmLeadRepository.findMatchingContactKeys)
+const listActive = vi.mocked(ApolloSegmentService.listActive)
+const ACTIVE_SEGMENTS = [
+  { slug: 'saude', name: 'Saúde' },
+  { slug: 'educacao', name: 'Educação' },
+]
 
 const RATE = { minuteLeft: 1, hourLeft: 1, dayLeft: 1 }
 const person = (n: number, alreadyImported = false) => ({
@@ -65,6 +70,7 @@ beforeEach(() => {
       segments: [{ slug: 'saude', name: 'Saúde' }],
     }),
   )
+  listActive.mockResolvedValue(ok(ACTIVE_SEGMENTS))
   search.mockResolvedValue(ok(searchResult()))
   member.mockResolvedValue(ok({} as never))
   matchKeys.mockResolvedValue(
@@ -117,7 +123,70 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(search.mock.calls[0][2].filters.keywords).toBe('odontologia')
   })
 
-  it('drops every requested keyword when no segment resolves', async () => {
+  it('refuses a missing segment and lists the active ones, with no search', async () => {
+    resolve.mockResolvedValue(
+      ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
+    )
+    const error = expectErr(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({ keywords: ['x'], cities: ['Curitiba, Brazil'] }),
+      ),
+      'VALIDATION_ERROR',
+    )
+
+    expect(error.message).toContain('Segmento “clinicas” não encontrado')
+    expect(error.message).toContain('Saúde (saude)')
+    expect(error.message).toContain('Educação (educacao)')
+    expect(error.details).toMatchObject({
+      availableSegments: ACTIVE_SEGMENTS,
+      applied: {
+        segment: null,
+        segmentNotFound: true,
+        cities: ['Curitiba, Brazil'],
+      },
+    })
+    expect(listActive).toHaveBeenCalledWith(15)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('refuses a missing segment even with a strong title filter', async () => {
+    resolve.mockResolvedValue(
+      ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
+    )
+
+    expectErr(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({ titles: ['Diretor'] }),
+      ),
+      'VALIDATION_ERROR',
+    )
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('refuses city or size alone when no segment was asked for', async () => {
+    const error = expectErr(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({
+          segment: undefined,
+          cities: ['Curitiba, Brazil'],
+          employeeRanges: ['11,50'],
+        }),
+      ),
+      'VALIDATION_ERROR',
+    )
+
+    expect(error.message).toContain('não roda só com cidade ou porte')
+    expect(error.message).toContain('Saúde (saude)')
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('allows a title with no segment when none was requested', async () => {
     resolve.mockResolvedValue(
       ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
     )
@@ -125,23 +194,40 @@ describe('CrmApolloCampaignService.preview', () => {
       await CrmApolloCampaignService.preview(
         'u1',
         'ws1',
-        spec({ keywords: ['x'], cities: ['Curitiba, Brazil'] }),
+        spec({ segment: undefined, titles: ['Diretor'] }),
       ),
     )
 
-    expect(result.applied.segmentNotFound).toBe(true)
-    expect(result.applied.segment).toBeNull()
-    expect(result.applied.droppedKeywords).toEqual(['x'])
-    expect(search.mock.calls[0][2].filters.keywords).toBe('')
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(result.applied.titles).toEqual(['Diretor'])
   })
 
-  it('refuses a search without any filter', async () => {
+  it('says so when the catalog has no active segment', async () => {
     resolve.mockResolvedValue(
       ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
     )
+    listActive.mockResolvedValue(ok([]))
+    const error = expectErr(
+      await CrmApolloCampaignService.preview('u1', 'ws1', spec()),
+      'VALIDATION_ERROR',
+    )
+
+    expect(error.message).toContain('Não há segmentos ativos')
+  })
+
+  it('also refuses duplicates and cost for a missing segment', async () => {
+    resolve.mockResolvedValue(
+      ok({ keywords: [], naicsCodes: [], sicCodes: [], segments: [] }),
+    )
+    const dup = ApolloDuplicateCheckSchema.parse({ segment: 'clinicas' })
+    const cost = ApolloCostEstimateSchema.parse({ segment: 'clinicas' })
 
     expectErr(
-      await CrmApolloCampaignService.preview('u1', 'ws1', spec()),
+      await CrmApolloCampaignService.checkDuplicates('u1', 'ws1', dup),
+      'VALIDATION_ERROR',
+    )
+    expectErr(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', cost),
       'VALIDATION_ERROR',
     )
     expect(search).not.toHaveBeenCalled()
