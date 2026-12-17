@@ -83,6 +83,75 @@ describe('toAiPendingActionDTO()', () => {
   })
 })
 
+describe('campaign cards', () => {
+  const data = {
+    importId: 'imp_1',
+    mailingListId: 'ml_1',
+    listName: 'Clínicas',
+    requested: 40,
+    revealPhones: false,
+    ceilingCredits: 40,
+  }
+
+  it('should expose the card of an executed campaign action', () => {
+    const row = createFakeAiPendingAction({
+      toolName: 'crm_apollo_propose_import',
+      status: 'EXECUTED',
+      result: { summary: 'Importação iniciada', data },
+    })
+    expect(toAiPendingActionDTO(row).campaignCard).toEqual({
+      kind: 'apollo_import',
+      ...data,
+    })
+  })
+
+  it('should not expose a card before the action is executed', () => {
+    const row = createFakeAiPendingAction({
+      toolName: 'crm_apollo_propose_import',
+      status: 'FAILED',
+      result: { summary: 'Falhou', data },
+    })
+    expect(toAiPendingActionDTO(row).campaignCard).toBeUndefined()
+  })
+
+  it('should attach the card of a done campaign read tool call', () => {
+    const rows = [
+      createFakeAiMessage({ id: 'u1', role: 'USER' }),
+      createFakeAiMessage({
+        id: 'a1',
+        role: 'ASSISTANT',
+        content: '',
+        toolCalls: [
+          { id: 'c1', name: 'crm_apollo_estimate_cost', arguments: {} },
+        ],
+      }),
+      createFakeAiMessage({
+        id: 't1',
+        role: 'TOOL',
+        toolCallId: 'c1',
+        content: JSON.stringify({
+          status: 'done',
+          summary: 'Estimativa',
+          data: {
+            totalEntries: 10,
+            quantity: 5,
+            estimatedNew: 5,
+            revealPhones: false,
+            credits: { expected: 5, maxWithoutPhones: 5, max: 45 },
+            balance: { known: false },
+          },
+        }),
+      }),
+    ]
+    const [, turn] = toAiMessageDTOs(rows, [], meta)
+    expect(turn.toolCalls[0].campaignCard).toMatchObject({
+      kind: 'apollo_cost',
+      credits: { max: 45 },
+      balance: { known: false, credits: null },
+    })
+  })
+})
+
 describe('toAiActionLogDTO()', () => {
   it('should map every column', () => {
     const row = createFakeAiActionLog({ id: 'l1' })

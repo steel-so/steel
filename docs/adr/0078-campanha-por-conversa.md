@@ -66,6 +66,7 @@ que o modelo não alcança.
   Limitação: o e-mail só é conhecido após o enriquecimento, então o crédito
   daquela pessoa já foi gasto; o teto (novos × 9) não desconta leads de outra
   origem (cadastro manual, CSV).
+- Permissão das leituras: preview, estimativa, duplicados e plano de importação exigem `leads` CREATE e também `leads` VIEW, pois expõem `alreadyImported` e as contagens de já importados; sem VIEW a recusa não devolve dados parciais.
 
 ## Adendo (2026-12-17): implementação do PR 3c (confirmação 2)
 

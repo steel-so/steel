@@ -1,7 +1,7 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { validationError } from '@/src/errors'
+import { forbidden, validationError } from '@/src/errors'
 import type { AppError } from '@/src/errors/app-error'
 import { APOLLO_MAX_PER_PAGE } from '@/src/lib/integrations/apollo'
 import {
@@ -188,6 +188,20 @@ export async function searchCampaign(
 ): Promise<
   Result<{ built: BuiltCampaignSearch; result: CrmApolloSearchResultDTO }>
 > {
+  // The result marks who is already imported (`alreadyImported`) and feeds
+  // the new-vs-existing counts: that is a read of leads, so VIEW is needed
+  // besides the CREATE the Apollo search asks for. Refused with no data.
+  const reading = await assertModuleMember(actorId, workspaceId, 'CRM', {
+    resource: 'leads',
+    action: 'VIEW',
+  })
+  if (!reading.ok) {
+    return err(
+      forbidden(
+        'Você precisa de permissão para ver leads (CRM) para consultar a Apollo por aqui: a prévia mostra quem já foi importado.',
+      ),
+    )
+  }
   const built = await buildCampaignSearch(spec)
   if (!built.ok) return built
   const result = await CrmApolloService.search(actorId, workspaceId, {
@@ -262,7 +276,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.campaign_preview',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: result.totalEntries,
           sampleSize: sample.length,
@@ -335,6 +349,14 @@ export const CrmApolloCampaignService = {
 
     let provided: CrmApolloDuplicateCheckDTO['provided'] = null
     if (hasKeys || invalid > 0 || ignoredGenericDomains.length > 0) {
+      // Matching typed keys against the workspace's leads discloses whether
+      // a person is already there: that is a read of leads (VIEW), not only
+      // the CREATE the Apollo search asks for.
+      const reading = await assertModuleMember(actorId, workspaceId, 'CRM', {
+        resource: 'leads',
+        action: 'VIEW',
+      })
+      if (!reading.ok) return reading
       const matched = await CrmLeadRepository.findMatchingContactKeys(
         workspaceId,
         keys,
@@ -358,7 +380,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.duplicate_check',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           sampleChecked: sample?.checked ?? null,
           sampleExisting: sample?.alreadyImported ?? null,
@@ -396,7 +418,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.cost_estimate',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: dto.totalEntries,
           quantity: estimate.quantity,
@@ -473,7 +495,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.import_planned',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: dto.totalEntries,
           quantity: estimate.quantity,
@@ -493,7 +515,9 @@ export const CrmApolloCampaignService = {
       isEstimate: true,
       credits: estimate.credits,
       ceilingCredits,
-      message: dto.message,
+      message: input.revealPhones
+        ? `Estimativa (não é valor exato): teto de ${ceilingCredits} créditos Apollo (${estimate.estimatedNew} novos × 9, com celular).`
+        : `Estimativa (não é valor exato): teto de ${ceilingCredits} créditos Apollo (${estimate.estimatedNew} novos × 1, sem celular).`,
       balance: dto.balance,
       applied: built.applied,
       limits: {
@@ -591,7 +615,7 @@ export const CrmApolloCampaignService = {
         logger.error(
           'crm.apollo.import_list_cleanup_failed',
           logFields(
-            { component: 'CrmApolloCampaignService', workspaceId },
+            { component: 'CrmApolloCampaignService', workspaceId, actorId },
             { cause: removed.error.code },
           ),
         )
@@ -616,7 +640,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.import_confirmed',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           importId: created.value.id,
           requested: apolloIds.length,

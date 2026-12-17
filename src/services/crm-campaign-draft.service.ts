@@ -1,13 +1,52 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { ok, type Result } from '@/src/lib/result'
+import { validationError } from '@/src/errors'
+import { err, ok, type Result } from '@/src/lib/result'
 import type {
   SaveCrmCampaignDraftInput,
   UpdateCrmCampaignDTO,
 } from '@/src/schemas/crm-campaign.schema'
 import type { CrmCampaignDraftSavedDTO } from '@/types/crm-campaign'
 import { CrmCampaignService } from './crm-campaign.service'
+import { CrmMailingListService } from './crm-mailing-list.service'
+
+/** Lists named in the refusal for an unknown list id (a reasonable cap). */
+const LIST_HINT_LIMIT = 20
+
+/**
+ * Checks the audience list ids against the workspace's own lists. An id the
+ * model made up is refused with the real lists (name and id only, no contact
+ * data) so it can pick one instead of guessing again.
+ */
+async function assertKnownLists(
+  actorId: string,
+  workspaceId: string,
+  ids: string[] | undefined,
+): Promise<Result<true>> {
+  if (!ids || ids.length === 0) return ok(true)
+  const lists = await CrmMailingListService.list(actorId, workspaceId, {
+    archived: 'include',
+  })
+  if (!lists.ok) return lists
+  const known = new Set(lists.value.map((list) => list.id))
+  const unknown = [...new Set(ids)].filter((id) => !known.has(id))
+  if (unknown.length === 0) return ok(true)
+  const available = lists.value
+    .filter((list) => !list.archivedAt)
+    .slice(0, LIST_HINT_LIMIT)
+    .map((list) => ({ id: list.id, name: list.name }))
+  const hint =
+    available.length > 0
+      ? ` Listas disponíveis: ${available.map((l) => `“${l.name}” (id ${l.id})`).join('; ')}.`
+      : ' Não há listas neste workspace; importe contatos do Apollo para criar uma.'
+  return err(
+    validationError(
+      `Lista de e-mail não encontrada: o id informado não existe neste workspace. Nunca invente ids: use um id da lista abaixo (a importação do Apollo devolve o mailingListId da lista criada).${hint}`,
+      { availableLists: available },
+    ),
+  )
+}
 
 /**
  * Campaign draft saved from the conversation (ADR 0078, PR 3b). The draft is
@@ -86,6 +125,12 @@ export const CrmCampaignDraftService = {
     workspaceId: string,
     input: SaveCrmCampaignDraftInput,
   ): Promise<Result<CrmCampaignDraftSavedDTO>> {
+    const known = await assertKnownLists(
+      actorId,
+      workspaceId,
+      input.mailingListIds,
+    )
+    if (!known.ok) return known
     let campaignId = input.campaignId
     let created = false
     if (!campaignId) {
@@ -128,7 +173,7 @@ export const CrmCampaignDraftService = {
     logger.info(
       'crm.campaign.draft_saved',
       logFields(
-        { component: 'CrmCampaignDraftService', workspaceId },
+        { component: 'CrmCampaignDraftService', workspaceId, actorId },
         {
           campaignId: campaign.id,
           created,

@@ -129,8 +129,55 @@ describe('CrmApolloCampaignService.planImport', () => {
     })
     expect(plan.credits.max).toBe(450)
     expect(plan.message).toContain('Estimativa')
+    expect(plan.message).toContain('teto de 50')
+    expect(plan.message).toContain('50 novos × 1, sem celular')
     expect(createImport).not.toHaveBeenCalled()
     expect(createList).not.toHaveBeenCalled()
+  })
+
+  it('uses new x 9 for the ceiling and the message only with phones', async () => {
+    const plan = expectOk(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ quantity: 100, revealPhones: true }),
+      ),
+    )
+
+    expect(plan.ceilingCredits).toBe(900)
+    expect(plan.message).toContain('teto de 900')
+    expect(plan.message).toContain('100 novos × 9, com celular')
+  })
+
+  it('allows exactly the credit cap and refuses one person above it', async () => {
+    search.mockImplementation(paged(500))
+
+    // Without phones the cap never binds below 200 contacts (200 x 1).
+    const noPhones = expectOk(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ quantity: 200 }),
+      ),
+    )
+    expect(noPhones.ceilingCredits).toBe(200)
+
+    // With phones: 111 x 9 = 999 passes, 112 x 9 = 1008 is refused.
+    expectOk(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ quantity: 111, revealPhones: true }),
+      ),
+    )
+    expectErr(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ quantity: 112, revealPhones: true }),
+      ),
+      'VALIDATION_ERROR',
+    )
   })
 
   it('requires the right to create mailing lists before any search', async () => {
@@ -144,6 +191,21 @@ describe('CrmApolloCampaignService.planImport', () => {
       resource: 'email',
       action: 'CREATE',
     })
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('refuses the plan with list rights but no leads VIEW, without searching', async () => {
+    member.mockImplementation(async (_actor, _ws, _module, required) =>
+      required?.resource === 'leads' && required.action === 'VIEW'
+        ? err(forbidden())
+        : ok({} as never),
+    )
+
+    const refused = expectErr(
+      await CrmApolloCampaignService.planImport('u1', 'ws1', input()),
+      'FORBIDDEN',
+    )
+    expect(refused.message).toMatch(/ver leads/)
     expect(search).not.toHaveBeenCalled()
   })
 
@@ -273,6 +335,7 @@ describe('CrmApolloCampaignService.runImport', () => {
       ...vi.mocked(logger.info).mock.calls,
       ...vi.mocked(auditMutation).mock.calls,
     ])
+    expect(logged).toContain('"actorId":"u1"')
     expect(logged).not.toContain('Ana')
     expect(logged).not.toContain('Curitiba')
     expect(logged).not.toContain('p1"')

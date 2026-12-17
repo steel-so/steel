@@ -31,6 +31,7 @@ vi.mock('@/src/lib/whatsapp/meta-number-quality', () => ({
 }))
 
 import { auditMutation } from '@/lib/axiom/audit'
+import { logger } from '@/lib/axiom/logger'
 import { assertCampaignSendAllowed } from '@/src/lib/whatsapp/campaign-quality-gate'
 import { metaNumberQualityOf } from '@/src/lib/whatsapp/meta-number-quality'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
@@ -395,6 +396,17 @@ describe('CrmCampaignLaunchService.launch', () => {
 
     expect(out.messages).toBe(5)
     expect(launch).toHaveBeenCalledTimes(1)
+  })
+
+  it('logs who launched, the workspace and the counts, without personal data', async () => {
+    await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED)
+    const [event, fields] = vi.mocked(logger.info).mock.calls.at(-1) ?? []
+    expect(event).toBe('crm.campaign.ai_launch_confirmed')
+    expect(fields).toMatchObject({ workspaceId: 'ws-1', actorId: 'u1' })
+    expect(String((fields as { detail: string }).detail)).toContain(
+      '"messages":10',
+    )
+    expect(JSON.stringify(fields)).not.toMatch(/@|\+55|waId|Clínicas/)
   })
 
   it('never puts personal data in the audit trail', async () => {

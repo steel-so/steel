@@ -265,4 +265,43 @@ describe('<SteelAiPendingActionCard />', () => {
     // Still pending: the user confirms the new preview.
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeTruthy()
   })
+
+  it('embeds the campaign card once the action was executed', () => {
+    renderSteelAi(
+      <SteelAiPendingActionCard
+        workspaceId={WS}
+        action={pendingAction({
+          toolName: 'crm_campaign_propose_launch',
+          status: 'EXECUTED',
+          resultSummary: 'Disparo iniciado.',
+          campaignCard: {
+            kind: 'campaign_launch',
+            campaignId: 'camp_1',
+            name: 'Black Friday',
+            status: 'RUNNING',
+            messages: 12,
+          },
+        })}
+      />,
+    )
+    expect(screen.getByRole('region', { name: 'Disparo iniciado' })).toBeTruthy()
+  })
+
+  it('does not show the campaign card while the action is pending', () => {
+    renderSteelAi(
+      <SteelAiPendingActionCard
+        workspaceId={WS}
+        action={pendingAction({
+          campaignCard: {
+            kind: 'campaign_launch',
+            campaignId: 'camp_1',
+            name: 'Black Friday',
+            status: 'RUNNING',
+            messages: 12,
+          },
+        })}
+      />,
+    )
+    expect(screen.queryByRole('region', { name: 'Disparo iniciado' })).toBeNull()
+  })
 })

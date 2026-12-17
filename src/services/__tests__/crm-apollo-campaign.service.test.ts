@@ -286,6 +286,7 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(event).toBe('crm.apollo.campaign_preview')
     const serialized = JSON.stringify(fields)
     expect(serialized).toContain('"workspaceId":"ws1"')
+    expect(serialized).toContain('"actorId":"u1"')
     expect(serialized).not.toContain('Curitiba')
     expect(serialized).not.toContain('Ana')
     expect(serialized).not.toContain('Clínica')
@@ -441,6 +442,25 @@ describe('CrmApolloCampaignService.checkDuplicates', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it('needs leads VIEW to match typed keys against the workspace leads', async () => {
+    member.mockResolvedValueOnce(ok({} as never))
+    member.mockResolvedValueOnce(err(forbidden()))
+
+    expectErr(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ emails: ['a@b.com'] }),
+      ),
+      'FORBIDDEN',
+    )
+    expect(member).toHaveBeenLastCalledWith('u1', 'ws1', 'CRM', {
+      resource: 'leads',
+      action: 'VIEW',
+    })
+    expect(matchKeys).not.toHaveBeenCalled()
+  })
+
   it('propagates repository and search errors', async () => {
     matchKeys.mockResolvedValue(err(forbidden()))
     expectErr(
@@ -559,5 +579,53 @@ describe('CrmApolloCampaignService.estimateCost', () => {
     const [event, fields] = calls[calls.length - 1]
     expect(event).toBe('crm.apollo.cost_estimate')
     expect(JSON.stringify(fields)).not.toContain('Ana')
+  })
+})
+
+describe('CrmApolloCampaignService leads VIEW for already-imported data', () => {
+  const withoutView = () =>
+    member.mockImplementation(async (_actor, _ws, _module, required) =>
+      required?.action === 'VIEW' ? err(forbidden()) : ok({} as never),
+    )
+
+  beforeEach(() => {
+    search.mockResolvedValue(ok(searchResult([person(1, true), person(2)], 40)))
+  })
+
+  it('refuses preview, estimate and the duplicate sample with CREATE but no VIEW', async () => {
+    withoutView()
+
+    const refused = [
+      await CrmApolloCampaignService.preview('u1', 'ws1', spec()),
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', {
+        ...spec(),
+        revealPhones: false,
+      }),
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        ApolloDuplicateCheckSchema.parse({ segment: 'clinicas' }),
+      ),
+    ]
+    for (const result of refused) {
+      expect(expectErr(result, 'FORBIDDEN').message).toMatch(/ver leads/)
+    }
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('passes with CREATE and VIEW', async () => {
+    member.mockResolvedValue(ok({} as never))
+
+    expectOk(await CrmApolloCampaignService.preview('u1', 'ws1', spec()))
+    expectOk(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', {
+        ...spec(),
+        revealPhones: false,
+      }),
+    )
+    expect(member).toHaveBeenCalledWith('u1', 'ws1', 'CRM', {
+      resource: 'leads',
+      action: 'VIEW',
+    })
   })
 })

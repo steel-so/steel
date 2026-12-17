@@ -25,7 +25,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL). Editar: campaignId e só o que muda. Público: mailingListIds. Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL). Editar: campaignId e só o que muda. Público: mailingListIds (ids REAIS de listas do workspace, como o mailingListId devolvido pela importação do Apollo; NUNCA invente ou deduza ids: se não souber, não envie e pergunte; se a resposta listar as listas disponíveis, use um id delas antes de repetir). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
   parameters: {
     type: 'object',
     properties: {
@@ -42,7 +42,8 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       mailingListIds: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Ids das listas que formam o público.',
+        description:
+          'Ids reais das listas do público (nunca inventados): vêm da importação do Apollo ou da lista de listas devolvida no erro.',
       },
       whatsappConnectionId: { type: 'string' },
       whatsappTemplateId: { type: 'string' },

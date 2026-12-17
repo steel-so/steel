@@ -10,16 +10,19 @@ const STEP_LABEL: Record<CrmCampaignIssueDTO['step'], string> = {
 
 const WHERE = 'CRM > E-mail > Campanhas > abrir o rascunho'
 
+/** Where a human completes one open issue. */
+export function campaignIssueWhere(issue: CrmCampaignIssueDTO): string {
+  if (issue.fix) return 'Ajustes > Domínios de e-mail'
+  return STEP_LABEL[issue.step] ?? WHERE
+}
+
 /** One line per open issue, each with the wizard step that fixes it. */
 export function describeCampaignIssues(
   issues: ReadonlyArray<CrmCampaignIssueDTO>,
 ): string {
-  const lines = issues.map((issue) => {
-    const where = issue.fix
-      ? 'Ajustes > Domínios de e-mail'
-      : STEP_LABEL[issue.step]
-    return `- ${issue.message} (${where})`
-  })
+  const lines = issues.map(
+    (issue) => `- ${issue.message} (${campaignIssueWhere(issue)})`,
+  )
   return `${lines.join('\n')}\nComplete na tela: ${WHERE}. O remetente e a base legal só se definem lá; o assistente não os preenche.`
 }
 

@@ -108,6 +108,23 @@ const AiSimulatedAction = z
       'Modo `TEST`: a escrita que teria rodado, montada a partir da prévia da ferramenta. Nada foi alterado.',
   })
 
+const AiCampaignCard = z
+  .object({
+    kind: z.enum([
+      'apollo_preview',
+      'apollo_duplicates',
+      'apollo_cost',
+      'apollo_import',
+      'campaign_draft',
+      'campaign_launch',
+    ]),
+  })
+  .passthrough()
+  .meta({
+    description:
+      'Resultado de uma ferramenta de campanha (ADR 0078) para o cartão do chat: só contagens, amostra já mascarada e ids; nunca e-mail, telefone ou trecho de mensagem de pessoas.',
+  })
+
 const AiToolCallDTO = z.object({
   id: z.string(),
   name: z.string().meta({ example: 'ws_overview' }),
@@ -148,6 +165,7 @@ const AiToolCallDTO = z.object({
       description:
         'Só em `steel_search`: as fontes encontradas, mostradas como links abaixo da resposta.',
     }),
+  campaignCard: AiCampaignCard.optional(),
 })
 
 export const AiPendingActionDTO = dto(
@@ -190,6 +208,7 @@ export const AiPendingActionDTO = dto(
           'Executada na hora pelo modo Autopilot (nunca ficou pendente).',
       }),
       resultSummary: z.string().nullable(),
+      campaignCard: AiCampaignCard.optional(),
       error: z.string().nullable(),
       expiresAt: dateTime(),
       decidedAt: dateTime().nullable(),

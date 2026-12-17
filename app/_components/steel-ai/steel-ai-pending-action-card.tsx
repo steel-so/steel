@@ -34,6 +34,7 @@ import type {
   AiPendingActionStatusDTO,
 } from '@/types/steel-ai'
 import { SteelAiActionPreview } from './steel-ai-action-preview'
+import { SteelAiCampaignCard } from './steel-ai-campaign-card'
 import { STEEL_AI_MODULE_META } from './steel-ai-starters'
 
 const KIND_LABEL: Record<AiActionKindDTO, string> = {
@@ -221,6 +222,10 @@ export function SteelAiPendingActionCard({
               : null}
           </span>
         </footer>
+      ) : null}
+
+      {status === 'EXECUTED' && action.campaignCard ? (
+        <SteelAiCampaignCard card={action.campaignCard} embedded />
       ) : null}
 
       <AlertDialog

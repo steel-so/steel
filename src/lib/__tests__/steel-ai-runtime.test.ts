@@ -308,6 +308,22 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain('Modo atual: EXPLORAR')
   })
 
+  it('should force the import proposal tool call instead of a text proposal', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      ...base,
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain(
+      'CHAME crm_apollo_propose_import NO MESMO TURNO',
+    )
+    expect(prompt).toContain('nunca descreva a proposta só em texto')
+    expect(prompt).toContain('sem tê-la chamado')
+    expect(prompt).toContain('pergunte antes')
+    expect(prompt).toContain('nunca invente ids de lista')
+    expect(prompt).toContain('novos × 1 crédito sem celular')
+  })
+
   it('should state the agent rules and the no-module case', () => {
     const prompt = buildSteelAiSystemPrompt({
       ...base,

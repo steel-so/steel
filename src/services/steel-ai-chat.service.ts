@@ -11,6 +11,10 @@ import {
   AI_ATTACHMENT_MAX_PER_MESSAGE,
   buildUserContent,
 } from '@/src/lib/ai/attachments'
+import {
+  CAMPAIGN_READ_CARD_TOOLS,
+  readCampaignCard,
+} from '@/src/lib/ai/campaign/campaign-card'
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
 import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
@@ -331,6 +335,7 @@ async function* runTurn(
     let memory: AiToolCallDTO['memory']
     let simulation: AiToolCallDTO['simulation']
     let citations: AiToolCallDTO['citations']
+    let campaignCard: AiToolCallDTO['campaignCard']
     // Teste: every write — memory included — is simulated here, on the
     // server; `execute` is never reached for it.
     const simulated =
@@ -392,6 +397,10 @@ async function* runTurn(
       if (run.ok && tool.name === STEEL_SEARCH_TOOL_NAME) {
         const found = readCitations(run.output.data)
         if (found.length > 0) citations = found
+      }
+      if (run.ok && CAMPAIGN_READ_CARD_TOOLS.has(tool.name)) {
+        campaignCard =
+          readCampaignCard(tool.name, run.output.data) ?? undefined
       }
     } else if (
       input.mode === 'AUTOPILOT' &&
@@ -465,6 +474,7 @@ async function* runTurn(
       ...(memory && { memory }),
       ...(simulation && { simulation }),
       ...(citations && { citations }),
+      ...(campaignCard && { campaignCard }),
     }
     toolCalls.push(finished)
     yield { type: 'tool.end', call: finished }

@@ -227190,6 +227190,25 @@
                     },
                     "required": ["sourceType", "label", "title", "href"]
                   }
+                },
+                "campaignCard": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "apollo_preview",
+                        "apollo_duplicates",
+                        "apollo_cost",
+                        "apollo_import",
+                        "campaign_draft",
+                        "campaign_launch"
+                      ]
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": {},
+                  "description": "Resultado de uma ferramenta de campanha (ADR 0078) para o cartão do chat: só contagens, amostra já mascarada e ids; nunca e-mail, telefone ou trecho de mensagem de pessoas."
                 }
               },
               "required": ["id", "name", "label", "module", "status"]
@@ -227316,6 +227335,25 @@
           },
           "resultSummary": {
             "type": ["string", "null"]
+          },
+          "campaignCard": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "apollo_preview",
+                  "apollo_duplicates",
+                  "apollo_cost",
+                  "apollo_import",
+                  "campaign_draft",
+                  "campaign_launch"
+                ]
+              }
+            },
+            "required": ["kind"],
+            "additionalProperties": {},
+            "description": "Resultado de uma ferramenta de campanha (ADR 0078) para o cartão do chat: só contagens, amostra já mascarada e ids; nunca e-mail, telefone ou trecho de mensagem de pessoas."
           },
           "error": {
             "type": ["string", "null"]
