@@ -111,6 +111,10 @@ describe('campaign agent template (ADR 0078)', () => {
     expect(text).toContain('Nunca descreva uma proposta')
     expect(text).toContain('Nunca invente ids')
     expect(text).toContain('Nunca preencha remetente nem base legal')
+    expect(text).toContain('ask_user_choice')
+    expect(text).toContain(
+      'whatsapp_connection só se o canal for WHATSAPP',
+    )
     expect(text).toContain('sem ter chamado a ferramenta correspondente neste turno')
     expect(text).toContain('Nunca envie nada por conta própria')
     expect(text).toContain('ESTIMATIVA')
