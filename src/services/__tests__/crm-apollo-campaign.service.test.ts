@@ -597,7 +597,10 @@ describe('CrmApolloCampaignService leads VIEW for already-imported data', () => 
 
     const refused = [
       await CrmApolloCampaignService.preview('u1', 'ws1', spec()),
-      await CrmApolloCampaignService.estimateCost('u1', 'ws1', spec()),
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', {
+        ...spec(),
+        revealPhones: false,
+      }),
       await CrmApolloCampaignService.checkDuplicates(
         'u1',
         'ws1',
@@ -614,7 +617,12 @@ describe('CrmApolloCampaignService leads VIEW for already-imported data', () => 
     member.mockResolvedValue(ok({} as never))
 
     expectOk(await CrmApolloCampaignService.preview('u1', 'ws1', spec()))
-    expectOk(await CrmApolloCampaignService.estimateCost('u1', 'ws1', spec()))
+    expectOk(
+      await CrmApolloCampaignService.estimateCost('u1', 'ws1', {
+        ...spec(),
+        revealPhones: false,
+      }),
+    )
     expect(member).toHaveBeenCalledWith('u1', 'ws1', 'CRM', {
       resource: 'leads',
       action: 'VIEW',
