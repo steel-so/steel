@@ -353,6 +353,9 @@ cada deploy; regere esta tabela antes de enviar.
 | `crm_create_dashboard` | Criando dashboard | escrita (criar) | com `mcp:write` |  |
 | `crm_create_form` | Criando formulário | escrita (criar) | com `mcp:write` |  |
 | `crm_create_proposal` | Criando proposta | escrita (criar) | com `mcp:write` |  |
+| `crm_apollo_preview_campaign` | Prévia de prospecção Apollo | leitura | sim | 0 crédito Apollo |
+| `crm_apollo_check_duplicates` | Checando duplicados no CRM | leitura | sim | só contagens |
+| `crm_apollo_estimate_cost` | Estimando custo em créditos Apollo | leitura | sim | saldo pode vir desconhecido |
 
 **Comunicação**
 

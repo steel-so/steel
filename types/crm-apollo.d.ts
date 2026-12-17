@@ -119,3 +119,100 @@ export interface CrmApolloImportDTO {
   finishedAt: string | null
   createdAt: string
 }
+
+/** One person of a campaign preview sample: no e-mail, phone or Apollo id. */
+export interface CrmApolloCampaignSampleDTO {
+  /** First name + obfuscated surname, as Apollo returns before enrichment. */
+  name: string
+  title: string | null
+  organizationName: string | null
+  hasEmail: boolean
+  directPhone: 'YES' | 'MAYBE' | 'NO'
+  alreadyImported: boolean
+}
+
+export interface CrmApolloCampaignPreviewDTO {
+  totalEntries: number
+  /** Always 0: the people search used here never spends Apollo credits. */
+  creditsSpent: 0
+  sample: CrmApolloCampaignSampleDTO[]
+  applied: {
+    segment: { slug: string; name: string } | null
+    /** True when a segment text was given but matched no active segment. */
+    segmentNotFound: boolean
+    keywords: string[]
+    /** Requested keywords that are not ACTIVE in the catalog for the segment. */
+    droppedKeywords: string[]
+    naicsCodes: string[]
+    sicCodes: string[]
+    cities: string[]
+    employeeRanges: string[]
+    titles: string[]
+  }
+}
+
+export interface CrmApolloDedupeCountDTO {
+  total: number
+  existing: number
+  new: number
+}
+
+/** New vs already-existing, as counts only (no lead data is exposed). */
+export interface CrmApolloDuplicateCheckDTO {
+  /** The Apollo search sample, matched by Apollo person id. */
+  sample: {
+    totalEntries: number
+    checked: number
+    alreadyImported: number
+    new: number
+    /** `new` share of the sample scaled to `totalEntries` (estimate). */
+    estimatedNewTotal: number | null
+    /** Apollo hides e-mail, phone and domain before enrichment. */
+    matchedBy: 'apollo_id'
+  } | null
+  /** Keys the user supplied, matched against the workspace's leads. */
+  provided: {
+    emails: CrmApolloDedupeCountDTO
+    phones: CrmApolloDedupeCountDTO
+    domains: CrmApolloDedupeCountDTO
+    /** Supplied values that were not a valid e-mail, phone or domain. */
+    invalid: number
+    /** Generic mail providers (gmail.com…) skipped in the domain check. */
+    ignoredGenericDomains: string[]
+    /** Set when something was ignored: show it to the user. */
+    notice?: string
+  } | null
+}
+
+export interface CrmApolloCostEstimateDTO {
+  /** Always 0: this is an estimate, nothing was enriched or imported. */
+  creditsSpent: 0
+  totalEntries: number
+  quantity: number
+  estimatedNew: number
+  perPersonCredits: number
+  perPhoneCredits: number
+  revealPhones: boolean
+  /** Phone reveal needs the Steel to be served over HTTPS. */
+  phoneRevealAvailable: boolean
+  /** Always true: these are estimates, never an exact charge. */
+  isEstimate: true
+  credits: {
+    expected: number
+    /** Ceiling without phones (new x 1). */
+    maxWithoutPhones: number
+    /** Ceiling with a phone for everyone (new x 9): show this one. */
+    max: number
+  }
+  /** pt-BR text to show the user as is: "estimativa" + the ceiling. */
+  message: string
+  /**
+   * Current Apollo balance. The Apollo API the Steel uses exposes no balance
+   * endpoint, so it is explicitly unknown (check it in the Apollo panel).
+   */
+  balance:
+    | { known: true; credits: number }
+    | { known: false; credits: null; message: string }
+  /** People of the 0-credit sample the estimate scales from. */
+  sampleChecked: number
+}

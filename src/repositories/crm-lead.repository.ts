@@ -145,6 +145,76 @@ export const CrmLeadRepository = {
   },
 
   /**
+   * Which of these contact keys already exist in the workspace (active
+   * leads only): e-mails (lowercase), phones (digits only) and company
+   * domains (lowercase host). A domain matches the host of a lead e-mail or
+   * website, or the domain of a CRM company. Returns only the matched keys
+   * (a subset of the input), never lead data.
+   */
+  async findMatchingContactKeys(
+    workspaceId: string,
+    keys: { emails: string[]; phones: string[]; domains: string[] },
+  ): Promise<
+    Result<{ emails: Set<string>; phones: Set<string>; domains: Set<string> }>
+  > {
+    try {
+      const [emails, phones, domains] = await Promise.all([
+        keys.emails.length === 0
+          ? []
+          : prisma.$queryRaw<{ key: string }[]>`
+              SELECT DISTINCT lower(trim(e)) AS key
+              FROM crm_leads, unnest(emails) e
+              WHERE workspace_id = ${workspaceId}
+                AND deleted_at IS NULL
+                AND lower(trim(e)) = ANY(${keys.emails}::text[])
+            `,
+        keys.phones.length === 0
+          ? []
+          : prisma.$queryRaw<{ key: string }[]>`
+              SELECT DISTINCT regexp_replace(p, '[^0-9]', '', 'g') AS key
+              FROM crm_leads, unnest(phones) p
+              WHERE workspace_id = ${workspaceId}
+                AND deleted_at IS NULL
+                AND regexp_replace(p, '[^0-9]', '', 'g') = ANY(${keys.phones}::text[])
+            `,
+        keys.domains.length === 0
+          ? []
+          : prisma.$queryRaw<{ key: string }[]>`
+              SELECT key FROM (
+                SELECT split_part(lower(trim(e)), '@', 2) AS key
+                FROM crm_leads, unnest(emails) e
+                WHERE workspace_id = ${workspaceId} AND deleted_at IS NULL
+                UNION
+                SELECT regexp_replace(
+                  lower(trim(website)),
+                  '^(https?://)?(www\\.)?([^/:?#]+).*$',
+                  '\\3'
+                ) AS key
+                FROM crm_leads
+                WHERE workspace_id = ${workspaceId}
+                  AND deleted_at IS NULL
+                  AND website IS NOT NULL
+                UNION
+                SELECT lower(trim(domain)) AS key
+                FROM crm_companies
+                WHERE workspace_id = ${workspaceId}
+                  AND deleted_at IS NULL
+                  AND domain IS NOT NULL
+              ) hosts
+              WHERE key = ANY(${keys.domains}::text[])
+            `,
+      ])
+      return ok({
+        emails: new Set(emails.map((r) => r.key)),
+        phones: new Set(phones.map((r) => r.key)),
+        domains: new Set(domains.map((r) => r.key)),
+      })
+    } catch (error) {
+      return err(dbError('Failed to match CRM lead contacts', error))
+    }
+  },
+
+  /**
    * Which of these external ids were already imported from `source`. Deleted
    * leads count on purpose (the unique key still holds them, and a lead the
    * team removed must not come back with the next import).
