@@ -286,6 +286,7 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(event).toBe('crm.apollo.campaign_preview')
     const serialized = JSON.stringify(fields)
     expect(serialized).toContain('"workspaceId":"ws1"')
+    expect(serialized).toContain('"actorId":"u1"')
     expect(serialized).not.toContain('Curitiba')
     expect(serialized).not.toContain('Ana')
     expect(serialized).not.toContain('Clínica')

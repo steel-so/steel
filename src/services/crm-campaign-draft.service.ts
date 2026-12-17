@@ -173,7 +173,7 @@ export const CrmCampaignDraftService = {
     logger.info(
       'crm.campaign.draft_saved',
       logFields(
-        { component: 'CrmCampaignDraftService', workspaceId },
+        { component: 'CrmCampaignDraftService', workspaceId, actorId },
         {
           campaignId: campaign.id,
           created,

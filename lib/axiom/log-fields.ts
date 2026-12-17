@@ -19,6 +19,8 @@ export const LOG_DETAIL_MAX_CHARS = 2_000
 export interface LogBaseFields {
   component: string
   workspaceId?: string | null
+  /** Who acted (a user id, never a name or e-mail). */
+  actorId?: string | null
   conversationId?: string | null
   actionId?: string | null
   /** Error/cause message. */

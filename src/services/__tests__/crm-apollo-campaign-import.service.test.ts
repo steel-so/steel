@@ -320,6 +320,7 @@ describe('CrmApolloCampaignService.runImport', () => {
       ...vi.mocked(logger.info).mock.calls,
       ...vi.mocked(auditMutation).mock.calls,
     ])
+    expect(logged).toContain('"actorId":"u1"')
     expect(logged).not.toContain('Ana')
     expect(logged).not.toContain('Curitiba')
     expect(logged).not.toContain('p1"')

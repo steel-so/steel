@@ -250,7 +250,7 @@ export const CrmCampaignLaunchService = {
     logger.info(
       'crm.campaign.ai_launch_confirmed',
       logFields(
-        { component: 'CrmCampaignLaunchService', workspaceId },
+        { component: 'CrmCampaignLaunchService', workspaceId, actorId },
         {
           campaignId,
           channels: plan.value.channels,

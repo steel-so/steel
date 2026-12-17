@@ -262,7 +262,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.campaign_preview',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: result.totalEntries,
           sampleSize: sample.length,
@@ -358,7 +358,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.duplicate_check',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           sampleChecked: sample?.checked ?? null,
           sampleExisting: sample?.alreadyImported ?? null,
@@ -396,7 +396,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.cost_estimate',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: dto.totalEntries,
           quantity: estimate.quantity,
@@ -473,7 +473,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.import_planned',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           totalEntries: dto.totalEntries,
           quantity: estimate.quantity,
@@ -593,7 +593,7 @@ export const CrmApolloCampaignService = {
         logger.error(
           'crm.apollo.import_list_cleanup_failed',
           logFields(
-            { component: 'CrmApolloCampaignService', workspaceId },
+            { component: 'CrmApolloCampaignService', workspaceId, actorId },
             { cause: removed.error.code },
           ),
         )
@@ -618,7 +618,7 @@ export const CrmApolloCampaignService = {
     logger.info(
       'crm.apollo.import_confirmed',
       logFields(
-        { component: 'CrmApolloCampaignService', workspaceId },
+        { component: 'CrmApolloCampaignService', workspaceId, actorId },
         {
           importId: created.value.id,
           requested: apolloIds.length,

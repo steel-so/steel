@@ -298,6 +298,7 @@ describe('CrmCampaignDraftService.save', () => {
       vi.mocked(auditMutation).mock.calls,
       vi.mocked(logger.info).mock.calls,
     ])
+    expect(logged).toContain('"actorId"')
     expect(logged).not.toContain('texto-secreto')
     expect(logged).not.toContain('privado')
   })
