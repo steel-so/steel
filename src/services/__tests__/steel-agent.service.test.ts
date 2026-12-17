@@ -513,6 +513,25 @@ describe('SteelAgentService.update', () => {
     )
   })
 
+  it('should require agent management to edit the system agent', async () => {
+    agents.findById.mockResolvedValue(ok(SYSTEM_AGENT))
+    member.mockResolvedValue(ok(VIEWER))
+    expectErr(
+      await SteelAgentService.update('u1', 'ws1', 'sys1', {
+        avatarConfig: null,
+      }),
+      'FORBIDDEN',
+    )
+    member.mockResolvedValue(ok({ ...MEMBER, permissions: null }))
+    expectErr(
+      await SteelAgentService.update('u1', 'ws1', 'sys1', {
+        avatarConfig: null,
+      }),
+      'FORBIDDEN',
+    )
+    expect(agents.update).not.toHaveBeenCalled()
+  })
+
   it('should refuse a chat-only agent with a schedule trigger', async () => {
     expectErr(
       await update({

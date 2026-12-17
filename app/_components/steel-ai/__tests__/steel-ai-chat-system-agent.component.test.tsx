@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { fetchBody, mockFetch } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
@@ -62,17 +62,13 @@ describe('empty conversation of an agent', () => {
 })
 
 describe('<SteelAiSystemAgentSettings />', () => {
-  it('saves only the avatar and the model of the system agent', async () => {
+  it('saves only the avatar of the system agent', async () => {
     const spy = mockFetch([
       { match: '/ai/capabilities', data: capabilities() },
       {
         method: 'PATCH',
         match: /\/workspaces\/ws_1\/agents\/sys$/,
-        data: {
-          ...SYSTEM,
-          modelKey: 'anthropic:claude-sonnet-5',
-          version: null,
-        },
+        data: { ...SYSTEM, version: null },
       },
       { match: /\/workspaces\/ws_1\/agents/, data: [] },
     ])
@@ -82,15 +78,17 @@ describe('<SteelAiSystemAgentSettings />', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Configurar o Steel AI' }),
     )
-    fireEvent.click(await screen.findByRole('button', { name: /^Modelo:/ }))
-    fireEvent.click(await screen.findByText('Claude Sonnet 5'))
+    expect(screen.queryByRole('button', { name: /^Modelo:/ })).toBeNull()
+    const colors = within(
+      await screen.findByRole('group', { name: 'Cor' }),
+    ).getAllByRole('radio')
+    fireEvent.click(colors[colors.length - 1])
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/sys$/, 'PATCH')).toBeTruthy(),
     )
     const body = fetchBody(spy, /agents\/sys$/, 'PATCH')
-    expect(Object.keys(body).sort()).toEqual(['avatarConfig', 'modelKey'])
-    expect(body.modelKey).toBe('anthropic:claude-sonnet-5')
+    expect(Object.keys(body)).toEqual(['avatarConfig'])
   })
 })

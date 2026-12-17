@@ -678,17 +678,17 @@ export const SteelAgentService = {
 
     const current = await SteelAgentRepository.findById(agentId, workspaceId)
     if (!current.ok) return current
-    if (
-      !mayChangeAgent(
-        membership.value,
-        policy.value,
-        'EDIT',
-        actorId,
-        current.value.createdById,
-      )
-    ) {
-      return err(forbidden())
-    }
+    // The system agent has no creator: only managers customize it.
+    const mayEdit = isSystemAgent(current.value)
+      ? canManageSteelAgents(membership.value)
+      : mayChangeAgent(
+          membership.value,
+          policy.value,
+          'EDIT',
+          actorId,
+          current.value.createdById,
+        )
+    if (!mayEdit) return err(forbidden())
     if (isSystemAgent(current.value)) {
       const allowed = new Set<string>(SYSTEM_AGENT_EDITABLE_FIELDS)
       if (Object.keys(dto).some((key) => !allowed.has(key))) {

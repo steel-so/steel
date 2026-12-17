@@ -13,19 +13,17 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { notify } from '@/lib/notify'
-import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import { useUpdateSteelAgent } from '@/src/hooks/use-steel-agents'
 import {
   type AgentAvatarConfig,
   readAgentAvatarConfig,
 } from '@/src/lib/steel-agents/avatar'
 import type { SteelAgentDTO } from '@/types/steel-agent'
-import { SteelAiModelPicker } from './steel-ai-model-picker'
 
 /**
- * Restricted settings of the Steel AI system agent (ADR 0079): only avatar
- * and model change, so the request carries just those two fields (name,
- * instructions and trigger belong to the system and would be refused).
+ * Restricted settings of the Steel AI system agent (ADR 0079): only the
+ * avatar is edited here (the model lives in the chat top bar), so the request
+ * carries just `avatarConfig`.
  */
 export function SteelAiSystemAgentSettings({
   workspaceId,
@@ -35,19 +33,15 @@ export function SteelAiSystemAgentSettings({
   agent: SteelAgentDTO
 }) {
   const update = useUpdateSteelAgent(workspaceId, agent.id)
-  const capabilities = useSteelAiCapabilities(workspaceId)
-  const models = capabilities.data?.models ?? []
-  const [modelKey, setModelKey] = useState<string | null>(agent.modelKey)
   const savedAvatar = JSON.stringify(readAgentAvatarConfig(agent.avatarConfig))
   const [avatar, setAvatar] = useState<AgentAvatarConfig>(() =>
     readAgentAvatarConfig(agent.avatarConfig),
   )
-  const dirty =
-    modelKey !== agent.modelKey || JSON.stringify(avatar) !== savedAvatar
+  const dirty = JSON.stringify(avatar) !== savedAvatar
 
   async function save() {
     try {
-      await update.mutateAsync({ avatarConfig: { ...avatar }, modelKey })
+      await update.mutateAsync({ avatarConfig: { ...avatar } })
       notify.success('Steel AI salvo.')
     } catch (error) {
       notify.error(error)
@@ -82,17 +76,6 @@ export function SteelAiSystemAgentSettings({
           }}
         >
           <SteelAgentAvatarEditor value={avatar} onChange={setAvatar} />
-          {models.length > 0 ? (
-            <div className='space-y-1'>
-              <p className='font-medium text-sm'>Modelo</p>
-              <SteelAiModelPicker
-                models={models}
-                value={modelKey ?? capabilities.data?.modelKey ?? null}
-                onChange={setModelKey}
-                className='h-9 w-fit border px-3'
-              />
-            </div>
-          ) : null}
           <Button type='submit' size='sm' disabled={update.isPending || !dirty}>
             Salvar
           </Button>

@@ -364,6 +364,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 agentId={chatAgent.data.id}
                 modelKey={chatAgent.data.modelKey}
                 createdById={chatAgent.data.createdById ?? null}
+                isSystem={chatAgent.data.isSystem}
               />
             ) : null}
             {systemAgent && isAdmin ? (
