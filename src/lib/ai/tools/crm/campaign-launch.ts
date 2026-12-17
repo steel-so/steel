@@ -104,6 +104,7 @@ function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
     ],
     ['Template WhatsApp', p.whatsappTemplate],
     ['Assunto do e-mail', p.emailSubject],
+    ['Remetente do e-mail', p.emailFrom],
     ['Janela de envio', window],
     ['Intervalo (s)', p.sendIntervalSeconds],
     ['Início', p.scheduledAt ?? 'Ao confirmar'],

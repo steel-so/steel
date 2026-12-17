@@ -41,6 +41,27 @@ beforeEach(() => {
 })
 
 describe('crm_campaign_save_draft', () => {
+  it('never accepts the sender or the legal basis (only the service default fills them)', () => {
+    const forged = {
+      ...args,
+      emailFrom: 'x@evil.com',
+      emailLegalBasis: 'CONSENT',
+      whatsappLegalBasis: 'CONSENT',
+    }
+    const parsed = expectOk(crmCampaignSaveDraftTool.parse(forged))
+
+    expect(parsed).not.toHaveProperty('emailFrom')
+    expect(parsed).not.toHaveProperty('emailLegalBasis')
+    expect(parsed).not.toHaveProperty('whatsappLegalBasis')
+    const props = Object.keys(
+      (crmCampaignSaveDraftTool.parameters as { properties: object })
+        .properties,
+    )
+    for (const name of ['emailFrom', 'emailLegalBasis', 'whatsappLegalBasis']) {
+      expect(props).not.toContain(name)
+    }
+  })
+
   it('is a registered, non-destructive write with a preview', () => {
     expect(CRM_AI_TOOLS).toContain(crmCampaignSaveDraftTool)
     expect(crmCampaignSaveDraftTool.kind).toBe('CREATE')

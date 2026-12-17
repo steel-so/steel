@@ -518,6 +518,8 @@ export interface CrmCampaignLaunchPlanDTO {
   /** Approved Meta template (WhatsApp) and e-mail subject. */
   whatsappTemplate: string | null
   emailSubject: string | null
+  /** E-mail sender (From) of the draft, for the human to check. */
+  emailFrom: string | null
   sendWindowStartHour: number | null
   sendWindowEndHour: number | null
   sendWeekdaysOnly: boolean

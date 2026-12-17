@@ -34,6 +34,7 @@ const planDto = {
   },
   whatsappTemplate: 'boas_vindas',
   emailSubject: null,
+  emailFrom: null,
   sendWindowStartHour: 9,
   sendWindowEndHour: 18,
   sendWeekdaysOnly: true,
@@ -136,6 +137,25 @@ describe('crm_campaign_propose_launch', () => {
     expect(second.title).toContain('4 destinatário(s)')
   })
 
+  it('never accepts the sender or the legal basis from the model', () => {
+    const parsed = expectOk(
+      crmCampaignProposeLaunchTool.parse({
+        campaignId: 'camp-1',
+        emailFrom: 'x@evil.com',
+        emailLegalBasis: 'CONSENT',
+        whatsappLegalBasis: 'CONSENT',
+      }),
+    )
+
+    expect(parsed).toEqual({ campaignId: 'camp-1' })
+    expect(
+      Object.keys(
+        (crmCampaignProposeLaunchTool.parameters as { properties: object })
+          .properties,
+      ),
+    ).toEqual(['campaignId'])
+  })
+
   it('previews an e-mail campaign with the subject', async () => {
     plan.mockResolvedValue(
       ok({
@@ -148,6 +168,7 @@ describe('crm_campaign_propose_launch', () => {
         messages: 5,
         whatsappTemplate: null,
         emailSubject: 'Novidades',
+        emailFrom: 'contato@clinica.com',
         planRemaining: null,
         numberQuality: null,
         templateQuality: null,
@@ -167,6 +188,7 @@ describe('crm_campaign_propose_launch', () => {
       'Sem limite aplicável',
     )
     expect(fieldOf(fields, 'Base legal (e-mail)')).toBe('Consentimento')
+    expect(fieldOf(fields, 'Remetente do e-mail')).toBe('contato@clinica.com')
     expect(fieldOf(fields, 'Qualidade do número')).toBeUndefined()
   })
 

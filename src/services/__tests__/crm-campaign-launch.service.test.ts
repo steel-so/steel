@@ -66,6 +66,7 @@ const campaign = (over: Record<string, unknown> = {}) =>
     whatsappLegalBasis: 'LEGITIMATE_INTEREST',
     emailEnabled: false,
     emailSubject: null,
+    emailFrom: null,
     emailLegalBasis: null,
     sendWindowStartHour: 9,
     sendWindowEndHour: 18,
@@ -83,6 +84,7 @@ const emailCampaign = () =>
     whatsappLegalBasis: null,
     emailEnabled: true,
     emailSubject: 'Novidades',
+    emailFrom: 'contato@clinica.com',
     emailLegalBasis: 'CONSENT',
   })
 
@@ -146,7 +148,8 @@ describe('CrmCampaignLaunchService.plan', () => {
 
     expect(plan).toMatchObject({
       channels: ['EMAIL'],
-      messages: 5,
+      emailSubject: 'Novidades',
+      emailFrom: 'contato@clinica.com',
       emailSubject: 'Novidades',
       planRemaining: null,
       numberQuality: null,

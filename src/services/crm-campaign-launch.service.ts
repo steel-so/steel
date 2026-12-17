@@ -147,6 +147,7 @@ export const CrmCampaignLaunchService = {
       reach: { email, whatsapp },
       whatsappTemplate,
       emailSubject: campaign.emailEnabled ? campaign.emailSubject : null,
+      emailFrom: campaign.emailEnabled ? campaign.emailFrom : null,
       sendWindowStartHour: campaign.sendWindowStartHour,
       sendWindowEndHour: campaign.sendWindowEndHour,
       sendWeekdaysOnly: campaign.sendWeekdaysOnly,
