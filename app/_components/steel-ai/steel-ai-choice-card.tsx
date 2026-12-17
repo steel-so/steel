@@ -266,8 +266,7 @@ export function SteelAiChoiceCard({
 
   if (answer) {
     return (
-      <section
-        role='group'
+      <fieldset
         aria-labelledby={titleId}
         data-state='answered'
         className={shell}
@@ -289,14 +288,13 @@ export function SteelAiChoiceCard({
             </span>
           </span>
         </p>
-      </section>
+      </fieldset>
     )
   }
 
   if (expired) {
     return (
-      <section
-        role='group'
+      <fieldset
         aria-labelledby={titleId}
         data-state='expired'
         className={shell}
@@ -313,13 +311,12 @@ export function SteelAiChoiceCard({
           />
           Pergunta expirada
         </p>
-      </section>
+      </fieldset>
     )
   }
 
   return (
-    <section
-      role='group'
+    <fieldset
       aria-labelledby={titleId}
       data-state='open'
       className={shell}
@@ -382,6 +379,6 @@ export function SteelAiChoiceCard({
           </Button>
         )
       ) : null}
-    </section>
+    </fieldset>
   )
 }

@@ -63,24 +63,40 @@ const asked: AiMessageDTO[] = [
 ]
 
 function routes(messages: AiMessageDTO[], postStatus = 200) {
+  // Once a message was posted, the server's transcript has moved on: the
+  // question is closed, so a refetch must not bring the open card back.
+  let posted = false
+  const afterPost = messages.map((message) => ({
+    ...message,
+    toolCalls: message.toolCalls.map((call) =>
+      call.choiceCard && !call.choiceCard.answer
+        ? { ...call, choiceCard: { ...call.choiceCard, expired: true } }
+        : call,
+    ),
+  }))
   return mockFetch([
     { match: '/ai/capabilities', data: capabilities() },
-    { match: /\/conversations\/c1\/messages$/, data: messages },
+    {
+      match: /\/conversations\/c1\/messages$/,
+      handler: () => (posted ? afterPost : messages),
+    },
     {
       method: 'POST',
       match: /\/conversations\/c1\/messages$/,
       ...(postStatus >= 400
         ? { status: postStatus, error: 'Opção inválida: ela não foi oferecida' }
         : {
-            handler: () =>
-              sseResponse([
+            handler: () => {
+              posted = true
+              return sseResponse([
                 {
                   type: 'message.start',
                   conversationId: 'c1',
                   messageId: 'm9',
                 },
                 { type: 'text.delta', delta: 'Certo.' },
-              ]),
+              ])
+            },
           }),
     },
     { match: /\/conversations\/c1$/, data: conversation({ title: 'Campanha' }) },
