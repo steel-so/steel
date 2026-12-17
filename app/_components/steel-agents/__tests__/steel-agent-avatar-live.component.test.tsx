@@ -45,6 +45,11 @@ describe('AgentAvatarLive', () => {
       HTMLElement,
       Record<string, unknown>,
     ]
+    // The lib itself sets role=img and aria-label from `label` on the host
+    // (mount.ts); the static fallback carries the same name before that.
+    expect(screen.getByTestId('agent-avatar').getAttribute('aria-label')).toBe(
+      'Avatar de teste',
+    )
     expect(host).toBe(screen.getByTestId('agent-avatar-host'))
     expect(options).toMatchObject({
       color: '#1fbf68',

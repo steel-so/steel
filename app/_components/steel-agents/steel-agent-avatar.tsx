@@ -15,7 +15,7 @@ export interface AgentAvatarProps {
   /** Body color as #rgb or #rrggbb. Invalid values fall back to the library default. */
   color?: string
   className?: string
-  /** Accessible name. Defaults to "Avatar do agente". */
+  /** Accessible name. Defaults to "Avatar do agente"; "" = decorative. */
   label?: string
 }
 
@@ -41,11 +41,14 @@ export function AgentAvatar({
   className,
   label = 'Avatar do agente',
 }: AgentAvatarProps) {
+  // An empty label marks the avatar as decorative (the lib does the same).
+  const decorative = label === ''
   const svg = renderAvatarSvg(resolveAgentAvatarDefinition(config), { size, color })
   return (
     <span
-      role='img'
-      aria-label={label}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : label}
+      aria-hidden={decorative ? true : undefined}
       data-testid='agent-avatar'
       className={className}
       style={{ display: 'inline-block', width: size, height: size }}

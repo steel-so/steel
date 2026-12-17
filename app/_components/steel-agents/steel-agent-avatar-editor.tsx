@@ -11,6 +11,7 @@ import {
   type AgentAvatarConfig,
 } from '@/src/lib/steel-agents/avatar'
 import type { AgentAvatarState } from '@/src/lib/steel-agents/avatar-state'
+import { AgentAvatar } from './steel-agent-avatar'
 import { AgentAvatarLive } from './steel-agent-avatar-live'
 import { SteelAgentRadioChoice } from './steel-agent-radio-choice'
 
@@ -130,11 +131,10 @@ export function SteelAgentAvatarEditor({
                 shapeId === shape.id && 'border-foreground',
               )}
             >
-              <AgentAvatarLive
+              <AgentAvatar
                 config={shape}
                 color={color}
                 size={44}
-                still
                 label=''
               />
             </SteelAgentRadioChoice>
