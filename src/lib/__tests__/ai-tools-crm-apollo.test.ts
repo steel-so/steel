@@ -157,6 +157,7 @@ describe('crm_apollo_check_duplicates', () => {
           phones: { total: 0, existing: 0, new: 0 },
           domains: { total: 0, existing: 0, new: 0 },
           invalid: 0,
+          ignoredGenericDomains: [],
         },
       }),
     )

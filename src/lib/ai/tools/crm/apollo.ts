@@ -111,7 +111,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo por id da pessoa e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos. Não gasta crédito. Use antes de propor importar.',
+    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo por id da pessoa e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',

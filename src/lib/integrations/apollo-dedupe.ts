@@ -9,6 +9,42 @@ import { normalizeApolloDomain } from './apollo-domain'
 
 export const APOLLO_DEDUPE_MAX_KEYS = 200
 
+/**
+ * Free/consumer mail providers: a lead at gmail.com says nothing about the
+ * company, so they never count as a company domain in the duplicate check.
+ */
+export const GENERIC_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'hotmail.com',
+  'hotmail.com.br',
+  'outlook.com',
+  'outlook.com.br',
+  'live.com',
+  'msn.com',
+  'yahoo.com',
+  'yahoo.com.br',
+  'ymail.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'uol.com.br',
+  'bol.com.br',
+  'terra.com.br',
+  'ig.com.br',
+  'globo.com',
+  'globomail.com',
+  'zipmail.com.br',
+  'r7.com',
+])
+
+export function isGenericEmailDomain(domain: string): boolean {
+  return GENERIC_EMAIL_DOMAINS.has(domain)
+}
+
 export interface DedupeKeys {
   emails: string[]
   phones: string[]
@@ -41,7 +77,7 @@ export function normalizeDedupeKeys(input: {
   emails: string[]
   phones: string[]
   domains: string[]
-}): { keys: DedupeKeys; invalid: number } {
+}): { keys: DedupeKeys; invalid: number; ignoredGenericDomains: string[] } {
   let invalid = 0
   const pick = (
     values: string[],
@@ -55,13 +91,15 @@ export function normalizeDedupeKeys(input: {
     }
     return unique(out)
   }
+  const domains = pick(input.domains, normalizeApolloDomain)
   return {
     keys: {
       emails: pick(input.emails, normalizeDedupeEmail),
       phones: pick(input.phones, normalizeDedupePhone),
-      domains: pick(input.domains, normalizeApolloDomain),
+      domains: domains.filter((domain) => !isGenericEmailDomain(domain)),
     },
     invalid,
+    ignoredGenericDomains: domains.filter(isGenericEmailDomain),
   }
 }
 

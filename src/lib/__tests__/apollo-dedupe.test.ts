@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   countAgainst,
   estimateNewTotal,
+  isGenericEmailDomain,
   normalizeDedupeEmail,
   normalizeDedupeKeys,
   normalizeDedupePhone,
@@ -33,6 +34,30 @@ describe('apollo-dedupe', () => {
       domains: ['clinica.com'],
     })
     expect(invalid).toBe(2)
+  })
+
+  it('drops generic mail providers from the domain keys and reports them', () => {
+    const { keys, invalid, ignoredGenericDomains } = normalizeDedupeKeys({
+      emails: [],
+      phones: [],
+      domains: [
+        'gmail.com',
+        'Hotmail.com',
+        'outlook.com',
+        'yahoo.com',
+        'icloud.com',
+        'live.com',
+        'uol.com.br',
+        'bol.com.br',
+        'terra.com.br',
+        'clinica.com.br',
+      ],
+    })
+
+    expect(keys.domains).toEqual(['clinica.com.br'])
+    expect(ignoredGenericDomains).toHaveLength(9)
+    expect(invalid).toBe(0)
+    expect(isGenericEmailDomain('clinica.com.br')).toBe(false)
   })
 
   it('counts existing and new keys', () => {

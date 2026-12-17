@@ -205,10 +205,10 @@ export const CrmApolloCampaignService = {
     if (!membership.ok) return membership
 
     const withSpec = hasCampaignSpec(input)
-    const { keys, invalid } = normalizeDedupeKeys(input)
+    const { keys, invalid, ignoredGenericDomains } = normalizeDedupeKeys(input)
     const hasKeys =
       keys.emails.length + keys.phones.length + keys.domains.length > 0
-    if (!withSpec && !hasKeys) {
+    if (!withSpec && !hasKeys && ignoredGenericDomains.length === 0) {
       return err(
         validationError(
           'Informe filtros de busca (segmento, cidade, porte, cargo) ou e-mails, telefones ou domínios para checar.',
@@ -242,7 +242,7 @@ export const CrmApolloCampaignService = {
     }
 
     let provided: CrmApolloDuplicateCheckDTO['provided'] = null
-    if (hasKeys || invalid > 0) {
+    if (hasKeys || invalid > 0 || ignoredGenericDomains.length > 0) {
       const matched = await CrmLeadRepository.findMatchingContactKeys(
         workspaceId,
         keys,
@@ -253,6 +253,12 @@ export const CrmApolloCampaignService = {
         phones: countAgainst(keys.phones, matched.value.phones),
         domains: countAgainst(keys.domains, matched.value.domains),
         invalid,
+        ignoredGenericDomains,
+        ...(ignoredGenericDomains.length > 0
+          ? {
+              notice: `Domínios de e-mail genéricos foram ignorados na checagem por domínio: ${ignoredGenericDomains.join(', ')}.`,
+            }
+          : {}),
       }
     }
 
@@ -271,6 +277,7 @@ export const CrmApolloCampaignService = {
           domains: provided?.domains.total ?? 0,
           domainsExisting: provided?.domains.existing ?? 0,
           invalid,
+          ignoredGenericDomains: ignoredGenericDomains.length,
         },
       ),
     )

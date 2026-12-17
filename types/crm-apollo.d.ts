@@ -177,6 +177,10 @@ export interface CrmApolloDuplicateCheckDTO {
     domains: CrmApolloDedupeCountDTO
     /** Supplied values that were not a valid e-mail, phone or domain. */
     invalid: number
+    /** Generic mail providers (gmail.com…) skipped in the domain check. */
+    ignoredGenericDomains: string[]
+    /** Set when something was ignored: show it to the user. */
+    notice?: string
   } | null
 }
 

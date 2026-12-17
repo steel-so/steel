@@ -273,7 +273,45 @@ describe('CrmApolloCampaignService.checkDuplicates', () => {
       phones: { total: 1, existing: 1, new: 0 },
       domains: { total: 3, existing: 2, new: 1 },
       invalid: 2,
+      ignoredGenericDomains: [],
     })
+  })
+
+  it('ignores generic mail providers in the domain check and says so', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({
+          domains: ['gmail.com', 'https://www.Hotmail.com', 'clinica.com'],
+        }),
+      ),
+    )
+
+    expect(matchKeys).toHaveBeenCalledWith('ws1', {
+      emails: [],
+      phones: [],
+      domains: ['clinica.com'],
+    })
+    expect(result.provided?.domains.total).toBe(1)
+    expect(result.provided?.ignoredGenericDomains).toEqual([
+      'gmail.com',
+      'hotmail.com',
+    ])
+    expect(result.provided?.notice).toContain('gmail.com, hotmail.com')
+  })
+
+  it('answers with the notice even when only generic domains were given', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.checkDuplicates(
+        'u1',
+        'ws1',
+        check({ domains: ['uol.com.br'] }),
+      ),
+    )
+
+    expect(result.provided?.domains).toEqual({ total: 0, existing: 0, new: 0 })
+    expect(result.provided?.ignoredGenericDomains).toEqual(['uol.com.br'])
   })
 
   it('never returns the supplied keys or lead data', async () => {
