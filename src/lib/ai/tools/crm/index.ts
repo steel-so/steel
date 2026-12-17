@@ -1,4 +1,5 @@
 import type { AnySteelAiTool } from '../types'
+import { CRM_APOLLO_TOOLS } from './apollo'
 import { crmAssignOwnerTool } from './assign'
 import { CRM_BUILDER_TOOLS } from './builders'
 import { CRM_CONTACT_TOOLS } from './contacts'
@@ -18,4 +19,5 @@ export const CRM_AI_TOOLS: AnySteelAiTool[] = [
   crmAssignOwnerTool,
   ...CRM_SOCIAL_TOOLS,
   ...CRM_BUILDER_TOOLS,
+  ...CRM_APOLLO_TOOLS,
 ]

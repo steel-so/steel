@@ -119,3 +119,34 @@ export interface CrmApolloImportDTO {
   finishedAt: string | null
   createdAt: string
 }
+
+/** One person of a campaign preview sample: no e-mail, phone or Apollo id. */
+export interface CrmApolloCampaignSampleDTO {
+  /** First name + obfuscated surname, as Apollo returns before enrichment. */
+  name: string
+  title: string | null
+  organizationName: string | null
+  hasEmail: boolean
+  directPhone: 'YES' | 'MAYBE' | 'NO'
+  alreadyImported: boolean
+}
+
+export interface CrmApolloCampaignPreviewDTO {
+  totalEntries: number
+  /** Always 0: the people search used here never spends Apollo credits. */
+  creditsSpent: 0
+  sample: CrmApolloCampaignSampleDTO[]
+  applied: {
+    segment: { slug: string; name: string } | null
+    /** True when a segment text was given but matched no active segment. */
+    segmentNotFound: boolean
+    keywords: string[]
+    /** Requested keywords that are not ACTIVE in the catalog for the segment. */
+    droppedKeywords: string[]
+    naicsCodes: string[]
+    sicCodes: string[]
+    cities: string[]
+    employeeRanges: string[]
+    titles: string[]
+  }
+}
