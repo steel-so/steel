@@ -156,19 +156,41 @@ export const AiConversationService = {
       agentId,
     )
     if (!existing.ok) return existing
-    if (existing.value) return ok(toAiConversationDTO(existing.value))
 
+    // An explicit mode or model is validated (switches, allow-list) and
+    // applied to the conversation that already exists, so asking for
+    // AUTOPILOT when it is off is still refused.
     const allowed = await gate(actorId, workspaceId, dto.mode)
     if (!allowed.ok) return allowed
     const model = checkModelKey(allowed.value, dto.modelKey)
     if (!model.ok) return model
+
+    if (existing.value) {
+      const change = {
+        ...(dto.mode !== undefined &&
+          dto.mode !== existing.value.mode && { mode: dto.mode }),
+        ...(dto.modelKey !== undefined &&
+          dto.modelKey !== existing.value.modelKey && {
+            modelKey: dto.modelKey,
+          }),
+      }
+      if (Object.keys(change).length === 0) {
+        return ok(toAiConversationDTO(existing.value))
+      }
+      const updated = await AiConversationRepository.update(
+        existing.value.id,
+        change,
+      )
+      if (!updated.ok) return updated
+      return ok(toAiConversationDTO(updated.value))
+    }
 
     const created = await AiConversationRepository.createActive({
       workspaceId,
       userId: actorId,
       agentId,
       title: dto.title || null,
-      mode: dto.mode,
+      mode: dto.mode ?? 'EXPLORE',
       modelKey: dto.modelKey ?? null,
     })
     if (!created.ok) return created
@@ -181,7 +203,7 @@ export const AiConversationService = {
         targetId: created.value.conversation.id,
         meta: {
           workspaceId,
-          mode: dto.mode,
+          mode: dto.mode ?? 'EXPLORE',
           modelKey: dto.modelKey ?? null,
           agentId,
         },

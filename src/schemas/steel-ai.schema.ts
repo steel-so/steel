@@ -13,7 +13,8 @@ export const AiConversationModeSchema = z.enum([
 
 export const CreateAiConversationSchema = z.object({
   title: z.string().trim().max(200).optional(),
-  mode: AiConversationModeSchema.default('EXPLORE'),
+  /** Absent = EXPLORE on a new conversation; an existing one keeps its mode. */
+  mode: AiConversationModeSchema.optional(),
   /** Model picked for the conversation (null/absent = default). */
   modelKey: AiModelKeyInputSchema.nullable().optional(),
   /** Agent to talk to (absent = the Steel AI system agent). */

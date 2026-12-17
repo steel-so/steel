@@ -556,6 +556,31 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
     expect(conversations.findById).not.toHaveBeenCalled()
   })
 
+  it('create() should refuse AUTOPILOT on the existing conversation until enabled, then apply it', async () => {
+    asMember()
+    conversations.findActive.mockResolvedValue(ok(conversation))
+    expectErr(
+      await AiConversationService.create('u1', 'ws1', { mode: 'AUTOPILOT' }),
+      'AI_AUTOPILOT_DISABLED',
+    )
+    expect(conversations.update).not.toHaveBeenCalled()
+
+    settings.findByWorkspace.mockResolvedValue(
+      ok(createFakeWorkspaceAiSettings({ autopilotEnabled: true })),
+    )
+    conversations.update.mockResolvedValue(
+      ok({ ...conversation, mode: 'AUTOPILOT' }),
+    )
+    const dto = expectOk(
+      await AiConversationService.create('u1', 'ws1', { mode: 'AUTOPILOT' }),
+    )
+    expect(conversations.update).toHaveBeenCalledWith('conv1', {
+      mode: 'AUTOPILOT',
+    })
+    expect(dto.mode).toBe('AUTOPILOT')
+    expect(conversations.createActive).not.toHaveBeenCalled()
+  })
+
   it('create() should allow AUTOPILOT only when the workspace enabled it', async () => {
     asMember()
     expectErr(
