@@ -94,4 +94,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0076 | [Agentes personalizados da Steel IA estendem o SteelAgent](./0076-agentes-personalizados-da-steel-ia.md) | Proposta | 2026-12-16 |
 | 0077 | [Catálogo global de segmentos e keywords do Apollo](./0077-catalogo-de-segmentos-e-keywords-do-apollo.md) | Proposta | 2026-12-16 |
 | 0078 | [Campanha por conversa com duas confirmações no servidor](./0078-campanha-por-conversa.md) | Proposta | 2026-12-16 |
-| 0079 | [Só agentes, e uma conversa por agente e usuário](./0079-so-agentes-e-uma-conversa-por-agente.md) | Proposta | 2026-12-17 |
+| 0079 | [Só agentes, e uma conversa por agente e usuário](./0079-so-agentes-e-uma-conversa-por-agente.md) | Aceita | 2026-12-17 |

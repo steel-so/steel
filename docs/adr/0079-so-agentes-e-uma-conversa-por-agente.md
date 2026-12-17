@@ -1,6 +1,6 @@
 # 0079 — Só agentes, e uma conversa por agente e usuário
 
-- **Status:** Proposta
+- **Status:** Aceita
 - **Data:** 2026-12-17
 - **Decisores:** Tech Lead, com o membro do produto
 
