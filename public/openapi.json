@@ -24925,7 +24925,6 @@
                     "maxLength": 200
                   },
                   "mode": {
-                    "default": "EXPLORE",
                     "type": "string",
                     "enum": ["EXPLORE", "AGENT", "AUTOPILOT", "TEST"]
                   },
