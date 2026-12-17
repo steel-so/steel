@@ -177,6 +177,7 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
           >
             {agentId && agent.data ? (
               <SteelAgentAvatarView
+                agentId={agentId}
                 avatarConfig={agent.data.avatarConfig}
                 size={56}
                 live
