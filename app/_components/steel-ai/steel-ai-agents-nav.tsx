@@ -88,10 +88,10 @@ export function SteelAiAgentsNav({
                 onIntent={() => prefetchAgent(agent.id)}
                 leading={
                   <SteelAgentAvatarView
+                    agentId={agent.id}
                     avatarConfig={agent.avatarConfig}
                     size={20}
                     live
-                    still
                   />
                 }
               />
