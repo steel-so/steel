@@ -1888,3 +1888,57 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     expect(runs.create).toHaveBeenCalled()
   })
 })
+
+describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', () => {
+  const importExecute = vi.fn()
+  const launchExecute = vi.fn()
+  const stub = (
+    name: string,
+    kind: AnySteelAiTool['kind'],
+    execute: typeof importExecute,
+  ): AnySteelAiTool => ({
+    name,
+    label: name,
+    module: 'CRM',
+    kind,
+    description: name,
+    parameters: { type: 'object', properties: {} },
+    parse: (args) => ok(args),
+    preview: async () => ok({ title: `Confirmar ${name}`, summary: name }),
+    execute,
+  })
+
+  it('should only propose import and launch in a scheduled run, even configured AUTO', async () => {
+    registry.tools = [
+      stub('crm_apollo_propose_import', 'CREATE', importExecute),
+      stub('crm_campaign_propose_launch', 'ACTION', launchExecute),
+    ]
+    setup({
+      run: { triggerType: 'SCHEDULE' },
+      agent: { mode: 'BOTH', triggerType: 'SCHEDULE', cron: '0 8 * * 1' },
+      tools: [
+        { toolName: 'crm_apollo_propose_import', mode: 'AUTO' },
+        { toolName: 'crm_campaign_propose_launch', mode: 'AUTO' },
+      ],
+      rounds: [
+        {
+          toolCalls: [
+            call('crm_apollo_propose_import', { segment: 'clínicas' }),
+            call('crm_campaign_propose_launch', { campaignId: 'c1' }),
+          ],
+        },
+      ],
+    })
+
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+
+    expect(importExecute).not.toHaveBeenCalled()
+    expect(launchExecute).not.toHaveBeenCalled()
+    expect(pending.create).toHaveBeenCalledTimes(2)
+    expect(pending.create.mock.calls.map((c) => c[0].toolName)).toEqual([
+      'crm_apollo_propose_import',
+      'crm_campaign_propose_launch',
+    ])
+    expect(logs.create).not.toHaveBeenCalled()
+  })
+})
