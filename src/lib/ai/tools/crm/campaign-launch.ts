@@ -68,7 +68,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
     const p = plan.value
     return ok({
       title: `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
-      summary: `Confirmar ENVIA as mensagens a pessoas de fora, respeitando descadastro, janela e ritmo. ${CAMPAIGN_OPT_IN_NOTICE}`,
+      summary: `Confirmar ENVIA as mensagens a pessoas de fora, respeitando descadastro, janela e ritmo. ${declarationOf(p)} ${CAMPAIGN_OPT_IN_NOTICE}`,
       fields: afterFields(fieldsOf(p)),
       target: { type: 'crm_campaign', id: p.campaignId, label: p.name },
     })
@@ -78,6 +78,9 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       ctx.actorId,
       ctx.workspaceId,
       args.campaignId,
+      // Only the human click on the card reaches `execute`; this is the
+      // declaration the manual route takes in its body.
+      { confirmLegalBasis: true },
     )
     if (!launched.ok) return refusal(launched)
     const { id, name, status, messages } = launched.value
@@ -138,6 +141,15 @@ function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
     ['Base legal (WhatsApp)', basis(p.whatsappLegalBasis)],
     ['Base legal (e-mail)', basis(p.emailLegalBasis)],
   ]
+}
+
+/** What the click declares: the legal basis of each active channel. */
+function declarationOf(p: CrmCampaignLaunchPlanDTO): string {
+  const parts = [
+    p.channels.includes('WHATSAPP') && `${basis(p.whatsappLegalBasis)} (WhatsApp)`,
+    p.channels.includes('EMAIL') && `${basis(p.emailLegalBasis)} (e-mail)`,
+  ].filter(Boolean)
+  return `Ao confirmar, você declara a base legal ${parts.join(' e ')} para este envio.`
 }
 
 function basis(value: string | null): string | null {

@@ -50,6 +50,8 @@ const findTemplate = vi.mocked(CrmCampaignLookupRepository.findWhatsAppTemplate)
 const gate = vi.mocked(assertCampaignSendAllowed)
 const numberQuality = vi.mocked(metaNumberQualityOf)
 
+const DECLARED = { confirmLegalBasis: true }
+
 const reach = (reachable: number, optedOut = 0) => ({
   reachable,
   optedOut,
@@ -254,7 +256,7 @@ describe('CAMPAIGN_OPT_IN_NOTICE', () => {
 describe('CrmCampaignLaunchService.launch', () => {
   it('revalidates and then calls the existing launch', async () => {
     const out = expectOk(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
     )
 
     expect(get).toHaveBeenCalledTimes(1)
@@ -270,9 +272,66 @@ describe('CrmCampaignLaunchService.launch', () => {
         entity: 'crm_campaign',
         action: 'accept',
         targetId: 'camp-1',
-        meta: expect.objectContaining({ messages: 10, channels: ['WHATSAPP'] }),
+        meta: expect.objectContaining({
+          messages: 10,
+          channels: ['WHATSAPP'],
+          via: 'ai_launch_confirmation',
+          legalBasisDeclared: {
+            by: 'u1',
+            whatsappLegalBasis: 'LEGITIMATE_INTEREST',
+            emailLegalBasis: null,
+          },
+        }),
       }),
     )
+  })
+
+  it('does not launch without the legal-basis declaration', async () => {
+    for (const declaration of [undefined, {}, { confirmLegalBasis: false }]) {
+      expectErr(
+        await CrmCampaignLaunchService.launch(
+          'u1',
+          'ws-1',
+          'camp-1',
+          declaration,
+        ),
+        'VALIDATION_ERROR',
+      )
+    }
+    expect(get).not.toHaveBeenCalled()
+    expect(launch).not.toHaveBeenCalled()
+    expect(auditMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'failure',
+        reason: 'LEGAL_BASIS_NOT_DECLARED',
+      }),
+    )
+  })
+
+  it('refuses to plan when the active channel has no legal basis', async () => {
+    get.mockResolvedValue(
+      ok(
+        campaign({
+          issues: [
+            {
+              step: 'audience',
+              message: 'Informe a base legal (LGPD) do envio por WhatsApp',
+            },
+          ],
+          whatsappLegalBasis: null,
+        }),
+      ),
+    )
+
+    expectErr(
+      await CrmCampaignLaunchService.plan('u1', 'ws-1', 'camp-1'),
+      'CRM_CAMPAIGN_INCOMPLETE',
+    )
+    expectErr(
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
+      'CRM_CAMPAIGN_INCOMPLETE',
+    )
+    expect(launch).not.toHaveBeenCalled()
   })
 
   it('revalidates the open issues on the confirmation and does not launch', async () => {
@@ -281,7 +340,7 @@ describe('CrmCampaignLaunchService.launch', () => {
     )
 
     expectErr(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
       'CRM_CAMPAIGN_INCOMPLETE',
     )
     expect(launch).not.toHaveBeenCalled()
@@ -291,7 +350,7 @@ describe('CrmCampaignLaunchService.launch', () => {
     gate.mockResolvedValue(err(whatsappQualityBlocked('TEMPLATE', 'boas')))
 
     expectErr(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
       'WHATSAPP_QUALITY_BLOCKED',
     )
     expect(launch).not.toHaveBeenCalled()
@@ -307,7 +366,7 @@ describe('CrmCampaignLaunchService.launch', () => {
     get.mockResolvedValue(ok(campaign({ status: 'SENDING' })))
 
     expectErr(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
       'CRM_CAMPAIGN_LOCKED',
     )
     expect(launch).not.toHaveBeenCalled()
@@ -317,7 +376,7 @@ describe('CrmCampaignLaunchService.launch', () => {
     launch.mockResolvedValue(err(forbidden()))
 
     expectErr(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
       'FORBIDDEN',
     )
     expect(auditMutation).toHaveBeenCalledWith(
@@ -332,7 +391,7 @@ describe('CrmCampaignLaunchService.launch', () => {
     )
 
     const out = expectOk(
-      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1'),
+      await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED),
     )
 
     expect(out.messages).toBe(5)
@@ -340,7 +399,7 @@ describe('CrmCampaignLaunchService.launch', () => {
   })
 
   it('never puts personal data in the audit trail', async () => {
-    await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1')
+    await CrmCampaignLaunchService.launch('u1', 'ws-1', 'camp-1', DECLARED)
     const meta = JSON.stringify(vi.mocked(auditMutation).mock.calls)
     expect(meta).not.toMatch(/@|\+55|waId/)
   })

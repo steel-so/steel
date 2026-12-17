@@ -93,6 +93,9 @@ describe('crm_campaign_propose_launch', () => {
     expect(fieldOf(fields, 'Destinatários')).toBe('10')
     expect(fieldOf(fields, 'Fora por descadastro')).toBe('2')
     expect(fieldOf(fields, 'Template WhatsApp')).toBe('boas_vindas')
+    expect(preview.summary).toContain(
+      'Ao confirmar, você declara a base legal Legítimo interesse (WhatsApp) para este envio.',
+    )
     expect(fieldOf(fields, 'Janela de envio')).toBe('9h–18h (só dias úteis)')
     expect(fieldOf(fields, 'Início')).toBe('Ao confirmar')
     expect(fieldOf(fields, 'Qualidade do número')).toBe('Média (amarela)')
@@ -144,6 +147,7 @@ describe('crm_campaign_propose_launch', () => {
         emailFrom: 'x@evil.com',
         emailLegalBasis: 'CONSENT',
         whatsappLegalBasis: 'CONSENT',
+        confirmLegalBasis: true,
       }),
     )
 
@@ -190,6 +194,9 @@ describe('crm_campaign_propose_launch', () => {
     expect(fieldOf(fields, 'Base legal (e-mail)')).toBe('Consentimento')
     expect(fieldOf(fields, 'Remetente do e-mail')).toBe('contato@clinica.com')
     expect(preview.summary).toContain('não prova de consentimento')
+    expect(preview.summary).toContain(
+      'você declara a base legal Consentimento (e-mail)',
+    )
     expect(fieldOf(fields, 'Qualidade do número')).toBeUndefined()
   })
 
@@ -245,7 +252,9 @@ describe('crm_campaign_propose_launch', () => {
       await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
     )
 
-    expect(launch).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1')
+    expect(launch).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1', {
+      confirmLegalBasis: true,
+    })
     expect(out.summary).toContain('Disparo iniciado')
     expect(out.target).toMatchObject({ type: 'crm_campaign', id: 'camp-1' })
   })

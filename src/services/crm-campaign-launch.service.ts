@@ -11,7 +11,10 @@ import { err, ok, type Result } from '@/src/lib/result'
 import { assertCampaignSendAllowed } from '@/src/lib/whatsapp/campaign-quality-gate'
 import { metaNumberQualityOf } from '@/src/lib/whatsapp/meta-number-quality'
 import { CrmCampaignLookupRepository } from '@/src/repositories/crm-campaign-lookup.repository'
-import type { CrmCampaignAudience } from '@/src/schemas/crm-campaign.schema'
+import {
+  type CrmCampaignAudience,
+  LaunchCrmCampaignSchema,
+} from '@/src/schemas/crm-campaign.schema'
 import type {
   CrmCampaignLaunchedDTO,
   CrmCampaignLaunchPlanDTO,
@@ -165,13 +168,30 @@ export const CrmCampaignLaunchService = {
 
   /**
    * Runs on the human confirmation: every gate again (the state may have
-   * changed since the proposal), then the existing launch.
+   * changed since the proposal), then the existing launch. Like the manual
+   * route, it needs the LGPD legal-basis declaration
+   * (`LaunchCrmCampaignSchema`, `confirmLegalBasis: true`): without it
+   * nothing launches. Only the human click on the card supplies it; the
+   * model never does.
    */
   async launch(
     actorId: string,
     workspaceId: string,
     campaignId: string,
+    declaration: unknown,
   ): Promise<Result<CrmCampaignLaunchedDTO>> {
+    if (!LaunchCrmCampaignSchema.safeParse(declaration).success) {
+      auditMutation({
+        entity: 'crm_campaign',
+        action: 'accept',
+        actorId,
+        targetId: campaignId,
+        outcome: 'failure',
+        reason: 'LEGAL_BASIS_NOT_DECLARED',
+        meta: { workspaceId, via: 'ai_launch_confirmation' },
+      })
+      return err(validationError('Confirme a base legal para o envio'))
+    }
     const plan = await CrmCampaignLaunchService.plan(
       actorId,
       workspaceId,
@@ -220,6 +240,11 @@ export const CrmCampaignLaunchService = {
         channels: plan.value.channels,
         messages: plan.value.messages,
         status: launched.value.status,
+        legalBasisDeclared: {
+          by: actorId,
+          whatsappLegalBasis: plan.value.whatsappLegalBasis,
+          emailLegalBasis: plan.value.emailLegalBasis,
+        },
       },
     })
     logger.info(

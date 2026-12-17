@@ -99,3 +99,10 @@ que o modelo não alcança.
   diz onde completar (CRM > E-mail > Campanhas > abrir o rascunho, etapa do
   assistente indicada pelo `step`). O resumo do disparo mostra remetente e base
   legal para o humano conferir.
+- Declaração da base legal: como a rota manual (`LaunchCrmCampaignSchema`,
+  `confirmLegalBasis: true`), o `launch` do serviço de disparo por IA recusa
+  sem a declaração e não chama o disparo. Só a execução após o clique no card
+  a envia; o campo não existe no schema da tool, então o modelo nunca o passa.
+  O card diz "Ao confirmar, você declara a base legal X" e a auditoria
+  (`crm_campaign`/`accept`) registra `legalBasisDeclared` (quem e a base de cada
+  canal ativo). Base vazia no canal ativo é pendência e bloqueia.
