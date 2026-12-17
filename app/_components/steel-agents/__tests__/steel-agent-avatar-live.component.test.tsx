@@ -10,7 +10,12 @@ const { update, destroy, mountAvatar, fluffy } = vi.hoisted(() => {
   return {
     update,
     destroy,
-    mountAvatar: vi.fn(() => ({ update, destroy })),
+    mountAvatar: vi.fn(
+      (_host: HTMLElement, _options: Record<string, unknown>) => ({
+        update,
+        destroy,
+      }),
+    ),
     fluffy: { id: 'fluffy-material' },
   }
 })
@@ -41,10 +46,7 @@ describe('AgentAvatarLive', () => {
       />,
     )
     await waitFor(() => expect(mountAvatar).toHaveBeenCalledTimes(1))
-    const [host, options] = mountAvatar.mock.calls[0] as unknown as [
-      HTMLElement,
-      Record<string, unknown>,
-    ]
+    const [host, options] = mountAvatar.mock.calls[0]
     // The lib itself sets role=img and aria-label from `label` on the host
     // (mount.ts); the static fallback carries the same name before that.
     expect(screen.getByTestId('agent-avatar').getAttribute('aria-label')).toBe(
