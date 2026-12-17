@@ -117,6 +117,12 @@ describe('text helpers', () => {
     expect(detectModules('a fileira')).toEqual([])
   })
 
+  it('should detect Apollo prospecting and import requests as CRM', () => {
+    expect(detectModules('Prospecte clínicas em Curitiba')).toContain('CRM')
+    expect(detectModules('Importe os contatos do Apollo')).toContain('CRM')
+    expect(detectModules('Salve o rascunho da campanha')).toContain('CRM')
+  })
+
   it('should spot a change request', () => {
     expect(hasWriteIntent('Crie uma tarefa')).toBe(true)
     expect(hasWriteIntent('feche o lead como perdido')).toBe(true)

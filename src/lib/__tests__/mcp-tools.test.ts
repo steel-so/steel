@@ -486,6 +486,31 @@ describe('callMcpTool() — writes', () => {
     )
   })
 
+  it('should only propose an always-confirm write, even if not customer-facing (ADR 0078)', async () => {
+    const apolloImport = fakeTool({
+      name: 'crm_apollo_propose_import',
+      module: 'CRM',
+      kind: 'CREATE',
+      annotations: { destructiveHint: false },
+      preview: vi.fn(),
+    })
+    mockedPropose.mockResolvedValue(
+      ok({
+        action: createFakeAiPendingAction({ id: 'act10' }),
+        confirmPath: '/demo/inbox?view=ai&action=act10',
+      }),
+    )
+
+    const result = await callMcpTool(apolloImport, writer, {}, OPTS)
+
+    expect(mockedExecute).not.toHaveBeenCalled()
+    expect(mockedPropose).toHaveBeenCalled()
+    expect(result.structuredContent).toMatchObject({
+      status: 'pending_confirmation',
+      actionId: 'act10',
+    })
+  })
+
   it('should report a failed proposal as isError', async () => {
     mockedPropose.mockResolvedValue(err(forbidden('Sem acesso')))
     expect((await callMcpTool(zapSend, writer, {}, OPTS)).isError).toBe(true)

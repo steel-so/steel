@@ -156,6 +156,8 @@ const MODULE_KEYWORDS: Record<ModuleKind, readonly string[]> = {
     'concorrent',
     'apollo',
     'prospec',
+    'importa',
+    'campanha',
     'formulario',
     'dashboard',
     'cliente',

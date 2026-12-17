@@ -48,3 +48,21 @@ que o modelo não alcança.
   responsabilidade pela base continua do workspace.
 - Revisitar se surgir pedido de confirmação única para listas pequenas ou de
   agendamento de disparo.
+
+## Adendo (2026-12-16): implementação do PR 3b
+
+- O rascunho da campanha fica em `CrmCampaign` com status `DRAFT`, e não em
+  `AiProcedure`, que modela passos conversacionais. É a mesma tabela que o
+  disparo lê; salvar o rascunho não envia nem agenda nada.
+- Teto por importação como trava de segurança: 200 contatos, 1000 créditos
+  (teto) e 10 páginas de busca. Acima disso a importação é recusada.
+- A lista "sempre confirma" (`always-confirm.ts`) ignora o Autopilot: a
+  importação só ocorre após o clique humano, em qualquer modo.
+- Deduplicação da importação: antes do enriquecimento só se descartam
+  pessoas já importadas do Apollo (por id do Apollo, sem crédito). Depois do
+  `bulk_match` e antes de criar o lead, `CrmLeadService.intake` já evita
+  duplicar por e-mail/telefone (contra leads em aberto) e conta como
+  `duplicate_lead`, coberto em `crm-apollo-import-runner.service.test.ts`.
+  Limitação: o e-mail só é conhecido após o enriquecimento, então o crédito
+  daquela pessoa já foi gasto; o teto (novos × 9) não desconta leads de outra
+  origem (cadastro manual, CSV).

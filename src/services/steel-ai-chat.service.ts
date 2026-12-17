@@ -32,6 +32,7 @@ import {
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
+import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
   type AiToolAccess,
   availableTools,
@@ -392,9 +393,14 @@ async function* runTurn(
         const found = readCitations(run.output.data)
         if (found.length > 0) citations = found
       }
-    } else if (input.mode === 'AUTOPILOT' && !call.guard?.tainted()) {
+    } else if (
+      input.mode === 'AUTOPILOT' &&
+      !call.guard?.tainted() &&
+      !isAlwaysConfirmTool(tool)
+    ) {
       // Third-party content tried to instruct the model in this turn (ADR
-      // 0041): autopilot writes fall back to a confirmation (branch below).
+      // 0041), or the tool always needs a click (ADR 0078): the write falls
+      // back to a confirmation (branch below).
       toolModules.push(tool.module)
       const executed = await executeAutopilotWrite(
         tool,

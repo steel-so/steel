@@ -121,6 +121,11 @@ describe('steel agents events and tool mode', () => {
     expect(effectiveToolMode('DELETE', 'AUTO')).toBe('APPROVAL')
     expect(effectiveToolMode('CREATE', 'AUTO')).toBe('AUTO')
     expect(effectiveToolMode(undefined, 'APPROVAL')).toBe('APPROVAL')
+    // Always-confirm tools (ADR 0078) never run on their own.
+    expect(
+      effectiveToolMode('CREATE', 'AUTO', 'crm_apollo_propose_import'),
+    ).toBe('APPROVAL')
+    expect(effectiveToolMode('CREATE', 'AUTO', 'crm_create_lead')).toBe('AUTO')
   })
 })
 

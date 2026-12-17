@@ -144,6 +144,7 @@ export async function loadZapAiTools(
       const mode = effectiveToolMode(
         tool.kind,
         modeOf.get(tool.name) ?? 'APPROVAL',
+        tool.name,
       )
       if (mode === 'AUTO' && !tainted) {
         const result = await runTool(tool, ctx, toolCall.arguments)

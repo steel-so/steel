@@ -1,0 +1,151 @@
+import { auditMutation } from '@/lib/axiom/audit'
+import { logFields } from '@/lib/axiom/log-fields'
+import { logger } from '@/lib/axiom/logger'
+import { ok, type Result } from '@/src/lib/result'
+import type {
+  SaveCrmCampaignDraftInput,
+  UpdateCrmCampaignDTO,
+} from '@/src/schemas/crm-campaign.schema'
+import type { CrmCampaignDraftSavedDTO } from '@/types/crm-campaign'
+import { CrmCampaignService } from './crm-campaign.service'
+
+/**
+ * Campaign draft saved from the conversation (ADR 0078, PR 3b). The draft is
+ * the CRM campaign itself, in DRAFT (ADR 0065): the same fields the dispatch
+ * (PR 3c) reads (audience lists, channel, template/text, link, cadence,
+ * sender and legal basis inherited from the latest campaign). Saving never
+ * sends, schedules or launches: `launch` is a separate step with its own
+ * confirmation, and it is where the number/template quality gate runs
+ * (ADR 0070, `assertCampaignSendAllowed`). Authorization and workspace
+ * isolation are those of `CrmCampaignService` (CRM > email).
+ */
+
+function toUpdate(input: SaveCrmCampaignDraftInput): UpdateCrmCampaignDTO {
+  const dto: UpdateCrmCampaignDTO = {}
+  if (input.name !== undefined) dto.name = input.name
+  if (input.channel) {
+    const whatsapp = input.channel === 'WHATSAPP'
+    dto.whatsappEnabled = whatsapp
+    dto.emailEnabled = !whatsapp
+    dto.firstChannel = input.channel
+  }
+  if (input.mailingListIds) {
+    dto.audience = {
+      mailingListIds: input.mailingListIds,
+      allPeople: false,
+      leadStages: [],
+    }
+  }
+  if (input.whatsappConnectionId !== undefined) {
+    dto.whatsappConnectionId = input.whatsappConnectionId
+  }
+  if (input.whatsappTemplateId !== undefined) {
+    dto.whatsappTemplateId = input.whatsappTemplateId
+  }
+  if (input.whatsappText !== undefined) dto.whatsappText = input.whatsappText
+  if (input.emailSubject !== undefined) dto.emailSubject = input.emailSubject
+  if (input.emailPreheader !== undefined) {
+    dto.emailPreheader = input.emailPreheader
+  }
+  if (input.emailTemplateId !== undefined) {
+    dto.emailTemplateId = input.emailTemplateId
+  }
+  // The link is optional (ADR 0065): only set when the draft names one.
+  if (input.formId !== undefined) {
+    dto.destinationType = 'FORM'
+    dto.formId = input.formId
+  }
+  if (input.externalUrl !== undefined) {
+    dto.destinationType = 'EXTERNAL_URL'
+    dto.externalUrl = input.externalUrl
+  }
+  if (input.utmMedium !== undefined) dto.utmMedium = input.utmMedium
+  if (input.sendIntervalSeconds !== undefined) {
+    dto.sendIntervalSeconds = input.sendIntervalSeconds
+  }
+  if (input.sendWindowStartHour !== undefined) {
+    dto.sendWindowStartHour = input.sendWindowStartHour
+  }
+  if (input.sendWindowEndHour !== undefined) {
+    dto.sendWindowEndHour = input.sendWindowEndHour
+  }
+  if (input.sendWeekdaysOnly !== undefined) {
+    dto.sendWeekdaysOnly = input.sendWeekdaysOnly
+  }
+  if (input.maxAttemptsPerLead !== undefined) {
+    dto.maxAttemptsPerLead = input.maxAttemptsPerLead
+  }
+  if (input.stopOnReply !== undefined) dto.stopOnReply = input.stopOnReply
+  return dto
+}
+
+export const CrmCampaignDraftService = {
+  /** Creates (name + channel) or edits (campaignId) a DRAFT campaign. */
+  async save(
+    actorId: string,
+    workspaceId: string,
+    input: SaveCrmCampaignDraftInput,
+  ): Promise<Result<CrmCampaignDraftSavedDTO>> {
+    let campaignId = input.campaignId
+    let created = false
+    if (!campaignId) {
+      const draft = await CrmCampaignService.create(actorId, workspaceId, {
+        name: input.name as string,
+      })
+      if (!draft.ok) return draft
+      campaignId = draft.value.id
+      created = true
+    }
+
+    const saved = await CrmCampaignService.update(
+      actorId,
+      workspaceId,
+      campaignId,
+      toUpdate(input),
+    )
+    if (!saved.ok) {
+      // Do not leave an empty draft behind when its first save is refused.
+      if (created) {
+        await CrmCampaignService.remove(actorId, workspaceId, campaignId)
+      }
+      return saved
+    }
+
+    const campaign = saved.value
+    const channel = campaign.whatsappEnabled ? 'WHATSAPP' : 'EMAIL'
+    auditMutation({
+      entity: 'crm_campaign',
+      action: created ? 'create' : 'update',
+      actorId,
+      targetId: campaign.id,
+      meta: {
+        workspaceId,
+        channel,
+        lists: campaign.audience.mailingListIds.length,
+        issues: campaign.issues.length,
+      },
+    })
+    logger.info(
+      'crm.campaign.draft_saved',
+      logFields(
+        { component: 'CrmCampaignDraftService', workspaceId },
+        {
+          campaignId: campaign.id,
+          created,
+          channel,
+          issues: campaign.issues.length,
+        },
+      ),
+    )
+    return ok({
+      id: campaign.id,
+      name: campaign.name,
+      status: campaign.status,
+      created,
+      channel,
+      mailingListIds: campaign.audience.mailingListIds,
+      issues: campaign.issues,
+    })
+  },
+}
+

@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
+import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
+import { crmCampaignSaveDraftTool } from '@/src/lib/ai/tools/crm/campaign-draft'
+import { err, ok } from '@/src/lib/result'
+import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
+import {
+  ctx,
+  expectErr,
+  expectOk,
+  forbiddenErr,
+  previewOf,
+  run,
+  WS,
+} from './ai-tools-crm.fixtures'
+
+vi.mock('@/src/services/crm-campaign-draft.service', () => ({
+  CrmCampaignDraftService: { save: vi.fn() },
+}))
+
+const save = vi.mocked(CrmCampaignDraftService.save)
+
+const saved = {
+  id: 'camp-1',
+  name: 'Clínicas Curitiba',
+  status: 'DRAFT' as const,
+  created: true,
+  channel: 'WHATSAPP' as const,
+  mailingListIds: ['list-1'],
+  issues: [{ step: 'content' as const, message: 'Escolha o template' }],
+}
+
+const args = {
+  name: 'Clínicas Curitiba',
+  channel: 'WHATSAPP',
+  mailingListIds: ['list-1'],
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('crm_campaign_save_draft', () => {
+  it('is a registered, non-destructive write with a preview', () => {
+    expect(CRM_AI_TOOLS).toContain(crmCampaignSaveDraftTool)
+    expect(crmCampaignSaveDraftTool.kind).toBe('CREATE')
+    expect(crmCampaignSaveDraftTool.annotations?.destructiveHint).toBe(false)
+    expect(typeof crmCampaignSaveDraftTool.preview).toBe('function')
+    // It sends nothing, so it follows the normal Autopilot rules.
+    expect(ALWAYS_CONFIRM_TOOL_NAMES.has('crm_campaign_save_draft')).toBe(false)
+  })
+
+  it('needs name and channel to create, but only the id to edit', () => {
+    expectErr(
+      crmCampaignSaveDraftTool.parse({ name: 'X' }),
+      'VALIDATION_ERROR',
+    )
+    expectOk(crmCampaignSaveDraftTool.parse({ campaignId: 'camp-1' }))
+    expectErr(
+      crmCampaignSaveDraftTool.parse({ ...args, channel: 'SMS' }),
+      'VALIDATION_ERROR',
+    )
+  })
+
+  it('previews the draft without saving anything', async () => {
+    const preview = expectOk(await previewOf(crmCampaignSaveDraftTool, args))
+
+    expect(save).not.toHaveBeenCalled()
+    expect(preview.title).toContain('Clínicas Curitiba')
+    expect(preview.summary).toContain('nada é enviado')
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({ Canal: 'WhatsApp', Listas: 'list-1' })
+  })
+
+  it('saves with the context identity and lists what is still missing', async () => {
+    save.mockResolvedValue(ok(saved))
+
+    const out = expectOk(await run(crmCampaignSaveDraftTool, args))
+
+    expect(save).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ name: 'Clínicas Curitiba', channel: 'WHATSAPP' }),
+    )
+    expect(out.data).toEqual(saved)
+    expect(out.summary).toContain('Rascunho criado')
+    expect(out.summary).toContain('Escolha o template')
+    expect(out.target).toMatchObject({ type: 'crm_campaign', id: 'camp-1' })
+  })
+
+  it('says the draft is ready when nothing is missing', async () => {
+    save.mockResolvedValue(ok({ ...saved, created: false, issues: [] }))
+
+    const out = expectOk(
+      await run(crmCampaignSaveDraftTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(out.summary).toContain('Rascunho atualizado')
+    expect(out.summary).toContain('Pronto para iniciar')
+  })
+
+  it('propagates the service refusal (permission, locked campaign)', async () => {
+    save.mockResolvedValue(err(forbiddenErr))
+    expectErr(await run(crmCampaignSaveDraftTool, args), 'FORBIDDEN')
+  })
+})

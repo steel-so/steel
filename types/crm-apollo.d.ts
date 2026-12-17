@@ -216,3 +216,37 @@ export interface CrmApolloCostEstimateDTO {
   /** People of the 0-credit sample the estimate scales from. */
   sampleChecked: number
 }
+
+/** What an AI-proposed import would do (shown before the human confirms). */
+export interface CrmApolloImportPlanDTO {
+  /** Always 0: planning never enriches or imports. */
+  creditsSpent: 0
+  listName: string
+  /** Whole search total in Apollo. */
+  totalEntries: number
+  /** People the import takes (already capped). */
+  quantity: number
+  estimatedNew: number
+  revealPhones: boolean
+  /** Always true: an estimate, never an exact charge. */
+  isEstimate: true
+  credits: CrmApolloCostEstimateDTO['credits']
+  /** Worst case that applies to this import (phones only if revealed). */
+  ceilingCredits: number
+  /** pt-BR text with the "estimativa" and the ceiling, to show as is. */
+  message: string
+  balance: CrmApolloCostEstimateDTO['balance']
+  applied: CrmApolloCampaignPreviewDTO['applied']
+  limits: { maxContacts: number; maxCredits: number }
+}
+
+/** Outcome of a confirmed AI import (counts and ids only, no people). */
+export interface CrmApolloAiImportResultDTO {
+  importId: string
+  mailingListId: string
+  listName: string
+  requested: number
+  revealPhones: boolean
+  /** Worst-case credits the run may spend. */
+  ceilingCredits: number
+}

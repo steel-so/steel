@@ -1358,6 +1358,40 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     })
   })
 
+  it('should keep an always-confirm tool as a pending action in AUTOPILOT (ADR 0078)', async () => {
+    const importExecute = vi.fn()
+    const importTool: AnySteelAiTool = {
+      ...writeTool,
+      name: 'crm_apollo_propose_import',
+      execute: importExecute,
+    }
+    tools.list = [readTool, importTool]
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [call('c1', 'crm_apollo_propose_import', {})],
+          },
+        },
+        { response: { text: 'Aguardando confirmação.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok(AUTOPILOT_ACCESS))
+
+    const events = await send({
+      content: 'Importe os contatos',
+      mode: 'AUTOPILOT',
+    })
+
+    expect(types(events)).toContain('action.pending')
+    expect(types(events)).not.toContain('action.executed')
+    expect(importExecute).not.toHaveBeenCalled()
+    expect(pendingRepo.create).toHaveBeenCalledWith(
+      expect.not.objectContaining({ autoExecuted: true }),
+    )
+  })
+
   it('should report a failed autopilot execution as a tool error', async () => {
     setup({
       rounds: [

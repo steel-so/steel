@@ -486,3 +486,16 @@ export interface CrmCampaignResendResultDTO {
   sendIntervalSeconds: number | null
 }
 
+
+/** What `crm_campaign_save_draft` returns: the draft and what still blocks it. */
+export interface CrmCampaignDraftSavedDTO {
+  id: string
+  name: string
+  status: CrmCampaignStatusDTO
+  /** true when this call created the draft. */
+  created: boolean
+  channel: 'WHATSAPP' | 'EMAIL'
+  mailingListIds: string[]
+  /** What the launch (PR 3c, after a human confirmation) would still refuse. */
+  issues: CrmCampaignIssueDTO[]
+}

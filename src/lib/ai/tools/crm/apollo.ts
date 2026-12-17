@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { APOLLO_AI_IMPORT_MAX_CONTACTS } from '@/src/lib/integrations/apollo-ai-import'
 import { ok } from '@/src/lib/result'
 import {
   APOLLO_PREVIEW_SAMPLE_DEFAULT,
@@ -8,15 +9,17 @@ import {
   ApolloCampaignPreviewSchema,
   ApolloCostEstimateSchema,
   ApolloDuplicateCheckSchema,
+  ApolloProposeImportSchema,
 } from '@/src/schemas/crm-apollo-campaign.schema'
 import { CrmApolloCampaignService } from '@/src/services/crm-apollo-campaign.service'
 import type { AnySteelAiTool, SteelAiTool } from '../types'
-import { zodParser } from './shared'
+import { afterFields, zodParser } from './shared'
 
 /**
- * Read-only Apollo tools for the campaign-by-conversation flow (ADR 0078).
- * They only use the 0-credit people search with the workspace's own Apollo
- * key; importing (the step that spends credits) is a confirmed action.
+ * Apollo tools for the campaign-by-conversation flow (ADR 0078). The read
+ * tools only use the 0-credit people search with the workspace's own Apollo
+ * key; importing (the step that spends credits) is `crm_apollo_propose_import`,
+ * a write that only ever waits for a human click (always-confirm list).
  */
 
 /** Filter properties shared by every Apollo campaign tool. */
@@ -111,7 +114,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo por id da pessoa e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
+    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -168,7 +171,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas que já são leads não custam. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
+    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), mesmo que o usuário não peça celular; o esperado é só referência. Pessoas já importadas do Apollo são puladas e não custam; leads de outra origem (manual, CSV) não são detectados e podem custar de novo. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -207,8 +210,96 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   },
 }
 
+/** Honest scope of the dedupe, shown in the preview and the confirmation. */
+const DEDUPE_NOTE =
+  'Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento.'
+
+export const crmApolloProposeImportTool: SteelAiTool<
+  z.output<typeof ApolloProposeImportSchema>
+> = {
+  name: 'crm_apollo_propose_import',
+  label: 'Propondo importação do Apollo',
+  module: 'CRM',
+  kind: 'CREATE',
+  annotations: { destructiveHint: false },
+  description:
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Pessoas já importadas do Apollo são puladas. Leads de outra origem (manual, CSV) podem ser cobrados de novo; o e-mail só é deduplicado após o enriquecimento. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
+  parameters: {
+    type: 'object',
+    properties: {
+      ...apolloSpecParameters,
+      quantity: {
+        type: 'integer',
+        minimum: 1,
+        maximum: APOLLO_AI_IMPORT_MAX_CONTACTS,
+        description: `Quantas pessoas importar (obrigatório, máximo ${APOLLO_AI_IMPORT_MAX_CONTACTS}).`,
+      },
+      revealPhones: {
+        type: 'boolean',
+        description:
+          'Revelar também celulares (+8 créditos cada). Padrão false.',
+      },
+      listName: {
+        type: 'string',
+        description:
+          'Nome da lista que receberá os contatos (ex.: "Clínicas Curitiba 12/2026").',
+      },
+    },
+    required: ['quantity', 'listName'],
+    additionalProperties: false,
+  },
+  permission: { resource: 'leads', action: 'CREATE' },
+  parse: zodParser(ApolloProposeImportSchema),
+  async preview(ctx, args) {
+    const plan = await CrmApolloCampaignService.planImport(
+      ctx.actorId,
+      ctx.workspaceId,
+      args,
+    )
+    if (!plan.ok) return plan
+    const { applied, credits } = plan.value
+    return ok({
+      title: `Importar ${plan.value.quantity} contato(s) do Apollo para a lista “${args.listName}”`,
+      summary: `Estimativa de créditos (não é valor exato): teto de ${credits.max} (${plan.value.estimatedNew} novos × 9, com celular); ${plan.value.revealPhones ? 'celulares serão revelados' : `sem celular o teto é ${credits.maxWithoutPhones}`}. ${DEDUPE_NOTE} Confirmar gasta créditos Apollo.`,
+      fields: afterFields([
+        ['Lista', args.listName],
+        ['Quantidade', plan.value.quantity],
+        ['Novos (estimativa)', plan.value.estimatedNew],
+        ['Segmento', applied.segment?.name],
+        ['Palavras-chave', applied.keywords],
+        ['Cidades', applied.cities],
+        ['Porte', applied.employeeRanges],
+        ['Cargos', applied.titles],
+        ['Revelar celulares', plan.value.revealPhones ? 'Sim' : 'Não'],
+        ['Créditos (teto)', credits.max],
+        ['Créditos (esperado)', credits.expected],
+        ['Saldo Apollo', 'Desconhecido: confira no painel da Apollo'],
+      ]),
+      target: { type: 'crm_mailing_list', label: args.listName },
+    })
+  },
+  async execute(ctx, args) {
+    const imported = await CrmApolloCampaignService.runImport(
+      ctx.actorId,
+      ctx.workspaceId,
+      args,
+    )
+    if (!imported.ok) return imported
+    return ok({
+      data: imported.value,
+      summary: `Importação iniciada: ${imported.value.requested} contato(s) para a lista “${imported.value.listName}”. Teto de ${imported.value.ceilingCredits} créditos (estimativa). ${DEDUPE_NOTE}`,
+      target: {
+        type: 'crm_mailing_list',
+        id: imported.value.mailingListId,
+        label: imported.value.listName,
+      },
+    })
+  },
+}
+
 export const CRM_APOLLO_TOOLS: AnySteelAiTool[] = [
   crmApolloPreviewCampaignTool,
   crmApolloCheckDuplicatesTool,
   crmApolloEstimateCostTool,
+  crmApolloProposeImportTool,
 ]
