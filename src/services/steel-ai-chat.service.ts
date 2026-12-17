@@ -27,7 +27,11 @@ import {
   readCitations,
   STEEL_SEARCH_TOOL_NAME,
 } from '@/src/lib/ai/knowledge/citations'
-import { findAiModel } from '@/src/lib/ai/models'
+import {
+  type AiReasoningEffort,
+  findAiModel,
+  isAiReasoningEffort,
+} from '@/src/lib/ai/models'
 import { addAiUsage, currentPeriodStart } from '@/src/lib/ai/quota'
 import {
   capHistory,
@@ -196,6 +200,8 @@ interface TurnInput {
   previousMessages: string[]
   /** Custom agent chat: only these tools are offered (null = the default). */
   toolAllowlist: Set<string> | null
+  /** Reasoning effort of the agent (null = provider default). */
+  reasoningEffort?: AiReasoningEffort | null
 }
 
 async function generateTitle(
@@ -495,6 +501,9 @@ async function* runTurn(
         model: call.model.model,
         system: input.system,
         messages,
+        ...(input.reasoningEffort && {
+          reasoningEffort: input.reasoningEffort,
+        }),
         ...(specs.length > 0 && {
           tools: specs,
           toolChoice: forceText ? ('none' as const) : ('auto' as const),
@@ -748,17 +757,6 @@ export const SteelAiChatService = {
     )
     if (!conversation.ok) return conversation
 
-    const mode: SteelAiMode = input.mode ?? conversation.value.mode
-    const allowed = checkSteelAiMode(access.value, mode)
-    if (!allowed.ok) return allowed
-
-    const attachments = await AiAttachmentService.loadForSend(
-      actorId,
-      conversationId,
-      input.attachmentIds ?? [],
-    )
-    if (!attachments.ok) return attachments
-
     // Conversation with a custom agent: its instructions and model apply;
     // its memory is its own and the default skills stay out of its prompt.
     let agent: SteelAgentWithRelations | null = null
@@ -770,6 +768,21 @@ export const SteelAiChatService = {
       if (!chatAgent.ok) return chatAgent
       agent = chatAgent.value
     }
+
+    // Mode: the one asked in this message (Teste, run for real), else the
+    // agent's default, else the conversation's own. Always checked against
+    // the workspace switches; Autopilot never skips the always-confirm tools.
+    const mode: SteelAiMode =
+      input.mode ?? agent?.chatMode ?? conversation.value.mode
+    const allowed = checkSteelAiMode(access.value, mode)
+    if (!allowed.ok) return allowed
+
+    const attachments = await AiAttachmentService.loadForSend(
+      actorId,
+      conversationId,
+      input.attachmentIds ?? [],
+    )
+    if (!attachments.ok) return attachments
 
     const prepared = await AiUsageService.prepare(
       workspaceId,
@@ -865,6 +878,7 @@ export const SteelAiChatService = {
       ],
     })
 
+    const effort = agent?.reasoningEffort
     return ok(
       runTurn({
         actorId,
@@ -892,6 +906,7 @@ export const SteelAiChatService = {
           .map((row) => row.content)
           .reverse(),
         toolAllowlist: agent ? agentToolAllowlist(agent) : null,
+        reasoningEffort: isAiReasoningEffort(effort) ? effort : null,
       }),
     )
   },

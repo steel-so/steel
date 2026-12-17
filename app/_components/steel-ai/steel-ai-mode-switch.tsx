@@ -157,3 +157,78 @@ export function allowedSteelAiMode(
   if (mode === 'AGENT' && !switches.agentModeEnabled) return 'EXPLORE'
   return mode
 }
+
+/**
+ * Chat with an agent: the mode is the agent's setting (Personalizar agente >
+ * Faz), so the chat only shows it, plus the "Teste" shortcut that simulates
+ * the next messages without changing anything.
+ */
+export function SteelAiModeIndicator({
+  mode,
+  testing,
+  onToggleTest,
+  disabled,
+  className,
+}: {
+  /** Effective mode, "Teste" included. */
+  mode: AiConversationModeDTO
+  testing: boolean
+  onToggleTest: () => void
+  disabled?: boolean
+  className?: string
+}) {
+  const current = MODES.find((m) => m.value === mode) ?? MODES[0]
+  return (
+    <div
+      data-tour='ai-modes'
+      className={cn('inline-flex min-w-0 items-center gap-1', className)}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              data-mode-indicator={mode}
+              className='inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-muted-foreground text-xs'
+            />
+          }
+        >
+          <SteelIcon
+            icon={current.icon}
+            strokeWidth={2}
+            className='hidden size-3.5 sm:block'
+          />
+          {STEEL_AI_MODE_LABEL[mode]}
+        </TooltipTrigger>
+        <TooltipContent side='top' className='max-w-64'>
+          {current.hint} O modo é configurado em Personalizar agente.
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type='button'
+              aria-pressed={testing}
+              disabled={disabled}
+              onClick={onToggleTest}
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium text-muted-foreground text-xs transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50',
+                testing && 'bg-muted text-primary',
+              )}
+            />
+          }
+        >
+          <SteelIcon
+            icon={TestTube01Icon}
+            strokeWidth={2}
+            className='size-3.5'
+          />
+          {STEEL_AI_MODE_LABEL.TEST}
+        </TooltipTrigger>
+        <TooltipContent side='top' className='max-w-64'>
+          {TEST_MODE_HINT}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}

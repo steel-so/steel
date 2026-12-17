@@ -1,4 +1,5 @@
 import type OpenAI from 'openai'
+import { aiModelSupportsEffort } from './models'
 import {
   type AiChatRequest,
   type AiChatResponse,
@@ -109,6 +110,10 @@ function buildParams(
       },
     }),
     ...(request.maxTokens && { max_output_tokens: request.maxTokens }),
+    ...(request.reasoningEffort &&
+      aiModelSupportsEffort(`openai:${request.model}`) && {
+        reasoning: { effort: request.reasoningEffort },
+      }),
   }
 }
 

@@ -7,6 +7,7 @@ import {
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
+import type { AiReasoningEffort } from '@/src/lib/ai/models'
 import { useSteelAiWorkspace } from './steel-ai-context'
 import { SteelAiModelSearchPicker } from './steel-ai-model-search-picker'
 
@@ -19,12 +20,15 @@ export function SteelAiAgentModelControl({
   workspaceId,
   agentId,
   modelKey,
+  reasoningEffort = null,
   ownerId,
 }: {
   workspaceId: string
   agentId: string
   /** The agent's stored model; null = the workspace default. */
   modelKey: string | null
+  /** The agent's stored effort; null = provider default. */
+  reasoningEffort?: AiReasoningEffort | null
   /** Owner of the agent; owners and managers may edit it. */
   ownerId: string | null
 }) {
@@ -43,12 +47,18 @@ export function SteelAiAgentModelControl({
     update.mutate(patch, { onError: notify.error })
   }
 
+  function changeEffort(next: AiReasoningEffort | null) {
+    update.mutate({ reasoningEffort: next }, { onError: notify.error })
+  }
+
   return (
     <SteelAiModelSearchPicker
       models={caps.models}
       defaultKey={caps.modelKey}
       value={modelKey}
       onChange={change}
+      effort={reasoningEffort}
+      onEffortChange={changeEffort}
       disabled={!canEdit || update.isPending}
       className='max-w-40 sm:max-w-56'
     />

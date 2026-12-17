@@ -22,7 +22,10 @@ import {
   SteelAiAttachmentTray,
   type SteelAiDraftAttachment,
 } from './steel-ai-attachments'
-import { SteelAiModeSwitch } from './steel-ai-mode-switch'
+import {
+  SteelAiModeIndicator,
+  SteelAiModeSwitch,
+} from './steel-ai-mode-switch'
 import { SteelAiModelPicker } from './steel-ai-model-picker'
 import {
   filterSkillOptions,
@@ -66,6 +69,7 @@ export function SteelAiComposer({
   autopilotEnabled = false,
   attachments,
   model,
+  agentChat,
   skills,
   isStreaming = false,
   isSubmitting = false,
@@ -87,6 +91,12 @@ export function SteelAiComposer({
   autopilotEnabled?: boolean
   attachments?: SteelAiComposerAttachments
   model?: SteelAiComposerModel
+  /**
+   * Chat with an agent: the mode belongs to the agent, so the composer shows
+   * an indicator and the "Teste" shortcut instead of the Ask/Build/Autopilot
+   * switch.
+   */
+  agentChat?: { testing: boolean; onToggleTest: () => void }
   /** Enabled skills for the "/" picker. */
   skills?: SteelAiSkillOption[]
   isStreaming?: boolean
@@ -115,10 +125,10 @@ export function SteelAiComposer({
   useShortcut(
     'ai.toggle-mode',
     () => {
-      if (!agentModeEnabled || disabled) return false
+      if (!agentModeEnabled || disabled || agentChat) return false
       onModeChange(mode === 'EXPLORE' ? 'AGENT' : 'EXPLORE')
     },
-    { enabled: agentModeEnabled },
+    { enabled: agentModeEnabled && !agentChat },
   )
   const pickerId = useId()
   const [dragging, setDragging] = useState(false)
@@ -152,7 +162,12 @@ export function SteelAiComposer({
   function pickSkill(option: SteelAiSkillOption) {
     onChange(`/${option.slug} `)
     setActiveIndex(0)
-    if (option.mode && option.mode !== mode && modeAllowed(option.mode)) {
+    if (
+      !agentChat &&
+      option.mode &&
+      option.mode !== mode &&
+      modeAllowed(option.mode)
+    ) {
       onModeChange(option.mode)
     }
     textRef.current?.focus()
@@ -311,13 +326,22 @@ export function SteelAiComposer({
               </Tooltip>
             </>
           ) : null}
-          <SteelAiModeSwitch
-            value={mode}
-            onChange={onModeChange}
-            agentModeEnabled={agentModeEnabled}
-            autopilotEnabled={autopilotEnabled}
-            disabled={busy}
-          />
+          {agentChat ? (
+            <SteelAiModeIndicator
+              mode={mode}
+              testing={agentChat.testing}
+              onToggleTest={agentChat.onToggleTest}
+              disabled={busy}
+            />
+          ) : (
+            <SteelAiModeSwitch
+              value={mode}
+              onChange={onModeChange}
+              agentModeEnabled={agentModeEnabled}
+              autopilotEnabled={autopilotEnabled}
+              disabled={busy}
+            />
+          )}
           {model ? (
             <SteelAiModelPicker
               models={model.models}

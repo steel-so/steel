@@ -1,5 +1,6 @@
 import type {
   AiActionKindDTO,
+  AiConversationModeDTO,
   AiModuleDTO,
   AiPendingActionDTO,
 } from './steel-ai'
@@ -11,6 +12,7 @@ import type {
  */
 
 export type SteelAgentTriggerTypeDTO = 'SCHEDULE' | 'EVENT' | 'MANUAL'
+export type SteelAgentReasoningEffortDTO = 'low' | 'medium' | 'high'
 export type SteelAgentToolModeDTO = 'AUTO' | 'APPROVAL'
 export type SteelAgentRunStatusDTO =
   | 'QUEUED'
@@ -76,6 +78,10 @@ export interface SteelAgentDTO {
   mode: SteelAgentModeDTO
   /** Model of its chat (null = the workspace default). */
   modelKey: string | null
+  /** Default chat mode (Ask/Build/Autopilot); null = the conversation's own. */
+  chatMode: Exclude<AiConversationModeDTO, 'TEST'> | null
+  /** Reasoning effort of the model; null = provider default. */
+  reasoningEffort: SteelAgentReasoningEffortDTO | null
   /** Visual of the avatar (null = default); validated by the avatar lib. */
   avatarConfig: Record<string, unknown> | null
   triggerType: SteelAgentTriggerTypeDTO

@@ -2,7 +2,13 @@
 
 import { useState } from 'react'
 import { SteelAiMemoryPage } from '@/app/_components/steel-ai-memory/steel-ai-memory-page'
+import { SteelAiEffortSelect } from '@/app/_components/steel-ai/steel-ai-effort-select'
 import { SteelAiModelSearchPicker } from '@/app/_components/steel-ai/steel-ai-model-search-picker'
+import {
+  AGENT_MODE_DISABLED_HINT,
+  AUTOPILOT_DISABLED_HINT,
+  STEEL_AI_MODE_LABEL,
+} from '@/app/_components/steel-ai/steel-ai-mode-switch'
 import { SteelAiSkillsPage } from '@/app/_components/steel-ai-skills/steel-ai-skills-page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +22,10 @@ import {
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
 import {
+  type AiReasoningEffort,
+  aiModelSupportsEffort,
+} from '@/src/lib/ai/models'
+import {
   type AgentAvatarConfig,
   readAgentAvatarConfig,
 } from '@/src/lib/steel-agents/avatar'
@@ -27,6 +37,7 @@ export const CUSTOM_AGENT_TABS = [
   { id: 'identity', label: 'Identidade' },
   { id: 'model', label: 'Cérebro' },
   { id: 'instructions', label: 'Instruções' },
+  { id: 'does', label: 'Faz' },
   { id: 'memory', label: 'Memória' },
   { id: 'skills', label: 'Habilidades' },
   { id: 'routines', label: 'Rotinas' },
@@ -38,6 +49,23 @@ export type CustomAgentTab = (typeof CUSTOM_AGENT_TABS)[number]['id']
 export function resolveCustomAgentTab(tab: string | undefined): CustomAgentTab {
   return CUSTOM_AGENT_TABS.find((known) => known.id === tab)?.id ?? 'visual'
 }
+
+type AgentChatMode = 'EXPLORE' | 'AGENT' | 'AUTOPILOT'
+
+const AGENT_CHAT_MODES: { value: AgentChatMode; hint: string }[] = [
+  {
+    value: 'EXPLORE',
+    hint: 'Só responde e consulta dados — não altera nada.',
+  },
+  {
+    value: 'AGENT',
+    hint: 'Propõe criar, alterar ou excluir registros. Nada é feito sem a confirmação de quem conversa.',
+  },
+  {
+    value: 'AUTOPILOT',
+    hint: 'Executa as alterações sozinho. Ferramentas que sempre pedem confirmação (como importar ou disparar campanhas) continuam pedindo.',
+  },
+]
 
 /** One section of the settings: a form with its own "Salvar". */
 function Section({
@@ -102,6 +130,15 @@ export function SteelCustomAgentSettings({
   const [description, setDescription] = useState(agent.description ?? '')
   const [instructions, setInstructions] = useState(agent.instructions)
   const [modelKey, setModelKey] = useState<string | null>(agent.modelKey)
+  const [effort, setEffort] = useState<AiReasoningEffort | null>(
+    agent.reasoningEffort,
+  )
+  const [chatMode, setChatMode] = useState<AgentChatMode>(
+    agent.chatMode ?? 'EXPLORE',
+  )
+  const agentModeEnabled = capabilities.data?.agentModeEnabled ?? false
+  const autopilotEnabled = capabilities.data?.autopilotEnabled ?? false
+  const effectiveModelKey = modelKey ?? capabilities.data?.modelKey ?? null
   const savedAvatar = JSON.stringify(readAgentAvatarConfig(agent.avatarConfig))
   const [avatar, setAvatar] = useState<AgentAvatarConfig>(() =>
     readAgentAvatarConfig(agent.avatarConfig),
@@ -183,8 +220,11 @@ export function SteelCustomAgentSettings({
           title='Cérebro'
           hint='O modelo de IA usado nas conversas deste agente.'
           pending={update.isPending}
-          dirty={canEdit && modelKey !== agent.modelKey}
-          onSave={() => save({ modelKey })}
+          dirty={
+            canEdit &&
+            (modelKey !== agent.modelKey || effort !== agent.reasoningEffort)
+          }
+          onSave={() => save({ modelKey, reasoningEffort: effort })}
         >
           {models.length > 0 ? (
             <SteelAiModelSearchPicker
@@ -201,6 +241,68 @@ export function SteelCustomAgentSettings({
               Nenhum modelo habilitado: o agente usa o padrão do workspace.
             </p>
           )}
+          <div className='grid gap-2'>
+            <Label>Esforço</Label>
+            <SteelAiEffortSelect
+              value={effort}
+              onChange={setEffort}
+              disabled={!canEdit}
+            />
+            <p className='text-muted-foreground text-xs'>
+              {effectiveModelKey && aiModelSupportsEffort(effectiveModelKey)
+                ? 'Quanto o modelo raciocina antes de responder. Sem escolha, vale o padrão do provedor.'
+                : 'O modelo escolhido não usa esforço: a opção é ignorada.'}
+            </p>
+          </div>
+        </Section>
+      </TabsContent>
+
+      <TabsContent value='does' className='pt-3'>
+        <Section
+          title='Faz'
+          hint='O modo padrão do chat com este agente. O chat só mostra o modo; o atalho Teste simula sem alterar nada.'
+          pending={update.isPending}
+          dirty={canEdit && chatMode !== (agent.chatMode ?? 'EXPLORE')}
+          onSave={() => save({ chatMode })}
+        >
+          <fieldset
+            aria-label='Modo do agente'
+            className='m-0 grid gap-2 border-0 p-0'
+          >
+            {AGENT_CHAT_MODES.map((option) => {
+              const locked =
+                (option.value === 'AGENT' && !agentModeEnabled) ||
+                (option.value === 'AUTOPILOT' &&
+                  (!agentModeEnabled || !autopilotEnabled))
+              return (
+                <label
+                  key={option.value}
+                  className='flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm has-[:checked]:border-primary has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60'
+                >
+                  <input
+                    type='radio'
+                    name='agent-chat-mode'
+                    className='mt-1'
+                    checked={chatMode === option.value}
+                    disabled={!canEdit || locked}
+                    onChange={() => setChatMode(option.value)}
+                  />
+                  <span className='grid gap-0.5'>
+                    <span className='font-medium'>
+                      {STEEL_AI_MODE_LABEL[option.value]}
+                    </span>
+                    <span className='text-muted-foreground text-xs'>
+                      {locked
+                        ? option.value === 'AUTOPILOT' && agentModeEnabled
+                          ? AUTOPILOT_DISABLED_HINT
+                          : AGENT_MODE_DISABLED_HINT
+                        : option.hint}
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
+          </fieldset>
         </Section>
       </TabsContent>
 

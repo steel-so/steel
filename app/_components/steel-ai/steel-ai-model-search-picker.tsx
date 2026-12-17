@@ -15,7 +15,12 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import {
+  aiModelSupportsEffort,
+  type AiReasoningEffort,
+} from '@/src/lib/ai/models'
 import type { AiChatModelDTO } from '@/types/steel-ai'
+import { SteelAiEffortSelect } from './steel-ai-effort-select'
 import { formatModelPrice } from './steel-ai-model-picker'
 
 /** Models whose label, provider or key contains every word of `query`. */
@@ -44,6 +49,8 @@ export function SteelAiModelSearchPicker({
   onChange,
   disabled,
   className,
+  effort,
+  onEffortChange,
   align = 'end',
 }: {
   models: AiChatModelDTO[]
@@ -55,6 +62,9 @@ export function SteelAiModelSearchPicker({
   onChange: (modelKey: string | null) => void
   disabled?: boolean
   className?: string
+  /** Reasoning effort; the footer shows only for models that accept it. */
+  effort?: AiReasoningEffort | null
+  onEffortChange?: (effort: AiReasoningEffort | null) => void
   align?: 'start' | 'end'
 }) {
   const [open, setOpen] = useState(false)
@@ -157,6 +167,15 @@ export function SteelAiModelSearchPicker({
             </li>
           ) : null}
         </ul>
+        {onEffortChange && aiModelSupportsEffort(current.key) ? (
+          <div className='flex items-center justify-between gap-2 border-t px-1 pt-2'>
+            <span className='text-muted-foreground text-xs'>Esforço</span>
+            <SteelAiEffortSelect
+              value={effort ?? null}
+              onChange={onEffortChange}
+            />
+          </div>
+        ) : null}
         <p className='px-1 text-[11px] text-muted-foreground leading-snug'>
           Preço de entrada / saída cobrado da cota do workspace.
         </p>

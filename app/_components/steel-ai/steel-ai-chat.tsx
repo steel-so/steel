@@ -123,7 +123,8 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
   const agentModeEnabled = caps?.agentModeEnabled ?? false
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
-  const chosenMode = mode ?? conversation.data?.mode ?? 'EXPLORE'
+  const chosenMode =
+    mode ?? chatAgent.data?.chatMode ?? conversation.data?.mode ?? 'EXPLORE'
   const effectiveMode = allowedSteelAiMode(chosenMode, caps ?? null)
   const selectedModel =
     modelKey ?? conversation.data?.modelKey ?? caps?.modelKey ?? null
@@ -334,6 +335,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
               workspaceId={workspaceId}
               agentId={chatAgent.data.id}
               modelKey={chatAgent.data.modelKey}
+              reasoningEffort={chatAgent.data.reasoningEffort}
               ownerId={chatAgent.data.owner?.id ?? null}
             />
           ) : null
@@ -461,6 +463,15 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
                       models: caps.models,
                       value: selectedModel,
                       onChange: changeModel,
+                    }
+                  : undefined
+              }
+              agentChat={
+                conversation.data?.agentId
+                  ? {
+                      testing: effectiveMode === 'TEST',
+                      onToggleTest: () =>
+                        setMode(effectiveMode === 'TEST' ? null : 'TEST'),
                     }
                   : undefined
               }

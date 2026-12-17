@@ -380,6 +380,8 @@ describe('SteelAgentService.create', () => {
       expect.objectContaining({
         mode: 'CHAT',
         modelKey: null,
+        chatMode: null,
+        reasoningEffort: null,
         avatarConfig: { color: '#3b82f6' },
         triggerType: 'MANUAL',
       }),
