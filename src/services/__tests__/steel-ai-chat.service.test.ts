@@ -1363,7 +1363,6 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     const importTool: AnySteelAiTool = {
       ...writeTool,
       name: 'crm_apollo_propose_import',
-      module: 'CRM',
       execute: importExecute,
     }
     tools.list = [readTool, importTool]
