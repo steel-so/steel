@@ -48,7 +48,9 @@ disparo. Ele só **propõe** a importação e o disparo: ambos viram pendências
 você confirma com um clique, sempre, inclusive em Autopilot e em rotina.
 
 Não há rotina até você pedir. Peça no chat "crie a rotina semanal": o agente
-propõe segundas às 8h e você confirma o card. Pausar o agente também pausa a
-conversa com ele. Cada
-execução agendada traz um relatório com contagens e custo estimado, sem dados
-pessoais, e deixa a importação pendente para você aprovar.
+propõe segundas às 8h e você confirma o card. A rotina nasce **pausada**; você
+a liga na tela do agente. Pausar o agente só interrompe as execuções
+automáticas: a conversa continua funcionando. A execução agendada só prospecta
+(prévia, duplicados, custo estimado) e deixa a importação pendente, com um
+relatório de contagens e custo, sem dados pessoais; rascunho e disparo ficam
+para a conversa.

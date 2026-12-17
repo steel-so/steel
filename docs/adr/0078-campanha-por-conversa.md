@@ -120,18 +120,24 @@ que o modelo não alcança.
   direto. Importar e disparar seguem na lista "sempre confirma": mesmo
   configuradas como AUTO, o runner (`effectiveToolMode`) as transforma em
   `AiPendingAction`, e só o clique humano executa (ADR 0018/0021).
-- Rotina semanal: nada é agendado na criação (gatilho manual, sem cron):
-  "nasce desligada" significa que a rotina não existe até a pessoa pedir. O
-  agente nunca chama `agent_set_routine` com `enabled false`, porque hoje
-  pausar o agente (`enabled false`) também pausa o chat (`resolveChatAgent`
-  recusa); a decisão global fica com o Tech Lead. Só a pedido explícito ele
-  chama `agent_set_routine` (modo `BOTH`) com `0 8 * * 1` e `enabled true`; a
-  confirmação da tool é o OK humano. A execução agendada só prospecta (prévia,
-  duplicados, custo estimado), propõe a importação como pendência e termina
-  com um relatório de contagens e custo, sem dados pessoais. O rascunho e o
-  disparo (2ª confirmação) continuam na conversa depois que a importação é
-  aprovada, pois dependem da lista criada por ela e de remetente e base legal
-  que só a pessoa define.
+- Rotina semanal: nada é agendado na criação (gatilho manual, sem cron). A
+  pedido explícito, o agente chama `agent_set_routine` (modo `BOTH`) com
+  `0 8 * * 1`; no código a rotina nasce **pausada** (`enabled` padrão `false`,
+  o card mostra "Pausada") e a pessoa a liga na tela do agente. A confirmação
+  da tool é o OK humano.
+- Regra do `enabled`: a chave governa só a execução autônoma (o runner e o
+  despacho agendado pulam agentes desligados) e **nunca** o chat. Mudança
+  desta PR: `resolveChatAgent` deixou de recusar agente desligado; continuam
+  valendo `agentAcceptsChat` e o kill switch do workspace. Antes, pausar o
+  agente também pausava a conversa.
+- A execução agendada não recebe `crm_campaign_save_draft` nem
+  `crm_campaign_propose_launch`, qualquer que seja a configuração do agente
+  (`SCHEDULED_RUN_BLOCKED_TOOLS`, filtrado no runner com gatilho `SCHEDULE`):
+  só prévia, duplicados, custo estimado e a proposta de importação
+  (pendência). O relatório final traz contagens e custo, sem dados pessoais.
+  Rascunho e disparo (2ª confirmação) ficam para a conversa, depois que a
+  importação é aprovada, pois dependem da lista criada por ela e de remetente
+  e base legal que só a pessoa define.
 - Melhoria futura: postar o relatório da execução agendada no chat do agente
   (hoje ele fica no resumo da execução).
 - Execução simultânea: o despacho agendado reivindica cada ocorrência de forma
