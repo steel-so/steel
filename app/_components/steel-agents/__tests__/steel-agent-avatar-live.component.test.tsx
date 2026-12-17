@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { getExample } from 'open-bot-avatar'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentAvatarLive } from '../steel-agent-avatar-live'
+import { SteelAgentAvatarView } from '../steel-agent-avatar-view'
 
 const { update, destroy, mountAvatar, fluffy } = vi.hoisted(() => {
   const update = vi.fn()
@@ -109,5 +110,32 @@ describe('AgentAvatarLive', () => {
       screen.getByTestId('agent-avatar-live').getAttribute('data-live'),
     ).toBe('false')
     expect(screen.getByTestId('agent-avatar')).toBeTruthy()
+  })
+})
+
+describe('SteelAgentAvatarView live modes', () => {
+  it('stays static by default (lists never mount the lib)', async () => {
+    render(<SteelAgentAvatarView avatarConfig={{ color: 'blue' }} />)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getByTestId('agent-avatar')).toBeTruthy()
+    expect(mountAvatar).not.toHaveBeenCalled()
+  })
+
+  it('mounts a still Fluffy frame for lists', async () => {
+    render(<SteelAgentAvatarView avatarConfig={null} live still />)
+    await waitFor(() => expect(mountAvatar).toHaveBeenCalledTimes(1))
+    expect(mountAvatar.mock.calls[0][1]).toMatchObject({
+      still: true,
+      material: fluffy,
+    })
+  })
+
+  it('passes the state to the animated avatar', async () => {
+    render(<SteelAgentAvatarView avatarConfig={null} live state='waiting' />)
+    await waitFor(() => expect(mountAvatar).toHaveBeenCalledTimes(1))
+    expect(mountAvatar.mock.calls[0][1]).toMatchObject({
+      state: 'waiting',
+      still: false,
+    })
   })
 })

@@ -77,6 +77,8 @@ export function SteelAiAgentsNav({
                   <SteelAgentAvatarView
                     avatarConfig={agent.avatarConfig}
                     size={20}
+                    live
+                    still
                   />
                 }
               />
