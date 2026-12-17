@@ -114,7 +114,7 @@ export const CrmCampaignDraftService = {
     const campaign = saved.value
     const channel = campaign.whatsappEnabled ? 'WHATSAPP' : 'EMAIL'
     auditMutation({
-      entity: 'crm_campaign_draft',
+      entity: 'crm_campaign',
       action: created ? 'create' : 'update',
       actorId,
       targetId: campaign.id,

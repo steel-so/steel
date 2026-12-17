@@ -161,7 +161,7 @@ describe('CrmCampaignDraftService.save', () => {
     expect(out.created).toBe(false)
     expect(auditMutation).toHaveBeenCalledWith(
       expect.objectContaining({
-        entity: 'crm_campaign_draft',
+        entity: 'crm_campaign',
         action: 'update',
       }),
     )

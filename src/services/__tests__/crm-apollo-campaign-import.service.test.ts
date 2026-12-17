@@ -258,7 +258,7 @@ describe('CrmApolloCampaignService.runImport', () => {
 
     expect(auditMutation).toHaveBeenCalledWith(
       expect.objectContaining({
-        entity: 'crm_apollo_ai_import',
+        entity: 'crm_apollo_import',
         action: 'confirm',
         actorId: 'u1',
         targetId: 'imp_1',

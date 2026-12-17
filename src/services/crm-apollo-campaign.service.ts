@@ -560,7 +560,7 @@ export const CrmApolloCampaignService = {
 
     // Counts and ids only: never the filters' text or any person (LGPD).
     auditMutation({
-      entity: 'crm_apollo_ai_import',
+      entity: 'crm_apollo_import',
       action: 'confirm',
       actorId,
       targetId: created.value.id,
