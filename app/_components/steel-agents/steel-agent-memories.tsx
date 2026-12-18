@@ -225,8 +225,15 @@ export function SteelAgentMemories({
           }
           groups={[
             {
-              id: 'all',
-              items: [...data.workspace, ...data.personal],
+              id: 'always',
+              title: 'Sempre usadas',
+              limit: ALWAYS_USE_LIMIT,
+              items: all.filter((memory) => memory.alwaysUse),
+            },
+            {
+              id: 'relevant',
+              title: 'Usadas quando relevantes',
+              items: all.filter((memory) => !memory.alwaysUse),
             },
           ]}
         />

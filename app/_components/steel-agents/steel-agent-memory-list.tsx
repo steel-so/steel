@@ -22,6 +22,8 @@ import type { AiMemoryDTO } from '@/types/ai-memory'
 export interface SteelAgentMemoryGroup {
   id: string
   title?: string
+  /** Shows an "n/limit" counter next to the title. */
+  limit?: number
   items: AiMemoryDTO[]
 }
 
@@ -73,6 +75,17 @@ function MemoryRow({
     }
   }
 
+  async function toggleAlwaysUse(next: boolean) {
+    setSaveError(null)
+    try {
+      await update.mutateAsync({ id: memory.id, alwaysUse: next })
+    } catch (error) {
+      const message = errorMessage(error, 'Não foi possível salvar.')
+      setSaveError(message)
+      notify.error(message)
+    }
+  }
+
   async function destroy() {
     try {
       await remove.mutateAsync(memory.id)
@@ -84,24 +97,48 @@ function MemoryRow({
 
   return (
     <li>
-      <button
-        type='button'
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className='flex w-full min-w-0 items-center gap-2 px-3 py-2.5 text-left text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50'
-      >
-        <span className={cn('min-w-0 flex-1', !open && 'truncate')}>
-          {memory.content}
-        </span>
-        <SteelIcon
-          icon={ArrowRight01Icon}
-          strokeWidth={2}
-          className={cn(
-            'size-4 shrink-0 text-muted-foreground transition-transform',
-            open && 'rotate-90',
-          )}
-        />
-      </button>
+      <div className='flex items-center'>
+        <button
+          type='button'
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className='flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50'
+        >
+          <span className={cn('min-w-0 flex-1', !open && 'truncate')}>
+            {memory.content}
+          </span>
+          <SteelIcon
+            icon={ArrowRight01Icon}
+            strokeWidth={2}
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground transition-transform',
+              open && 'rotate-90',
+            )}
+          />
+        </button>
+        {memory.canEdit ? (
+          <Switch
+            size='sm'
+            aria-label={`Sempre usada: ${memory.content}`}
+            title={
+              alwaysUseFull && !memory.alwaysUse
+                ? ALWAYS_USE_FULL_HINT
+                : 'Sempre usada'
+            }
+            className='mr-3'
+            checked={memory.alwaysUse}
+            disabled={
+              update.isPending || (alwaysUseFull && !memory.alwaysUse)
+            }
+            onCheckedChange={toggleAlwaysUse}
+          />
+        ) : null}
+      </div>
+      {!open && saveError ? (
+        <p role='alert' className='px-3 pb-2 text-destructive text-xs'>
+          {saveError}
+        </p>
+      ) : null}
       {open ? (
         memory.canEdit ? (
           <form
@@ -192,9 +229,8 @@ function MemoryRow({
 }
 
 /**
- * Memories as one card per group. Rows only know the memory, so a later
- * grouping ("Sempre usadas" / "Usadas quando relevantes") just passes more
- * groups.
+ * Memories as one card per group. Rows only know the memory; the screen
+ * passes the "Sempre usadas" / "Usadas quando relevantes" groups.
  */
 export function SteelAgentMemoryList({
   groups,
@@ -226,8 +262,13 @@ export function SteelAgentMemoryList({
           className='space-y-1.5'
         >
           {group.title ? (
-            <h3 className='px-1 font-medium text-muted-foreground text-xs'>
+            <h3 className='flex items-center justify-between px-1 font-medium text-muted-foreground text-xs'>
               {group.title}
+              {group.limit ? (
+                <span className='tabular-nums'>
+                  {group.items.length}/{group.limit}
+                </span>
+              ) : null}
             </h3>
           ) : null}
           <ul className='divide-y divide-border/70 overflow-hidden rounded-xl border border-border/80 bg-card'>
