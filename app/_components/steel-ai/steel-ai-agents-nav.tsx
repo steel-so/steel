@@ -26,15 +26,13 @@ import { SteelAiHistory } from './steel-ai-history'
 import { requestSteelAiAgent } from './steel-ai-open-intent'
 
 /**
- * Agents that can be talked to: chat or both modes, not paused. The Steel AI
- * system agent comes first, the others by name.
+ * Agents that can be talked to: chat or both modes. A paused agent (or a
+ * paused routine) stays listed: `enabled` only governs autonomous runs, the
+ * chat ignores it. The Steel AI system agent comes first, the others by name.
  */
 export function chatAgentsOf(agents: SteelAgentDTO[]): SteelAgentDTO[] {
   return agents
-    .filter(
-      (agent) =>
-        agent.enabled && (agent.mode === 'CHAT' || agent.mode === 'BOTH'),
-    )
+    .filter((agent) => agent.mode === 'CHAT' || agent.mode === 'BOTH')
     .sort(
       (a, b) =>
         Number(b.isSystem) - Number(a.isSystem) ||
