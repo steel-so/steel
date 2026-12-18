@@ -59,7 +59,7 @@ export const AiMemoryDTO = dto(
     source: z.enum(['AUTO', 'MANUAL']),
     alwaysUse: z.boolean().meta({
       description:
-        'true = "Sempre usada": entra em todo prompt do agente; false = só quando cabe no orçamento.',
+        'true = "Sempre usada": entra em todo prompt do agente, fora do orçamento (máx. 10 por agente); false = só quando cabe no orçamento.',
     }),
     sourceConversationId: z.string().nullable().meta({
       description:

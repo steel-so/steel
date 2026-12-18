@@ -6,6 +6,7 @@ import { conflict, forbidden, validationError } from '@/src/errors'
 import { aiMemoryDisabled, aiMemoryNotFound } from '@/src/errors/app-error'
 import {
   isNearDuplicateMemory,
+  MAX_ALWAYS_USE_MEMORIES_PER_AGENT,
   memoryGuardProblem,
 } from '@/src/lib/ai/context/memory-guard'
 import type { AiToolContext } from '@/src/lib/ai/tools/types'
@@ -57,6 +58,30 @@ function authorizeRow(
   return membership.isPrivileged
     ? ok(true)
     : err(forbidden(FORBIDDEN_WORKSPACE))
+}
+
+/** Err(conflict) when the agent already has the maximum of always-use facts. */
+async function assertAlwaysUseSlot(
+  workspaceId: string,
+  actorId: string,
+  agentId: string | null,
+  excludeId?: string,
+): Promise<Result<true>> {
+  const count = await AiMemoryRepository.countAlwaysUse(
+    workspaceId,
+    actorId,
+    agentId,
+    excludeId,
+  )
+  if (!count.ok) return count
+  if (count.value >= MAX_ALWAYS_USE_MEMORIES_PER_AGENT) {
+    return err(
+      conflict(
+        `Limite de ${MAX_ALWAYS_USE_MEMORIES_PER_AGENT} memórias sempre usadas por agente atingido`,
+      ),
+    )
+  }
+  return ok(true)
 }
 
 /**
@@ -221,6 +246,15 @@ export const AiMemoryService = {
       return err(conflict('O Steel AI já lembra de um fato igual a este.'))
     }
 
+    if (input.alwaysUse) {
+      const slot = await assertAlwaysUseSlot(
+        workspaceId,
+        actorId,
+        input.agentId ?? null,
+      )
+      if (!slot.ok) return slot
+    }
+
     const created = await insert(actorId, workspaceId, {
       scope: input.scope,
       content: input.content,
@@ -253,6 +287,16 @@ export const AiMemoryService = {
     if (input.content !== undefined) {
       const problem = memoryGuardProblem(input.content)
       if (problem) return err(validationError(problem))
+    }
+
+    if (input.alwaysUse && !row.value.alwaysUse) {
+      const slot = await assertAlwaysUseSlot(
+        workspaceId,
+        actorId,
+        row.value.agentId,
+        memoryId,
+      )
+      if (!slot.ok) return slot
     }
 
     const updated = await AiMemoryRepository.update(memoryId, {

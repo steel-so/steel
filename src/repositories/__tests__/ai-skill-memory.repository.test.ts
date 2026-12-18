@@ -301,6 +301,29 @@ describe('AiMemoryRepository', () => {
     )
   })
 
+  it('counts always-use memories per agent, ignoring deleted rows', async () => {
+    const workspace = await seedWorkspace()
+    const a = await seedAiMemory(workspace.id, { alwaysUse: true })
+    await seedAiMemory(workspace.id, { alwaysUse: true })
+    await seedAiMemory(workspace.id)
+    const gone = await seedAiMemory(workspace.id, { alwaysUse: true })
+    expectOk(await AiMemoryRepository.softDelete(gone.id))
+
+    expect(
+      expectOk(await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null)),
+    ).toBe(2)
+    expect(
+      expectOk(
+        await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null, a.id),
+      ),
+    ).toBe(1)
+    expect(
+      expectOk(
+        await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', 'agent-x'),
+      ),
+    ).toBe(0)
+  })
+
   it('stamps lastUsedAt without touching updatedAt', async () => {
     const workspace = await seedWorkspace()
     const updatedAt = new Date('2026-10-01T00:00:00Z')
@@ -321,6 +344,7 @@ describe('AiMemoryRepository', () => {
     vi.spyOn(prisma.aiMemory, 'findMany').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'findFirst').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'create').mockRejectedValueOnce(new Error('x'))
+    vi.spyOn(prisma.aiMemory, 'count').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'update')
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
@@ -342,6 +366,10 @@ describe('AiMemoryRepository', () => {
     )
     expectErr(
       await AiMemoryRepository.update('m', { content: 'c' }),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await AiMemoryRepository.countAlwaysUse('w', 'u', null),
       'DATABASE_ERROR',
     )
     expectErr(await AiMemoryRepository.softDelete('m'), 'DATABASE_ERROR')

@@ -75,6 +75,31 @@ export const AiMemoryRepository = {
     }
   },
 
+  /**
+   * Always-use memories the user sees for an agent (same scoping as the
+   * prompt: workspace + own personal, not deleted). `excludeId` skips the
+   * row being edited.
+   */
+  async countAlwaysUse(
+    workspaceId: string,
+    userId: string,
+    agentId: string | null,
+    excludeId?: string,
+  ): Promise<Result<number>> {
+    try {
+      const count = await prisma.aiMemory.count({
+        where: {
+          ...visibleTo(workspaceId, userId, agentId),
+          alwaysUse: true,
+          ...(excludeId && { id: { not: excludeId } }),
+        },
+      })
+      return ok(count)
+    } catch (error) {
+      return err(dbError('Failed to count always-use AI memories', error))
+    }
+  },
+
   async findById(id: string, workspaceId: string): Promise<Result<AiMemory>> {
     try {
       const row = await prisma.aiMemory.findFirst({

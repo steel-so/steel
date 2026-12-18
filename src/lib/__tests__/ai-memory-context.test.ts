@@ -161,18 +161,20 @@ describe('memory in the prompt', () => {
     expect(pickMemoriesForPrompt(rows, 10)).toEqual([ws])
   })
 
-  it('always includes always-use facts first, within the budget', () => {
-    const big = (id: string) =>
-      createFakeAiMemory({ id, content: 'x'.repeat(1_000) })
-    const pinned = createFakeAiMemory({
-      id: 'old',
-      content: 'Sempre em português',
-      alwaysUse: true,
-    })
-    const rows = [big('a'), big('b'), big('c'), big('d'), pinned]
-    const picked = pickMemoriesForPrompt(rows)
-    expect(picked.map((r) => r.id)).toEqual(['old', 'a', 'b', 'c'])
-    expect(pickMemoriesForPrompt(rows, 10)).toEqual([pinned])
+  it('includes every always-use fact outside the budget, others budgeted', () => {
+    const big = (id: string, alwaysUse = false) =>
+      createFakeAiMemory({ id, content: 'x'.repeat(500), alwaysUse })
+    const pinned = ['p1', 'p2', 'p3', 'p4'].map((id) => big(id, true))
+    const rows = [big('a'), ...pinned, big('b'), big('c')]
+    // Budget of 300 tokens: the pinned (4 x ~130) alone would exceed it.
+    const picked = pickMemoriesForPrompt(rows, 300)
+    expect(picked.map((r) => r.id)).toEqual(['p1', 'p2', 'p3', 'p4', 'a', 'b'])
+    expect(pickMemoriesForPrompt(rows, 10).map((r) => r.id)).toEqual([
+      'p1',
+      'p2',
+      'p3',
+      'p4',
+    ])
   })
 
   it('renders both layers, ids and the tool guide', () => {

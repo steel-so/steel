@@ -81,6 +81,7 @@ beforeEach(() => {
       ...(patch.alwaysUse !== undefined && { alwaysUse: patch.alwaysUse }),
     }),
   )
+  repo.countAlwaysUse.mockResolvedValue(ok(0))
   repo.softDelete.mockImplementation(async (id) => ok({ ...personalFact, id }))
 })
 
@@ -123,6 +124,27 @@ describe('AiMemoryService.list()', () => {
 })
 
 describe('AiMemoryService.create()', () => {
+  it('refuses a new always-use fact past the cap', async () => {
+    repo.countAlwaysUse.mockResolvedValueOnce(ok(10))
+    const result = await AiMemoryService.create('u1', 'ws1', {
+      scope: 'PERSONAL',
+      content: 'Mais uma regra fixa',
+      alwaysUse: true,
+    })
+    expect(expectErr(result, 'CONFLICT').message).toBe(
+      'Limite de 10 memórias sempre usadas por agente atingido',
+    )
+    expect(repo.create).not.toHaveBeenCalled()
+    // Non always-use facts do not count against the cap.
+    repo.countAlwaysUse.mockResolvedValue(ok(10))
+    expectOk(
+      await AiMemoryService.create('u1', 'ws1', {
+        scope: 'PERSONAL',
+        content: 'Fato comum',
+      }),
+    )
+  })
+
   it('stores the always-use flag when asked', async () => {
     const dto = expectOk(
       await AiMemoryService.create('u1', 'ws1', {
@@ -231,6 +253,35 @@ describe('AiMemoryService.create()', () => {
 })
 
 describe('AiMemoryService.update()', () => {
+  it('refuses to pin past the always-use cap, but frees a slot when off', async () => {
+    repo.countAlwaysUse.mockResolvedValueOnce(ok(10))
+    expectErr(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+      'CONFLICT',
+    )
+    expect(repo.countAlwaysUse).toHaveBeenCalledWith('ws1', 'u1', null, 'p1')
+    expect(repo.update).not.toHaveBeenCalled()
+    // Turning it off never needs a slot.
+    repo.countAlwaysUse.mockResolvedValue(ok(10))
+    repo.findById.mockResolvedValue(ok({ ...personalFact, alwaysUse: true }))
+    expect(
+      expectOk(
+        await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: false }),
+      ).alwaysUse,
+    ).toBe(false)
+    // Now with a free slot, pinning works again.
+    repo.countAlwaysUse.mockResolvedValue(ok(9))
+    repo.findById.mockResolvedValue(ok(personalFact))
+    expectOk(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+    )
+    repo.countAlwaysUse.mockResolvedValueOnce(err(databaseError('down')))
+    expectErr(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+      'DATABASE_ERROR',
+    )
+  })
+
   it('toggles alwaysUse without touching or guarding the content', async () => {
     const dto = expectOk(
       await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
