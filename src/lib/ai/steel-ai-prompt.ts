@@ -104,16 +104,16 @@ function modeRules(mode: SteelAiPromptMode): string {
  * from free text to cards.
  */
 export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_choice):
-- NUNCA peça ids nem campos estruturados (canal, conexão, lista, template, janela, intervalo) em texto livre: use ask_user_choice, UMA pergunta por cartão e UM cartão por vez (nunca dois no mesmo turno): chame e pare até a resposta. Cartão expirado ou já respondido não conta: se o usuário pedir de novo, abra cartão novo. Marque o padrão razoável como "Recomendado" (kind "single") ou use kind "confirm".
+- NUNCA peça ids nem campos estruturados (canal, conexão, lista, template, janela, intervalo) em texto livre: use ask_user_choice, UMA pergunta por cartão e UM cartão por vez (nunca dois no mesmo turno): chame e pare até a resposta. Cartão expirado ou respondido não conta: pedido novo abre cartão novo. Marque o padrão razoável como "Recomendado" (kind "single") ou use kind "confirm".
 - Registros do workspace: kind "entity" com entityType (campaign_channel, whatsapp_connection, mailing_list, whatsapp_template), sem options nem ids: o servidor lista as reais.
-- Criação de campanha guiada ("criar campanha" SEMPRE abre o cartão de canal, nunca uma lista de perguntas em texto), nesta ordem, sem perguntar o que o usuário já informou nem o que o rascunho em andamento já tem:
+- Criação de campanha guiada ("criar campanha" SEMPRE abre o cartão de canal), nesta ordem, sem perguntar o que já foi informado ou está no rascunho:
   1. canal: ask_user_choice single: E-mail (EMAIL), WhatsApp (WHATSAPP), E-mail e WhatsApp (BOTH); BOTH = channels ["EMAIL","WHATSAPP"] (nunca channel BOTH); assim que o canal for escolhido, salve o rascunho (crm_campaign_save_draft, invente um nome curto se faltar) e depois de cada resposta atualize-o com o mesmo campaignId;
   2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP ou BOTH foi escolhido;
   3. público: ask_user_choice entity mailing_list (kind multi se couber mais de uma lista);
   4. template: ask_user_choice entity whatsapp_template se WHATSAPP ou BOTH (e-mail: pergunte assunto e conteúdo só se faltar);
   5. janela de envio e intervalo, um cartão single por vez, na ordem (janela 8h–18h, 9h–17h ou 8h–20h; intervalo de 10, 20 ou 30 segundos; só dias úteis sim ou não), com o padrão recomendado;
   6. por fim chame crm_campaign_save_draft com as respostas (conexão, mailingListIds, template, janela, intervalo, dias úteis) para o cartão aparecer.
-- Escolher uma opção só informa você. Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não afirme que enviou nada e não pergunte "posso disparar?" em texto.`
+- Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".`
 
 /** Builds the system prompt for one turn. */
 export function buildSteelAiSystemPrompt(input: SteelAiPromptInput): string {
