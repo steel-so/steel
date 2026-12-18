@@ -5,6 +5,9 @@ import { dbError } from './db-error'
 
 const LIST_LIMIT = 50
 
+/** Chat modes a mention run carries in `triggerPayload.principal`. */
+const MENTION_CHAT_MODES = ['EXPLORE', 'AGENT', 'AUTOPILOT', 'TEST']
+
 export type InboxAssistantPendingRow = AiPendingAction & {
   conversation: { id: string; title: string | null } | null
   /** MCP actions: the external client that proposed it. */
@@ -64,13 +67,14 @@ export const InboxAiPendingRepository = {
   },
 
   /**
-   * Steel Agent writes waiting for approval. `ownerId` narrows to the agents
-   * a given person owns (a non-manager only decides on their own agents).
+   * Steel Agent writes waiting for approval. `personId` narrows to what that
+   * person decides without managing agents: the agents they own, plus the
+   * runs started by their own "@" mention (ADR 0081).
    */
   async listAgent(
     workspaceId: string,
     now: Date,
-    ownerId?: string,
+    personId?: string,
   ): Promise<Result<InboxAgentPendingRow[]>> {
     try {
       const rows = await prisma.aiPendingAction.findMany({
@@ -79,7 +83,24 @@ export const InboxAiPendingRepository = {
           agentRunId: { not: null },
           status: 'PENDING',
           expiresAt: { gt: now },
-          ...(ownerId ? { agentRun: { agent: { ownerId } } } : {}),
+          ...(personId
+            ? {
+                agentRun: {
+                  OR: [
+                    { agent: { ownerId: personId } },
+                    {
+                      startedById: personId,
+                      OR: MENTION_CHAT_MODES.map((chatMode) => ({
+                        triggerPayload: {
+                          path: ['principal', 'chatMode'],
+                          equals: chatMode,
+                        },
+                      })),
+                    },
+                  ],
+                },
+              }
+            : {}),
         },
         include: {
           agentRun: {

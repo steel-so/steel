@@ -210,6 +210,7 @@ export async function seedSteelAgentRun(data: {
   parentRunId?: string | null
   depth?: number
   triggerPayload?: Prisma.InputJsonValue
+  startedById?: string | null
   inputTokens?: number
   outputTokens?: number
 }) {

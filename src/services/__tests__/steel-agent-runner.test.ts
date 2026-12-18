@@ -2095,6 +2095,19 @@ describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
   const offered = (fake: ReturnType<typeof fakeProvider>) =>
     (fake.requests[0].tools ?? []).map((t) => t.name)
 
+  it('should notify the person who mentioned when a write waits approval', async () => {
+    setup({
+      rounds: [{ toolCalls: [call('crm_create_task')] }, { text: 'Ok.' }],
+      run: mentioned(),
+    })
+    registry.tools = [permTool, createTool]
+    accessOf(canView, canView)
+    await executeSteelAgentRun('run1')
+    expect(notifyAgentApprovalRequested).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'owner1', mentionedById: 'person1' }),
+    )
+  })
+
   it('should deny the tool when the person lacks it even if the owner has it', async () => {
     const { fake } = setup({ rounds: [{ text: 'Ok.' }], run: mentioned() })
     registry.tools = [permTool, createTool]

@@ -52,6 +52,25 @@ describe('steel agent notifications', () => {
     })
   })
 
+  it('should also notify the person who mentioned the agent', async () => {
+    await notifyAgentApprovalRequested({
+      workspaceId: 'ws1',
+      agentId: 'a1',
+      agentName: 'Triagem',
+      ownerId: 'owner1',
+      mentionedById: 'person1',
+      runId: 'r1',
+      round: 1,
+      count: 1,
+    })
+    expect(emit.mock.calls[0][0].recipients).toEqual([
+      'owner1',
+      'person1',
+      'admin1',
+      'admin2',
+    ])
+  })
+
   it('should pluralize several pending approvals', async () => {
     await notifyAgentApprovalRequested({
       workspaceId: 'ws1',

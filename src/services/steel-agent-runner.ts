@@ -1130,6 +1130,9 @@ export async function executeSteelAgentRun(
           agentId: agent.id,
           agentName: agent.name,
           ownerId: agent.ownerId,
+          ...(readMentionPrincipal(run.triggerPayload) && {
+            mentionedById: run.startedById,
+          }),
           runId: run.id,
           round: state.round,
           count: state.pendingActionIds.length,
