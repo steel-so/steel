@@ -170,6 +170,23 @@ citou.
   escalada de privilégio (a pessoa usaria, via agente, o que não pode). Vale a
   interseção.
 
+## Riscos conhecidos
+
+- **Checagens por registro ainda valem para o responsável.** A interseção de
+  permissões cobre o filtro de ferramentas (módulo e RBAC) e a aprovação. Dentro
+  dos serviços de domínio (por exemplo, a visibilidade de um chamado), o
+  `ctx.actorId` continua sendo o responsável pelo agente: a pessoa que mencionou
+  poderia, em tese, alcançar um registro que só o responsável enxerga, desde
+  que tenha o módulo. Mitigação atual: escritas sempre passam por aprovação de
+  quem mencionou (exceto em Autopiloto) e a aprovação reconfere as duas
+  permissões.
+- **Acompanhamento planejado:** levar a identidade da pessoa ao contexto das
+  ferramentas e reavaliar a visibilidade por registro com ela (interseção também
+  no nível do registro), em ADR e issue de acompanhamento.
+- **Caixa de aprovações:** a ação pendente de uma execução por menção aparece na
+  caixa e gera notificação para quem mencionou (`startedById`), além do
+  responsável e dos gestores; quem não tem relação com a execução não a vê.
+
 ## Consequências
 
 - A pessoa aciona especialistas sem trocar de conversa; o encadeamento reaproveita
