@@ -96,6 +96,20 @@ describe('capHistory()', () => {
     expect(capHistory(rows, 120).map((r) => r.id)).toEqual(['u2', 'a3'])
     expect(capHistory(rows, 1)).toEqual([])
   })
+
+  it('should not count the raw card options of a TOOL row against the budget', () => {
+    const rows = [
+      createFakeAiMessage({ id: 'u1', role: 'USER', content: 'canal' }),
+      createFakeAiMessage({
+        id: 't1',
+        role: 'TOOL',
+        content: 'ok',
+        raw: { options: 'o'.repeat(5000) },
+      }),
+      createFakeAiMessage({ id: 'u2', role: 'USER', content: 'oi' }),
+    ]
+    expect(capHistory(rows, 100).map((r) => r.id)).toEqual(['u1', 't1', 'u2'])
+  })
 })
 
 describe('history token budget', () => {

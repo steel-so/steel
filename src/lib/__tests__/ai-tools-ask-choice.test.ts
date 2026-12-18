@@ -220,6 +220,46 @@ describe('ask_user_choice — validation', () => {
     )
   })
 
+  it('should read single/multi with an entityType and no options as entity', () => {
+    for (const kind of ['single', 'multi'] as const) {
+      const parsed = askUserChoiceTool.parse({
+        question: 'Qual lista?',
+        kind,
+        entityType: 'mailing_list',
+      })
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok) expect(parsed.value.kind).toBe('entity')
+    }
+  })
+
+  it('should read an entityType card with too many options as entity', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({
+      id: `l${i}`,
+      label: `Lista ${i}`,
+    }))
+    const parsed = askUserChoiceTool.parse({
+      question: 'Quais listas?',
+      kind: 'multi',
+      entityType: 'mailing_list',
+      options: many,
+    })
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) {
+      expect(parsed.value.kind).toBe('entity')
+      expect(parsed.value.options).toBeUndefined()
+    }
+  })
+
+  it('should not turn a confirm card with an entityType into an entity card', () => {
+    const parsed = askUserChoiceTool.parse({
+      question: 'Confirma?',
+      kind: 'confirm',
+      entityType: 'mailing_list',
+    })
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.value.kind).toBe('confirm')
+  })
+
   it('should require entityType only for entity', () => {
     expectErr(
       askUserChoiceTool.parse({ question: 'Qual?', kind: 'entity' }),
