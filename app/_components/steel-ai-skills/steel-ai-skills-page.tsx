@@ -204,11 +204,14 @@ export function SteelAiSkillsPage({
   workspaceId,
   slug,
   agentId,
+  canAdd = true,
 }: {
   workspaceId: string
   slug: string
   /** Embedded in the settings of a custom agent: only that agent's skills. */
   agentId?: string
+  /** Embedded only: hides "Nova skill" for people who cannot edit the agent. */
+  canAdd?: boolean
 }) {
   const embedded = Boolean(agentId)
   const skills = useAiSkills(workspaceId, agentId)
@@ -318,7 +321,7 @@ export function SteelAiSkillsPage({
         }
       />
       )}
-      {embedded ? (
+      {embedded && canAdd ? (
         <div className='flex justify-end pb-2'>
           <Button size='sm' onClick={() => setEditing({ kind: 'create' })}>
             <SteelIcon icon={PlusSignIcon} strokeWidth={2} />

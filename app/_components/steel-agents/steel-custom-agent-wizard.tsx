@@ -23,6 +23,7 @@ import {
   answersFromChatTemplate,
   CHAT_AGENT_TEMPLATES,
 } from '@/src/lib/steel-agents/chat-templates'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 import {
   buildCustomAgentInput,
   CUSTOM_AGENT_COLORS,
@@ -87,7 +88,7 @@ export function SteelCustomAgentWizard({
       onSuccess: (agent) => {
         notify.success('Agente criado.')
         onOpenChange(false)
-        router.push(`/${slug}/ai/agentes/${agent.id}`)
+        router.push(agentConfigHref(slug, agent.id))
       },
       onError: (cause) =>
         notify.error(cause, 'Não foi possível criar o agente'),

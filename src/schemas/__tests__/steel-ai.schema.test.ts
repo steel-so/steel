@@ -14,6 +14,12 @@ describe('steel-ai schemas', () => {
     ).toEqual({ title: 'Plano', mode: 'AGENT' })
   })
 
+  it('accepts startNew for "Novo chat"', () => {
+    expect(
+      CreateAiConversationSchema.parse({ agentId: 'a1', startNew: true }),
+    ).toEqual({ agentId: 'a1', startNew: true })
+  })
+
   it('rejects an unknown mode', () => {
     expect(CreateAiConversationSchema.safeParse({ mode: 'GOD' }).success).toBe(
       false,

@@ -43,10 +43,10 @@ export function compactToolContent(
 }
 
 function rowSize(row: AiMessageRow): number {
-  let size =
-    row.role === 'TOOL'
-      ? compactToolContent(row.content).length
-      : row.content.length
+  // A TOOL row is resent as its (compacted) text only: its `raw` holds the
+  // card options and is never sent, so it must not eat the budget.
+  if (row.role === 'TOOL') return compactToolContent(row.content).length
+  let size = row.content.length
   if (row.toolCalls) size += JSON.stringify(row.toolCalls).length
   if (row.raw) size += JSON.stringify(row.raw).length
   return size

@@ -1,6 +1,8 @@
 import type { z } from 'zod'
 import { ok } from '@/src/lib/result'
 import { SaveCrmCampaignDraftSchema } from '@/src/schemas/crm-campaign.schema'
+import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
+import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
 import type { AnySteelAiTool, SteelAiTool } from '../types'
 import { describeCampaignIssues } from './campaign-issues'
@@ -84,8 +86,9 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   },
   permission: { resource: 'email', action: 'CREATE' },
   parse: zodParser(SaveCrmCampaignDraftSchema),
-  async preview(_ctx, args) {
+  async preview(ctx, args) {
     const creating = !args.campaignId
+    const names = await namesOf(ctx.workspaceId, args)
     return ok({
       title: creating
         ? `Criar rascunho da campanha “${args.name}”`
@@ -95,8 +98,8 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       fields: afterFields([
         ['Nome', args.name],
         ['Canal', channelsLabel(args)],
-        ['Listas', args.mailingListIds],
-        ['Template WhatsApp', args.whatsappTemplateId],
+        ['Listas', names.lists],
+        ['Template WhatsApp', names.template],
         ['Texto WhatsApp', args.whatsappText],
         ['Assunto do e-mail', args.emailSubject],
         ['Template de e-mail', args.emailTemplateId],
@@ -130,6 +133,30 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+/** Human names for the preview; falls back to the id when not found. */
+async function namesOf(
+  workspaceId: string,
+  args: { mailingListIds?: string[]; whatsappTemplateId?: string },
+): Promise<{ lists: string[] | undefined; template: string | undefined }> {
+  const lists = args.mailingListIds
+    ? await Promise.all(
+        args.mailingListIds.map(async (id) => {
+          const found = await CrmMailingListRepository.findById(id, workspaceId)
+          return found.ok ? found.value.name : id
+        }),
+      )
+    : undefined
+  let template = args.whatsappTemplateId
+  if (template) {
+    const found = await WhatsAppTemplateRepository.findById(
+      template,
+      workspaceId,
+    )
+    if (found.ok && found.value) template = found.value.name
+  }
+  return { lists, template }
 }
 
 function channelsLabel(args: {

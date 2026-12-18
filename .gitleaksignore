@@ -19,3 +19,5 @@ a034a748958647c74fb3d9e069398f0e16af7a11:src/lib/__tests__/ai-memory-context.tes
 3fe90f0ead5fb4cc3140518ce49a5f6bda74c659:app/api/pabx/voice-agent/__tests__/voice-agent-pabx.e2e.test.ts:generic-api-key:7
 # False positive: fake subscriber token in a test factory (replaced by a generated id in a later commit).
 e50d8f3a6178d5791630a1ad0fa59106a8d0aa67:src/__tests__/factories/nov-s2-major-incident.factory.ts:generic-api-key:124
+# False positive: example Sec-WebSocket-Key (random handshake value) in a runbook curl; not a credential.
+dcabce700442a338edbbd6250dd221ab231595d3:docs/runbooks/pabx-webphone.md:generic-api-key:51

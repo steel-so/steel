@@ -130,6 +130,29 @@ export const CrmCampaignRepository = {
     }
   },
 
+  /** The newest DRAFT of `createdById` touched since `since` (the guided chat flow's draft). */
+  async findRecentDraft(
+    workspaceId: string,
+    createdById: string,
+    since: Date,
+  ): Promise<Result<CrmCampaign | null>> {
+    try {
+      const campaign = await prisma.crmCampaign.findFirst({
+        where: {
+          workspaceId,
+          createdById,
+          deletedAt: null,
+          status: 'DRAFT',
+          updatedAt: { gte: since },
+        },
+        orderBy: { updatedAt: 'desc' },
+      })
+      return ok(campaign)
+    } catch (error) {
+      return err(dbError('Failed to read the recent CRM campaign draft', error))
+    }
+  },
+
   async findById(
     id: string,
     workspaceId: string,

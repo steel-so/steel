@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
-import { SteelAgentDetail } from '@/app/_components/steel-agents/steel-agent-detail'
-import { getAuthSession } from '@/src/lib/auth-session'
-import { MembershipService } from '@/src/services/membership.service'
+import { redirect } from 'next/navigation'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 
 export const metadata: Metadata = {
   title: 'Agente | Steel AI | Steel',
-  description: 'Execuções e configuração do agente.',
+  description: 'Configuração do agente, no painel lateral do chat.',
 }
 
+/**
+ * The agent has no settings page: it is configured in the side panel of its
+ * chat. Old links (and `?tab=` / `?from=template`) land there.
+ */
 export default async function SteelAgentPage({
   params,
   searchParams,
@@ -18,23 +20,10 @@ export default async function SteelAgentPage({
 }) {
   const { 'workspace-slug': slug, agentId } = await params
   const { from, tab } = await searchParams
-  const session = await getAuthSession()
-  if (!session.ok) redirect('/sign-in')
-  const membership = await MembershipService.getByUserAndSlug(
-    session.value.user.id,
-    slug,
-  )
-  if (!membership.ok || !membership.value) notFound()
-
-  return (
-    <SteelAgentDetail
-      key={agentId}
-      workspaceId={membership.value.workspaceId}
-      slug={slug}
-      agentId={agentId}
-      currentUserId={session.value.user.id}
-      fromTemplate={from === 'template'}
-      initialTab={typeof tab === 'string' ? tab : undefined}
-    />
+  redirect(
+    agentConfigHref(slug, agentId, {
+      tab: typeof tab === 'string' ? tab : undefined,
+      fromTemplate: from === 'template',
+    }),
   )
 }

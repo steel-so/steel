@@ -165,20 +165,49 @@ export const AiConversationService = {
     const model = checkModelKey(allowed.value, dto.modelKey)
     if (!model.ok) return model
 
-    if (existing.value) {
+    // "Novo chat": the current conversation becomes read-only history and a
+    // fresh one is opened below.
+    // A conversation without messages is reused, so two tabs clicking "Novo
+    // chat" together do not leave an empty archived one behind.
+    let current = existing.value
+    const hasMessages = async (id: string): Promise<Result<boolean>> => {
+      const count = await AiMessageRepository.countByRole(id, 'USER')
+      return count.ok ? ok(count.value > 0) : count
+    }
+    if (dto.startNew && current) {
+      const used = await hasMessages(current.id)
+      if (!used.ok) return used
+      if (!used.value) {
+        return ok(toAiConversationDTO(current))
+      }
+      const archived = await AiConversationRepository.update(current.id, {
+        archivedAt: new Date(),
+      })
+      if (!archived.ok) return archived
+      auditMutation({
+        entity: 'ai_conversation',
+        action: 'update',
+        actorId,
+        targetId: current.id,
+        meta: { workspaceId, fields: ['archivedAt'] },
+      })
+      current = null
+    }
+
+    if (current) {
       const change = {
         ...(dto.mode !== undefined &&
-          dto.mode !== existing.value.mode && { mode: dto.mode }),
+          dto.mode !== current.mode && { mode: dto.mode }),
         ...(dto.modelKey !== undefined &&
-          dto.modelKey !== existing.value.modelKey && {
+          dto.modelKey !== current.modelKey && {
             modelKey: dto.modelKey,
           }),
       }
       if (Object.keys(change).length === 0) {
-        return ok(toAiConversationDTO(existing.value))
+        return ok(toAiConversationDTO(current))
       }
       const updated = await AiConversationRepository.update(
-        existing.value.id,
+        current.id,
         change,
       )
       if (!updated.ok) return updated
@@ -186,7 +215,7 @@ export const AiConversationService = {
         entity: 'ai_conversation',
         action: 'update',
         actorId,
-        targetId: existing.value.id,
+        targetId: current.id,
         meta: { workspaceId, fields: Object.keys(change) },
       })
       return ok(toAiConversationDTO(updated.value))

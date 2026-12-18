@@ -2,10 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import {
-  FROM_TEMPLATE_PARAM,
-  FROM_TEMPLATE_VALUE,
-} from '@/app/_components/steel-agents/steel-agent-new'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,6 +17,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { useCreateSteelAgent } from '@/src/hooks/use-steel-agents'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 import {
   buildGuidedAgentInput,
   DEFAULT_GUIDED_ANSWERS,
@@ -98,9 +95,7 @@ export function SteelAgentGuidedDialog({
       onSuccess: (agent) => {
         notify.success('Agente criado, pausado')
         onOpenChange(false)
-        router.push(
-          `/${slug}/ai/agentes/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`,
-        )
+        router.push(agentConfigHref(slug, agent.id, { fromTemplate: true }))
       },
       onError: (cause) =>
         notify.error(cause, 'Não foi possível criar o agente'),

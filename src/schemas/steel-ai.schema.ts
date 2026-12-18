@@ -20,6 +20,8 @@ export const CreateAiConversationSchema = z.object({
   modelKey: AiModelKeyInputSchema.nullable().optional(),
   /** Agent to talk to (absent = the Steel AI system agent). */
   agentId: z.string().trim().min(1).max(64).optional(),
+  /** "Novo chat": archives the active conversation of the agent and opens a new one. */
+  startNew: z.boolean().optional(),
 })
 export type CreateAiConversationDTO = z.infer<typeof CreateAiConversationSchema>
 

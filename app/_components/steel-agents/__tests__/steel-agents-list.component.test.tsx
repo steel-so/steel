@@ -60,10 +60,10 @@ describe('<SteelAgentsList />', () => {
       <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
     )
     const chat = await screen.findByRole('link', { name: /Atendente/ })
-    expect(chat.getAttribute('href')).toBe('/acme/ai/agentes/a1')
+    expect(chat.getAttribute('href')).toBe('/acme/ai?agent=a1&config=1')
     expect(
       screen.getByRole('link', { name: /Rotina/ }).getAttribute('href'),
-    ).toBe('/acme/ai/agentes/a2')
+    ).toBe('/acme/ai?agent=a2&config=1')
   })
 
   it('hides "Novo agente" from who cannot create agents', async () => {

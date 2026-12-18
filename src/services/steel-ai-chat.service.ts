@@ -45,6 +45,8 @@ import {
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
+import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
+import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
@@ -911,8 +913,16 @@ export const SteelAiChatService = {
       conversationId,
       ...(agent && { chatAgentId: agent.id }),
     }
-    const [user, workspace, preference, recent, invocation, catalog, memory] =
-      await Promise.all([
+    const [
+      user,
+      workspace,
+      preference,
+      recent,
+      invocation,
+      catalog,
+      memory,
+      campaignDraft,
+    ] = await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),
@@ -923,6 +933,9 @@ export const SteelAiChatService = {
           : resolveSkillInvocation(ctx, content),
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
+        canReadCampaignDraft(access.value)
+          ? campaignDraftForPrompt(workspaceId, actorId)
+          : Promise.resolve(''),
       ])
     if (!user.ok) return user
     if (!workspace.ok) return workspace
@@ -1014,6 +1027,7 @@ export const SteelAiChatService = {
         skill ? skillSection(skill) : '',
         catalog,
         memory,
+        campaignDraft,
         mentionPromptSection(mentionTargets),
       ],
     })

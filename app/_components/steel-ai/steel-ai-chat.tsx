@@ -37,6 +37,7 @@ import {
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
+  useCreateSteelAiConversation,
   useSteelAiConversation,
   useSteelAiMessages,
   useSteelAiStream,
@@ -89,15 +90,38 @@ const STICK_THRESHOLD_PX = 80
  * welcome screen it takes the handed-over prompt once, slides the composer
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
-export function SteelAiChat({ conversationId }: { conversationId: string }) {
+export type SteelAiChatConfig = {
+  /** `?config=`: open the agent panel with the chat. */
+  open?: boolean
+  tab?: string
+  fromTemplate?: boolean
+}
+
+export function SteelAiChat({
+  conversationId,
+  config,
+}: {
+  conversationId: string
+  config?: SteelAiChatConfig
+}) {
   // Keyed so a hidden (Activity) or reused screen never carries the draft,
   // stream, scroll and handoff of another conversation over.
   return (
-    <SteelAiChatView key={conversationId} conversationId={conversationId} />
+    <SteelAiChatView
+      key={conversationId}
+      conversationId={conversationId}
+      config={config}
+    />
   )
 }
 
-function SteelAiChatView({ conversationId }: { conversationId: string }) {
+function SteelAiChatView({
+  conversationId,
+  config,
+}: {
+  conversationId: string
+  config?: SteelAiChatConfig
+}) {
   const { workspaceId, slug, isAdmin, userId } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -141,6 +165,22 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
     if (!navigate) return false
     navigate(`/${slug}/ai`)
   })
+  const startNew = useCreateSteelAiConversation(workspaceId)
+  function newChat() {
+    const agentId = conversation.data?.agentId
+    if (!agentId || startNew.isPending) return
+    startNew.mutate(
+      { agentId, startNew: true },
+      {
+        onSuccess: (fresh) => {
+          const path = `/${slug}/ai/${fresh.id}`
+          if (navigate) navigate(path)
+          else window.location.assign(path)
+        },
+        onError: (error) => notify.error(error),
+      },
+    )
+  }
   useShortcut('ai.approve', () => {
     const buttons = document.querySelectorAll<HTMLButtonElement>(
       '[data-ai-approve]:not(:disabled)',
@@ -432,11 +472,21 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 isSystem={chatAgent.data.isSystem}
               />
             ) : null}
-            {systemAgent && isAdmin ? (
+            {chatAgent.data ? (
               <SteelAiSystemAgentSettings
-                key={`${systemAgent.id}:${systemAgent.updatedAt}`}
+                key={chatAgent.data.id}
                 workspaceId={workspaceId}
-                agent={systemAgent}
+                slug={slug}
+                agent={chatAgent.data}
+                userId={userId ?? ''}
+                defaultOpen={config?.open ?? false}
+                initialTab={config?.tab}
+                fromTemplate={config?.fromTemplate ?? false}
+                canEdit={
+                  systemAgent
+                    ? Boolean(isAdmin)
+                    : (chatAgent.data.canEdit ?? false)
+                }
               />
             ) : null}
           </>
@@ -566,6 +616,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
             ) : null}
             <SteelAiComposer
               agentName={chatAgent.data?.name}
+              onNewChat={conversation.data?.agentId ? newChat : undefined}
+              newChatBusy={startNew.isPending || history.length === 0}
               containerRef={composerRef}
               value={draft}
               onChange={setDraft}

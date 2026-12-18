@@ -38,6 +38,8 @@ export type ChoiceKind = (typeof CHOICE_KINDS)[number]
 
 /** Max options the model may offer in `single` / `multi`. */
 export const CHOICE_OPTIONS_MAX = 12
+/** Max options accepted in the input before an entityType drops them. */
+const CHOICE_ENTITY_INPUT_MAX = 50
 export const CHOICE_OPTIONS_MIN = 2
 export const CHOICE_SEARCH_MAX = 100
 
@@ -53,7 +55,8 @@ const AskUserChoiceArgs = z.object({
   question: z.string().trim().min(1).max(QUESTION_MAX),
   kind: z.enum(CHOICE_KINDS),
   entityType: z.enum(CHOICE_ENTITY_TYPES).optional(),
-  options: z.array(OptionInput).max(CHOICE_OPTIONS_MAX).optional(),
+  // Wider than CHOICE_OPTIONS_MAX: with an entityType the options are ignored.
+  options: z.array(OptionInput).max(CHOICE_ENTITY_INPUT_MAX).optional(),
   allowOther: z.boolean().optional(),
   /** Entity kind only: narrows the server-side options by name. */
   search: z.string().trim().min(1).max(CHOICE_SEARCH_MAX).optional(),
@@ -114,7 +117,16 @@ function parseArgs(
 ): Result<AskUserChoiceArgs, AppError> {
   const parsed = baseParse(args)
   if (!parsed.ok) return parsed
-  const value = parsed.value
+  // A single/multi card that names an entityType and brings no options (or
+  // more than fit) is an entity card: the model only picked the wrong kind
+  // (its own options are dropped, the server lists the real ones).
+  const value =
+    (parsed.value.kind === 'single' || parsed.value.kind === 'multi') &&
+    parsed.value.entityType &&
+    ((parsed.value.options?.length ?? 0) === 0 ||
+      (parsed.value.options?.length ?? 0) > CHOICE_OPTIONS_MAX)
+      ? { ...parsed.value, kind: 'entity' as const, options: undefined }
+      : parsed.value
   const question = sanitizeChoiceText(value.question, QUESTION_MAX)
   if (!question) return invalid('question: texto vazio')
   const given = value.options?.length ?? 0
@@ -131,9 +143,9 @@ function parseArgs(
     // so the user never sees a technical error chip for a harmless extra.
     if (value.kind === 'confirm') {
       if (given > 0) return invalid('options não é aceito em confirm')
-    } else if (given < CHOICE_OPTIONS_MIN) {
+    } else if (given < CHOICE_OPTIONS_MIN || given > CHOICE_OPTIONS_MAX) {
       return invalid(
-        `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options`,
+        `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options. Para listas, templates, conexões ou pessoas do workspace use kind=entity com entityType, sem options`,
       )
     }
   }
@@ -150,7 +162,7 @@ export const askUserChoiceTool: SteelAiTool<AskUserChoiceArgs> = {
   module: null,
   kind: 'READ',
   description:
-    'Faz UMA pergunta estruturada ao usuário, mostrada como cartão com opções clicáveis. Use no lugar de perguntar em texto (nunca peça ids nem liste campos em texto). kind: "single" (uma opção), "multi" (várias), "confirm" (sim/não de uma pergunta de conversa; NÃO substitui a confirmação de uma ação que grava) ou "entity" (o usuário escolhe um registro do workspace: informe só entityType — mailing_list, whatsapp_template, campaign_channel (WhatsApp ou E-mail) ou whatsapp_connection (números de WhatsApp) — e opcionalmente search; o servidor lista as opções reais, não envie options nem ids). Em single/multi envie de 2 a 12 options com id curto (letras, números, _ . : -), label curto e description opcional. allowOther=true acrescenta "Outro…" para resposta livre. Só lê: não grava nada. Depois de chamar, pare e espere a resposta do usuário.',
+    'Faz UMA pergunta estruturada ao usuário, mostrada como cartão com opções clicáveis. Use no lugar de perguntar em texto. kind: "single" (uma opção), "multi" (várias), "confirm" (sim/não de uma pergunta de conversa; NÃO substitui a confirmação de uma ação que grava) ou "entity" (o usuário escolhe um registro do workspace: informe só entityType — mailing_list, whatsapp_template, campaign_channel ou whatsapp_connection — e opcionalmente search; o servidor lista as opções, não envie options). Em single/multi envie de 2 a 12 options com id curto (letras, números, _ . : -), label curto e description opcional. allowOther=true acrescenta "Outro…" para resposta livre. Só lê: não grava nada. Depois de chamar, pare e espere a resposta do usuário.',
   parameters: {
     type: 'object',
     properties: {

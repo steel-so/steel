@@ -73,22 +73,99 @@ describe('<SteelAiSystemAgentSettings />', () => {
       { match: /\/workspaces\/ws_1\/agents/, data: [] },
     ])
     renderSteelAi(
-      <SteelAiSystemAgentSettings workspaceId='ws_1' agent={SYSTEM} />,
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={SYSTEM}
+        userId='u1'
+        canEdit
+      />,
     )
     fireEvent.click(
       screen.getByRole('button', { name: 'Configurar o Steel AI' }),
     )
     expect(screen.queryByRole('button', { name: /^Modelo:/ })).toBeNull()
-    const colors = within(
-      await screen.findByRole('group', { name: 'Cor' }),
-    ).getAllByRole('radio')
+    const colorGroup = await screen.findByRole('group', { name: 'Cor' })
+    const colors = within(colorGroup).getAllByRole('radio')
     fireEvent.click(colors[colors.length - 1])
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    const visualForm = colorGroup.closest('form') as HTMLElement
+    fireEvent.click(within(visualForm).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/sys$/, 'PATCH')).toBeTruthy(),
     )
     const body = fetchBody(spy, /agents\/sys$/, 'PATCH')
     expect(Object.keys(body)).toEqual(['avatarConfig'])
+  })
+})
+
+describe('chat gear panel', () => {
+  const CUSTOM = {
+    ...SYSTEM,
+    id: 'ag1',
+    name: 'Vendas',
+    isSystem: false,
+    canEdit: true,
+    tools: [],
+  } as unknown as SteelAgentDTO
+
+  function open(agent: SteelAgentDTO) {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/agents\/ag1$/, data: CUSTOM },
+      { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
+      { match: /\/agents\/ag1\/runs/, data: [] },
+      { match: /\/workspaces\/ws_1\/agents/, data: [] },
+    ])
+    renderSteelAi(
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={agent}
+        userId='u1'
+        canEdit
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: agent.isSystem ? 'Configurar o Steel AI' : 'Configurar o agente',
+      }),
+    )
+  }
+
+  it('opens the full panel for a custom agent', async () => {
+    open(CUSTOM)
+    expect(await screen.findByRole('button', { name: /Instruções/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Memórias/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Habilidades/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Rotinas/ })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Modo' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toBeTruthy()
+  })
+
+  it('opens by itself when the chat link asks for the panel', async () => {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/workspaces\/ws_1\/agents/, data: [] },
+    ])
+    renderSteelAi(
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={SYSTEM}
+        userId='u1'
+        canEdit
+        defaultOpen
+      />,
+    )
+    expect(await screen.findByRole('button', { name: /Memórias/ })).toBeTruthy()
+  })
+
+  it('gives the system agent only visual, brain and memories', async () => {
+    open(SYSTEM)
+    expect(await screen.findByRole('button', { name: /Memórias/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Instruções/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Rotinas/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Nome' })).toBeNull()
   })
 })

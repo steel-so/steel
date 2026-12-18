@@ -24,9 +24,6 @@ vi.mock('@/src/services/membership.service', () => ({
 vi.mock('@/app/_components/steel-agents/steel-agents-list', () => ({
   SteelAgentsList: () => null,
 }))
-vi.mock('@/app/_components/steel-agents/steel-agent-detail', () => ({
-  SteelAgentDetail: () => null,
-}))
 vi.mock('@/app/_components/steel-agents/steel-agent-new', () => ({
   SteelAgentNew: () => null,
 }))
@@ -66,14 +63,6 @@ const PAGES: {
   {
     name: 'governance',
     render: () => GovernancePage({ params: Promise.resolve(params) }),
-  },
-  {
-    name: 'detail',
-    render: () =>
-      AgentPage({
-        params: Promise.resolve(params),
-        searchParams: Promise.resolve({}),
-      }),
   },
   {
     name: 'run',
@@ -153,36 +142,26 @@ describe('agents pages', () => {
     expect(element.props).toEqual({ workspaceId: 'ws_1', slug: 'acme' })
   })
 
-  it('opens the agent with the nudge and the tab of the link', async () => {
-    signIn()
-    const element = await AgentPage({
-      params: Promise.resolve(params),
-      searchParams: Promise.resolve({ from: 'template', tab: 'versions' }),
-    })
-    expect(element.props).toMatchObject({
-      workspaceId: 'ws_1',
-      agentId: 'ag1',
-      currentUserId: 'u1',
-      fromTemplate: true,
-      initialTab: 'versions',
-    })
-    const plain = (await PAGES[3].render()) as ReactElement<
-      Record<string, unknown>
-    >
-    expect(plain.props).toMatchObject({
-      fromTemplate: false,
-      initialTab: undefined,
-    })
+  it('sends the old agent page to the chat with the panel open', async () => {
+    const go = (searchParams: Record<string, string>) =>
+      AgentPage({
+        params: Promise.resolve(params),
+        searchParams: Promise.resolve(searchParams),
+      })
+    await expect(go({})).rejects.toThrow('redirect:/acme/ai?agent=ag1&config=1')
+    await expect(go({ from: 'template', tab: 'routines' })).rejects.toThrow(
+      'redirect:/acme/ai?agent=ag1&config=routines&from=template',
+    )
   })
 
   it('opens a run and a simulation of the agent', async () => {
     signIn()
-    expect((await PAGES[4].render()).props).toMatchObject({
+    expect((await PAGES[3].render()).props).toMatchObject({
       workspaceId: 'ws_1',
       agentId: 'ag1',
       runId: 'run1',
     })
-    expect((await PAGES[5].render()).props).toMatchObject({
+    expect((await PAGES[4].render()).props).toMatchObject({
       workspaceId: 'ws_1',
       agentId: 'ag1',
       simulationId: 'sim1',

@@ -3,6 +3,10 @@ import { Suspense } from 'react'
 import { SteelAiAgentOpener } from '@/app/_components/steel-ai/steel-ai-agent-opener'
 import { SteelAiPageSkeleton } from '@/app/_components/steel-ai/steel-ai-page-skeleton'
 import { SteelAiWelcome } from '@/app/_components/steel-ai/steel-ai-welcome'
+import {
+  AGENT_CONFIG_PARAM,
+  AGENT_FROM_TEMPLATE_PARAM,
+} from '@/src/lib/steel-agents/config-link'
 
 export const metadata: Metadata = {
   title: 'Steel AI | Steel',
@@ -26,7 +30,18 @@ async function OpenFromUrl({ searchParams }: { searchParams: SearchParams }) {
   if (search.has('prompt') || search.has('skill')) {
     return <SteelAiWelcome key={agent} search={search.toString()} />
   }
-  return <SteelAiAgentOpener key={agent} agentId={agent || null} />
+  const carry = new URLSearchParams()
+  for (const name of [AGENT_CONFIG_PARAM, AGENT_FROM_TEMPLATE_PARAM]) {
+    const value = search.get(name)
+    if (value) carry.set(name, value)
+  }
+  return (
+    <SteelAiAgentOpener
+      key={agent}
+      agentId={agent || null}
+      carry={carry.toString()}
+    />
+  )
 }
 
 export default function AiPage({
