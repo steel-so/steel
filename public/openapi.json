@@ -227083,7 +227083,7 @@
           },
           "alwaysUse": {
             "type": "boolean",
-            "description": "true = \"Sempre usada\": entra em todo prompt do agente; false = só quando cabe no orçamento."
+            "description": "true = \"Sempre usada\": entra em todo prompt do agente, fora do orçamento (máx. 10 por agente); false = só quando cabe no orçamento."
           },
           "sourceConversationId": {
             "description": "Conversa de origem — só para quem salvou (conversas são privadas).",
