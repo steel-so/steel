@@ -140,7 +140,7 @@ function parseArgs(
       if (given > 0) return invalid('options não é aceito em confirm')
     } else if (given < CHOICE_OPTIONS_MIN) {
       return invalid(
-        `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options`,
+        `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options. Para listas, templates, conexões ou pessoas do workspace use kind=entity com entityType, sem options`,
       )
     }
   }
