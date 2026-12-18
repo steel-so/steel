@@ -2,7 +2,6 @@
 
 import {
   ArrowUp02Icon,
-  Attachment01Icon,
   Cancel01Icon,
   Loading03Icon,
   StopIcon,
@@ -19,11 +18,6 @@ import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import { useQuickSend } from '@/app/_components/shortcuts/use-quick-send'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { MAX_MENTIONS_PER_MESSAGE } from '@/src/lib/steel-agents/mention'
 import type { AiChatModelDTO, AiConversationModeDTO } from '@/types/steel-ai'
@@ -44,6 +38,7 @@ import {
   SteelAiMentionPicker,
   withoutMention,
 } from './steel-ai-mention-picker'
+import { SteelAiComposerMenu } from './steel-ai-composer-menu'
 import { SteelAiModelPicker } from './steel-ai-model-picker'
 import {
   filterSkillOptions,
@@ -90,6 +85,8 @@ export function SteelAiComposer({
   attachments,
   model,
   agentChat,
+  onNewChat,
+  newChatBusy = false,
   skills,
   mentionAgents,
   isStreaming = false,
@@ -118,6 +115,9 @@ export function SteelAiComposer({
    * switch.
    */
   agentChat?: { testing: boolean; onToggleTest: () => void }
+  /** "Novo chat" item of the "+" menu; absent = the item is not shown. */
+  onNewChat?: () => void
+  newChatBusy?: boolean
   /** Enabled skills for the "/" picker. */
   skills?: SteelAiSkillOption[]
   /** Agents the person may mention with "@" (ADR 0081). */
@@ -392,42 +392,25 @@ export function SteelAiComposer({
           className='field-sizing-content block max-h-60 min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:text-sm'
         />
         <div className='flex min-w-0 items-center gap-1 px-2 pt-1 pb-2.5 sm:gap-1.5 sm:px-2.5'>
+          <SteelAiComposerMenu
+            onAttach={attachments ? () => fileRef.current?.click() : undefined}
+            onNewChat={onNewChat}
+            disabled={disabled || busy}
+            newChatDisabled={newChatBusy}
+          />
           {attachments ? (
-            <>
-              <input
-                ref={fileRef}
-                type='file'
-                multiple
-                hidden
-                accept={attachments.accept.join(',')}
-                data-testid='steel-ai-file-input'
-                onChange={(event) => {
-                  addFiles(event.target.files)
-                  event.target.value = ''
-                }}
-              />
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label='Anexar arquivos ou fotos'
-                      data-tour='ai-attach'
-                      className='shrink-0 rounded-full text-muted-foreground'
-                      disabled={disabled || busy}
-                      onClick={() => fileRef.current?.click()}
-                    />
-                  }
-                >
-                  <SteelIcon icon={Attachment01Icon} strokeWidth={2} />
-                </TooltipTrigger>
-                <TooltipContent side='top'>
-                  Anexar arquivos ou fotos (ou cole / arraste aqui)
-                </TooltipContent>
-              </Tooltip>
-            </>
+            <input
+              ref={fileRef}
+              type='file'
+              multiple
+              hidden
+              accept={attachments.accept.join(',')}
+              data-testid='steel-ai-file-input'
+              onChange={(event) => {
+                addFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
           ) : null}
           {agentChat ? (
             <SteelAiModeIndicator

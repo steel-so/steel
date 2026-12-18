@@ -143,6 +143,7 @@ export const AiConversationRepository = {
       mode?: AiConversationMode
       pinnedAt?: Date | null
       modelKey?: string | null
+      archivedAt?: Date | null
     },
   ): Promise<Result<AiConversation>> {
     try {
