@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AiConversationModeDTO } from '@/types/steel-ai'
@@ -173,10 +173,8 @@ describe('<SteelAiComposer /> mention picker', () => {
     expect(textbox().value).toBe('@Suporte ')
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.queryByRole('listbox')).toBeNull()
-    expect(
-      screen.getByRole('list', { name: 'Agentes mencionados' }),
-    ).toBeTruthy()
-    expect(screen.getByText('@Suporte')).toBeTruthy()
+    const chips = screen.getByRole('list', { name: 'Agentes mencionados' })
+    expect(within(chips).getByText('@Suporte')).toBeTruthy()
   })
 
   it('closes with Esc and keeps the text', () => {
