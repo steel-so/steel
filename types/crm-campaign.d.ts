@@ -494,7 +494,10 @@ export interface CrmCampaignDraftSavedDTO {
   status: CrmCampaignStatusDTO
   /** true when this call created the draft. */
   created: boolean
+  /** First channel sent (the only one on a single-channel draft). */
   channel: 'WHATSAPP' | 'EMAIL'
+  /** Every active channel; both on a multichannel draft. */
+  channels: ('WHATSAPP' | 'EMAIL')[]
   mailingListIds: string[]
   /** What the launch (PR 3c, after a human confirmation) would still refuse. */
   issues: CrmCampaignIssueDTO[]

@@ -157,6 +157,15 @@ function importCard(data: Rec): AiCampaignCardDTO | null {
   }
 }
 
+function channelsOf(value: unknown): ('WHATSAPP' | 'EMAIL')[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const known = value.filter(
+    (item): item is 'WHATSAPP' | 'EMAIL' =>
+      item === 'WHATSAPP' || item === 'EMAIL',
+  )
+  return known.length > 0 ? [...new Set(known)] : undefined
+}
+
 function draftCard(data: Rec): AiCampaignCardDTO | null {
   const campaignId = text(data.id)
   const name = text(data.name)
@@ -179,6 +188,7 @@ function draftCard(data: Rec): AiCampaignCardDTO | null {
     campaignId,
     name,
     channel: data.channel === 'EMAIL' ? 'EMAIL' : 'WHATSAPP',
+    channels: channelsOf(data.channels),
     created: data.created === true,
     lists: Array.isArray(data.mailingListIds) ? data.mailingListIds.length : 0,
     issues,

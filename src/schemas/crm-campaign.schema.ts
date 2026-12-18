@@ -203,6 +203,11 @@ export const SaveCrmCampaignDraftSchema = z
     campaignId: z.string().min(1).optional(),
     name: z.string().trim().min(1).max(120).optional(),
     channel: CrmCampaignChannelEnum.optional(),
+    /**
+     * Both channels at once (multichannel): the first one is sent first.
+     * Wins over `channel` when both are given.
+     */
+    channels: z.array(CrmCampaignChannelEnum).min(1).max(2).optional(),
     /** Audience: lists of contacts (e.g. the one an Apollo import created). */
     mailingListIds: z.array(z.string().min(1)).min(1).max(50).optional(),
     whatsappConnectionId: z.string().min(1).optional(),
@@ -237,10 +242,21 @@ export const SaveCrmCampaignDraftSchema = z
     maxAttemptsPerLead: z.number().int().min(1).max(50).optional(),
     stopOnReply: z.boolean().optional(),
   })
-  .refine((v) => Boolean(v.campaignId) || Boolean(v.name && v.channel), {
-    message: 'Para criar um rascunho informe name e channel',
-    path: ['name'],
-  })
+  .refine(
+    (v) =>
+      Boolean(v.campaignId) || Boolean(v.name && (v.channel || v.channels)),
+    {
+      message: 'Para criar um rascunho informe name e channel (ou channels)',
+      path: ['name'],
+    },
+  )
+  .refine(
+    (v) => !v.channels || new Set(v.channels).size === v.channels.length,
+    {
+      message: 'Não repita o mesmo canal em channels',
+      path: ['channels'],
+    },
+  )
   .refine((v) => !(v.formId && v.externalUrl), {
     message: 'Informe só um destino: formId ou externalUrl',
     path: ['externalUrl'],
