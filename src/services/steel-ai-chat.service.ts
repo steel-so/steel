@@ -134,6 +134,9 @@ const MODULE_ORDER: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 const REFUSAL_REPLY =
   'Não posso ajudar com esse pedido. Tente reformular a pergunta.'
 const EMPTY_REPLY = 'Não consegui gerar uma resposta agora.'
+/** Sent (not persisted) when the model goes silent right after using tools. */
+const CONTINUE_NUDGE =
+  'Continue o fluxo agora: se faltar algo, abra o próximo cartão com ask_user_choice; se não faltar, resuma em uma frase. Não fique em silêncio.'
 const PROVIDER_ERROR =
   'Não foi possível falar com o provedor de IA agora. Tente novamente em instantes.'
 const PERSIST_ERROR =
@@ -559,6 +562,7 @@ async function* runTurn(
 
   try {
     let stopAfterNextRound = false
+    let nudged = false
     for (let round = 0; round < STEEL_AI_MAX_TOOL_ROUNDS; round++) {
       const forceText =
         stopAfterNextRound || round === STEEL_AI_MAX_TOOL_ROUNDS - 1
@@ -602,6 +606,22 @@ async function* runTurn(
         }
       }
       if (text) texts.push(text)
+
+      // Silent model right after a tool (e.g. the draft was saved): one nudge
+      // to continue instead of ending the turn with an error message.
+      if (
+        !text &&
+        !nudged &&
+        !forceText &&
+        response.toolCalls.length === 0 &&
+        texts.length === 0 &&
+        toolCalls.length > 0 &&
+        !toolCalls.some((done) => done.choiceCard)
+      ) {
+        nudged = true
+        messages.push({ role: 'user', content: CONTINUE_NUDGE })
+        continue
+      }
 
       const rows: CreateAiMessageInput[] = [
         {
