@@ -13,6 +13,7 @@ import { MENTION_CHAIN_MAX_TOKENS } from '@/src/lib/steel-agents/mention'
 
 vi.mock('@/src/repositories/steel-agent.repository')
 vi.mock('@/src/repositories/steel-agent-governance.repository')
+vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 vi.mock('../authz', () => ({ assertMember: vi.fn() }))
 vi.mock('../steel-agent-runner', () => ({ executeSteelAgentRun: vi.fn() }))
@@ -23,6 +24,7 @@ import {
   SteelAgentRepository,
   SteelAgentRunRepository,
 } from '@/src/repositories/steel-agent.repository'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
 import { assertMember } from '../authz'
 import { executeSteelAgentRun } from '../steel-agent-runner'
@@ -49,6 +51,9 @@ beforeEach(() => {
   vi.mocked(assertMember).mockResolvedValue(ok(createFakeMembership()))
   policies.find.mockResolvedValue(ok(null))
   agents.findById.mockResolvedValue(ok(agentRow()))
+  vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+    ok(createFakeMembership()),
+  )
 })
 
 describe('SteelAiMentionService.resolve()', () => {
@@ -73,6 +78,19 @@ describe('SteelAiMentionService.resolve()', () => {
       resource: 'steel-agents',
       action: 'VIEW',
     })
+  })
+
+  it('refuses an agent whose owner is no longer a member', async () => {
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok(null),
+    )
+    const error = expectErr(
+      await SteelAiMentionService.resolve('u1', 'ws1', 'a1', [
+        { agentId: 'a2' },
+      ]),
+      'VALIDATION_ERROR',
+    )
+    expect(error.message).toContain('não é mais membro')
   })
 
   it('refuses a person who may not use agents', async () => {

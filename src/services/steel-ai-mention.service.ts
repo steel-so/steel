@@ -26,6 +26,7 @@ import {
   SteelAgentRunRepository,
 } from '@/src/repositories/steel-agent.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { assertMember } from './authz'
 import { executeSteelAgentRun } from './steel-agent-runner'
 
@@ -126,6 +127,19 @@ export const SteelAiMentionService = {
       if (!agent.ok) return agent
       const reason = mentionBlockReason(agent.value, chatAgentId)
       if (reason) return err(validationError(reason))
+      // The run acts as the owner: someone who left cannot be mentioned.
+      const owner = await MembershipRepository.findByUserAndWorkspace(
+        agent.value.ownerId as string,
+        workspaceId,
+      )
+      if (!owner.ok) return owner
+      if (!owner.value) {
+        return err(
+          validationError(
+            `O responsável pelo agente "${agent.value.name}" não é mais membro do workspace.`,
+          ),
+        )
+      }
       targets.push({
         id: agent.value.id,
         name: agent.value.name,
