@@ -2097,12 +2097,11 @@ describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
 
   it('should notify the person who mentioned when a write waits approval', async () => {
     setup({
-      rounds: [{ toolCalls: [call('crm_create_task')] }, { text: 'Ok.' }],
-      run: mentioned(),
+      tools: [{ toolName: 'crm_create_task', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_create_task')] }],
+      run: mentioned('AGENT'),
     })
-    registry.tools = [permTool, createTool]
-    accessOf(canView, canView)
-    await executeSteelAgentRun('run1')
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
     expect(notifyAgentApprovalRequested).toHaveBeenCalledWith(
       expect.objectContaining({ ownerId: 'owner1', mentionedById: 'person1' }),
     )
