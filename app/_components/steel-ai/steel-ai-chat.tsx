@@ -439,7 +439,9 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 slug={slug}
                 agent={chatAgent.data}
                 canEdit={
-                  systemAgent ? isAdmin : (chatAgent.data.canEdit ?? false)
+                  systemAgent
+                    ? Boolean(isAdmin)
+                    : (chatAgent.data.canEdit ?? false)
                 }
               />
             ) : null}
