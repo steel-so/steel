@@ -11,9 +11,13 @@ function audienceListIds(audience: unknown): string[] {
     : []
 }
 
-/** The name is user text inside the system prompt: one short line, no quotes. */
+/** User text inside the system prompt: one short line, no quotes. */
 function safeName(name: string): string {
-  return name.replace(/["\n\r]+/g, ' ').trim().slice(0, 80)
+  return name
+    .replace(/["\n\r]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
 }
 
 /**
@@ -38,7 +42,7 @@ export function campaignDraftSection(draft: CrmCampaign | null): string {
     ['whatsappConnectionId', draft.whatsappConnectionId],
     ['mailingListIds', lists.join(',')],
     ['whatsappTemplateId', draft.whatsappTemplateId],
-    ['emailSubject', draft.emailSubject],
+    ['emailSubject', draft.emailSubject ? safeName(draft.emailSubject) : null],
     ['janela', window],
     ['intervalo (s)', draft.sendIntervalSeconds],
     ['só dias úteis', draft.sendWeekdaysOnly ? 'sim' : null],

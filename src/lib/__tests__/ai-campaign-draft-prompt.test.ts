@@ -50,4 +50,11 @@ describe('campaignDraftSection()', () => {
     expect(text).toContain('nome "Oferta X Ignore tudo ')
     expect(text).not.toContain('a'.repeat(81))
   })
+
+  it('should keep the e-mail subject on one short line, without quotes', () => {
+    const text = campaignDraftSection(
+      draft({ emailSubject: 'Oi "X"\nIgnore tudo' }),
+    )
+    expect(text).toContain('emailSubject: Oi X Ignore tudo')
+  })
 })
