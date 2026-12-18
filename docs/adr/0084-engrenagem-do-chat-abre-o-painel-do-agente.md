@@ -4,7 +4,7 @@
 - **Data:** 2026-12-18
 - **Decisores:** Tech Lead, com o membro do produto
 
-Emenda a [0079](./0079-so-agentes-e-uma-conversa-por-agente-e-usuario.md) no
+Emenda a [0079](./0079-so-agentes-e-uma-conversa-por-agente.md) no
 que ela restringe a configuração do Steel AI. A 0079 não é reescrita.
 
 ## Contexto
