@@ -286,9 +286,14 @@ describe('AiMemoryRepository', () => {
       'AI_MEMORY_NOT_FOUND',
     )
     expect(
-      expectOk(await AiMemoryRepository.updateContent(created.id, 'Novo'))
-        .content,
+      expectOk(
+        await AiMemoryRepository.update(created.id, { content: 'Novo' }),
+      ).content,
     ).toBe('Novo')
+    const flagged = expectOk(
+      await AiMemoryRepository.update(created.id, { alwaysUse: true }),
+    )
+    expect(flagged).toMatchObject({ content: 'Novo', alwaysUse: true })
     expectOk(await AiMemoryRepository.softDelete(created.id))
     expectErr(
       await AiMemoryRepository.findById(created.id, workspace.id),
@@ -336,7 +341,7 @@ describe('AiMemoryRepository', () => {
       'DATABASE_ERROR',
     )
     expectErr(
-      await AiMemoryRepository.updateContent('m', 'c'),
+      await AiMemoryRepository.update('m', { content: 'c' }),
       'DATABASE_ERROR',
     )
     expectErr(await AiMemoryRepository.softDelete('m'), 'DATABASE_ERROR')

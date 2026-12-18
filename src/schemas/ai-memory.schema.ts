@@ -21,9 +21,19 @@ export const CreateAiMemorySchema = z.object({
   content: contentField,
   /** Custom agent that owns the fact (absent = the default Steel IA). */
   agentId: z.string().trim().min(1).max(64).optional(),
+  /** "Sempre usada" (absent = false). */
+  alwaysUse: z.boolean().optional(),
 })
 
-export const UpdateAiMemorySchema = z.object({ content: contentField })
+export const UpdateAiMemorySchema = z
+  .object({
+    content: contentField.optional(),
+    alwaysUse: z.boolean().optional(),
+  })
+  .refine(
+    (value) => value.content !== undefined || value.alwaysUse !== undefined,
+    { message: 'Informe o conteúdo ou "alwaysUse"' },
+  )
 
 /** Arguments of the `memory_save` tool (what the model sends). */
 export const MemorySaveArgsSchema = z.object({

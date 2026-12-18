@@ -40,7 +40,11 @@ export function useAiMemories(
 export function useCreateAiMemory(workspaceId: string, agentId?: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { scope: AiMemoryScopeDTO; content: string }) =>
+    mutationFn: (input: {
+      scope: AiMemoryScopeDTO
+      content: string
+      alwaysUse?: boolean
+    }) =>
       apiFetch<AiMemoryDTO>(
         base(workspaceId),
         {
@@ -58,13 +62,20 @@ export function useCreateAiMemory(workspaceId: string, agentId?: string) {
 export function useUpdateAiMemory(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, content }: { id: string; content: string }) =>
+    mutationFn: ({
+      id,
+      ...patch
+    }: {
+      id: string
+      content?: string
+      alwaysUse?: boolean
+    }) =>
       apiFetch<AiMemoryDTO>(
         `${base(workspaceId)}/${id}`,
         {
           method: 'PATCH',
           headers: JSON_HEADERS,
-          body: JSON.stringify({ content }),
+          body: JSON.stringify(patch),
         },
         'Erro ao salvar a memória',
       ),

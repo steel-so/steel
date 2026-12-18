@@ -98,6 +98,7 @@ describe('toAiMemoryDTO()', () => {
       scope: 'PERSONAL',
       content: row.content,
       source: 'AUTO',
+      alwaysUse: false,
       sourceConversationId: 'conv1',
       lastUsedAt: at.toISOString(),
       createdAt: at.toISOString(),
@@ -120,6 +121,14 @@ describe('toAiMemoryDTO()', () => {
     expect(
       toAiMemoryDTO(shared, { actorId: 'u2', canManageWorkspace: true })
         .canEdit,
+    ).toBe(true)
+  })
+
+  it('exposes alwaysUse', () => {
+    const row = createFakeAiMemory({ alwaysUse: true })
+    expect(
+      toAiMemoryDTO(row, { actorId: 'u1', canManageWorkspace: false })
+        .alwaysUse,
     ).toBe(true)
   })
 

@@ -92,6 +92,7 @@ async function insert(
     source: AiMemorySource
     sourceConversationId: string | null
     agentId: string | null
+    alwaysUse?: boolean
   },
 ): Promise<Result<AiMemory>> {
   const created = await AiMemoryRepository.create({
@@ -102,6 +103,7 @@ async function insert(
     source: input.source,
     sourceConversationId: input.sourceConversationId,
     agentId: input.agentId,
+    alwaysUse: input.alwaysUse ?? false,
     createdById: actorId,
   })
   if (!created.ok) return created
@@ -225,6 +227,7 @@ export const AiMemoryService = {
       source: 'MANUAL',
       sourceConversationId: null,
       agentId: input.agentId ?? null,
+      alwaysUse: input.alwaysUse ?? false,
     })
     if (!created.ok) return created
     return ok(
@@ -247,20 +250,26 @@ export const AiMemoryService = {
     if (!row.ok) return row
     const allowed = authorizeRow(row.value, actorId, membership.value)
     if (!allowed.ok) return allowed
-    const problem = memoryGuardProblem(input.content)
-    if (problem) return err(validationError(problem))
+    if (input.content !== undefined) {
+      const problem = memoryGuardProblem(input.content)
+      if (problem) return err(validationError(problem))
+    }
 
-    const updated = await AiMemoryRepository.updateContent(
-      memoryId,
-      input.content,
-    )
+    const updated = await AiMemoryRepository.update(memoryId, {
+      content: input.content,
+      alwaysUse: input.alwaysUse,
+    })
     if (!updated.ok) return updated
     auditMutation({
       entity: 'ai_memory',
       action: 'update',
       actorId,
       targetId: memoryId,
-      meta: { workspaceId, scope: row.value.scope },
+      meta: {
+        workspaceId,
+        scope: row.value.scope,
+        alwaysUse: updated.value.alwaysUse,
+      },
     })
     return ok(
       toAiMemoryDTO(updated.value, {
@@ -366,6 +375,7 @@ export const AiMemoryService = {
     return AiMemoryRepository.listVisible(ctx.workspaceId, ctx.actorId, {
       take: 100,
       agentId: ctx.chatAgentId,
+      alwaysUseFirst: true,
     })
   },
 

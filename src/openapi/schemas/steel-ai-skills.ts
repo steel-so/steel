@@ -57,6 +57,10 @@ export const AiMemoryDTO = dto(
       .string()
       .meta({ example: 'O time de suporte atende das 8h às 18h.' }),
     source: z.enum(['AUTO', 'MANUAL']),
+    alwaysUse: z.boolean().meta({
+      description:
+        'true = "Sempre usada": entra em todo prompt do agente; false = só quando cabe no orçamento.',
+    }),
     sourceConversationId: z.string().nullable().meta({
       description:
         'Conversa de origem — só para quem salvou (conversas são privadas).',

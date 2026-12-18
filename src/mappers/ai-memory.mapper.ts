@@ -10,6 +10,7 @@ export function toAiMemoryDTO(
     scope: row.scope,
     content: row.content,
     source: row.source,
+    alwaysUse: row.alwaysUse,
     // Conversations are private: only who saved the fact gets the link.
     sourceConversationId:
       row.createdById === viewer.actorId ? row.sourceConversationId : null,

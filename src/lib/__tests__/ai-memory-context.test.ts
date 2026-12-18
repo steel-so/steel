@@ -161,6 +161,20 @@ describe('memory in the prompt', () => {
     expect(pickMemoriesForPrompt(rows, 10)).toEqual([ws])
   })
 
+  it('always includes always-use facts first, within the budget', () => {
+    const big = (id: string) =>
+      createFakeAiMemory({ id, content: 'x'.repeat(1_000) })
+    const pinned = createFakeAiMemory({
+      id: 'old',
+      content: 'Sempre em português',
+      alwaysUse: true,
+    })
+    const rows = [big('a'), big('b'), big('c'), big('d'), pinned]
+    const picked = pickMemoriesForPrompt(rows)
+    expect(picked.map((r) => r.id)).toEqual(['old', 'a', 'b', 'c'])
+    expect(pickMemoriesForPrompt(rows, 10)).toEqual([pinned])
+  })
+
   it('renders both layers, ids and the tool guide', () => {
     const text = renderMemorySection([ws, mine], true)
     expect(text).toContain('Do workspace (vale para todos):\n- [w1] Suporte')

@@ -24,14 +24,22 @@ const CHARS_PER_TOKEN = 4
 const line = (row: AiMemory) =>
   `- [${row.id}] ${row.content.replace(/\s+/g, ' ').trim()}`
 
-/** Newest facts that fit the budget (the list comes newest first). */
+/**
+ * Facts that fit the budget: the always-use ones first (each still counts
+ * against the budget, so the prompt never grows past it), then the newest
+ * of the rest (the list comes newest first). Order inside each group is kept.
+ */
 export function pickMemoriesForPrompt(
   rows: AiMemory[],
   budgetTokens: number = MEMORY_PROMPT_TOKEN_BUDGET,
 ): AiMemory[] {
   const picked: AiMemory[] = []
   let used = 0
-  for (const row of rows) {
+  const ordered = [
+    ...rows.filter((row) => row.alwaysUse),
+    ...rows.filter((row) => !row.alwaysUse),
+  ]
+  for (const row of ordered) {
     const cost = Math.ceil((line(row).length + 1) / CHARS_PER_TOKEN)
     if (used + cost > budgetTokens) continue
     picked.push(row)
