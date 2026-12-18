@@ -31,8 +31,13 @@ const AGENTS = [
 const USAGE = [{ agentId: 'a2', costUsd: 0.42, calls: 7 }]
 
 describe('chatAgentsOf()', () => {
-  it('keeps active chat and both agents, system first then by name', () => {
-    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual(['sys', 'a1', 'a2'])
+  it('keeps chat and both agents, paused ones too, system first then by name', () => {
+    expect(chatAgentsOf(AGENTS).map((a) => a.id)).toEqual([
+      'sys',
+      'a1',
+      'a4',
+      'a2',
+    ])
   })
 })
 
@@ -72,7 +77,8 @@ describe('<SteelAiAgentsNav />', () => {
     ).toBe('/acme/ai?agent=sys')
     expect(await screen.findByTitle('Gasto neste mês')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Rotina' })).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Pausado' })).toBeNull()
+    // A paused agent can still be talked to: pausing only stops autonomous runs.
+    expect(screen.getByRole('link', { name: 'Pausado' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Gerenciar agentes' })).toBeNull()
   })
 
