@@ -32,10 +32,10 @@ import {
   type DelegateTarget,
   delegateToolSpec,
   delegationRefusal,
-  MAX_DELEGATION_DEPTH,
   MAX_DELEGATION_RESULT_CHARS,
   parseDelegateArgs,
 } from '@/src/lib/steel-agents/delegation'
+import { readChainLimits, tokensLeftOf } from '@/src/lib/steel-agents/mention'
 import {
   canRoleRunAuto,
   type SteelAgentPolicyLike,
@@ -106,11 +106,12 @@ export const STEEL_AGENT_APPROVAL_TTL_MS = 72 * 60 * 60_000
 function delegatedTask(
   run: SteelAgentRunWithAgent,
 ): { parentAgentName: string; task: string } | null {
-  if (!run.parentRunId) return null
   const payload = run.triggerPayload as {
     task?: unknown
     delegatedBy?: { agentName?: unknown }
   } | null
+  // A child of another run, or of an "@" mention in the chat (ADR 0081).
+  if (!run.parentRunId && !payload?.delegatedBy) return null
   if (typeof payload?.task !== 'string') return null
   return {
     parentAgentName:
@@ -293,7 +294,7 @@ async function preflight(
   }
 
   let delegates: DelegateTarget[] = []
-  if (run.depth < MAX_DELEGATION_DEPTH) {
+  if (run.depth < readChainLimits(run.triggerPayload).maxDepth) {
     const targets = await SteelAgentDelegateRepository.listTargets(agent.id)
     if (!targets.ok) return { kind: 'fail', error: targets.error.message }
     delegates = targets.value
@@ -541,7 +542,13 @@ export async function executeSteelAgentRun(
   let lastText = ''
   /** A7: cost of the child runs started in this pass (billed to this run). */
   let delegatedCost = 0
+  /** Tokens spent by the child runs (and theirs), against the chain budget. */
+  let delegatedTokens = 0
   let delegationsStarted = 0
+  /** Shared token budget of a chain started by a mention (null = none). */
+  const chainBudget = readChainLimits(run.triggerPayload).tokenBudget
+  const tokensSpent = () =>
+    usage.inputTokens + usage.outputTokens + delegatedTokens
 
   const step = async (
     data: Parameters<typeof SteelAgentRunStepRepository.create>[0],
@@ -622,11 +629,14 @@ export async function executeSteelAgentRun(
       )
     }
     const chain = await SteelAgentDelegateRepository.runChain(run.id)
+    const limits = readChainLimits(run.triggerPayload)
     const refusal = delegationRefusal({
       depth: run.depth,
       chain: chain.ok ? chain.value : [agent.id],
       targetId: target.id,
       delegationsSoFar: delegationsStarted,
+      maxDepth: limits.maxDepth,
+      tokensLeft: tokensLeftOf(limits.tokenBudget, tokensSpent()),
     })
     if (refusal) return refuse(DELEGATION_REFUSAL_MESSAGE[refusal])
     delegationsStarted++
@@ -642,6 +652,11 @@ export async function executeSteelAgentRun(
           agentName: agent.name,
           runId: run.id,
         },
+        // The chain keeps its depth cap and what is left of its budget.
+        maxDepth: limits.maxDepth,
+        ...(limits.tokenBudget !== null && {
+          tokenBudget: tokensLeftOf(limits.tokenBudget, tokensSpent()),
+        }),
       },
       startedById: run.startedById,
       isTest: run.isTest,
@@ -656,6 +671,12 @@ export async function executeSteelAgentRun(
     )
     const childRun = child.ok ? child.value : null
     delegatedCost += Number(childRun?.costUsd ?? 0)
+    delegatedTokens +=
+      (childRun?.inputTokens ?? 0) + (childRun?.outputTokens ?? 0)
+    const below = await SteelAgentDelegateRepository.descendantTokens(
+      created.value.id,
+    )
+    if (below.ok) delegatedTokens += below.value
     const status = childRun?.status ?? 'FAILED'
     const text = (
       childRun?.summary ??
@@ -979,7 +1000,10 @@ export async function executeSteelAgentRun(
           return ok('skipped')
         }
       }
-      const forceText = state.round === agent.maxToolRounds - 1
+      // An exhausted chain budget (ADR 0081) ends the run with what it has.
+      const overBudget =
+        chainBudget !== null && state.round > 0 && tokensSpent() >= chainBudget
+      const forceText = state.round === agent.maxToolRounds - 1 || overBudget
       const roundSpecs = [...specs, ...(procedureTurn?.tools() ?? [])]
       const response = await call.provider.chat({
         model: call.model.model,

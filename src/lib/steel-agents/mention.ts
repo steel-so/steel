@@ -174,3 +174,15 @@ export function mentionTriggerPayload(input: {
     tokenBudget: Math.max(0, Math.floor(input.tokenBudget)),
   }
 }
+
+/**
+ * Chat agent that started a mention child run (the root of its chain, which
+ * has no `parentRunId`); null for any other run.
+ */
+export function mentionRootAgentId(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null
+  const by = (payload as { delegatedBy?: unknown }).delegatedBy
+  if (!by || typeof by !== 'object') return null
+  const { agentId, via } = by as { agentId?: unknown; via?: unknown }
+  return via === 'mention' && typeof agentId === 'string' ? agentId : null
+}

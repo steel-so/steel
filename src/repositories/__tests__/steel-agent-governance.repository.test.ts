@@ -449,6 +449,75 @@ describe('SteelAgentDelegateRepository', () => {
     ).toEqual([])
   })
 
+  it('should start the chain at the chat agent of a mention run', async () => {
+    const { workspace, owner } = await context()
+    const chat = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+    })
+    const mentioned = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+      name: 'B',
+    })
+    const leaf = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+      name: 'C',
+    })
+    const child = await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: mentioned.id,
+      depth: 1,
+      triggerPayload: { delegatedBy: { agentId: chat.id, via: 'mention' } },
+    })
+    const grandchild = await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: leaf.id,
+      parentRunId: child.id,
+      depth: 2,
+    })
+    expect(
+      expectOk(await SteelAgentDelegateRepository.runChain(grandchild.id)),
+    ).toEqual([chat.id, mentioned.id, leaf.id])
+  })
+
+  it('should sum the tokens of every run below a run', async () => {
+    const { workspace, owner } = await context()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+    })
+    const root = await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: agent.id,
+      inputTokens: 900,
+      outputTokens: 100,
+    })
+    const child = await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: agent.id,
+      parentRunId: root.id,
+      depth: 1,
+      inputTokens: 100,
+      outputTokens: 20,
+    })
+    await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: agent.id,
+      parentRunId: child.id,
+      depth: 2,
+      inputTokens: 30,
+      outputTokens: 5,
+    })
+    expect(
+      expectOk(await SteelAgentDelegateRepository.descendantTokens(root.id)),
+    ).toBe(155)
+    expect(
+      expectOk(await SteelAgentDelegateRepository.descendantTokens(child.id)),
+    ).toBe(35)
+  })
+
   it('should create a delegated run with parent and depth', async () => {
     const { workspace, owner } = await context()
     const a = await seedSteelAgent({

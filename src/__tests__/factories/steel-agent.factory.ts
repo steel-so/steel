@@ -209,6 +209,9 @@ export async function seedSteelAgentRun(data: {
   delegatedCostUsd?: number
   parentRunId?: string | null
   depth?: number
+  triggerPayload?: Prisma.InputJsonValue
+  inputTokens?: number
+  outputTokens?: number
 }) {
   return prisma.steelAgentRun.create({
     data: { triggerType: 'MANUAL', ...data },

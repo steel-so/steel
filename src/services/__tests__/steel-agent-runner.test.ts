@@ -283,6 +283,9 @@ beforeEach(() => {
   vi.mocked(SteelAgentDelegateRepository).runChain.mockResolvedValue(
     ok(['agent1']),
   )
+  vi.mocked(SteelAgentDelegateRepository).descendantTokens.mockResolvedValue(
+    ok(0),
+  )
   registry.tools = [readTool, createTool, deleteTool]
   readExecute.mockResolvedValue(
     ok({ data: [{ id: 't1' }], summary: '1 chamado' }),
@@ -1808,6 +1811,62 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     expect(
       vi.mocked(SteelAgentDelegateRepository).listTargets,
     ).not.toHaveBeenCalled()
+  })
+
+  const mentionPayload = (extra: Record<string, unknown> = {}) =>
+    ({
+      task: 'Cobrar a fatura 42',
+      delegatedBy: {
+        agentId: 'chat1',
+        agentName: 'Vendas',
+        via: 'mention',
+      },
+      maxDepth: 2,
+      ...extra,
+    }) as never
+
+  it('should treat a run started by a mention as a delegated task', async () => {
+    const { fake } = setup({
+      rounds: [{ text: 'Feito.' }],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload(),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[0].messages[0]).toEqual(
+      expect.objectContaining({
+        content: expect.stringContaining('Tarefa delegada pelo agente "Vendas"'),
+      }),
+    )
+  })
+
+  it('should stop offering delegation at the depth cap of a mention chain', async () => {
+    setup({
+      rounds: [{ text: 'Feito.' }],
+      run: { depth: 2, parentRunId: null, triggerPayload: mentionPayload() },
+    })
+    await executeSteelAgentRun('run1')
+    expect(
+      vi.mocked(SteelAgentDelegateRepository).listTargets,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('should force an answer once the chain token budget is spent', async () => {
+    const { fake } = setup({
+      rounds: [
+        { toolCalls: [call('sd_list_tickets', {})] },
+        { text: 'Resumo com o que deu.' },
+      ],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload({ tokenBudget: 1 }),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[1].toolChoice).toBe('none')
   })
 
   it('should cap the delegations of one run', async () => {

@@ -8,6 +8,7 @@ import {
   MENTION_REFUSAL_MESSAGE,
   mentionPromptSection,
   mentionRefusal,
+  mentionRootAgentId,
   mentionTriggerPayload,
   readChainLimits,
   readMentionsRaw,
@@ -84,6 +85,14 @@ describe('mention helpers', () => {
     expect(tokensLeftOf(null, 100)).toBeNull()
     expect(tokensLeftOf(1000, 400)).toBe(600)
     expect(tokensLeftOf(1000, 4000)).toBe(0)
+  })
+
+  it('should find the chat agent that started a mention run', () => {
+    expect(mentionRootAgentId(null)).toBeNull()
+    expect(mentionRootAgentId({ delegatedBy: { agentId: 'a1' } })).toBeNull()
+    expect(
+      mentionRootAgentId({ delegatedBy: { agentId: 'a1', via: 'mention' } }),
+    ).toBe('a1')
   })
 
   it('should build the payload of a mention child run', () => {
