@@ -13,13 +13,17 @@ import { EMAIL_VARIABLES } from '@/src/lib/crm-email-builder/variables'
 import { err, ok, type Result } from '@/src/lib/result'
 import { toEmailProductData } from '@/src/mappers/crm-email-builder.mapper'
 import { CrmEmailBuilderRepository } from '@/src/repositories/crm-email-builder.repository'
-import type {
-  CrmEmailAiRewriteDTO,
-  CrmEmailAiSectionDTO,
+import { CrmEmailTemplateRepository } from '@/src/repositories/crm-email-template.repository'
+import {
+  type CrmCampaignCopyAiDTO,
+  CrmCampaignCopyAiOutputSchema,
+  type CrmEmailAiRewriteDTO,
+  type CrmEmailAiSectionDTO,
 } from '@/src/schemas/crm-email-editor.schema'
 import { CrmTextAiOutputSchema } from '@/src/schemas/crm-text-ai.schema'
 import { parseSdAiJson } from '@/src/schemas/sd-ai.schema'
 import type {
+  CrmCampaignCopyAiResultDTO,
   CrmEmailAiRewriteResultDTO,
   CrmEmailAiSectionResultDTO,
 } from '@/types/crm-email-editor'
@@ -46,6 +50,39 @@ const REWRITE_JSON_SCHEMA: Record<string, unknown> = {
     reply: { type: 'string' },
     suggestion: { type: 'string' },
   },
+}
+
+const COPY_MAX_TOKENS = 400
+
+const COPY_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['options'],
+  properties: { options: { type: 'array', items: { type: 'string' } } },
+}
+
+/** Pure: system prompt of the campaign subject/name suggestions. */
+export function buildCampaignCopySystem(
+  dto: Pick<CrmCampaignCopyAiDTO, 'kind' | 'context'>,
+  template: { name: string; subject: string; text: string } | null,
+): string {
+  const lines = [
+    ...BASE_RULES,
+    dto.kind === 'subject'
+      ? 'Sugira 3 assuntos de e-mail diferentes entre si, de até 60 caracteres, sem caixa alta e sem emojis. Devolva JSON {"options": [...]}.'
+      : 'Sugira 3 nomes curtos (até 50 caracteres) para uma campanha, para uso interno. Devolva JSON {"options": [...]}.',
+  ]
+  if (template) {
+    lines.push(`Template escolhido: ${template.name}.`)
+    if (template.subject) {
+      lines.push(`Assunto atual do template: ${template.subject}.`)
+    }
+    if (template.text) {
+      lines.push(`Trecho do e-mail:\n"""\n${template.text}\n"""`)
+    }
+  }
+  if (dto.context) lines.push(`Contexto da conversa: ${dto.context}`)
+  return lines.join('\n')
 }
 
 const VARIABLES = EMAIL_VARIABLES.filter((v) => v.pickable)
@@ -189,6 +226,46 @@ async function callProvider(
 }
 
 export const CrmEmailAiService = {
+  /** Guided campaign card: 3 subject or name options (read-only). */
+  async suggestCampaignCopy(
+    actorId: string,
+    workspaceId: string,
+    dto: CrmCampaignCopyAiDTO,
+  ): Promise<Result<CrmCampaignCopyAiResultDTO>> {
+    const call = await prepare(actorId, workspaceId)
+    if (!call.ok) return call
+
+    let template: { name: string; subject: string; text: string } | null = null
+    if (dto.templateId) {
+      const found = await CrmEmailTemplateRepository.findById(
+        dto.templateId,
+        workspaceId,
+      )
+      if (!found.ok) return found
+      template = {
+        name: found.value.name,
+        subject: found.value.subject,
+        text: (found.value.contentText ?? '').slice(0, 600),
+      }
+    }
+    const response = await callProvider(call.value, {
+      actorId,
+      workspaceId,
+      system: buildCampaignCopySystem(dto, template),
+      message: 'Sugira as opções seguindo as instruções do sistema.',
+      schemaName: 'campaign_copy',
+      schema: COPY_JSON_SCHEMA,
+      maxTokens: COPY_MAX_TOKENS,
+      action: `campaign_copy:${dto.kind}`,
+    })
+    if (!response) return err(crmEmailAiFailed())
+    const parsed = parseSdAiJson(CrmCampaignCopyAiOutputSchema, response.text)
+    if (!parsed) {
+      return err(crmEmailAiFailed('A IA não devolveu sugestões aproveitáveis'))
+    }
+    return ok({ options: [...new Set(parsed.options)].slice(0, 3) })
+  },
+
   /** "Escrever com IA" / "Reescrever" on one block's text. */
   async rewrite(
     actorId: string,

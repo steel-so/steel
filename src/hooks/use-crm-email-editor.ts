@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CanvasFragment } from '@/src/lib/canvas/types'
 import type {
+  CrmCampaignCopyAiInput,
   CrmEmailAiRewriteInput,
   CrmEmailAiSectionInput,
 } from '@/src/schemas/crm-email-editor.schema'
 import type {
+  CrmCampaignCopyAiResultDTO,
   CrmEmailAiRewriteResultDTO,
   CrmEmailAiSectionResultDTO,
   CrmEmailContactListsDTO,
@@ -200,6 +202,19 @@ export function rewriteCrmEmailBlock(
     'POST',
     data,
     'A IA não conseguiu escrever agora',
+  )
+}
+
+/** Plain call (no query client): 3 subjects or names for the campaign card. */
+export function suggestCrmCampaignCopy(
+  workspaceId: string,
+  data: CrmCampaignCopyAiInput,
+) {
+  return apiFetchJson<CrmCampaignCopyAiResultDTO>(
+    `${base(workspaceId)}/email-ai/campaign-copy`,
+    'POST',
+    data,
+    'A IA não conseguiu sugerir agora',
   )
 }
 

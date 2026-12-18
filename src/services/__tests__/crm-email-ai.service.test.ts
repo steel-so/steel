@@ -7,6 +7,7 @@ import { EMAIL_AI_FIELDS } from '@/src/lib/canvas-email/ai-blocks'
 import { validateEmailFragment } from '@/src/lib/canvas-email/fragments'
 import { err, ok } from '@/src/lib/result'
 import {
+  CrmCampaignCopyAiSchema,
   type CrmEmailAiRewriteInput,
   CrmEmailAiRewriteSchema,
   type CrmEmailAiSectionInput,
@@ -15,14 +16,17 @@ import {
 
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/crm-email-builder.repository')
+vi.mock('@/src/repositories/crm-email-template.repository')
 vi.mock('@/src/services/ai-usage.service')
 vi.mock('@/src/services/feature-flag.service')
 
 import { CrmEmailBuilderRepository } from '@/src/repositories/crm-email-builder.repository'
+import { CrmEmailTemplateRepository } from '@/src/repositories/crm-email-template.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { AiUsageService } from '@/src/services/ai-usage.service'
 import { assertFeature } from '@/src/services/feature-flag.service'
 import {
+  buildCampaignCopySystem,
   buildRewriteSystem,
   buildSectionSystem,
   CrmEmailAiService,
@@ -371,6 +375,69 @@ describe('CrmEmailAiService.generateSection()', () => {
     feature.mockResolvedValueOnce(err(featureNotEnabled()))
     expectErr(
       await CrmEmailAiService.generateSection(ACTOR, WS, section()),
+      'FEATURE_NOT_ENABLED',
+    )
+  })
+})
+
+describe('CrmEmailAiService.suggestCampaignCopy()', () => {
+  const copy = (input: Record<string, unknown> = {}) =>
+    CrmCampaignCopyAiSchema.parse({ kind: 'subject', ...input })
+
+  it('builds the prompt from the template and the context', () => {
+    const system = buildCampaignCopySystem(copy({ context: 'Black Friday' }), {
+      name: 'Promo',
+      subject: 'Oferta',
+      text: 'Corpo do e-mail',
+    })
+    expect(system).toContain('3 assuntos')
+    expect(system).toContain('Template escolhido: Promo.')
+    expect(system).toContain('Contexto da conversa: Black Friday')
+    expect(buildCampaignCopySystem(copy({ kind: 'name' }), null)).toContain(
+      '3 nomes',
+    )
+  })
+
+  it('returns up to 3 distinct options read from the template of the workspace', async () => {
+    vi.mocked(CrmEmailTemplateRepository.findById).mockResolvedValueOnce(
+      ok({
+        id: 't1',
+        name: 'Promo',
+        subject: 'Oferta',
+        contentText: 'Texto',
+      } as never),
+    )
+    provider.chat.mockResolvedValueOnce(
+      chat({ options: ['A', 'A', 'B', 'C', 'D'] }),
+    )
+    const result = expectOk(
+      await CrmEmailAiService.suggestCampaignCopy(
+        ACTOR,
+        WS,
+        copy({ templateId: 't1' }),
+      ),
+    )
+    expect(result).toEqual({ options: ['A', 'B', 'C'] })
+    expect(CrmEmailTemplateRepository.findById).toHaveBeenCalledWith('t1', WS)
+  })
+
+  it('fails when the provider output is unusable or the provider is down', async () => {
+    provider.chat.mockResolvedValueOnce(chat('nada'))
+    expectErr(
+      await CrmEmailAiService.suggestCampaignCopy(ACTOR, WS, copy()),
+      'CRM_EMAIL_AI_FAILED',
+    )
+    provider.chat.mockRejectedValueOnce(new Error('down'))
+    expectErr(
+      await CrmEmailAiService.suggestCampaignCopy(ACTOR, WS, copy()),
+      'CRM_EMAIL_AI_FAILED',
+    )
+  })
+
+  it('refuses without access', async () => {
+    feature.mockResolvedValueOnce(err(featureNotEnabled()))
+    expectErr(
+      await CrmEmailAiService.suggestCampaignCopy(ACTOR, WS, copy()),
       'FEATURE_NOT_ENABLED',
     )
   })

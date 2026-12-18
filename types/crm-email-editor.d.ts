@@ -62,3 +62,8 @@ export interface CrmEmailAiSectionResultDTO {
 export interface CrmEmailContactListsDTO {
   listIds: string[]
 }
+
+export interface CrmCampaignCopyAiResultDTO {
+  /** Up to 3 ready-to-use options (subjects or campaign names). */
+  options: string[]
+}

@@ -121,3 +121,18 @@ export type CrmEmailAiSectionInput = z.input<typeof CrmEmailAiSectionSchema>
 export const CrmEmailContactListsQuerySchema = z.object({
   personId: z.string().min(1).max(40),
 })
+
+/** Suggestions for the guided campaign card: 3 e-mail subjects or 3 names. */
+export const CrmCampaignCopyAiSchema = z.object({
+  kind: z.enum(['subject', 'name']),
+  /** E-mail template the subject/name is based on. */
+  templateId: z.string().min(1).max(40).optional(),
+  /** Short context from the conversation (objective, audience). */
+  context: z.string().trim().max(500).default(''),
+})
+export type CrmCampaignCopyAiDTO = z.infer<typeof CrmCampaignCopyAiSchema>
+export type CrmCampaignCopyAiInput = z.input<typeof CrmCampaignCopyAiSchema>
+
+export const CrmCampaignCopyAiOutputSchema = z.object({
+  options: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+})

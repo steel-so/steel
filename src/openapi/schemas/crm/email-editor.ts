@@ -88,6 +88,16 @@ export const CrmEmailAiRewriteResultDTO = dto(
   }),
 )
 
+export const CrmCampaignCopyAiResultDTO = dto(
+  'CrmCampaignCopyAiResult',
+  z.object({
+    options: z.array(z.string()).meta({
+      example: ['Seu plano novo chegou', 'Mais velocidade para a sua empresa'],
+      description: 'Até 3 opções prontas (assuntos ou nomes de campanha).',
+    }),
+  }),
+)
+
 export const CrmEmailAiSectionResultDTO = dto(
   'CrmEmailAiSectionResult',
   z.object({

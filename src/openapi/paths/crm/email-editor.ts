@@ -1,5 +1,6 @@
 import {
   CreateCrmEmailSavedBlockSchema,
+  CrmCampaignCopyAiSchema,
   CreateCrmEmailTemplateVersionSchema,
   CrmEmailAiRewriteSchema,
   CrmEmailAiSectionSchema,
@@ -9,6 +10,7 @@ import {
 } from '@/src/schemas/crm-email-editor.schema'
 import type { ErrorEntry, RouteConfig } from '../../registry'
 import {
+  CrmCampaignCopyAiResultDTO,
   CrmEmailAiRewriteResultDTO,
   CrmEmailAiSectionResultDTO,
   CrmEmailContactListsDTO,
@@ -266,6 +268,27 @@ export const crmEmailEditorRoutes: RouteConfig[] = [
     ],
   },
   /* ---------------------------------- AI ----------------------------------- */
+  {
+    method: 'post',
+    path: '/workspaces/{id}/crm/email-ai/campaign-copy',
+    tags: AI_TAGS,
+    summary: 'Sugerir assuntos ou nomes de campanha com IA',
+    description: describe(
+      '`kind`: `subject` (3 assuntos de e-mail, com base no template escolhido) ou `name` (3 nomes de campanha). Só devolve sugestões: não grava nada. Usa a IA do workspace e consome a cota mensal.',
+      crmAccess('email', 'EDIT'),
+    ),
+    body: {
+      schema: CrmCampaignCopyAiSchema,
+      example: { kind: 'subject', templateId: 'tpl_123' },
+    },
+    responses: {
+      200: {
+        description: 'Opções sugeridas.',
+        schema: CrmCampaignCopyAiResultDTO,
+      },
+    },
+    errors: [...CRM_ERRORS, ...AI_ERRORS],
+  },
   {
     method: 'post',
     path: '/workspaces/{id}/crm/email-ai/rewrite',
