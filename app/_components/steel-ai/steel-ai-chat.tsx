@@ -461,7 +461,7 @@ function SteelAiChatView({
                 workspaceId={workspaceId}
                 slug={slug}
                 agent={chatAgent.data}
-                userId={userId}
+                userId={userId ?? ''}
                 defaultOpen={config?.open ?? false}
                 initialTab={config?.tab}
                 fromTemplate={config?.fromTemplate ?? false}
