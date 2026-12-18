@@ -18,7 +18,14 @@ import {
  * AI) and decides when the welcome composer is shown instead (a prefilled
  * `?prompt=` or `?skill=`).
  */
-export function SteelAiAgentOpener({ agentId }: { agentId: string | null }) {
+export function SteelAiAgentOpener({
+  agentId,
+  carry = '',
+}: {
+  agentId: string | null
+  /** Query kept on the conversation URL (e.g. `config=1` opens the panel). */
+  carry?: string
+}) {
   const { workspaceId, slug } = useSteelAiWorkspace()
   const router = useRouter()
   const open = useCreateSteelAiConversation(workspaceId)
@@ -38,10 +45,12 @@ export function SteelAiAgentOpener({ agentId }: { agentId: string | null }) {
         // must not hijack the navigation of the newer click.
         if (!isSteelAiAgentCurrent(agentId)) return
         clearSteelAiAgentRequest(agentId)
-        router.replace(`/${slug}/ai/${conversation.id}`)
+        router.replace(
+          `/${slug}/ai/${conversation.id}${carry ? `?${carry}` : ''}`,
+        )
       },
     })
-  }, [agentId, mutate, router, slug])
+  }, [agentId, carry, mutate, router, slug])
 
   if (open.isError) {
     return (

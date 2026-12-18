@@ -89,15 +89,38 @@ const STICK_THRESHOLD_PX = 80
  * welcome screen it takes the handed-over prompt once, slides the composer
  * from the center to the bottom (skipped with reduced motion) and streams.
  */
-export function SteelAiChat({ conversationId }: { conversationId: string }) {
+export type SteelAiChatConfig = {
+  /** `?config=`: open the agent panel with the chat. */
+  open?: boolean
+  tab?: string
+  fromTemplate?: boolean
+}
+
+export function SteelAiChat({
+  conversationId,
+  config,
+}: {
+  conversationId: string
+  config?: SteelAiChatConfig
+}) {
   // Keyed so a hidden (Activity) or reused screen never carries the draft,
   // stream, scroll and handoff of another conversation over.
   return (
-    <SteelAiChatView key={conversationId} conversationId={conversationId} />
+    <SteelAiChatView
+      key={conversationId}
+      conversationId={conversationId}
+      config={config}
+    />
   )
 }
 
-function SteelAiChatView({ conversationId }: { conversationId: string }) {
+function SteelAiChatView({
+  conversationId,
+  config,
+}: {
+  conversationId: string
+  config?: SteelAiChatConfig
+}) {
   const { workspaceId, slug, isAdmin, userId } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
@@ -438,6 +461,10 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 workspaceId={workspaceId}
                 slug={slug}
                 agent={chatAgent.data}
+                userId={userId}
+                defaultOpen={config?.open ?? false}
+                initialTab={config?.tab}
+                fromTemplate={config?.fromTemplate ?? false}
                 canEdit={
                   systemAgent
                     ? Boolean(isAdmin)

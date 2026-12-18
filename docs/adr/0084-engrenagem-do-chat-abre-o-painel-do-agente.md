@@ -33,3 +33,7 @@ reaproveita o mesmo componente da página do agente, sem duplicá-lo.
 - O Steel AI deixa de ser "só avatar": cérebro e memórias passam a fazer parte
   da sua configuração, o que reverte essa parte da 0079.
 - Sem mudança de schema.
+
+## Atualização
+
+A página `/ai/agentes/[agentId]` deixa de existir como tela: ela redireciona para o chat do agente com o painel aberto (`/ai?agent=<id>&config=1`). A configuração do agente vive só nesse painel (engrenagem do chat).

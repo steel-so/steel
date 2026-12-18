@@ -77,6 +77,7 @@ describe('<SteelAiSystemAgentSettings />', () => {
         workspaceId='ws_1'
         slug='acme'
         agent={SYSTEM}
+        userId='u1'
         canEdit
       />,
     )
@@ -111,6 +112,9 @@ describe('chat gear panel', () => {
   function open(agent: SteelAgentDTO) {
     mockFetch([
       { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/agents\/ag1$/, data: CUSTOM },
+      { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
+      { match: /\/agents\/ag1\/runs/, data: [] },
       { match: /\/workspaces\/ws_1\/agents/, data: [] },
     ])
     renderSteelAi(
@@ -118,6 +122,7 @@ describe('chat gear panel', () => {
         workspaceId='ws_1'
         slug='acme'
         agent={agent}
+        userId='u1'
         canEdit
       />,
     )
@@ -136,6 +141,24 @@ describe('chat gear panel', () => {
     expect(screen.getByRole('button', { name: /Rotinas/ })).toBeTruthy()
     expect(screen.getByRole('combobox', { name: 'Modo' })).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Nome' })).toBeTruthy()
+  })
+
+  it('opens by itself when the chat link asks for the panel', async () => {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/workspaces\/ws_1\/agents/, data: [] },
+    ])
+    renderSteelAi(
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={SYSTEM}
+        userId='u1'
+        canEdit
+        defaultOpen
+      />,
+    )
+    expect(await screen.findByRole('button', { name: /Memórias/ })).toBeTruthy()
   })
 
   it('gives the system agent only visual, brain and memories', async () => {
