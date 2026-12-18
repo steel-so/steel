@@ -409,6 +409,7 @@ async function* runTurn(
         targets: mentionTargets,
         args: toolCall.arguments,
         isTest: input.mode === 'TEST',
+        chatMode: input.mode,
         asked: askedAgents,
         spentTokens: mentionTokens,
       })

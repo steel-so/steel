@@ -156,6 +156,7 @@ describe('SteelAiMentionService.ask()', () => {
     targets: [target],
     args: { agentId: 'a2', task: 'Cobrar a fatura 42' },
     isTest: false,
+    chatMode: 'AGENT' as const,
     asked: [] as string[],
     spentTokens: 0,
   }

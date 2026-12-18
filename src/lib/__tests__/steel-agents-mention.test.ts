@@ -10,7 +10,9 @@ import {
   mentionPromptSection,
   mentionRefusal,
   mentionRootAgentId,
+  mentionForcesApproval,
   mentionTriggerPayload,
+  readMentionPrincipal,
   readChainLimits,
   readMentionsRaw,
   tokensLeftOf,
@@ -103,7 +105,9 @@ describe('mention helpers', () => {
       callerAgentName: 'Vendas',
       conversationId: 'c1',
       tokenBudget: MENTION_CHAIN_MAX_TOKENS,
+      chatMode: 'AGENT',
     })
+    expect(readMentionPrincipal(payload)).toEqual({ chatMode: 'AGENT' })
     expect(payload.maxDepth).toBe(MENTION_MAX_DEPTH)
     expect(payload.delegatedBy).toMatchObject({ agentId: 'a1', via: 'mention' })
     expect(readChainLimits(payload)).toEqual({
@@ -135,5 +139,23 @@ describe('mention helpers', () => {
     expect(mentionBlockReason({ ...agent, ownerId: null }, 'a1')).toContain(
       'sem responsável',
     )
+  })
+})
+
+describe('mention principal (intersection of permissions)', () => {
+  it('should read the chat mode the chain carries', () => {
+    expect(readMentionPrincipal({ principal: { chatMode: 'EXPLORE' } })).toEqual(
+      { chatMode: 'EXPLORE' },
+    )
+    expect(readMentionPrincipal({ principal: { chatMode: 'x' } })).toBeNull()
+    expect(readMentionPrincipal({})).toBeNull()
+    expect(readMentionPrincipal(null)).toBeNull()
+  })
+
+  it('should let the agent AUTO stand only in an Autopilot chat', () => {
+    expect(mentionForcesApproval('AUTOPILOT')).toBe(false)
+    expect(mentionForcesApproval('AGENT')).toBe(true)
+    expect(mentionForcesApproval('EXPLORE')).toBe(true)
+    expect(mentionForcesApproval('TEST')).toBe(true)
   })
 })

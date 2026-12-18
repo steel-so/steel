@@ -13,6 +13,7 @@ import {
   MAX_MENTIONS_PER_MESSAGE,
   MENTION_CHAIN_MAX_TOKENS,
   MENTION_REFUSAL_MESSAGE,
+  type MentionChatMode,
   type MentionRef,
   mentionBlockReason,
   mentionRefusal,
@@ -50,6 +51,8 @@ export interface AskAgentInput {
   args: Record<string, unknown>
   /** Teste mode: the child run only simulates its writes. */
   isTest: boolean
+  /** Mode of the chat the person mentioned from. */
+  chatMode: MentionChatMode
   /** Agents already asked in this turn. */
   asked: string[]
   /** Tokens spent by the child runs of this turn so far. */
@@ -199,6 +202,7 @@ export const SteelAiMentionService = {
         callerAgentName: input.caller.name,
         conversationId: input.conversationId,
         tokenBudget: tokensLeft,
+        chatMode: input.chatMode,
       }),
       startedById: input.actorId,
       isTest: input.isTest,

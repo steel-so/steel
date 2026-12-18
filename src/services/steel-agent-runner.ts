@@ -35,7 +35,13 @@ import {
   MAX_DELEGATION_RESULT_CHARS,
   parseDelegateArgs,
 } from '@/src/lib/steel-agents/delegation'
-import { readChainLimits, tokensLeftOf } from '@/src/lib/steel-agents/mention'
+import {
+  type MentionChatMode,
+  mentionForcesApproval,
+  readChainLimits,
+  readMentionPrincipal,
+  tokensLeftOf,
+} from '@/src/lib/steel-agents/mention'
 import {
   canRoleRunAuto,
   type SteelAgentPolicyLike,
@@ -174,6 +180,14 @@ type Preflight =
       ownerRole: Role | null
       /** A7: agents this run may delegate to. */
       delegates: DelegateTarget[]
+      /**
+       * ADR 0081: the run of a mention also needs the mentioning person to
+       * hold the permission (intersection); their role gates AUTO.
+       */
+      mention: {
+        chatMode: MentionChatMode
+        userRole: Role | null
+      } | null
     }
 
 /** Kill switches, checked on start and on every resume. */
@@ -272,6 +286,35 @@ async function preflight(
     return { kind: 'fail', error: call.error.message }
   }
 
+  // ADR 0081: a mention never lends the owner's permissions to the person.
+  // The tool must be allowed for BOTH, the person under the mode of the chat
+  // they mentioned from (Explorar offers no writes at all).
+  const principal = readMentionPrincipal(run.triggerPayload)
+  let mention: { chatMode: MentionChatMode; userRole: Role | null } | null =
+    null
+  let userAccess: AiToolAccess | null = null
+  if (principal) {
+    const person = await resolveToolAccess(run.startedById, run.workspaceId)
+    if (!person.ok) {
+      if (person.error.code === 'FORBIDDEN') {
+        return {
+          kind: 'skip',
+          reason: 'Você não é mais membro do workspace deste agente.',
+        }
+      }
+      return { kind: 'fail', error: person.error.message }
+    }
+    userAccess = person.value
+    const membership = await MembershipRepository.findByUserAndWorkspace(
+      run.startedById,
+      run.workspaceId,
+    )
+    if (!membership.ok) return { kind: 'fail', error: membership.error.message }
+    mention = {
+      chatMode: principal.chatMode,
+      userRole: membership.value?.role ?? null,
+    }
+  }
   const allowedNames = new Set(agent.tools.map((t) => t.toolName))
   const mode = run.isTest ? 'TEST' : 'AGENT'
   const tools = [
@@ -280,7 +323,10 @@ async function preflight(
   ].filter(
     (tool) =>
       allowedNames.has(tool.name) &&
-      !isToolBlockedInRun(tool.name, run.triggerType),
+      !isToolBlockedInRun(tool.name, run.triggerType) &&
+      (!userAccess ||
+        !mention ||
+        isToolAllowed(tool, userAccess, mention.chatMode)),
   )
 
   let ownerRole: Role | null = null
@@ -309,6 +355,7 @@ async function preflight(
     policy: policy.value,
     ownerRole,
     delegates,
+    mention,
   }
 }
 
@@ -479,7 +526,8 @@ export async function executeSteelAgentRun(
     await finish(run, from, 'FAILED', checked.error)
     return ok('failed')
   }
-  const { access, call, tools, policy, ownerRole, delegates } = checked
+  const { access, call, tools, policy, ownerRole, delegates, mention } =
+    checked
 
   const claimed = await SteelAgentRunRepository.claim(run.id, from, {
     status: 'RUNNING',
@@ -654,6 +702,10 @@ export async function executeSteelAgentRun(
         },
         // The chain keeps its depth cap and what is left of its budget.
         maxDepth: limits.maxDepth,
+        // ... and the intersection of permissions of whoever mentioned.
+        ...(readMentionPrincipal(run.triggerPayload) && {
+          principal: readMentionPrincipal(run.triggerPayload),
+        }),
         ...(limits.tokenBudget !== null && {
           tokenBudget: tokensLeftOf(limits.tokenBudget, tokensSpent()),
         }),
@@ -857,6 +909,24 @@ export async function executeSteelAgentRun(
       await guardrail(
         'AUTO_ROLE_RESTRICTED',
         'O perfil do responsável não libera esta ferramenta no modo automático; a ação foi enviada para aprovação humana.',
+        undefined,
+        tool.name,
+      )
+      mode = 'APPROVAL'
+    }
+    // ADR 0081: a write the mentioning person has not freed for AUTO waits
+    // for them: an Explorar/Build chat confirms every write, an Autopilot
+    // one only where their own role allows AUTO under the policy.
+    if (
+      mode === 'AUTO' &&
+      mention &&
+      (mentionForcesApproval(mention.chatMode) ||
+        (policy?.restrictAuto &&
+          !canRoleRunAuto(policy, mention.userRole ?? 'VIEWER', tool.name)))
+    ) {
+      await guardrail(
+        'AUTO_NEEDS_APPROVAL',
+        'Esta execução veio de uma menção: a ação foi enviada para a aprovação de quem mencionou o agente.',
         undefined,
         tool.name,
       )

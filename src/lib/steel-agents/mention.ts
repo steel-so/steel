@@ -162,6 +162,8 @@ export function mentionTriggerPayload(input: {
   callerAgentName: string
   conversationId: string
   tokenBudget: number
+  /** Mode of the chat the person mentioned from (ADR 0081, rule of access). */
+  chatMode: MentionChatMode
 }) {
   return {
     task: input.task.slice(0, MAX_DELEGATION_TASK_CHARS),
@@ -173,7 +175,38 @@ export function mentionTriggerPayload(input: {
     },
     maxDepth: MENTION_MAX_DEPTH,
     tokenBudget: Math.max(0, Math.floor(input.tokenBudget)),
+    principal: { chatMode: input.chatMode },
   }
+}
+
+export type MentionChatMode = 'EXPLORE' | 'AGENT' | 'AUTOPILOT' | 'TEST'
+
+const CHAT_MODES: readonly string[] = ['EXPLORE', 'AGENT', 'AUTOPILOT', 'TEST']
+
+/**
+ * A run started by a mention (or below one) acts with the INTERSECTION of
+ * the person who mentioned and the agent's owner. This reads the marker the
+ * chain carries in `triggerPayload`; null for any other run.
+ */
+export function readMentionPrincipal(
+  payload: unknown,
+): { chatMode: MentionChatMode } | null {
+  if (!payload || typeof payload !== 'object') return null
+  const principal = (payload as { principal?: unknown }).principal
+  if (!principal || typeof principal !== 'object') return null
+  const { chatMode } = principal as { chatMode?: unknown }
+  return typeof chatMode === 'string' && CHAT_MODES.includes(chatMode)
+    ? { chatMode: chatMode as MentionChatMode }
+    : null
+}
+
+/**
+ * Whether a write the agent set to run alone must wait for a human anyway:
+ * the more restrictive of the agent's mode and the person's chat mode wins.
+ * Only an Autopilot chat lets the agent's own AUTO stand.
+ */
+export function mentionForcesApproval(chatMode: MentionChatMode): boolean {
+  return chatMode !== 'AUTOPILOT'
 }
 
 /**
