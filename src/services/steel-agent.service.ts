@@ -410,6 +410,11 @@ async function startRun(
   if (!canRunSteelAgent(membership.value, agent.value, actorId)) {
     return err(forbidden())
   }
+  if (isSystemAgent(agent.value)) {
+    return err(
+      conflict('O agente Steel AI é do sistema e não pode ser executado.'),
+    )
+  }
   if (!test && !agent.value.enabled) return err(steelAgentDisabled())
   if (!test) {
     const policy = await SteelAgentPolicyRepository.find(workspaceId)

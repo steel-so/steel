@@ -254,7 +254,7 @@ function SteelAgentDetailView({
         title={data.name}
         actions={
           <div className='flex items-center gap-1'>
-            {canRun ? (
+            {canRun && !data.isSystem ? (
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -276,7 +276,7 @@ function SteelAgentDetailView({
                 </TooltipContent>
               </Tooltip>
             ) : null}
-            {canRun ? (
+            {canRun && !data.isSystem ? (
               <Button
                 size='sm'
                 aria-label='Executar agora'
@@ -288,7 +288,7 @@ function SteelAgentDetailView({
                 <span className='hidden sm:inline'>Executar agora</span>
               </Button>
             ) : null}
-            {canManage ? (
+            {canManage && !data.isSystem ? (
               <Button
                 size='icon-sm'
                 variant='ghost'
