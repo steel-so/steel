@@ -2,7 +2,14 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { EmailTemplateThumbnail } from '@/app/_components/crm/campaigns/campaign-email-template-picker'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -530,8 +537,12 @@ export function SteelAiCampaignWizard({
               >
                 {allLists.slice(0, page * LISTS_PAGE).map((item) => (
                   <li key={item.id}>
-                    <label className='flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50'>
+                    <label
+                      htmlFor={`wizard-list-${item.id}`}
+                      className='flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/50'
+                    >
                       <Checkbox
+                        id={`wizard-list-${item.id}`}
                         aria-label={`Lista ${item.name}`}
                         checked={choices.listIds.includes(item.id)}
                         onCheckedChange={(checked) =>
@@ -667,9 +678,14 @@ function FormatOption({
   checked: boolean
   onChange: (value: boolean) => void
 }) {
+  const id = useId()
   return (
-    <label className='flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm'>
+    <label
+      htmlFor={id}
+      className='flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm'
+    >
       <Checkbox
+        id={id}
         aria-label={label}
         checked={checked}
         onCheckedChange={(value) => onChange(Boolean(value))}
@@ -800,6 +816,7 @@ function SummaryPhase({
   slug: string
   draftId: string | null
 }) {
+  const nameId = useId()
   const [loading, setLoading] = useState(false)
   const asked = useRef(false)
   const channels = [
@@ -839,11 +856,12 @@ function SummaryPhase({
 
   return (
     <PhaseBody>
-      <label className='block space-y-1 text-xs'>
+      <label htmlFor={nameId} className='block space-y-1 text-xs'>
         <span className='text-muted-foreground'>
           {loading ? 'A IA está sugerindo um nome…' : 'Nome da campanha'}
         </span>
         <Input
+          id={nameId}
           aria-label='Nome da campanha'
           value={choices.name}
           maxLength={120}
