@@ -7,6 +7,7 @@ import { agentInputFromTemplate } from '@/app/_components/steel-ai-templates/tem
 import { SteelIcon } from '@/components/icon/icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAiTemplates } from '@/src/hooks/use-ai-templates'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 import { SteelAgentEditor } from './steel-agent-editor'
 
 /** Query flag on the agent page right after creating it from a template. */
@@ -90,9 +91,9 @@ export function SteelAgentNew({
               }
               onSaved={(agent) =>
                 router.push(
-                  template
-                    ? `/${slug}/ai/agentes/${agent.id}?${FROM_TEMPLATE_PARAM}=${FROM_TEMPLATE_VALUE}`
-                    : `/${slug}/ai/agentes/${agent.id}`,
+                  agentConfigHref(slug, agent.id, {
+                    fromTemplate: Boolean(template),
+                  }),
                 )
               }
             />

@@ -465,7 +465,7 @@ describe('new agent from a template', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar agente' }))
     await waitFor(() =>
-      expect(push).toHaveBeenCalledWith('/acme/ai/agentes/a1?from=template'),
+      expect(push).toHaveBeenCalledWith('/acme/ai?agent=a1&config=1&from=template'),
     )
     expect(fetchBody(spy, /\/agents$/)).toMatchObject({
       name: 'SLA em risco',

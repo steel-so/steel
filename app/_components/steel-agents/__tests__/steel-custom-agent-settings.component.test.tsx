@@ -207,12 +207,13 @@ describe('SteelCustomAgentSettings', () => {
     )
   })
 
-  it('keeps only visual and model for the system agent', () => {
+  it('keeps only visual, model and memories for the system agent', () => {
     renderSettings(undefined, { isSystem: true })
     expect(screen.getByRole('heading', { name: 'Visual' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Cérebro' })).toBeTruthy()
     expect(screen.queryByLabelText('Nome')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Sabe' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Memórias/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Instruções/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Rotinas' })).toBeNull()
   })
 })

@@ -23,6 +23,7 @@ import {
   useSteelAgentCatalog,
   useSteelAgents,
 } from '@/src/hooks/use-steel-agents'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 import {
   describeTrigger,
   formatAgentDate,
@@ -216,7 +217,7 @@ export function SteelAgentsList({
                 {list.map((agent) => (
                   <li key={agent.id}>
                     <Link
-                      href={`/${slug}/ai/agentes/${agent.id}`}
+                      href={agentConfigHref(slug, agent.id)}
                       prefetch
                       onPointerEnter={() => prefetchAgent(agent.id)}
                       onFocus={() => prefetchAgent(agent.id)}

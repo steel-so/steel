@@ -290,7 +290,8 @@ export function SteelCustomAgentSettings({
     }
   }
 
-  if (screen !== 'home' && !agent.isSystem) {
+  // The system agent only has the Memórias screen (no instructions, commands, routines).
+  if (screen !== 'home' && (!agent.isSystem || screen === 'memories')) {
     return (
       <div className='space-y-4'>
         <div className='flex items-center gap-1'>
@@ -334,6 +335,7 @@ export function SteelCustomAgentSettings({
             workspaceId={workspaceId}
             slug={slug}
             agentId={agent.id}
+            canAdd={canEdit}
           />
         ) : null}
         {screen === 'routines' ? routines : null}
@@ -415,7 +417,14 @@ export function SteelCustomAgentSettings({
         </p>
       </Section>
 
-      {agent.isSystem ? null : (
+      {agent.isSystem ? (
+        <section aria-label='Sabe' className='space-y-2'>
+          <h2 className='font-medium text-sm'>Sabe</h2>
+          <div className='overflow-hidden rounded-xl border border-border/80 bg-card'>
+            <NavRow label='Memórias' onClick={() => setScreen('memories')} />
+          </div>
+        </section>
+      ) : (
         <>
           <section aria-label='Sabe' className='space-y-2'>
             <h2 className='font-medium text-sm'>Sabe</h2>

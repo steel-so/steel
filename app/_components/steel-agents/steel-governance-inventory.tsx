@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
+import { agentConfigHref } from '@/src/lib/steel-agents/config-link'
 import type {
   SteelGovernanceAgentDTO,
   SteelGovernanceDTO,
@@ -42,7 +43,7 @@ function AgentCard({
         <div className='min-w-0 flex-1 space-y-0.5'>
           <div className='flex min-w-0 items-center gap-2'>
             <Link
-              href={`/${slug}/ai/agentes/${agent.id}`}
+              href={agentConfigHref(slug, agent.id)}
               className='truncate font-medium text-sm hover:underline'
             >
               {agent.name}

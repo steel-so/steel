@@ -73,6 +73,8 @@ type SteelAgentDetailProps = {
   fromTemplate?: boolean
   /** `?tab=` of the link (e.g. a notification): which tab opens first. */
   initialTab?: string
+  /** Inside the chat side panel: no page chrome, deleting goes back to the chat. */
+  embedded?: boolean
 }
 
 /**
@@ -91,6 +93,7 @@ function SteelAgentDetailView({
   currentUserId,
   fromTemplate = false,
   initialTab,
+  embedded = false,
 }: SteelAgentDetailProps) {
   const agent = useSteelAgent(workspaceId, agentId)
   const catalog = useSteelAgentCatalog(workspaceId)
@@ -104,6 +107,7 @@ function SteelAgentDetailView({
   const canManage = catalog.data?.canManage ?? false
 
   if (agent.isLoading) {
+    if (embedded) return <Skeleton className='h-40 rounded-xl' aria-hidden />
     return (
       <div className='flex h-full min-h-0 w-full flex-col'>
         <SteelAiTopBar />
@@ -118,6 +122,11 @@ function SteelAgentDetailView({
     )
   }
   if (!agent.data) {
+    if (embedded) {
+      return (
+        <p className='text-muted-foreground text-sm'>Agente não encontrado.</p>
+      )
+    }
     return (
       <div className='flex h-full min-h-0 w-full flex-col'>
         <SteelAiTopBar />
@@ -160,7 +169,7 @@ function SteelAgentDetailView({
     try {
       await remove.mutateAsync(agentId)
       notify.success('Agente excluído.')
-      router.push(`/${slug}/ai/agentes`)
+      router.push(embedded ? `/${slug}/ai` : `/${slug}/ai/agentes`)
     } catch (error) {
       notify.error(error)
     }
@@ -248,147 +257,143 @@ function SteelAgentDetailView({
     </Tabs>
   )
 
-  return (
-    <div className='flex h-full min-h-0 w-full flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
-      <SteelAiTopBar
-        title={data.name}
-        actions={
-          <div className='flex items-center gap-1'>
-            {canRun && !data.isSystem ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      size='sm'
-                      variant='outline'
-                      aria-label='Testar agente'
-                      className='max-sm:size-8 max-sm:px-0'
-                      disabled={testRun.isPending}
-                      onClick={test}
-                    />
-                  }
-                >
-                  <SteelIcon icon={TestTube01Icon} strokeWidth={2} />
-                  <span className='hidden sm:inline'>Testar</span>
-                </TooltipTrigger>
-                <TooltipContent side='bottom' className='max-w-64'>
-                  {TEST_AGENT_HINT}
-                </TooltipContent>
-              </Tooltip>
-            ) : null}
-            {canRun && !data.isSystem ? (
+  const actionButtons = (
+    <div className='flex items-center gap-1'>
+      {canRun && !data.isSystem ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
               <Button
                 size='sm'
-                aria-label='Executar agora'
+                variant='outline'
+                aria-label='Testar agente'
                 className='max-sm:size-8 max-sm:px-0'
-                disabled={!data.enabled || runNow.isPending}
-                onClick={run}
-              >
-                <SteelIcon icon={PlayIcon} strokeWidth={2} />
-                <span className='hidden sm:inline'>Executar agora</span>
-              </Button>
-            ) : null}
-            {canManage && !data.isSystem ? (
-              <Button
-                size='icon-sm'
-                variant='ghost'
-                aria-label='Excluir agente'
-                onClick={() => setDeleting(true)}
-              >
-                <SteelIcon icon={Delete02Icon} strokeWidth={2} />
-              </Button>
-            ) : null}
-          </div>
-        }
-      />
-      <div className='min-h-0 flex-1 overflow-y-auto'>
-        <div className='mx-auto w-full max-w-3xl space-y-5 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
-          <header className='space-y-1'>
-            <div className='flex flex-wrap items-center gap-2'>
-              <h1 className='min-w-0 break-words font-semibold text-lg'>
-                {data.name}
-              </h1>
-              {data.isSystem ? (
-                <Badge variant={data.enabled ? 'secondary' : 'outline'}>
-                  {data.enabled ? 'Ativo' : 'Pausado'}
-                </Badge>
-              ) : (
-                <SteelAgentStatusSwitch
-                  workspaceId={workspaceId}
-                  slug={slug}
-                  agent={data}
-                  canEdit={data.canEdit ?? canEditAgent}
-                  canManage={canManage}
-                />
-              )}
-            </div>
-            <p className='text-muted-foreground text-sm'>
-              {describeTrigger(data, catalog.data?.events)}
-              {nextRun ? ` · próxima: ${nextRun}` : null}
-            </p>
-          </header>
-
-          {nudge && canRun && !data.isSystem ? (
-            <div
-              role='note'
-              aria-label='Teste o agente antes de ativar'
-              className='flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center'
-            >
-              <SteelIcon
-                icon={TestTube01Icon}
-                strokeWidth={2}
-                className='hidden size-5 shrink-0 text-muted-foreground sm:block'
+                disabled={testRun.isPending}
+                onClick={test}
               />
-              <div className='min-w-0 flex-1 space-y-0.5'>
-                <p className='font-medium text-sm'>
-                  Agente criado a partir de um modelo. Teste antes de ativar.
-                </p>
-                <p className='text-muted-foreground text-sm'>
-                  {TEST_AGENT_HINT}
-                </p>
-              </div>
-              <div className='flex shrink-0 items-center gap-1'>
-                <Button
-                  size='sm'
-                  disabled={testRun.isPending}
-                  onClick={test}
-                  className='flex-1 sm:flex-none'
-                >
-                  <SteelIcon icon={TestTube01Icon} strokeWidth={2} />
-                  Testar agente
-                </Button>
-                <Button
-                  size='icon-sm'
-                  variant='ghost'
-                  aria-label='Dispensar aviso'
-                  onClick={() => setNudge(false)}
-                >
-                  <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          {chatSettings ? (
-            <SteelCustomAgentSettings
+            }
+          >
+            <SteelIcon icon={TestTube01Icon} strokeWidth={2} />
+            <span className='hidden sm:inline'>Testar</span>
+          </TooltipTrigger>
+          <TooltipContent side='bottom' className='max-w-64'>
+            {TEST_AGENT_HINT}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+      {canRun && !data.isSystem ? (
+        <Button
+          size='sm'
+          aria-label='Executar agora'
+          className='max-sm:size-8 max-sm:px-0'
+          disabled={!data.enabled || runNow.isPending}
+          onClick={run}
+        >
+          <SteelIcon icon={PlayIcon} strokeWidth={2} />
+          <span className='hidden sm:inline'>Executar agora</span>
+        </Button>
+      ) : null}
+      {canManage && !data.isSystem ? (
+        <Button
+          size='icon-sm'
+          variant='ghost'
+          aria-label='Excluir agente'
+          onClick={() => setDeleting(true)}
+        >
+          <SteelIcon icon={Delete02Icon} strokeWidth={2} />
+        </Button>
+      ) : null}
+    </div>
+  )
+  const content = (
+    <>
+      <header className='space-y-1'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <h1 className='min-w-0 break-words font-semibold text-lg'>
+            {data.name}
+          </h1>
+          {data.isSystem ? (
+            <Badge variant={data.enabled ? 'secondary' : 'outline'}>
+              {data.enabled ? 'Ativo' : 'Pausado'}
+            </Badge>
+          ) : (
+            <SteelAgentStatusSwitch
               workspaceId={workspaceId}
               slug={slug}
               agent={data}
-              canEdit={canEditAgent}
-              initialTab={initialTab}
-              routines={
-                <>
-                  <SteelAgentRoutine workspaceId={workspaceId} agent={data} />
-                  {routineTabs}
-                </>
-              }
+              canEdit={data.canEdit ?? canEditAgent}
+              canManage={canManage}
             />
-          ) : (
-            routineTabs
           )}
         </div>
-      </div>
+        <p className='text-muted-foreground text-sm'>
+          {describeTrigger(data, catalog.data?.events)}
+          {nextRun ? ` · próxima: ${nextRun}` : null}
+        </p>
+      </header>
 
+      {nudge && canRun && !data.isSystem ? (
+        <div
+          role='note'
+          aria-label='Teste o agente antes de ativar'
+          className='flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center'
+        >
+          <SteelIcon
+            icon={TestTube01Icon}
+            strokeWidth={2}
+            className='hidden size-5 shrink-0 text-muted-foreground sm:block'
+          />
+          <div className='min-w-0 flex-1 space-y-0.5'>
+            <p className='font-medium text-sm'>
+              Agente criado a partir de um modelo. Teste antes de ativar.
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {TEST_AGENT_HINT}
+            </p>
+          </div>
+          <div className='flex shrink-0 items-center gap-1'>
+            <Button
+              size='sm'
+              disabled={testRun.isPending}
+              onClick={test}
+              className='flex-1 sm:flex-none'
+            >
+              <SteelIcon icon={TestTube01Icon} strokeWidth={2} />
+              Testar agente
+            </Button>
+            <Button
+              size='icon-sm'
+              variant='ghost'
+              aria-label='Dispensar aviso'
+              onClick={() => setNudge(false)}
+            >
+              <SteelIcon icon={Cancel01Icon} strokeWidth={2} />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {chatSettings ? (
+        <SteelCustomAgentSettings
+          workspaceId={workspaceId}
+          slug={slug}
+          agent={data}
+          canEdit={canEditAgent}
+          initialTab={initialTab}
+          routines={
+            <>
+              <SteelAgentRoutine workspaceId={workspaceId} agent={data} />
+              {routineTabs}
+            </>
+          }
+        />
+      ) : (
+        routineTabs
+      )}
+    </>
+  )
+  const deleteDialog = (
+    <>
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -410,6 +415,28 @@ function SteelAgentDetailView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <div className='space-y-5'>
+        {actionButtons}
+        {content}
+        {deleteDialog}
+      </div>
+    )
+  }
+
+  return (
+    <div className='flex h-full min-h-0 w-full flex-col motion-safe:fade-in-0 motion-safe:animate-in motion-safe:duration-200'>
+      <SteelAiTopBar title={data.name} actions={actionButtons} />
+      <div className='min-h-0 flex-1 overflow-y-auto'>
+        <div className='mx-auto w-full max-w-3xl space-y-5 px-4 pt-2 pb-8 sm:px-6 sm:pt-4'>
+          {content}
+        </div>
+      </div>
+      {deleteDialog}
     </div>
   )
 }
