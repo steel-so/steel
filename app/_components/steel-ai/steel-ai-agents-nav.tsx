@@ -1,6 +1,6 @@
 'use client'
 
-import { AiBrain01Icon, Clock01Icon } from '@hugeicons-pro/core-stroke-rounded'
+import { Clock01Icon } from '@hugeicons-pro/core-stroke-rounded'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { SteelAgentAvatarView } from '@/app/_components/steel-agents/steel-agent-avatar-view'
@@ -45,8 +45,8 @@ export function chatAgentsOf(agents: SteelAgentDTO[]): SteelAgentDTO[] {
 /**
  * "Conversar com": one row per chat agent, the Steel AI system agent being
  * one of them (ADR 0079). Picking one opens its conversation (`?agent=`).
- * "Gerenciar agentes" is always there, so the list and "Novo agente" stay
- * reachable.
+ * There is no "Gerenciar agentes" link here: the management list stays at
+ * `/ai/agentes` (and under Ajustes), but the panel only talks to agents.
  */
 export function SteelAiAgentsNav({
   agentId,
@@ -99,19 +99,6 @@ export function SteelAiAgentsNav({
           </ul>
         </nav>
       ) : null}
-      <Link
-        href={`/${slug}/ai/agentes`}
-        prefetch
-        onClick={onNavigate}
-        className='flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
-      >
-        <SteelIcon
-          icon={AiBrain01Icon}
-          strokeWidth={2}
-          className='size-4 shrink-0'
-        />
-        Gerenciar agentes
-      </Link>
     </div>
   )
 }

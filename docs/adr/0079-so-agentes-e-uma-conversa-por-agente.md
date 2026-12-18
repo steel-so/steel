@@ -153,3 +153,40 @@ arquivamento volta a permitir várias conversas por agente e usuário.
   excedentes. A contagem de linhas da tabela não foi verificada (sem acesso
   de leitura ao banco). Se o QA ou o deploy notar lentidão, a alternativa é um
   índice `CONCURRENTLY` em migração separada.
+
+## Adendo (2026-12-18) — painel do agente reorganizado
+
+Contexto: o painel de um agente personalizado tinha oito abas (Visual,
+Identidade, Cérebro, Instruções, Faz, Memória, Habilidades, Rotinas). Em 360px
+elas quebravam em três linhas e cobriam o título da Rotina (QA, 13-338), e o
+painel lateral ainda levava a um link "Gerenciar agentes".
+
+Decisão (só interface; sem migração, sem mudança de API):
+
+- **Sem abas.** O painel é uma coluna de seções e telas empilhadas com seta de
+  voltar; nada quebra nem se sobrepõe em 360x844 e 375x844. As abas internas de
+  Rotinas (Execuções, Versões, Simulações, Configuração) rolam na horizontal.
+- **Ordem:** Visual (avatar, cor, formato); Nome e Descrição, editados no lugar
+  (salvam ao sair do campo); Cérebro (modelo e esforço, como já estavam); "Sabe";
+  Rotinas.
+- **"Sabe":** Instruções (tela própria com textarea e "Salvar"); Modo (lista
+  suspensa com as opções do #331, aplicada na hora); Memórias (tela própria: busca
+  "Buscar memórias", "Memória nova" e lista pela API de memórias já existente,
+  filtrada pelo agente; a lista recebe grupos, então "Sempre usadas" e "Usadas
+  quando relevantes" entram depois sem mexer nas linhas); Habilidades (modal que
+  reaproveita o seletor de ferramentas); Comandos (as skills `/`, antes na aba
+  Habilidades).
+- **Ativo/Pausado** ao lado do nome: interruptor e selo "Pausado" clicável, com
+  aviso (toast) a cada mudança. Respeita `canEdit` do servidor. Com a pausa de
+  emergência global ligada, aparece o aviso "retome em Governança" (só gestores
+  leem o estado da pausa).
+- **Agente de sistema (Steel AI)** só mostra Visual e Cérebro.
+- **"Gerenciar agentes"** sai da lista "Conversar com"; a rota `/ai/agentes`
+  continua (e `Ajustes > Agentes` redireciona para ela).
+- Links antigos `?tab=` seguem valendo: `instructions`, `memory`, `routines` abrem a
+  tela correspondente e `skills` abre o modal de Habilidades.
+
+Consequências: a troca do seletor de modelo (#342) e o agrupamento das memórias
+entram nas mesmas seções sem refazer a navegação. As "Comandos" ficaram como
+linha própria porque a aba antiga de Habilidades misturava dois conceitos
+(skills `/` e ferramentas); renomear ou fundir fica para a revisão de produto.
