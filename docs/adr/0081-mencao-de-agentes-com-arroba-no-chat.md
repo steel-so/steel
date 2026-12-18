@@ -108,14 +108,24 @@ citou.
 | Profundidade | **2** | Chat (nível 0) → mencionado (1) → seu destino configurado (2). O nível 2 não delega mais. O teto vale para cadeias que nascem em menção; o limite 3 das execuções comuns não muda. |
 | Ciclo | proibido | Um agente já presente na cadeia (incluindo o agente do chat) não pode ser chamado de novo. A cadeia é lida pelo `parentRunId`; a execução filha de uma menção guarda o agente do chat em `triggerPayload.delegatedBy`, que `runChain` passa a considerar como raiz. |
 | Menções por mensagem | 3 | E no máximo 3 execuções filhas por turno. |
-| Orçamento da cadeia | **200 mil tokens** (entrada + saída) somados, por turno, contando só as execuções filhas das menções e os seus descendentes (os tokens do próprio turno do chat seguem a cota de IA já existente) | Constante em código, sem coluna nova. Antes de cada execução filha, o servidor desconta o já gasto; cada filha recebe o saldo restante e encerra com o que tem ao esgotá-lo (regra de guarda no runner). Esgotado, `ask_agent` recusa com mensagem. |
+| Orçamento da cadeia | **200 mil tokens** (entrada + saída) somados, por turno, contando só as execuções filhas das menções e os seus descendentes (os tokens do próprio turno do chat seguem a cota de IA já existente) | Constante em código, sem coluna nova. Antes de cada execução filha, o servidor desconta o já gasto; cada filha recebe o saldo restante e encerra com o que tem ao esgotá-lo (regra de guarda no runner). Esgotado, `ask_agent` recusa com mensagem. O teto **pode ser ultrapassado em até uma resposta do modelo**: a checagem ocorre entre as rodadas, e uma rodada em andamento não é interrompida. |
+| Tempo | **60 s** por menção (execução filha e descendentes); rota com `maxDuration = 300` | A filha roda inline na requisição de streaming. O prazo (`deadlineAt`, epoch ms em `triggerPayload`, repassado aos descendentes) funciona como o orçamento: ao vencer, o runner força a resposta final com o que tem, sem novas ferramentas. Uma chamada ao modelo em andamento não é cancelada, então o limite é aproximado. 3 menções × 60 s mais o turno do chat cabem nos 300 s da rota. |
 | Cota e custo | existentes | Cada execução filha passa pelo `AiUsageService.prepare` (cota mensal do workspace) e conta no `monthlyRunCap` do agente-alvo. O custo da filha entra no custo da execução e no uso do workspace; nada de orçamento paralelo. |
 
 ### Permissão e governança
 
 - **A pessoa** precisa ser membro com permissão de ver `steel-agents` (a
   mesma da lista "Conversar com") e o agente-alvo precisa estar no mesmo
-  workspace, aceitar chat, **estar ativo** e ter responsável membro.
+  workspace, aceitar chat, **estar ativo** e ter responsável **ainda membro do
+  workspace**. A checagem ocorre no envio: se o responsável saiu, a menção é
+  recusada com mensagem em português ("O responsável pelo agente … não é mais
+  membro do workspace"). O `preflight` do runner mantém o mesmo salto
+  (`SKIPPED`) caso a saída aconteça depois do envio.
+- **Mencionar × "Executar":** `VIEW` em `steel-agents` basta para mencionar. A
+  execução filha usa a interseção (pessoa ∩ responsável) e a aprovação segue
+  quem mencionou. O botão manual **"Executar"** continua restrito a gestores e
+  ao responsável, e roda direto com as permissões do responsável. Por isso a
+  menção não amplia quem pode disparar execuções diretas.
 - **Agente pausado** (`enabled = false`): não aparece no autocomplete e a
   menção é recusada. Aqui a pausa vale também para a menção, mesmo que o chat
   direto com o agente ignore o interruptor.
