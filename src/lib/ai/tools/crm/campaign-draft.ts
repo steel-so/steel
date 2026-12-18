@@ -16,6 +16,10 @@ import { afterFields, zodParser } from './shared'
  * (ADR 0070).
  */
 
+/** Keeps the guided flow going: the model must open the next card itself. */
+const NEXT_STEP =
+  'PRÓXIMO PASSO: abra agora, nesta mesma resposta, o cartão do que falta (ask_user_choice), sem esperar o usuário pedir. Remetente e base legal só se definem na tela da campanha: diga isso uma vez, em uma frase, e não bloqueie o resto.'
+
 const CHANNEL_LABEL = { WHATSAPP: 'WhatsApp', EMAIL: 'E-mail' } as const
 
 export const crmCampaignSaveDraftTool: SteelAiTool<
@@ -27,7 +31,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (o primeiro sai primeiro; WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds (ids REAIS de listas do workspace, como o mailingListId devolvido pela importação do Apollo; NUNCA invente ou deduza ids: se não souber, não envie e pergunte; se a resposta listar as listas disponíveis, use um id delas antes de repetir). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado nem agendado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna o que falta para iniciar e o próximo passo.',
   parameters: {
     type: 'object',
     properties: {
@@ -127,7 +131,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       data: saved.value,
       summary: `${created ? 'Rascunho criado' : 'Rascunho atualizado'}: “${name}”. ${
         issues.length > 0
-          ? `Falta para iniciar:\n${describeCampaignIssues(issues)}`
+          ? `Falta para iniciar:\n${describeCampaignIssues(issues)}\n${NEXT_STEP}`
           : 'Pronto para iniciar o disparo (outro passo, com confirmação).'
       }`,
       target: { type: 'crm_campaign', id, label: name },
