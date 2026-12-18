@@ -339,7 +339,7 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain('novos × 1 crédito sem celular')
   })
 
-  it('should drive campaign creation through choice cards in order', () => {
+  it('should drive campaign creation through the guided card', () => {
     const prompt = buildSteelAiSystemPrompt({
       ...base,
       modules: ['CRM'],
@@ -348,16 +348,9 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain(CHOICE_CARD_RULES)
     expect(prompt).toContain('NUNCA peça ids')
     expect(prompt).toContain('UMA pergunta por cartão')
-    const order = [
-      'E-mail e WhatsApp (BOTH)',
-      'entity whatsapp_connection SOMENTE se WHATSAPP ou BOTH foi escolhido',
-      'entity mailing_list',
-      'entity whatsapp_template',
-      'janela de envio e intervalo',
-      'crm_campaign_save_draft com as respostas',
-    ].map((needle) => prompt.indexOf(needle))
-    for (const index of order) expect(index).toBeGreaterThan(0)
-    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(prompt).toContain('chame SÓ crm_campaign_open_wizard')
+    expect(prompt).toContain('apenas o RASCUNHO')
+    expect(prompt).toContain('steel_find_tools')
     expect(prompt).toContain('crm_campaign_propose_launch')
     expect(prompt).toContain(
       'Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo',

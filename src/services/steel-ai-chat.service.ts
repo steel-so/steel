@@ -134,6 +134,8 @@ const MODULE_ORDER: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 const REFUSAL_REPLY =
   'Não posso ajudar com esse pedido. Tente reformular a pergunta.'
 const EMPTY_REPLY = 'Não consegui gerar uma resposta agora.'
+/** Shown when the model only opened the guided campaign card. */
+const WIZARD_REPLY = 'Preencha o card abaixo para montar a campanha.'
 /** Sent (not persisted) when the model goes silent right after using tools. */
 const CONTINUE_NUDGE =
   'Continue o fluxo agora: se faltar algo, abra o próximo cartão com ask_user_choice; se não faltar, resuma em uma frase. Não fique em silêncio.'
@@ -616,7 +618,7 @@ async function* runTurn(
         response.toolCalls.length === 0 &&
         texts.length === 0 &&
         toolCalls.length > 0 &&
-        !toolCalls.some((done) => done.choiceCard)
+        !toolCalls.some((done) => done.choiceCard || done.campaignCard)
       ) {
         nudged = true
         messages.push({ role: 'user', content: CONTINUE_NUDGE })
@@ -665,13 +667,18 @@ async function* runTurn(
     }
 
     if (texts.length === 0) {
-      texts.push(EMPTY_REPLY)
-      yield { type: 'text.delta', delta: EMPTY_REPLY }
+      // A card is the answer (the wizard speaks for itself): no error text.
+      const wizardShown = toolCalls.some(
+        (done) => done.campaignCard?.kind === 'campaign_wizard',
+      )
+      const reply = wizardShown ? WIZARD_REPLY : EMPTY_REPLY
+      texts.push(reply)
+      yield { type: 'text.delta', delta: reply }
       await persist([
         {
           conversationId: conversation.id,
           role: 'ASSISTANT',
-          content: EMPTY_REPLY,
+          content: reply,
           modelKey: call.model.key,
         },
       ])

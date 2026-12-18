@@ -915,6 +915,27 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(textOf(events)).toBe('Não consegui gerar uma resposta agora.')
   })
 
+  it('should not show the error reply when only the guided campaign card was opened', async () => {
+    tools.list = [
+      { ...readTool, name: 'crm_campaign_open_wizard', module: 'SERVICE_DESK' },
+    ]
+    readExecute.mockResolvedValue(
+      ok({ data: { wizard: true, campaignId: null }, summary: 'Card' }),
+    )
+    const fake = setup({
+      rounds: [
+        {
+          response: { toolCalls: [call('c1', 'crm_campaign_open_wizard')] },
+        },
+        { response: { text: '' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    const events = await send({ content: 'Criar campanha' })
+    expect(fake.chatStream).toHaveBeenCalledTimes(2)
+    expect(textOf(events)).toBe('Preencha o card abaixo para montar a campanha.')
+  })
+
   it('should stop at the round limit forcing a text answer', async () => {
     const rounds: Round[] = Array.from(
       { length: STEEL_AI_MAX_TOOL_ROUNDS },

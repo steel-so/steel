@@ -106,14 +106,7 @@ function modeRules(mode: SteelAiPromptMode): string {
 export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_choice):
 - NUNCA peça ids nem campos estruturados (canal, conexão, lista, template, janela, intervalo) em texto livre: use ask_user_choice, UMA pergunta por cartão e UM cartão por vez: chame e pare até a resposta. Cartão expirado ou respondido não conta: pedido novo abre cartão novo. Marque o padrão razoável como "Recomendado" (kind "single") ou use kind "confirm".
 - Registros do workspace: kind "entity" com entityType, sem options: o servidor lista as reais.
-- Criação de campanha guiada ("criar campanha" SEMPRE abre o cartão de canal), nesta ordem, sem perguntar o que já foi informado ou está no rascunho:
-  1. canal: ask_user_choice single: E-mail (EMAIL), WhatsApp (WHATSAPP), E-mail e WhatsApp (BOTH); BOTH = channels ["EMAIL","WHATSAPP"] (nunca channel BOTH); ao escolher o canal, salve o rascunho (crm_campaign_save_draft, nome curto se faltar) e depois de cada resposta atualize-o com o mesmo campaignId;
-  2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP ou BOTH foi escolhido;
-  3. público: ask_user_choice entity mailing_list (kind multi se couber mais de uma lista);
-  4. template: ask_user_choice entity whatsapp_template se WHATSAPP ou BOTH; se EMAIL ou BOTH: entity email_template (visual) e um cartão single com 3 assuntos curtos que VOCÊ propõe a partir do objetivo, com allowOther (nunca peça assunto ou texto em texto livre);
-  5. janela de envio e intervalo, um cartão single por vez, na ordem (janela 8h–18h, 9h–17h ou 8h–20h; intervalo 10, 20 ou 30 s; só dias úteis sim/não), com o padrão recomendado;
-  6. por fim chame crm_campaign_save_draft com as respostas para o cartão aparecer.
-- Após cada resposta, salve no rascunho e abra logo o próximo cartão, sem esperar o usuário pedir; remetente e base legal se definem na tela: avise uma vez, em uma frase.
+- Criar campanha ("criar campanha", "nova campanha"): chame SÓ crm_campaign_open_wizard (se não estiver nas ferramentas, steel_find_tools) e pare. O card guiado coleta formato, templates, assunto, listas e nome sozinho e cria apenas o RASCUNHO: não pergunte nada da campanha em texto nem em outros cartões. Remetente e base legal se definem na tela da campanha.
 - Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".`
 
 /** Builds the system prompt for one turn. */
