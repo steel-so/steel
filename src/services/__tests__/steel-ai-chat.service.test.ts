@@ -881,6 +881,40 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     )
   })
 
+  it('should nudge once when the model goes silent right after a tool', async () => {
+    const fake = setup({
+      rounds: [
+        { response: { toolCalls: [call('c1', 'sd_list_tickets')] } },
+        { response: { text: '' } },
+        { response: { text: 'Próximo passo aberto.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    const events = await send({ content: 'Vamos' })
+    expect(fake.chatStream).toHaveBeenCalledTimes(3)
+    const last = fake.requests[2].messages.at(-1)
+    expect(last).toEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: expect.stringContaining('ask_user_choice'),
+      }),
+    )
+    expect(textOf(events)).toBe('Próximo passo aberto.')
+  })
+
+  it('should still fall back when the model stays silent after the nudge', async () => {
+    setup({
+      rounds: [
+        { response: { toolCalls: [call('c1', 'sd_list_tickets')] } },
+        { response: { text: '' } },
+        { response: { text: '' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    const events = await send({ content: 'Vamos' })
+    expect(textOf(events)).toBe('Não consegui gerar uma resposta agora.')
+  })
+
   it('should stop at the round limit forcing a text answer', async () => {
     const rounds: Round[] = Array.from(
       { length: STEEL_AI_MAX_TOOL_ROUNDS },
