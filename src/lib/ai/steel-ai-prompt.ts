@@ -112,7 +112,7 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
   3. público: ask_user_choice entity mailing_list (kind multi quando fizer sentido mais de uma lista; use as listas escolhidas em mailingListIds);
   4. template: ask_user_choice entity whatsapp_template se WHATSAPP ou BOTH (e-mail: pergunte assunto e conteúdo só se faltar);
   5. janela de envio e intervalo: cartões single com opções fixas (ex.: janela 8h–18h, 9h–17h ou 8h–20h; intervalo de 10, 20 ou 30 segundos; só dias úteis sim ou não), com o padrão recomendado;
-  6. por fim chame crm_campaign_save_draft com tudo (whatsappConnectionId, mailingListIds, whatsappTemplateId, sendWindowStartHour, sendWindowEndHour, sendIntervalSeconds, sendWeekdaysOnly) para o cartão aparecer.
+  6. por fim chame crm_campaign_save_draft com as respostas (whatsappConnectionId, mailingListIds, whatsappTemplateId, sendWindowStartHour, sendWindowEndHour, sendIntervalSeconds, sendWeekdaysOnly) para o cartão aparecer.
 - Escolher uma opção só informa você. Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não afirme que enviou nada e não pergunte "posso disparar?" em texto.`
 
 /** Builds the system prompt for one turn. */
