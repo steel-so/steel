@@ -17,15 +17,15 @@ import { SteelAiNewAgentModal } from './steel-ai-new-agent-modal'
 /**
  * "+" beside the "Steel AI" title: a menu with "Novo agente", which opens the
  * creation modal of a conversation agent. Shown only to people the agents
- * catalog says can create (same rule as the agents page); the server still
+ * catalog says can create (`canCreate`); the server still
  * decides, and answers the plan limit with its own message.
  */
 export function SteelAiNewAgentButton() {
   const { workspaceId, slug, userId } = useSteelAiWorkspace()
   const catalog = useSteelAgentCatalog(workspaceId)
   const [open, setOpen] = useState(false)
-  const canCreate =
-    (catalog.data?.canManage ?? false) || (catalog.data?.canCreate ?? false)
+  // The server creates only with `canCreate` (`canManage` is EDIT).
+  const canCreate = catalog.data?.canCreate ?? false
   if (!canCreate || !userId) return null
 
   return (

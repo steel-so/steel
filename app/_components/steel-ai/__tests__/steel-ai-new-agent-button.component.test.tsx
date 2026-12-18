@@ -103,8 +103,17 @@ describe('<SteelAiNewAgentButton />', () => {
     )
   })
 
+  it('hides the "+" from who can only edit agents', async () => {
+    const spy = routes({ canManage: true, canCreate: false })
+    renderButton()
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull(),
+    )
+  })
+
   it('opens the modal from the "Novo agente" menu item', async () => {
-    routes({ canManage: true })
+    routes({ canCreate: true })
     renderButton()
     await openModal()
     expect(screen.getByRole('button', { name: 'Criar o agente' })).toBeTruthy()
