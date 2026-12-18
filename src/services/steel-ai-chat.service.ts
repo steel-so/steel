@@ -47,6 +47,7 @@ import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
 import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
+import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
@@ -722,7 +723,7 @@ async function* runTurn(
       : {
           type: 'error',
           code: 'AI_PROVIDER_UNAVAILABLE',
-          message: PROVIDER_ERROR,
+          message: providerFailureMessage(cause, PROVIDER_ERROR),
         }
     return
   }
