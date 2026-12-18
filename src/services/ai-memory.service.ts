@@ -6,6 +6,7 @@ import { conflict, forbidden, validationError } from '@/src/errors'
 import { aiMemoryDisabled, aiMemoryNotFound } from '@/src/errors/app-error'
 import {
   isNearDuplicateMemory,
+  MAX_ALWAYS_USE_MEMORIES_PER_AGENT,
   memoryGuardProblem,
 } from '@/src/lib/ai/context/memory-guard'
 import type { AiToolContext } from '@/src/lib/ai/tools/types'
@@ -59,6 +60,30 @@ function authorizeRow(
     : err(forbidden(FORBIDDEN_WORKSPACE))
 }
 
+/** Err(conflict) when the agent already has the maximum of always-use facts. */
+async function assertAlwaysUseSlot(
+  workspaceId: string,
+  actorId: string,
+  agentId: string | null,
+  excludeId?: string,
+): Promise<Result<true>> {
+  const count = await AiMemoryRepository.countAlwaysUse(
+    workspaceId,
+    actorId,
+    agentId,
+    excludeId,
+  )
+  if (!count.ok) return count
+  if (count.value >= MAX_ALWAYS_USE_MEMORIES_PER_AGENT) {
+    return err(
+      conflict(
+        `Limite de ${MAX_ALWAYS_USE_MEMORIES_PER_AGENT} memórias sempre usadas por agente atingido`,
+      ),
+    )
+  }
+  return ok(true)
+}
+
 /**
  * Near-identical fact already known in the target scope. A personal fact
  * that repeats a workspace one is also a duplicate (the model reads both).
@@ -92,6 +117,7 @@ async function insert(
     source: AiMemorySource
     sourceConversationId: string | null
     agentId: string | null
+    alwaysUse?: boolean
   },
 ): Promise<Result<AiMemory>> {
   const created = await AiMemoryRepository.create({
@@ -102,6 +128,7 @@ async function insert(
     source: input.source,
     sourceConversationId: input.sourceConversationId,
     agentId: input.agentId,
+    alwaysUse: input.alwaysUse ?? false,
     createdById: actorId,
   })
   if (!created.ok) return created
@@ -219,12 +246,22 @@ export const AiMemoryService = {
       return err(conflict('O Steel AI já lembra de um fato igual a este.'))
     }
 
+    if (input.alwaysUse) {
+      const slot = await assertAlwaysUseSlot(
+        workspaceId,
+        actorId,
+        input.agentId ?? null,
+      )
+      if (!slot.ok) return slot
+    }
+
     const created = await insert(actorId, workspaceId, {
       scope: input.scope,
       content: input.content,
       source: 'MANUAL',
       sourceConversationId: null,
       agentId: input.agentId ?? null,
+      alwaysUse: input.alwaysUse ?? false,
     })
     if (!created.ok) return created
     return ok(
@@ -247,20 +284,36 @@ export const AiMemoryService = {
     if (!row.ok) return row
     const allowed = authorizeRow(row.value, actorId, membership.value)
     if (!allowed.ok) return allowed
-    const problem = memoryGuardProblem(input.content)
-    if (problem) return err(validationError(problem))
+    if (input.content !== undefined) {
+      const problem = memoryGuardProblem(input.content)
+      if (problem) return err(validationError(problem))
+    }
 
-    const updated = await AiMemoryRepository.updateContent(
-      memoryId,
-      input.content,
-    )
+    if (input.alwaysUse && !row.value.alwaysUse) {
+      const slot = await assertAlwaysUseSlot(
+        workspaceId,
+        actorId,
+        row.value.agentId,
+        memoryId,
+      )
+      if (!slot.ok) return slot
+    }
+
+    const updated = await AiMemoryRepository.update(memoryId, {
+      content: input.content,
+      alwaysUse: input.alwaysUse,
+    })
     if (!updated.ok) return updated
     auditMutation({
       entity: 'ai_memory',
       action: 'update',
       actorId,
       targetId: memoryId,
-      meta: { workspaceId, scope: row.value.scope },
+      meta: {
+        workspaceId,
+        scope: row.value.scope,
+        alwaysUse: updated.value.alwaysUse,
+      },
     })
     return ok(
       toAiMemoryDTO(updated.value, {
@@ -366,6 +419,7 @@ export const AiMemoryService = {
     return AiMemoryRepository.listVisible(ctx.workspaceId, ctx.actorId, {
       take: 100,
       agentId: ctx.chatAgentId,
+      alwaysUseFirst: true,
     })
   },
 

@@ -286,14 +286,42 @@ describe('AiMemoryRepository', () => {
       'AI_MEMORY_NOT_FOUND',
     )
     expect(
-      expectOk(await AiMemoryRepository.updateContent(created.id, 'Novo'))
-        .content,
+      expectOk(
+        await AiMemoryRepository.update(created.id, { content: 'Novo' }),
+      ).content,
     ).toBe('Novo')
+    const flagged = expectOk(
+      await AiMemoryRepository.update(created.id, { alwaysUse: true }),
+    )
+    expect(flagged).toMatchObject({ content: 'Novo', alwaysUse: true })
     expectOk(await AiMemoryRepository.softDelete(created.id))
     expectErr(
       await AiMemoryRepository.findById(created.id, workspace.id),
       'AI_MEMORY_NOT_FOUND',
     )
+  })
+
+  it('counts always-use memories per agent, ignoring deleted rows', async () => {
+    const workspace = await seedWorkspace()
+    const a = await seedAiMemory(workspace.id, { alwaysUse: true })
+    await seedAiMemory(workspace.id, { alwaysUse: true })
+    await seedAiMemory(workspace.id)
+    const gone = await seedAiMemory(workspace.id, { alwaysUse: true })
+    expectOk(await AiMemoryRepository.softDelete(gone.id))
+
+    expect(
+      expectOk(await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null)),
+    ).toBe(2)
+    expect(
+      expectOk(
+        await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null, a.id),
+      ),
+    ).toBe(1)
+    expect(
+      expectOk(
+        await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', 'agent-x'),
+      ),
+    ).toBe(0)
   })
 
   it('stamps lastUsedAt without touching updatedAt', async () => {
@@ -316,6 +344,7 @@ describe('AiMemoryRepository', () => {
     vi.spyOn(prisma.aiMemory, 'findMany').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'findFirst').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'create').mockRejectedValueOnce(new Error('x'))
+    vi.spyOn(prisma.aiMemory, 'count').mockRejectedValueOnce(new Error('x'))
     vi.spyOn(prisma.aiMemory, 'update')
       .mockRejectedValueOnce(new Error('x'))
       .mockRejectedValueOnce(new Error('x'))
@@ -336,7 +365,11 @@ describe('AiMemoryRepository', () => {
       'DATABASE_ERROR',
     )
     expectErr(
-      await AiMemoryRepository.updateContent('m', 'c'),
+      await AiMemoryRepository.update('m', { content: 'c' }),
+      'DATABASE_ERROR',
+    )
+    expectErr(
+      await AiMemoryRepository.countAlwaysUse('w', 'u', null),
       'DATABASE_ERROR',
     )
     expectErr(await AiMemoryRepository.softDelete('m'), 'DATABASE_ERROR')

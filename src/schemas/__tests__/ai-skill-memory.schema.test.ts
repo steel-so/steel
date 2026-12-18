@@ -90,6 +90,17 @@ describe('memory schemas', () => {
       scope: 'PERSONAL',
       content: 'Fato',
     })
+    expect(
+      CreateAiMemorySchema.parse({ content: 'x', alwaysUse: true }).alwaysUse,
+    ).toBe(true)
+    expect(
+      CreateAiMemorySchema.safeParse({ content: 'x', alwaysUse: 'sim' })
+        .success,
+    ).toBe(false)
+    expect(UpdateAiMemorySchema.parse({ alwaysUse: false })).toEqual({
+      alwaysUse: false,
+    })
+    expect(UpdateAiMemorySchema.safeParse({}).success).toBe(false)
     expect(CreateAiMemorySchema.safeParse({ content: '  ' }).success).toBe(
       false,
     )

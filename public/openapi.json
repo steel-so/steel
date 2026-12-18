@@ -27661,6 +27661,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "alwaysUse": {
+                    "type": "boolean"
                   }
                 },
                 "required": ["content"]
@@ -27749,9 +27752,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
+                  },
+                  "alwaysUse": {
+                    "type": "boolean"
                   }
-                },
-                "required": ["content"]
+                }
               },
               "example": {
                 "content": "O time de suporte atende das 8h às 20h."
@@ -227076,6 +227081,10 @@
             "type": "string",
             "enum": ["AUTO", "MANUAL"]
           },
+          "alwaysUse": {
+            "type": "boolean",
+            "description": "true = \"Sempre usada\": entra em todo prompt do agente, fora do orçamento (máx. 10 por agente); false = só quando cabe no orçamento."
+          },
           "sourceConversationId": {
             "description": "Conversa de origem — só para quem salvou (conversas são privadas).",
             "type": ["string", "null"]
@@ -227108,6 +227117,7 @@
           "scope",
           "content",
           "source",
+          "alwaysUse",
           "sourceConversationId",
           "lastUsedAt",
           "createdAt",
