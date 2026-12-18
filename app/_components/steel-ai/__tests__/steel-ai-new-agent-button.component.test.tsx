@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchBody,
@@ -20,7 +20,11 @@ const notify = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
 
+// Set when the catalog response is returned, so "hidden" tests can wait for it.
+let catalogServed = false
+
 afterEach(() => {
+  catalogServed = false
   push.mockClear()
   notify.success.mockClear()
   notify.error.mockClear()
@@ -63,10 +67,24 @@ function routes(
   },
 ) {
   return mockFetch([
-    { match: /\/agents\/catalog$/, data: catalog(over) },
+    {
+      match: /\/agents\/catalog$/,
+      handler: () => {
+        catalogServed = true
+        return catalog(over)
+      },
+    },
     { match: /\/ai\/capabilities/, data: capabilities() },
     create,
   ])
+}
+
+/** Waits until the catalog response was served and React Query applied it. */
+async function catalogLoaded() {
+  await waitFor(() => expect(catalogServed).toBe(true))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
 }
 
 async function openModal() {
@@ -95,21 +113,17 @@ describe('<SteelAiNewAgentButton />', () => {
   })
 
   it('hides the "+" from who may not create agents', async () => {
-    const spy = routes({})
+    routes({})
     renderButton()
-    await waitFor(() => expect(spy).toHaveBeenCalled())
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull(),
-    )
+    await catalogLoaded()
+    expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull()
   })
 
   it('hides the "+" from who can only edit agents', async () => {
-    const spy = routes({ canManage: true, canCreate: false })
+    routes({ canManage: true, canCreate: false })
     renderButton()
-    await waitFor(() => expect(spy).toHaveBeenCalled())
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull(),
-    )
+    await catalogLoaded()
+    expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull()
   })
 
   it('opens the modal from the "Novo agente" menu item', async () => {
