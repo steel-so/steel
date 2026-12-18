@@ -80,11 +80,26 @@ citou.
    delegação A7, devolvendo ao agente do chat o resumo (cortado em 4.000
    caracteres) como resultado da ferramenta. O agente do chat escreve a
    resposta final à pessoa.
-4. **Identidade.** O agente mencionado age como ele mesmo: ferramentas dele e
-   permissões do responsável (ADR 0020). Escritas seguem a política de
-   aprovação do agente e nunca são executadas direto pela menção: o retorno
-   informa que há ações aguardando aprovação humana. A menção **não empresta**
-   as permissões da pessoa ao agente-alvo nem o contrário.
+4. **Identidade e permissões (interseção).** O agente mencionado usa as
+   ferramentas dele, mas as permissões efetivas da execução filha são a
+   **interseção** entre a pessoa que mencionou e o responsável do agente
+   (ADR 0020): uma ferramenta só é oferecida se **os dois** a podem usar
+   (módulo e RBAC), e a pessoa é avaliada no modo do chat de onde mencionou
+   (em Explorar nenhuma escrita é oferecida). A menção nunca empresta ao
+   agente o que a pessoa não tem, nem a pessoa ganha o que só o responsável
+   tem. A marca `principal` (modo do chat) viaja no `triggerPayload`, também
+   para as delegações abaixo da menção. Se a pessoa deixa de ser membro, a
+   execução é pulada.
+5. **Política de aprovação (a mais restritiva).** Uma escrita que o agente
+   roda sozinha (AUTO) só segue assim se a pessoa também a liberaria: em chat
+   Explorar/Build/Teste toda escrita vai para aprovação; em Autopilot vale o
+   AUTO do agente, desde que o perfil da pessoa **e** o do responsável o
+   permitam na política do workspace (A8). Exclusões e ferramentas "sempre
+   confirmar" seguem como já eram. A aprovação **pede a quem mencionou**: essa
+   pessoa pode decidir a ação da própria menção (além do responsável e de quem
+   gerencia agentes) e, ao aprovar, a ferramenta é conferida de novo contra as
+   permissões dela e as do responsável. O retorno da menção informa que há
+   ações aguardando aprovação humana.
 
 ### Limites
 
@@ -150,8 +165,10 @@ citou.
   regra de uma conversa por agente e usuário (ADR 0079).
 - **Deixar o modelo escolher o destino entre todos os agentes:** amplia a
   superfície de injeção de prompt; a menção da pessoa é o que autoriza.
-- **Rodar o alvo com as permissões da pessoa:** quebra a identidade do agente
-  (ADR 0020) e dá a quem menciona poderes que o agente não tem.
+- **Rodar o alvo só com as permissões da pessoa ou só com as do responsável:**
+  o primeiro quebra a identidade do agente (ADR 0020); o segundo permite
+  escalada de privilégio (a pessoa usaria, via agente, o que não pode). Vale a
+  interseção.
 
 ## Consequências
 
