@@ -96,4 +96,19 @@ describe('steel-ai schemas', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('accepts up to three mentioned agents, ids only', () => {
+    const ok = SendAiMessageSchema.parse({
+      content: '@Financeiro cobre a fatura',
+      mentions: [{ agentId: ' a1 ' }],
+    })
+    expect(ok.mentions).toEqual([{ agentId: 'a1' }])
+    const four = [1, 2, 3, 4].map((n) => ({ agentId: `a${n}` }))
+    expect(
+      SendAiMessageSchema.safeParse({ content: 'Oi', mentions: four }).success,
+    ).toBe(false)
+    expect(
+      SendAiMessageSchema.safeParse({ content: 'Oi', mentions: [{}] }).success,
+    ).toBe(false)
+  })
 })

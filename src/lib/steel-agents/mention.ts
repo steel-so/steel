@@ -1,4 +1,5 @@
 import type { AiToolSpec } from '@/src/lib/ai/types'
+import { agentAcceptsChat } from './chat'
 import {
   type DelegateTarget,
   MAX_DELEGATION_DEPTH,
@@ -185,4 +186,32 @@ export function mentionRootAgentId(payload: unknown): string | null {
   if (!by || typeof by !== 'object') return null
   const { agentId, via } = by as { agentId?: unknown; via?: unknown }
   return via === 'mention' && typeof agentId === 'string' ? agentId : null
+}
+
+/**
+ * Why `agent` cannot be mentioned from the chat of `chatAgentId` (pt-BR, for
+ * the person), or null when it can. Paused agents are refused here even
+ * though their chat stays open: a mention makes them act (ADR 0081).
+ */
+export function mentionBlockReason(
+  agent: {
+    id: string
+    name: string
+    systemKey: string | null
+    mode: 'CHAT' | 'AUTONOMOUS' | 'BOTH'
+    enabled: boolean
+    ownerId: string | null
+  },
+  chatAgentId: string,
+): string | null {
+  if (agent.systemKey !== null) return 'O Steel AI não pode ser mencionado.'
+  if (agent.id === chatAgentId) {
+    return 'Um agente não pode mencionar a si mesmo.'
+  }
+  if (!agentAcceptsChat(agent.mode)) {
+    return `O agente "${agent.name}" não aceita conversa.`
+  }
+  if (!agent.enabled) return `O agente "${agent.name}" está pausado.`
+  if (!agent.ownerId) return `O agente "${agent.name}" está sem responsável.`
+  return null
 }

@@ -6,6 +6,7 @@ import {
   MENTION_CHAIN_MAX_TOKENS,
   MENTION_MAX_DEPTH,
   MENTION_REFUSAL_MESSAGE,
+  mentionBlockReason,
   mentionPromptSection,
   mentionRefusal,
   mentionRootAgentId,
@@ -109,5 +110,30 @@ describe('mention helpers', () => {
       maxDepth: MENTION_MAX_DEPTH,
       tokenBudget: MENTION_CHAIN_MAX_TOKENS,
     })
+  })
+
+  it('should say why an agent cannot be mentioned', () => {
+    const agent = {
+      id: 'a2',
+      name: 'Financeiro',
+      systemKey: null,
+      mode: 'BOTH' as const,
+      enabled: true,
+      ownerId: 'u1',
+    }
+    expect(mentionBlockReason(agent, 'a1')).toBeNull()
+    expect(mentionBlockReason(agent, 'a2')).toContain('si mesmo')
+    expect(mentionBlockReason({ ...agent, systemKey: 'steel-ai' }, 'a1')).toContain(
+      'Steel AI',
+    )
+    expect(mentionBlockReason({ ...agent, mode: 'AUTONOMOUS' }, 'a1')).toContain(
+      'não aceita conversa',
+    )
+    expect(mentionBlockReason({ ...agent, enabled: false }, 'a1')).toContain(
+      'pausado',
+    )
+    expect(mentionBlockReason({ ...agent, ownerId: null }, 'a1')).toContain(
+      'sem responsável',
+    )
   })
 })
