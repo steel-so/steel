@@ -110,10 +110,16 @@ function setup(
     action?: Parameters<typeof createFakeAiPendingAction>[0]
     tools?: string[]
     ownerId?: string | null
+    run?: Parameters<typeof createFakeSteelAgentRunWithAgent>[0]
   } = {},
 ) {
   const run = createFakeSteelAgentRunWithAgent(
-    { id: 'run1', workspaceId: 'ws1', status: 'WAITING_APPROVAL' },
+    {
+      id: 'run1',
+      workspaceId: 'ws1',
+      status: 'WAITING_APPROVAL',
+      ...options.run,
+    },
     {
       id: 'agent1',
       workspaceId: 'ws1',
@@ -790,5 +796,52 @@ describe('SteelAgentApprovalService.approve — governance (A6/A8)', () => {
       ),
       'DATABASE_ERROR',
     )
+  })
+})
+
+describe('SteelAgentApprovalService.approve — mention runs (ADR 0081)', () => {
+  const mentionRun = {
+    startedById: 'person1',
+    triggerPayload: { principal: { chatMode: 'AGENT' } } as never,
+  }
+  const permTool: AnySteelAiTool = {
+    ...createTool,
+    permission: { resource: 'tasks' as never, action: 'CREATE' },
+  }
+  const withPermission = (allowed: boolean) => ({
+    ...OWNER_ACCESS,
+    isPrivileged: false,
+    permissions: allowed ? { tasks: ['CREATE' as const] } : {},
+  })
+  const approveAs = (actorId: string) =>
+    SteelAgentApprovalService.approve(actorId, 'ws1', 'run1', 'act1', {}, NOW)
+
+  it('should let the person who mentioned decide their own action', async () => {
+    setup({ run: mentionRun })
+    member.mockResolvedValue(ok(MEMBER))
+    expect(expectOk(await approveAs('person1')).status).toBe('EXECUTED')
+  })
+
+  it('should refuse a stranger on a mention run', async () => {
+    setup({ run: mentionRun })
+    member.mockResolvedValue(ok(MEMBER))
+    expectErr(await approveAs('stranger1'), 'FORBIDDEN')
+  })
+
+  it('should refuse when the person lacks the permission the owner has', async () => {
+    setup({ run: mentionRun })
+    registry.tools = [permTool]
+    access.mockImplementation(async (userId) =>
+      ok(withPermission(userId === 'owner1')),
+    )
+    expectErr(await approveAs('owner1'), 'AI_TOOL_NOT_ALLOWED')
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('should approve when both the person and the owner have it', async () => {
+    setup({ run: mentionRun })
+    registry.tools = [permTool]
+    access.mockResolvedValue(ok(withPermission(true)))
+    expect(expectOk(await approveAs('person1')).status).toBe('EXECUTED')
   })
 })

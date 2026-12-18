@@ -13,6 +13,10 @@ import {
 } from '@/src/errors/app-error'
 import { can, type PermissionMap } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
+import {
+  ASK_AGENT_TOOL_LABEL,
+  ASK_AGENT_TOOL_NAME,
+} from '@/src/lib/steel-agents/mention'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
 import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
@@ -244,6 +248,9 @@ export function toolMeta(
 ): { label: string; module: ModuleKind | null } {
   if (name === FIND_TOOLS_TOOL_NAME) {
     return { label: FIND_TOOLS_LABEL, module: null }
+  }
+  if (name === ASK_AGENT_TOOL_NAME) {
+    return { label: ASK_AGENT_TOOL_LABEL, module: null }
   }
   if (MEMORY_TOOL_LABELS[name]) {
     return { label: MEMORY_TOOL_LABELS[name], module: null }

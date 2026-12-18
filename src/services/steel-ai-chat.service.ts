@@ -79,6 +79,11 @@ import {
   agentPromptSection,
   agentToolAllowlist,
 } from '@/src/lib/steel-agents/chat'
+import {
+  ASK_AGENT_TOOL_NAME,
+  askAgentToolSpec,
+  mentionPromptSection,
+} from '@/src/lib/steel-agents/mention'
 import { isSystemAgent } from '@/src/lib/steel-agents/system-agent'
 import { toAiToolCallDTO } from '@/src/mappers/ai-conversation.mapper'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
@@ -113,6 +118,10 @@ import {
   type ResolvedChoiceAnswer,
   resolveChoiceAnswer,
 } from './steel-ai-choice-answer'
+import {
+  type MentionTarget,
+  SteelAiMentionService,
+} from './steel-ai-mention.service'
 
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
@@ -219,6 +228,10 @@ interface TurnInput {
   chatAgentId: string | null
   /** Reasoning effort of the agent (null = provider default). */
   reasoningEffort?: AiReasoningEffort | null
+  /** Agents mentioned with "@" in this message (ADR 0081), already validated. */
+  mentionTargets?: MentionTarget[]
+  /** Agent of the chat that calls the mentioned ones (root of the chain). */
+  caller?: { id: string; name: string }
 }
 
 async function generateTitle(
@@ -286,6 +299,10 @@ async function* runTurn(
   const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
   const memorySpecs = toToolSpecs(memoryTools)
   const activated: string[] = []
+  const mentionTargets = input.mentionTargets ?? []
+  /** Mentioned agents already run in this turn, and the tokens they used. */
+  const askedAgents: string[] = []
+  let mentionTokens = 0
   const roundSpecs = () => [
     ...selectionSpecs(
       selectSteelAiTools({
@@ -300,6 +317,7 @@ async function* runTurn(
       }),
     ),
     ...memorySpecs,
+    ...(mentionTargets.length > 0 ? [askAgentToolSpec(mentionTargets)] : []),
   ]
   let maxSpecChars = 0
   const ctx: AiToolContext = {
@@ -378,6 +396,28 @@ async function* runTurn(
         error: { code: 'ROUND_LIMIT', message: ROUND_LIMIT_NOTE },
       })
       summary = 'Não executada'
+    } else if (
+      toolCall.name === ASK_AGENT_TOOL_NAME &&
+      mentionTargets.length > 0 &&
+      input.caller
+    ) {
+      const run = await SteelAiMentionService.ask({
+        actorId: input.actorId,
+        workspaceId: input.workspaceId,
+        conversationId: conversation.id,
+        caller: input.caller,
+        targets: mentionTargets,
+        args: toolCall.arguments,
+        isTest: input.mode === 'TEST',
+        chatMode: input.mode,
+        asked: [...askedAgents],
+        spentTokens: mentionTokens,
+      })
+      content = run.content
+      status = run.ok ? 'done' : 'error'
+      summary = run.summary
+      mentionTokens += run.tokens
+      if (run.agentId) askedAgents.push(run.agentId)
     } else if (toolCall.name === FIND_TOOLS_TOOL_NAME) {
       const found = findTools(tools, toolCall.arguments)
       activated.unshift(...found.names)
@@ -813,6 +853,18 @@ export const SteelAiChatService = {
     }
     const chatAgent = await resolveChatAgent(workspaceId, chatAgentRowId)
     if (!chatAgent.ok) return chatAgent
+    // "@" mentions (ADR 0081): validated before anything is saved or called.
+    let mentionTargets: MentionTarget[] = []
+    if (!choice && input.mentions && input.mentions.length > 0) {
+      const resolved = await SteelAiMentionService.resolve(
+        actorId,
+        workspaceId,
+        chatAgentRowId,
+        input.mentions,
+      )
+      if (!resolved.ok) return resolved
+      mentionTargets = resolved.value
+    }
     const agent: SteelAgentWithRelations | null = isSystemAgent(
       chatAgent.value,
     )
@@ -907,6 +959,15 @@ export const SteelAiChatService = {
       role: 'USER' as const,
       content,
       ...(choice && { raw: choice.raw }),
+      ...(!choice &&
+        mentionTargets.length > 0 && {
+          raw: {
+            mentions: mentionTargets.map((t) => ({
+              agentId: t.ref.agentId,
+              name: t.ref.name,
+            })),
+          },
+        }),
     }
     // A choice answer is written under a lock on the question's TOOL row, so
     // two concurrent answers cannot both land (the second gets a CONFLICT).
@@ -953,6 +1014,7 @@ export const SteelAiChatService = {
         skill ? skillSection(skill) : '',
         catalog,
         memory,
+        mentionPromptSection(mentionTargets),
       ],
     })
 
@@ -986,6 +1048,8 @@ export const SteelAiChatService = {
         toolAllowlist: agent ? agentToolAllowlist(agent) : null,
         chatAgentId: agent?.id ?? null,
         reasoningEffort: isAiReasoningEffort(effort) ? effort : null,
+        mentionTargets,
+        caller: { id: chatAgent.value.id, name: chatAgent.value.name },
       }),
     )
   },

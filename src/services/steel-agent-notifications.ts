@@ -11,12 +11,14 @@ export function steelAgentRunPath(agentId: string, runId: string): string {
   return `/ai/agents/${agentId}/runs/${runId}`
 }
 
-/** Owner + workspace admins: someone must approve or reject the write(s). */
+/** Owner (+ who mentioned it) + workspace admins: someone must approve or reject the write(s). */
 export async function notifyAgentApprovalRequested(input: {
   workspaceId: string
   agentId: string
   agentName: string
   ownerId: string | null
+  /** Person who mentioned the agent (ADR 0081): they decide it too. */
+  mentionedById?: string | null
   runId: string
   /** Round of the run, part of the dedupe key (one notice per pause). */
   round: number
@@ -43,6 +45,7 @@ export async function notifyAgentApprovalRequested(input: {
     workspaceId: input.workspaceId,
     recipients: [
       input.ownerId,
+      ...(input.mentionedById ? [input.mentionedById] : []),
       ...(await workspaceAdminIds(input.workspaceId)),
     ],
     kind: 'AGENT_APPROVAL_REQUESTED',

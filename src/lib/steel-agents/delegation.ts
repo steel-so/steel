@@ -69,7 +69,12 @@ export function parseDelegateArgs(
   return { agentId, task: task.slice(0, MAX_DELEGATION_TASK_CHARS) }
 }
 
-export type DelegationRefusal = 'TOO_DEEP' | 'CYCLE' | 'TOO_MANY' | 'SELF'
+export type DelegationRefusal =
+  | 'TOO_DEEP'
+  | 'CYCLE'
+  | 'TOO_MANY'
+  | 'SELF'
+  | 'BUDGET'
 
 export const DELEGATION_REFUSAL_MESSAGE: Record<DelegationRefusal, string> = {
   TOO_DEEP: `Limite de profundidade de delegação atingido (${MAX_DELEGATION_DEPTH} níveis); faça a tarefa você mesmo ou encerre com um resumo.`,
@@ -77,6 +82,8 @@ export const DELEGATION_REFUSAL_MESSAGE: Record<DelegationRefusal, string> = {
     'Esse agente já faz parte desta cadeia de delegações; delegar a ele criaria um ciclo.',
   TOO_MANY: `Limite de ${MAX_DELEGATIONS_PER_RUN} delegações por execução atingido.`,
   SELF: 'Um agente não pode delegar a si mesmo.',
+  BUDGET:
+    'O orçamento de tokens desta cadeia de agentes acabou; encerre com o que já tem.',
 }
 
 /**
@@ -88,12 +95,19 @@ export function delegationRefusal(input: {
   chain: string[]
   targetId: string
   delegationsSoFar: number
+  /** Depth limit of this chain (default: `MAX_DELEGATION_DEPTH`). */
+  maxDepth?: number
+  /** Tokens left in the shared budget of the chain (null/absent = no cap). */
+  tokensLeft?: number | null
 }): DelegationRefusal | null {
   const current = input.chain[input.chain.length - 1]
   if (input.targetId === current) return 'SELF'
   if (input.chain.includes(input.targetId)) return 'CYCLE'
-  if (input.depth >= MAX_DELEGATION_DEPTH) return 'TOO_DEEP'
+  if (input.depth >= (input.maxDepth ?? MAX_DELEGATION_DEPTH)) {
+    return 'TOO_DEEP'
+  }
   if (input.delegationsSoFar >= MAX_DELEGATIONS_PER_RUN) return 'TOO_MANY'
+  if (input.tokensLeft != null && input.tokensLeft <= 0) return 'BUDGET'
   return null
 }
 

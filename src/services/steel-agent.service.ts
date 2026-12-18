@@ -126,6 +126,18 @@ export function canManageSteelAgents(membership: MembershipContext): boolean {
   )
 }
 
+/**
+ * Who may run an agent by hand ("Executar"): its owner or whoever manages
+ * agents. "@" mentions use the same rule (ADR 0081).
+ */
+export function canRunSteelAgent(
+  membership: MembershipContext,
+  agent: { ownerId: string | null },
+  actorId: string,
+): boolean {
+  return agent.ownerId === actorId || canManageSteelAgents(membership)
+}
+
 /** Creating agents: the policy (when restricted) or the RBAC matrix. */
 export function canCreateSteelAgents(
   membership: MembershipContext,
@@ -395,10 +407,7 @@ async function startRun(
   if (!membership.ok) return membership
   const agent = await SteelAgentRepository.findById(agentId, workspaceId)
   if (!agent.ok) return agent
-  if (
-    agent.value.ownerId !== actorId &&
-    !canManageSteelAgents(membership.value)
-  ) {
+  if (!canRunSteelAgent(membership.value, agent.value, actorId)) {
     return err(forbidden())
   }
   if (!test && !agent.value.enabled) return err(steelAgentDisabled())

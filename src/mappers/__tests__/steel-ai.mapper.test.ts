@@ -253,6 +253,33 @@ describe('choice cards', () => {
   })
 })
 
+describe('agent mentions', () => {
+  it('should expose the mentions saved in the USER row', () => {
+    const [user] = toAiMessageDTOs(
+      [
+        createFakeAiMessage({
+          id: 'u1',
+          role: 'USER',
+          content: 'Peça ao @Financeiro',
+          raw: { mentions: [{ agentId: 'ag2', name: 'Financeiro' }] },
+        }),
+      ],
+      [],
+      meta,
+    )
+    expect(user.mentions).toEqual([{ agentId: 'ag2', name: 'Financeiro' }])
+  })
+
+  it('should omit mentions when the row has none', () => {
+    const [user] = toAiMessageDTOs(
+      [createFakeAiMessage({ id: 'u1', role: 'USER', raw: null })],
+      [],
+      meta,
+    )
+    expect(user.mentions).toBeUndefined()
+  })
+})
+
 describe('toAiActionLogDTO()', () => {
   it('should map every column', () => {
     const row = createFakeAiActionLog({ id: 'l1' })

@@ -136,6 +136,12 @@ describe('delegation', () => {
     expect(
       delegationRefusal({ ...base, delegationsSoFar: MAX_DELEGATIONS_PER_RUN }),
     ).toBe('TOO_MANY')
+    expect(delegationRefusal({ ...base, depth: 2, maxDepth: 2 })).toBe(
+      'TOO_DEEP',
+    )
+    expect(delegationRefusal({ ...base, depth: 2 })).toBeNull()
+    expect(delegationRefusal({ ...base, tokensLeft: 0 })).toBe('BUDGET')
+    expect(delegationRefusal({ ...base, tokensLeft: 5 })).toBeNull()
     for (const message of Object.values(DELEGATION_REFUSAL_MESSAGE)) {
       expect(message.length).toBeGreaterThan(10)
     }

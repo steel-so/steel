@@ -184,6 +184,69 @@ describe('InboxAiPendingRepository.listAgent', () => {
   })
 })
 
+describe('InboxAiPendingRepository.listAgent — mention runs (ADR 0081)', () => {
+  async function mentionRun(
+    workspaceId: string,
+    ownerId: string,
+    startedById: string,
+    triggerPayload?: Record<string, unknown>,
+  ) {
+    const agent = await seedSteelAgent({ workspaceId, ownerId, name: 'Fin' })
+    const run = await seedSteelAgentRun({
+      workspaceId,
+      agentId: agent.id,
+      status: 'WAITING_APPROVAL',
+      startedById,
+      triggerPayload: (triggerPayload ?? {
+        delegatedBy: { agentId: 'chat1', via: 'mention' },
+        principal: { chatMode: 'AGENT' },
+      }) as never,
+    })
+    return run
+  }
+
+  it('should list the pending approval to the person who mentioned, not to a stranger', async () => {
+    const { workspace, me, colleague } = await context()
+    const stranger = await seedUser()
+    const run = await mentionRun(workspace.id, colleague.id, me.id)
+    const action = await seedAiPendingAction(workspace.id, {
+      agentRunId: run.id,
+      expiresAt: at(30),
+    })
+
+    const mine = expectOk(
+      await InboxAiPendingRepository.listAgent(workspace.id, NOW, me.id),
+    )
+    expect(mine.map((row) => row.id)).toEqual([action.id])
+
+    const theirs = expectOk(
+      await InboxAiPendingRepository.listAgent(workspace.id, NOW, stranger.id),
+    )
+    expect(theirs).toEqual([])
+
+    const owner = expectOk(
+      await InboxAiPendingRepository.listAgent(workspace.id, NOW, colleague.id),
+    )
+    expect(owner.map((row) => row.id)).toEqual([action.id])
+  })
+
+  it('should not list a run started by the person that was not a mention', async () => {
+    const { workspace, me, colleague } = await context()
+    const run = await mentionRun(workspace.id, colleague.id, me.id, {
+      task: 'Rotina manual',
+    })
+    await seedAiPendingAction(workspace.id, {
+      agentRunId: run.id,
+      expiresAt: at(30),
+    })
+
+    const mine = expectOk(
+      await InboxAiPendingRepository.listAgent(workspace.id, NOW, me.id),
+    )
+    expect(mine).toEqual([])
+  })
+})
+
 describe('InboxAiPendingRepository.listExpiringAssistant', () => {
   it('should return assistant actions expiring inside the window, across workspaces', async () => {
     const { workspace, otherWorkspace, me } = await context()

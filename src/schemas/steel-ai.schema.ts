@@ -1,5 +1,6 @@
 import z from 'zod'
 import { AI_ATTACHMENT_MAX_PER_MESSAGE } from '@/src/lib/ai/attachments'
+import { MAX_MENTIONS_PER_MESSAGE } from '@/src/lib/steel-agents/mention'
 
 /** "<provider>:<model>" from the catalog; usability is checked by the service. */
 export const AiModelKeyInputSchema = z.string().trim().min(3).max(100)
@@ -68,6 +69,17 @@ export const SendAiMessageSchema = z
       .default([]),
     /** Answers a choice card: the text sent is rebuilt from the options. */
     choiceAnswer: AiChoiceAnswerInputSchema.optional(),
+    /**
+     * Agents mentioned with "@" (ADR 0081). Only ids: the server validates
+     * them against the workspace and the person's permissions.
+     */
+    mentions: z
+      .array(z.object({ agentId: z.string().trim().min(1).max(64) }))
+      .max(
+        MAX_MENTIONS_PER_MESSAGE,
+        `No máximo ${MAX_MENTIONS_PER_MESSAGE} agentes por mensagem`,
+      )
+      .optional(),
   })
   .refine(
     (v) =>

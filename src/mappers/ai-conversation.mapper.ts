@@ -27,6 +27,7 @@ import {
   type ToolResultPayload,
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolCall } from '@/src/lib/ai/types'
+import { readMentionsRaw } from '@/src/lib/steel-agents/mention'
 import type {
   AiChoiceCardDTO,
   AiConversationDTO,
@@ -156,6 +157,7 @@ export function toAiMessageDTOs(
         }
       }
       openCards = []
+      const mentions = readMentionsRaw(row.raw)
       result.push({
         id: row.id,
         conversationId: row.conversationId,
@@ -166,6 +168,7 @@ export function toAiMessageDTOs(
         attachments: (filesByMessage.get(row.id) ?? []).map((file) =>
           toAiAttachmentDTO(file, files.workspaceId),
         ),
+        ...(mentions.length > 0 && { mentions }),
         createdAt: row.createdAt.toISOString(),
       })
       continue
