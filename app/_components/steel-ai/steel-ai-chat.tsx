@@ -432,13 +432,15 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                 isSystem={chatAgent.data.isSystem}
               />
             ) : null}
-            {chatAgent.data && (systemAgent ? isAdmin : chatAgent.data.canEdit) ? (
+            {chatAgent.data ? (
               <SteelAiSystemAgentSettings
                 key={chatAgent.data.id}
                 workspaceId={workspaceId}
                 slug={slug}
                 agent={chatAgent.data}
-                canEdit
+                canEdit={
+                  systemAgent ? isAdmin : (chatAgent.data.canEdit ?? false)
+                }
               />
             ) : null}
           </>
