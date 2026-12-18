@@ -328,7 +328,7 @@ function SteelAgentDetailView({
             </p>
           </header>
 
-          {nudge && canRun ? (
+          {nudge && canRun && !data.isSystem ? (
             <div
               role='note'
               aria-label='Teste o agente antes de ativar'

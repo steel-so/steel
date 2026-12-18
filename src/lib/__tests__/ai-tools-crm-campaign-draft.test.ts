@@ -171,8 +171,12 @@ describe('crm_campaign_save_draft', () => {
         ...args,
         channels: ['EMAIL', 'EMAIL'],
       }),
+      'VALIDATION_ERROR',
     )
-    expectErr(crmCampaignSaveDraftTool.parse({ ...args, channels: ['SMS'] }))
+    expectErr(
+      crmCampaignSaveDraftTool.parse({ ...args, channels: ['SMS'] }),
+      'VALIDATION_ERROR',
+    )
   })
 
   it('saves with the context identity and lists what is still missing', async () => {
