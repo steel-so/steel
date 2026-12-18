@@ -1,4 +1,5 @@
 import { type AvatarDefinition, examples, validateAvatar } from 'open-bot-avatar'
+import { EXTRA_AVATAR_SHAPES } from './avatar-shapes'
 import { CUSTOM_AGENT_COLORS } from './custom-agent'
 
 /**
@@ -70,8 +71,11 @@ export function readAgentAvatarConfig(raw: unknown): AgentAvatarConfig {
   return {}
 }
 
-/** Gallery of silhouettes of the library. */
-export const AVATAR_SHAPES: AvatarDefinition[] = examples
+/** Gallery of silhouettes: the library ones plus the extra built-ins. */
+export const AVATAR_SHAPES: AvatarDefinition[] = [
+  ...examples,
+  ...EXTRA_AVATAR_SHAPES,
+]
 
 /** Body colours offered by the avatar editor (hex is what gets stored). */
 export const AVATAR_COLORS = [
