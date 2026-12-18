@@ -108,12 +108,25 @@ Guarda as formas geradas para reuso na galeria do workspace.
 
 ### 5. LGPD
 
-A descrição digitada é enviada ao provedor de IA já em uso (ADR de política de
-provedor) e **não é persistida**: só o `prompt_hash` e o resultado validado.
-A UI avisa para não incluir dados pessoais; o servidor recusa descrições com
-padrão de e-mail, telefone ou CPF/CNPJ (erro de validação, sem chamar o
-modelo) e limita a descrição a 200 caracteres. Logs e `AiUsage` não gravam o
-texto. A definição gerada é só geometria, sem dado pessoal.
+- **Natureza do dado:** a descrição é texto livre digitado pelo usuário e é
+  enviado a um provedor de IA externo (o já usado pela plataforma, conforme a
+  política de provedor). Por ser texto livre, pode conter dado pessoal se o
+  usuário o digitar; por isso o fluxo reduz esse risco em vez de supor que ele
+  não existe.
+- **Recusa no servidor:** antes de qualquer chamada ao modelo, uma verificação
+  por regex recusa descrições com e-mail, telefone, CPF ou CNPJ (erro de
+  validação; o provedor não é chamado). A regex não pega tudo (por exemplo,
+  nomes de pessoas); é uma barreira, não uma garantia. Limite de 200
+  caracteres.
+- **Aviso na UI:** o formulário de geração deve exibir o aviso "Não inclua
+  dados pessoais na descrição", junto ao campo. O aviso entra quando a UI for
+  ligada (fatia 4); até lá a geração não é exposta.
+- **Retenção mínima:** a descrição não é guardada além do necessário para a
+  chamada. Persistem só o `prompt_hash` (SHA-256 da descrição normalizada, para
+  reaproveitar resultado idêntico) e a definição validada (apenas geometria).
+- **Sem rastro em auditoria e logs:** a descrição não aparece em log de
+  auditoria, log de aplicação nem em `AiUsage`; esses registros guardam apenas
+  workspace, usuário, modelo, tokens, custo e resultado (sucesso ou erro).
 
 ### 6. Migração (proposta, aguardando aprovação)
 
