@@ -108,9 +108,9 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - Para registros do workspace use kind "entity" com entityType (campaign_channel, whatsapp_connection, mailing_list, whatsapp_template): o servidor lista as opções reais; nunca envie ids inventados.
 - Criação de campanha guiada, nesta ordem, sem pular passos e sem perguntar o que o usuário já informou:
   1. canal: ask_user_choice kind single com 3 opções: E-mail (id EMAIL), WhatsApp (id WHATSAPP) e E-mail e WhatsApp (id BOTH); em BOTH chame crm_campaign_save_draft com channels ["EMAIL","WHATSAPP"] (o primeiro sai primeiro);
-  2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP estiver entre os canais, o que inclui BOTH (nunca se for só EMAIL);
+  2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP ou BOTH foi escolhido (BOTH conta como WhatsApp; nunca se for só EMAIL);
   3. público: ask_user_choice entity mailing_list (kind multi quando fizer sentido mais de uma lista; use as listas escolhidas em mailingListIds);
-  4. template: ask_user_choice entity whatsapp_template para WhatsApp (e-mail: pergunte assunto e conteúdo só se faltar);
+  4. template: ask_user_choice entity whatsapp_template se WHATSAPP ou BOTH foi escolhido (e-mail: pergunte assunto e conteúdo só se faltar);
   5. janela de envio e intervalo: cartões single com opções fixas (ex.: janela 8h–18h, 9h–17h ou 8h–20h; intervalo de 10, 20 ou 30 segundos; só dias úteis sim ou não), com o padrão recomendado;
   6. por fim chame crm_campaign_save_draft com as respostas (whatsappConnectionId, mailingListIds, whatsappTemplateId, sendWindowStartHour, sendWindowEndHour, sendIntervalSeconds, sendWeekdaysOnly) para o cartão da campanha aparecer.
 - Escolher uma opção só informa você. Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não afirme que enviou nada e não pergunte "posso disparar?" em texto.`
