@@ -53,7 +53,8 @@ export function SteelAgentsList({
   const [guided, setGuided] = useState(false)
   const [wizard, setWizard] = useState(false)
   const canManage = catalog.data?.canManage ?? false
-  const canCreate = canManage || (catalog.data?.canCreate ?? false)
+  // The server creates agents only with `canCreate`; `canManage` is the edit permission.
+  const canCreate = catalog.data?.canCreate ?? false
   // Templates are an OWNER/ADMIN gallery; creating still needs `canManage`.
   const canUseTemplates = canManage && (templates.data?.canUse ?? false)
   const list = agents.data ?? []
