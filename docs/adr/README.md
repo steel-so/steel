@@ -96,3 +96,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0078 | [Campanha por conversa com duas confirmações no servidor](./0078-campanha-por-conversa.md) | Proposta | 2026-12-16 |
 | 0079 | [Só agentes, e uma conversa por agente e usuário](./0079-so-agentes-e-uma-conversa-por-agente.md) | Aceita | 2026-12-17 |
 | 0080 | [Perguntas com opções clicáveis no chat dos agentes](./0080-perguntas-com-opcoes-clicaveis-no-chat-dos-agentes.md) | Proposta | 2026-12-17 |
+| 0081 | [Mencionar agentes com "@" no chat para acionar outro agente](./0081-mencao-de-agentes-com-arroba-no-chat.md) | Proposta | 2026-12-18 |
