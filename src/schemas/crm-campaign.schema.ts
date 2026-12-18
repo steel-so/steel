@@ -194,6 +194,26 @@ export const UpdateCrmCampaignSchema = z
 export type UpdateCrmCampaignDTO = z.infer<typeof UpdateCrmCampaignSchema>
 
 /**
+ * Models sometimes send `channels` as text ("EMAIL", "EMAIL,WHATSAPP" or a
+ * JSON array in a string): turn it into a list instead of failing the call.
+ */
+function asChannelList(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const text = value.trim()
+  if (text.startsWith('[')) {
+    try {
+      return JSON.parse(text)
+    } catch {
+      return value
+    }
+  }
+  return text
+    .split(/[\s,;]+/)
+    .filter(Boolean)
+    .map((part) => part.toUpperCase())
+}
+
+/**
  * Draft saved by the AI (ADR 0078): creates a campaign in DRAFT (needs
  * `name` and `channel`) or edits one (`campaignId`). Only what a draft
  * stores; nothing here sends or schedules.
@@ -207,7 +227,10 @@ export const SaveCrmCampaignDraftSchema = z
      * Both channels at once (multichannel): the first one is sent first.
      * Wins over `channel` when both are given.
      */
-    channels: z.array(CrmCampaignChannelEnum).min(1).max(2).optional(),
+    channels: z.preprocess(
+      asChannelList,
+      z.array(CrmCampaignChannelEnum).min(1).max(2).optional(),
+    ),
     /** Audience: lists of contacts (e.g. the one an Apollo import created). */
     mailingListIds: z.array(z.string().min(1)).min(1).max(50).optional(),
     whatsappConnectionId: z.string().min(1).optional(),

@@ -76,6 +76,21 @@ describe('SaveCrmCampaignDraftSchema', () => {
     ).toBe(false)
   })
 
+  it('turns text channels into the list of channels', () => {
+    const channelsOf = (channels: string) =>
+      SaveCrmCampaignDraftSchema.parse({ name: 'X', channels }).channels
+    expect(channelsOf('email, whatsapp')).toEqual(['EMAIL', 'WHATSAPP'])
+    expect(channelsOf('WHATSAPP')).toEqual(['WHATSAPP'])
+    expect(channelsOf('["EMAIL","WHATSAPP"]')).toEqual(['EMAIL', 'WHATSAPP'])
+  })
+
+  it('refuses a channels text that is a broken JSON array', () => {
+    expect(
+      SaveCrmCampaignDraftSchema.safeParse({ name: 'X', channels: '["EMAIL"' })
+        .success,
+    ).toBe(false)
+  })
+
   it('accepts an edit by campaignId alone and refuses form + url together', () => {
     expect(
       SaveCrmCampaignDraftSchema.safeParse({ campaignId: 'c1' }).success,
