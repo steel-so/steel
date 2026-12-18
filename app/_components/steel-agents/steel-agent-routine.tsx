@@ -18,7 +18,11 @@ import {
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
 import type { SteelAgentDTO } from '@/types/steel-agent'
-import { formatAgentDate, routineWhenLabel } from './steel-agent-labels'
+import {
+  formatAgentDate,
+  nextRunLabel,
+  routineWhenLabel,
+} from './steel-agent-labels'
 import {
   SteelAgentTriggerFields,
   type SteelAgentTriggerValue,
@@ -163,9 +167,7 @@ export function SteelAgentRoutine({
             <div>
               <dt className='inline'>Próxima execução: </dt>
               <dd className='inline'>
-                {agent.enabled && agent.nextRunAt
-                  ? formatAgentDate(agent.nextRunAt, agent.timezone)
-                  : '—'}
+                {nextRunLabel(agent) ?? '—'}
               </dd>
             </div>
             <div>

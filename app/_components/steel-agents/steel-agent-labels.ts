@@ -117,6 +117,18 @@ export function formatAgentDate(iso: string | null, timezone: string): string {
   }
 }
 
+/**
+ * Next run of an agent as text, or null when nothing is scheduled: a paused
+ * agent or one without a next run has none. Shared by the header and the
+ * routine card so both agree.
+ */
+export function nextRunLabel(
+  agent: Pick<SteelAgentDTO, 'enabled' | 'nextRunAt' | 'timezone'>,
+): string | null {
+  if (!agent.enabled || !agent.nextRunAt) return null
+  return formatAgentDate(agent.nextRunAt, agent.timezone)
+}
+
 export const VERSION_STATUS_LABEL: Record<SteelAgentVersionStatusDTO, string> =
   {
     PENDING_EVAL: 'Em avaliação',
