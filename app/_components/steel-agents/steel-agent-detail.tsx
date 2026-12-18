@@ -49,6 +49,7 @@ import {
 } from './steel-agent-labels'
 import { SteelAgentRoutine } from './steel-agent-routine'
 import { SteelAgentSimulations } from './steel-agent-simulations'
+import { SteelAgentStatusSwitch } from './steel-agent-status-switch'
 import { SteelAgentVersions } from './steel-agent-versions'
 import { SteelCustomAgentSettings } from './steel-custom-agent-settings'
 
@@ -130,6 +131,9 @@ function SteelAgentDetailView({
   }
   const data = agent.data
   const canRun = canManage || data.owner?.id === currentUserId
+  const canEditAgent =
+    canManage ||
+    ((catalog.data?.canCreate ?? false) && data.createdById === currentUserId)
 
   async function run() {
     try {
@@ -165,7 +169,7 @@ function SteelAgentDetailView({
   const chatSettings = data.mode === 'CHAT' || data.mode === 'BOTH'
   const routineTabs = (
     <Tabs defaultValue={resolveTab(initialTab)}>
-      <TabsList>
+      <TabsList className='max-w-full justify-start overflow-x-auto [&>*]:flex-none'>
         <TabsTrigger value='runs'>Execuções</TabsTrigger>
         <TabsTrigger value='versions'>Versões</TabsTrigger>
         <TabsTrigger value='simulations'>Simulações</TabsTrigger>
@@ -302,9 +306,13 @@ function SteelAgentDetailView({
               <h1 className='min-w-0 break-words font-semibold text-lg'>
                 {data.name}
               </h1>
-              <Badge variant={data.enabled ? 'secondary' : 'outline'}>
-                {data.enabled ? 'Ativo' : 'Pausado'}
-              </Badge>
+              <SteelAgentStatusSwitch
+                workspaceId={workspaceId}
+                slug={slug}
+                agent={data}
+                canEdit={data.canEdit ?? canEditAgent}
+                canManage={canManage}
+              />
             </div>
             <p className='text-muted-foreground text-sm'>
               {describeTrigger(data, catalog.data?.events)}
@@ -360,11 +368,7 @@ function SteelAgentDetailView({
               workspaceId={workspaceId}
               slug={slug}
               agent={data}
-              canEdit={
-                      canManage ||
-                      ((catalog.data?.canCreate ?? false) &&
-                        data.createdById === currentUserId)
-                    }
+              canEdit={canEditAgent}
               initialTab={initialTab}
               routines={
                 <>

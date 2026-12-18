@@ -41,6 +41,10 @@ function setup() {
     { match: /\/agents\/ag2$/, data: agent('ag2', 'Funil') },
     { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
     { match: /\/agents\/ag\d\/runs/, data: [] },
+    {
+      match: /\/agents\/governance\?/,
+      data: { killSwitch: { active: false } },
+    },
   ])
 }
 
@@ -73,5 +77,12 @@ describe('<SteelAgentDetail />', () => {
     expect(await screen.findByRole('heading', { name: 'Funil' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Triagem' })).toBeNull()
     expect(screen.getByRole('note')).toBeTruthy()
+  })
+
+  it('puts the active/paused switch next to the name', async () => {
+    setup()
+    renderSteelAi(detail('ag1'))
+    await screen.findByRole('heading', { name: 'Triagem' })
+    expect(screen.getByRole('switch', { name: 'Pausar agente' })).toBeTruthy()
   })
 })
