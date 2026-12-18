@@ -6,6 +6,7 @@ import {
   ContextSidebar,
 } from '@/app/_components/navigation/sidebar-context'
 import { SteelAiProvider } from '@/app/_components/steel-ai/steel-ai-context'
+import { SteelAiNewAgentButton } from '@/app/_components/steel-ai/steel-ai-new-agent-button'
 import { SteelAiSidebar } from '@/app/_components/steel-ai/steel-ai-sidebar'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { isPrivilegedRole } from '@/src/services/authz'
@@ -47,7 +48,10 @@ export default async function AiLayout({
     >
       <div className='hidden h-full shrink-0 md:block'>
         <ContextSidebar>
-          <ContextHeader title='Steel AI' />
+          <ContextHeader
+            title='Steel AI'
+            actions={<SteelAiNewAgentButton />}
+          />
           <SteelAiSidebar />
         </ContextSidebar>
       </div>
