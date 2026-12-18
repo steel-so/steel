@@ -763,8 +763,9 @@ jobs:
   # gate pegue a falha antes do CD.
   docker-build:
     name: Docker Image Build
-    # 16 GB: tsc and next build need ~8 GB of heap, so the 8 GB default size is
-    # killed by the OOM killer.
+    # This runner has ~7 GB of RAM. The image build below is capped to fit it
+    # (see build-args): the old 6144 heap + uncapped Turbopack and one page-data
+    # worker per CPU ended in "cannot allocate memory" (ResourceExhausted).
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 45
     permissions:
@@ -802,9 +803,12 @@ jobs:
           push: false
           tags: steel-ci:${{ github.sha }}
           cache-from: type=registry,ref=${{ steps.deps.outputs.ref }}
+          # 4096 leaves ~3 GB of the 7 GB runner for Turbopack, the page-data
+          # workers and Docker itself; NEXT_BUILD_LOW_MEMORY=true caps them
+          # (next.config.ts). Slower build, but it fits. The CD keeps 6144/false.
           build-args: |
-            NODE_BUILD_MEMORY=6144
-            NEXT_BUILD_LOW_MEMORY=false
+            NODE_BUILD_MEMORY=4096
+            NEXT_BUILD_LOW_MEMORY=true
           secrets: |
             hugeicons_token=${{ secrets.HUGEICONS_TOKEN }}
 
