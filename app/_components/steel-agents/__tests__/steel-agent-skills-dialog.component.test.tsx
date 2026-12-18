@@ -71,11 +71,14 @@ describe('<SteelAgentSkillsDialog />', () => {
     setup()
     renderDialog()
     expect(screen.getByRole('dialog', { name: 'Habilidades' })).toBeTruthy()
-    expect(await screen.findByLabelText('Consultando chamados')).toBeTruthy()
     expect(
-      (screen.getByLabelText('Consultando o workspace') as HTMLInputElement)
-        .checked,
-    ).toBe(true)
+      await screen.findByRole('checkbox', { name: 'Consultando chamados' }),
+    ).toBeTruthy()
+    expect(
+      screen
+        .getByRole('checkbox', { name: 'Consultando o workspace' })
+        .getAttribute('aria-checked'),
+    ).toBe('true')
   })
 
   it('renders nothing while closed', () => {
@@ -87,7 +90,9 @@ describe('<SteelAgentSkillsDialog />', () => {
   it('saves the selected tools and closes', async () => {
     const spy = setup()
     const onOpenChange = renderDialog()
-    fireEvent.click(await screen.findByLabelText('Consultando chamados'))
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Consultando chamados' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
@@ -103,7 +108,7 @@ describe('<SteelAgentSkillsDialog />', () => {
   it('is read-only without permission to edit', async () => {
     setup()
     renderDialog(true, false)
-    await screen.findByLabelText('Consultando chamados')
+    await screen.findByRole('checkbox', { name: 'Consultando chamados' })
     expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy()
   })
