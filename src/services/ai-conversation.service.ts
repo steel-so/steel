@@ -167,8 +167,19 @@ export const AiConversationService = {
 
     // "Novo chat": the current conversation becomes read-only history and a
     // fresh one is opened below.
+    // A conversation without messages is reused, so two tabs clicking "Novo
+    // chat" together do not leave an empty archived one behind.
     let current = existing.value
+    const hasMessages = async (id: string): Promise<Result<boolean>> => {
+      const count = await AiMessageRepository.countByRole(id, 'USER')
+      return count.ok ? ok(count.value > 0) : count
+    }
     if (dto.startNew && current) {
+      const used = await hasMessages(current.id)
+      if (!used.ok) return used
+      if (!used.value) {
+        return ok(toAiConversationDTO(current))
+      }
       const archived = await AiConversationRepository.update(current.id, {
         archivedAt: new Date(),
       })

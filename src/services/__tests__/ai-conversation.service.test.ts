@@ -136,6 +136,7 @@ describe('AiConversationService', () => {
   it('create() with startNew should archive the active conversation and open a new one', async () => {
     asMember()
     conversations.findActive.mockResolvedValue(ok(conversation))
+    messages.countByRole.mockResolvedValue(ok(2))
     conversations.update.mockResolvedValue(ok(conversation))
     conversations.createActive.mockResolvedValue(
       ok({ conversation: { ...conversation, id: 'conv2' }, created: true }),
@@ -148,6 +149,18 @@ describe('AiConversationService', () => {
       archivedAt: expect.any(Date),
     })
     expect(conversations.createActive).toHaveBeenCalledTimes(1)
+  })
+
+  it('create() with startNew should reuse the active conversation when it has no messages', async () => {
+    asMember()
+    conversations.findActive.mockResolvedValue(ok(conversation))
+    messages.countByRole.mockResolvedValue(ok(0))
+    const dto = expectOk(
+      await AiConversationService.create('u1', 'ws1', { startNew: true }),
+    )
+    expect(dto.id).toBe('conv1')
+    expect(conversations.update).not.toHaveBeenCalled()
+    expect(conversations.createActive).not.toHaveBeenCalled()
   })
 
   it('create() with startNew and no active conversation should just create one', async () => {
