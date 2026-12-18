@@ -12,6 +12,7 @@ import {
 } from '../ai/steel-ai-history'
 import {
   buildSteelAiSystemPrompt,
+  CHOICE_CARD_RULES,
   formatPromptDate,
 } from '../ai/steel-ai-prompt'
 import {
@@ -322,6 +323,33 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain('pergunte antes')
     expect(prompt).toContain('nunca invente ids de lista')
     expect(prompt).toContain('novos × 1 crédito sem celular')
+  })
+
+  it('should drive campaign creation through choice cards in order', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      ...base,
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain(CHOICE_CARD_RULES)
+    expect(prompt).toContain('NUNCA peça ids')
+    expect(prompt).toContain('UMA pergunta por cartão')
+    const order = [
+      'entity campaign_channel',
+      'entity whatsapp_connection SOMENTE se o canal for WHATSAPP',
+      'entity mailing_list',
+      'entity whatsapp_template',
+      'janela de envio e intervalo',
+      'crm_campaign_save_draft com as respostas',
+    ].map((needle) => prompt.indexOf(needle))
+    for (const index of order) expect(index).toBeGreaterThan(0)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(prompt).toContain('crm_campaign_propose_launch')
+    expect(prompt).toContain(
+      'Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo',
+    )
+    expect(prompt).toContain('como "Recomendado"')
+    expect(prompt).not.toContain('Pré-selecione')
   })
 
   it('should state the agent rules and the no-module case', () => {
