@@ -694,14 +694,14 @@ async function* runTurn(
           workspaceId: input.workspaceId,
           conversationId: conversation.id,
           message: cause instanceof Error ? cause.message : String(cause),
+        },
+        {
+          model: call.model.key,
           // Where it was thrown (provider, tool plumbing or card readers).
           stack:
             cause instanceof Error
               ? cause.stack?.split('\n').slice(0, 6).join(' | ')
               : undefined,
-        },
-        {
-          model: call.model.key,
           errorName: cause instanceof Error ? cause.name : typeof cause,
           status:
             typeof (cause as { status?: unknown })?.status === 'number'
