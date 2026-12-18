@@ -9,7 +9,7 @@ import {
 import { useSteelAiCapabilities } from '@/src/hooks/use-steel-ai'
 import type { AiReasoningEffort } from '@/src/lib/ai/models'
 import { useSteelAiWorkspace } from './steel-ai-context'
-import { SteelAiModelSearchPicker } from './steel-ai-model-search-picker'
+import { SteelAiModelSelector } from './steel-ai-model-selector'
 
 /**
  * Model of the agent of the conversation, at the top of its chat. The model
@@ -50,8 +50,11 @@ export function SteelAiAgentModelControl({
       createdById === userId)
   if (!caps || caps.models.length === 0) return null
 
-  function change(next: string | null) {
+  function change(next: string | null, options?: { clearEffort: true }) {
+    // One mutate, so a failure is always reported (a second concurrent
+    // mutate would swallow the first one's onError).
     const patch: Partial<SteelAgentInput> = { modelKey: next }
+    if (options?.clearEffort) patch.reasoningEffort = null
     update.mutate(patch, { onError: notify.error })
   }
 
@@ -60,14 +63,15 @@ export function SteelAiAgentModelControl({
   }
 
   return (
-    <SteelAiModelSearchPicker
+    <SteelAiModelSelector
       models={caps.models}
       defaultKey={caps.modelKey}
       value={modelKey}
       onChange={change}
       effort={reasoningEffort}
       onEffortChange={changeEffort}
-      disabled={!canEdit || update.isPending}
+      readOnly={!canEdit}
+      disabled={update.isPending}
       className='max-w-40 sm:max-w-56'
     />
   )

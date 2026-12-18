@@ -88,6 +88,19 @@ describe('<SteelAgentRoutine />', () => {
     )
   })
 
+  it('warns before saving that a chat-only agent moves to Ambos', () => {
+    setup(makeAgent({ mode: 'CHAT' }))
+    expect(screen.queryByText(/vai passar para o modo Ambos/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Nova rotina' }))
+    expect(screen.getByText(/vai passar para o modo Ambos/)).toBeTruthy()
+  })
+
+  it('shows no mode notice when the agent is already Ambos', () => {
+    setup(makeAgent({ mode: 'BOTH' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nova rotina' }))
+    expect(screen.queryByText(/vai passar para o modo Ambos/)).toBeNull()
+  })
+
   it('hides the actions from a creator the server says cannot edit', () => {
     setup(
       makeAgent({ ...scheduled, createdById: 'u1', canEdit: false }),

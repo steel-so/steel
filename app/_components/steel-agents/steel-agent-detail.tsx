@@ -42,6 +42,7 @@ import { SteelAgentEditor } from './steel-agent-editor'
 import {
   describeTrigger,
   formatAgentDate,
+  nextRunLabel,
   RUN_STATUS_LABEL,
   RUN_STATUS_VARIANT,
   TEST_RUN_LABEL,
@@ -166,6 +167,7 @@ function SteelAgentDetailView({
   }
 
   // Agents that chat get the tabbed settings; the routines are one of them.
+  const nextRun = nextRunLabel(data)
   const chatSettings = data.mode === 'CHAT' || data.mode === 'BOTH'
   const routineTabs = (
     <Tabs defaultValue={resolveTab(initialTab)}>
@@ -322,9 +324,7 @@ function SteelAgentDetailView({
             </div>
             <p className='text-muted-foreground text-sm'>
               {describeTrigger(data, catalog.data?.events)}
-              {data.nextRunAt
-                ? ` · próxima: ${formatAgentDate(data.nextRunAt, data.timezone)}`
-                : null}
+              {nextRun ? ` · próxima: ${nextRun}` : null}
             </p>
           </header>
 

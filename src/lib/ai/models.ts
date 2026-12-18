@@ -274,6 +274,11 @@ export function aiModelSupportsEffort(key: string): boolean {
   return CATALOG_BY_KEY.get(key)?.reasoningEffort === true
 }
 
+/** Efforts the catalog model `key` accepts; empty when it takes none. */
+export function aiModelEffortLevels(key: string): readonly AiReasoningEffort[] {
+  return aiModelSupportsEffort(key) ? AI_REASONING_EFFORTS : []
+}
+
 export function isAiReasoningEffort(
   value: unknown,
 ): value is AiReasoningEffort {

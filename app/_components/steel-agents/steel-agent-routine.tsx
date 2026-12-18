@@ -18,7 +18,11 @@ import {
   useUpdateSteelAgent,
 } from '@/src/hooks/use-steel-agents'
 import type { SteelAgentDTO } from '@/types/steel-agent'
-import { formatAgentDate, routineWhenLabel } from './steel-agent-labels'
+import {
+  formatAgentDate,
+  nextRunLabel,
+  routineWhenLabel,
+} from './steel-agent-labels'
 import {
   SteelAgentTriggerFields,
   type SteelAgentTriggerValue,
@@ -163,9 +167,7 @@ export function SteelAgentRoutine({
             <div>
               <dt className='inline'>Próxima execução: </dt>
               <dd className='inline'>
-                {agent.enabled && agent.nextRunAt
-                  ? formatAgentDate(agent.nextRunAt, agent.timezone)
-                  : '—'}
+                {nextRunLabel(agent) ?? '—'}
               </dd>
             </div>
             <div>
@@ -255,6 +257,15 @@ export function SteelAgentRoutine({
               setDraft((prev) => ({ ...prev, [key]: next }))
             }
           />
+          {form === 'create' && agent.mode === 'CHAT' ? (
+            <p
+              role='note'
+              className='rounded-md bg-muted px-3 py-2 text-muted-foreground text-xs'
+            >
+              Este agente vai passar para o modo Ambos: continua conversando e
+              também roda nesta rotina.
+            </p>
+          ) : null}
           <div className='flex flex-wrap gap-2'>
             <Button type='submit' size='sm' disabled={update.isPending}>
               {form === 'create' ? 'Criar rotina' : 'Salvar'}

@@ -97,4 +97,32 @@ describe('<SteelAgentDetail />', () => {
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.getByText('Ativo')).toBeTruthy()
   })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    'shows the next run in the header only when enabled=%s',
+    async (enabled, shown) => {
+      mockFetch([
+        {
+          match: /\/agents\/ag1$/,
+          data: {
+            ...agent('ag1', 'Triagem'),
+            enabled,
+            triggerType: 'SCHEDULE',
+            cron: '0 8 * * 1-5',
+            nextRunAt: '2026-01-05T11:00:00.000Z',
+          },
+        },
+        { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
+        { match: /\/agents\/ag\d\/runs/, data: [] },
+      ])
+      renderSteelAi(detail('ag1'))
+      expect(
+        await screen.findByRole('heading', { name: 'Triagem' }),
+      ).toBeTruthy()
+      expect(Boolean(screen.queryByText(/próxima:/))).toBe(shown)
+    },
+  )
 })

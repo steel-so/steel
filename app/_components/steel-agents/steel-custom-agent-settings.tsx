@@ -5,18 +5,16 @@ import {
   ArrowRight01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useState } from 'react'
-import { SteelAiEffortSelect } from '@/app/_components/steel-ai/steel-ai-effort-select'
-import { SteelAiModelSearchPicker } from '@/app/_components/steel-ai/steel-ai-model-search-picker'
 import {
   AGENT_MODE_DISABLED_HINT,
   AUTOPILOT_DISABLED_HINT,
   STEEL_AI_MODE_LABEL,
 } from '@/app/_components/steel-ai/steel-ai-mode-switch'
+import { SteelAiModelSelector } from '@/app/_components/steel-ai/steel-ai-model-selector'
 import { SteelAiSkillsPage } from '@/app/_components/steel-ai-skills/steel-ai-skills-page'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -391,12 +389,17 @@ export function SteelCustomAgentSettings({
         onSave={() => save({ modelKey, reasoningEffort: effort })}
       >
         {models.length > 0 ? (
-          <SteelAiModelSearchPicker
+          <SteelAiModelSelector
             models={models}
             defaultKey={capabilities.data?.modelKey ?? null}
             value={modelKey}
-            onChange={setModelKey}
-            disabled={!canEdit}
+            onChange={(key, options) => {
+              setModelKey(key)
+              if (options?.clearEffort) setEffort(null)
+            }}
+            effort={effort}
+            onEffortChange={setEffort}
+            readOnly={!canEdit}
             align='start'
             className='h-9 w-fit border px-3'
           />
@@ -405,19 +408,11 @@ export function SteelCustomAgentSettings({
             Nenhum modelo habilitado: o agente usa o padrão do workspace.
           </p>
         )}
-        <div className='grid gap-2'>
-          <Label>Esforço</Label>
-          <SteelAiEffortSelect
-            value={effort}
-            onChange={setEffort}
-            disabled={!canEdit}
-          />
-          <p className='text-muted-foreground text-xs'>
-            {effectiveModelKey && aiModelSupportsEffort(effectiveModelKey)
-              ? 'Quanto o modelo raciocina antes de responder. Sem escolha, vale o padrão do provedor.'
-              : 'O modelo escolhido não usa esforço: a opção é ignorada.'}
-          </p>
-        </div>
+        <p className='text-muted-foreground text-xs'>
+          {effectiveModelKey && aiModelSupportsEffort(effectiveModelKey)
+            ? 'O esforço define quanto o modelo raciocina antes de responder. Sem escolha, vale o padrão do provedor.'
+            : 'O modelo escolhido não usa esforço: a opção é ignorada.'}
+        </p>
       </Section>
 
       {agent.isSystem ? null : (

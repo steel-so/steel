@@ -90,6 +90,20 @@ describe('<SteelAgentsList />', () => {
     expect(await screen.findByText('Novo agente de conversa')).toBeTruthy()
   })
 
+  it('hides create actions from who can only edit (canManage without canCreate)', async () => {
+    routes({ canManage: true, canCreate: false }, [])
+    renderSteelAi(
+      <SteelAgentsList workspaceId='ws_1' slug='acme' currentUserId='u1' />,
+    )
+    // Governance renders only once the catalog response arrived.
+    expect(await screen.findByRole('button', { name: 'Governança' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Novo agente' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agente de rotina' })).toBeNull()
+    expect(
+      screen.getByText('Peça a um administrador para criar o primeiro agente.'),
+    ).toBeTruthy()
+  })
+
   it('shows governance to managers', async () => {
     routes({ canManage: true, canCreate: true }, [])
     renderSteelAi(

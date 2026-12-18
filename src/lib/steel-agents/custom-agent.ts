@@ -1,5 +1,6 @@
 import { getExample } from 'open-bot-avatar'
 import type { SteelAgentInput } from '@/src/hooks/use-steel-agents'
+import type { AiReasoningEffort } from '@/src/lib/ai/models'
 
 /** Accent colours offered by the creation wizard (avatar step). */
 export const CUSTOM_AGENT_COLORS = [
@@ -17,6 +18,8 @@ export interface CustomAgentAnswers {
   instructions: string
   /** null = the workspace default model. */
   modelKey: string | null
+  /** null/absent = the provider default effort. */
+  reasoningEffort?: AiReasoningEffort | null
   color: (typeof CUSTOM_AGENT_COLORS)[number]['key']
   /** Shape of the avatar lib (`getExample` id); null = the default shape. */
   shapeId: string | null
@@ -70,6 +73,9 @@ export function buildCustomAgentInput(
     instructions: answers.instructions.trim(),
     mode: 'CHAT',
     modelKey: answers.modelKey,
+    ...(answers.reasoningEffort
+      ? { reasoningEffort: answers.reasoningEffort }
+      : {}),
     avatarConfig: avatarOf(answers),
     triggerType: 'MANUAL',
     cron: null,
