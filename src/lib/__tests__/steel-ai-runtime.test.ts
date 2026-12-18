@@ -335,8 +335,8 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain('NUNCA peça ids')
     expect(prompt).toContain('UMA pergunta por cartão')
     const order = [
-      'entity campaign_channel',
-      'entity whatsapp_connection SOMENTE se o canal for WHATSAPP',
+      'ask_user_choice kind multi com as opções e-mail (id EMAIL) e WhatsApp (id WHATSAPP)',
+      'entity whatsapp_connection SOMENTE se WHATSAPP estiver entre os canais',
       'entity mailing_list',
       'entity whatsapp_template',
       'janela de envio e intervalo',
