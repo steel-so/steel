@@ -51,6 +51,7 @@ function setup(data = list()) {
     { match: '/ai/memories', data },
     { method: 'POST', match: '/ai/memories', status: 201, data: memory() },
     { method: 'PATCH', match: '/ai/memories/m1', data: memory() },
+    { method: 'PATCH', match: '/ai/memories/a0', data: memory() },
     { method: 'DELETE', match: '/ai/memories/m1', data: { id: 'm1' } },
   ])
 }
@@ -165,6 +166,8 @@ describe('<SteelAgentMemories /> always-use memories', () => {
       await screen.findByRole('heading', { name: /Sempre usadas/ }),
     ).toBeTruthy()
     expect(screen.getByText('2/10')).toBeTruthy()
+    expect(screen.getByText('2 de 10 sempre usadas')).toBeTruthy()
+    expect(screen.getAllByTestId('always-use-badge')).toHaveLength(2)
     expect(
       screen.getByRole('heading', { name: 'Usadas quando relevantes' }),
     ).toBeTruthy()
@@ -183,6 +186,19 @@ describe('<SteelAgentMemories /> always-use memories', () => {
     await waitFor(() =>
       expect(fetchBody(spy, '/ai/memories/m1', 'PATCH')).toEqual({
         alwaysUse: true,
+      }),
+    )
+  })
+
+  it('turns an always-used memory off', async () => {
+    const spy = setup(alwaysList(1))
+    render()
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Sempre usada: Sempre 0' }),
+    )
+    await waitFor(() =>
+      expect(fetchBody(spy, '/ai/memories/a0', 'PATCH')).toEqual({
+        alwaysUse: false,
       }),
     )
   })
@@ -216,6 +232,14 @@ describe('<SteelAgentMemories /> always-use memories', () => {
       }),
     )
     expect(await screen.findByText(LIMIT_MESSAGE)).toBeTruthy()
+    // Reverted: the switch still reflects the server state (off).
+    expect(
+      screen
+        .getByRole('switch', {
+          name: 'Sempre usada: Prefiro respostas em tópicos',
+        })
+        .getAttribute('aria-checked'),
+    ).toBe('false')
   })
 
   it('disables turning on more at the limit', async () => {

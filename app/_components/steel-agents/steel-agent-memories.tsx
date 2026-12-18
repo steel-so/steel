@@ -159,8 +159,8 @@ export function SteelAgentMemories({
   const data = memories.data
   const enabled = data?.memoryEnabled ?? true
   const all = data ? [...data.workspace, ...data.personal] : []
-  const alwaysUseFull =
-    all.filter((memory) => memory.alwaysUse).length >= ALWAYS_USE_LIMIT
+  const alwaysUseCount = all.filter((memory) => memory.alwaysUse).length
+  const alwaysUseFull = alwaysUseCount >= ALWAYS_USE_LIMIT
   const searching = search.trim().length > 0
 
   return (
@@ -218,6 +218,10 @@ export function SteelAgentMemories({
           Não foi possível carregar as memórias.
         </p>
       ) : (
+        <>
+        <p className='px-1 text-muted-foreground text-xs'>
+          {alwaysUseCount} de {ALWAYS_USE_LIMIT} sempre usadas
+        </p>
         <SteelAgentMemoryList
           workspaceId={workspaceId}
           emptyText={
@@ -237,6 +241,7 @@ export function SteelAgentMemories({
             },
           ]}
         />
+        </>
       )}
     </div>
   )

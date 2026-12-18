@@ -31,7 +31,7 @@ export interface SteelAgentMemoryGroup {
 export const ALWAYS_USE_LIMIT = 10
 
 export const ALWAYS_USE_HINT =
-  'Entra em todo prompt do agente, fora do limite de contexto. Máximo de 10 por agente.'
+  'Entra em toda resposta, fora do limite de tokens. Máximo de 10 por agente.'
 
 export const ALWAYS_USE_FULL_HINT =
   'Limite de 10 memórias sempre usadas atingido. Desative uma para ligar outra.'
@@ -107,6 +107,14 @@ function MemoryRow({
           <span className={cn('min-w-0 flex-1', !open && 'truncate')}>
             {memory.content}
           </span>
+          {memory.alwaysUse ? (
+            <span
+              data-testid='always-use-badge'
+              className='shrink-0 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary text-xs'
+            >
+              Sempre usada
+            </span>
+          ) : null}
           <SteelIcon
             icon={ArrowRight01Icon}
             strokeWidth={2}
