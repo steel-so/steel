@@ -1869,6 +1869,22 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     expect(fake.requests[1].toolChoice).toBe('none')
   })
 
+  it('should force an answer once the chain deadline has passed', async () => {
+    const { fake } = setup({
+      rounds: [
+        { toolCalls: [call('sd_list_tickets', {})] },
+        { text: 'Resumo com o que deu.' },
+      ],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload({ deadlineAt: Date.now() - 1 }),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[1].toolChoice).toBe('none')
+  })
+
   it('should cap the delegations of one run', async () => {
     const calls = Array.from({ length: 6 }, (_, i) => ({
       id: `d${i}`,

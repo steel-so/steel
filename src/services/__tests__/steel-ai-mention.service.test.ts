@@ -215,6 +215,7 @@ describe('SteelAiMentionService.ask()', () => {
         triggerPayload: expect.objectContaining({
           maxDepth: 2,
           tokenBudget: MENTION_CHAIN_MAX_TOKENS,
+          deadlineAt: expect.any(Number),
           delegatedBy: expect.objectContaining({
             agentId: 'a1',
             via: 'mention',

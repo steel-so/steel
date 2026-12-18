@@ -12,6 +12,7 @@ import {
 import {
   MAX_MENTIONS_PER_MESSAGE,
   MENTION_CHAIN_MAX_TOKENS,
+  MENTION_CHILD_MAX_MS,
   MENTION_REFUSAL_MESSAGE,
   type MentionChatMode,
   type MentionRef,
@@ -217,6 +218,7 @@ export const SteelAiMentionService = {
         conversationId: input.conversationId,
         tokenBudget: tokensLeft,
         chatMode: input.chatMode,
+        deadlineAt: Date.now() + MENTION_CHILD_MAX_MS,
       }),
       startedById: input.actorId,
       isTest: input.isTest,

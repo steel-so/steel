@@ -24,6 +24,13 @@ export const MAX_MENTIONS_PER_MESSAGE = 3
 /** Input + output tokens shared by every run of the chain of one turn. */
 export const MENTION_CHAIN_MAX_TOKENS = 200_000
 
+/**
+ * Wall-clock allowance of one mentioned agent (and what it delegates), so a
+ * turn with 3 mentions fits the route's `maxDuration`. After it, the run
+ * stops calling tools and answers with what it has (ADR 0081).
+ */
+export const MENTION_CHILD_MAX_MS = 60_000
+
 export type MentionRef = { agentId: string; name: string }
 
 /** What the chat saves in `AiMessage.raw` of the USER message. */
@@ -147,6 +154,16 @@ export function readChainLimits(payload: unknown): ChainLimits {
   return { maxDepth, tokenBudget }
 }
 
+/** Epoch ms after which a chain stops using tools; null = no deadline. */
+export function readChainDeadline(payload: unknown): number | null {
+  const raw = (payload && typeof payload === 'object' ? payload : {}) as {
+    deadlineAt?: unknown
+  }
+  return typeof raw.deadlineAt === 'number' && Number.isFinite(raw.deadlineAt)
+    ? raw.deadlineAt
+    : null
+}
+
 /** Tokens left from a budget (null budget = no cap, null result). */
 export function tokensLeftOf(
   budget: number | null,
@@ -164,8 +181,11 @@ export function mentionTriggerPayload(input: {
   tokenBudget: number
   /** Mode of the chat the person mentioned from (ADR 0081, rule of access). */
   chatMode: MentionChatMode
+  /** Epoch ms the chain must answer by (see `MENTION_CHILD_MAX_MS`). */
+  deadlineAt?: number
 }) {
   return {
+    ...(input.deadlineAt !== undefined && { deadlineAt: input.deadlineAt }),
     task: input.task.slice(0, MAX_DELEGATION_TASK_CHARS),
     delegatedBy: {
       agentId: input.callerAgentId,

@@ -38,6 +38,7 @@ import {
 import {
   type MentionChatMode,
   mentionForcesApproval,
+  readChainDeadline,
   readChainLimits,
   readMentionPrincipal,
   tokensLeftOf,
@@ -595,6 +596,7 @@ export async function executeSteelAgentRun(
   let delegationsStarted = 0
   /** Shared token budget of a chain started by a mention (null = none). */
   const chainBudget = readChainLimits(run.triggerPayload).tokenBudget
+  const chainDeadline = readChainDeadline(run.triggerPayload)
   const tokensSpent = () =>
     usage.inputTokens + usage.outputTokens + delegatedTokens
 
@@ -702,6 +704,7 @@ export async function executeSteelAgentRun(
         },
         // The chain keeps its depth cap and what is left of its budget.
         maxDepth: limits.maxDepth,
+        ...(chainDeadline !== null && { deadlineAt: chainDeadline }),
         // ... and the intersection of permissions of whoever mentioned.
         ...(readMentionPrincipal(run.triggerPayload) && {
           principal: readMentionPrincipal(run.triggerPayload),
@@ -1073,7 +1076,11 @@ export async function executeSteelAgentRun(
       // An exhausted chain budget (ADR 0081) ends the run with what it has.
       const overBudget =
         chainBudget !== null && state.round > 0 && tokensSpent() >= chainBudget
-      const forceText = state.round === agent.maxToolRounds - 1 || overBudget
+      // ... and so does a spent time allowance: answer with what it has.
+      const overTime =
+        chainDeadline !== null && state.round > 0 && Date.now() >= chainDeadline
+      const forceText =
+        state.round === agent.maxToolRounds - 1 || overBudget || overTime
       const roundSpecs = [...specs, ...(procedureTurn?.tools() ?? [])]
       const response = await call.provider.chat({
         model: call.model.model,

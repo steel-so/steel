@@ -13,6 +13,7 @@ import {
   mentionForcesApproval,
   mentionTriggerPayload,
   readMentionPrincipal,
+  readChainDeadline,
   readChainLimits,
   readMentionsRaw,
   tokensLeftOf,
@@ -114,6 +115,22 @@ describe('mention helpers', () => {
       maxDepth: MENTION_MAX_DEPTH,
       tokenBudget: MENTION_CHAIN_MAX_TOKENS,
     })
+  })
+
+  it('should carry the deadline of a mention chain', () => {
+    const payload = mentionTriggerPayload({
+      task: 'Faça X',
+      callerAgentId: 'a1',
+      callerAgentName: 'Vendas',
+      conversationId: 'c1',
+      tokenBudget: MENTION_CHAIN_MAX_TOKENS,
+      chatMode: 'AGENT',
+      deadlineAt: 1_700_000_000_000,
+    })
+    expect(readChainDeadline(payload)).toBe(1_700_000_000_000)
+    expect(readChainDeadline({})).toBeNull()
+    expect(readChainDeadline(null)).toBeNull()
+    expect(readChainDeadline({ deadlineAt: 'x' })).toBeNull()
   })
 
   it('should say why an agent cannot be mentioned', () => {
