@@ -635,7 +635,8 @@ export const SteelAgentDelegateRepository = {
   async listTargets(agentId: string): Promise<Result<DelegateTargetRow[]>> {
     try {
       const rows = await prisma.steelAgentDelegate.findMany({
-        where: { agentId },
+        // The system agent is never a delegation target.
+        where: { agentId, target: { systemKey: null } },
         select: {
           target: {
             select: { id: true, name: true, description: true, enabled: true },
@@ -649,7 +650,10 @@ export const SteelAgentDelegateRepository = {
     }
   },
 
-  /** Ids of agents of `workspaceId` among `ids` (validation on save). */
+  /**
+   * Ids of delegable agents of `workspaceId` among `ids` (validation on
+   * save). The Steel AI system agent is never delegable.
+   */
   async existingInWorkspace(
     workspaceId: string,
     ids: string[],
@@ -657,7 +661,7 @@ export const SteelAgentDelegateRepository = {
     if (ids.length === 0) return ok([])
     try {
       const rows = await prisma.steelAgent.findMany({
-        where: { workspaceId, id: { in: ids } },
+        where: { workspaceId, id: { in: ids }, systemKey: null },
         select: { id: true },
       })
       return ok(rows.map((row) => row.id))
