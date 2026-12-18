@@ -245,6 +245,25 @@ export function wantsNewLeads(text: string): boolean {
   return NEW_LEADS_INTENT.test(normalizeText(text))
 }
 
+/** "Criar/montar/nova campanha" (not launching an existing one). */
+const NEW_CAMPAIGN_INTENT =
+  /\b(criar|crie|montar|monte|fazer|faca|nova|novo|quero|preciso)\b.*\bcampanha\b|\bcampanha\b.*\b(nova|novo)\b/
+const LAUNCH_INTENT =
+  /\b(disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/
+
+export function wantsNewCampaign(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    NEW_CAMPAIGN_INTENT.test(normalized) && !LAUNCH_INTENT.test(normalized)
+  )
+}
+
+/** Tools that would skip the guided campaign card (the card does it all). */
+const WIZARD_BYPASS_TOOLS = new Set([
+  'crm_campaign_save_draft',
+  'crm_campaign_propose_launch',
+])
+
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
   return words.some((word) =>
@@ -377,7 +396,18 @@ function rankForModules(
  */
 export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   const budget = input.budgetTokens ?? TOOL_SPECS_TOKEN_BUDGET
-  const byName = new Map(input.available.map((tool) => [tool.name, tool]))
+  // Creating a campaign goes through the guided card only: the draft/launch
+  // tools stay out of the round so the model cannot skip the phases.
+  const previous = input.previousMessages?.[0]
+  const guided =
+    wantsNewCampaign(input.message) ||
+    (previous !== undefined &&
+      wantsNewCampaign(previous) &&
+      !LAUNCH_INTENT.test(normalizeText(input.message)))
+  const available = guided
+    ? input.available.filter((tool) => !WIZARD_BYPASS_TOOLS.has(tool.name))
+    : input.available
+  const byName = new Map(available.map((tool) => [tool.name, tool]))
   const chosen = new Map<string, AnySteelAiTool>()
   let used = specTokens(findToolsSpec())
 
@@ -387,7 +417,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     used += specTokens(tool)
   }
 
-  for (const tool of input.available)
+  for (const tool of available)
     if (!tool.module && !tool.onDemand) take(tool)
 
   const pinned: AnySteelAiTool[] = []
@@ -403,14 +433,11 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     const fromPinned = MODULE_ORDER.filter((m) =>
       pinned.some((tool) => tool.module === m),
     )
-    const previous = input.previousMessages?.[0]
     modules = fromPinned.length > 0 ? fromPinned : detectModules(previous ?? '')
   }
-  modules = modules.filter((m) =>
-    input.available.some((tool) => tool.module === m),
-  )
+  modules = modules.filter((m) => available.some((tool) => tool.module === m))
 
-  for (const tool of rankForModules(input.available, modules, input.message)) {
+  for (const tool of rankForModules(available, modules, input.message)) {
     if (chosen.has(tool.name)) continue
     const cost = specTokens(tool)
     if (used + cost > budget) continue
@@ -420,18 +447,23 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   // On-demand platform tools (e.g. the Wiki) enter only when the request
   // mentions them, after the module tools had their share of the budget.
   const stems = keywordStems(input.message)
-  for (const tool of input.available) {
+  const previousStems = previous ? keywordStems(previous) : []
+  for (const tool of available) {
     if (tool.module || !tool.onDemand || chosen.has(tool.name)) continue
-    if (scoreTool(tool, stems) === 0) continue
+    const wanted =
+      scoreTool(tool, stems) > 0 ||
+      (guided && tool.name === 'crm_campaign_open_wizard') ||
+      (previousStems.length > 0 && scoreTool(tool, previousStems) > 0)
+    if (!wanted) continue
     if (used + specTokens(tool) > budget) continue
     take(tool)
   }
 
-  const tools = input.available.filter((tool) => chosen.has(tool.name))
+  const tools = available.filter((tool) => chosen.has(tool.name))
   return {
     tools,
     modules,
-    offerFinder: tools.length < input.available.length,
+    offerFinder: tools.length < available.length,
   }
 }
 
