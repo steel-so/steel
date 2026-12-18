@@ -819,6 +819,13 @@ describe('SteelAgentService.delete', () => {
 })
 
 describe('SteelAgentService.runNow', () => {
+  it('should never run or test the Steel AI system agent', async () => {
+    agents.findById.mockResolvedValue(ok(SYSTEM_AGENT))
+    expectErr(await SteelAgentService.runNow('a', 'ws1', 'sys1'), 'CONFLICT')
+    expectErr(await SteelAgentService.testRun('a', 'ws1', 'sys1'), 'CONFLICT')
+    expect(runs.create).not.toHaveBeenCalled()
+  })
+
   it('should queue a MANUAL run for a manager', async () => {
     const run = expectOk(
       await SteelAgentService.runNow('admin1', 'ws1', 'agent1'),

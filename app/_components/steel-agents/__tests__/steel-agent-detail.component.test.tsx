@@ -98,6 +98,23 @@ describe('<SteelAgentDetail />', () => {
     expect(screen.getByText('Ativo')).toBeTruthy()
   })
 
+  it('offers no test, run or delete for the system agent', async () => {
+    setup()
+    renderSteelAi(detail('ag3'))
+    await screen.findByRole('heading', { name: 'Steel AI' })
+    expect(screen.queryByRole('button', { name: 'Testar agente' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Executar agora' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Excluir agente' })).toBeNull()
+  })
+
+  it('keeps test, run and delete for a regular agent', async () => {
+    setup()
+    renderSteelAi(detail('ag1'))
+    await screen.findByRole('heading', { name: 'Triagem' })
+    expect(screen.getByRole('button', { name: 'Executar agora' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Excluir agente' })).toBeTruthy()
+  })
+
   it.each([
     [true, true],
     [false, false],
