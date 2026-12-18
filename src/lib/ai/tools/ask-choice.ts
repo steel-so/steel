@@ -127,10 +127,8 @@ function parseArgs(
       )
     }
   } else {
-    if (value.entityType) {
-      return invalid('entityType só vale quando kind é entity')
-    }
-    if (value.search) return invalid('search só vale quando kind é entity')
+    // Stray entityType/search from the model are ignored instead of failing,
+    // so the user never sees a technical error chip for a harmless extra.
     if (value.kind === 'confirm') {
       if (given > 0) return invalid('options não é aceito em confirm')
     } else if (given < CHOICE_OPTIONS_MIN) {
@@ -138,6 +136,10 @@ function parseArgs(
         `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options`,
       )
     }
+  }
+  if (value.kind !== 'entity') {
+    const { entityType: _entityType, search: _search, ...rest } = value
+    return ok({ ...rest, question })
   }
   return ok({ ...value, question })
 }
