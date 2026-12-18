@@ -257,6 +257,15 @@ export function SteelAgentRoutine({
               setDraft((prev) => ({ ...prev, [key]: next }))
             }
           />
+          {form === 'create' && agent.mode === 'CHAT' ? (
+            <p
+              role='note'
+              className='rounded-md bg-muted px-3 py-2 text-muted-foreground text-xs'
+            >
+              Este agente vai passar para o modo Ambos: continua conversando e
+              também roda nesta rotina.
+            </p>
+          ) : null}
           <div className='flex flex-wrap gap-2'>
             <Button type='submit' size='sm' disabled={update.isPending}>
               {form === 'create' ? 'Criar rotina' : 'Salvar'}
