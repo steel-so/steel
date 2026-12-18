@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignSaveDraftTool } from '@/src/lib/ai/tools/crm/campaign-draft'
+import { notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
+import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
+import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
 import {
   ctx,
@@ -18,7 +21,16 @@ vi.mock('@/src/services/crm-campaign-draft.service', () => ({
   CrmCampaignDraftService: { save: vi.fn() },
 }))
 
+vi.mock('@/src/repositories/crm-mailing-list.repository', () => ({
+  CrmMailingListRepository: { findById: vi.fn() },
+}))
+vi.mock('@/src/repositories/whatsapp-template.repository', () => ({
+  WhatsAppTemplateRepository: { findById: vi.fn() },
+}))
+
 const save = vi.mocked(CrmCampaignDraftService.save)
+const findList = vi.mocked(CrmMailingListRepository.findById)
+const findTemplate = vi.mocked(WhatsAppTemplateRepository.findById)
 
 const saved = {
   id: 'camp-1',
@@ -39,6 +51,8 @@ const args = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  findList.mockResolvedValue(err(notFound('CrmMailingList')))
+  findTemplate.mockResolvedValue(ok(null))
 })
 
 describe('crm_campaign_save_draft', () => {
@@ -99,6 +113,41 @@ describe('crm_campaign_save_draft', () => {
       (preview.fields ?? []).map((f) => [f.label, f.after]),
     )
     expect(fields).toMatchObject({ Canal: 'WhatsApp', Listas: 'list-1' })
+  })
+
+  it('shows list and template names in the preview, falling back to ids', async () => {
+    findList.mockImplementation(async (id) =>
+      id === 'list-1'
+        ? ok({ id, name: 'Clínicas' } as never)
+        : err(notFound('CrmMailingList')),
+    )
+    findTemplate.mockResolvedValue(ok({ name: 'hello_world' } as never))
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, {
+        ...args,
+        mailingListIds: ['list-1', 'list-9'],
+        whatsappTemplateId: 'tpl-1',
+      }),
+    )
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields.Listas).toBe('Clínicas, list-9')
+    expect(fields['Template WhatsApp']).toBe('hello_world')
+  })
+
+  it('turns a text channels into a list instead of failing', () => {
+    const texts = ['EMAIL', 'email, whatsapp', '["EMAIL","WHATSAPP"]']
+    for (const channels of texts) {
+      const parsed = expectOk(
+        crmCampaignSaveDraftTool.parse({ ...args, channels }),
+      )
+      expect(Array.isArray(parsed.channels)).toBe(true)
+    }
+    expectErr(
+      crmCampaignSaveDraftTool.parse({ ...args, channels: 'SMS' }),
+      'VALIDATION_ERROR',
+    )
   })
 
   it('accepts an e-mail draft with subject and template (not WhatsApp-only)', async () => {
