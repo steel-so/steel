@@ -11,6 +11,11 @@ function audienceListIds(audience: unknown): string[] {
     : []
 }
 
+/** The name is user text inside the system prompt: one short line, no quotes. */
+function safeName(name: string): string {
+  return name.replace(/["\n\r]+/g, ' ').trim().slice(0, 80)
+}
+
 /**
  * System-prompt section with the campaign draft the guided chat flow is
  * filling (the state lives in the database, not in the model's memory), or
@@ -43,15 +48,17 @@ export function campaignDraftSection(draft: CrmCampaign | null): string {
     .map(([label, value]) => `${label}: ${value}`)
   return `
 
-Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${draft.name}"${known.length ? `, ${known.join('; ')}` : ''}. Se o usuário não está montando uma campanha agora, ignore.`
+Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${safeName(draft.name)}"${known.length ? `, ${known.join('; ')}` : ''}. Se o usuário não está montando uma campanha agora, ignore.`
 }
 
 export async function campaignDraftForPrompt(
   workspaceId: string,
+  userId: string,
   now: Date = new Date(),
 ): Promise<string> {
   const found = await CrmCampaignRepository.findRecentDraft(
     workspaceId,
+    userId,
     new Date(now.getTime() - RECENT_DRAFT_MS),
   )
   return found.ok ? campaignDraftSection(found.value) : ''

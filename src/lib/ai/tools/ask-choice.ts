@@ -121,8 +121,7 @@ function parseArgs(
   // more than fit) is an entity card: the model only picked the wrong kind
   // (its own options are dropped, the server lists the real ones).
   const value =
-    parsed.value.kind !== 'entity' &&
-    parsed.value.kind !== 'confirm' &&
+    (parsed.value.kind === 'single' || parsed.value.kind === 'multi') &&
     parsed.value.entityType &&
     ((parsed.value.options?.length ?? 0) === 0 ||
       (parsed.value.options?.length ?? 0) > CHOICE_OPTIONS_MAX)

@@ -250,6 +250,16 @@ describe('ask_user_choice — validation', () => {
     }
   })
 
+  it('should not turn a confirm card with an entityType into an entity card', () => {
+    const parsed = askUserChoiceTool.parse({
+      question: 'Confirma?',
+      kind: 'confirm',
+      entityType: 'mailing_list',
+    })
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.value.kind).toBe('confirm')
+  })
+
   it('should require entityType only for entity', () => {
     expectErr(
       askUserChoiceTool.parse({ question: 'Qual?', kind: 'entity' }),
