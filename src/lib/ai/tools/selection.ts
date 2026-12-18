@@ -237,6 +237,14 @@ export function detectModules(text: string): ModuleKind[] {
   )
 }
 
+/** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
+const NEW_LEADS_INTENT =
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b/
+
+export function wantsNewLeads(text: string): boolean {
+  return NEW_LEADS_INTENT.test(normalizeText(text))
+}
+
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
   return words.some((word) =>
@@ -344,12 +352,20 @@ function rankForModules(
 ): AnySteelAiTool[] {
   const stems = keywordStems(text)
   const writeFirst = hasWriteIntent(text)
+  // Looking for NEW leads: the Apollo tools beat `crm_list_leads` (which only
+  // knows leads already in the CRM), whatever the word "lead" scores.
+  const newLeads = wantsNewLeads(text)
   const ranked = available
     .filter((tool) => tool.module && modules.includes(tool.module))
     .map((tool, index) => {
       const isRead = tool.kind === 'READ'
       const kindBonus = writeFirst ? (isRead ? 1 : 2) : isRead ? 2 : 0
-      return { tool, index, score: scoreTool(tool, stems) * 2 + kindBonus }
+      const apollo = newLeads && tool.name.startsWith('crm_apollo_') ? 100 : 0
+      return {
+        tool,
+        index,
+        score: scoreTool(tool, stems) * 2 + kindBonus + apollo,
+      }
     })
   ranked.sort((a, b) => b.score - a.score || a.index - b.index)
   return ranked.map((entry) => entry.tool)

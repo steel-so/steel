@@ -27,6 +27,7 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsNewLeads,
 } from '../ai/tools/selection'
 import type { AnySteelAiTool } from '../ai/tools/types'
 
@@ -539,5 +540,48 @@ describe('token budget (real Steel AI registry)', () => {
     }
     const moduleTools = available.filter((t) => t.module)
     expect(moduleTools.every((t) => reachable.has(t.name))).toBe(true)
+  })
+})
+
+describe('new leads go to Apollo, not to the CRM list', () => {
+  it('should recognise requests for new leads or Apollo', () => {
+    expect(
+      wantsNewLeads(
+        'lista de leads da área de saúde de Santos-SP, só cargos de decisão',
+      ),
+    ).toBe(true)
+    expect(wantsNewLeads('pensei em trazer leads do apollo')).toBe(true)
+    expect(wantsNewLeads('fazer nova busca no Apollo')).toBe(true)
+    expect(wantsNewLeads('prospecte clínicas em Curitiba')).toBe(true)
+    expect(wantsNewLeads('quais leads estão em negociação?')).toBe(false)
+    expect(wantsNewLeads('oi')).toBe(false)
+  })
+
+  it('should offer the Apollo preview before crm_list_leads', () => {
+    const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+    const { tools } = selectSteelAiTools({
+      available,
+      message:
+        'lista de leads da área de saúde de Santos-SP, só cargos de decisão',
+    })
+    const names = tools.map((t) => t.name)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).toContain('crm_apollo_propose_import')
+    const apollo = names.indexOf('crm_apollo_preview_campaign')
+    const list = names.indexOf('crm_list_leads')
+    expect(list === -1 || apollo < list).toBe(true)
+  })
+
+  it('should tell the prompt to prefer the Apollo preview for new leads', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana',
+      workspaceName: 'Acme',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('Leads NOVOS')
+    expect(prompt).toContain('nunca responda com crm_list_leads')
   })
 })
