@@ -114,7 +114,14 @@ function parseArgs(
 ): Result<AskUserChoiceArgs, AppError> {
   const parsed = baseParse(args)
   if (!parsed.ok) return parsed
-  const value = parsed.value
+  // A single/multi card that names an entityType but brings no options is an
+  // entity card: the model only picked the wrong kind.
+  const value =
+    parsed.value.kind !== 'entity' &&
+    parsed.value.entityType &&
+    (parsed.value.options?.length ?? 0) === 0
+      ? { ...parsed.value, kind: 'entity' as const }
+      : parsed.value
   const question = sanitizeChoiceText(value.question, QUESTION_MAX)
   if (!question) return invalid('question: texto vazio')
   const given = value.options?.length ?? 0

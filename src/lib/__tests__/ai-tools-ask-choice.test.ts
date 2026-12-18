@@ -220,6 +220,18 @@ describe('ask_user_choice — validation', () => {
     )
   })
 
+  it('should read single/multi with an entityType and no options as entity', () => {
+    for (const kind of ['single', 'multi'] as const) {
+      const parsed = askUserChoiceTool.parse({
+        question: 'Qual lista?',
+        kind,
+        entityType: 'mailing_list',
+      })
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok) expect(parsed.value.kind).toBe('entity')
+    }
+  })
+
   it('should require entityType only for entity', () => {
     expectErr(
       askUserChoiceTool.parse({ question: 'Qual?', kind: 'entity' }),

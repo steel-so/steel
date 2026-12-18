@@ -41,6 +41,9 @@ const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
 vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
 vi.mock('../steel-ai-mention.service')
+vi.mock('@/src/lib/ai/campaign/draft-prompt', () => ({
+  campaignDraftForPrompt: async () => '',
+}))
 
 vi.mock('@/src/lib/ai/tools/registry', async (importOriginal) => {
   const actual =
