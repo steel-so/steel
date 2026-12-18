@@ -19,9 +19,14 @@ const MCP_KEY = (workspaceId: string) =>
   [...STEEL_AGENTS_KEY(workspaceId), 'mcp-servers'] as const
 
 /** Governance panel: inventory, metrics, kill switch and policy (A6/A8). */
-export function useSteelGovernance(workspaceId: string, days: number) {
+export function useSteelGovernance(
+  workspaceId: string,
+  days: number,
+  enabled = true,
+) {
   return useQuery({
     queryKey: GOVERNANCE_KEY(workspaceId, days),
+    enabled,
     queryFn: () =>
       apiFetch<SteelGovernanceDTO>(
         `${base(workspaceId)}/governance?days=${days}`,
