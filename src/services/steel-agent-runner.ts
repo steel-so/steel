@@ -295,6 +295,12 @@ async function preflight(
     null
   let userAccess: AiToolAccess | null = null
   if (principal) {
+    if (!run.startedById) {
+      return {
+        kind: 'skip',
+        reason: 'Não foi possível identificar quem mencionou o agente.',
+      }
+    }
     const person = await resolveToolAccess(run.startedById, run.workspaceId)
     if (!person.ok) {
       if (person.error.code === 'FORBIDDEN') {

@@ -24,6 +24,7 @@ function memory(over: Partial<AiMemoryDTO> = {}): AiMemoryDTO {
     createdAt: '2026-10-07T12:00:00.000Z',
     updatedAt: '2026-10-07T12:00:00.000Z',
     canEdit: true,
+    alwaysUse: false,
     ...over,
   }
 }

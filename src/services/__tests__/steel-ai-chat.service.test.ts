@@ -2458,7 +2458,7 @@ describe('SteelAiChatService.sendMessage — agent mentions (ADR 0081)', () => {
             ],
           },
         },
-        { response: { text: 'Pronto.' } },
+        { deltas: ['Pronto.'], response: { text: 'Pronto.' } },
       ],
     })
     mention.resolve.mockResolvedValue(ok([target]))

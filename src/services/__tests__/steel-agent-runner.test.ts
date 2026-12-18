@@ -74,7 +74,10 @@ import {
   createFakeSteelAgentPolicy,
   createFakeSteelMcpServer,
 } from '@/src/__tests__/factories/nov-ai-governance.factory'
-import { resolveToolAccess } from '@/src/lib/ai/tools/registry'
+import {
+  type AiToolAccess,
+  resolveToolAccess,
+} from '@/src/lib/ai/tools/registry'
 import { callMcpTool } from '@/src/lib/steel-agents/mcp-client'
 import { currentSteelAgentContext } from '@/src/lib/steel-agents/run-context'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
@@ -2110,7 +2113,7 @@ describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
   })
 
   /** Owner is "owner1"; the person who mentioned is "person1". */
-  function accessOf(owner: typeof ACCESS, person: typeof ACCESS) {
+  function accessOf(owner: AiToolAccess, person: AiToolAccess) {
     access.mockImplementation(async (userId) =>
       ok(userId === 'owner1' ? owner : person),
     )

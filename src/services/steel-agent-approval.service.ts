@@ -174,6 +174,7 @@ export const SteelAgentApprovalService = {
 
     // ADR 0081: what runs must also be allowed for the person who mentioned.
     if (readMentionPrincipal(run.triggerPayload)) {
+      if (!run.startedById) return err(aiToolNotAllowed())
       const person = await resolveToolAccess(run.startedById, workspaceId)
       if (!person.ok || !isToolAllowed(tool, person.value, 'AGENT')) {
         return err(aiToolNotAllowed())
