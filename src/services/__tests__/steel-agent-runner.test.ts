@@ -2078,6 +2078,13 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
 })
 
 describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
+  beforeEach(() => {
+    // The person who mentioned is a plain member unless a test says otherwise.
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok(createFakeMembership({ role: 'MEMBER' }) as never),
+    )
+  })
+
   const permTool: AnySteelAiTool = {
     ...readTool,
     permission: { resource: 'tickets' as never, action: 'VIEW' },
