@@ -29526,7 +29526,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_38"
@@ -31893,7 +31893,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -40363,7 +40363,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "404": {
             "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_7"
@@ -46812,7 +46812,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "409": {
             "$ref": "#/components/responses/409_CONFLICT_8"
@@ -49303,6 +49303,100 @@
         ]
       }
     },
+    "/workspaces/{id}/crm/email-ai/campaign-copy": {
+      "post": {
+        "tags": ["CRM · IA"],
+        "summary": "Sugerir assuntos ou nomes de campanha com IA",
+        "operationId": "postWorkspacesByIdCrmEmailAiCampaignCopy",
+        "description": "`kind`: `subject` (3 assuntos de e-mail, com base no template escolhido) ou `name` (3 nomes de campanha). Só devolve sugestões: não grava nada. Usa a IA do workspace e consome a cota mensal.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `email` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["subject", "name"]
+                  },
+                  "templateId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "context": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": ["kind"]
+              },
+              "example": {
+                "kind": "subject",
+                "templateId": "tpl_123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opções sugeridas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmCampaignCopyAiResult"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "402": {
+            "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          },
+          "502": {
+            "$ref": "#/components/responses/502_CRM_EMAIL_AI_FAILED"
+          },
+          "503": {
+            "$ref": "#/components/responses/503_AI_PROVIDER_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/workspaces/{id}/crm/email-ai/rewrite": {
       "post": {
         "tags": ["CRM · IA"],
@@ -49386,7 +49480,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -49479,7 +49573,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "404": {
             "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_65"
@@ -64458,7 +64552,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "404": {
             "$ref": "#/components/responses/404_CRM_NEWSLETTER_NOT_FOUND_CRM_NEWSLETTER_ISSUE_NOT_FOUND"
@@ -64561,7 +64655,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
           },
           "404": {
             "$ref": "#/components/responses/404_CRM_NEWSLETTER_NOT_FOUND_CRM_NEWSLETTER_ISSUE_NOT_FOUND"
@@ -85694,7 +85788,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "404": {
             "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND_55"
@@ -86882,7 +86976,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "404": {
             "$ref": "#/components/responses/404_SITE_NOT_FOUND"
@@ -87024,7 +87118,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "404": {
             "$ref": "#/components/responses/404_SITE_NOT_FOUND"
@@ -87141,7 +87235,7 @@
             "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED"
           },
           "403": {
-            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED"
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "404": {
             "$ref": "#/components/responses/404_SITE_NOT_FOUND"
@@ -188812,17 +188906,6 @@
             },
             "examples": {
               "FORBIDDEN": {
-                "summary": "FORBIDDEN — Consentimento LGPD pendente",
-                "value": {
-                  "success": false,
-                  "statusCode": 403,
-                  "message": "Consentimento obrigatório",
-                  "error": {
-                    "code": "FORBIDDEN"
-                  }
-                }
-              },
-              "FORBIDDEN_2": {
                 "summary": "FORBIDDEN — Não é membro do workspace ou o perfil não concede a permissão",
                 "value": {
                   "success": false,
@@ -188879,6 +188962,17 @@
             },
             "examples": {
               "FORBIDDEN": {
+                "summary": "FORBIDDEN — Consentimento LGPD pendente",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Consentimento obrigatório",
+                  "error": {
+                    "code": "FORBIDDEN"
+                  }
+                }
+              },
+              "FORBIDDEN_2": {
                 "summary": "FORBIDDEN — Não é membro do workspace ou o perfil não concede a permissão",
                 "value": {
                   "success": false,
@@ -227342,7 +227436,8 @@
                         "apollo_cost",
                         "apollo_import",
                         "campaign_draft",
-                        "campaign_launch"
+                        "campaign_launch",
+                        "campaign_wizard"
                       ]
                     }
                   },
@@ -227575,7 +227670,8 @@
                   "apollo_cost",
                   "apollo_import",
                   "campaign_draft",
-                  "campaign_launch"
+                  "campaign_launch",
+                  "campaign_wizard"
                 ]
               }
             },
@@ -233849,6 +233945,20 @@
           }
         },
         "required": ["total", "email", "whatsapp"]
+      },
+      "CrmCampaignCopyAiResult": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": ["Seu plano novo chegou", "Mais velocidade para a sua empresa"],
+            "description": "Até 3 opções prontas (assuntos ou nomes de campanha)."
+          }
+        },
+        "required": ["options"]
       },
       "CrmCampaignCustomerFilters": {
         "type": "object",
