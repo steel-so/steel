@@ -93,7 +93,7 @@ citou.
 | Profundidade | **2** | Chat (nível 0) → mencionado (1) → seu destino configurado (2). O nível 2 não delega mais. O teto vale para cadeias que nascem em menção; o limite 3 das execuções comuns não muda. |
 | Ciclo | proibido | Um agente já presente na cadeia (incluindo o agente do chat) não pode ser chamado de novo. A cadeia é lida pelo `parentRunId`; a execução filha de uma menção guarda o agente do chat em `triggerPayload.delegatedBy`, que `runChain` passa a considerar como raiz. |
 | Menções por mensagem | 3 | E no máximo 3 execuções filhas por turno. |
-| Orçamento da cadeia | **200 mil tokens** (entrada + saída) somados, por turno | Constante em código, sem coluna nova. Antes de cada execução filha, o servidor desconta o já gasto; cada filha recebe o saldo restante e encerra com o que tem ao esgotá-lo (regra de guarda no runner). Esgotado, `ask_agent` recusa com mensagem. |
+| Orçamento da cadeia | **200 mil tokens** (entrada + saída) somados, por turno, contando só as execuções filhas das menções e os seus descendentes (os tokens do próprio turno do chat seguem a cota de IA já existente) | Constante em código, sem coluna nova. Antes de cada execução filha, o servidor desconta o já gasto; cada filha recebe o saldo restante e encerra com o que tem ao esgotá-lo (regra de guarda no runner). Esgotado, `ask_agent` recusa com mensagem. |
 | Cota e custo | existentes | Cada execução filha passa pelo `AiUsageService.prepare` (cota mensal do workspace) e conta no `monthlyRunCap` do agente-alvo. O custo da filha entra no custo da execução e no uso do workspace; nada de orçamento paralelo. |
 
 ### Permissão e governança

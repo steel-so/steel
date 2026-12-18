@@ -145,7 +145,9 @@ describe('<SteelAiComposer /> mention picker', () => {
     expect(textbox().value).toBe('@Suporte ')
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.queryByRole('listbox')).toBeNull()
-    expect(screen.getByRole('list', { name: 'Agentes mencionados' })).toBeTruthy()
+    expect(
+      screen.getByRole('list', { name: 'Agentes mencionados' }),
+    ).toBeTruthy()
     expect(screen.getByText('@Suporte')).toBeTruthy()
   })
 
@@ -164,7 +166,9 @@ describe('<SteelAiComposer /> mention picker', () => {
       screen.getByRole('button', { name: 'Remover menção a Financeiro' }),
     )
     expect(onValue).toHaveBeenLastCalledWith('Peça ao agora')
-    expect(screen.queryByRole('list', { name: 'Agentes mencionados' })).toBeNull()
+    expect(
+      screen.queryByRole('list', { name: 'Agentes mencionados' }),
+    ).toBeNull()
   })
 
   it('does not offer an agent that is already mentioned', () => {
