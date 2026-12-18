@@ -39,6 +39,11 @@ function setup(
   return { onChange, onEffortChange }
 }
 
+/** The open model list (the trigger label also shows a model name). */
+function modelList() {
+  return within(screen.getByRole('list', { name: 'Modelos' }))
+}
+
 function openPopover() {
   fireEvent.click(screen.getByRole('button', { name: /^Modelo:/ }))
 }
@@ -85,7 +90,7 @@ describe('SteelAiModelSelector', () => {
     openPopover()
     await screen.findByLabelText('Pesquisar modelos')
     expect(screen.queryByText(/OpenAI GPT/)).toBeNull()
-    expect(screen.getByText('GPT-5')).toBeTruthy()
+    expect(modelList().getByText('GPT-5')).toBeTruthy()
   })
 
   it('filters by the search box', async () => {
@@ -94,12 +99,12 @@ describe('SteelAiModelSelector', () => {
     fireEvent.change(await screen.findByLabelText('Pesquisar modelos'), {
       target: { value: 'gpt-5' },
     })
-    expect(screen.getByText('GPT-5')).toBeTruthy()
-    expect(screen.queryByText('GPT-4o mini')).toBeNull()
+    expect(modelList().getByText('GPT-5')).toBeTruthy()
+    expect(modelList().queryByText('GPT-4o mini')).toBeNull()
     fireEvent.change(screen.getByLabelText('Pesquisar modelos'), {
       target: { value: 'zzz' },
     })
-    expect(screen.getByText('Nenhum modelo encontrado.')).toBeTruthy()
+    expect(modelList().getByText('Nenhum modelo encontrado.')).toBeTruthy()
   })
 
   it('reports a picked model by key', async () => {
@@ -114,6 +119,31 @@ describe('SteelAiModelSelector', () => {
     openPopover()
     fireEvent.click(await screen.findByRole('button', { name: /^GPT-4o mini/ }))
     expect(onChange).toHaveBeenCalledWith(null)
+  })
+
+  it('clears a stale effort when switching to a model without effort', async () => {
+    const { onChange, onEffortChange } = setup({
+      value: 'openai:gpt-5',
+      effort: 'high',
+    })
+    openPopover()
+    fireEvent.click(await screen.findByRole('button', { name: /^GPT-4o mini/ }))
+    expect(onEffortChange).toHaveBeenCalledWith(null)
+    expect(onChange).toHaveBeenCalledWith(null)
+  })
+
+  it('keeps the effort when the new model supports effort', async () => {
+    const { onEffortChange } = setup({
+      models: [MINI, GPT5, SONNET],
+      value: 'openai:gpt-5',
+      effort: 'high',
+    })
+    openPopover()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Anthropic (Claude)' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Claude Sonnet 5/ }))
+    expect(onEffortChange).not.toHaveBeenCalled()
   })
 
   it('does not report the model already selected', async () => {
@@ -134,7 +164,7 @@ describe('SteelAiModelSelector', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Anthropic (Claude)' }),
     )
-    expect(screen.queryByText('GPT-5')).toBeNull()
+    expect(modelList().queryByText('GPT-5')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Claude Sonnet 5/ }))
     expect(onChange).toHaveBeenCalledWith('anthropic:claude-sonnet-5')
   })

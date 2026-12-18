@@ -134,6 +134,9 @@ export function SteelAiModelSelector({
   function pick(model: AiChatModelDTO) {
     setOpen(false)
     if (model.key === currentKey) return
+    // A stale effort must not follow the agent to a model that takes none.
+    const takesEffort = aiModelEffortLevels(model.key).length > 0
+    if (effort && onEffortChange && !takesEffort) onEffortChange(null)
     onChange(model.key === defaultKey ? null : model.key)
   }
 
@@ -221,7 +224,10 @@ export function SteelAiModelSelector({
                 onChange={(event) => setQuery(event.target.value)}
               />
             </div>
-            <ul className='m-0 max-h-[min(16rem,45dvh)] list-none space-y-0.5 overflow-y-auto p-0'>
+            <ul
+              aria-label='Modelos'
+              className='m-0 max-h-[min(16rem,45dvh)] list-none space-y-0.5 overflow-y-auto p-0'
+            >
               {visible.map((model) => (
                 <li key={model.key}>
                   <button
