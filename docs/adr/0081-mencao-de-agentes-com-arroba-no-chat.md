@@ -39,7 +39,7 @@ citou.
   Enter/Tab escolhem, Esc fecha. Mesmo padrão e acessibilidade do seletor de
   skills ("/"): `combobox` + `listbox`, operável por teclado, uso confortável
   em 375 px.
-- A lista traz só agentes que a pessoa pode usar (ver "Permissão"), sem o
+- A lista traz só agentes que a pessoa executa (ver "Permissão"), sem o
   agente de sistema, sem o próprio agente da conversa e sem agentes pausados
   ou que não aceitam chat.
 - Escolher um agente insere `@Nome ` no texto e mostra um **chip** removível
@@ -121,11 +121,15 @@ citou.
   recusada com mensagem em português ("O responsável pelo agente … não é mais
   membro do workspace"). O `preflight` do runner mantém o mesmo salto
   (`SKIPPED`) caso a saída aconteça depois do envio.
-- **Mencionar × "Executar":** `VIEW` em `steel-agents` basta para mencionar. A
-  execução filha usa a interseção (pessoa ∩ responsável) e a aprovação segue
-  quem mencionou. O botão manual **"Executar"** continua restrito a gestores e
-  ao responsável, e roda direto com as permissões do responsável. Por isso a
-  menção não amplia quem pode disparar execuções diretas.
+- **Quem pode mencionar (mesma regra do "Executar"):** só agentes que a
+  pessoa **executa manualmente**: ela é a responsável pelo agente ou gerencia
+  agentes (`canRunSteelAgent`, helper compartilhado com o botão "Executar" e
+  a simulação; o botão na tela usa a mesma regra). O autocomplete lista apenas
+  esses agentes e o servidor recusa os demais com **403** e mensagem em
+  português. A execução filha usa a interseção (pessoa ∩ responsável) e a
+  aprovação segue quem mencionou. Abrir a menção a qualquer membro depende de
+  levar a identidade de quem mencionou ao contexto das ferramentas
+  (acompanhamento planejado, ver "Riscos conhecidos").
 - **Agente pausado** (`enabled = false`): não aparece no autocomplete e a
   menção é recusada. Aqui a pausa vale também para a menção, mesmo que o chat
   direto com o agente ignore o interruptor.
@@ -185,14 +189,16 @@ citou.
 - **Checagens por registro ainda valem para o responsável.** A interseção de
   permissões cobre o filtro de ferramentas (módulo e RBAC) e a aprovação. Dentro
   dos serviços de domínio (por exemplo, a visibilidade de um chamado), o
-  `ctx.actorId` continua sendo o responsável pelo agente: a pessoa que mencionou
-  poderia, em tese, alcançar um registro que só o responsável enxerga, desde
-  que tenha o módulo. Mitigação atual: escritas sempre passam por aprovação de
-  quem mencionou (exceto em Autopiloto) e a aprovação reconfere as duas
-  permissões.
+  `ctx.actorId` continua sendo o responsável pelo agente. A lacuna de **leitura**
+  (alcançar um registro que só o responsável enxerga) está **fechada neste
+  lançamento pela restrição**: só mencionam quem é o responsável (que já vê o
+  que o agente vê) ou quem gerencia agentes (a mesma pessoa que já pode
+  executá-lo manualmente). Escritas passam por aprovação de quem mencionou
+  (exceto em Autopiloto) e a aprovação reconfere as duas permissões.
 - **Acompanhamento planejado:** levar a identidade da pessoa ao contexto das
   ferramentas e reavaliar a visibilidade por registro com ela (interseção também
-  no nível do registro), em ADR e issue de acompanhamento.
+  no nível do registro). Só então a menção pode ser aberta a qualquer membro
+  com `VIEW`. A issue de acompanhamento é aberta pelo time (fora deste PR).
 - **Caixa de aprovações:** a ação pendente de uma execução por menção aparece na
   caixa e gera notificação para quem mencionou (`startedById`), além do
   responsável e dos gestores; quem não tem relação com a execução não a vê.
