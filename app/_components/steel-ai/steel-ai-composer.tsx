@@ -3,10 +3,18 @@
 import {
   ArrowUp02Icon,
   Attachment01Icon,
+  Cancel01Icon,
   Loading03Icon,
   StopIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import { type CSSProperties, type Ref, useId, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { useShortcut } from '@/app/_components/shortcuts/shortcuts-provider'
 import { useQuickSend } from '@/app/_components/shortcuts/use-quick-send'
 import { SteelIcon } from '@/components/icon/icon'
@@ -17,6 +25,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { MAX_MENTIONS_PER_MESSAGE } from '@/src/lib/steel-agents/mention'
 import type { AiChatModelDTO, AiConversationModeDTO } from '@/types/steel-ai'
 import {
   SteelAiAttachmentTray,
@@ -26,6 +35,15 @@ import {
   SteelAiModeIndicator,
   SteelAiModeSwitch,
 } from './steel-ai-mode-switch'
+import {
+  filterMentionOptions,
+  mentionedAgents,
+  mentionOptionId,
+  mentionTriggerOf,
+  type SteelAiMentionOption,
+  SteelAiMentionPicker,
+  withoutMention,
+} from './steel-ai-mention-picker'
 import { SteelAiModelPicker } from './steel-ai-model-picker'
 import {
   filterSkillOptions,
@@ -57,6 +75,8 @@ export interface SteelAiComposerModel {
  * Enter (or Ctrl+Enter, per the "Envio rápido" preference) sends; the
  * other combination breaks the line. With `skills`, typing "/" opens
  * the skill picker (↑↓, Enter/Tab, Esc); picking one may switch the mode.
+ * With `mentionAgents`, typing "@" lists the agents that can be mentioned
+ * (same keys); each mention shows as a chip above the field (ADR 0081).
  */
 export function SteelAiComposer({
   value,
@@ -71,6 +91,7 @@ export function SteelAiComposer({
   model,
   agentChat,
   skills,
+  mentionAgents,
   isStreaming = false,
   isSubmitting = false,
   disabled = false,
@@ -99,6 +120,8 @@ export function SteelAiComposer({
   agentChat?: { testing: boolean; onToggleTest: () => void }
   /** Enabled skills for the "/" picker. */
   skills?: SteelAiSkillOption[]
+  /** Agents the person may mention with "@" (ADR 0081). */
+  mentionAgents?: SteelAiMentionOption[]
   isStreaming?: boolean
   isSubmitting?: boolean
   disabled?: boolean
@@ -137,8 +160,34 @@ export function SteelAiComposer({
   const skillQuery = skills && !disabled ? skillQueryOf(value) : null
   const skillMatches =
     skillQuery === null ? [] : filterSkillOptions(skills ?? [], skillQuery)
-  const pickerOpen = skillMatches.length > 0 && dismissedFor !== value
-  const active = Math.min(activeIndex, skillMatches.length - 1)
+  const skillOpen = skillMatches.length > 0 && dismissedFor !== value
+  const [caret, setCaret] = useState(0)
+  const pendingCaret = useRef<number | null>(null)
+  const mentioned = mentionedAgents(value, mentionAgents)
+  const trigger =
+    mentionAgents && !disabled && !skillOpen
+      ? mentionTriggerOf(value, Math.min(caret, value.length))
+      : null
+  const mentionMatches =
+    trigger && mentioned.length < MAX_MENTIONS_PER_MESSAGE
+      ? filterMentionOptions(
+          (mentionAgents ?? []).filter((o) => !mentioned.includes(o)),
+          trigger.query,
+        )
+      : []
+  const mentionOpen = mentionMatches.length > 0 && dismissedFor !== value
+  const pickerOpen = skillOpen || mentionOpen
+  const matchCount = skillOpen ? skillMatches.length : mentionMatches.length
+  const active = Math.min(activeIndex, matchCount - 1)
+  const activeOptionId = skillOpen
+    ? skillOptionId(pickerId, active)
+    : mentionOptionId(pickerId, active)
+  useEffect(() => {
+    if (pendingCaret.current === null) return
+    const position = pendingCaret.current
+    textRef.current?.setSelectionRange(position, position)
+    pendingCaret.current = null
+  }, [value])
   const items = attachments?.items ?? []
   const uploading = items.some(
     (item) => item.status === 'uploading' || item.status === 'error',
@@ -170,6 +219,17 @@ export function SteelAiComposer({
     ) {
       onModeChange(option.mode)
     }
+    textRef.current?.focus()
+  }
+
+  function pickMention(option: SteelAiMentionOption) {
+    if (!trigger) return
+    const end = Math.min(caret, value.length)
+    const inserted = `@${option.name} `
+    pendingCaret.current = trigger.start + inserted.length
+    setCaret(pendingCaret.current)
+    onChange(`${value.slice(0, trigger.start)}${inserted}${value.slice(end)}`)
+    setActiveIndex(0)
     textRef.current?.focus()
   }
 
@@ -213,7 +273,7 @@ export function SteelAiComposer({
           dragging && 'border-primary border-dashed',
         )}
       >
-        {pickerOpen ? (
+        {skillOpen ? (
           <SteelAiSkillPicker
             id={pickerId}
             options={skillMatches}
@@ -221,6 +281,46 @@ export function SteelAiComposer({
             onPick={pickSkill}
             onActiveChange={setActiveIndex}
           />
+        ) : null}
+        {mentionOpen ? (
+          <SteelAiMentionPicker
+            id={pickerId}
+            options={mentionMatches}
+            activeIndex={active}
+            onPick={pickMention}
+            onActiveChange={setActiveIndex}
+          />
+        ) : null}
+        {mentioned.length > 0 ? (
+          <ul
+            aria-label='Agentes mencionados'
+            className='flex flex-wrap gap-1.5 px-3 pt-3'
+          >
+            {mentioned.map((agent) => (
+              <li
+                key={agent.id}
+                className='flex items-center gap-1 rounded-full border border-border bg-muted py-0.5 pr-1 pl-2.5 text-xs'
+              >
+                <span className='max-w-40 truncate'>@{agent.name}</span>
+                <button
+                  type='button'
+                  aria-label={`Remover menção a ${agent.name}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    onChange(withoutMention(value, agent.name))
+                    textRef.current?.focus()
+                  }}
+                  className='flex size-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-50'
+                >
+                  <SteelIcon
+                    icon={Cancel01Icon}
+                    strokeWidth={2}
+                    className='size-3'
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
         {attachments ? (
           <SteelAiAttachmentTray
@@ -233,14 +333,12 @@ export function SteelAiComposer({
           ref={textRef}
           data-composer
           aria-label={`Mensagem para o ${agentName || 'Steel AI'}`}
-          {...(skills && {
+          {...((skills || mentionAgents) && {
             role: 'combobox',
             'aria-autocomplete': 'list' as const,
             'aria-expanded': pickerOpen,
             'aria-controls': pickerOpen ? pickerId : undefined,
-            'aria-activedescendant': pickerOpen
-              ? skillOptionId(pickerId, active)
-              : undefined,
+            'aria-activedescendant': pickerOpen ? activeOptionId : undefined,
           })}
           value={value}
           autoFocus={autoFocus}
@@ -250,8 +348,12 @@ export function SteelAiComposer({
           rows={1}
           onChange={(event) => {
             setActiveIndex(0)
+            setCaret(event.target.selectionStart ?? event.target.value.length)
             onChange(event.target.value)
           }}
+          onSelect={(event) =>
+            setCaret(event.currentTarget.selectionStart ?? value.length)
+          }
           onPaste={(event) => {
             const files = Array.from(event.clipboardData?.files ?? [])
             if (!attachments || files.length === 0) return
@@ -260,7 +362,7 @@ export function SteelAiComposer({
           }}
           onKeyDown={(event) => {
             if (pickerOpen && !event.nativeEvent.isComposing) {
-              const count = skillMatches.length
+              const count = matchCount
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 const step = event.key === 'ArrowDown' ? 1 : -1
@@ -272,7 +374,8 @@ export function SteelAiComposer({
                 !event.shiftKey
               ) {
                 event.preventDefault()
-                pickSkill(skillMatches[active])
+                if (skillOpen) pickSkill(skillMatches[active])
+                else pickMention(mentionMatches[active])
                 return
               }
               if (event.key === 'Escape') {
