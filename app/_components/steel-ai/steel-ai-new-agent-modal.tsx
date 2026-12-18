@@ -39,7 +39,7 @@ import {
   customAgentStepProblems,
   DEFAULT_CUSTOM_AGENT_ANSWERS,
 } from '@/src/lib/steel-agents/custom-agent'
-import { SteelAiModelPicker } from './steel-ai-model-picker'
+import { SteelAiModelSelector } from './steel-ai-model-selector'
 import { requestSteelAiAgent } from './steel-ai-open-intent'
 
 /**
@@ -74,7 +74,6 @@ export function SteelAiNewAgentModal({
   const [problems, setProblems] = useState<string[]>([])
   const [limitMessage, setLimitMessage] = useState<string | null>(null)
   const models = capabilities.data?.models ?? []
-  const modelKey = answers.modelKey ?? capabilities.data?.modelKey ?? null
   const shapeId = answers.shapeId ?? DEFAULT_AGENT_AVATAR_SHAPE_ID
   const shape = AVATAR_SHAPES.find((s) => s.id === shapeId)
 
@@ -225,11 +224,20 @@ export function SteelAiNewAgentModal({
           {models.length > 0 ? (
             <div className='flex items-center justify-between gap-3 rounded-lg border px-3 py-2'>
               <Label>Modelo</Label>
-              <SteelAiModelPicker
+              <SteelAiModelSelector
                 models={models}
-                value={modelKey}
-                onChange={(key) =>
-                  setAnswers((p) => ({ ...p, modelKey: key }))
+                defaultKey={capabilities.data?.modelKey ?? null}
+                value={answers.modelKey}
+                onChange={(key, options) =>
+                  setAnswers((p) => ({
+                    ...p,
+                    modelKey: key,
+                    ...(options?.clearEffort ? { reasoningEffort: null } : {}),
+                  }))
+                }
+                effort={answers.reasoningEffort ?? null}
+                onEffortChange={(effort) =>
+                  setAnswers((p) => ({ ...p, reasoningEffort: effort }))
                 }
                 className='h-8'
               />
