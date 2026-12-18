@@ -73,7 +73,12 @@ describe('<SteelAiSystemAgentSettings />', () => {
       { match: /\/workspaces\/ws_1\/agents/, data: [] },
     ])
     renderSteelAi(
-      <SteelAiSystemAgentSettings workspaceId='ws_1' agent={SYSTEM} />,
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={SYSTEM}
+        canEdit
+      />,
     )
     fireEvent.click(
       screen.getByRole('button', { name: 'Configurar o Steel AI' }),
@@ -83,12 +88,61 @@ describe('<SteelAiSystemAgentSettings />', () => {
       await screen.findByRole('group', { name: 'Cor' }),
     ).getAllByRole('radio')
     fireEvent.click(colors[colors.length - 1])
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0])
 
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/sys$/, 'PATCH')).toBeTruthy(),
     )
     const body = fetchBody(spy, /agents\/sys$/, 'PATCH')
     expect(Object.keys(body)).toEqual(['avatarConfig'])
+  })
+})
+
+describe('chat gear panel', () => {
+  const CUSTOM = {
+    ...SYSTEM,
+    id: 'ag1',
+    name: 'Vendas',
+    isSystem: false,
+    canEdit: true,
+    tools: [],
+  } as unknown as SteelAgentDTO
+
+  function open(agent: SteelAgentDTO) {
+    mockFetch([
+      { match: '/ai/capabilities', data: capabilities() },
+      { match: /\/workspaces\/ws_1\/agents/, data: [] },
+    ])
+    renderSteelAi(
+      <SteelAiSystemAgentSettings
+        workspaceId='ws_1'
+        slug='acme'
+        agent={agent}
+        canEdit
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: agent.isSystem ? 'Configurar o Steel AI' : 'Configurar o agente',
+      }),
+    )
+  }
+
+  it('opens the full panel for a custom agent', async () => {
+    open(CUSTOM)
+    expect(await screen.findByRole('button', { name: /Instruções/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Memórias/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Habilidades/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Rotinas/ })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Modo' })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toBeTruthy()
+  })
+
+  it('gives the system agent only visual, brain and memories', async () => {
+    open(SYSTEM)
+    expect(await screen.findByRole('button', { name: /Memórias/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Instruções/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Rotinas/ })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: 'Nome' })).toBeNull()
   })
 })
