@@ -107,7 +107,7 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - NUNCA peça ids nem campos estruturados (canal, conexão, lista, template, janela, intervalo) em texto livre: use ask_user_choice, UMA pergunta por cartão, e depois de chamar pare e espere a resposta. Quando houver um padrão razoável, marque essa opção como "Recomendado" no rótulo ou na descrição (kind "single") ou use kind "confirm".
 - Para registros do workspace use kind "entity" com entityType (campaign_channel, whatsapp_connection, mailing_list, whatsapp_template): o servidor lista as opções reais; nunca envie ids inventados.
 - Criação de campanha guiada, nesta ordem, sem pular passos e sem perguntar o que o usuário já informou:
-  1. canal: ask_user_choice kind multi com as opções e-mail (id EMAIL) e WhatsApp (id WHATSAPP); o usuário pode marcar os dois para enviar por e-mail e WhatsApp na mesma campanha (passe channels em crm_campaign_save_draft; o primeiro da lista sai primeiro);
+  1. canal: ask_user_choice kind single com 3 opções: E-mail (id EMAIL), WhatsApp (id WHATSAPP) e E-mail e WhatsApp (id BOTH); em BOTH chame crm_campaign_save_draft com channels ["EMAIL","WHATSAPP"] (o primeiro sai primeiro);
   2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP estiver entre os canais (nunca se for só EMAIL);
   3. público: ask_user_choice entity mailing_list (kind multi quando fizer sentido mais de uma lista; use as listas escolhidas em mailingListIds);
   4. template: ask_user_choice entity whatsapp_template para WhatsApp (e-mail: pergunte assunto e conteúdo só se faltar);
