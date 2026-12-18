@@ -40,6 +40,7 @@ const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 
 vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
 vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
+vi.mock('../steel-ai-mention.service')
 
 vi.mock('@/src/lib/ai/tools/registry', async (importOriginal) => {
   const actual =
@@ -132,6 +133,7 @@ import {
 } from '@/src/services/ai-usage.service'
 import { resolveChatAgent } from '../steel-agent-chat'
 import { ensureSystemAgent } from '../steel-agent-system'
+import { SteelAiMentionService } from '../steel-ai-mention.service'
 import {
   dominantModule,
   STEEL_AI_MAX_TOOL_ROUNDS,
@@ -2404,5 +2406,100 @@ describe('SteelAiChatService.sendMessage() — choice cards', () => {
     })
 
     expectErr(result, 'CONFLICT')
+  })
+})
+
+describe('SteelAiChatService.sendMessage — agent mentions (ADR 0081)', () => {
+  const mention = vi.mocked(SteelAiMentionService)
+  const target = {
+    id: 'ag2',
+    name: 'Financeiro',
+    description: null,
+    ref: { agentId: 'ag2', name: 'Financeiro' },
+  }
+
+  async function sendMentioning(content = 'Peça ao @Financeiro') {
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content,
+      mentions: [{ agentId: 'ag2' }],
+    })
+    const events: SteelAiStreamEvent[] = []
+    for await (const event of expectOk(result)) events.push(event)
+    return events
+  }
+
+  it('should save the mentions in the USER row raw and offer ask_agent', async () => {
+    const fake = setup({ rounds: [{ response: { text: 'Feito.' } }] })
+    mention.resolve.mockResolvedValue(ok([target]))
+
+    await sendMentioning()
+
+    expect(mention.resolve).toHaveBeenCalledWith('u1', 'ws1', 'sys1', [
+      { agentId: 'ag2' },
+    ])
+    const userRow = messages.createMany.mock.calls[0][0][0]
+    expect(userRow.raw).toEqual({
+      mentions: [{ agentId: 'ag2', name: 'Financeiro' }],
+    })
+    const request = fake.chatStream.mock.calls[0][0]
+    expect(request.tools?.map((t: { name: string }) => t.name)).toContain(
+      'ask_agent',
+    )
+    expect(request.system).toContain('Financeiro')
+  })
+
+  it('should run the mentioned agent through ask_agent and feed the answer back', async () => {
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'ask_agent', { agentId: 'ag2', task: 'Some' }),
+            ],
+          },
+        },
+        { response: { text: 'Pronto.' } },
+      ],
+    })
+    mention.resolve.mockResolvedValue(ok([target]))
+    mention.ask.mockResolvedValue({
+      content: '{"status":"done"}',
+      ok: true,
+      summary: 'Financeiro respondeu',
+      tokens: 42,
+      agentId: 'ag2',
+    })
+
+    const events = await sendMentioning()
+
+    expect(mention.ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'u1',
+        conversationId: 'conv1',
+        isTest: false,
+        asked: [],
+        spentTokens: 0,
+      }),
+    )
+    expect(events.find((e) => e.type === 'tool.end')).toMatchObject({
+      call: { name: 'ask_agent', status: 'done' },
+    })
+    expect(textOf(events)).toContain('Pronto.')
+  })
+
+  it('should refuse the whole message when a mention is invalid', async () => {
+    const fake = setup({ rounds: [{ response: { text: 'x' } }] })
+    mention.resolve.mockResolvedValue(
+      err(validationError('Agente indisponível')),
+    )
+
+    const result = await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'Oi @Financeiro',
+      mentions: [{ agentId: 'ag2' }],
+    })
+
+    expectErr(result, 'VALIDATION_ERROR')
+    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(fake.chatStream).not.toHaveBeenCalled()
   })
 })
