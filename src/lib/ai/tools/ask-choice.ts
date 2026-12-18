@@ -38,6 +38,8 @@ export type ChoiceKind = (typeof CHOICE_KINDS)[number]
 
 /** Max options the model may offer in `single` / `multi`. */
 export const CHOICE_OPTIONS_MAX = 12
+/** Max options accepted in the input before an entityType drops them. */
+const CHOICE_ENTITY_INPUT_MAX = 50
 export const CHOICE_OPTIONS_MIN = 2
 export const CHOICE_SEARCH_MAX = 100
 
@@ -53,7 +55,8 @@ const AskUserChoiceArgs = z.object({
   question: z.string().trim().min(1).max(QUESTION_MAX),
   kind: z.enum(CHOICE_KINDS),
   entityType: z.enum(CHOICE_ENTITY_TYPES).optional(),
-  options: z.array(OptionInput).max(CHOICE_OPTIONS_MAX).optional(),
+  // Wider than CHOICE_OPTIONS_MAX: with an entityType the options are ignored.
+  options: z.array(OptionInput).max(CHOICE_ENTITY_INPUT_MAX).optional(),
   allowOther: z.boolean().optional(),
   /** Entity kind only: narrows the server-side options by name. */
   search: z.string().trim().min(1).max(CHOICE_SEARCH_MAX).optional(),
@@ -114,13 +117,16 @@ function parseArgs(
 ): Result<AskUserChoiceArgs, AppError> {
   const parsed = baseParse(args)
   if (!parsed.ok) return parsed
-  // A single/multi card that names an entityType but brings no options is an
-  // entity card: the model only picked the wrong kind.
+  // A single/multi card that names an entityType and brings no options (or
+  // more than fit) is an entity card: the model only picked the wrong kind
+  // (its own options are dropped, the server lists the real ones).
   const value =
     parsed.value.kind !== 'entity' &&
+    parsed.value.kind !== 'confirm' &&
     parsed.value.entityType &&
-    (parsed.value.options?.length ?? 0) === 0
-      ? { ...parsed.value, kind: 'entity' as const }
+    ((parsed.value.options?.length ?? 0) === 0 ||
+      (parsed.value.options?.length ?? 0) > CHOICE_OPTIONS_MAX)
+      ? { ...parsed.value, kind: 'entity' as const, options: undefined }
       : parsed.value
   const question = sanitizeChoiceText(value.question, QUESTION_MAX)
   if (!question) return invalid('question: texto vazio')
@@ -138,7 +144,7 @@ function parseArgs(
     // so the user never sees a technical error chip for a harmless extra.
     if (value.kind === 'confirm') {
       if (given > 0) return invalid('options não é aceito em confirm')
-    } else if (given < CHOICE_OPTIONS_MIN) {
+    } else if (given < CHOICE_OPTIONS_MIN || given > CHOICE_OPTIONS_MAX) {
       return invalid(
         `${value.kind} exige de ${CHOICE_OPTIONS_MIN} a ${CHOICE_OPTIONS_MAX} options. Para listas, templates, conexões ou pessoas do workspace use kind=entity com entityType, sem options`,
       )
