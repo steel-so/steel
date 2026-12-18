@@ -37,6 +37,7 @@ import {
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
+  useCreateSteelAiConversation,
   useSteelAiConversation,
   useSteelAiMessages,
   useSteelAiStream,
@@ -141,6 +142,22 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
     if (!navigate) return false
     navigate(`/${slug}/ai`)
   })
+  const startNew = useCreateSteelAiConversation(workspaceId)
+  function newChat() {
+    const agentId = conversation.data?.agentId
+    if (!agentId || startNew.isPending) return
+    startNew.mutate(
+      { agentId, startNew: true },
+      {
+        onSuccess: (fresh) => {
+          const path = `/${slug}/ai/${fresh.id}`
+          if (navigate) navigate(path)
+          else window.location.assign(path)
+        },
+        onError: (error) => notify.error(error),
+      },
+    )
+  }
   useShortcut('ai.approve', () => {
     const buttons = document.querySelectorAll<HTMLButtonElement>(
       '[data-ai-approve]:not(:disabled)',
@@ -566,6 +583,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
             ) : null}
             <SteelAiComposer
               agentName={chatAgent.data?.name}
+              onNewChat={conversation.data?.agentId ? newChat : undefined}
+              newChatBusy={startNew.isPending || history.length === 0}
               containerRef={composerRef}
               value={draft}
               onChange={setDraft}
