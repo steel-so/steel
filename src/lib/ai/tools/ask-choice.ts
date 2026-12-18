@@ -162,7 +162,7 @@ export const askUserChoiceTool: SteelAiTool<AskUserChoiceArgs> = {
   module: null,
   kind: 'READ',
   description:
-    'Faz UMA pergunta estruturada ao usuário, mostrada como cartão com opções clicáveis. Use no lugar de perguntar em texto. kind: "single" (uma opção), "multi" (várias), "confirm" (sim/não de uma pergunta de conversa; NÃO substitui a confirmação de uma ação que grava) ou "entity" (o usuário escolhe um registro do workspace: informe só entityType — mailing_list, whatsapp_template, campaign_channel ou whatsapp_connection — e opcionalmente search; o servidor lista as opções, não envie options). Em single/multi envie de 2 a 12 options com id curto (letras, números, _ . : -), label curto e description opcional. allowOther=true acrescenta "Outro…" para resposta livre. Só lê: não grava nada. Depois de chamar, pare e espere a resposta do usuário.',
+    'Faz UMA pergunta estruturada ao usuário, mostrada como cartão com opções clicáveis. Use no lugar de perguntar em texto. kind: "single" (uma opção), "multi" (várias), "confirm" (sim/não de uma pergunta de conversa; NÃO substitui a confirmação de uma ação que grava) ou "entity" (o usuário escolhe um registro do workspace: informe só entityType — mailing_list, whatsapp_template, campaign_channel, whatsapp_connection ou email_template — e opcionalmente search; o servidor lista as opções, não envie options). Em single/multi envie de 2 a 12 options com id curto (letras, números, _ . : -), label curto e description opcional. allowOther=true acrescenta "Outro…" para resposta livre. Só lê: não grava nada. Depois de chamar, pare e espere a resposta do usuário.',
   parameters: {
     type: 'object',
     properties: {

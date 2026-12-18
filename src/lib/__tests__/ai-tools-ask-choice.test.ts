@@ -20,11 +20,15 @@ import {
 } from '@/src/lib/ai/tools/registry'
 import { parseToolResult } from '@/src/lib/ai/tools/tool-result'
 import { err, ok } from '@/src/lib/result'
+import { CrmEmailTemplateService } from '@/src/services/crm-email-template.service'
 import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
 import { WhatsAppConnectionService } from '@/src/services/whatsapp-connection.service'
 import { WhatsAppTemplateService } from '@/src/services/whatsapp-template.service'
 import { ctx, expectErr, expectOk, WS } from './ai-tools-crm.fixtures'
 
+vi.mock('@/src/services/crm-email-template.service', () => ({
+  CrmEmailTemplateService: { list: vi.fn() },
+}))
 vi.mock('@/src/services/crm-mailing-list.service', () => ({
   CrmMailingListService: { list: vi.fn() },
 }))
@@ -36,6 +40,7 @@ vi.mock('@/src/services/whatsapp-template.service', () => ({
 }))
 
 const lists = vi.mocked(CrmMailingListService.list)
+const emailTemplates = vi.mocked(CrmEmailTemplateService.list)
 const connections = vi.mocked(WhatsAppConnectionService.list)
 const templates = vi.mocked(WhatsAppTemplateService.list)
 
@@ -467,6 +472,36 @@ describe('ask_user_choice — entity options (server side)', () => {
     expect(data.options).toEqual([
       { id: 't1', label: 'promo_natal', description: 'pt_BR' },
     ])
+  })
+
+  it('should list the workspace e-mail templates by name only', async () => {
+    emailTemplates.mockResolvedValue(
+      ok([
+        { id: 'e1', name: 'Promo Natal', subject: 'Oferta ana@example.com' },
+        { id: 'e2', name: '', subject: 'x' },
+      ] as never),
+    )
+    const data = await dataOf({
+      question: 'Qual visual de e-mail?',
+      kind: 'entity',
+      entityType: 'email_template',
+    })
+    expect(data.status).toBe('awaiting_user')
+    expect(data.options).toEqual([
+      { id: 'e1', label: 'Promo Natal' },
+      { id: 'e2', label: 'Template sem nome' },
+    ])
+    expect(JSON.stringify(data)).not.toContain('example.com')
+  })
+
+  it('should return the permission error when the user cannot view e-mail templates', async () => {
+    emailTemplates.mockResolvedValue(err(forbidden('Sem permissão')))
+    const out = await exec({
+      question: 'Qual visual?',
+      kind: 'entity',
+      entityType: 'email_template',
+    })
+    expectErr(out, 'FORBIDDEN')
   })
 
   it('should list connected sending numbers as whatsapp_connection without the phone', async () => {

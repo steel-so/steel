@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import { validationError } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCampaignChannelEnum } from '@/src/schemas/crm-campaign.schema'
+import { CrmEmailTemplateService } from '@/src/services/crm-email-template.service'
 import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
 import { WhatsAppConnectionService } from '@/src/services/whatsapp-connection.service'
 import { WhatsAppTemplateService } from '@/src/services/whatsapp-template.service'
@@ -30,6 +31,7 @@ export const CHOICE_ENTITY_TYPES = [
   'whatsapp_template',
   'campaign_channel',
   'whatsapp_connection',
+  'email_template',
 ] as const
 export type ChoiceEntityType = (typeof CHOICE_ENTITY_TYPES)[number]
 
@@ -146,6 +148,20 @@ const RESOLVERS: Record<ChoiceEntityType, Resolver> = {
           (a, b) =>
             (a.id === 'WHATSAPP' ? 0 : 1) - (b.id === 'WHATSAPP' ? 0 : 1),
         ),
+    )
+  },
+
+  // Visual e-mail templates of the workspace (CRM > e-mail, VIEW permission).
+  async email_template(ctx) {
+    const templates = await CrmEmailTemplateService.list(
+      ctx.actorId,
+      ctx.workspaceId,
+    )
+    if (!templates.ok) return templates
+    return ok(
+      templates.value.map((template) =>
+        option(template.id, template.name || 'Template sem nome'),
+      ),
     )
   },
 
