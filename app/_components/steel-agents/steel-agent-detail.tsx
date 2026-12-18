@@ -306,13 +306,19 @@ function SteelAgentDetailView({
               <h1 className='min-w-0 break-words font-semibold text-lg'>
                 {data.name}
               </h1>
-              <SteelAgentStatusSwitch
-                workspaceId={workspaceId}
-                slug={slug}
-                agent={data}
-                canEdit={data.canEdit ?? canEditAgent}
-                canManage={canManage}
-              />
+              {data.isSystem ? (
+                <Badge variant={data.enabled ? 'secondary' : 'outline'}>
+                  {data.enabled ? 'Ativo' : 'Pausado'}
+                </Badge>
+              ) : (
+                <SteelAgentStatusSwitch
+                  workspaceId={workspaceId}
+                  slug={slug}
+                  agent={data}
+                  canEdit={data.canEdit ?? canEditAgent}
+                  canManage={canManage}
+                />
+              )}
             </div>
             <p className='text-muted-foreground text-sm'>
               {describeTrigger(data, catalog.data?.events)}

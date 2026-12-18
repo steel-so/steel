@@ -39,6 +39,10 @@ function setup() {
   mockFetch([
     { match: /\/agents\/ag1$/, data: agent('ag1', 'Triagem') },
     { match: /\/agents\/ag2$/, data: agent('ag2', 'Funil') },
+    {
+      match: /\/agents\/ag3$/,
+      data: { ...agent('ag3', 'Steel AI'), isSystem: true },
+    },
     { match: /\/agents\/catalog$/, data: { canManage: true, events: [] } },
     { match: /\/agents\/ag\d\/runs/, data: [] },
     {
@@ -84,5 +88,13 @@ describe('<SteelAgentDetail />', () => {
     renderSteelAi(detail('ag1'))
     await screen.findByRole('heading', { name: 'Triagem' })
     expect(screen.getByRole('switch', { name: 'Pausar agente' })).toBeTruthy()
+  })
+
+  it('hides the status switch for the system agent', async () => {
+    setup()
+    renderSteelAi(detail('ag3'))
+    await screen.findByRole('heading', { name: 'Steel AI' })
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.getByText('Ativo')).toBeTruthy()
   })
 })
