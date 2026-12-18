@@ -37,3 +37,18 @@ reaproveita o mesmo componente da página do agente, sem duplicá-lo.
 ## Atualização
 
 A página `/ai/agentes/[agentId]` deixa de existir como tela: ela redireciona para o chat do agente com o painel aberto (`/ai?agent=<id>&config=1`). A configuração do agente vive só nesse painel (engrenagem do chat).
+
+## Emenda: "Novo chat" no menu "+" do composer
+
+A 0079 diz que a conversa do agente é única e que "Novo chat" sai. O membro pediu
+o item de volta no menu "+" do composer. Esta emenda não reescreve a 0079:
+
+- "Novo chat" arquiva a conversa ativa do par (agente, usuário) e abre uma nova
+  (`startNew` em `POST` de conversas, que grava `archivedAt`). Continua uma só
+  conversa ativa por par.
+- `startNew` só roda depois de validar que o usuário é membro do workspace e que
+  o agente pertence a ele e pode conversar agora (a mesma checagem do abrir).
+  A busca da conversa ativa filtra por workspace, usuário e agente.
+- A conversa arquivada vira histórico somente leitura: o envio de mensagens
+  recusa conversa com `archivedAt`.
+- Sem mudança de schema (a coluna `archivedAt` já existe).
