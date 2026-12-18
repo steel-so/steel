@@ -428,6 +428,19 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   }
   for (const tool of pinned) take(tool)
 
+  // The tool the request is plainly about enters even when the platform tools
+  // already used the budget: a few hundred tokens beat answering in text.
+  const intended = new Set<string>([
+    ...(guided ? ['crm_campaign_open_wizard'] : []),
+    ...(wantsNewLeads(input.message)
+      ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
+      : []),
+  ])
+  for (const name of intended) {
+    const tool = byName.get(name)
+    if (tool) take(tool)
+  }
+
   let modules = detectModules(input.message)
   if (modules.length === 0) {
     const fromPinned = MODULE_ORDER.filter((m) =>

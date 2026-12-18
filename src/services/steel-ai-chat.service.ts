@@ -694,18 +694,20 @@ async function* runTurn(
           workspaceId: input.workspaceId,
           conversationId: conversation.id,
           message: cause instanceof Error ? cause.message : String(cause),
-          errorName: cause instanceof Error ? cause.name : typeof cause,
-          status:
-            typeof (cause as { status?: unknown })?.status === 'number'
-              ? (cause as { status: number }).status
-              : undefined,
           // Where it was thrown (provider, tool plumbing or card readers).
           stack:
             cause instanceof Error
               ? cause.stack?.split('\n').slice(0, 6).join(' | ')
               : undefined,
         },
-        { model: call.model.key },
+        {
+          model: call.model.key,
+          errorName: cause instanceof Error ? cause.name : typeof cause,
+          status:
+            typeof (cause as { status?: unknown })?.status === 'number'
+              ? (cause as { status: number }).status
+              : undefined,
+        },
       ),
     )
     // What was consumed before the failure still counts against the quota.
