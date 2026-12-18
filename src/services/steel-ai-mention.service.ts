@@ -1,7 +1,7 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { steelAgentsPaused, validationError } from '@/src/errors/app-error'
+import { forbidden, steelAgentsPaused, validationError } from '@/src/errors/app-error'
 import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -29,6 +29,7 @@ import {
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { assertMember } from './authz'
+import { canRunSteelAgent } from './steel-agent.service'
 import { executeSteelAgentRun } from './steel-agent-runner'
 
 /**
@@ -94,7 +95,7 @@ function failure(
 
 export const SteelAiMentionService = {
   /**
-   * Validates the mentions of a message: the person may use agents, the
+   * Validates the mentions of a message: the person may run each agent (owner or manager), the
    * emergency stop is off and every target exists in the workspace and can
    * be mentioned. Fails the whole message on the first problem. Never throws.
    */
@@ -126,6 +127,14 @@ export const SteelAiMentionService = {
     for (const id of ids) {
       const agent = await SteelAgentRepository.findById(id, workspaceId)
       if (!agent.ok) return agent
+      // Same rule as the "Executar" button: owner or agent manager.
+      if (!canRunSteelAgent(membership.value, agent.value, actorId)) {
+        return err(
+          forbidden(
+            `Você só pode mencionar agentes que você executa (os seus ou, se gerencia agentes, qualquer um). "${agent.value.name}" não está nessa lista.`,
+          ),
+        )
+      }
       const reason = mentionBlockReason(agent.value, chatAgentId)
       if (reason) return err(validationError(reason))
       // The run acts as the owner: someone who left cannot be mentioned.

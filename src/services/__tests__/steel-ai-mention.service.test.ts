@@ -35,6 +35,13 @@ const runs = vi.mocked(SteelAgentRunRepository)
 const delegates = vi.mocked(SteelAgentDelegateRepository)
 const policies = vi.mocked(SteelAgentPolicyRepository)
 
+const MEMBER = {
+  role: 'MEMBER' as const,
+  isPrivileged: false,
+  permissions: null,
+}
+const ADMIN = { role: 'ADMIN' as const, isPrivileged: true, permissions: null }
+
 function agentRow(
   overrides: Parameters<typeof createFakeSteelAgentWithRelations>[0] = {},
 ) {
@@ -42,13 +49,14 @@ function agentRow(
     id: 'a2',
     name: 'Financeiro',
     mode: 'BOTH',
+    ownerId: 'u1',
     ...overrides,
   })
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(assertMember).mockResolvedValue(ok(createFakeMembership()))
+  vi.mocked(assertMember).mockResolvedValue(ok(MEMBER))
   policies.find.mockResolvedValue(ok(null))
   agents.findById.mockResolvedValue(ok(agentRow()))
   vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
@@ -78,6 +86,32 @@ describe('SteelAiMentionService.resolve()', () => {
       resource: 'steel-agents',
       action: 'VIEW',
     })
+  })
+
+  it('refuses (403) a member mentioning an agent of someone else', async () => {
+    agents.findById.mockResolvedValue(ok(agentRow({ ownerId: 'other' })))
+    const error = expectErr(
+      await SteelAiMentionService.resolve('u1', 'ws1', 'a1', [
+        { agentId: 'a2' },
+      ]),
+      'FORBIDDEN',
+    )
+    expect(error.message).toContain('Financeiro')
+  })
+
+  it('allows the owner and a manager to mention', async () => {
+    expectOk(
+      await SteelAiMentionService.resolve('u1', 'ws1', 'a1', [
+        { agentId: 'a2' },
+      ]),
+    )
+    agents.findById.mockResolvedValue(ok(agentRow({ ownerId: 'other' })))
+    vi.mocked(assertMember).mockResolvedValue(ok(ADMIN))
+    expectOk(
+      await SteelAiMentionService.resolve('u1', 'ws1', 'a1', [
+        { agentId: 'a2' },
+      ]),
+    )
   })
 
   it('refuses an agent whose owner is no longer a member', async () => {
