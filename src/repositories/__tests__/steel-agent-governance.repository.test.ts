@@ -408,6 +408,24 @@ describe('SteelAgentDelegateRepository', () => {
         ),
       ),
     ).toEqual([])
+    const system = await prisma.steelAgent.create({
+      data: {
+        workspaceId: workspace.id,
+        systemKey: 'steel-ai',
+        name: 'Steel AI',
+        instructions: 'x',
+        triggerType: 'MANUAL',
+        mode: 'CHAT',
+      },
+    })
+    expect(
+      expectOk(
+        await SteelAgentDelegateRepository.existingInWorkspace(workspace.id, [
+          a.id,
+          system.id,
+        ]),
+      ),
+    ).toEqual([a.id])
     await SteelAgentRepository.update(a.id, {}, undefined, [b.id])
     await SteelAgentRepository.update(foreign.id, {}, undefined, [])
     expect(

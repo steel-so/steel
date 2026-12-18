@@ -276,7 +276,7 @@ async function validateDelegates(
   if (existing.value.length !== unique.length) {
     return err(
       steelAgentDelegateInvalid(
-        'Algum agente escolhido para delegação não existe neste workspace.',
+        'Algum agente escolhido para delegação não existe neste workspace ou não aceita delegação (o Steel AI não aceita).',
       ),
     )
   }
