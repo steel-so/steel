@@ -335,6 +335,7 @@ export function SteelCustomAgentSettings({
             workspaceId={workspaceId}
             slug={slug}
             agentId={agent.id}
+            canAdd={canEdit}
           />
         ) : null}
         {screen === 'routines' ? routines : null}

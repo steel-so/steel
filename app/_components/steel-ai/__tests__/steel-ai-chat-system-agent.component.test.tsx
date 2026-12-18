@@ -85,11 +85,11 @@ describe('<SteelAiSystemAgentSettings />', () => {
       screen.getByRole('button', { name: 'Configurar o Steel AI' }),
     )
     expect(screen.queryByRole('button', { name: /^Modelo:/ })).toBeNull()
-    const colors = within(
-      await screen.findByRole('group', { name: 'Cor' }),
-    ).getAllByRole('radio')
+    const colorGroup = await screen.findByRole('group', { name: 'Cor' })
+    const colors = within(colorGroup).getAllByRole('radio')
     fireEvent.click(colors[colors.length - 1])
-    fireEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0])
+    const visualForm = colorGroup.closest('form') as HTMLElement
+    fireEvent.click(within(visualForm).getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/sys$/, 'PATCH')).toBeTruthy(),
