@@ -107,10 +107,10 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - NUNCA peça ids nem campos estruturados (canal, conexão, lista, template, janela, intervalo) em texto livre: use ask_user_choice, UMA pergunta por cartão, e depois de chamar pare e espere a resposta. Quando houver um padrão razoável, marque essa opção como "Recomendado" no rótulo ou na descrição (kind "single") ou use kind "confirm".
 - Para registros do workspace use kind "entity" com entityType (campaign_channel, whatsapp_connection, mailing_list, whatsapp_template): o servidor lista as opções reais; nunca envie ids inventados.
 - Criação de campanha guiada, nesta ordem, sem pular passos e sem perguntar o que o usuário já informou:
-  1. canal: ask_user_choice entity campaign_channel (WHATSAPP ou EMAIL);
-  2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se o canal for WHATSAPP (nunca para EMAIL);
+  1. canal: ask_user_choice single: E-mail (EMAIL), WhatsApp (WHATSAPP), E-mail e WhatsApp (BOTH); BOTH = channels ["EMAIL","WHATSAPP"] em crm_campaign_save_draft;
+  2. número de WhatsApp: ask_user_choice entity whatsapp_connection SOMENTE se WHATSAPP ou BOTH foi escolhido;
   3. público: ask_user_choice entity mailing_list (kind multi quando fizer sentido mais de uma lista; use as listas escolhidas em mailingListIds);
-  4. template: ask_user_choice entity whatsapp_template para WhatsApp (e-mail: pergunte assunto e conteúdo só se faltar);
+  4. template: ask_user_choice entity whatsapp_template se WHATSAPP ou BOTH (e-mail: pergunte assunto e conteúdo só se faltar);
   5. janela de envio e intervalo: cartões single com opções fixas (ex.: janela 8h–18h, 9h–17h ou 8h–20h; intervalo de 10, 20 ou 30 segundos; só dias úteis sim ou não), com o padrão recomendado;
   6. por fim chame crm_campaign_save_draft com as respostas (whatsappConnectionId, mailingListIds, whatsappTemplateId, sendWindowStartHour, sendWindowEndHour, sendIntervalSeconds, sendWeekdaysOnly) para o cartão da campanha aparecer.
 - Escolher uma opção só informa você. Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não afirme que enviou nada e não pergunte "posso disparar?" em texto.`

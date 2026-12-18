@@ -25,7 +25,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL). Editar: campaignId e só o que muda. Público: mailingListIds (ids REAIS de listas do workspace, como o mailingListId devolvido pela importação do Apollo; NUNCA invente ou deduza ids: se não souber, não envie e pergunte; se a resposta listar as listas disponíveis, use um id delas antes de repetir). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado, agendado nem iniciado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (o primeiro sai primeiro; WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds (ids REAIS de listas do workspace, como o mailingListId devolvido pela importação do Apollo; NUNCA invente ou deduza ids: se não souber, não envie e pergunte; se a resposta listar as listas disponíveis, use um id delas antes de repetir). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela de envio, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna issues: o que falta para iniciar o disparo, outro passo com confirmação própria.',
   parameters: {
     type: 'object',
     properties: {
@@ -38,6 +38,14 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
         type: 'string',
         enum: ['WHATSAPP', 'EMAIL'],
         description: 'Canal da campanha (obrigatório ao criar).',
+      },
+      channels: {
+        type: 'array',
+        items: { type: 'string', enum: ['WHATSAPP', 'EMAIL'] },
+        minItems: 1,
+        maxItems: 2,
+        description:
+          'Canais da campanha (campanha multicanal: os dois). O primeiro sai primeiro. Tem prioridade sobre channel.',
       },
       mailingListIds: {
         type: 'array',
@@ -86,7 +94,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
         'Só salva o rascunho: nada é enviado nem agendado. O disparo é um passo separado, com confirmação própria.',
       fields: afterFields([
         ['Nome', args.name],
-        ['Canal', args.channel ? CHANNEL_LABEL[args.channel] : null],
+        ['Canal', channelsLabel(args)],
         ['Listas', args.mailingListIds],
         ['Template WhatsApp', args.whatsappTemplateId],
         ['Texto WhatsApp', args.whatsappText],
@@ -122,6 +130,14 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+function channelsLabel(args: {
+  channel?: 'WHATSAPP' | 'EMAIL'
+  channels?: ('WHATSAPP' | 'EMAIL')[]
+}): string | null {
+  const list = args.channels ?? (args.channel ? [args.channel] : [])
+  return list.length > 0 ? list.map((c) => CHANNEL_LABEL[c]).join(' e ') : null
 }
 
 function windowOf(args: {

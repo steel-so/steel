@@ -134,6 +134,24 @@ describe('<SteelAiCampaignCard />', () => {
     ).toBe('/acme/crm/campaigns/camp_1')
   })
 
+  it('shows both channels on a multichannel draft', () => {
+    renderSteelAi(
+      <SteelAiCampaignCard
+        card={{
+          kind: 'campaign_draft',
+          campaignId: 'camp_2',
+          name: 'Boas-vindas',
+          channel: 'EMAIL',
+          channels: ['EMAIL', 'WHATSAPP'],
+          created: true,
+          lists: 1,
+          issues: [],
+        }}
+      />,
+    )
+    expect(screen.getByText('E-mail e WhatsApp')).toBeTruthy()
+  })
+
   it('shows the launch result', () => {
     renderSteelAi(
       <SteelAiCampaignCard

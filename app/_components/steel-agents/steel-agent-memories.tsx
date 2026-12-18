@@ -15,38 +15,54 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { notify } from '@/lib/notify'
 import { useAiMemories, useCreateAiMemory } from '@/src/hooks/use-ai-memory'
 import { MEMORY_MAX_CHARS } from '@/src/lib/ai/context/memory-guard'
 import type { AiMemoryScopeDTO } from '@/types/ai-memory'
-import { SteelAgentMemoryList } from './steel-agent-memory-list'
+import {
+  ALWAYS_USE_FULL_HINT,
+  ALWAYS_USE_HINT,
+  ALWAYS_USE_LIMIT,
+  SteelAgentMemoryList,
+} from './steel-agent-memory-list'
 
 function NewMemory({
   workspaceId,
   agentId,
   canManageWorkspace,
+  alwaysUseFull,
   onDone,
 }: {
   workspaceId: string
   agentId: string
   canManageWorkspace: boolean
+  alwaysUseFull: boolean
   onDone: () => void
 }) {
   const create = useCreateAiMemory(workspaceId, agentId)
   const [content, setContent] = useState('')
   const [scope, setScope] = useState<AiMemoryScopeDTO>('PERSONAL')
+  const [alwaysUse, setAlwaysUse] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function add() {
     const text = content.trim()
     if (!text || create.isPending) return
+    setError(null)
     try {
-      await create.mutateAsync({ scope, content: text })
+      await create.mutateAsync({
+        scope,
+        content: text,
+        ...(alwaysUse ? { alwaysUse } : {}),
+      })
       onDone()
-    } catch (error) {
-      notify.error(
-        error instanceof Error ? error.message : 'Não foi possível salvar.',
-      )
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Não foi possível salvar.'
+      setError(message)
+      notify.error(message)
     }
   }
 
@@ -81,6 +97,27 @@ function NewMemory({
             <option value='WORKSPACE'>Todo o workspace</option>
           </select>
         </label>
+      ) : null}
+      <div className='flex items-start gap-3'>
+        <Switch
+          aria-labelledby='new-memory-always-use-label'
+          checked={alwaysUse}
+          disabled={alwaysUseFull && !alwaysUse}
+          onCheckedChange={setAlwaysUse}
+        />
+        <div className='space-y-0.5 text-sm'>
+          <span id='new-memory-always-use-label' className='font-medium'>
+            Sempre usada
+          </span>
+          <p className='text-muted-foreground text-xs'>
+            {alwaysUseFull ? ALWAYS_USE_FULL_HINT : ALWAYS_USE_HINT}
+          </p>
+        </div>
+      </div>
+      {error ? (
+        <p role='alert' className='text-destructive text-xs'>
+          {error}
+        </p>
       ) : null}
       <div className='flex justify-end gap-2'>
         <Button type='button' variant='ghost' size='sm' onClick={onDone}>
@@ -121,6 +158,9 @@ export function SteelAgentMemories({
   const memories = useAiMemories(workspaceId, search, agentId)
   const data = memories.data
   const enabled = data?.memoryEnabled ?? true
+  const all = data ? [...data.workspace, ...data.personal] : []
+  const alwaysUseCount = all.filter((memory) => memory.alwaysUse).length
+  const alwaysUseFull = alwaysUseCount >= ALWAYS_USE_LIMIT
   const searching = search.trim().length > 0
 
   return (
@@ -151,6 +191,7 @@ export function SteelAgentMemories({
             workspaceId={workspaceId}
             agentId={agentId}
             canManageWorkspace={data.canManageWorkspace}
+            alwaysUseFull={alwaysUseFull}
             onDone={() => setAdding(false)}
           />
         ) : (
@@ -177,6 +218,10 @@ export function SteelAgentMemories({
           Não foi possível carregar as memórias.
         </p>
       ) : (
+        <>
+        <p className='px-1 text-muted-foreground text-xs'>
+          {alwaysUseCount} de {ALWAYS_USE_LIMIT} sempre usadas
+        </p>
         <SteelAgentMemoryList
           workspaceId={workspaceId}
           emptyText={
@@ -184,11 +229,19 @@ export function SteelAgentMemories({
           }
           groups={[
             {
-              id: 'all',
-              items: [...data.workspace, ...data.personal],
+              id: 'always',
+              title: 'Sempre usadas',
+              limit: ALWAYS_USE_LIMIT,
+              items: all.filter((memory) => memory.alwaysUse),
+            },
+            {
+              id: 'relevant',
+              title: 'Usadas quando relevantes',
+              items: all.filter((memory) => !memory.alwaysUse),
             },
           ]}
         />
+        </>
       )}
     </div>
   )

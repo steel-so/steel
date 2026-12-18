@@ -225,14 +225,16 @@ describe('ask_user_choice — validation', () => {
       askUserChoiceTool.parse({ question: 'Qual?', kind: 'entity' }),
       'VALIDATION_ERROR',
     )
-    expectErr(
-      askUserChoiceTool.parse({ ...SINGLE, entityType: 'campaign_channel' }),
-      'VALIDATION_ERROR',
-    )
-    expectErr(
-      askUserChoiceTool.parse({ ...SINGLE, search: 'x' }),
-      'VALIDATION_ERROR',
-    )
+    const lenient = askUserChoiceTool.parse({
+      ...SINGLE,
+      entityType: 'campaign_channel',
+      search: 'x',
+    })
+    expect(lenient.ok).toBe(true)
+    if (lenient.ok) {
+      expect(lenient.value.entityType).toBeUndefined()
+      expect(lenient.value.search).toBeUndefined()
+    }
   })
 })
 

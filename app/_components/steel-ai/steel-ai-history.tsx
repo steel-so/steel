@@ -9,6 +9,14 @@ import { useSteelAiWorkspace } from './steel-ai-context'
 
 export const STEEL_AI_UNTITLED = 'Nova conversa'
 
+// Fixed zone: server (UTC) and browser must print the same day, otherwise
+// React reports a hydration mismatch (#418) on a full page load.
+function formatUpdatedAt(value: string): string {
+  return new Date(value).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+  })
+}
+
 /**
  * Read-only history of an agent (ADR 0079): the older conversations that
  * were archived when the agent moved to one conversation per person. They
@@ -72,7 +80,7 @@ export function SteelAiHistory({
             >
               <span className='truncate'>{label}</span>
               <span className='shrink-0 text-muted-foreground text-xs tabular-nums'>
-                {new Date(conversation.updatedAt).toLocaleDateString('pt-BR')}
+                {formatUpdatedAt(conversation.updatedAt)}
               </span>
             </Link>
           </li>

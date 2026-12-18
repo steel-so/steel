@@ -61,6 +61,21 @@ describe('SaveCrmCampaignDraftSchema', () => {
     ).toBe(true)
   })
 
+  it('creates with channels instead of channel', () => {
+    expect(
+      SaveCrmCampaignDraftSchema.safeParse({
+        name: 'X',
+        channels: ['EMAIL', 'WHATSAPP'],
+      }).success,
+    ).toBe(true)
+    expect(
+      SaveCrmCampaignDraftSchema.safeParse({
+        name: 'X',
+        channels: ['EMAIL', 'EMAIL'],
+      }).success,
+    ).toBe(false)
+  })
+
   it('accepts an edit by campaignId alone and refuses form + url together', () => {
     expect(
       SaveCrmCampaignDraftSchema.safeParse({ campaignId: 'c1' }).success,
@@ -209,6 +224,49 @@ describe('CrmCampaignDraftService.save', () => {
     })
     expect(dto).not.toHaveProperty('destinationType')
     expect(out.channel).toBe('EMAIL')
+  })
+
+  it('turns both channels on and sends the first listed first', async () => {
+    create.mockResolvedValue(ok(detail()))
+    update.mockResolvedValue(
+      ok(detail({ emailEnabled: true, whatsappEnabled: true })),
+    )
+
+    const out = expectOk(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({ name: 'N', channels: ['WHATSAPP', 'EMAIL'] }),
+      ),
+    )
+
+    const dto = update.mock.calls[0][3] as Record<string, unknown>
+    expect(dto).toMatchObject({
+      emailEnabled: true,
+      whatsappEnabled: true,
+      firstChannel: 'WHATSAPP',
+    })
+    expect(dto).not.toHaveProperty('scheduledAt')
+    expect(out.channels).toEqual(['EMAIL', 'WHATSAPP'])
+  })
+
+  it('keeps one channel when channels lists only one', async () => {
+    create.mockResolvedValue(ok(detail()))
+    update.mockResolvedValue(ok(detail({ whatsappEnabled: false })))
+
+    expectOk(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({ name: 'N', channels: ['EMAIL'] }),
+      ),
+    )
+
+    expect(update.mock.calls[0][3]).toMatchObject({
+      emailEnabled: true,
+      whatsappEnabled: false,
+      firstChannel: 'EMAIL',
+    })
   })
 
   it('updates an existing draft without creating another', async () => {

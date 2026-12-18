@@ -26,6 +26,7 @@ const saved = {
   status: 'DRAFT' as const,
   created: true,
   channel: 'WHATSAPP' as const,
+  channels: ['WHATSAPP' as const],
   mailingListIds: ['list-1'],
   issues: [{ step: 'content' as const, message: 'Escolha o template' }],
 }
@@ -120,13 +121,61 @@ describe('crm_campaign_save_draft', () => {
     })
 
     save.mockResolvedValue(
-      ok({ ...saved, channel: 'EMAIL' as const, issues: [] }),
+      ok({
+        ...saved,
+        channel: 'EMAIL' as const,
+        channels: ['EMAIL' as const],
+        issues: [],
+      }),
     )
     expectOk(await run(crmCampaignSaveDraftTool, emailArgs))
     expect(save).toHaveBeenCalledWith(
       ctx.actorId,
       WS,
       expect.objectContaining({ channel: 'EMAIL', emailSubject: 'Novidades' }),
+    )
+  })
+
+  it('accepts a multichannel draft (channels) and shows both channels', async () => {
+    const bothArgs = {
+      name: 'Boas-vindas',
+      channels: ['EMAIL', 'WHATSAPP'],
+      mailingListIds: ['list-1'],
+    }
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, bothArgs),
+    )
+    const fields = Object.fromEntries(
+      (preview.fields ?? []).map((f) => [f.label, f.after]),
+    )
+    expect(fields).toMatchObject({ Canal: 'E-mail e WhatsApp' })
+
+    save.mockResolvedValue(
+      ok({
+        ...saved,
+        channel: 'EMAIL' as const,
+        channels: ['EMAIL' as const, 'WHATSAPP' as const],
+      }),
+    )
+    expectOk(await run(crmCampaignSaveDraftTool, bothArgs))
+    expect(save).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ channels: ['EMAIL', 'WHATSAPP'] }),
+    )
+  })
+
+  it('refuses a repeated or unknown channel in channels', () => {
+    expectErr(
+      crmCampaignSaveDraftTool.parse({
+        ...args,
+        channels: ['EMAIL', 'EMAIL'],
+      }),
+      'VALIDATION_ERROR',
+    )
+    expectErr(
+      crmCampaignSaveDraftTool.parse({ ...args, channels: ['SMS'] }),
+      'VALIDATION_ERROR',
     )
   })
 
