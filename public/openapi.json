@@ -25652,6 +25652,21 @@
                       }
                     },
                     "required": ["toolCallId"]
+                  },
+                  "mentions": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "agentId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": ["agentId"]
+                    }
                   }
                 }
               },
@@ -227409,6 +227424,21 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AiAttachment"
+            }
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["agentId", "name"]
             }
           },
           "createdAt": {
