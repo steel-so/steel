@@ -85,8 +85,12 @@ export function SteelAiModelSelector({
   defaultKey: string | null
   /** Model the agent stores; null = the workspace default. */
   value: string | null
-  /** `null` = back to the workspace default. */
-  onChange: (modelKey: string | null) => void
+  /**
+   * `null` = back to the workspace default. `clearEffort` is set when the new
+   * model takes no effort but one is stored: the caller drops it in the same
+   * update, so a single save carries both fields.
+   */
+  onChange: (modelKey: string | null, options?: { clearEffort: true }) => void
   /** Reasoning effort; null = the provider default. */
   effort?: AiReasoningEffort | null
   /** Omit to hide the effort footer (callers that do not store it). */
@@ -134,10 +138,14 @@ export function SteelAiModelSelector({
   function pick(model: AiChatModelDTO) {
     setOpen(false)
     if (model.key === currentKey) return
+    const nextKey = model.key === defaultKey ? null : model.key
     // A stale effort must not follow the agent to a model that takes none.
     const takesEffort = aiModelEffortLevels(model.key).length > 0
-    if (effort && onEffortChange && !takesEffort) onEffortChange(null)
-    onChange(model.key === defaultKey ? null : model.key)
+    if (effort && onEffortChange && !takesEffort) {
+      onChange(nextKey, { clearEffort: true })
+      return
+    }
+    onChange(nextKey)
   }
 
   return (

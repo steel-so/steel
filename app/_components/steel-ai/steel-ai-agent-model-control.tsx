@@ -50,8 +50,11 @@ export function SteelAiAgentModelControl({
       createdById === userId)
   if (!caps || caps.models.length === 0) return null
 
-  function change(next: string | null) {
+  function change(next: string | null, options?: { clearEffort: true }) {
+    // One mutate, so a failure is always reported (a second concurrent
+    // mutate would swallow the first one's onError).
     const patch: Partial<SteelAgentInput> = { modelKey: next }
+    if (options?.clearEffort) patch.reasoningEffort = null
     update.mutate(patch, { onError: notify.error })
   }
 

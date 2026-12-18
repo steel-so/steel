@@ -181,7 +181,13 @@ export function SteelCustomAgentWizard({
                 models={models}
                 defaultKey={capabilities.data?.modelKey ?? null}
                 value={answers.modelKey}
-                onChange={(key) => set('modelKey', key)}
+                onChange={(key, options) =>
+                  setAnswers((prev) => ({
+                    ...prev,
+                    modelKey: key,
+                    ...(options?.clearEffort ? { reasoningEffort: null } : {}),
+                  }))
+                }
                 effort={answers.reasoningEffort ?? null}
                 onEffortChange={(effort) => set('reasoningEffort', effort)}
                 align='start'

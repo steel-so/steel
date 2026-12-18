@@ -121,19 +121,20 @@ describe('SteelAiModelSelector', () => {
     expect(onChange).toHaveBeenCalledWith(null)
   })
 
-  it('clears a stale effort when switching to a model without effort', async () => {
+  it('reports the stale effort clear in the same change', async () => {
     const { onChange, onEffortChange } = setup({
       value: 'openai:gpt-5',
       effort: 'high',
     })
     openPopover()
     fireEvent.click(await screen.findByRole('button', { name: /^GPT-4o mini/ }))
-    expect(onEffortChange).toHaveBeenCalledWith(null)
-    expect(onChange).toHaveBeenCalledWith(null)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith(null, { clearEffort: true })
+    expect(onEffortChange).not.toHaveBeenCalled()
   })
 
   it('keeps the effort when the new model supports effort', async () => {
-    const { onEffortChange } = setup({
+    const { onChange, onEffortChange } = setup({
       models: [MINI, GPT5, SONNET],
       value: 'openai:gpt-5',
       effort: 'high',
@@ -143,6 +144,7 @@ describe('SteelAiModelSelector', () => {
       await screen.findByRole('button', { name: 'Anthropic (Claude)' }),
     )
     fireEvent.click(screen.getByRole('button', { name: /^Claude Sonnet 5/ }))
+    expect(onChange).toHaveBeenCalledWith('anthropic:claude-sonnet-5')
     expect(onEffortChange).not.toHaveBeenCalled()
   })
 

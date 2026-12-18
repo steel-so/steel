@@ -239,7 +239,10 @@ export function SteelCustomAgentSettings({
               models={models}
               defaultKey={capabilities.data?.modelKey ?? null}
               value={modelKey}
-              onChange={setModelKey}
+              onChange={(key, options) => {
+                setModelKey(key)
+                if (options?.clearEffort) setEffort(null)
+              }}
               effort={effort}
               onEffortChange={setEffort}
               readOnly={!canEdit}
