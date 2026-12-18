@@ -37,6 +37,7 @@ export function createFakeAiMemory(overrides?: Partial<AiMemory>): AiMemory {
     source: 'AUTO',
     sourceConversationId: null,
     agentId: null,
+    alwaysUse: false,
     createdById: null,
     lastUsedAt: null,
     createdAt: NOW,

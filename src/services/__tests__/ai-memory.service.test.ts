@@ -73,9 +73,15 @@ beforeEach(() => {
   repo.create.mockImplementation(async (data) =>
     ok(createFakeAiMemory({ id: 'new', ...data })),
   )
-  repo.updateContent.mockImplementation(async (id, content) =>
-    ok({ ...personalFact, id, content }),
+  repo.update.mockImplementation(async (id, patch) =>
+    ok({
+      ...personalFact,
+      id,
+      ...(patch.content !== undefined && { content: patch.content }),
+      ...(patch.alwaysUse !== undefined && { alwaysUse: patch.alwaysUse }),
+    }),
   )
+  repo.countAlwaysUse.mockResolvedValue(ok(0))
   repo.softDelete.mockImplementation(async (id) => ok({ ...personalFact, id }))
 })
 
@@ -118,6 +124,41 @@ describe('AiMemoryService.list()', () => {
 })
 
 describe('AiMemoryService.create()', () => {
+  it('refuses a new always-use fact past the cap', async () => {
+    repo.countAlwaysUse.mockResolvedValueOnce(ok(10))
+    const result = await AiMemoryService.create('u1', 'ws1', {
+      scope: 'PERSONAL',
+      content: 'Mais uma regra fixa',
+      alwaysUse: true,
+    })
+    expect(expectErr(result, 'CONFLICT').message).toBe(
+      'Limite de 10 memórias sempre usadas por agente atingido',
+    )
+    expect(repo.create).not.toHaveBeenCalled()
+    // Non always-use facts do not count against the cap.
+    repo.countAlwaysUse.mockResolvedValue(ok(10))
+    expectOk(
+      await AiMemoryService.create('u1', 'ws1', {
+        scope: 'PERSONAL',
+        content: 'Fato comum',
+      }),
+    )
+  })
+
+  it('stores the always-use flag when asked', async () => {
+    const dto = expectOk(
+      await AiMemoryService.create('u1', 'ws1', {
+        scope: 'PERSONAL',
+        content: 'Responda sempre em português',
+        alwaysUse: true,
+      }),
+    )
+    expect(dto.alwaysUse).toBe(true)
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ alwaysUse: true }),
+    )
+  })
+
   it('adds a personal fact by hand', async () => {
     const dto = expectOk(
       await AiMemoryService.create('u1', 'ws1', {
@@ -134,6 +175,7 @@ describe('AiMemoryService.create()', () => {
       source: 'MANUAL',
       sourceConversationId: null,
       agentId: null,
+      alwaysUse: false,
       createdById: 'u1',
     })
     expect(audit).toHaveBeenCalledWith(
@@ -211,12 +253,55 @@ describe('AiMemoryService.create()', () => {
 })
 
 describe('AiMemoryService.update()', () => {
+  it('refuses to pin past the always-use cap, but frees a slot when off', async () => {
+    repo.countAlwaysUse.mockResolvedValueOnce(ok(10))
+    expectErr(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+      'CONFLICT',
+    )
+    expect(repo.countAlwaysUse).toHaveBeenCalledWith('ws1', 'u1', null, 'p1')
+    expect(repo.update).not.toHaveBeenCalled()
+    // Turning it off never needs a slot.
+    repo.countAlwaysUse.mockResolvedValue(ok(10))
+    repo.findById.mockResolvedValue(ok({ ...personalFact, alwaysUse: true }))
+    expect(
+      expectOk(
+        await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: false }),
+      ).alwaysUse,
+    ).toBe(false)
+    // Now with a free slot, pinning works again.
+    repo.countAlwaysUse.mockResolvedValue(ok(9))
+    repo.findById.mockResolvedValue(ok(personalFact))
+    expectOk(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+    )
+    repo.countAlwaysUse.mockResolvedValueOnce(err(databaseError('down')))
+    expectErr(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+      'DATABASE_ERROR',
+    )
+  })
+
+  it('toggles alwaysUse without touching or guarding the content', async () => {
+    const dto = expectOk(
+      await AiMemoryService.update('u1', 'ws1', 'p1', { alwaysUse: true }),
+    )
+    expect(dto.alwaysUse).toBe(true)
+    expect(repo.update).toHaveBeenCalledWith('p1', {
+      content: undefined,
+      alwaysUse: true,
+    })
+  })
+
   it('edits the owner’s fact', async () => {
     const dto = expectOk(
       await AiMemoryService.update('u1', 'ws1', 'p1', { content: 'Novo' }),
     )
     expect(dto.content).toBe('Novo')
-    expect(repo.updateContent).toHaveBeenCalledWith('p1', 'Novo')
+    expect(repo.update).toHaveBeenCalledWith('p1', {
+      content: 'Novo',
+      alwaysUse: undefined,
+    })
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'update', targetId: 'p1' }),
     )
@@ -254,7 +339,7 @@ describe('AiMemoryService.update()', () => {
       await AiMemoryService.update('u1', 'ws1', 'zz', { content: 'x' }),
       'AI_MEMORY_NOT_FOUND',
     )
-    repo.updateContent.mockResolvedValueOnce(err(databaseError('down')))
+    repo.update.mockResolvedValueOnce(err(databaseError('down')))
     expectErr(
       await AiMemoryService.update('u1', 'ws1', 'p1', { content: 'x' }),
       'DATABASE_ERROR',
@@ -407,7 +492,10 @@ describe('AiMemoryService.forgetFromModel()', () => {
 describe('AiMemoryService.forPrompt() / markUsed()', () => {
   it('returns the newest facts, or null when memory is off', async () => {
     expect(expectOk(await AiMemoryService.forPrompt(ctx))).toHaveLength(2)
-    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', { take: 100 })
+    expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', {
+      take: 100,
+      alwaysUseFirst: true,
+    })
     memoryOn(false)
     expect(expectOk(await AiMemoryService.forPrompt(ctx))).toBeNull()
     settings.findByWorkspace.mockResolvedValueOnce(err(databaseError('down')))
@@ -453,6 +541,7 @@ describe('AiMemoryService per agent (isolation)', () => {
     expect(repo.listVisible).toHaveBeenCalledWith('ws1', 'u1', {
       take: 100,
       agentId: 'agentA',
+      alwaysUseFirst: true,
     })
   })
 

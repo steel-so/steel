@@ -20,6 +20,7 @@ import {
 } from '@/src/errors/app-error'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
+import { mentionRootAgentId } from '@/src/lib/steel-agents/mention'
 import { dbError } from './db-error'
 
 const AGENT_INCLUDE = {
@@ -684,24 +685,62 @@ export const SteelAgentDelegateRepository = {
     }
   },
 
-  /** `parentRunId` links, root first, for the cycle guard of a run. */
+  /**
+   * `parentRunId` links, root first, for the cycle guard of a run. A run
+   * started by an "@" mention has no parent run: the chat agent that started
+   * it (in its payload) is the root of the chain (ADR 0081).
+   */
   async runChain(runId: string): Promise<Result<string[]>> {
     try {
       const chain: string[] = []
       let cursor: string | null = runId
       for (let hop = 0; cursor && hop < 10; hop++) {
-        const run: { agentId: string; parentRunId: string | null } | null =
-          await prisma.steelAgentRun.findUnique({
-            where: { id: cursor },
-            select: { agentId: true, parentRunId: true },
-          })
+        const run: {
+          agentId: string
+          parentRunId: string | null
+          triggerPayload: Prisma.JsonValue
+        } | null = await prisma.steelAgentRun.findUnique({
+          where: { id: cursor },
+          select: {
+            agentId: true,
+            parentRunId: true,
+            triggerPayload: true,
+          },
+        })
         if (!run) break
         chain.unshift(run.agentId)
+        if (!run.parentRunId) {
+          const root = mentionRootAgentId(run.triggerPayload)
+          if (root) chain.unshift(root)
+        }
         cursor = run.parentRunId
       }
       return ok(chain)
     } catch (error) {
       return err(dbError('Failed to read the delegation chain', error))
+    }
+  },
+
+  /**
+   * Input + output tokens of every run below `runId` (children, grandchildren…),
+   * not counting the run itself: what a delegating run must add to its own use
+   * to know what its chain spent (shared budget, ADR 0081).
+   */
+  async descendantTokens(runId: string): Promise<Result<number>> {
+    try {
+      let total = 0
+      let level = [runId]
+      for (let hop = 0; level.length > 0 && hop < 4; hop++) {
+        const rows = await prisma.steelAgentRun.findMany({
+          where: { parentRunId: { in: level } },
+          select: { id: true, inputTokens: true, outputTokens: true },
+        })
+        for (const row of rows) total += row.inputTokens + row.outputTokens
+        level = rows.map((row) => row.id)
+      }
+      return ok(total)
+    } catch (error) {
+      return err(dbError('Failed to sum the delegated tokens', error))
     }
   },
 }

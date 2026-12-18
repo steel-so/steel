@@ -7,21 +7,25 @@ import {
 } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
 import {
-  resolveCustomAgentTab,
+  resolveAgentPanelStart,
   SteelCustomAgentSettings,
 } from '../steel-custom-agent-settings'
 
 vi.mock('@/lib/notify', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
-vi.mock('@/app/_components/steel-ai-memory/steel-ai-memory-page', () => ({
-  SteelAiMemoryPage: ({ agentId }: { agentId?: string }) => (
-    <p>memoria-do-agente {agentId}</p>
+vi.mock('../steel-agent-memories', () => ({
+  SteelAgentMemories: ({ agentId }: { agentId: string }) => (
+    <p>memorias-do-agente {agentId}</p>
   ),
+}))
+vi.mock('../steel-agent-skills-dialog', () => ({
+  SteelAgentSkillsDialog: ({ open }: { open: boolean }) =>
+    open ? <div role='dialog'>modal-habilidades</div> : null,
 }))
 vi.mock('@/app/_components/steel-ai-skills/steel-ai-skills-page', () => ({
   SteelAiSkillsPage: ({ agentId }: { agentId?: string }) => (
-    <p>habilidades-do-agente {agentId}</p>
+    <p>comandos-do-agente {agentId}</p>
   ),
 }))
 
@@ -29,23 +33,32 @@ const agent = {
   id: 'ag1',
   name: 'Atendente',
   description: null,
-  instructions: 'Atenda bem.',
+  instructions: 'Atenda bem.\nSeja breve.',
   mode: 'CHAT',
   modelKey: null,
   chatMode: null,
   reasoningEffort: null,
   avatarConfig: { color: 'blue' },
+  isSystem: false,
+  tools: [{ toolName: 'ws_overview', mode: 'APPROVAL' }],
   updatedAt: '2026-01-01T00:00:00.000Z',
 } as unknown as SteelAgentDTO
 
-function renderSettings(initialTab?: string) {
+function renderSettings(
+  initialTab?: string,
+  over: Partial<SteelAgentDTO> = {},
+  canEdit = true,
+) {
   const spy = mockFetch([
-    { match: /\/ai\/capabilities/, data: {
+    {
+      match: /\/ai\/capabilities/,
+      data: {
         modelKey: null,
         models: [],
         agentModeEnabled: true,
         autopilotEnabled: true,
-      } },
+      },
+    },
     {
       method: 'PATCH',
       match: /\/workspaces\/ws1\/agents\/ag1$/,
@@ -56,8 +69,8 @@ function renderSettings(initialTab?: string) {
     <SteelCustomAgentSettings
       workspaceId='ws1'
       slug='acme'
-      agent={agent}
-      canEdit
+      agent={{ ...agent, ...over }}
+      canEdit={canEdit}
       initialTab={initialTab}
       routines={<p>rotinas-existentes</p>}
     />,
@@ -66,75 +79,140 @@ function renderSettings(initialTab?: string) {
 }
 
 describe('SteelCustomAgentSettings', () => {
-  it('shows the eight tabs', () => {
+  it('has no tabs: sections stack in one column', () => {
     renderSettings()
+    expect(screen.queryByRole('tab')).toBeNull()
+    for (const name of ['Visual', 'Cérebro', 'Sabe']) {
+      expect(screen.getByRole('heading', { name })).toBeTruthy()
+    }
     for (const name of [
-      'Visual',
-      'Identidade',
-      'Cérebro',
       'Instruções',
-      'Faz',
-      'Memória',
+      'Memórias',
       'Habilidades',
+      'Comandos',
       'Rotinas',
     ]) {
-      expect(screen.getByRole('tab', { name })).toBeTruthy()
+      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeTruthy()
     }
+    expect(screen.getByLabelText('Nome')).toBeTruthy()
+    expect(screen.getByLabelText('Descrição')).toBeTruthy()
   })
 
-  it('falls back to the first tab for an unknown one', () => {
-    expect(resolveCustomAgentTab('nada')).toBe('visual')
-    expect(resolveCustomAgentTab('memory')).toBe('memory')
+  it('maps links (including legacy tab names) to where the panel opens', () => {
+    expect(resolveAgentPanelStart('nada')).toEqual({
+      screen: 'home',
+      skillsOpen: false,
+    })
+    expect(resolveAgentPanelStart('memory').screen).toBe('memories')
+    expect(resolveAgentPanelStart('routines').screen).toBe('routines')
+    expect(resolveAgentPanelStart('instructions').screen).toBe('instructions')
+    expect(resolveAgentPanelStart('skills').skillsOpen).toBe(true)
   })
 
-  it('embeds memory and skills filtered by this agent', () => {
-    renderSettings('memory')
-    expect(screen.getByText('memoria-do-agente ag1')).toBeTruthy()
+  it('opens the memories screen and goes back with the arrow', () => {
+    renderSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Memórias' }))
+    expect(screen.getByText('memorias-do-agente ag1')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Cérebro' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.getByRole('heading', { name: 'Cérebro' })).toBeTruthy()
   })
 
-  it('saves the default chat mode from the "Faz" tab', async () => {
-    const spy = renderSettings('does')
-    await waitFor(() =>
-      expect(
-        (screen.getByLabelText(/Build/) as HTMLInputElement).disabled,
-      ).toBe(false),
-    )
-    fireEvent.click(screen.getByLabelText(/Build/))
+  it('opens the routines screen from the home', () => {
+    renderSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Rotinas' }))
+    expect(screen.getByText('rotinas-existentes')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.queryByText('rotinas-existentes')).toBeNull()
+  })
+
+  it('opens the habilidades as a modal over the panel', () => {
+    renderSettings()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Habilidades/ }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    // The panel stays behind the modal.
+    expect(screen.getByRole('heading', { name: 'Cérebro' })).toBeTruthy()
+  })
+
+  it('opens the instructions screen and saves them', async () => {
+    const spy = renderSettings()
+    fireEvent.click(screen.getByRole('button', { name: /Instruções/ }))
+    fireEvent.change(screen.getByLabelText('Instruções'), {
+      target: { value: 'Novas instruções' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
+        instructions: 'Novas instruções',
+      }),
+    )
+  })
+
+  it('saves the chat mode from the Modo dropdown', async () => {
+    const spy = renderSettings()
+    const select = screen.getByLabelText('Modo') as HTMLSelectElement
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('option', { name: 'Build' }) as HTMLOptionElement)
+          .disabled,
+      ).toBe(false),
+    )
+    fireEvent.change(select, { target: { value: 'AGENT' } })
+    await waitFor(() =>
+      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
         chatMode: 'AGENT',
       }),
     )
   })
 
-  it('shows "Padrão da conversa" when the agent has no chat mode and can clear it', async () => {
-    renderSettings('does')
-    const unset = screen.getByLabelText(/Padrão da conversa/) as HTMLInputElement
-    expect(unset.checked).toBe(true)
+  it('offers "Padrão da conversa" and can clear the mode', async () => {
+    const spy = renderSettings(undefined, { chatMode: 'AGENT' })
+    fireEvent.change(screen.getByLabelText('Modo'), { target: { value: '' } })
     await waitFor(() =>
-      expect(
-        (screen.getByLabelText(/Build/) as HTMLInputElement).disabled,
-      ).toBe(false),
+      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
+        chatMode: null,
+      }),
     )
-    fireEvent.click(screen.getByLabelText(/Build/))
-    fireEvent.click(screen.getByLabelText(/Padrão da conversa/))
-    expect(
-      (screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true)
   })
 
-  it('saves the new name', async () => {
-    const spy = renderSettings('identity')
-    fireEvent.change(screen.getByLabelText('Nome'), {
-      target: { value: 'Atendente 2' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+  it('saves the name inline when the field loses focus', async () => {
+    const spy = renderSettings()
+    const name = screen.getByLabelText('Nome')
+    fireEvent.change(name, { target: { value: 'Atendente 2' } })
+    fireEvent.blur(name)
     await waitFor(() =>
-      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
+      expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
         name: 'Atendente 2',
       }),
     )
+  })
+
+  it('does not save an empty name', () => {
+    const spy = renderSettings()
+    const name = screen.getByLabelText('Nome') as HTMLInputElement
+    fireEvent.change(name, { target: { value: '  ' } })
+    fireEvent.blur(name)
+    expect(name.value).toBe('Atendente')
+    expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toBeUndefined()
+  })
+
+  it('locks every field without permission to edit', () => {
+    renderSettings(undefined, {}, false)
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).disabled).toBe(
+      true,
+    )
+    expect((screen.getByLabelText('Modo') as HTMLSelectElement).disabled).toBe(
+      true,
+    )
+  })
+
+  it('keeps only visual and model for the system agent', () => {
+    renderSettings(undefined, { isSystem: true })
+    expect(screen.getByRole('heading', { name: 'Visual' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Cérebro' })).toBeTruthy()
+    expect(screen.queryByLabelText('Nome')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Sabe' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rotinas' })).toBeNull()
   })
 })

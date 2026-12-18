@@ -15,6 +15,12 @@ import {
   successResponse,
 } from '@/utils/http-response'
 
+/**
+ * A turn with "@" mentions runs up to 3 child agents inline (60s each, ADR
+ * 0081), so the stream needs more than the platform default.
+ */
+export const maxDuration = 300
+
 type Params = { params: Promise<{ id: string; conversationId: string }> }
 
 export const GET = withAxiom(async (_request: NextRequest, ctx: Params) => {

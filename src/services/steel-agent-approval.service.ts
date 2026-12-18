@@ -16,6 +16,7 @@ import {
 import { isToolAllowed, resolveToolAccess } from '@/src/lib/ai/tools/registry'
 import { err, ok, type Result } from '@/src/lib/result'
 import { enqueueSteelAgentRun } from '@/src/lib/steel-agents/enqueue'
+import { readMentionPrincipal } from '@/src/lib/steel-agents/mention'
 import { runInSteelAgentContext } from '@/src/lib/steel-agents/run-context'
 import { toAiPendingActionDTO } from '@/src/mappers/ai-pending-action.mapper'
 import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
@@ -64,7 +65,12 @@ async function load(
   if (!run.ok) return run
   if (run.value.workspaceId !== workspaceId) return err(steelAgentRunNotFound())
 
+  // A run started by a mention (ADR 0081) asks the person who mentioned.
+  const askedPerson =
+    readMentionPrincipal(run.value.triggerPayload) !== null &&
+    run.value.startedById === actorId
   if (
+    !askedPerson &&
     run.value.agent.ownerId !== actorId &&
     !canManageSteelAgents(membership.value)
   ) {
@@ -164,6 +170,15 @@ export const SteelAgentApprovalService = {
     )
     if (!tool || !stillAllowed || !isToolAllowed(tool, access.value, 'AGENT')) {
       return err(aiToolNotAllowed())
+    }
+
+    // ADR 0081: what runs must also be allowed for the person who mentioned.
+    if (readMentionPrincipal(run.triggerPayload)) {
+      if (!run.startedById) return err(aiToolNotAllowed())
+      const person = await resolveToolAccess(run.startedById, workspaceId)
+      if (!person.ok || !isToolAllowed(tool, person.value, 'AGENT')) {
+        return err(aiToolNotAllowed())
+      }
     }
 
     const ctx = {

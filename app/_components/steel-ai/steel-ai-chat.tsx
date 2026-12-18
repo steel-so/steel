@@ -12,6 +12,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -28,7 +29,11 @@ import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/src/hooks/_fetch'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
-import { useSteelAgent } from '@/src/hooks/use-steel-agents'
+import {
+  useSteelAgent,
+  useSteelAgentCatalog,
+  useSteelAgents,
+} from '@/src/hooks/use-steel-agents'
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
@@ -54,6 +59,10 @@ import {
 } from './steel-ai-handoff'
 import { SteelAiChatStarters } from './steel-ai-chat-starters'
 import { STEEL_AI_UNTITLED } from './steel-ai-history'
+import {
+  mentionableAgents,
+  mentionedAgents,
+} from './steel-ai-mention-picker'
 import {
   AGENT_MODE_DISABLED_HINT,
   allowedSteelAiMode,
@@ -89,13 +98,24 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
 }
 
 function SteelAiChatView({ conversationId }: { conversationId: string }) {
-  const { workspaceId, slug, isAdmin } = useSteelAiWorkspace()
+  const { workspaceId, slug, isAdmin, userId } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
   const skills = useEnabledAiSkills(workspaceId)
   const conversation = useSteelAiConversation(workspaceId, conversationId)
   // Conversation of a custom agent: its avatar goes in the header.
   const chatAgent = useSteelAgent(workspaceId, conversation.data?.agentId ?? '')
+  const agents = useSteelAgents(workspaceId)
+  const agentCatalog = useSteelAgentCatalog(workspaceId)
+  const canManageAgents = agentCatalog.data?.canManage ?? false
+  const mentionAgents = useMemo(
+    () =>
+      mentionableAgents(agents.data, conversation.data?.agentId, {
+        userId,
+        canManage: canManageAgents,
+      }),
+    [agents.data, conversation.data?.agentId, userId, canManageAgents],
+  )
   const messages = useSteelAiMessages(workspaceId, conversationId)
   const stream = useSteelAiStream(workspaceId, conversationId)
   const updateConversation = useUpdateSteelAiConversation(workspaceId)
@@ -196,6 +216,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
         modelKey?: string | null
         /** Answer to a choice card (ids are revalidated on the server). */
         choiceAnswer?: SendAiMessageInput['choiceAnswer']
+        /** Agents mentioned with "@" (revalidated on the server). */
+        mentions?: { agentId: string }[]
       } = {},
     ) => {
       const text = content.trim()
@@ -212,6 +234,8 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
             !conversation.data?.agentId && { modelKey: options.modelKey }),
           attachmentIds: attachments.map((a) => a.id),
           ...(options.choiceAnswer && { choiceAnswer: options.choiceAnswer }),
+          ...(options.mentions &&
+            options.mentions.length > 0 && { mentions: options.mentions }),
         },
         { attachments },
       )
@@ -281,9 +305,13 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
   async function sendDraft() {
     const text = draft
     const attachments = files.ready
+    const mentions = mentionedAgents(text, mentionAgents).map((agent) => ({
+      agentId: agent.id,
+    }))
     setDraft('')
     const accepted = await submit(text, effectiveMode, {
       attachments,
+      mentions,
       modelKey: selectedModel,
     })
     // The files now belong to the sent message (or the turn failed midway,
@@ -575,6 +603,7 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
                   : undefined
               }
               skills={skills}
+              mentionAgents={mentionAgents}
               isStreaming={stream.isStreaming}
               disabled={quotaExhausted || aiDisabled || archived}
               placeholder={

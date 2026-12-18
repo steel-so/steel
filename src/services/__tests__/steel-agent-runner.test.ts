@@ -74,7 +74,10 @@ import {
   createFakeSteelAgentPolicy,
   createFakeSteelMcpServer,
 } from '@/src/__tests__/factories/nov-ai-governance.factory'
-import { resolveToolAccess } from '@/src/lib/ai/tools/registry'
+import {
+  type AiToolAccess,
+  resolveToolAccess,
+} from '@/src/lib/ai/tools/registry'
 import { callMcpTool } from '@/src/lib/steel-agents/mcp-client'
 import { currentSteelAgentContext } from '@/src/lib/steel-agents/run-context'
 import { AiActionLogRepository } from '@/src/repositories/ai-action-log.repository'
@@ -282,6 +285,9 @@ beforeEach(() => {
   vi.mocked(SteelAgentDelegateRepository).listTargets.mockResolvedValue(ok([]))
   vi.mocked(SteelAgentDelegateRepository).runChain.mockResolvedValue(
     ok(['agent1']),
+  )
+  vi.mocked(SteelAgentDelegateRepository).descendantTokens.mockResolvedValue(
+    ok(0),
   )
   registry.tools = [readTool, createTool, deleteTool]
   readExecute.mockResolvedValue(
@@ -1810,6 +1816,78 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     ).not.toHaveBeenCalled()
   })
 
+  const mentionPayload = (extra: Record<string, unknown> = {}) =>
+    ({
+      task: 'Cobrar a fatura 42',
+      delegatedBy: {
+        agentId: 'chat1',
+        agentName: 'Vendas',
+        via: 'mention',
+      },
+      maxDepth: 2,
+      ...extra,
+    }) as never
+
+  it('should treat a run started by a mention as a delegated task', async () => {
+    const { fake } = setup({
+      rounds: [{ text: 'Feito.' }],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload(),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[0].messages[0]).toEqual(
+      expect.objectContaining({
+        content: expect.stringContaining('Tarefa delegada pelo agente "Vendas"'),
+      }),
+    )
+  })
+
+  it('should stop offering delegation at the depth cap of a mention chain', async () => {
+    setup({
+      rounds: [{ text: 'Feito.' }],
+      run: { depth: 2, parentRunId: null, triggerPayload: mentionPayload() },
+    })
+    await executeSteelAgentRun('run1')
+    expect(
+      vi.mocked(SteelAgentDelegateRepository).listTargets,
+    ).not.toHaveBeenCalled()
+  })
+
+  it('should force an answer once the chain token budget is spent', async () => {
+    const { fake } = setup({
+      rounds: [
+        { toolCalls: [call('sd_list_tickets', {})] },
+        { text: 'Resumo com o que deu.' },
+      ],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload({ tokenBudget: 1 }),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[1].toolChoice).toBe('none')
+  })
+
+  it('should force an answer once the chain deadline has passed', async () => {
+    const { fake } = setup({
+      rounds: [
+        { toolCalls: [call('sd_list_tickets', {})] },
+        { text: 'Resumo com o que deu.' },
+      ],
+      run: {
+        depth: 1,
+        parentRunId: null,
+        triggerPayload: mentionPayload({ deadlineAt: Date.now() - 1 }),
+      },
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(fake.requests[1].toolChoice).toBe('none')
+  })
+
   it('should cap the delegations of one run', async () => {
     const calls = Array.from({ length: 6 }, (_, i) => ({
       id: `d${i}`,
@@ -1999,5 +2077,164 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
     expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
     expect(importExecute).not.toHaveBeenCalled()
     expect(pending.create).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
+  beforeEach(() => {
+    // The person who mentioned is a plain member unless a test says otherwise.
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockResolvedValue(
+      ok(createFakeMembership({ role: 'MEMBER' }) as never),
+    )
+  })
+
+  const permTool: AnySteelAiTool = {
+    ...readTool,
+    permission: { resource: 'tickets' as never, action: 'VIEW' },
+  }
+  const canView = {
+    ...ACCESS,
+    isPrivileged: false,
+    permissions: { tickets: ['VIEW' as const] },
+  }
+  const cannotView = { ...ACCESS, isPrivileged: false, permissions: {} }
+  const principalPayload = (chatMode: string) =>
+    ({
+      task: 'Cobrar a fatura 42',
+      delegatedBy: { agentId: 'chat1', agentName: 'Vendas', via: 'mention' },
+      maxDepth: 2,
+      principal: { chatMode },
+    }) as never
+  const mentioned = (chatMode = 'AGENT') => ({
+    startedById: 'person1',
+    depth: 1,
+    parentRunId: null,
+    triggerPayload: principalPayload(chatMode),
+  })
+
+  /** Owner is "owner1"; the person who mentioned is "person1". */
+  function accessOf(owner: AiToolAccess, person: AiToolAccess) {
+    access.mockImplementation(async (userId) =>
+      ok(userId === 'owner1' ? owner : person),
+    )
+  }
+  const offered = (fake: ReturnType<typeof fakeProvider>) =>
+    (fake.requests[0].tools ?? []).map((t) => t.name)
+
+  it('should notify the person who mentioned when a write waits approval', async () => {
+    setup({
+      tools: [{ toolName: 'crm_create_task', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_create_task')] }],
+      run: mentioned('AGENT'),
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(notifyAgentApprovalRequested).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'owner1', mentionedById: 'person1' }),
+    )
+  })
+
+  it('should deny the tool when the person lacks it even if the owner has it', async () => {
+    const { fake } = setup({ rounds: [{ text: 'Ok.' }], run: mentioned() })
+    registry.tools = [permTool, createTool]
+    accessOf(canView, cannotView)
+    await executeSteelAgentRun('run1')
+    expect(offered(fake)).not.toContain('sd_list_tickets')
+    expect(readExecute).not.toHaveBeenCalled()
+  })
+
+  it('should deny the tool when the owner lacks it even if the person has it', async () => {
+    const { fake } = setup({ rounds: [{ text: 'Ok.' }], run: mentioned() })
+    registry.tools = [permTool, createTool]
+    accessOf(cannotView, canView)
+    await executeSteelAgentRun('run1')
+    expect(offered(fake)).not.toContain('sd_list_tickets')
+    expect(readExecute).not.toHaveBeenCalled()
+  })
+
+  it('should allow the tool when both the person and the owner have it', async () => {
+    const { fake } = setup({
+      rounds: [{ toolCalls: [call('sd_list_tickets')] }, { text: 'Ok.' }],
+      run: mentioned(),
+    })
+    registry.tools = [permTool, createTool]
+    accessOf(canView, canView)
+    await executeSteelAgentRun('run1')
+    expect(offered(fake)).toContain('sd_list_tickets')
+    expect(readExecute).toHaveBeenCalled()
+  })
+
+  it('should not offer writes when the person mentioned from an Explorar chat', async () => {
+    const { fake } = setup({
+      rounds: [{ text: 'Ok.' }],
+      run: mentioned('EXPLORE'),
+      tools: [
+        { toolName: 'sd_list_tickets', mode: 'APPROVAL' },
+        { toolName: 'crm_create_task', mode: 'AUTO' },
+      ],
+    })
+    await executeSteelAgentRun('run1')
+    expect(offered(fake)).toContain('sd_list_tickets')
+    expect(offered(fake)).not.toContain('crm_create_task')
+  })
+
+  it('should send an AUTO write to approval unless the chat is Autopilot', async () => {
+    setup({
+      tools: [{ toolName: 'crm_create_task', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_create_task')] }],
+      run: mentioned('AGENT'),
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(createExecute).not.toHaveBeenCalled()
+    expect(pending.create).toHaveBeenCalled()
+  })
+
+  it('should keep the agent AUTO when the chat is Autopilot and the role allows it', async () => {
+    setup({
+      tools: [{ toolName: 'crm_create_task', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_create_task')] }, { text: 'Feito.' }],
+      run: mentioned('AUTOPILOT'),
+    })
+    access.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(createExecute).toHaveBeenCalled()
+  })
+
+  it('should pick the more restrictive role: the person role blocks AUTO', async () => {
+    setup({
+      tools: [{ toolName: 'crm_create_task', mode: 'AUTO' }],
+      rounds: [{ toolCalls: [call('crm_create_task')] }],
+      run: mentioned('AUTOPILOT'),
+    })
+    access.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+    vi.mocked(SteelAgentPolicyRepository).find.mockResolvedValue(
+      ok(
+        createFakeSteelAgentPolicy({
+          restrictAuto: true,
+          autoRules: {
+            ADMIN: { mode: 'ALL', tools: [] },
+            MEMBER: { mode: 'NONE', tools: [] },
+            VIEWER: { mode: 'NONE', tools: [] },
+          },
+        }),
+      ),
+    )
+    vi.mocked(MembershipRepository.findByUserAndWorkspace).mockImplementation(
+      async (userId) =>
+        ok(
+          createFakeMembership({
+            role: userId === 'owner1' ? 'ADMIN' : 'MEMBER',
+          }) as never,
+        ),
+    )
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(createExecute).not.toHaveBeenCalled()
+  })
+
+  it('should skip the run when the person is no longer a member', async () => {
+    setup({ rounds: [{ text: 'Ok.' }], run: mentioned() })
+    access.mockImplementation(async (userId) =>
+      userId === 'owner1' ? ok(ACCESS) : err(forbidden()),
+    )
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
   })
 })

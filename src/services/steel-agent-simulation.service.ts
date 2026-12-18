@@ -39,7 +39,7 @@ import type {
 } from '@/types/steel-agent-simulation'
 import { AiUsageService } from './ai-usage.service'
 import { assertMember } from './authz'
-import { canManageSteelAgents } from './steel-agent.service'
+import { canRunSteelAgent } from './steel-agent.service'
 
 /**
  * Persona simulations of a Steel Agent (A3): whole conversations between an
@@ -63,10 +63,7 @@ async function loadAgentForSimulation(
   if (!membership.ok) return membership
   const agent = await SteelAgentRepository.findById(agentId, workspaceId)
   if (!agent.ok) return agent
-  if (
-    agent.value.ownerId !== actorId &&
-    !canManageSteelAgents(membership.value)
-  ) {
+  if (!canRunSteelAgent(membership.value, agent.value, actorId)) {
     return err(forbidden())
   }
   return ok({ agent: agent.value, membership: membership.value })

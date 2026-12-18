@@ -193,6 +193,8 @@ export interface AiMessageDTO {
   pendingActions: AiPendingActionDTO[]
   /** Files/photos sent with a USER message (empty on ASSISTANT turns). */
   attachments: AiAttachmentDTO[]
+  /** Agents mentioned with "@" in a USER message (ADR 0081). */
+  mentions?: { agentId: string; name: string }[]
   createdAt: string
 }
 

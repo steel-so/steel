@@ -292,6 +292,9 @@ export const AiMessageDTO = dto(
     toolCalls: z.array(AiToolCallDTO),
     pendingActions: z.array(AiPendingActionDTO),
     attachments: z.array(AiAttachmentDTO),
+    mentions: z
+      .array(z.object({ agentId: z.string(), name: z.string() }))
+      .optional(),
     createdAt: dateTime(),
   }),
 )

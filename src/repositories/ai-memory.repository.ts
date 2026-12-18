@@ -13,6 +13,7 @@ export interface AiMemoryCreateInput {
   sourceConversationId: string | null
   /** Custom agent that owns the fact (null = the default Steel IA). */
   agentId?: string | null
+  alwaysUse?: boolean
   createdById: string
 }
 
@@ -43,7 +44,13 @@ export const AiMemoryRepository = {
   async listVisible(
     workspaceId: string,
     userId: string,
-    options: { q?: string; take?: number; agentId?: string | null } = {},
+    options: {
+      q?: string
+      take?: number
+      agentId?: string | null
+      /** Always-use memories first (so `take` never cuts them off). */
+      alwaysUseFirst?: boolean
+    } = {},
   ): Promise<Result<AiMemory[]>> {
     try {
       const rows = await prisma.aiMemory.findMany({
@@ -53,12 +60,43 @@ export const AiMemoryRepository = {
             content: { contains: options.q, mode: 'insensitive' as const },
           }),
         },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        orderBy: [
+          ...(options.alwaysUseFirst
+            ? [{ alwaysUse: 'desc' as const }]
+            : []),
+          { updatedAt: 'desc' as const },
+          { id: 'asc' as const },
+        ],
         take: options.take ?? AI_MEMORY_LIST_MAX,
       })
       return ok(rows)
     } catch (error) {
       return err(dbError('Failed to list AI memories', error))
+    }
+  },
+
+  /**
+   * Always-use memories the user sees for an agent (same scoping as the
+   * prompt: workspace + own personal, not deleted). `excludeId` skips the
+   * row being edited.
+   */
+  async countAlwaysUse(
+    workspaceId: string,
+    userId: string,
+    agentId: string | null,
+    excludeId?: string,
+  ): Promise<Result<number>> {
+    try {
+      const count = await prisma.aiMemory.count({
+        where: {
+          ...visibleTo(workspaceId, userId, agentId),
+          alwaysUse: true,
+          ...(excludeId && { id: { not: excludeId } }),
+        },
+      })
+      return ok(count)
+    } catch (error) {
+      return err(dbError('Failed to count always-use AI memories', error))
     }
   },
 
@@ -82,11 +120,17 @@ export const AiMemoryRepository = {
     }
   },
 
-  async updateContent(id: string, content: string): Promise<Result<AiMemory>> {
+  async update(
+    id: string,
+    patch: { content?: string; alwaysUse?: boolean },
+  ): Promise<Result<AiMemory>> {
     try {
       const row = await prisma.aiMemory.update({
         where: { id },
-        data: { content },
+        data: {
+          ...(patch.content !== undefined && { content: patch.content }),
+          ...(patch.alwaysUse !== undefined && { alwaysUse: patch.alwaysUse }),
+        },
       })
       return ok(row)
     } catch (error) {

@@ -10,6 +10,8 @@ export interface AiMemoryDTO {
   scope: AiMemoryScopeDTO
   content: string
   source: AiMemorySourceDTO
+  /** true = "Sempre usada": in every prompt; false = only when it fits. */
+  alwaysUse: boolean
   /**
    * Conversation the fact came from — only for the user who saved it
    * (conversations are private).

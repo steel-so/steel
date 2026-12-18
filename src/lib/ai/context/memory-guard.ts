@@ -9,6 +9,13 @@
 /** A memory is a short fact, not a document. */
 export const MEMORY_MAX_CHARS = 500
 
+/**
+ * Always-use memories live outside the prompt token budget, so each agent
+ * (or the default Steel IA) gets a hard cap: at most this many x
+ * `MEMORY_MAX_CHARS` (~1.3k tokens) are injected on top of the budget.
+ */
+export const MAX_ALWAYS_USE_MEMORIES_PER_AGENT = 10
+
 /** Jaccard similarity from which two facts count as the same one. */
 export const MEMORY_DUPLICATE_THRESHOLD = 0.85
 

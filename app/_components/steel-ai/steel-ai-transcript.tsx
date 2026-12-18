@@ -33,13 +33,39 @@ import {
 } from './steel-ai-simulated-action-card'
 import { SteelAiToolCall } from './steel-ai-tool-call'
 
+/** Highlights the "@Nome" of the agents mentioned in a sent message. */
+export function highlightMentions(
+  content: string,
+  mentions: { name: string }[] | undefined,
+): ReactNode {
+  if (!mentions || mentions.length === 0) return content
+  const escaped = mentions
+    .map((m) => m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .sort((a, b) => b.length - a.length)
+  const pattern = new RegExp(`(@(?:${escaped.join('|')}))(?=$|\\s|[.,;:!?])`)
+  let offset = 0
+  return content.split(pattern).map((part, index) => {
+    const key = offset
+    offset += part.length
+    return index % 2 === 1 ? (
+      <span key={`m${key}`} className='font-medium text-primary'>
+        {part}
+      </span>
+    ) : (
+      <Fragment key={`t${key}`}>{part}</Fragment>
+    )
+  })
+}
+
 function UserBubble({
   content,
   attachments = [],
+  mentions,
   animate,
 }: {
   content: string
   attachments?: AiAttachmentDTO[]
+  mentions?: { name: string }[]
   animate?: boolean
 }) {
   return (
@@ -56,7 +82,7 @@ function UserBubble({
       />
       {content ? (
         <div className='min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-sm leading-relaxed [overflow-wrap:anywhere] sm:max-w-[75%] sm:px-4 sm:py-2.5'>
-          {content}
+          {highlightMentions(content, mentions)}
         </div>
       ) : null}
     </div>
@@ -267,6 +293,7 @@ export function SteelAiTranscript({
             key={message.id}
             content={message.content}
             attachments={message.attachments}
+            mentions={message.mentions}
           />
         ) : (
           <AssistantBlock

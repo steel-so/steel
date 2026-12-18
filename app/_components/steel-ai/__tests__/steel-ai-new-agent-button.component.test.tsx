@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import type { QueryClient } from '@tanstack/react-query'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   fetchBody,
@@ -20,11 +21,7 @@ const notify = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
 
-// Set when the catalog response is returned, so "hidden" tests can wait for it.
-let catalogServed = false
-
 afterEach(() => {
-  catalogServed = false
   push.mockClear()
   notify.success.mockClear()
   notify.error.mockClear()
@@ -67,24 +64,26 @@ function routes(
   },
 ) {
   return mockFetch([
-    {
-      match: /\/agents\/catalog$/,
-      handler: () => {
-        catalogServed = true
-        return catalog(over)
-      },
-    },
+    { match: /\/agents\/catalog$/, data: catalog(over) },
     { match: /\/ai\/capabilities/, data: capabilities() },
     create,
   ])
 }
 
-/** Waits until the catalog response was served and React Query applied it. */
-async function catalogLoaded() {
-  await waitFor(() => expect(catalogServed).toBe(true))
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  })
+/** Waits until the catalog query succeeded, so its data is applied. */
+async function catalogLoaded(client: QueryClient) {
+  await waitFor(() =>
+    expect(
+      client
+        .getQueryCache()
+        .findAll()
+        .some(
+          (query) =>
+            query.queryKey.includes('catalog') &&
+            query.state.status === 'success',
+        ),
+    ).toBe(true),
+  )
 }
 
 async function openModal() {
@@ -114,15 +113,15 @@ describe('<SteelAiNewAgentButton />', () => {
 
   it('hides the "+" from who may not create agents', async () => {
     routes({})
-    renderButton()
-    await catalogLoaded()
+    const { client } = renderButton()
+    await catalogLoaded(client)
     expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull()
   })
 
   it('hides the "+" from who can only edit agents', async () => {
     routes({ canManage: true, canCreate: false })
-    renderButton()
-    await catalogLoaded()
+    const { client } = renderButton()
+    await catalogLoaded(client)
     expect(screen.queryByRole('button', { name: 'Criar agente' })).toBeNull()
   })
 
