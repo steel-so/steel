@@ -49,7 +49,7 @@ export function SteelAgentStatusSwitch({
           checked={agent.enabled}
           disabled={disabled}
           onCheckedChange={change}
-          aria-label={agent.enabled ? 'Pausar agente' : 'Ativar agente'}
+          aria-label='Agente ativo'
         />
         {agent.enabled ? (
           <span className='text-muted-foreground text-xs'>Ativo</span>

@@ -52,7 +52,7 @@ describe('<SteelAgentStatusSwitch />', () => {
   it('pauses an active agent and confirms with a toast', async () => {
     const spy = setup()
     renderSwitch()
-    fireEvent.click(screen.getByRole('switch', { name: 'Pausar agente' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Agente ativo' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
         enabled: false,
@@ -84,7 +84,7 @@ describe('<SteelAgentStatusSwitch />', () => {
       (screen.getByRole('button', { name: 'Pausado' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true)
-    const toggle = screen.getByRole('switch', { name: 'Ativar agente' })
+    const toggle = screen.getByRole('switch', { name: 'Agente ativo' })
     expect(
       toggle.hasAttribute('data-disabled') ||
         toggle.getAttribute('aria-disabled') === 'true',

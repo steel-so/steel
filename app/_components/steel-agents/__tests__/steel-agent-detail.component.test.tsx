@@ -87,7 +87,7 @@ describe('<SteelAgentDetail />', () => {
     setup()
     renderSteelAi(detail('ag1'))
     await screen.findByRole('heading', { name: 'Triagem' })
-    expect(screen.getByRole('switch', { name: 'Pausar agente' })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Agente ativo' })).toBeTruthy()
   })
 
   it('hides the status switch for the system agent', async () => {
