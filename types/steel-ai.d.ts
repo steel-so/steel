@@ -164,6 +164,8 @@ export type AiCampaignCardDTO =
       campaignId: string
       name: string
       channel: 'WHATSAPP' | 'EMAIL'
+      /** Every active channel (both on a multichannel draft). */
+      channels?: ('WHATSAPP' | 'EMAIL')[]
       created: boolean
       lists: number
       /** What still blocks the launch, each with where to complete it. */

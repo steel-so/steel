@@ -177,6 +177,23 @@ describe('readCampaignCard()', () => {
     expect(issues[1].where).toBeTruthy()
   })
 
+  it('should list both channels of a multichannel draft card', () => {
+    const card = readCampaignCard(CAMPAIGN_CARD_TOOLS.draft, {
+      id: 'c1',
+      name: 'Boas-vindas',
+      channel: 'EMAIL',
+      channels: ['EMAIL', 'WHATSAPP', 'SMS'],
+      created: true,
+      mailingListIds: ['a'],
+      issues: [],
+    })
+    expect(card).toMatchObject({
+      kind: 'campaign_draft',
+      channel: 'EMAIL',
+      channels: ['EMAIL', 'WHATSAPP'],
+    })
+  })
+
   it('should build the launch card', () => {
     expect(
       readCampaignCard(CAMPAIGN_CARD_TOOLS.launch, {

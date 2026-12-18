@@ -27,6 +27,14 @@ type Card<K extends AiCampaignCardDTO['kind']> = Extract<
   { kind: K }
 >
 
+const channelLabel = (card: {
+  channel: 'WHATSAPP' | 'EMAIL'
+  channels?: ('WHATSAPP' | 'EMAIL')[]
+}) =>
+  card.channels && card.channels.length > 1
+    ? 'E-mail e WhatsApp'
+    : CHANNEL_LABEL[card.channel]
+
 const number = (value: number) => value.toLocaleString('pt-BR')
 
 const PHONE_LABEL = { YES: 'Sim', MAYBE: 'Possível', NO: 'Não' } as const
@@ -262,7 +270,7 @@ function DraftBody({
       <Rows
         rows={[
           ['Nome', card.name],
-          ['Canal', CHANNEL_LABEL[card.channel]],
+          ['Canal', channelLabel(card)],
           ['Listas no público', number(card.lists)],
         ]}
       />

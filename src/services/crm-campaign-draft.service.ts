@@ -62,11 +62,12 @@ async function assertKnownLists(
 function toUpdate(input: SaveCrmCampaignDraftInput): UpdateCrmCampaignDTO {
   const dto: UpdateCrmCampaignDTO = {}
   if (input.name !== undefined) dto.name = input.name
-  if (input.channel) {
-    const whatsapp = input.channel === 'WHATSAPP'
-    dto.whatsappEnabled = whatsapp
-    dto.emailEnabled = !whatsapp
-    dto.firstChannel = input.channel
+  const channels = input.channels ?? (input.channel ? [input.channel] : null)
+  if (channels) {
+    dto.whatsappEnabled = channels.includes('WHATSAPP')
+    dto.emailEnabled = channels.includes('EMAIL')
+    // With both channels, the first one listed is sent first.
+    dto.firstChannel = channels[0]
   }
   if (input.mailingListIds) {
     dto.audience = {
@@ -157,7 +158,14 @@ export const CrmCampaignDraftService = {
     }
 
     const campaign = saved.value
-    const channel = campaign.whatsappEnabled ? 'WHATSAPP' : 'EMAIL'
+    const channels = [
+      ...(campaign.emailEnabled ? (['EMAIL'] as const) : []),
+      ...(campaign.whatsappEnabled ? (['WHATSAPP'] as const) : []),
+    ]
+    if (channels.length === 2 && campaign.firstChannel === 'WHATSAPP') {
+      channels.reverse()
+    }
+    const channel = channels[0] ?? 'EMAIL'
     auditMutation({
       entity: 'crm_campaign',
       action: created ? 'create' : 'update',
@@ -166,6 +174,7 @@ export const CrmCampaignDraftService = {
       meta: {
         workspaceId,
         channel,
+        channels,
         lists: campaign.audience.mailingListIds.length,
         issues: campaign.issues.length,
       },
@@ -178,6 +187,7 @@ export const CrmCampaignDraftService = {
           campaignId: campaign.id,
           created,
           channel,
+          channels,
           issues: campaign.issues.length,
         },
       ),
@@ -188,6 +198,7 @@ export const CrmCampaignDraftService = {
       status: campaign.status,
       created,
       channel,
+      channels,
       mailingListIds: campaign.audience.mailingListIds,
       issues: campaign.issues,
     })
