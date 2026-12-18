@@ -40,14 +40,12 @@ describe('<SteelAiPinnedRail />', () => {
   it('starts collapsed: links by name, no visible names, unread badge', () => {
     renderSteelAi(<SteelAiPinnedRail items={ITEMS} activeAgentId={null} />)
     const toggle = screen.getByRole('button', { name: 'Expandir fixados' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('link', { name: 'Redator' })).toHaveAttribute(
-      'href',
-      '/acme/ai?agent=a2',
-    )
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    const redator = screen.getByRole('link', { name: 'Redator' })
+    expect(redator.getAttribute('href')).toBe('/acme/ai?agent=a2')
     expect(
-      screen.getByRole('link', { name: 'Atendente, 3 não lidas' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('link', { name: 'Atendente, 3 não lidas' }),
+    ).not.toBeNull()
     expect(screen.queryByText('Atendente')).toBeNull()
     expect(screen.getAllByTestId('unread-badge')).toHaveLength(1)
   })
@@ -55,10 +53,10 @@ describe('<SteelAiPinnedRail />', () => {
   it('expands to show the names', () => {
     renderSteelAi(<SteelAiPinnedRail items={ITEMS} activeAgentId={null} />)
     fireEvent.click(screen.getByRole('button', { name: 'Expandir fixados' }))
-    expect(screen.getByText('Atendente')).toBeInTheDocument()
-    expect(screen.getByText('Redator')).toBeInTheDocument()
+    expect(screen.queryByText('Atendente')).not.toBeNull()
+    expect(screen.queryByText('Redator')).not.toBeNull()
     const toggle = screen.getByRole('button', { name: 'Recolher fixados' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('marks the agent in focus and reports navigation', () => {
@@ -71,7 +69,7 @@ describe('<SteelAiPinnedRail />', () => {
       />,
     )
     const link = screen.getByRole('link', { name: 'Redator' })
-    expect(link).toHaveAttribute('aria-current', 'true')
+    expect(link.getAttribute('aria-current')).toBe('true')
     fireEvent.click(link)
     expect(onNavigate).toHaveBeenCalledWith('a2')
   })
