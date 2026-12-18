@@ -22,10 +22,14 @@ export const MENTION_PICKER_MAX = 6
 export function mentionableAgents(
   agents: SteelAgentDTO[] | undefined,
   chatAgentId: string | null | undefined,
+  runner: { userId?: string; canManage: boolean },
 ): SteelAiMentionOption[] {
   return (agents ?? [])
     .filter(
       (agent) =>
+        // Same rule as "Executar": the person owns it or manages agents.
+        (runner.canManage ||
+          (runner.userId !== undefined && agent.owner?.id === runner.userId)) &&
         !agent.isSystem &&
         agent.enabled &&
         agent.mode !== 'AUTONOMOUS' &&

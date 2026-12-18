@@ -29,7 +29,11 @@ import { notify } from '@/lib/notify'
 import { cn } from '@/lib/utils'
 import { ApiError } from '@/src/hooks/_fetch'
 import { useEnabledAiSkills } from '@/src/hooks/use-ai-skills'
-import { useSteelAgent, useSteelAgents } from '@/src/hooks/use-steel-agents'
+import {
+  useSteelAgent,
+  useSteelAgentCatalog,
+  useSteelAgents,
+} from '@/src/hooks/use-steel-agents'
 import {
   STEEL_AI_CAPABILITIES_KEY,
   useSteelAiCapabilities,
@@ -94,7 +98,7 @@ export function SteelAiChat({ conversationId }: { conversationId: string }) {
 }
 
 function SteelAiChatView({ conversationId }: { conversationId: string }) {
-  const { workspaceId, slug, isAdmin } = useSteelAiWorkspace()
+  const { workspaceId, slug, isAdmin, userId } = useSteelAiWorkspace()
   const queryClient = useQueryClient()
   const capabilities = useSteelAiCapabilities(workspaceId)
   const skills = useEnabledAiSkills(workspaceId)
@@ -102,9 +106,15 @@ function SteelAiChatView({ conversationId }: { conversationId: string }) {
   // Conversation of a custom agent: its avatar goes in the header.
   const chatAgent = useSteelAgent(workspaceId, conversation.data?.agentId ?? '')
   const agents = useSteelAgents(workspaceId)
+  const agentCatalog = useSteelAgentCatalog(workspaceId)
+  const canManageAgents = agentCatalog.data?.canManage ?? false
   const mentionAgents = useMemo(
-    () => mentionableAgents(agents.data, conversation.data?.agentId),
-    [agents.data, conversation.data?.agentId],
+    () =>
+      mentionableAgents(agents.data, conversation.data?.agentId, {
+        userId,
+        canManage: canManageAgents,
+      }),
+    [agents.data, conversation.data?.agentId, userId, canManageAgents],
   )
   const messages = useSteelAiMessages(workspaceId, conversationId)
   const stream = useSteelAiStream(workspaceId, conversationId)
