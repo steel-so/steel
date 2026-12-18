@@ -1,6 +1,7 @@
-import { examples } from 'open-bot-avatar'
+import { examples, validateAvatar } from 'open-bot-avatar'
 import { describe, expect, it } from 'vitest'
 import {
+  AVATAR_SHAPES,
   parseAgentAvatarConfig,
   readAgentAvatarConfig,
   resolveAvatarColor,
@@ -42,5 +43,14 @@ describe('steel agent avatar config', () => {
       color: '#3b82f6',
     })
     expect(readAgentAvatarConfig(null)).toEqual({})
+  })
+
+  it('keeps every gallery shape valid with a unique id', () => {
+    for (const shape of AVATAR_SHAPES) {
+      expect(validateAvatar(shape).ok, shape.id).toBe(true)
+    }
+    const ids = AVATAR_SHAPES.map((shape) => shape.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(AVATAR_SHAPES.length).toBeGreaterThan(examples.length)
   })
 })
