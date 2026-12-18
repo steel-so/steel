@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { useCrmApolloImports } from '@/src/hooks/use-crm-apollo'
 import type { CrmApolloImportStatusDTO } from '@/types/crm-apollo'
 import type { AiCampaignCardDTO } from '@/types/steel-ai'
+import { SteelAiCampaignWizard } from './steel-ai-campaign-wizard'
 import { useOptionalSteelAiWorkspace } from './steel-ai-context'
 
 /**
@@ -435,6 +436,8 @@ function titleOf(card: AiCampaignCardDTO): string {
       return card.created
         ? 'Rascunho de campanha criado'
         : 'Rascunho de campanha atualizado'
+    case 'campaign_wizard':
+      return 'Montar campanha'
     case 'campaign_launch':
       return card.status === 'SCHEDULED'
         ? 'Disparo agendado'
@@ -455,6 +458,9 @@ export function SteelAiCampaignCard({
 }) {
   const workspace = useOptionalSteelAiWorkspace()
   const slug = workspace?.slug ?? null
+  if (card.kind === 'campaign_wizard') {
+    return <SteelAiCampaignWizard campaignId={card.campaignId} />
+  }
   const title = titleOf(card)
   const done = card.kind === 'apollo_import' || card.kind === 'campaign_launch'
   return (

@@ -100,3 +100,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0082 | [Barra lateral do Steel AI: pastas, fixados, não lidas e faixa à direita](./0082-barra-lateral-do-steel-ai-pastas-fixados-e-nao-lidas.md) | Proposta | 2026-12-18 |
 | 0083 | [Mais formas de avatar e geração de avatar por descrição](./0083-formas-de-avatar-e-geracao-por-descricao.md) | Proposta | 2026-12-18 |
 | 0084 | [A engrenagem do chat abre o painel completo do agente](./0084-engrenagem-do-chat-abre-o-painel-do-agente.md) | Proposta | 2026-12-18 |
+| 0085 | [Card guiado de campanha em fases](./0085-card-guiado-de-campanha-em-fases.md) | Proposta | 2026-12-18 |
