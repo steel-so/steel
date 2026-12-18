@@ -18,6 +18,7 @@ export const CAMPAIGN_CARD_TOOLS = {
   import: 'crm_apollo_propose_import',
   draft: 'crm_campaign_save_draft',
   launch: 'crm_campaign_propose_launch',
+  wizard: 'crm_campaign_open_wizard',
 } as const
 
 /** Read tools whose result is shown as a card under the tool chip. */
@@ -25,6 +26,7 @@ export const CAMPAIGN_READ_CARD_TOOLS: ReadonlySet<string> = new Set([
   CAMPAIGN_CARD_TOOLS.preview,
   CAMPAIGN_CARD_TOOLS.duplicates,
   CAMPAIGN_CARD_TOOLS.cost,
+  CAMPAIGN_CARD_TOOLS.wizard,
 ])
 
 /** Longest text copied into a card, and the longest list shown. */
@@ -208,6 +210,11 @@ function launchCard(data: Rec): AiCampaignCardDTO | null {
   }
 }
 
+function wizardCard(data: Rec): AiCampaignCardDTO | null {
+  if (data.wizard !== true) return null
+  return { kind: 'campaign_wizard', campaignId: text(data.campaignId) }
+}
+
 /** The card of a campaign tool result `data`, or null (other tool, odd data). */
 export function readCampaignCard(
   toolName: string,
@@ -227,6 +234,8 @@ export function readCampaignCard(
       return draftCard(data)
     case CAMPAIGN_CARD_TOOLS.launch:
       return launchCard(data)
+    case CAMPAIGN_CARD_TOOLS.wizard:
+      return wizardCard(data)
     default:
       return null
   }

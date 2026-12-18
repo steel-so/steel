@@ -178,6 +178,11 @@ export type AiCampaignCardDTO =
       status: string
       messages: number
     }
+  | {
+      /** Guided campaign card with phases (ADR 0085); resumes `campaignId`. */
+      kind: 'campaign_wizard'
+      campaignId: string | null
+    }
 
 /** A write simulated in Teste mode, built from the tool's preview. */
 export interface AiSimulatedActionDTO {

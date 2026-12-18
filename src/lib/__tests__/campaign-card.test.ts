@@ -211,6 +211,24 @@ describe('readCampaignCard()', () => {
     })
   })
 
+  it('should build the wizard card with the draft to resume, if any', () => {
+    expect(
+      readCampaignCard(CAMPAIGN_CARD_TOOLS.wizard, {
+        wizard: true,
+        campaignId: 'c1',
+        secret: 'x',
+      }),
+    ).toEqual({ kind: 'campaign_wizard', campaignId: 'c1' })
+    expect(
+      readCampaignCard(CAMPAIGN_CARD_TOOLS.wizard, {
+        wizard: true,
+        campaignId: null,
+      }),
+    ).toEqual({ kind: 'campaign_wizard', campaignId: null })
+    expect(readCampaignCard(CAMPAIGN_CARD_TOOLS.wizard, {})).toBeNull()
+    expect(CAMPAIGN_READ_CARD_TOOLS.has(CAMPAIGN_CARD_TOOLS.wizard)).toBe(true)
+  })
+
   it('should return null for other tools and malformed data', () => {
     expect(readCampaignCard('sd_list', { id: 'x', name: 'y' })).toBeNull()
     expect(readCampaignCard(CAMPAIGN_CARD_TOOLS.preview, null)).toBeNull()

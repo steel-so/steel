@@ -14,6 +14,7 @@ import {
   QUESTION_MAX,
   sanitizeChoiceText,
 } from './choice/text'
+import { CAMPAIGN_WIZARD_TOOLS } from './crm/campaign-wizard'
 import { zodParser } from './crm/shared'
 import type { AnySteelAiTool, SteelAiTool } from './types'
 
@@ -261,7 +262,10 @@ export const askUserChoiceTool: SteelAiTool<AskUserChoiceArgs> = {
 }
 
 /** Tools every chat is offered regardless of an agent's tool allowlist. */
-export const CHOICE_AI_TOOLS: readonly AnySteelAiTool[] = [askUserChoiceTool]
+export const CHOICE_AI_TOOLS: readonly AnySteelAiTool[] = [
+  askUserChoiceTool,
+  ...CAMPAIGN_WIZARD_TOOLS,
+]
 
 /* ------------------------- answer validation (PR 3+) ------------------------ */
 

@@ -124,6 +124,7 @@ const AiCampaignCard = z
       'apollo_import',
       'campaign_draft',
       'campaign_launch',
+      'campaign_wizard',
     ]),
   })
   .passthrough()
