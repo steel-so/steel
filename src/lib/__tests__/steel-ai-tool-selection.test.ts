@@ -717,6 +717,7 @@ describe('new campaign goes through the guided card only', () => {
       'mostre a lista de leads do CRM',
       'quero ver a lista de leads da minha base',
       'mostre a lista de leads que já tenho',
+      'busque meus leads',
     ]) {
       expect(wantsNewLeads(message)).toBe(false)
       expect(namesFor(message)).not.toContain('crm_apollo_preview_campaign')

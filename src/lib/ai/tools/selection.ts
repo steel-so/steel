@@ -252,12 +252,18 @@ export function wantsExplicitApollo(text: string): boolean {
 /** The user's own base: "do CRM", "da minha base", "meus leads". */
 const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
+/** Plainly the user's own records: wins over a search verb ("busque meus leads"). */
+const OWN_BASE = /\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
+
 /** Prospecting verbs: "no CRM" is then only where the result goes. */
 const ACQUIRE_INTENT =
   /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bnovos? leads?\b/
 
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
+  if (/\bapollo\b/.test(normalized) === false && OWN_BASE.test(normalized)) {
+    return false
+  }
   if (CRM_SCOPE.test(normalized) && !ACQUIRE_INTENT.test(normalized)) {
     return false
   }
