@@ -28,6 +28,7 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsExplicitApollo,
   wantsNewCampaign,
   wantsNewLeads,
 } from '../ai/tools/selection'
@@ -709,6 +710,22 @@ describe('new campaign goes through the guided card only', () => {
     expect(
       namesFor('crie uma campanha e busque no apollo leads de saúde'),
     ).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('should keep "lista de leads do CRM" on the CRM path', () => {
+    for (const message of [
+      'mostre a lista de leads do CRM',
+      'quero ver a lista de leads da minha base',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).not.toContain('crm_apollo_preview_campaign')
+    }
+  })
+
+  it('should open the wizard for a prospecting campaign request', () => {
+    const message = 'quero criar uma campanha de prospecção de saúde em Santos'
+    expect(wantsExplicitApollo(message)).toBe(false)
+    expect(namesFor(message)).toContain('crm_campaign_open_wizard')
   })
 
   it('should open the wizard for a plain campaign request', () => {

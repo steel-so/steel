@@ -243,14 +243,21 @@ const NEW_LEADS_INTENT =
 
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
-  /\bapollo\b|prospec|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
+  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
 
 export function wantsExplicitApollo(text: string): boolean {
   return APOLLO_EXPLICIT.test(normalizeText(text))
 }
 
+/** The user's own base: "do CRM", "da minha base", "meus leads". */
+const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja cadastrad/
+
 export function wantsNewLeads(text: string): boolean {
-  return NEW_LEADS_INTENT.test(normalizeText(text))
+  const normalized = normalizeText(text)
+  if (CRM_SCOPE.test(normalized) && !/\bapollo\b/.test(normalized)) {
+    return false
+  }
+  return NEW_LEADS_INTENT.test(normalized)
 }
 
 /** "Criar/montar/nova campanha" (not launching an existing one). */
