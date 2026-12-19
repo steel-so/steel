@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   ApolloListContactsSchema,
   ApolloPhoneWebhookSchema,
+  ApolloFunnelSchema,
   ApolloSearchSchema,
   ConnectApolloSchema,
   ResolveApolloSegmentSchema,
@@ -75,6 +76,20 @@ const SearchResult = dto(
     totalPages: z.number().int(),
     people: z.array(Person),
     rateLimit: RateLimit,
+  }),
+)
+
+const Funnel = dto(
+  'CrmApolloFunnel',
+  z.object({
+    steps: z.array(
+      z.object({
+        label: z.string(),
+        totalEntries: z.number().int().meta({
+          description: 'Pessoas que casam com este filtro e os anteriores.',
+        }),
+      }),
+    ),
   }),
 )
 
@@ -338,6 +353,22 @@ export const crmApolloRoutes: RouteConfig[] = [
       ...APOLLO_CALL_ERRORS,
       { code: 'VALIDATION_ERROR', when: 'Nenhum filtro preenchido' },
     ],
+  },
+  {
+    method: 'post',
+    path: `${BASE}/funnel`,
+    tags: [TAG],
+    summary: 'Total após cada filtro da busca (funil)',
+    description: describe(
+      'Conta as pessoas depois de cada filtro (cidade, palavras-chave, porte, cargos), em sequência, com `api_search` de 1 pessoa: **0 créditos**. Para no primeiro erro de contagem e devolve o que deu certo.',
+      crmAccess('leads', 'CREATE'),
+    ),
+    params: WORKSPACE,
+    body: ApolloFunnelSchema,
+    responses: {
+      200: { description: 'Passos do funil.', schema: Funnel },
+    },
+    errors: [...CRM_ERRORS, ...APOLLO_CALL_ERRORS],
   },
   {
     method: 'get',

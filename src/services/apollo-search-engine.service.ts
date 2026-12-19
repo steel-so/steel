@@ -2,6 +2,7 @@ import {
   apolloFunnelStages,
   splitTitlesBySeniority,
 } from '@/src/lib/integrations/apollo-search-strategy'
+import { ok, type Result } from '@/src/lib/result'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import { CrmApolloService } from './crm-apollo.service'
 
@@ -49,17 +50,18 @@ export const ApolloSearchEngine = {
   },
 
   /**
-   * Total after each filter, cumulative. The last step reuses `finalTotal`.
-   * The extra counts run one after the other and stop at the first failure
-   * (a rate limit, for one), so the funnel shows what succeeded and never
-   * blocks the search.
+   * Total after each filter, cumulative. The last step reuses `finalTotal`
+   * when the caller has it, else it is counted too. The counts run one after
+   * the other and stop at the first failure (a rate limit, for one), so the
+   * funnel shows what succeeded and never blocks the search. A failure of
+   * the FIRST count is returned as the error (no access, no key).
    */
-  async funnel(
+  async funnelFor(
     actorId: string,
     workspaceId: string,
     filters: ApolloSearchFiltersDTO,
-    finalTotal: number,
-  ): Promise<ApolloFunnelStep[]> {
+    finalTotal?: number,
+  ): Promise<Result<ApolloFunnelStep[]>> {
     const stages = apolloFunnelStages(filters)
     const empty: ApolloSearchFiltersDTO = {
       ...filters,
@@ -74,7 +76,7 @@ export const ApolloSearchEngine = {
     let current = empty
     for (const [index, { label, part }] of stages.entries()) {
       current = { ...current, ...part }
-      if (index === stages.length - 1) {
+      if (index === stages.length - 1 && finalTotal !== undefined) {
         steps.push({ label, totalEntries: finalTotal })
         break
       }
@@ -83,9 +85,28 @@ export const ApolloSearchEngine = {
         page: 1,
         perPage: 1,
       })
-      if (!counted.ok) break
+      if (!counted.ok) {
+        if (steps.length === 0) return counted
+        break
+      }
       steps.push({ label, totalEntries: counted.value.totalEntries })
     }
-    return steps
+    return ok(steps)
+  },
+
+  /** Same as `funnelFor`, but never fails: what could not be counted is left out. */
+  async funnel(
+    actorId: string,
+    workspaceId: string,
+    filters: ApolloSearchFiltersDTO,
+    finalTotal: number,
+  ): Promise<ApolloFunnelStep[]> {
+    const steps = await ApolloSearchEngine.funnelFor(
+      actorId,
+      workspaceId,
+      filters,
+      finalTotal,
+    )
+    return steps.ok ? steps.value : []
   },
 }
