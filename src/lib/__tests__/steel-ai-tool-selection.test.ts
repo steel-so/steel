@@ -692,6 +692,16 @@ describe('new campaign goes through the guided card only', () => {
     ).toBeLessThan(5_000)
   })
 
+  it('should still open the wizard for campaigns that mention a CRM list', () => {
+    for (const message of [
+      'crie uma campanha para a lista de clientes em Curitiba',
+      'quero criar uma nova campanha com uma nova lista',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).toContain('crm_campaign_open_wizard')
+    }
+  })
+
   it('should open the wizard for a plain campaign request', () => {
     const names = namesFor('quero criar uma nova campanha de saúde')
     expect(names).toContain('crm_campaign_open_wizard')
