@@ -21,8 +21,6 @@ describe('readCampaignCard()', () => {
         titles: ['Diretor'],
         seniorities: ['director'],
         keywords: ['clinica'],
-        naicsCodes: ['621'],
-        sicCodes: ['8011'],
         droppedKeywords: ['x'],
       },
       sample: [
@@ -53,8 +51,6 @@ describe('readCampaignCard()', () => {
         { label: 'Cargos de decisão', totalEntries: 120 },
       ],
       keywords: ['clinica'],
-      naicsCodes: ['621'],
-      sicCodes: ['8011'],
       droppedKeywords: ['x'],
       sample: [
         {

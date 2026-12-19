@@ -132,8 +132,6 @@ function PreviewBody({ card }: { card: Card<'apollo_preview'> }) {
               .join(', '),
           ],
           ['Palavras-chave', card.keywords.join(', ')],
-          ['Códigos NAICS', card.naicsCodes.join(', ')],
-          ['Códigos SIC', card.sicCodes.join(', ')],
         ]}
       />
       {card.funnel.length > 1 ? (

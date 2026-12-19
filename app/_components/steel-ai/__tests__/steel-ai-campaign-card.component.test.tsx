@@ -19,8 +19,6 @@ const previewCard: AiCampaignCardDTO = {
     { label: 'Cargos de decisão', totalEntries: 1200 },
   ],
   keywords: ['clinica'],
-  naicsCodes: ['621'],
-  sicCodes: ['8011'],
   droppedKeywords: ['xyz'],
   sample: [
     {

@@ -145,8 +145,6 @@ export interface CrmApolloCampaignPreviewDTO {
     keywords: string[]
     /** Requested keywords that are not ACTIVE in the catalog for the segment. */
     droppedKeywords: string[]
-    naicsCodes: string[]
-    sicCodes: string[]
     cities: string[]
     employeeRanges: string[]
     /** Literal job titles sent to Apollo (decision roles go as seniorities). */

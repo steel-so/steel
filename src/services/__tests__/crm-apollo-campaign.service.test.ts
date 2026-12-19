@@ -95,8 +95,8 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(search).toHaveBeenCalledWith('u1', 'ws1', {
       filters: expect.objectContaining({
         keywords: 'dental clinic, odontologia',
-        organizationNaicsCodes: ['621210'],
-        organizationSicCodes: ['8021'],
+        organizationNaicsCodes: [],
+        organizationSicCodes: [],
         organizationLocations: ['Curitiba, Brazil'],
         employeeRanges: ['11,50'],
         personTitles: [],
@@ -203,7 +203,6 @@ describe('CrmApolloCampaignService.preview', () => {
       const { filters } = dto
       let total = 9000
       if (filters.keywords) total = 2000
-      if (filters.organizationNaicsCodes.length > 0) total = 400
       if (filters.seniorities.length > 0) total = 91
       return ok(searchResult(undefined, total))
     })
@@ -218,11 +217,10 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(result.funnel.map((step) => step.label)).toEqual([
       'Cidade',
       'Palavras-chave do segmento',
-      'Códigos NAICS/SIC do segmento',
       'Cargos de decisão',
     ])
     expect(result.funnel.map((step) => step.totalEntries)).toEqual([
-      9000, 2000, 400, 91,
+      9000, 2000, 91,
     ])
     expect(result.totalEntries).toBe(91)
     for (const [, , dto] of search.mock.calls.slice(1)) {

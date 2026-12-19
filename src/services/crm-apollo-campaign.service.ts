@@ -189,8 +189,6 @@ export async function buildCampaignSearch(
     return err(await segmentRequiredError(spec, noSegmentFound))
   }
 
-  const naicsCodes = catalog?.naicsCodes ?? []
-  const sicCodes = catalog?.sicCodes ?? []
   const roles = splitTitlesBySeniority(spec.titles)
   const filters: ApolloSearchFiltersDTO = {
     personTitles: roles.titles,
@@ -202,8 +200,8 @@ export async function buildCampaignSearch(
     employeeRanges: spec.employeeRanges,
     keywords: keywords.join(', '),
     emailStatuses: [],
-    organizationNaicsCodes: naicsCodes,
-    organizationSicCodes: sicCodes,
+    organizationNaicsCodes: [],
+    organizationSicCodes: [],
   }
   if (!hasApolloFilters(filters)) {
     return err(
@@ -221,8 +219,6 @@ export async function buildCampaignSearch(
       segmentNotFound: !!spec.segment && !segmentFound,
       keywords,
       droppedKeywords,
-      naicsCodes,
-      sicCodes,
       cities: spec.cities,
       employeeRanges: spec.employeeRanges,
       titles: roles.titles,
@@ -231,7 +227,7 @@ export async function buildCampaignSearch(
   })
 }
 
-/** Largest funnel: city, keywords, codes, size, roles. */
+/** Largest funnel: city, keywords, size, roles. */
 type FunnelStep = { label: string; totalEntries: number }
 
 /**
@@ -248,13 +244,6 @@ async function buildFunnel(
   const stages: Array<[string, Partial<ApolloSearchFiltersDTO>]> = [
     ['Cidade', { organizationLocations: filters.organizationLocations }],
     ['Palavras-chave do segmento', { keywords: filters.keywords }],
-    [
-      'Códigos NAICS/SIC do segmento',
-      {
-        organizationNaicsCodes: filters.organizationNaicsCodes,
-        organizationSicCodes: filters.organizationSicCodes,
-      },
-    ],
     ['Porte', { employeeRanges: filters.employeeRanges }],
     [
       'Cargos de decisão',

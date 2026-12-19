@@ -43,8 +43,6 @@ const previewDto = {
     segmentNotFound: false,
     keywords: ['odontologia'],
     droppedKeywords: [],
-    naicsCodes: [],
-    sicCodes: [],
     cities: ['Curitiba, Brazil'],
     employeeRanges: [],
     titles: [],

@@ -114,8 +114,6 @@ export type AiCampaignCardDTO =
       seniorities: string[]
       funnel: { label: string; totalEntries: number }[]
       keywords: string[]
-      naicsCodes: string[]
-      sicCodes: string[]
       droppedKeywords: string[]
       sample: {
         name: string

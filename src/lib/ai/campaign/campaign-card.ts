@@ -101,8 +101,6 @@ function previewCard(data: Rec): AiCampaignCardDTO | null {
         return label && totalEntries !== null ? [{ label, totalEntries }] : []
       }),
     keywords: strings(applied.keywords),
-    naicsCodes: strings(applied.naicsCodes),
-    sicCodes: strings(applied.sicCodes),
     droppedKeywords: strings(applied.droppedKeywords),
     sample,
   }
