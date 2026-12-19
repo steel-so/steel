@@ -641,12 +641,22 @@ describe('new campaign goes through the guided card only', () => {
     expect(names).not.toContain('crm_campaign_open_wizard')
   })
 
-  it('should recognise other ways to ask for a list', () => {
-    expect(wantsNewLeads('me traga uma lista de dentistas em Curitiba')).toBe(
-      true,
-    )
-    expect(wantsNewLeads('nova lista de clínicas')).toBe(true)
+  it('should recognise other ways to ask for a list of a segment', () => {
+    expect(wantsNewLeads('me traga uma lista de leads de dentistas')).toBe(true)
+    expect(wantsNewLeads('me monte uma lista do segmento de saúde')).toBe(true)
     expect(wantsNewLeads('quais listas eu tenho?')).toBe(false)
+  })
+
+  it('should keep CRM list requests on the CRM path', () => {
+    for (const message of [
+      'crie uma nova lista de clientes',
+      'mostre a lista de clientes em Curitiba',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      const names = namesFor(message)
+      expect(names).not.toContain('crm_apollo_preview_campaign')
+      expect(names).not.toContain('crm_apollo_propose_import')
+    }
   })
 
   it('should run the preview first when the list is mixed with campanha and Apollo', () => {

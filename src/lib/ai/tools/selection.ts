@@ -239,7 +239,7 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b|\bnovas? listas?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista\b|\blista de [a-z ]{2,30} (em|na|no) [a-z]/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
 export function wantsNewLeads(text: string): boolean {
   return NEW_LEADS_INTENT.test(normalizeText(text))
