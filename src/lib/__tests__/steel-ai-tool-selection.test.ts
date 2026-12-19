@@ -612,6 +612,30 @@ describe('new campaign goes through the guided card only', () => {
     expect(names).not.toContain('crm_campaign_propose_launch')
   })
 
+  it('should open Apollo, not the wizard, for "uma nova lista" without campanha', () => {
+    const message =
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil'
+    expect(wantsNewLeads(message)).toBe(true)
+    expect(wantsNewCampaign(message)).toBe(false)
+    const names = namesFor(message)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).not.toContain('crm_campaign_open_wizard')
+    expect(firstTurnTokens(message)).toBeLessThan(5_000)
+  })
+
+  it('should recognise other ways to ask for a list', () => {
+    expect(wantsNewLeads('me traga uma lista de dentistas em Curitiba')).toBe(
+      true,
+    )
+    expect(wantsNewLeads('nova lista de clínicas')).toBe(true)
+    expect(wantsNewLeads('quais listas eu tenho?')).toBe(false)
+  })
+
+  it('should still open the wizard when the text says campanha with a list', () => {
+    const names = namesFor('quero criar uma nova campanha com uma nova lista')
+    expect(names).toContain('crm_campaign_open_wizard')
+  })
+
   it('should offer the wizard again on a follow-up without keywords', () => {
     const names = namesFor('quero outra', ['criar uma nova campanha'])
     expect(names).toContain('crm_campaign_open_wizard')

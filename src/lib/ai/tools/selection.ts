@@ -239,7 +239,7 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b|\bnovas? listas?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista\b|\blista de [a-z ]{2,30} (em|na|no) [a-z]/
 
 export function wantsNewLeads(text: string): boolean {
   return NEW_LEADS_INTENT.test(normalizeText(text))
@@ -404,9 +404,14 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     (previous !== undefined &&
       wantsNewCampaign(previous) &&
       !LAUNCH_INTENT.test(normalizeText(input.message)))
-  const available = guided
-    ? input.available.filter((tool) => !WIZARD_BYPASS_TOOLS.has(tool.name))
-    : input.available
+  // "A new list of <segment/city>" is the Apollo preview (0 credit), never the
+  // campaign card: the card only opens when the text says "campanha".
+  const listOnly = !guided && wantsNewLeads(input.message)
+  const available = input.available.filter(
+    (tool) =>
+      !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
+      !(listOnly && tool.name === 'crm_campaign_open_wizard'),
+  )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
   const chosen = new Map<string, AnySteelAiTool>()
   let used = specTokens(findToolsSpec())

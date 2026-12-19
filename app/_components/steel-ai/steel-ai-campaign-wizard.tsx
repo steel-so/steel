@@ -53,14 +53,6 @@ const LISTS_PAGE = 10
 const storageKey = (workspaceId: string) =>
   `steel-ai:campaign-wizard:${workspaceId}`
 
-function readStoredId(workspaceId: string): string | null {
-  try {
-    return window.localStorage.getItem(storageKey(workspaceId))
-  } catch {
-    return null
-  }
-}
-
 function writeStoredId(workspaceId: string, id: string | null) {
   try {
     if (id) window.localStorage.setItem(storageKey(workspaceId), id)
@@ -153,11 +145,11 @@ export function SteelAiCampaignWizard({
   const [page, setPage] = useState(1)
   const resumed = useRef(false)
 
-  // Which draft to work on: the card's, the stored one, or (asked once) a
-  // recent one. Only after the list of campaigns is known.
+  // Which draft to work on: the card's own, or (asked once) a recent one. A
+  // card without a campaign starts empty: it never inherits an old draft. Only after the list of campaigns is known.
   useEffect(() => {
     if (booted) return
-    const known = cardCampaignId ?? readStoredId(workspaceId)
+    const known = cardCampaignId
     if (known) {
       setDraftId(known)
       setBooted(true)
