@@ -79,6 +79,24 @@ describe('crm_list_leads', () => {
     }),
   ]
 
+  it('accepts null, empty and wildcard filters as no filter', async () => {
+    svc.list.mockResolvedValue(ok(leads))
+    const out = expectOk(
+      await run(crmListLeadsTool, {
+        query: '*',
+        stage: null,
+        status: '',
+        owner: null,
+        source: ' ',
+        temperature: null,
+        minScore: null,
+        limit: 50,
+        offset: null,
+      }),
+    )
+    expect((out.data as { total: number }).total).toBe(3)
+  })
+
   it('lists with compact fields, owner names and deep links', async () => {
     svc.list.mockResolvedValue(ok(leads))
     const out = expectOk(await run(crmListLeadsTool, {}))
