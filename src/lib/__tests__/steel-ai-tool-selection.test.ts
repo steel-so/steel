@@ -674,6 +674,14 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 
+  it('should keep the first turn under budget for the mixed phrase', () => {
+    expect(
+      firstTurnTokens(
+        'vamos montar a lista da campanha busque no apollo segmente saúde e cidade de Santos, Brazil',
+      ),
+    ).toBeLessThan(5_000)
+  })
+
   it('should open the wizard for a plain campaign request', () => {
     const names = namesFor('quero criar uma nova campanha de saúde')
     expect(names).toContain('crm_campaign_open_wizard')
