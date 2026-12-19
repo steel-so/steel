@@ -28,6 +28,7 @@ import {
 } from '@/src/schemas/crm-apollo.schema'
 import type { CrmApolloSearchResultDTO } from '@/types/crm-apollo'
 import { ApolloFiltersForm } from './apollo-filters-form'
+import { ApolloFunnelPanel } from './apollo-funnel-panel'
 import { ApolloImportFooter } from './apollo-import-footer'
 import {
   ALREADY_IMPORTED_BADGE,
@@ -283,6 +284,17 @@ export function ApolloSearchTab({
 
       {result ? (
         <div className='flex min-w-0 flex-col gap-3'>
+          {applied ? (
+            <ApolloFunnelPanel
+              workspaceId={workspaceId}
+              filters={applied}
+              disabled={search.isPending || selectingAll}
+              onAdjust={(next) => {
+                setFilters(next)
+                run(next, 1, true)
+              }}
+            />
+          ) : null}
           {people.length === 0 ? (
             <p className='rounded-lg border border-dashed p-6 text-center text-muted-foreground text-sm'>
               Nenhuma pessoa encontrada com esses filtros. Tente ampliar a
