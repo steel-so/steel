@@ -29,6 +29,7 @@ import {
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
   wantsExplicitApollo,
+  wantsLeadEdit,
   wantsNewCampaign,
   wantsNewLeads,
 } from '../ai/tools/selection'
@@ -805,5 +806,30 @@ describe('new campaign goes through the guided card only', () => {
   it('should keep propose_launch when the user asks to launch', () => {
     const names = namesFor('dispare a campanha de natal')
     expect(names).toContain('crm_campaign_propose_launch')
+  })
+
+  it.each([
+    'altera o telefone do lead João Silva',
+    'muda a empresa do lead João Silva',
+    'atualiza o lead João Silva: empresa vira Acme',
+  ])(
+    'should offer find and update to edit a lead: %s',
+    (message) => {
+      expect(wantsLeadEdit(message)).toBe(true)
+      expect(hasWriteIntent(message)).toBe(true)
+      const names = namesFor(message)
+      expect(names).toContain('crm_list_leads')
+      expect(names).toContain('crm_update_lead')
+    },
+  )
+
+  it('should not treat other lead requests as edits', () => {
+    for (const message of [
+      'exclua o lead João Silva',
+      'crie um lead novo',
+      'quantos leads eu tenho',
+    ]) {
+      expect(wantsLeadEdit(message)).toBe(false)
+    }
   })
 })

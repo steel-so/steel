@@ -173,7 +173,7 @@ export const crmCreateLeadTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria um lead no CRM (entra na etapa "Lead recebido"; pontuação e responsável vêm das regras do workspace). Requer nome, origem e ao menos um e-mail ou telefone. Se já existir um lead em aberto com o mesmo contato, a criação é recusada.',
+    'Cria um lead NOVO no CRM (para alterar um existente use crm_update_lead; entra na etapa "Lead recebido"; pontuação e responsável vêm das regras do workspace). Requer nome, origem e ao menos um e-mail ou telefone. Se já existir um lead em aberto com o mesmo contato, a criação é recusada.',
   parameters: {
     type: 'object',
     properties: {
@@ -241,7 +241,7 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
   kind: 'UPDATE',
   annotations: { idempotentHint: true, destructiveHint: true },
   description:
-    'Altera dados cadastrais de um lead (nome, contatos, empresa, cargo, cidade, LinkedIn, origem, canal), a classificação (`temperature`) e a pontuação (`score`). Classificação e pontuação são automáticas; definir uma à mão a trava contra a automação, e `temperatureAuto`/`scoreAuto` devolvem ao automático. Envie só os campos que mudam; listas (emails/phones) substituem as atuais. Para responsável use crm_assign_owner; para fechar/reabrir, as ferramentas próprias.',
+    'Altera dados cadastrais de um lead (nome, contatos, empresa, cargo, cidade, LinkedIn, origem, canal), a classificação (`temperature`) e a pontuação (`score`). Classificação e pontuação são automáticas; definir uma à mão a trava contra a automação, e `temperatureAuto`/`scoreAuto` devolvem ao automático. Envie só os campos que mudam; listas (emails/phones) substituem as atuais. Para editar, ache o lead antes (crm_list_leads, por nome ou telefone) e use o id: nunca exclua nem crie lead para editar. Para responsável use crm_assign_owner; para fechar/reabrir, as ferramentas próprias.',
   parameters: {
     type: 'object',
     properties: {
@@ -340,7 +340,7 @@ export const crmDeleteLeadTool: SteelAiTool<z.output<typeof LeadIdArgs>> = {
   kind: 'DELETE',
   annotations: { idempotentHint: true, destructiveHint: true },
   description:
-    'Exclui um lead do CRM: ele some das listas, buscas e relatórios. Não há ferramenta para desfazer; para encerrar uma negociação, prefira crm_close_lead_lost.',
+    'Exclui um lead do CRM só quando o usuário pedir para excluir (nunca para editar dados): ele some das listas, buscas e relatórios. Não há ferramenta para desfazer; para encerrar uma negociação, prefira crm_close_lead_lost.',
   parameters: {
     type: 'object',
     properties: {

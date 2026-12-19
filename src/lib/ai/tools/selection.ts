@@ -195,6 +195,7 @@ const WRITE_INTENT = [
   'atualiz',
   'alter',
   'mude',
+  'muda',
   'mudar',
   'mova',
   'mover',
@@ -291,6 +292,15 @@ const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_save_draft',
   'crm_campaign_propose_launch',
 ])
+
+/** "Altera o telefone do lead X", "atualiza o lead X: empresa vira Y". */
+const EDIT_LEAD_INTENT =
+  /\b(alter\w*|mud\w+|atualiz\w+|edit\w+|troc\w+|troqu\w+|corrij\w+|corrig\w+)\b.*\blead\b/
+
+/** Editing an existing lead: find it, then update it (never delete/create). */
+export function wantsLeadEdit(text: string): boolean {
+  return EDIT_LEAD_INTENT.test(normalizeText(text))
+}
 
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
@@ -472,6 +482,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
+      : []),
+    ...(wantsLeadEdit(input.message)
+      ? ['crm_list_leads', 'crm_update_lead']
       : []),
   ])
   for (const name of intended) {
