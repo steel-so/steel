@@ -102,7 +102,7 @@ async function segmentRequiredError(
  * matches them better as a seniority (with similar titles on), like the
  * "Importar da Apollo" modal does.
  */
-const SENIORITY_BY_ROLE: Record<string, string> = {
+export const SENIORITY_BY_ROLE: Record<string, string> = {
   proprietario: 'owner',
   proprietaria: 'owner',
   dono: 'owner',
@@ -116,7 +116,6 @@ const SENIORITY_BY_ROLE: Record<string, string> = {
   coo: 'c_suite',
   cto: 'c_suite',
   cmo: 'c_suite',
-  presidente: 'c_suite',
   socio: 'partner',
   socia: 'partner',
   partner: 'partner',

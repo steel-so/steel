@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { forbidden } from '@/src/errors'
+import { APOLLO_SENIORITIES } from '@/src/lib/integrations/apollo'
 import { err, ok } from '@/src/lib/result'
 import {
   ApolloCampaignPreviewSchema,
@@ -26,7 +27,11 @@ import { logger } from '@/lib/axiom/logger'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { ApolloSegmentService } from '../apollo-segment.service'
 import { assertModuleMember } from '../authz'
-import { CrmApolloCampaignService } from '../crm-apollo-campaign.service'
+import {
+  CrmApolloCampaignService,
+  SENIORITY_BY_ROLE,
+  splitTitlesBySeniority,
+} from '../crm-apollo-campaign.service'
 import { CrmApolloService } from '../crm-apollo.service'
 
 const resolve = vi.mocked(ApolloSegmentService.resolve)
@@ -226,6 +231,17 @@ describe('CrmApolloCampaignService.preview', () => {
     for (const [, , dto] of search.mock.calls.slice(1)) {
       expect(dto.perPage).toBe(1)
     }
+  })
+
+  it('maps roles only to seniorities the modal enum knows', () => {
+    const known = new Set<string>(APOLLO_SENIORITIES.map((s) => s.value))
+    for (const seniority of Object.values(SENIORITY_BY_ROLE)) {
+      expect(known.has(seniority)).toBe(true)
+    }
+    expect(splitTitlesBySeniority(['Presidente', 'Diretor'])).toEqual({
+      seniorities: ['director'],
+      titles: ['Presidente'],
+    })
   })
 
   it('refuses city or size alone when no segment was asked for', async () => {
