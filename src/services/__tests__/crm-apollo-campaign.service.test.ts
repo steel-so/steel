@@ -84,7 +84,7 @@ beforeEach(() => {
 })
 
 describe('CrmApolloCampaignService.preview', () => {
-  it('searches with catalog keywords/codes plus city, size and title', async () => {
+  it('searches with catalog keywords plus city, size and title', async () => {
     const result = expectOk(
       await CrmApolloCampaignService.preview(
         'u1',
