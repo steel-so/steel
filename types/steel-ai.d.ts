@@ -185,6 +185,8 @@ export type AiCampaignCardDTO =
       /** Guided campaign card with phases (ADR 0085); resumes `campaignId`. */
       kind: 'campaign_wizard'
       campaignId: string | null
+      /** A newer wizard card exists in the conversation. */
+      expired?: boolean
     }
 
 /** A write simulated in Teste mode, built from the tool's preview. */

@@ -500,6 +500,16 @@ export function SteelAiCampaignCard({
   const workspace = useOptionalSteelAiWorkspace()
   const slug = workspace?.slug ?? null
   if (card.kind === 'campaign_wizard') {
+    if (card.expired) {
+      return (
+        <p
+          data-state='expired'
+          className='w-full max-w-xl rounded-xl border border-border/80 bg-muted/40 p-3.5 text-muted-foreground text-xs'
+        >
+          Card da campanha expirado: use o mais recente desta conversa.
+        </p>
+      )
+    }
     return <SteelAiCampaignWizard campaignId={card.campaignId} />
   }
   const title = titleOf(card)
