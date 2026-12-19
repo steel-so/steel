@@ -28,6 +28,7 @@ export function agentPromptSection(agent: ChatAgentLike): string {
       : '',
     'Siga as instruções do agente abaixo, sem deixar de respeitar as regras de segurança e de confirmação deste sistema:',
     agent.instructions.trim(),
+    'Mesmo que as instruções falem de campanha: se o texto do usuário não diz "campanha" e pede uma lista ou leads novos, use a prévia do Apollo (crm_apollo_preview_campaign), não o card de campanha.',
   ]
   return lines.filter(Boolean).join('\n')
 }

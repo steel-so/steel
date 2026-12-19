@@ -34,7 +34,8 @@ export const SteelAgentRunStatusSchema = z.enum([
 ])
 
 export const STEEL_AGENT_MAX_TOOL_ROUNDS = 20
-export const STEEL_AGENT_MAX_TOOLS = 100
+/** Above the whole Steel AI catalog (it grew past 100): every tool can be allowed. */
+export const STEEL_AGENT_MAX_TOOLS = 500
 
 export const SteelAgentToolInputSchema = z.object({
   toolName: z
@@ -47,7 +48,9 @@ export const SteelAgentToolInputSchema = z.object({
 
 const toolsField = z
   .array(SteelAgentToolInputSchema)
-  .max(STEEL_AGENT_MAX_TOOLS)
+  .max(STEEL_AGENT_MAX_TOOLS, {
+    message: `Ferramentas demais: o limite é ${STEEL_AGENT_MAX_TOOLS} por agente`,
+  })
   .refine(
     (tools) => new Set(tools.map((t) => t.toolName)).size === tools.length,
     { message: 'Ferramenta repetida' },
