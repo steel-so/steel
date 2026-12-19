@@ -195,7 +195,6 @@ const WRITE_INTENT = [
   'atualiz',
   'alter',
   'mude',
-  'muda',
   'mudar',
   'mova',
   'mover',
@@ -224,6 +223,9 @@ const WRITE_INTENT = [
   'pec',
   'pedir',
 ]
+
+/** Change verbs that count only as a whole word ("mudança" is not one). */
+const WRITE_INTENT_WORDS = new Set(['muda'])
 
 function hasKeyword(normalized: string, keyword: string): boolean {
   return ` ${normalized}`.includes(` ${keyword}`)
@@ -304,8 +306,10 @@ export function wantsLeadEdit(text: string): boolean {
 
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
-  return words.some((word) =>
-    WRITE_INTENT.some((verb) => word.startsWith(verb)),
+  return words.some(
+    (word) =>
+      WRITE_INTENT_WORDS.has(word) ||
+      WRITE_INTENT.some((verb) => word.startsWith(verb)),
   )
 }
 

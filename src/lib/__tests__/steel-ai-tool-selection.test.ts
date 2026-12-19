@@ -823,6 +823,12 @@ describe('new campaign goes through the guided card only', () => {
     },
   )
 
+  it('should read "muda" as a change verb only as a whole word', () => {
+    expect(hasWriteIntent('muda a empresa do lead X')).toBe(true)
+    expect(hasWriteIntent('quais as mudanças no pipeline?')).toBe(false)
+    expect(hasWriteIntent('estou mudando de etapa')).toBe(false)
+  })
+
   it('should not treat other lead requests as edits', () => {
     for (const message of [
       'exclua o lead João Silva',
