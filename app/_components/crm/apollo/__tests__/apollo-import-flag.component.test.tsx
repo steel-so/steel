@@ -73,6 +73,11 @@ vi.mock('@/src/hooks/use-crm-apollo', () => ({
     isPending: false,
   }),
   useCreateCrmApolloImport: () => ({ mutate: vi.fn(), isPending: false }),
+  useCrmApolloFunnel: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    data: undefined,
+  }),
   useCrmApolloMailingLists: () => ({ data: [] }),
   useCrmApolloLists: () => ({
     isLoading: false,
