@@ -29,7 +29,7 @@ function reply(
 }
 
 const FILTERS = {
-  personTitles: ['CTO'],
+  personTitles: ['Engenheiro de redes'],
   includeSimilarTitles: true,
   seniorities: [],
   personLocations: [],
@@ -167,7 +167,7 @@ describe('ApolloClient.searchPeople', () => {
     expect(JSON.parse(init.body)).toMatchObject({
       page: 2,
       per_page: 25,
-      person_titles: ['CTO'],
+      person_titles: ['Engenheiro de redes'],
     })
   })
 

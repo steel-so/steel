@@ -32,7 +32,7 @@ describe('buildApolloSearchBody', () => {
     expect(
       buildApolloSearchBody(
         {
-          personTitles: ['CTO'],
+          personTitles: ['Engenheiro de redes'],
           includeSimilarTitles: false,
           seniorities: ['c_suite'],
           personLocations: ['Brazil'],
@@ -40,6 +40,7 @@ describe('buildApolloSearchBody', () => {
           organizationDomains: ['acme.com'],
           employeeRanges: ['11,50'],
           keywords: '  telecom , ISP ,, ',
+          keywordTags: [],
           emailStatuses: ['verified'],
         },
         3,
@@ -48,7 +49,7 @@ describe('buildApolloSearchBody', () => {
     ).toEqual({
       page: 3,
       per_page: 100,
-      person_titles: ['CTO'],
+      person_titles: ['Engenheiro de redes'],
       include_similar_titles: false,
       person_seniorities: ['c_suite'],
       person_locations: ['Brazil'],
