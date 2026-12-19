@@ -736,6 +736,8 @@ describe('new campaign goes through the guided card only', () => {
 
   it('should keep Apollo when the CRM is only the destination', () => {
     for (const message of [
+      'traga novos leads para minha base',
+      'prospecte clínicas em Curitiba e salve na minha base',
       'prospecte clínicas em Curitiba e salve no CRM',
       'traga leads novos para o CRM',
     ]) {

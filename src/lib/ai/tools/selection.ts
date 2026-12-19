@@ -252,8 +252,11 @@ export function wantsExplicitApollo(text: string): boolean {
 /** The user's own base: "do CRM", "da minha base", "meus leads". */
 const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
-/** Plainly the user's own records: wins over a search verb ("busque meus leads"). */
-const OWN_BASE = /\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
+/**
+ * The user's own records as the object (never a destination such as "para
+ * minha base"): wins over a search verb ("busque meus leads").
+ */
+const OWN_BASE = /\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
 /** Prospecting verbs: "no CRM" is then only where the result goes. */
 const ACQUIRE_INTENT =
