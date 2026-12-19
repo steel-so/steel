@@ -38,6 +38,29 @@ const modalFilters = (over: Partial<ApolloSearchFilters>) =>
   }) satisfies ApolloSearchFilters
 
 describe('ApolloSearchEngine', () => {
+  it('"only with e-mail" narrows the search and never drops the other filters', () => {
+    const base = {
+      keywordTags: ['hospital'],
+      cities: ['Santos, Brazil'],
+      employeeRanges: [],
+      titles: [],
+    }
+    const plain = ApolloSearchEngine.buildFilters(base).filters
+    const withEmail = ApolloSearchEngine.buildFilters({
+      ...base,
+      onlyWithEmail: true,
+    }).filters
+    expect(plain.emailStatuses).toEqual([])
+    expect(withEmail).toEqual({
+      ...plain,
+      emailStatuses: ['verified', 'likely to engage'],
+    })
+    expect(buildApolloSearchBody(withEmail, 1, 10)).toMatchObject({
+      contact_email_status: ['verified', 'likely to engage'],
+      organization_locations: ['Santos, Brazil'],
+    })
+  })
+
   it('gives the modal and the AI the same Apollo request for the same input', () => {
     const ai = ApolloSearchEngine.buildFilters({
       keywordTags: ['health, wellness & fitness', 'hospital'],

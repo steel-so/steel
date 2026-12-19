@@ -63,6 +63,11 @@ export const apolloSpecParameters = {
     description:
       'Cargos das pessoas (ex.: "Diretor", "Proprietário"). Cargos de decisão viram senioridade do Apollo, com cargos semelhantes.',
   },
+  onlyWithEmail: {
+    type: 'boolean',
+    description:
+      'true para só pessoas com e-mail verificado ou provável de engajar ("só quem tem e-mail"). Só restringe: ao pedir isso, repita os MESMOS filtros da busca anterior (segmento, cidade, porte, cargo) e some este; o total nunca sobe.',
+  },
 }
 
 export const crmApolloPreviewCampaignTool: SteelAiTool<

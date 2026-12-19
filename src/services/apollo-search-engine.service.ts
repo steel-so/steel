@@ -1,3 +1,4 @@
+import { APOLLO_REACHABLE_EMAIL_STATUSES } from '@/src/lib/integrations/apollo'
 import {
   apolloFunnelStages,
   splitTitlesBySeniority,
@@ -21,6 +22,8 @@ export interface ApolloSearchInput {
   cities: string[]
   employeeRanges: string[]
   titles: string[]
+  /** Only people with a verified or likely-to-engage e-mail. */
+  onlyWithEmail?: boolean
 }
 
 export const ApolloSearchEngine = {
@@ -42,7 +45,9 @@ export const ApolloSearchEngine = {
         employeeRanges: input.employeeRanges,
         keywords: '',
         keywordTags: input.keywordTags,
-        emailStatuses: [],
+        emailStatuses: input.onlyWithEmail
+          ? [...APOLLO_REACHABLE_EMAIL_STATUSES]
+          : [],
       },
       titles: roles.titles,
       seniorities: roles.seniorities,
