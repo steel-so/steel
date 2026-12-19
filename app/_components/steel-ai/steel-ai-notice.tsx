@@ -7,7 +7,7 @@ export const STEEL_AI_DISABLED_MESSAGE =
   'O Steel AI está desligado neste workspace. Peça a um administrador para ativá-lo em Ajustes > Steel IA.'
 
 export const STEEL_AI_AUTOPILOT_NOTICE =
-  'Autopilot ligado: o Steel AI faz as alterações sem pedir confirmação, exceto importação da Apollo e disparo de campanha. Tudo fica registrado no histórico de ações da IA.'
+  'Autopilot ligado: o Steel AI faz as alterações sem pedir confirmação, inclusive exclusões e mensagens a clientes. Só a importação da Apollo e o disparo de campanha sempre pedem confirmação. Tudo fica registrado no histórico de ações da IA.'
 
 export const STEEL_AI_TEST_NOTICE =
   'Modo Teste: o Steel AI consulta os dados de verdade, mas só simula as alterações — nada é gravado nem enviado.'
