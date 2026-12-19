@@ -109,7 +109,7 @@ describe('CrmApolloCampaignService.preview', () => {
         includeSimilarTitles: true,
       }),
       page: 1,
-      perPage: 5,
+      perPage: 10,
     })
     expect(result.totalEntries).toBe(340)
     expect(result.creditsSpent).toBe(0)
