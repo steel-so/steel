@@ -399,14 +399,16 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   // Creating a campaign goes through the guided card only: the draft/launch
   // tools stay out of the round so the model cannot skip the phases.
   const previous = input.previousMessages?.[0]
+  // A list / Apollo request runs the 0-credit preview first, even when the
+  // text also says "campanha" ("montar a lista da campanha, busque no
+  // Apollo"): the campaign card is offered only afterwards.
+  const listOnly = wantsNewLeads(input.message)
   const guided =
-    wantsNewCampaign(input.message) ||
-    (previous !== undefined &&
-      wantsNewCampaign(previous) &&
-      !LAUNCH_INTENT.test(normalizeText(input.message)))
-  // "A new list of <segment/city>" is the Apollo preview (0 credit), never the
-  // campaign card: the card only opens when the text says "campanha".
-  const listOnly = !guided && wantsNewLeads(input.message)
+    !listOnly &&
+    (wantsNewCampaign(input.message) ||
+      (previous !== undefined &&
+        wantsNewCampaign(previous) &&
+        !LAUNCH_INTENT.test(normalizeText(input.message))))
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&

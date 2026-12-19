@@ -649,9 +649,47 @@ describe('new campaign goes through the guided card only', () => {
     expect(wantsNewLeads('quais listas eu tenho?')).toBe(false)
   })
 
-  it('should still open the wizard when the text says campanha with a list', () => {
-    const names = namesFor('quero criar uma nova campanha com uma nova lista')
+  it('should run the preview first when the list is mixed with campanha and Apollo', () => {
+    const phrases = [
+      'vamos montar a lista da campanha busque no apollo segmente saúde e cidade de Santos, Brazil',
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil',
+    ]
+    const allowed = new Set([
+      'crm_apollo_preview_campaign',
+      'crm_apollo_propose_import',
+      'crm_campaign_open_wizard',
+      'crm_campaign_save_draft',
+    ])
+    for (const message of phrases) {
+      for (const pool of [
+        available,
+        available.filter((tool) => allowed.has(tool.name)),
+      ]) {
+        const names = selectSteelAiTools({ available: pool, message }).tools.map(
+          (tool) => tool.name,
+        )
+        expect(names).toContain('crm_apollo_preview_campaign')
+        expect(names).not.toContain('crm_campaign_open_wizard')
+      }
+    }
+  })
+
+  it('should open the wizard for a plain campaign request', () => {
+    const names = namesFor('quero criar uma nova campanha de saúde')
     expect(names).toContain('crm_campaign_open_wizard')
+  })
+
+  it('should tell the prompt to preview first without asking questions', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana',
+      workspaceName: 'Acme',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('NÃO pergunte cargos, celular ou fixo antes')
+    expect(prompt).toContain('Nunca abra o card guiado e faça perguntas')
   })
 
   it('should offer the wizard again on a follow-up without keywords', () => {
