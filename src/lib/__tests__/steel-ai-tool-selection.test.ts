@@ -723,6 +723,16 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 
+  it('should keep Apollo when the CRM is only the destination', () => {
+    for (const message of [
+      'prospecte clínicas em Curitiba e salve no CRM',
+      'traga leads novos para o CRM',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(true)
+      expect(namesFor(message)).toContain('crm_apollo_preview_campaign')
+    }
+  })
+
   it('should open the wizard for a prospecting campaign request', () => {
     const message = 'quero criar uma campanha de prospecção de saúde em Santos'
     expect(wantsExplicitApollo(message)).toBe(false)
