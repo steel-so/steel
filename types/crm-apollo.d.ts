@@ -52,6 +52,11 @@ export interface CrmApolloSearchResultDTO {
   rateLimit: CrmApolloRateLimitDTO
 }
 
+/** Total of people after each filter of a search (0-credit counts). */
+export interface CrmApolloFunnelDTO {
+  steps: Array<{ label: string; totalEntries: number }>
+}
+
 export interface CrmApolloSegmentDTO {
   slug: string
   name: string

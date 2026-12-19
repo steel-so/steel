@@ -29548,6 +29548,184 @@
         ]
       }
     },
+    "/workspaces/{id}/crm/apollo/funnel": {
+      "post": {
+        "tags": ["CRM · Leads"],
+        "summary": "Total após cada filtro da busca (funil)",
+        "operationId": "postWorkspacesByIdCrmApolloFunnel",
+        "description": "Conta as pessoas depois de cada filtro (cidade, palavras-chave, porte, cargos), em sequência, com `api_search` de 1 pessoa: **0 créditos**. Para no primeiro erro de contagem e devolve o que deu certo.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Id do workspace.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "object",
+                    "properties": {
+                      "personTitles": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "includeSimilarTitles": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "seniorities": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "owner",
+                            "founder",
+                            "c_suite",
+                            "partner",
+                            "vp",
+                            "head",
+                            "director",
+                            "manager",
+                            "senior",
+                            "entry",
+                            "intern"
+                          ]
+                        }
+                      },
+                      "personLocations": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "organizationLocations": {
+                        "default": [],
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "organizationDomains": {
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "employeeRanges": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["1, 10", "11, 50", "51, 200", "201, 500", "501, 1000", "1001, 5000", "5001, 10000", "10001, "]
+                        }
+                      },
+                      "keywords": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 600
+                      },
+                      "keywordTags": {
+                        "default": [],
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
+                      "emailStatuses": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["verified", "unverified", "likely to engage", "unavailable"]
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": ["filters"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Passos do funil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CrmApolloFunnel"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_CRM_APOLLO_FORBIDDEN"
+          },
+          "409": {
+            "$ref": "#/components/responses/409_CRM_APOLLO_NOT_CONNECTED"
+          },
+          "422": {
+            "$ref": "#/components/responses/422_VALIDATION_ERROR_CRM_APOLLO_INVALID_KEY"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED_CRM_APOLLO_RATE_LIMITED"
+          },
+          "502": {
+            "$ref": "#/components/responses/502_CRM_APOLLO_REQUEST_FAILED"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/workspaces/{id}/crm/apollo/imports": {
       "get": {
         "tags": ["CRM · Leads"],
@@ -231378,6 +231556,30 @@
           }
         },
         "required": ["totalEntries", "page", "perPage", "totalPages", "contacts", "rateLimit"]
+      },
+      "CrmApolloFunnel": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "totalEntries": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Pessoas que casam com este filtro e os anteriores."
+                }
+              },
+              "required": ["label", "totalEntries"]
+            }
+          }
+        },
+        "required": ["steps"]
       },
       "CrmApolloImport": {
         "type": "object",

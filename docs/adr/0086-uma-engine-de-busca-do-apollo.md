@@ -27,6 +27,10 @@ e o site da Apollo, 17,5 mil. As causas medidas, sem gastar crédito:
    engine (`src/services/apollo-search-engine.service.ts`). O modal e a IA
    montam os filtros pela engine e todo pedido ao Apollo passa por
    `buildApolloSearchBody`, que aplica a estratégia. Mesma entrada, mesmo corpo.
+   "Mesma entrada" inclui o mesmo `includeSimilarTitles`: a IA fixa `true`; o
+   modal tem a caixa "Incluir cargos similares" e só dá o mesmo corpo com ela
+   marcada (o padrão). Um cargo digitado no modal, como "Diretor", passa a
+   virar senioridade: o total muda em relação ao que o modal dava antes.
 2. Sem NAICS/SIC na busca, no modal, na IA e no contrato da API. As colunas do
    catálogo no banco ficam, sem uso e sem migração.
 3. Palavras-chave vão em `keywordTags` (lista); cada uma é UM termo, sem
@@ -43,4 +47,7 @@ e o site da Apollo, 17,5 mil. As causas medidas, sem gastar crédito:
 - Remover `organizationNaicsCodes`/`organizationSicCodes` e `naicsCodes`/
   `sicCodes` da resposta de `segments/resolve` muda o schema da API: é
   preciso regenerar o OpenAPI. A API pública v1 não os continha.
-- O funil e os botões de ajuste no modal entram em PR seguinte.
+- O funil e os botões de ajuste (Ampliar a busca, Incluir região, Só com
+  e-mail, Cargos) aparecem no modal depois de uma busca. O funil é sob
+  demanda, pelo endpoint `POST .../crm/apollo/funnel` (0 crédito), e o painel
+  de catálogo do admin não mostra mais NAICS/SIC.

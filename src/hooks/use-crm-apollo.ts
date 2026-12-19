@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type {
+  ApolloFunnelDTO,
   ApolloSearchDTO,
   CreateApolloImportDTO,
   ResolveApolloSegmentDTO,
@@ -15,6 +16,7 @@ import type {
 import type {
   CrmApolloConnectionDTO,
   CrmApolloContactsResultDTO,
+  CrmApolloFunnelDTO,
   CrmApolloImportDTO,
   CrmApolloImportStatusDTO,
   CrmApolloLabelDTO,
@@ -73,6 +75,19 @@ export function useCrmApolloSearch(workspaceId: string) {
   })
 }
 
+/** Total after each filter of a search (0 credits, on demand). */
+export function useCrmApolloFunnel(workspaceId: string) {
+  return useMutation({
+    mutationFn: (data: ApolloFunnelDTO) =>
+      apiFetchJson<CrmApolloFunnelDTO>(
+        `${base(workspaceId)}/funnel`,
+        'POST',
+        data,
+        'Erro ao contar os filtros',
+      ),
+  })
+}
+
 /** Reviewed segments of the global catalog. */
 export function useCrmApolloSegments(workspaceId: string) {
   return useQuery({
@@ -87,7 +102,7 @@ export function useCrmApolloSegments(workspaceId: string) {
   })
 }
 
-/** Keywords + NAICS/SIC + estimated total (0 credits) of a segment. */
+/** Keywords + estimated total (0 credits) of a segment. */
 export function useResolveCrmApolloSegment(workspaceId: string) {
   return useMutation({
     mutationFn: (data: ResolveApolloSegmentDTO) =>

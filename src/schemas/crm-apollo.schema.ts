@@ -106,6 +106,9 @@ export const ApolloSearchSchema = z.object({
 })
 export type ApolloSearchDTO = z.infer<typeof ApolloSearchSchema>
 
+export const ApolloFunnelSchema = z.object({ filters: ApolloSearchFiltersSchema })
+export type ApolloFunnelDTO = z.infer<typeof ApolloFunnelSchema>
+
 export const ResolveApolloSegmentSchema = z.object({
   text: z.string().trim().min(1).max(80),
 })
