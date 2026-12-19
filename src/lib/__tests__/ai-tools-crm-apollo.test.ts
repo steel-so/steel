@@ -100,7 +100,7 @@ describe('crm_apollo_preview_campaign', () => {
       expect.objectContaining({
         segment: 'clínicas',
         cities: ['Curitiba, Brazil'],
-        sampleSize: 5,
+        sampleSize: 10,
       }),
     )
     expect(out.data).toEqual(previewDto)
