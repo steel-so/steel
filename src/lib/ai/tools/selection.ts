@@ -250,7 +250,7 @@ export function wantsExplicitApollo(text: string): boolean {
 }
 
 /** The user's own base: "do CRM", "da minha base", "meus leads". */
-const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja cadastrad/
+const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
