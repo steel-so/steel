@@ -114,9 +114,8 @@ vi.mock('../apollo-filters-form', () => ({
           organizationDomains: [],
           employeeRanges: [],
           keywords: '',
+          keywordTags: [],
           emailStatuses: [],
-          organizationNaicsCodes: [],
-          organizationSicCodes: [],
         })
       }
     >

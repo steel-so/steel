@@ -1,0 +1,91 @@
+import {
+  apolloFunnelStages,
+  splitTitlesBySeniority,
+} from '@/src/lib/integrations/apollo-search-strategy'
+import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
+import { CrmApolloService } from './crm-apollo.service'
+
+/**
+ * The one Apollo people-search engine (ADR 0086). The modal and the Steel AI
+ * preview build their filters here and run them through
+ * `CrmApolloService.search`, so both send the same request and get the same
+ * total. Every call is a 0-credit people search.
+ */
+
+export type ApolloFunnelStep = { label: string; totalEntries: number }
+
+export interface ApolloSearchInput {
+  /** Exact company keywords (one catalog keyword = one term). */
+  keywordTags: string[]
+  cities: string[]
+  employeeRanges: string[]
+  titles: string[]
+}
+
+export const ApolloSearchEngine = {
+  /** Input -> filters, with the decision-level roles as seniorities. */
+  buildFilters(input: ApolloSearchInput): {
+    filters: ApolloSearchFiltersDTO
+    titles: string[]
+    seniorities: string[]
+  } {
+    const roles = splitTitlesBySeniority(input.titles)
+    return {
+      filters: {
+        personTitles: roles.titles,
+        includeSimilarTitles: true,
+        seniorities: roles.seniorities,
+        personLocations: [],
+        organizationLocations: input.cities,
+        organizationDomains: [],
+        employeeRanges: input.employeeRanges,
+        keywords: '',
+        keywordTags: input.keywordTags,
+        emailStatuses: [],
+      },
+      titles: roles.titles,
+      seniorities: roles.seniorities,
+    }
+  },
+
+  /**
+   * Total after each filter, cumulative. The last step reuses `finalTotal`.
+   * The extra counts run one after the other and stop at the first failure
+   * (a rate limit, for one), so the funnel shows what succeeded and never
+   * blocks the search.
+   */
+  async funnel(
+    actorId: string,
+    workspaceId: string,
+    filters: ApolloSearchFiltersDTO,
+    finalTotal: number,
+  ): Promise<ApolloFunnelStep[]> {
+    const stages = apolloFunnelStages(filters)
+    const empty: ApolloSearchFiltersDTO = {
+      ...filters,
+      personTitles: [],
+      seniorities: [],
+      organizationLocations: [],
+      employeeRanges: [],
+      keywords: '',
+      keywordTags: [],
+    }
+    const steps: ApolloFunnelStep[] = []
+    let current = empty
+    for (const [index, { label, part }] of stages.entries()) {
+      current = { ...current, ...part }
+      if (index === stages.length - 1) {
+        steps.push({ label, totalEntries: finalTotal })
+        break
+      }
+      const counted = await CrmApolloService.search(actorId, workspaceId, {
+        filters: current,
+        page: 1,
+        perPage: 1,
+      })
+      if (!counted.ok) break
+      steps.push({ label, totalEntries: counted.value.totalEntries })
+    }
+    return steps
+  },
+}

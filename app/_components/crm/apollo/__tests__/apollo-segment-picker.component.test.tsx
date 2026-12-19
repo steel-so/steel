@@ -18,8 +18,6 @@ const SEGMENTS = [
 const RESOLVED = {
   segment: { slug: 'saude', name: 'Saúde' },
   keywords: ['hospitals & health care', 'medical practice'],
-  naicsCodes: ['62'],
-  sicCodes: ['8062'],
   totalEntries: 1234567,
 }
 
@@ -32,13 +30,7 @@ function Harness() {
         value={filters}
         onChange={setFilters}
       />
-      <output data-testid='keywords'>{filters.keywords}</output>
-      <output data-testid='naics'>
-        {filters.organizationNaicsCodes.join(',')}
-      </output>
-      <output data-testid='sic'>
-        {filters.organizationSicCodes.join(',')}
-      </output>
+      <output data-testid='keywords'>{filters.keywordTags.join(' | ')}</output>
     </>
   )
 }
@@ -46,7 +38,7 @@ function Harness() {
 describe('ApolloSegmentPicker', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('fills keywords and codes and shows the free total for Saúde', async () => {
+  it('fills the keyword tags and shows the free total for Saúde', async () => {
     const spy = mockFetch([
       { match: '/crm/apollo/segments/resolve', method: 'POST', data: RESOLVED },
       { match: '/crm/apollo/segments', data: SEGMENTS },
@@ -59,11 +51,9 @@ describe('ApolloSegmentPicker', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('keywords').textContent).toBe(
-        'hospitals & health care, medical practice',
+        'hospitals & health care | medical practice',
       ),
     )
-    expect(screen.getByTestId('naics').textContent).toBe('62')
-    expect(screen.getByTestId('sic').textContent).toBe('8062')
     expect(
       screen.getByText('Total estimado: 1.234.567 pessoas (0 crédito)'),
     ).toBeTruthy()

@@ -88,8 +88,6 @@ const SegmentResolution = dto(
   z.object({
     segment: Segment.nullable(),
     keywords: z.array(z.string()),
-    naicsCodes: z.array(z.string()),
-    sicCodes: z.array(z.string()),
     totalEntries: z.number().int().nullable().meta({
       description: 'Pessoas que casam com a sugestão (contagem sem custo).',
     }),
@@ -362,7 +360,7 @@ export const crmApolloRoutes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Sugestão de filtros e total estimado de um segmento',
     description: describe(
-      'Traduz uma palavra ("saúde", "hospital") em palavras-chave e códigos NAICS/SIC do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.',
+      'Traduz uma palavra ("saúde", "hospital") em palavras-chave do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.',
       crmAccess('leads', 'CREATE'),
     ),
     params: WORKSPACE,

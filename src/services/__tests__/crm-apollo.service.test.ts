@@ -95,9 +95,8 @@ const FILTERS = {
   organizationDomains: [],
   employeeRanges: [],
   keywords: '',
+  keywordTags: [],
   emailStatuses: [],
-  organizationNaicsCodes: [],
-  organizationSicCodes: [],
 }
 const add = vi.fn()
 const searchPerson = (id: string, firstName: string) => ({
@@ -840,16 +839,12 @@ describe('segments', () => {
     expect(result).toEqual({
       segment: { slug: 'saude', name: 'Saúde' },
       keywords: resolved.keywords,
-      naicsCodes: ['62'],
-      sicCodes: ['8062'],
       totalEntries: 4321,
     })
     expect(client.searchPeople).toHaveBeenCalledWith(
       'the-key',
       expect.objectContaining({
-        keywords: 'hospitals & health care, medical practice',
-        organizationNaicsCodes: ['62'],
-        organizationSicCodes: ['8062'],
+        keywordTags: ['hospitals & health care', 'medical practice'],
       }),
       1,
       1,

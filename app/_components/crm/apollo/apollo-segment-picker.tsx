@@ -5,14 +5,13 @@ import {
   useCrmApolloSegments,
   useResolveCrmApolloSegment,
 } from '@/src/hooks/use-crm-apollo'
-import { APOLLO_KEYWORDS_MAX_CHARS } from '@/src/lib/integrations/apollo-catalog'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 
 const numberFormat = new Intl.NumberFormat('pt-BR')
 
 /**
  * "Segmento" shortcut: picking a reviewed catalog segment fills the keyword
- * chips (still editable) and the NAICS/SIC codes, and shows the estimated
+ * chips (still editable), and shows the estimated
  * total. The estimate is a 1-person people search: 0 credits.
  */
 export function ApolloSegmentPicker({
@@ -41,11 +40,8 @@ export function ApolloSegmentPicker({
         onSuccess: (result) => {
           onChange({
             ...value,
-            keywords: result.keywords
-              .join(', ')
-              .slice(0, APOLLO_KEYWORDS_MAX_CHARS),
-            organizationNaicsCodes: result.naicsCodes,
-            organizationSicCodes: result.sicCodes,
+            keywords: '',
+            keywordTags: result.keywords,
           })
         },
       },

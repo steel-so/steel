@@ -84,7 +84,7 @@ describe('ApolloKeywordValidationService.run', () => {
     const [key, filters, page, perPage] = search.mock.calls[0]
     expect(key).toBe('env-key')
     expect(filters).toMatchObject({
-      keywords: 'term a',
+      keywordTags: ['term a'],
       organizationLocations: ['Brazil'],
     })
     expect([page, perPage]).toEqual([1, 1])

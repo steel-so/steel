@@ -309,7 +309,7 @@ export const CrmApolloService = {
   },
 
   /**
-   * "saude" -> suggested keywords + NAICS/SIC + the estimated total of people
+   * "saude" -> suggested keywords + the estimated total of people
    * (a 1-person search: 0 credits). The user edits the chips afterwards.
    */
   async resolveSegment(
@@ -322,13 +322,11 @@ export const CrmApolloService = {
     const resolved = await ApolloSegmentService.resolve(dto.text)
     if (!resolved.ok) return resolved
     const keywords = suggestKeywords(resolved.value.keywords)
-    const { naicsCodes, sicCodes, segments } = resolved.value
+    const { segments } = resolved.value
     if (segments.length === 0) {
       return ok({
         segment: null,
         keywords: [],
-        naicsCodes: [],
-        sicCodes: [],
         totalEntries: null,
       })
     }
@@ -345,10 +343,9 @@ export const CrmApolloService = {
         organizationLocations: [],
         organizationDomains: [],
         employeeRanges: [],
-        keywords: keywords.join(', '),
+        keywords: '',
+        keywordTags: keywords,
         emailStatuses: [],
-        organizationNaicsCodes: naicsCodes,
-        organizationSicCodes: sicCodes,
       },
       1,
       1,
@@ -363,8 +360,6 @@ export const CrmApolloService = {
     return ok({
       segment: segments[0],
       keywords,
-      naicsCodes,
-      sicCodes,
       totalEntries: counted.ok ? counted.value.data.totalEntries : null,
     })
   },

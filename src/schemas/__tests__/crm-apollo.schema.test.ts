@@ -56,15 +56,13 @@ describe('ApolloSearchFiltersSchema', () => {
     ).toBe(false)
   })
 
-  it('accepts NAICS prefixes and ranges and 4-digit SIC, refuses the rest', () => {
-    const parse = (data: object) => ApolloSearchFiltersSchema.safeParse(data)
-    expect(
-      parse({ organizationNaicsCodes: ['62', '622110', '31-33'] }).success,
-    ).toBe(true)
-    expect(parse({ organizationNaicsCodes: ['6'] }).success).toBe(false)
-    expect(parse({ organizationNaicsCodes: ['saude'] }).success).toBe(false)
-    expect(parse({ organizationSicCodes: ['8062'] }).success).toBe(true)
-    expect(parse({ organizationSicCodes: ['806'] }).success).toBe(false)
+  it('keeps a keyword tag with a comma as one term and ignores NAICS/SIC', () => {
+    const parsed = ApolloSearchFiltersSchema.parse({
+      keywordTags: ['  health, wellness & fitness '],
+      organizationNaicsCodes: ['62'],
+    })
+    expect(parsed.keywordTags).toEqual(['health, wellness & fitness'])
+    expect('organizationNaicsCodes' in parsed).toBe(false)
   })
 
   it('trims tags and caps their number', () => {
@@ -87,8 +85,7 @@ describe('ApolloSearchFiltersSchema', () => {
     ['organizationDomains', ['acme.com']],
     ['employeeRanges', ['11,50']],
     ['keywords', 'telecom'],
-    ['organizationNaicsCodes', ['62211']],
-    ['organizationSicCodes', ['8062']],
+    ['keywordTags', ['health, wellness & fitness']],
   ])('counts %s as a filter', (key, value) => {
     expect(
       hasApolloFilters(ApolloSearchFiltersSchema.parse({ [key]: value })),

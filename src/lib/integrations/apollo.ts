@@ -4,6 +4,8 @@
  * I/O, so the schema, the client, the service and the page share one table.
  */
 
+import { normalizeRoles } from '@/src/lib/integrations/apollo-search-strategy'
+
 export const APOLLO_SOURCE = 'apollo'
 /** Lead `source` shown in the CRM for every imported person. */
 export const APOLLO_LEAD_SOURCE = 'Apollo'
@@ -55,20 +57,20 @@ export interface ApolloSearchFilters {
   organizationLocations: string[]
   organizationDomains: string[]
   employeeRanges: string[]
+  /** Free text, comma separated (legacy). Prefer `keywordTags`. */
   keywords: string
+  /** Exact company keywords; a tag with a comma ("health, wellness") stays ONE term. */
+  keywordTags: string[]
   emailStatuses: string[]
-  /** Company NAICS prefixes (2-6 digits, or a range like `31-33`). */
-  organizationNaicsCodes: string[]
-  /** Company SIC prefixes (4 digits). */
-  organizationSicCodes: string[]
 }
 
 /** Only the keys the user filled go to Apollo (empty arrays narrow nothing). */
 export function buildApolloSearchBody(
-  filters: ApolloSearchFilters,
+  input: ApolloSearchFilters,
   page: number,
   perPage: number,
 ): Record<string, unknown> {
+  const filters = normalizeRoles(input)
   const body: Record<string, unknown> = { page, per_page: perPage }
   const arrays: Array<[string, string[]]> = [
     ['person_titles', filters.personTitles],
@@ -78,10 +80,6 @@ export function buildApolloSearchBody(
     ['q_organization_domains_list', filters.organizationDomains],
     ['organization_num_employees_ranges', filters.employeeRanges],
     ['contact_email_status', filters.emailStatuses],
-    // Confirmed by counts at 0 credit: both narrow the people search (a NAICS
-    // prefix works, e.g. 62211).
-    ['organization_naics_codes', filters.organizationNaicsCodes],
-    ['organization_sic_codes', filters.organizationSicCodes],
   ]
   for (const [key, value] of arrays) {
     if (value.length > 0) body[key] = value
@@ -89,13 +87,17 @@ export function buildApolloSearchBody(
   if (filters.personTitles.length > 0) {
     body.include_similar_titles = filters.includeSimilarTitles
   }
-  const keywordTags = filters.keywords
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean)
+  const keywordTags = [
+    ...new Set(
+      [...filters.keywordTags, ...filters.keywords.split(',')]
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ]
   // Not listed in Apollo's people-search docs, but measured at 0 credit to
   // narrow the total (a nonsense keyword gives 0). Matching is broad: prefer
-  // specific keywords and narrow with NAICS.
+  // specific keywords. No NAICS/SIC: they AND with the keywords and shrink
+  // the total (ADR 0086).
   if (keywordTags.length > 0) body.q_organization_keyword_tags = keywordTags
   return body
 }
