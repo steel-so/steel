@@ -68,6 +68,7 @@ describe('CRM_AI_TOOLS registry', () => {
         'crm_list_pipelines',
         'crm_list_opportunities',
         'crm_list_leads',
+        'crm_list_mailing_lists',
         'crm_list_proposals',
         'crm_list_competitors',
         'crm_get_competitor_growth',
