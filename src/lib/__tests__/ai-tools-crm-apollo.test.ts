@@ -37,6 +37,7 @@ const previewDto = {
   totalEntries: 340,
   creditsSpent: 0 as const,
   sample: [],
+  funnel: [],
   applied: {
     segment: { slug: 'saude', name: 'Saúde' },
     segmentNotFound: false,

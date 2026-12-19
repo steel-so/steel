@@ -31,7 +31,7 @@ export const ApolloCampaignSpecSchema = z.object({
 })
 export type ApolloCampaignSpec = z.output<typeof ApolloCampaignSpecSchema>
 
-export const APOLLO_PREVIEW_SAMPLE_DEFAULT = 5
+export const APOLLO_PREVIEW_SAMPLE_DEFAULT = 10
 export const APOLLO_PREVIEW_SAMPLE_MAX = 10
 
 export const ApolloCampaignPreviewSchema = ApolloCampaignSpecSchema.extend({

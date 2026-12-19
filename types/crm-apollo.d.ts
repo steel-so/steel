@@ -136,6 +136,8 @@ export interface CrmApolloCampaignPreviewDTO {
   /** Always 0: the people search used here never spends Apollo credits. */
   creditsSpent: 0
   sample: CrmApolloCampaignSampleDTO[]
+  /** Total after each filter, cumulative (0 credit). Last step = the total. */
+  funnel: Array<{ label: string; totalEntries: number }>
   applied: {
     segment: { slug: string; name: string } | null
     /** True when a segment text was given but matched no active segment. */

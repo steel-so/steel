@@ -198,6 +198,38 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(result.applied.titles).toEqual(['Contador'])
   })
 
+  it('builds a funnel with one 0-credit count per filter stage', async () => {
+    search.mockImplementation(async (_actor, _ws, dto) => {
+      const { filters } = dto
+      let total = 9000
+      if (filters.keywords) total = 2000
+      if (filters.organizationNaicsCodes.length > 0) total = 400
+      if (filters.seniorities.length > 0) total = 91
+      return ok(searchResult(undefined, total))
+    })
+    const result = expectOk(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({ cities: ['Santos, Brazil'], titles: ['Diretor'] }),
+      ),
+    )
+
+    expect(result.funnel.map((step) => step.label)).toEqual([
+      'Cidade',
+      'Palavras-chave do segmento',
+      'Códigos NAICS/SIC do segmento',
+      'Cargos de decisão',
+    ])
+    expect(result.funnel.map((step) => step.totalEntries)).toEqual([
+      9000, 2000, 400, 91,
+    ])
+    expect(result.totalEntries).toBe(91)
+    for (const [, , dto] of search.mock.calls.slice(1)) {
+      expect(dto.perPage).toBe(1)
+    }
+  })
+
   it('refuses city or size alone when no segment was asked for', async () => {
     const error = expectErr(
       await CrmApolloCampaignService.preview(

@@ -9,6 +9,11 @@ describe('readCampaignCard()', () => {
   it('should build the preview card with only the masked sample fields', () => {
     const card = readCampaignCard(CAMPAIGN_CARD_TOOLS.preview, {
       totalEntries: 120,
+      funnel: [
+        { label: 'Cidade', totalEntries: 9000 },
+        { label: 'Cargos de decisão', totalEntries: 120 },
+        { label: 'sem total' },
+      ],
       applied: {
         segment: { name: 'Clínicas SP', id: 'seg_secret' },
         cities: ['São Paulo'],
@@ -43,6 +48,10 @@ describe('readCampaignCard()', () => {
       employeeRanges: ['11,50'],
       titles: ['Diretor'],
       seniorities: ['director'],
+      funnel: [
+        { label: 'Cidade', totalEntries: 9000 },
+        { label: 'Cargos de decisão', totalEntries: 120 },
+      ],
       keywords: ['clinica'],
       naicsCodes: ['621'],
       sicCodes: ['8011'],

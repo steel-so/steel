@@ -231,6 +231,71 @@ export async function buildCampaignSearch(
   })
 }
 
+/** Largest funnel: city, keywords, codes, size, roles. */
+type FunnelStep = { label: string; totalEntries: number }
+
+/**
+ * Total after each filter, cumulative, each a 0-credit count (one result per
+ * page). The last step is the real search, reused. A step whose count fails
+ * is left out; the funnel never blocks the preview.
+ */
+async function buildFunnel(
+  actorId: string,
+  workspaceId: string,
+  filters: ApolloSearchFiltersDTO,
+  finalTotal: number,
+): Promise<FunnelStep[]> {
+  const stages: Array<[string, Partial<ApolloSearchFiltersDTO>]> = [
+    ['Cidade', { organizationLocations: filters.organizationLocations }],
+    ['Palavras-chave do segmento', { keywords: filters.keywords }],
+    [
+      'Códigos NAICS/SIC do segmento',
+      {
+        organizationNaicsCodes: filters.organizationNaicsCodes,
+        organizationSicCodes: filters.organizationSicCodes,
+      },
+    ],
+    ['Porte', { employeeRanges: filters.employeeRanges }],
+    [
+      'Cargos de decisão',
+      { personTitles: filters.personTitles, seniorities: filters.seniorities },
+    ],
+  ]
+  const empty: ApolloSearchFiltersDTO = {
+    ...filters,
+    personTitles: [],
+    seniorities: [],
+    organizationLocations: [],
+    employeeRanges: [],
+    keywords: '',
+    organizationNaicsCodes: [],
+    organizationSicCodes: [],
+  }
+  const used = stages.filter(([, part]) =>
+    Object.values(part).some((value) =>
+      typeof value === 'string' ? value !== '' : (value?.length ?? 0) > 0,
+    ),
+  )
+  const steps: FunnelStep[] = []
+  let current = empty
+  for (const [index, [label, part]] of used.entries()) {
+    current = { ...current, ...part }
+    if (index === used.length - 1) {
+      steps.push({ label, totalEntries: finalTotal })
+      break
+    }
+    const counted = await CrmApolloService.search(actorId, workspaceId, {
+      filters: current,
+      page: 1,
+      perPage: 1,
+    })
+    if (counted.ok) {
+      steps.push({ label, totalEntries: counted.value.totalEntries })
+    }
+  }
+  return steps
+}
+
 /** Runs the 0-credit people search for a spec (shared by every read tool). */
 export async function searchCampaign(
   actorId: string,
@@ -338,10 +403,17 @@ export const CrmApolloCampaignService = {
         },
       ),
     )
+    const funnel = await buildFunnel(
+      actorId,
+      workspaceId,
+      built.filters,
+      result.totalEntries,
+    )
     return ok({
       totalEntries: result.totalEntries,
       creditsSpent: 0,
       sample,
+      funnel,
       applied: built.applied,
     })
   },

@@ -14,6 +14,10 @@ const previewCard: AiCampaignCardDTO = {
   employeeRanges: [],
   titles: [],
   seniorities: ['director'],
+  funnel: [
+    { label: 'Cidade', totalEntries: 9000 },
+    { label: 'Cargos de decisão', totalEntries: 1200 },
+  ],
   keywords: ['clinica'],
   naicsCodes: ['621'],
   sicCodes: ['8011'],

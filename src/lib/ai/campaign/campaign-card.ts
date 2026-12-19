@@ -33,6 +33,7 @@ export const CAMPAIGN_READ_CARD_TOOLS: ReadonlySet<string> = new Set([
 const MAX_TEXT = 160
 const MAX_ITEMS = 20
 const MAX_SAMPLE = 10
+const MAX_FUNNEL = 6
 
 type Rec = Record<string, unknown>
 
@@ -91,6 +92,14 @@ function previewCard(data: Rec): AiCampaignCardDTO | null {
     employeeRanges: strings(applied.employeeRanges),
     titles: strings(applied.titles),
     seniorities: strings(applied.seniorities),
+    funnel: (Array.isArray(data.funnel) ? data.funnel : [])
+      .filter(isRec)
+      .slice(0, MAX_FUNNEL)
+      .flatMap((step) => {
+        const label = text(step.label)
+        const totalEntries = num(step.totalEntries)
+        return label && totalEntries !== null ? [{ label, totalEntries }] : []
+      }),
     keywords: strings(applied.keywords),
     naicsCodes: strings(applied.naicsCodes),
     sicCodes: strings(applied.sicCodes),
