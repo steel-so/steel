@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STEEL_AI_TOOLS } from '@/src/lib/ai/tools'
 import {
   ApproveSteelAgentActionSchema,
   AssignSteelAgentSchema,
@@ -6,6 +7,7 @@ import {
   ListSteelAgentRunsQuerySchema,
   RestoreSteelAgentVersionSchema,
   STEEL_AGENT_MAX_MENTIONS,
+  STEEL_AGENT_MAX_TOOLS,
   SteelAgentMentionsSchema,
   UpdateSteelAgentSchema,
 } from '../steel-agent.schema'
@@ -16,6 +18,46 @@ const base = {
   triggerType: 'MANUAL',
   ownerId: 'u1',
 }
+
+describe('agent tools limit', () => {
+  const names = [...new Set(STEEL_AI_TOOLS.map((tool) => tool.name))]
+  const asTools = (list: string[]) =>
+    list.map((toolName) => ({ toolName, mode: 'APPROVAL' }))
+
+  it('should accept every tool of the Steel AI catalog', () => {
+    expect(names.length).toBeLessThanOrEqual(STEEL_AGENT_MAX_TOOLS)
+    expect(
+      CreateSteelAgentSchema.safeParse({ ...base, tools: asTools(names) })
+        .success,
+    ).toBe(true)
+    expect(
+      UpdateSteelAgentSchema.safeParse({ tools: asTools(names) }).success,
+    ).toBe(true)
+  })
+
+  it('should reject more tools than the ceiling', () => {
+    const many = Array.from(
+      { length: STEEL_AGENT_MAX_TOOLS + 1 },
+      (_, i) => `tool_${i}`,
+    )
+    expect(
+      CreateSteelAgentSchema.safeParse({ ...base, tools: asTools(many) })
+        .success,
+    ).toBe(false)
+  })
+
+  it('should explain the limit in plain Portuguese when it is exceeded', () => {
+    const many = Array.from(
+      { length: STEEL_AGENT_MAX_TOOLS + 1 },
+      (_, i) => `tool_${i}`,
+    )
+    const result = UpdateSteelAgentSchema.safeParse({ tools: asTools(many) })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.message).toBe(
+      `Ferramentas demais: o limite é ${STEEL_AGENT_MAX_TOOLS} por agente`,
+    )
+  })
+})
 
 describe('CreateSteelAgentSchema', () => {
   it('should default to autonomous mode and reject a scheduled chat agent', () => {

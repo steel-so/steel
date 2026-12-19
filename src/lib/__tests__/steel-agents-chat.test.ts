@@ -26,6 +26,18 @@ describe('steel agent chat helpers', () => {
     expect(section).toContain('Sempre responda em tópicos.')
   })
 
+  it('keeps the list-vs-campaign rule after campaign-minded instructions', () => {
+    const section = agentPromptSection({
+      ...agent,
+      instructions: 'Você cuida das campanhas de prospecção da equipe.',
+    })
+    expect(section).toContain('campanhas de prospecção')
+    expect(section).toContain('crm_apollo_preview_campaign')
+    expect(section.indexOf('crm_apollo_preview_campaign')).toBeGreaterThan(
+      section.indexOf('campanhas de prospecção'),
+    )
+  })
+
   it('omits the description line when the agent has none', () => {
     expect(agentPromptSection({ ...agent, description: null })).not.toContain(
       'Descrição do agente',

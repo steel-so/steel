@@ -18892,7 +18892,7 @@
                   },
                   "tools": {
                     "default": [],
-                    "maxItems": 100,
+                    "maxItems": 500,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -20324,7 +20324,7 @@
                     ]
                   },
                   "tools": {
-                    "maxItems": 100,
+                    "maxItems": 500,
                     "type": "array",
                     "items": {
                       "type": "object",
