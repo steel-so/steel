@@ -211,7 +211,7 @@ export const AiMemoryService = {
       memoryEnabled(workspaceId),
       AiMemoryRepository.listVisible(workspaceId, actorId, {
         q: query.q,
-        agentId: ownerId.value ?? undefined,
+        agentId: query.agentId ? ownerId.value : undefined,
       }),
     ])
     if (!enabled.ok) return enabled
