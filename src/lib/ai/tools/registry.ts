@@ -376,6 +376,20 @@ export async function runReadTool(
   return runTool(tool, ctx, rawArgs)
 }
 
+/** The raw arguments after the tool's own `inheritArgs` (never throws). */
+async function withInheritedArgs(
+  tool: AnySteelAiTool,
+  ctx: AiToolContext,
+  rawArgs: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  if (!tool.inheritArgs) return rawArgs
+  try {
+    return await tool.inheritArgs(ctx, rawArgs)
+  } catch {
+    return rawArgs
+  }
+}
+
 /**
  * Write tool proposed by the model: `parse` → `preview` (no mutation) →
  * AiPendingAction(PENDING, expires in 30 min, DELETE needs a double
@@ -404,7 +418,7 @@ export async function proposeWriteTool(
 ): Promise<Result<AiPendingAction>> {
   if (tool.kind === 'READ' || !tool.preview) return err(aiToolNotAllowed())
 
-  const parsed = tool.parse(rawArgs)
+  const parsed = tool.parse(await withInheritedArgs(tool, ctx, rawArgs))
   if (!parsed.ok) return parsed
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
@@ -468,7 +482,7 @@ export async function simulateWriteTool(
 ): Promise<AiToolSimulationResult> {
   if (tool.kind === 'READ' || !tool.preview) return failure(aiToolNotAllowed())
 
-  const parsed = tool.parse(rawArgs)
+  const parsed = tool.parse(await withInheritedArgs(tool, ctx, rawArgs))
   if (!parsed.ok) return failure(parsed.error)
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>

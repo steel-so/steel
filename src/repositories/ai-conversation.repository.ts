@@ -243,6 +243,46 @@ export const AiMessageRepository = {
     }
   },
 
+  /**
+   * Arguments of the most recent call, in this conversation, to one of the
+   * named tools (null when there is none). Reads the assistant rows only.
+   */
+  async lastToolCallArguments(
+    conversationId: string,
+    toolNames: readonly string[],
+  ): Promise<Result<Record<string, unknown> | null>> {
+    try {
+      const rows = await prisma.aiMessage.findMany({
+        where: { conversationId, role: 'ASSISTANT' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: { toolCalls: true },
+        take: 40,
+      })
+      for (const row of rows) {
+        if (!Array.isArray(row.toolCalls)) continue
+        for (const call of [...row.toolCalls].reverse()) {
+          const found = call as {
+            name?: unknown
+            arguments?: unknown
+          } | null
+          if (
+            found &&
+            typeof found.name === 'string' &&
+            toolNames.includes(found.name) &&
+            found.arguments &&
+            typeof found.arguments === 'object' &&
+            !Array.isArray(found.arguments)
+          ) {
+            return ok(found.arguments as Record<string, unknown>)
+          }
+        }
+      }
+      return ok(null)
+    } catch (error) {
+      return err(dbError('Failed to read the last AI tool call', error))
+    }
+  },
+
   /** The TOOL row of one tool call of a conversation (null when absent). */
   async findToolResult(
     conversationId: string,

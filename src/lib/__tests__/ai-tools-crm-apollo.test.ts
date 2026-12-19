@@ -5,10 +5,12 @@ import {
   crmApolloEstimateCostTool,
   crmApolloPreviewCampaignTool,
   crmApolloProposeImportTool,
+  inheritApolloSpec,
 } from '@/src/lib/ai/tools/crm/apollo'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { err, ok } from '@/src/lib/result'
+import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmApolloCampaignService } from '@/src/services/crm-apollo-campaign.service'
 import {
   ctx,
@@ -31,7 +33,12 @@ vi.mock('@/src/services/crm-apollo-campaign.service', () => ({
   },
 }))
 
+vi.mock('@/src/repositories/ai-conversation.repository', () => ({
+  AiMessageRepository: { lastToolCallArguments: vi.fn() },
+}))
+
 const svc = vi.mocked(CrmApolloCampaignService)
+const messages = vi.mocked(AiMessageRepository)
 
 const previewDto = {
   totalEntries: 340,
@@ -467,5 +474,85 @@ describe('crm_apollo_propose_import', () => {
   it('propagates execute errors', async () => {
     svc.runImport.mockResolvedValue(err(forbiddenErr))
     expectErr(await run(crmApolloProposeImportTool, args), 'FORBIDDEN')
+  })
+})
+
+describe('inheritApolloSpec()', () => {
+  const last = {
+    segment: 'clínicas',
+    cities: ['Curitiba, Brazil'],
+    titles: ['Diretor'],
+    onlyWithEmail: true,
+  }
+
+  it('should fill the filters of the last search when the call only has quantity and listName', () => {
+    expect(
+      inheritApolloSpec(last, { quantity: 20, listName: 'Lista' }),
+    ).toEqual({ ...last, quantity: 20, listName: 'Lista' })
+  })
+
+  it('should keep a call that names its own segment as a new search', () => {
+    const args = { segment: 'dentistas', quantity: 5, listName: 'L' }
+    expect(inheritApolloSpec(last, args)).toEqual(args)
+  })
+
+  it('should let explicit fields override the inherited ones', () => {
+    expect(
+      inheritApolloSpec(last, {
+        cities: ['Santos, Brazil'],
+        quantity: 5,
+        listName: 'L',
+      }),
+    ).toMatchObject({ segment: 'clínicas', cities: ['Santos, Brazil'] })
+  })
+
+  it('should return the call untouched when there is no previous search', () => {
+    const args = { quantity: 5, listName: 'L' }
+    expect(inheritApolloSpec(null, args)).toEqual(args)
+  })
+})
+
+describe('crm_apollo_propose_import inheritArgs', () => {
+  const chatCtx = { ...ctx, conversationId: 'conv_1' }
+
+  it('should reuse the preview filters (including onlyWithEmail) of the same chat', async () => {
+    messages.lastToolCallArguments.mockResolvedValue(
+      ok({
+        segment: 'clínicas',
+        cities: ['Curitiba, Brazil'],
+        onlyWithEmail: true,
+      }),
+    )
+    const result = await crmApolloProposeImportTool.inheritArgs?.(chatCtx, {
+      quantity: 20,
+      listName: 'Lista',
+    })
+    expect(messages.lastToolCallArguments).toHaveBeenCalledWith(
+      'conv_1',
+      expect.arrayContaining(['crm_apollo_preview_campaign']),
+    )
+    expect(result).toEqual({
+      segment: 'clínicas',
+      cities: ['Curitiba, Brazil'],
+      onlyWithEmail: true,
+      quantity: 20,
+      listName: 'Lista',
+    })
+  })
+
+  it('should not read the conversation when the context has no chat', async () => {
+    const args = { quantity: 20, listName: 'Lista' }
+    expect(await crmApolloProposeImportTool.inheritArgs?.(ctx, args)).toEqual(
+      args,
+    )
+    expect(messages.lastToolCallArguments).not.toHaveBeenCalled()
+  })
+
+  it('should keep the call when the history read fails', async () => {
+    messages.lastToolCallArguments.mockResolvedValue(err(dbErr))
+    const args = { quantity: 20, listName: 'Lista' }
+    expect(
+      await crmApolloProposeImportTool.inheritArgs?.(chatCtx, args),
+    ).toEqual(args)
   })
 })
