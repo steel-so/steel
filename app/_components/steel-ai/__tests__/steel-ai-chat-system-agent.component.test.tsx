@@ -81,7 +81,8 @@ describe('mode selector in the system agent chat', () => {
     const build = within(group).getByRole('button', {
       name: 'Build',
     }) as HTMLButtonElement
-    expect(build.disabled).toBe(false)
+    // The capabilities arrive after the selector first renders.
+    await waitFor(() => expect(build.disabled).toBe(false))
     expect(within(group).getByRole('button', { name: 'Ask' })).toBeTruthy()
     expect(within(group).getByRole('button', { name: 'Teste' })).toBeTruthy()
   })
@@ -92,6 +93,7 @@ describe('mode selector in the system agent chat', () => {
     const build = within(group).getByRole('button', {
       name: 'Build',
     }) as HTMLButtonElement
+    await screen.findByText('Sugestões')
     expect(build.disabled).toBe(true)
   })
 
