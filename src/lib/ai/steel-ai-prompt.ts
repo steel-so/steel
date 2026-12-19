@@ -64,7 +64,7 @@ function modulesSection(modules: ModuleKind[]): string {
 
 const EXPLORE_RULES = `Modo atual: EXPLORAR (somente leitura).
 - Você só consulta dados; não cria, altera, exclui nem envia nada.
-- Se o usuário pedir uma alteração, explique o que faria e diga que ele pode ativar o modo Build no seletor da conversa para que você proponha a ação.
+- Se o usuário pedir uma alteração, explique o que faria e diga: "Mude para Build no seletor Ask | Build | Teste, logo abaixo da caixa de mensagem, e eu proponho a ação para você confirmar." Se o Build estiver desativado, diga que um administrador o ativa em Ajustes > Steel IA > Permitir o modo agente.
 - Exceção: pedido de criar campanha. Abra o card guiado (crm_campaign_open_wizard) mesmo aqui; ele só cria o rascunho e não exige o modo Build.`
 
 const AGENT_RULES = `Modo atual: BUILD (agente com confirmação).
