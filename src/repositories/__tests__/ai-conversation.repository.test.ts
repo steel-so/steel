@@ -303,6 +303,87 @@ describe('AiMessageRepository', () => {
     ).toBe(1)
   })
 
+  it('should return the arguments of the latest call to one of the named tools', async () => {
+    const { workspace, user } = await owner()
+    const conversation = await seedAiConversation(workspace.id, user.id)
+    const other = await seedAiConversation(workspace.id, user.id)
+    await seedAiMessage(conversation.id, {
+      role: 'ASSISTANT',
+      toolCalls: [
+        { id: 'a', name: 'crm_apollo_preview_campaign', arguments: { n: 1 } },
+      ],
+      createdAt: new Date('2026-01-01T10:00:00Z'),
+    })
+    await seedAiMessage(conversation.id, {
+      role: 'ASSISTANT',
+      toolCalls: [
+        { id: 'b', name: 'crm_apollo_preview_campaign', arguments: { n: 2 } },
+        { id: 'c', name: 'crm_list_leads', arguments: { n: 9 } },
+      ],
+      createdAt: new Date('2026-01-01T11:00:00Z'),
+    })
+    await seedAiMessage(other.id, {
+      role: 'ASSISTANT',
+      toolCalls: [
+        { id: 'd', name: 'crm_apollo_preview_campaign', arguments: { n: 7 } },
+      ],
+    })
+
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: user.id,
+          },
+          ['crm_apollo_preview_campaign'],
+        ),
+      ),
+    ).toEqual({ n: 2 })
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: user.id,
+          },
+          ['crm_apollo_estimate_cost'],
+        ),
+      ),
+    ).toBeNull()
+
+    // Another user or another workspace never reads this conversation.
+    const stranger = await seedUser()
+    const otherWorkspace = await seedWorkspace()
+    const names = ['crm_apollo_preview_campaign']
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: stranger.id,
+          },
+          names,
+        ),
+      ),
+    ).toBeNull()
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: otherWorkspace.id,
+            userId: user.id,
+          },
+          names,
+        ),
+      ),
+    ).toBeNull()
+  })
+
   it('should cascade with the conversation and survive seeds', async () => {
     const { workspace, user } = await owner()
     const conversation = await seedAiConversation(workspace.id, user.id)
@@ -321,12 +402,20 @@ describe('AiMessageRepository', () => {
     vi.spyOn(prisma.aiMessage, 'findMany')
       .mockRejectedValueOnce(new Error('down'))
       .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new Error('down'))
     vi.spyOn(prisma.aiMessage, 'count').mockRejectedValueOnce(new Error('down'))
     expectErr(
       await AiMessageRepository.listByConversation('c'),
       'DATABASE_ERROR',
     )
     expectErr(await AiMessageRepository.listRecent('c', 5), 'DATABASE_ERROR')
+    expectErr(
+      await AiMessageRepository.lastToolCallArguments(
+        { conversationId: 'c', workspaceId: 'w', userId: 'u' },
+        ['x'],
+      ),
+      'DATABASE_ERROR',
+    )
     expectErr(
       await AiMessageRepository.countByRole('c', 'USER'),
       'DATABASE_ERROR',
