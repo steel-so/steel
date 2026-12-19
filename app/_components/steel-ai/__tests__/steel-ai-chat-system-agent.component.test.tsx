@@ -77,14 +77,17 @@ describe('mode selector in the system agent chat', () => {
 
   it('offers Ask, Build and Teste, with Build enabled by the workspace', async () => {
     openSystemChat(capabilities({ agentModeEnabled: true }))
-    const group = await screen.findByRole('group', { name: 'Modo do Steel AI' })
-    const build = within(group).getByRole('button', {
-      name: 'Build',
-    }) as HTMLButtonElement
-    // The capabilities arrive after the selector first renders.
-    await waitFor(() => expect(build.disabled).toBe(false))
-    expect(within(group).getByRole('button', { name: 'Ask' })).toBeTruthy()
-    expect(within(group).getByRole('button', { name: 'Teste' })).toBeTruthy()
+    await screen.findByRole('group', { name: 'Modo do Steel AI' })
+    // The capabilities arrive after the selector first renders and it may
+    // re-mount, so look the group and button up again on every attempt.
+    const modeButton = (name: string) =>
+      within(screen.getByRole('group', { name: 'Modo do Steel AI' })).getByRole(
+        'button',
+        { name },
+      ) as HTMLButtonElement
+    await waitFor(() => expect(modeButton('Build').disabled).toBe(false))
+    expect(modeButton('Ask')).toBeTruthy()
+    expect(modeButton('Teste')).toBeTruthy()
   })
 
   it('keeps Build disabled when the workspace turned the agent mode off', async () => {
