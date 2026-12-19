@@ -19,12 +19,19 @@ avatar, escreva com o que o agente deve ajudar e escolha o modelo de IA e o esfo
 raciocínio. Cada agente age com as **suas permissões**, nunca com mais do que você pode
 fazer.
 
-![Tela Agente novo, com os modelos prontos, o nome, a cor e o avatar do agente](/changelog/2026-12-18/agente-novo.jpg)
+![Tela Novo agente com formato, cor e nome, e o painel Visual com os estados do avatar](/changelog/2026-12-18/agentes-avatares.webp)
+
+*Agentes com rosto e jeito próprio: nome, função, formato, cor e olhos.*
 
 - **Uma conversa por agente.** Cada agente tem a sua conversa, sem "Novo chat" e sem
   histórico espalhado.
 - **Memórias, rotinas e comandos.** O agente guarda o que importa, pode ter rotinas e
   atende aos comandos que você chama com `/`.
+
+![Painel de memórias com 10 de 10 sempre usadas e uma rotina ativa de dias úteis às 8h](/changelog/2026-12-18/memorias-rotinas.webp)
+
+*Memórias sempre usadas e rotinas que rodam sozinhas no horário combinado.*
+
 - **Chame outro agente com @.** Digite @ para escolher um agente na conversa.
 - **Modelo e esforço no topo do chat**, onde é fácil trocar.
 
@@ -37,13 +44,19 @@ fazer.
 - **Teste** mostra o que o agente faria, com dados reais, sem alterar nada. Dá para
   conferir o plano antes de executar no Build.
 
+![Cartões dos modos Ask, Build, Autopilot e Teste e a barra de modos do chat](/changelog/2026-12-18/modos.webp)
+
+*Quatro modos no chat: Ask consulta, Build pede confirmação, Autopilot executa sozinho (desligado por padrão) e Teste simula.*
+
 ## Prospecção por segmento, sem gastar crédito para olhar
 
 O **catálogo de segmentos e palavras-chave** (Saúde, por exemplo) deixa o agente buscar
 pessoas por cidade, porte e cargo. Ver quantas existem **não custa nada**: a prévia
 usa 0 crédito. Importar só acontece depois que você vê o custo estimado e confirma.
 
-![Chat de prospecção com a contagem de pessoas, a amostra e o cartão de importação com a estimativa](/changelog/2026-12-18/prospeccao.jpg)
+![Filtros de segmento e palavras-chave do Apollo e o funil Cidade, Palavras-chave e Cargos com os totais](/changelog/2026-12-18/apollo-funil.webp)
+
+*Prospecção por segmento: catálogo com palavras-chave e funil com o total de pessoas em cada filtro.*
 
 - **A mesma busca na IA e no modal.** O Steel AI e a janela "Importar da Apollo" usam
   agora a mesma busca. Com os mesmos filtros, dão o mesmo total.
@@ -73,14 +86,16 @@ nome, e cria só o **rascunho**. Antes de disparar, o agente mostra um cartão c
 destinatários, template, intervalo entre envios e a **base legal da LGPD**. O disparo só
 começa quando você clica em **Confirmar**, e um segundo clique não reenvia nada.
 
-![Cartão de lançamento aguardando a confirmação e, depois, a campanha executada](/changelog/2026-12-18/campanha.jpg)
+![Cartões do template de e-mail (3/5) e do resumo da campanha (5/5) no chat do Steel AI](/changelog/2026-12-18/campanha-guiada.webp)
+
+*Campanha guiada em 5 fases: formato, templates, listas e resumo. No fim cria só o rascunho.*
 
 ## Segurança em primeiro lugar
 
-- **Toda ação que altera dados ou envia mensagem pede a sua confirmação**, mesmo com o
-  modo Autopilot ligado. A importação da Apollo sempre pede confirmação.
+- **No Build, nada é feito sem a sua confirmação.** O **Autopilot** é opcional, vem
+  desligado e só um administrador libera. O modo **Teste** mostra o que seria feito
+  sem alterar nada.
+- A importação da Apollo e o disparo de campanha sempre pedem a sua confirmação.
 - Os cartões não mostram nome, telefone nem e-mail de ninguém.
 - Rotinas automáticas **nascem pausadas** e não importam nem disparam sozinhas.
 - Cada workspace tem o seu isolamento e o seu interruptor geral.
-
-![Quatro garantias: toda ação pede a sua confirmação, cartões sem dados pessoais, rotinas nascem pausadas e cada workspace é isolado](/changelog/2026-12-18/seguranca.jpg)
