@@ -11,6 +11,7 @@ import {
 } from '@/src/lib/ai/context/memory-guard'
 import type { AiToolContext } from '@/src/lib/ai/tools/types'
 import { err, ok, type Result } from '@/src/lib/result'
+import { isSystemAgent } from '@/src/lib/steel-agents/system-agent'
 import { toAiMemoryDTO } from '@/src/mappers/ai-memory.mapper'
 import { AiMemoryRepository } from '@/src/repositories/ai-memory.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
@@ -58,6 +59,23 @@ function authorizeRow(
   return membership.isPrivileged
     ? ok(true)
     : err(forbidden(FORBIDDEN_WORKSPACE))
+}
+
+/**
+ * Owner of a fact: null is the default Steel AI, which the system agent
+ * (the "Steel AI" row in the agents list) IS. The chat reads the default
+ * agent's memory with a null agent, so a fact saved from the system agent's
+ * Memória tab must be stored with null too, or no conversation ever sees it.
+ * Err when the agent does not exist in the workspace.
+ */
+async function resolveMemoryAgentId(
+  workspaceId: string,
+  agentId: string | null | undefined,
+): Promise<Result<string | null>> {
+  if (!agentId) return ok(null)
+  const agent = await SteelAgentRepository.findById(agentId, workspaceId)
+  if (!agent.ok) return agent
+  return ok(isSystemAgent(agent.value) ? null : agentId)
 }
 
 /** Err(conflict) when the agent already has the maximum of always-use facts. */
@@ -187,11 +205,13 @@ export const AiMemoryService = {
   ): Promise<Result<AiMemoryListDTO>> {
     const membership = await assertMember(actorId, workspaceId)
     if (!membership.ok) return membership
+    const ownerId = await resolveMemoryAgentId(workspaceId, query.agentId)
+    if (!ownerId.ok) return ownerId
     const [enabled, rows] = await Promise.all([
       memoryEnabled(workspaceId),
       AiMemoryRepository.listVisible(workspaceId, actorId, {
         q: query.q,
-        agentId: query.agentId,
+        agentId: ownerId.value ?? undefined,
       }),
     ])
     if (!enabled.ok) return enabled
@@ -227,19 +247,14 @@ export const AiMemoryService = {
 
     const problem = memoryGuardProblem(input.content)
     if (problem) return err(validationError(problem))
-    if (input.agentId) {
-      const agent = await SteelAgentRepository.findById(
-        input.agentId,
-        workspaceId,
-      )
-      if (!agent.ok) return agent
-    }
+    const ownerId = await resolveMemoryAgentId(workspaceId, input.agentId)
+    if (!ownerId.ok) return ownerId
     const duplicate = await findDuplicate(
       workspaceId,
       actorId,
       input.scope,
       input.content,
-      input.agentId ?? null,
+      ownerId.value,
     )
     if (!duplicate.ok) return duplicate
     if (duplicate.value) {
@@ -250,7 +265,7 @@ export const AiMemoryService = {
       const slot = await assertAlwaysUseSlot(
         workspaceId,
         actorId,
-        input.agentId ?? null,
+        ownerId.value,
       )
       if (!slot.ok) return slot
     }
@@ -260,7 +275,7 @@ export const AiMemoryService = {
       content: input.content,
       source: 'MANUAL',
       sourceConversationId: null,
-      agentId: input.agentId ?? null,
+      agentId: ownerId.value,
       alwaysUse: input.alwaysUse ?? false,
     })
     if (!created.ok) return created

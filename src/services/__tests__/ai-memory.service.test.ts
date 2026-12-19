@@ -14,11 +14,13 @@ vi.mock('@/src/services/authz', async (importOriginal) => ({
 }))
 vi.mock('@/src/repositories/ai-memory.repository')
 vi.mock('@/src/repositories/ai-settings.repository')
+vi.mock('@/src/repositories/steel-agent.repository')
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { AiMemoryRepository } from '@/src/repositories/ai-memory.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
+import { SteelAgentRepository } from '@/src/repositories/steel-agent.repository'
 import { assertMember } from '@/src/services/authz'
 import { AiMemoryService } from '../ai-memory.service'
 
@@ -576,6 +578,50 @@ describe('AiMemoryService per agent (isolation)', () => {
         action: 'delete',
         meta: expect.objectContaining({ via: 'model', agentId: 'agentA' }),
       }),
+    )
+  })
+})
+
+describe('AiMemoryService with the system agent (Steel AI)', () => {
+  const agents = vi.mocked(SteelAgentRepository)
+  const row = (systemKey: string | null) =>
+    ok({ id: 'sys1', systemKey } as never)
+
+  it('stores a fact from the system agent tab as the default Steel AI', async () => {
+    agents.findById.mockResolvedValue(row('steel-ai'))
+    expectOk(
+      await AiMemoryService.create('u1', 'ws1', {
+        scope: 'PERSONAL',
+        content: 'Responder sempre em português',
+        agentId: 'sys1',
+      }),
+    )
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: null }),
+    )
+  })
+
+  it('lists the system agent tab with the default Steel AI memory', async () => {
+    agents.findById.mockResolvedValue(row('steel-ai'))
+    expectOk(await AiMemoryService.list('u1', 'ws1', { agentId: 'sys1' }))
+    expect(repo.listVisible).toHaveBeenCalledWith(
+      'ws1',
+      'u1',
+      expect.objectContaining({ agentId: null }),
+    )
+  })
+
+  it('keeps the owner of a custom agent', async () => {
+    agents.findById.mockResolvedValue(row(null))
+    expectOk(
+      await AiMemoryService.create('u1', 'ws1', {
+        scope: 'PERSONAL',
+        content: 'Fato do agente de campanhas',
+        agentId: 'sys1',
+      }),
+    )
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ agentId: 'sys1' }),
     )
   })
 })
