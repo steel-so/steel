@@ -307,7 +307,8 @@ export const crmApolloProposeImportTool: SteelAiTool<
   permission: { resource: 'leads', action: 'CREATE' },
   parse: zodParser(ApolloProposeImportSchema),
   async inheritArgs(ctx, args) {
-    if (!ctx.conversationId) return args
+    // Only the Steel AI chat: other origins reuse the field for other ids.
+    if (ctx.source !== 'assistant' || !ctx.conversationId) return args
     const last = await AiMessageRepository.lastToolCallArguments(
       ctx.conversationId,
       APOLLO_SPEC_TOOLS,

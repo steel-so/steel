@@ -548,6 +548,17 @@ describe('crm_apollo_propose_import inheritArgs', () => {
     expect(messages.lastToolCallArguments).not.toHaveBeenCalled()
   })
 
+  it('should not inherit outside the Steel AI chat', async () => {
+    const args = { quantity: 20, listName: 'Lista' }
+    expect(
+      await crmApolloProposeImportTool.inheritArgs?.(
+        { ...chatCtx, source: 'whatsapp' },
+        args,
+      ),
+    ).toEqual(args)
+    expect(messages.lastToolCallArguments).not.toHaveBeenCalled()
+  })
+
   it('should keep the call when the history read fails', async () => {
     messages.lastToolCallArguments.mockResolvedValue(err(dbErr))
     const args = { quantity: 20, listName: 'Lista' }
