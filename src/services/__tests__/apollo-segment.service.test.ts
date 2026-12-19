@@ -79,6 +79,17 @@ describe('ApolloSegmentService.resolve', () => {
     },
   )
 
+  it.each([
+    'dentista',
+    'dentistas',
+    'Odontologia',
+    'clínica odontológica',
+    'fisioterapeuta',
+  ])('maps the health profession "%s" to Saúde', async (text) => {
+    const resolved = expectOk(await ApolloSegmentService.resolve(text))
+    expect(resolved.segments).toEqual([{ slug: 'saude', name: 'Saúde' }])
+  })
+
   it('suggests only ACTIVE keywords, never PENDING, INACTIVE or DISABLED', async () => {
     vi.mocked(ApolloKeywordRepository.list).mockResolvedValue(
       ok([
