@@ -36,6 +36,15 @@ const channelLabel = (card: {
     ? 'E-mail e WhatsApp'
     : CHANNEL_LABEL[card.channel]
 
+const SENIORITY_LABEL: Record<string, string> = {
+  owner: 'Proprietário',
+  founder: 'Fundador',
+  c_suite: 'C-Level',
+  partner: 'Sócio',
+  director: 'Diretor',
+  manager: 'Gerente',
+}
+
 const number = (value: number) => value.toLocaleString('pt-BR')
 
 const PHONE_LABEL = { YES: 'Sim', MAYBE: 'Possível', NO: 'Não' } as const
@@ -116,8 +125,40 @@ function PreviewBody({ card }: { card: Card<'apollo_preview'> }) {
           ['Cidades', card.cities.join(', ')],
           ['Porte', card.employeeRanges.join(', ')],
           ['Cargos', card.titles.join(', ')],
+          [
+            'Senioridade',
+            card.seniorities
+              .map((value) => SENIORITY_LABEL[value] ?? value)
+              .join(', '),
+          ],
+          ['Palavras-chave', card.keywords.join(', ')],
         ]}
       />
+      {card.funnel.length > 1 ? (
+        <section aria-label='Funil de filtros' className='space-y-1'>
+          <p className='font-medium text-muted-foreground text-xs'>
+            Onde a base cai (total depois de cada filtro, 0 crédito)
+          </p>
+          <ol className='divide-y divide-border/60 rounded-lg bg-muted/50 text-xs'>
+            {card.funnel.map((step) => (
+              <li
+                key={step.label}
+                className='flex items-center justify-between gap-3 px-3 py-2'
+              >
+                <span className='text-muted-foreground'>{step.label}</span>
+                <span className='font-medium'>{number(step.totalEntries)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {card.sample.length > 0 ? (
+        <Note>
+          {number(card.sample.filter((p) => p.alreadyImported).length)} de{' '}
+          {number(card.sample.length)} da amostra já foram importados da Apollo
+          para o CRM. Totais do site, da API e do modal nunca batem 100%.
+        </Note>
+      ) : null}
       {card.droppedKeywords.length > 0 ? (
         <Note>
           Palavras-chave fora do catálogo ativo (descartadas):{' '}
@@ -459,6 +500,16 @@ export function SteelAiCampaignCard({
   const workspace = useOptionalSteelAiWorkspace()
   const slug = workspace?.slug ?? null
   if (card.kind === 'campaign_wizard') {
+    if (card.expired) {
+      return (
+        <p
+          data-state='expired'
+          className='w-full max-w-xl rounded-xl border border-border/80 bg-muted/40 p-3.5 text-muted-foreground text-xs'
+        >
+          Card da campanha expirado: use o mais recente desta conversa.
+        </p>
+      )
+    }
     return <SteelAiCampaignWizard campaignId={card.campaignId} />
   }
   const title = titleOf(card)

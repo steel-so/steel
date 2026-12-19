@@ -37,6 +37,9 @@ Regras:
   `crm_campaign_propose_launch` e a confirmação na tela (ADR 0077/0078).
 - Mesmas permissões de `crm_campaign_save_draft` (CRM > e-mail, por workspace).
 - Remetente e base legal ficam na tela da campanha (aviso com link no resumo).
+- Funciona também no modo Ask: o card só abre (leitura) e o rascunho nasce do
+  clique do usuário, com o RBAC dele; o Tech Lead aceitou isso em 18/12. Um
+  card guiado mais antigo vira "expirado" quando surge um mais novo.
 - A ferramenta é `onDemand`: não pesa nos 5000 tokens do primeiro turno.
 - Sugestões de assunto e nome: `POST /crm/email-ai/campaign-copy`, com o
   mesmo portão do assistente de e-mail (permissão, recurso e cota).

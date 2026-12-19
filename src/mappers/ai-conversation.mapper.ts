@@ -229,6 +229,15 @@ export function toAiMessageDTOs(
     }
   }
 
+  // Only the latest guided campaign card stays active: an older one would
+  // fork the draft it resumes.
+  const wizards = result
+    .flatMap((message) => message.toolCalls)
+    .flatMap((call) =>
+      call.campaignCard?.kind === 'campaign_wizard' ? [call.campaignCard] : [],
+    )
+  for (const card of wizards.slice(0, -1)) card.expired = true
+
   for (const message of result) {
     for (const call of message.toolCalls) {
       // A call without any result row was interrupted (provider failure).

@@ -37,16 +37,16 @@ const previewDto = {
   totalEntries: 340,
   creditsSpent: 0 as const,
   sample: [],
+  funnel: [],
   applied: {
     segment: { slug: 'saude', name: 'Saúde' },
     segmentNotFound: false,
     keywords: ['odontologia'],
     droppedKeywords: [],
-    naicsCodes: [],
-    sicCodes: [],
     cities: ['Curitiba, Brazil'],
     employeeRanges: [],
     titles: [],
+    seniorities: [],
   },
 }
 
@@ -98,7 +98,7 @@ describe('crm_apollo_preview_campaign', () => {
       expect.objectContaining({
         segment: 'clínicas',
         cities: ['Curitiba, Brazil'],
-        sampleSize: 5,
+        sampleSize: 10,
       }),
     )
     expect(out.data).toEqual(previewDto)

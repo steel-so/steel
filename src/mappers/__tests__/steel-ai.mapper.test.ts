@@ -157,6 +157,56 @@ describe('campaign cards', () => {
   })
 })
 
+describe('guided campaign cards', () => {
+  const wizardTurn = (n: number) => [
+    createFakeAiMessage({ id: `u${n}`, role: 'USER' }),
+    createFakeAiMessage({
+      id: `a${n}`,
+      role: 'ASSISTANT',
+      content: '',
+      toolCalls: [
+        { id: `c${n}`, name: 'crm_campaign_open_wizard', arguments: {} },
+      ],
+    }),
+    createFakeAiMessage({
+      id: `t${n}`,
+      role: 'TOOL',
+      toolCallId: `c${n}`,
+      content: JSON.stringify({
+        status: 'done',
+        summary: 'Card',
+        data: { wizard: true, campaignId: null },
+      }),
+    }),
+  ]
+
+  it('should never expire a single wizard card', () => {
+    const [, turn] = toAiMessageDTOs(wizardTurn(1), [], meta)
+
+    expect(turn.toolCalls[0].campaignCard).toEqual({
+      kind: 'campaign_wizard',
+      campaignId: null,
+    })
+  })
+
+  it('should expire an older wizard card when a newer one exists', () => {
+    const turns = toAiMessageDTOs(
+      [...wizardTurn(1), ...wizardTurn(2)],
+      [],
+      meta,
+    ).filter((message) => message.role === 'ASSISTANT')
+
+    expect(turns[0].toolCalls[0].campaignCard).toMatchObject({
+      kind: 'campaign_wizard',
+      expired: true,
+    })
+    expect(turns[1].toolCalls[0].campaignCard).toEqual({
+      kind: 'campaign_wizard',
+      campaignId: null,
+    })
+  })
+})
+
 describe('choice cards', () => {
   const offered = {
     question: 'Qual canal?',

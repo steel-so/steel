@@ -97,6 +97,55 @@ async function segmentRequiredError(
   })
 }
 
+/**
+ * Role words that mean a decision level, not a literal job title. Apollo
+ * matches them better as a seniority (with similar titles on), like the
+ * "Importar da Apollo" modal does.
+ */
+export const SENIORITY_BY_ROLE: Record<string, string> = {
+  proprietario: 'owner',
+  proprietaria: 'owner',
+  dono: 'owner',
+  dona: 'owner',
+  owner: 'owner',
+  fundador: 'founder',
+  fundadora: 'founder',
+  founder: 'founder',
+  ceo: 'c_suite',
+  cfo: 'c_suite',
+  coo: 'c_suite',
+  cto: 'c_suite',
+  cmo: 'c_suite',
+  socio: 'partner',
+  socia: 'partner',
+  partner: 'partner',
+  diretor: 'director',
+  diretora: 'director',
+  director: 'director',
+  gerente: 'manager',
+  manager: 'manager',
+}
+
+/** Splits spec titles into Apollo seniorities and the literal titles left. */
+export function splitTitlesBySeniority(titles: string[]): {
+  seniorities: string[]
+  titles: string[]
+} {
+  const seniorities = new Set<string>()
+  const rest: string[] = []
+  for (const title of titles) {
+    const key = title
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .trim()
+    const seniority = SENIORITY_BY_ROLE[key]
+    if (seniority) seniorities.add(seniority)
+    else rest.push(title)
+  }
+  return { seniorities: [...seniorities], titles: rest }
+}
+
 /** Spec -> Apollo filters, resolving the segment against the catalog. */
 export async function buildCampaignSearch(
   spec: ApolloCampaignSpec,
@@ -139,20 +188,19 @@ export async function buildCampaignSearch(
     return err(await segmentRequiredError(spec, noSegmentFound))
   }
 
-  const naicsCodes = catalog?.naicsCodes ?? []
-  const sicCodes = catalog?.sicCodes ?? []
+  const roles = splitTitlesBySeniority(spec.titles)
   const filters: ApolloSearchFiltersDTO = {
-    personTitles: spec.titles,
+    personTitles: roles.titles,
     includeSimilarTitles: true,
-    seniorities: [],
+    seniorities: roles.seniorities,
     personLocations: [],
     organizationLocations: spec.cities,
     organizationDomains: [],
     employeeRanges: spec.employeeRanges,
     keywords: keywords.join(', '),
     emailStatuses: [],
-    organizationNaicsCodes: naicsCodes,
-    organizationSicCodes: sicCodes,
+    organizationNaicsCodes: [],
+    organizationSicCodes: [],
   }
   if (!hasApolloFilters(filters)) {
     return err(
@@ -170,13 +218,72 @@ export async function buildCampaignSearch(
       segmentNotFound: !!spec.segment && !segmentFound,
       keywords,
       droppedKeywords,
-      naicsCodes,
-      sicCodes,
       cities: spec.cities,
       employeeRanges: spec.employeeRanges,
-      titles: spec.titles,
+      titles: roles.titles,
+      seniorities: roles.seniorities,
     },
   })
+}
+
+/** Largest funnel: city, keywords, size, roles. */
+type FunnelStep = { label: string; totalEntries: number }
+
+/**
+ * Total after each filter, cumulative, each a 0-credit count (one result per
+ * page). The last step is the real search, reused. A step whose count fails
+ * is left out; the funnel never blocks the preview.
+ */
+async function buildFunnel(
+  actorId: string,
+  workspaceId: string,
+  filters: ApolloSearchFiltersDTO,
+  finalTotal: number,
+): Promise<FunnelStep[]> {
+  const stages: Array<[string, Partial<ApolloSearchFiltersDTO>]> = [
+    ['Cidade', { organizationLocations: filters.organizationLocations }],
+    ['Palavras-chave do segmento', { keywords: filters.keywords }],
+    ['Porte', { employeeRanges: filters.employeeRanges }],
+    [
+      'Cargos de decisão',
+      { personTitles: filters.personTitles, seniorities: filters.seniorities },
+    ],
+  ]
+  const empty: ApolloSearchFiltersDTO = {
+    ...filters,
+    personTitles: [],
+    seniorities: [],
+    organizationLocations: [],
+    employeeRanges: [],
+    keywords: '',
+    organizationNaicsCodes: [],
+    organizationSicCodes: [],
+  }
+  const used = stages.filter(([, part]) =>
+    Object.values(part).some((value) =>
+      typeof value === 'string'
+        ? value !== ''
+        : Array.isArray(value) && value.length > 0,
+    ),
+  )
+  const steps: FunnelStep[] = []
+  let current = empty
+  for (const [index, [label, part]] of used.entries()) {
+    current = { ...current, ...part }
+    if (index === used.length - 1) {
+      steps.push({ label, totalEntries: finalTotal })
+      break
+    }
+    const counted = await CrmApolloService.search(actorId, workspaceId, {
+      filters: current,
+      page: 1,
+      perPage: 1,
+    })
+    if (counted.ok) {
+      steps.push({ label, totalEntries: counted.value.totalEntries })
+    }
+  }
+  return steps
 }
 
 /** Runs the 0-credit people search for a spec (shared by every read tool). */
@@ -286,10 +393,17 @@ export const CrmApolloCampaignService = {
         },
       ),
     )
+    const funnel = await buildFunnel(
+      actorId,
+      workspaceId,
+      built.filters,
+      result.totalEntries,
+    )
     return ok({
       totalEntries: result.totalEntries,
       creditsSpent: 0,
       sample,
+      funnel,
       applied: built.applied,
     })
   },
