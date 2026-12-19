@@ -723,6 +723,16 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 
+  it('should keep "leads novos" reads on the CRM path', () => {
+    for (const message of [
+      'quais leads novos eu tenho?',
+      'mostre os leads novos do CRM',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).not.toContain('crm_apollo_preview_campaign')
+    }
+  })
+
   it('should keep Apollo when the CRM is only the destination', () => {
     for (const message of [
       'prospecte clínicas em Curitiba e salve no CRM',

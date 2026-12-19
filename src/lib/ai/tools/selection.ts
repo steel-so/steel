@@ -239,7 +239,7 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uma )?(lista de )?leads?\b|\bleads? novos?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
@@ -254,7 +254,7 @@ const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadas
 
 /** Prospecting verbs: "no CRM" is then only where the result goes. */
 const ACQUIRE_INTENT =
-  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bleads? novos?\b|\bnovos? leads?\b/
+  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bnovos? leads?\b/
 
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
