@@ -145,6 +145,7 @@ export async function buildCampaignSearch(
     cities: spec.cities,
     employeeRanges: spec.employeeRanges,
     titles: spec.titles,
+    onlyWithEmail: spec.onlyWithEmail,
   })
   if (!hasApolloFilters(filters)) {
     return err(
