@@ -702,6 +702,15 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 
+  it('should let "criar campanha" beat a segment list, but not explicit Apollo', () => {
+    expect(
+      namesFor('quero criar uma campanha com a lista do segmento de saúde'),
+    ).toContain('crm_campaign_open_wizard')
+    expect(
+      namesFor('crie uma campanha e busque no apollo leads de saúde'),
+    ).not.toContain('crm_campaign_open_wizard')
+  })
+
   it('should open the wizard for a plain campaign request', () => {
     const names = namesFor('quero criar uma nova campanha de saúde')
     expect(names).toContain('crm_campaign_open_wizard')

@@ -241,6 +241,14 @@ export function detectModules(text: string): ModuleKind[] {
 const NEW_LEADS_INTENT =
   /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
+/** Explicit Apollo wording: it wins even over "campanha" in the text. */
+const APOLLO_EXPLICIT =
+  /\bapollo\b|prospec|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
+
+export function wantsExplicitApollo(text: string): boolean {
+  return APOLLO_EXPLICIT.test(normalizeText(text))
+}
+
 export function wantsNewLeads(text: string): boolean {
   return NEW_LEADS_INTENT.test(normalizeText(text))
 }
@@ -402,7 +410,10 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   // A list / Apollo request runs the 0-credit preview first, even when the
   // text also says "campanha" ("montar a lista da campanha, busque no
   // Apollo"): the campaign card is offered only afterwards.
-  const listOnly = wantsNewLeads(input.message)
+  // Order: explicit Apollo, then "criar campanha", then a list of a segment.
+  const listOnly =
+    wantsNewLeads(input.message) &&
+    (wantsExplicitApollo(input.message) || !wantsNewCampaign(input.message))
   const guided =
     !listOnly &&
     (wantsNewCampaign(input.message) ||
