@@ -28,6 +28,8 @@ export const ApolloCampaignSpecSchema = z.object({
   employeeRanges: z.array(z.enum(RANGE_VALUES)).max(8).default([]),
   /** Job titles of the people to reach (ex.: "Diretor"). */
   titles: z.array(tag).max(10).default([]),
+  /** Only people with a verified or likely-to-engage e-mail. */
+  onlyWithEmail: z.boolean().optional(),
 })
 export type ApolloCampaignSpec = z.output<typeof ApolloCampaignSpecSchema>
 
