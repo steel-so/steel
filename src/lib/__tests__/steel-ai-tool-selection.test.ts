@@ -746,6 +746,32 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 
+  it('should follow the object-vs-destination table for the CRM marker', () => {
+    const apollo = [
+      'traga novos leads para minha base',
+      'prospecte clínicas em Curitiba e salve na minha base',
+      'traga leads novos para o CRM',
+      'prospecte clínicas em Curitiba e salve no CRM',
+      'me traga uma lista de leads de dentistas',
+      'mostre a lista de leads do CRM no apollo',
+    ]
+    const crm = [
+      'busque meus leads',
+      'mostre a lista de leads do CRM',
+      'quais leads novos eu tenho?',
+      'mostre os leads novos do CRM',
+      'leads que já tenho em Curitiba',
+    ]
+    for (const message of apollo) {
+      expect(namesFor(message), message).toContain('crm_apollo_preview_campaign')
+    }
+    for (const message of crm) {
+      expect(namesFor(message), message).not.toContain(
+        'crm_apollo_preview_campaign',
+      )
+    }
+  })
+
   it('should open the wizard for a prospecting campaign request', () => {
     const message = 'quero criar uma campanha de prospecção de saúde em Santos'
     expect(wantsExplicitApollo(message)).toBe(false)
