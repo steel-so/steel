@@ -105,8 +105,6 @@ function SegmentEditor({
   const uid = useId()
   const [name, setName] = useState(segment.name)
   const [synonyms, setSynonyms] = useState(segment.synonyms.join(', '))
-  const [naics, setNaics] = useState(segment.naicsCodes.join(', '))
-  const [sic, setSic] = useState(segment.sicCodes.join(', '))
 
   async function save() {
     try {
@@ -114,8 +112,6 @@ function SegmentEditor({
         id: segment.id,
         name: name.trim(),
         synonyms: split(synonyms),
-        naicsCodes: split(naics),
-        sicCodes: split(sic),
       })
       notify.success('Segmento salvo')
       onDone()
@@ -140,22 +136,6 @@ function SegmentEditor({
           id={`${uid}-synonyms`}
           value={synonyms}
           onChange={(e) => setSynonyms(e.target.value)}
-        />
-      </div>
-      <div className='flex flex-col gap-1 text-xs'>
-        <label htmlFor={`${uid}-naics`}>Códigos NAICS (ex.: 62, 31-33)</label>
-        <Input
-          id={`${uid}-naics`}
-          value={naics}
-          onChange={(e) => setNaics(e.target.value)}
-        />
-      </div>
-      <div className='flex flex-col gap-1 text-xs'>
-        <label htmlFor={`${uid}-sic`}>Códigos SIC (4 dígitos)</label>
-        <Input
-          id={`${uid}-sic`}
-          value={sic}
-          onChange={(e) => setSic(e.target.value)}
         />
       </div>
       <div className='flex gap-2 md:col-span-2'>
@@ -241,7 +221,6 @@ export function ApolloCatalogPanel() {
           <TableHeader>
             <TableRow>
               <TableHead>Segmento</TableHead>
-              <TableHead>Códigos</TableHead>
               <TableHead>Palavras-chave</TableHead>
               <TableHead>Ativo</TableHead>
               <TableHead className='text-right'>Ações</TableHead>
@@ -256,10 +235,6 @@ export function ApolloCatalogPanel() {
                     <p className='font-mono text-muted-foreground'>
                       {segment.slug}
                     </p>
-                  </TableCell>
-                  <TableCell className='text-muted-foreground'>
-                    {[...segment.naicsCodes, ...segment.sicCodes].join(', ') ||
-                      'Sem códigos'}
                   </TableCell>
                   <TableCell>
                     {formatNumber(segment.activeKeywordCount)} de{' '}
@@ -304,7 +279,7 @@ export function ApolloCatalogPanel() {
                 </TableRow>
                 {editing === segment.id || open === segment.id ? (
                   <TableRow>
-                    <TableCell colSpan={5} className='space-y-4'>
+                    <TableCell colSpan={4} className='space-y-4'>
                       {editing === segment.id ? (
                         <SegmentEditor
                           segment={segment}

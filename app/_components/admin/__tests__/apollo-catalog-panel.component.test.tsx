@@ -91,24 +91,22 @@ describe('<ApolloCatalogPanel />', () => {
     )
   })
 
-  it('edits the synonyms and codes of a segment', async () => {
+  it('edits the name and synonyms of a segment, without NAICS or SIC', async () => {
     const spy = mockFetch([
       { method: 'PATCH', match: '/api/admin/apollo-segments/s1', data: SEGMENT },
       { match: '/api/admin/apollo-segments', data: [SEGMENT] },
     ])
     renderWithQuery(<ApolloCatalogPanel />)
     fireEvent.click(await screen.findByText('Editar'))
-    fireEvent.change(screen.getByLabelText('Códigos NAICS (ex.: 62, 31-33)'), {
-      target: { value: '62, 621' },
-    })
+    expect(screen.queryByLabelText(/NAICS/)).toBeNull()
+    expect(screen.queryByLabelText(/SIC/)).toBeNull()
     fireEvent.click(screen.getByText('Salvar segmento'))
     await waitFor(() =>
       expect(
         fetchBody(spy, '/api/admin/apollo-segments/s1', 'PATCH'),
-      ).toMatchObject({
-        naicsCodes: ['62', '621'],
+      ).toEqual({
+        name: SEGMENT.name,
         synonyms: ['saude', 'hospital'],
-        sicCodes: ['8062'],
       }),
     )
   })
