@@ -147,7 +147,10 @@ export interface CrmApolloCampaignPreviewDTO {
     sicCodes: string[]
     cities: string[]
     employeeRanges: string[]
+    /** Literal job titles sent to Apollo (decision roles go as seniorities). */
     titles: string[]
+    /** Apollo seniorities derived from decision roles (owner, director...). */
+    seniorities: string[]
   }
 }
 

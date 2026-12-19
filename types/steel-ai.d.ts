@@ -111,6 +111,10 @@ export type AiCampaignCardDTO =
       cities: string[]
       employeeRanges: string[]
       titles: string[]
+      seniorities: string[]
+      keywords: string[]
+      naicsCodes: string[]
+      sicCodes: string[]
       droppedKeywords: string[]
       sample: {
         name: string

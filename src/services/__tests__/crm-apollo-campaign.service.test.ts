@@ -99,7 +99,9 @@ describe('CrmApolloCampaignService.preview', () => {
         organizationSicCodes: ['8021'],
         organizationLocations: ['Curitiba, Brazil'],
         employeeRanges: ['11,50'],
-        personTitles: ['Diretor'],
+        personTitles: [],
+        seniorities: ['director'],
+        includeSimilarTitles: true,
       }),
       page: 1,
       perPage: 5,
@@ -167,6 +169,35 @@ describe('CrmApolloCampaignService.preview', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
+  it('sends decision roles as seniorities with similar titles on', async () => {
+    const result = expectOk(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({
+          titles: ['Gerente', 'Diretor', 'Proprietário', 'Sócio', 'Contador'],
+        }),
+      ),
+    )
+
+    expect(search).toHaveBeenCalledWith('u1', 'ws1', {
+      filters: expect.objectContaining({
+        personTitles: ['Contador'],
+        seniorities: ['manager', 'director', 'owner', 'partner'],
+        includeSimilarTitles: true,
+      }),
+      page: 1,
+      perPage: expect.any(Number),
+    })
+    expect(result.applied.seniorities).toEqual([
+      'manager',
+      'director',
+      'owner',
+      'partner',
+    ])
+    expect(result.applied.titles).toEqual(['Contador'])
+  })
+
   it('refuses city or size alone when no segment was asked for', async () => {
     const error = expectErr(
       await CrmApolloCampaignService.preview(
@@ -199,7 +230,8 @@ describe('CrmApolloCampaignService.preview', () => {
     )
 
     expect(search).toHaveBeenCalledTimes(1)
-    expect(result.applied.titles).toEqual(['Diretor'])
+    expect(result.applied.titles).toEqual([])
+    expect(result.applied.seniorities).toEqual(['director'])
   })
 
   it('says so when the catalog has no active segment', async () => {

@@ -13,6 +13,10 @@ const previewCard: AiCampaignCardDTO = {
   cities: ['São Paulo'],
   employeeRanges: [],
   titles: [],
+  seniorities: ['director'],
+  keywords: ['clinica'],
+  naicsCodes: ['621'],
+  sicCodes: ['8011'],
   droppedKeywords: ['xyz'],
   sample: [
     {

@@ -47,6 +47,7 @@ const previewDto = {
     cities: ['Curitiba, Brazil'],
     employeeRanges: [],
     titles: [],
+    seniorities: [],
   },
 }
 

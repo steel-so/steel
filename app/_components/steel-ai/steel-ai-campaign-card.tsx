@@ -36,6 +36,15 @@ const channelLabel = (card: {
     ? 'E-mail e WhatsApp'
     : CHANNEL_LABEL[card.channel]
 
+const SENIORITY_LABEL: Record<string, string> = {
+  owner: 'Proprietário',
+  founder: 'Fundador',
+  c_suite: 'C-Level',
+  partner: 'Sócio',
+  director: 'Diretor',
+  manager: 'Gerente',
+}
+
 const number = (value: number) => value.toLocaleString('pt-BR')
 
 const PHONE_LABEL = { YES: 'Sim', MAYBE: 'Possível', NO: 'Não' } as const
@@ -116,6 +125,15 @@ function PreviewBody({ card }: { card: Card<'apollo_preview'> }) {
           ['Cidades', card.cities.join(', ')],
           ['Porte', card.employeeRanges.join(', ')],
           ['Cargos', card.titles.join(', ')],
+          [
+            'Senioridade',
+            card.seniorities
+              .map((value) => SENIORITY_LABEL[value] ?? value)
+              .join(', '),
+          ],
+          ['Palavras-chave', card.keywords.join(', ')],
+          ['Códigos NAICS', card.naicsCodes.join(', ')],
+          ['Códigos SIC', card.sicCodes.join(', ')],
         ]}
       />
       {card.droppedKeywords.length > 0 ? (

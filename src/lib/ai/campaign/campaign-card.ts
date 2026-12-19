@@ -90,6 +90,10 @@ function previewCard(data: Rec): AiCampaignCardDTO | null {
     cities: strings(applied.cities),
     employeeRanges: strings(applied.employeeRanges),
     titles: strings(applied.titles),
+    seniorities: strings(applied.seniorities),
+    keywords: strings(applied.keywords),
+    naicsCodes: strings(applied.naicsCodes),
+    sicCodes: strings(applied.sicCodes),
     droppedKeywords: strings(applied.droppedKeywords),
     sample,
   }

@@ -97,6 +97,56 @@ async function segmentRequiredError(
   })
 }
 
+/**
+ * Role words that mean a decision level, not a literal job title. Apollo
+ * matches them better as a seniority (with similar titles on), like the
+ * "Importar da Apollo" modal does.
+ */
+const SENIORITY_BY_ROLE: Record<string, string> = {
+  proprietario: 'owner',
+  proprietaria: 'owner',
+  dono: 'owner',
+  dona: 'owner',
+  owner: 'owner',
+  fundador: 'founder',
+  fundadora: 'founder',
+  founder: 'founder',
+  ceo: 'c_suite',
+  cfo: 'c_suite',
+  coo: 'c_suite',
+  cto: 'c_suite',
+  cmo: 'c_suite',
+  presidente: 'c_suite',
+  socio: 'partner',
+  socia: 'partner',
+  partner: 'partner',
+  diretor: 'director',
+  diretora: 'director',
+  director: 'director',
+  gerente: 'manager',
+  manager: 'manager',
+}
+
+/** Splits spec titles into Apollo seniorities and the literal titles left. */
+export function splitTitlesBySeniority(titles: string[]): {
+  seniorities: string[]
+  titles: string[]
+} {
+  const seniorities = new Set<string>()
+  const rest: string[] = []
+  for (const title of titles) {
+    const key = title
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .trim()
+    const seniority = SENIORITY_BY_ROLE[key]
+    if (seniority) seniorities.add(seniority)
+    else rest.push(title)
+  }
+  return { seniorities: [...seniorities], titles: rest }
+}
+
 /** Spec -> Apollo filters, resolving the segment against the catalog. */
 export async function buildCampaignSearch(
   spec: ApolloCampaignSpec,
@@ -141,10 +191,11 @@ export async function buildCampaignSearch(
 
   const naicsCodes = catalog?.naicsCodes ?? []
   const sicCodes = catalog?.sicCodes ?? []
+  const roles = splitTitlesBySeniority(spec.titles)
   const filters: ApolloSearchFiltersDTO = {
-    personTitles: spec.titles,
+    personTitles: roles.titles,
     includeSimilarTitles: true,
-    seniorities: [],
+    seniorities: roles.seniorities,
     personLocations: [],
     organizationLocations: spec.cities,
     organizationDomains: [],
@@ -174,7 +225,8 @@ export async function buildCampaignSearch(
       sicCodes,
       cities: spec.cities,
       employeeRanges: spec.employeeRanges,
-      titles: spec.titles,
+      titles: roles.titles,
+      seniorities: roles.seniorities,
     },
   })
 }

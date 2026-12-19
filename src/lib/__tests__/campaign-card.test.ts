@@ -14,6 +14,10 @@ describe('readCampaignCard()', () => {
         cities: ['São Paulo'],
         employeeRanges: ['11,50'],
         titles: ['Diretor'],
+        seniorities: ['director'],
+        keywords: ['clinica'],
+        naicsCodes: ['621'],
+        sicCodes: ['8011'],
         droppedKeywords: ['x'],
       },
       sample: [
@@ -38,6 +42,10 @@ describe('readCampaignCard()', () => {
       cities: ['São Paulo'],
       employeeRanges: ['11,50'],
       titles: ['Diretor'],
+      seniorities: ['director'],
+      keywords: ['clinica'],
+      naicsCodes: ['621'],
+      sicCodes: ['8011'],
       droppedKeywords: ['x'],
       sample: [
         {

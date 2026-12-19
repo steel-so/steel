@@ -60,7 +60,8 @@ export const apolloSpecParameters = {
   titles: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Cargos das pessoas (ex.: "Diretor", "Proprietário").',
+    description:
+      'Cargos das pessoas (ex.: "Diretor", "Proprietário"). Cargos de decisão viram senioridade do Apollo, com cargos semelhantes.',
   },
 }
 
@@ -274,6 +275,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
         ['Cidades', applied.cities],
         ['Porte', applied.employeeRanges],
         ['Cargos', applied.titles],
+        ['Senioridade', applied.seniorities],
         ['Revelar celulares', plan.value.revealPhones ? 'Sim' : 'Não'],
         ['Créditos (teto)', ceilingCredits],
         ['Créditos (esperado)', credits.expected],
