@@ -61,6 +61,52 @@ describe('empty conversation of an agent', () => {
   })
 })
 
+describe('mode selector in the system agent chat', () => {
+  function openSystemChat(caps: ReturnType<typeof capabilities>) {
+    mockFetch([
+      { match: '/ai/capabilities', data: caps },
+      { match: /\/conversations\/c1\/messages$/, data: [] },
+      {
+        match: /\/conversations\/c1$/,
+        data: conversation({ agentId: 'sys' }),
+      },
+      { match: /\/workspaces\/ws_1\/agents\/sys$/, data: SYSTEM },
+    ])
+    renderSteelAi(<SteelAiChat conversationId='c1' />)
+  }
+
+  it('offers Ask, Build and Teste, with Build enabled by the workspace', async () => {
+    openSystemChat(capabilities({ agentModeEnabled: true }))
+    const group = await screen.findByRole('group', { name: 'Modo do Steel AI' })
+    const build = within(group).getByRole('button', {
+      name: 'Build',
+    }) as HTMLButtonElement
+    expect(build.disabled).toBe(false)
+    expect(within(group).getByRole('button', { name: 'Ask' })).toBeTruthy()
+    expect(within(group).getByRole('button', { name: 'Teste' })).toBeTruthy()
+  })
+
+  it('keeps Build disabled when the workspace turned the agent mode off', async () => {
+    openSystemChat(capabilities({ agentModeEnabled: false }))
+    const group = await screen.findByRole('group', { name: 'Modo do Steel AI' })
+    const build = within(group).getByRole('button', {
+      name: 'Build',
+    }) as HTMLButtonElement
+    expect(build.disabled).toBe(true)
+  })
+
+  it('keeps Autopilot disabled while it is off in the workspace', async () => {
+    openSystemChat(
+      capabilities({ agentModeEnabled: true, autopilotEnabled: false }),
+    )
+    const group = await screen.findByRole('group', { name: 'Modo do Steel AI' })
+    const autopilot = within(group).getByRole('button', {
+      name: 'Autopilot',
+    }) as HTMLButtonElement
+    expect(autopilot.disabled).toBe(true)
+  })
+})
+
 describe('<SteelAiSystemAgentSettings />', () => {
   it('saves only the avatar of the system agent', async () => {
     const spy = mockFetch([

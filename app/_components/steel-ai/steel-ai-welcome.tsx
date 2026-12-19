@@ -109,8 +109,9 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
   // With an agent, its configured mode is the starting point.
+  const customAgent = Boolean(agentId && agent.data && !agent.data.isSystem)
   const chosenMode =
-    mode ?? (agentId ? agent.data?.chatMode : null) ?? 'EXPLORE'
+    mode ?? (customAgent ? agent.data?.chatMode : null) ?? 'EXPLORE'
   const effectiveMode = caps ? allowedSteelAiMode(chosenMode, caps) : 'EXPLORE'
   const selectedModel = modelKey ?? caps?.modelKey ?? null
   const quota = caps?.quota
@@ -244,7 +245,7 @@ export function SteelAiWelcome({ search }: { search?: string } = {}) {
                 : undefined
             }
             agentChat={
-              agentId
+              customAgent
                 ? {
                     testing: effectiveMode === 'TEST',
                     onToggleTest: () =>

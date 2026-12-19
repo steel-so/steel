@@ -200,8 +200,12 @@ function SteelAiChatView({
   const autopilotEnabled = caps?.autopilotEnabled ?? false
   const aiDisabled = caps?.aiEnabled === false
   const archived = Boolean(conversation.data?.archivedAt)
+  // A custom agent's mode is its own setting; the system agent (Steel AI)
+  // has the Ask | Build | Autopilot | Teste selector in the composer (ADR 0087).
+  const customAgentMode =
+    chatAgent.data && !chatAgent.data.isSystem ? chatAgent.data.chatMode : null
   const chosenMode =
-    mode ?? chatAgent.data?.chatMode ?? conversation.data?.mode ?? 'EXPLORE'
+    mode ?? customAgentMode ?? conversation.data?.mode ?? 'EXPLORE'
   const effectiveMode = allowedSteelAiMode(chosenMode, caps ?? null)
   // The Steel AI system agent keeps its model as agent configuration.
   const systemAgent = chatAgent.data?.isSystem ? chatAgent.data : null
@@ -646,7 +650,9 @@ function SteelAiChatView({
                   : undefined
               }
               agentChat={
-                conversation.data?.agentId
+                conversation.data?.agentId &&
+                chatAgent.data &&
+                !chatAgent.data.isSystem
                   ? {
                       testing: effectiveMode === 'TEST',
                       onToggleTest: () =>
