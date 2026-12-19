@@ -48,7 +48,7 @@ const MODES: {
   },
   {
     value: 'AUTOPILOT',
-    hint: 'Executa as alterações sozinho, sem pedir confirmação — inclusive exclusões e mensagens a clientes. Tudo fica registrado.',
+    hint: 'Executa as alterações sozinho, sem pedir confirmação, exceto importação da Apollo e disparo de campanha. Tudo fica registrado.',
     icon: Airplane01Icon,
   },
   {
