@@ -48,7 +48,9 @@ export const SteelAgentToolInputSchema = z.object({
 
 const toolsField = z
   .array(SteelAgentToolInputSchema)
-  .max(STEEL_AGENT_MAX_TOOLS)
+  .max(STEEL_AGENT_MAX_TOOLS, {
+    message: `Ferramentas demais: o limite é ${STEEL_AGENT_MAX_TOOLS} por agente`,
+  })
   .refine(
     (tools) => new Set(tools.map((t) => t.toolName)).size === tools.length,
     { message: 'Ferramenta repetida' },

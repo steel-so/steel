@@ -45,6 +45,18 @@ describe('agent tools limit', () => {
         .success,
     ).toBe(false)
   })
+
+  it('should explain the limit in plain Portuguese when it is exceeded', () => {
+    const many = Array.from(
+      { length: STEEL_AGENT_MAX_TOOLS + 1 },
+      (_, i) => `tool_${i}`,
+    )
+    const result = UpdateSteelAgentSchema.safeParse({ tools: asTools(many) })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.message).toBe(
+      `Ferramentas demais: o limite é ${STEEL_AGENT_MAX_TOOLS} por agente`,
+    )
+  })
 })
 
 describe('CreateSteelAgentSchema', () => {
