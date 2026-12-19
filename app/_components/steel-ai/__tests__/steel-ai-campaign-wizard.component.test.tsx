@@ -89,6 +89,16 @@ describe('<SteelAiCampaignWizard />', () => {
     )
   })
 
+  it('starts empty and ignores a stored draft when the card has no campaign', async () => {
+    window.localStorage.setItem('steel-ai:campaign-wizard:ws_1', 'c1')
+    const spy = mockFetch(routes(options(0, false)))
+    renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
+    expect(await screen.findByRole('checkbox', { name: 'E-mail' })).toBeTruthy()
+    expect(screen.getByText('Passo 1')).toBeTruthy()
+    const calls = spy.mock.calls.map(([url]) => String(url))
+    expect(calls.some((url) => /\/crm\/campaigns\/c1$/.test(url))).toBe(false)
+  })
+
   it('runs e-mail only through the phases and creates only the draft', async () => {
     const user = userEvent.setup()
     const spy = mockFetch(routes(options(0, false)))
