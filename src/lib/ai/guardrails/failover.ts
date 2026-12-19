@@ -17,13 +17,34 @@ export class AiTimeoutError extends Error {
 /**
  * A provider stream that reported a failure (`response.failed`, an `error`
  * event, or ended without an answer). The SDK raises no HTTP status for these,
- * so the failover needs the name to tell them from a bug of ours.
+ * so `code` (the provider's own error code) tells an outage from a bad request.
  */
 export class AiProviderStreamError extends Error {
-  constructor(message: string) {
+  readonly code: string | undefined
+
+  constructor(message: string, code?: string | null) {
     super(message)
     this.name = 'AiProviderStreamError'
+    this.code = code ?? undefined
   }
+}
+
+/** Stream error codes that mean the provider failed, not the request. */
+const STREAM_OUTAGE_CODE =
+  /server_error|rate_limit|overloaded|unavailable|timeout|insufficient_quota|model_not_found|not_found|permission|no_response/i
+const STREAM_OUTAGE_TEXT = /overloaded|try again later|temporarily/i
+
+/**
+ * Bad requests (`invalid_request_error`, `invalid_prompt`) and content
+ * filters are not an outage: another model would refuse them too.
+ */
+function isStreamOutage(e: { code?: unknown; message?: unknown }): boolean {
+  const message = typeof e.message === 'string' ? e.message : ''
+  return (
+    (typeof e.code === 'string' && STREAM_OUTAGE_CODE.test(e.code)) ||
+    MODEL_REFUSAL_TEXT.test(message) ||
+    STREAM_OUTAGE_TEXT.test(message)
+  )
 }
 
 /**
@@ -34,7 +55,6 @@ export const MODEL_REFUSAL_TEXT =
   /must be verified|api key|authentication|model.*(not found|does not exist)|not have access/i
 
 const NETWORK_ERROR_NAMES = new Set([
-  'AiProviderStreamError',
   'APIConnectionError',
   'APIConnectionTimeoutError',
   'AbortError',
@@ -57,8 +77,9 @@ const REQUEST_ERROR_STATUSES = new Set([400, 413, 422])
  * Whether an error of a provider call should make the failover try the next
  * model: timeouts, network errors, rate limits, overload, 5xx, and auth or
  * "model not found" errors (a revoked platform key or a retired model is an
- * outage from the workspace's point of view), and failures a provider stream
- * reports. Malformed requests are not.
+ * outage from the workspace's point of view), a 400 that refuses the model or
+ * key, and stream failures that signal an outage. Malformed requests, content
+ * filters and errors of our own (no status) are not.
  */
 export function isFailoverError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
@@ -68,14 +89,15 @@ export function isFailoverError(error: unknown): boolean {
     status?: unknown
     message?: unknown
   }
-  // A refusal of the model or the key counts even as a 400 or a bare Error.
-  if (typeof e.message === 'string' && MODEL_REFUSAL_TEXT.test(e.message)) {
-    return true
-  }
+  if (e.name === 'AiProviderStreamError') return isStreamOutage(e)
   if (typeof e.name === 'string' && NETWORK_ERROR_NAMES.has(e.name)) return true
   if (typeof e.code === 'string' && NETWORK_ERROR_CODES.has(e.code)) return true
   if (typeof e.status === 'number') {
-    return e.status >= 401 && !REQUEST_ERROR_STATUSES.has(e.status)
+    if (e.status >= 401 && !REQUEST_ERROR_STATUSES.has(e.status)) return true
+    // A 400 that refuses this model or key ("organization must be verified").
+    return (
+      typeof e.message === 'string' && MODEL_REFUSAL_TEXT.test(e.message)
+    )
   }
   return false
 }

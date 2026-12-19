@@ -203,14 +203,16 @@ export function createOpenAiProvider(client: OpenAI): AiProvider {
         } else if (event.type === 'response.failed') {
           throw new AiProviderStreamError(
             event.response.error?.message ?? 'OpenAI response failed',
+            event.response.error?.code,
           )
         } else if (event.type === 'error') {
-          throw new AiProviderStreamError(event.message)
+          throw new AiProviderStreamError(event.message, event.code)
         }
       }
       if (!final) {
         throw new AiProviderStreamError(
           'OpenAI stream ended without a response',
+          'no_response',
         )
       }
 

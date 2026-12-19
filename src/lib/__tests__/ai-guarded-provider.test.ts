@@ -504,7 +504,10 @@ describe('createGuardedProvider() — streaming', () => {
   it('should fail over when the stream starts with a model refusal', async () => {
     async function* refused(): AsyncGenerator<AiStreamChunk> {
       yield* []
-      throw new Error('Your organization must be verified to stream gpt-5')
+      throw Object.assign(
+        new Error('Your organization must be verified to stream gpt-5'),
+        { status: 400 },
+      )
     }
     const { provider, guard } = createGuardedProvider({
       primary: target('openai:gpt-5', vi.fn(), refused),
@@ -519,7 +522,11 @@ describe('createGuardedProvider() — streaming', () => {
     const out = await collect(provider.chatStream({ model: 'm', messages: [] }))
     expect(out).toEqual([{ type: 'done', response: response('oi') }])
     expect(guard.report.failovers).toEqual([
-      { from: 'openai:gpt-5', to: 'openai:gpt-4o-mini', reason: 'Error' },
+      {
+        from: 'openai:gpt-5',
+        to: 'openai:gpt-4o-mini',
+        reason: 'status_400',
+      },
     ])
   })
 
