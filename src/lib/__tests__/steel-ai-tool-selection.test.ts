@@ -623,6 +623,24 @@ describe('new campaign goes through the guided card only', () => {
     expect(firstTurnTokens(message)).toBeLessThan(5_000)
   })
 
+  it('should do the same in a custom agent chat (allowlist, wizard allowed)', () => {
+    const message =
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil'
+    const allowed = new Set([
+      'crm_apollo_preview_campaign',
+      'crm_apollo_propose_import',
+      'crm_campaign_open_wizard',
+      'crm_list_leads',
+    ])
+    const agentTools = available.filter((tool) => allowed.has(tool.name))
+    const names = selectSteelAiTools({
+      available: agentTools,
+      message,
+    }).tools.map((tool) => tool.name)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).not.toContain('crm_campaign_open_wizard')
+  })
+
   it('should recognise other ways to ask for a list', () => {
     expect(wantsNewLeads('me traga uma lista de dentistas em Curitiba')).toBe(
       true,
