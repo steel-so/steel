@@ -261,7 +261,9 @@ async function buildFunnel(
   }
   const used = stages.filter(([, part]) =>
     Object.values(part).some((value) =>
-      typeof value === 'string' ? value !== '' : (value?.length ?? 0) > 0,
+      typeof value === 'string'
+        ? value !== ''
+        : Array.isArray(value) && value.length > 0,
     ),
   )
   const steps: FunnelStep[] = []

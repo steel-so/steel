@@ -49,7 +49,8 @@ describe('<SteelAiCampaignCard />', () => {
     const card = screen.getByRole('region', {
       name: 'Prévia da prospecção no Apollo',
     })
-    expect(within(card).getByText(/1\.200/)).toBeTruthy()
+    // The total shows in the summary and as the last funnel step.
+    expect(within(card).getAllByText(/1\.200/).length).toBeGreaterThan(0)
     expect(within(card).getByText(/0 crédito gasto/)).toBeTruthy()
     expect(within(card).getByText('Ana S.')).toBeTruthy()
     expect(within(card).getByText('Tem e-mail')).toBeTruthy()
