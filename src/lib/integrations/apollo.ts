@@ -49,6 +49,12 @@ export const APOLLO_EMAIL_STATUSES = [
   { value: 'unavailable', label: 'Indisponível' },
 ] as const
 
+/** "Only people with an e-mail": the statuses worth importing. */
+export const APOLLO_REACHABLE_EMAIL_STATUSES = [
+  'verified',
+  'likely to engage',
+] as const
+
 export interface ApolloSearchFilters {
   personTitles: string[]
   includeSimilarTitles: boolean

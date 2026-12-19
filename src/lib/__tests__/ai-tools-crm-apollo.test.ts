@@ -82,6 +82,16 @@ describe('CRM Apollo tools registry', () => {
 })
 
 describe('crm_apollo_preview_campaign', () => {
+  it('tells the model when to use the e-mail filter', () => {
+    const properties = (
+      crmApolloPreviewCampaignTool.parameters as {
+        properties: Record<string, { description: string }>
+      }
+    ).properties
+    expect(properties.onlyWithEmail.description).toContain('só quem tem e-mail')
+    expect(properties.onlyWithEmail.description).toContain('MESMOS filtros')
+  })
+
   it('passes the workspace and actor of the context to the service', async () => {
     svc.preview.mockResolvedValue(ok(previewDto))
 
