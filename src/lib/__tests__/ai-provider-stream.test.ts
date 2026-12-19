@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk'
 import type OpenAI from 'openai'
 import { describe, expect, it, vi } from 'vitest'
 import { createAnthropicProvider } from '../ai/anthropic-provider'
+import { AiProviderStreamError } from '../ai/guardrails/failover'
 import { createOpenAiProvider } from '../ai/openai-provider'
 import type { AiStreamChunk } from '../ai/types'
 
@@ -233,6 +234,33 @@ describe('createOpenAiProvider().chatStream()', () => {
     ])
     expect(done.response.usage).toEqual({ inputTokens: 0, outputTokens: 0 })
     expect(done.response.text).toBe('')
+  })
+
+  it('should carry the provider error code on stream failures', async () => {
+    const request = {
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user' as const, content: 'Oi' }],
+    }
+    const failed = await collect(
+      createOpenAiProvider(
+        openAiClient([
+          {
+            type: 'response.failed',
+            response: { error: { code: 'server_error', message: 'x' } },
+          },
+        ]).client,
+      ).chatStream(request),
+    ).catch((error) => error)
+    expect(failed).toBeInstanceOf(AiProviderStreamError)
+    expect(failed.code).toBe('server_error')
+    const errored = await collect(
+      createOpenAiProvider(
+        openAiClient([
+          { type: 'error', code: 'rate_limit_exceeded', message: 'y' },
+        ]).client,
+      ).chatStream(request),
+    ).catch((error) => error)
+    expect(errored.code).toBe('rate_limit_exceeded')
   })
 
   it('should throw on failed responses, error events and a missing end', async () => {
