@@ -85,7 +85,7 @@ async function segmentRequiredError(
       : ' Não há segmentos ativos no catálogo no momento.'
   const lead = notFound
     ? `Segmento “${requested}” não encontrado no catálogo ativo. A busca não roda só com cidade ou porte.`
-    : 'Informe um segmento ativo do catálogo ou um cargo: a busca não roda só com cidade ou porte.'
+    : 'Informe um segmento ativo do catálogo ou um cargo: a busca não roda só com cidade ou porte. Se não há uma busca anterior nesta conversa ("importa os 20 primeiros" sem prévia), peça ao usuário a busca (segmento e cidade) e mostre a prévia antes de propor importar.'
   return validationError(`${lead}${list} Escolha um segmento ou refine.`, {
     availableSegments: available,
     applied: {

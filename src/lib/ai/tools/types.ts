@@ -120,6 +120,15 @@ export interface SteelAiTool<Args = Record<string, unknown>> {
   permission?: { resource: PermissionResource; action: PermissionAction }
   /** Validates/normalizes model arguments (usually a Zod safeParse). */
   parse(args: Record<string, unknown>): Result<Args, AppError>
+  /**
+   * Write tools only: fills in what the model left out of the raw arguments
+   * (e.g. the filters of the search it just showed) before `parse`, so the
+   * stored proposal is complete. Must not mutate.
+   */
+  inheritArgs?(
+    ctx: AiToolContext,
+    args: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>
   /** Required for write tools: what the human confirms. Must not mutate. */
   preview?(
     ctx: AiToolContext,

@@ -468,6 +468,29 @@ describe('proposeWriteTool()', () => {
     expect(write.execute).not.toHaveBeenCalled()
   })
 
+  it('should store the arguments completed by inheritArgs before parsing', async () => {
+    repo.create.mockResolvedValue(ok(createFakeAiPendingAction()))
+    const inheriting = tool({
+      name: 'sd_inherit',
+      module: 'SERVICE_DESK',
+      kind: 'CREATE',
+      preview: vi.fn(async () => ok({ title: 'Criar', summary: 's' })),
+      inheritArgs: vi.fn(async (_ctx, args) => ({ ...args, title: 'herdado' })),
+    })
+    expectOk(
+      await proposeWriteTool(
+        inheriting,
+        ctx,
+        {},
+        { conversationId: 'c1' },
+        now,
+      ),
+    )
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ args: { title: 'herdado' } }),
+    )
+  })
+
   it('should require the double confirmation for deletes and keep agent runs unowned', async () => {
     repo.create.mockResolvedValue(ok(createFakeAiPendingAction()))
     await proposeWriteTool(

@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { APOLLO_AI_IMPORT_MAX_CONTACTS } from '@/src/lib/integrations/apollo-ai-import'
 import { ok } from '@/src/lib/result'
+import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import {
   APOLLO_PREVIEW_SAMPLE_DEFAULT,
   APOLLO_PREVIEW_SAMPLE_MAX,
@@ -220,6 +221,55 @@ export const crmApolloEstimateCostTool: SteelAiTool<
 const DEDUPE_NOTE =
   'Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento.'
 
+/** Tools whose arguments carry the search spec the user is looking at. */
+const APOLLO_SPEC_TOOLS = [
+  'crm_apollo_preview_campaign',
+  'crm_apollo_check_duplicates',
+  'crm_apollo_estimate_cost',
+  'crm_apollo_propose_import',
+] as const
+
+const APOLLO_SPEC_FIELDS = [
+  'segment',
+  'keywords',
+  'cities',
+  'employeeRanges',
+  'titles',
+  'onlyWithEmail',
+] as const
+
+function hasValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return false
+  return !(Array.isArray(value) && value.length === 0)
+}
+
+/**
+ * Fills the import call with the spec of the last Apollo search of the chat.
+ * A call that names its own segment, keywords or titles is a new search and is
+ * kept as is; otherwise the previous filters apply and only the fields the
+ * call set explicitly override them.
+ */
+export function inheritApolloSpec(
+  last: Record<string, unknown> | null,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!last) return args
+  if (
+    hasValue(args.segment) ||
+    hasValue(args.keywords) ||
+    hasValue(args.titles)
+  ) {
+    return args
+  }
+  const merged: Record<string, unknown> = { ...args }
+  for (const field of APOLLO_SPEC_FIELDS) {
+    if (!hasValue(merged[field]) && hasValue(last[field])) {
+      merged[field] = last[field]
+    }
+  }
+  return merged
+}
+
 export const crmApolloProposeImportTool: SteelAiTool<
   z.output<typeof ApolloProposeImportSchema>
 > = {
@@ -229,7 +279,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Quando o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Leads de outra origem (manual, CSV) podem ser cobrados de novo. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Quando o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName: os filtros são HERDADOS da última busca da conversa (não pergunte o segmento de novo; só envie filtros se for outra busca); máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Leads de outra origem (manual, CSV) podem ser cobrados de novo. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
   parameters: {
     type: 'object',
     properties: {
@@ -256,6 +306,19 @@ export const crmApolloProposeImportTool: SteelAiTool<
   },
   permission: { resource: 'leads', action: 'CREATE' },
   parse: zodParser(ApolloProposeImportSchema),
+  async inheritArgs(ctx, args) {
+    // Only the Steel AI chat: other origins reuse the field for other ids.
+    if (ctx.source !== 'assistant' || !ctx.conversationId) return args
+    const last = await AiMessageRepository.lastToolCallArguments(
+      {
+        conversationId: ctx.conversationId,
+        workspaceId: ctx.workspaceId,
+        userId: ctx.actorId,
+      },
+      APOLLO_SPEC_TOOLS,
+    )
+    return inheritApolloSpec(last.ok ? last.value : null, args)
+  },
   async preview(ctx, args) {
     const plan = await CrmApolloCampaignService.planImport(
       ctx.actorId,
