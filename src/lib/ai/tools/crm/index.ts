@@ -7,6 +7,7 @@ import { CRM_CAMPAIGN_LAUNCH_TOOLS } from './campaign-launch'
 import { CRM_CONTACT_TOOLS } from './contacts'
 import { CRM_INSIGHT_TOOLS } from './insights'
 import { CRM_LEAD_TOOLS } from './leads'
+import { CRM_MAILING_LIST_TOOLS } from './mailing-lists'
 import { CRM_OPPORTUNITY_TOOLS } from './opportunities'
 import { CRM_SOCIAL_TOOLS } from './social'
 import { CRM_WORK_TOOLS } from './work'
@@ -15,6 +16,7 @@ import { CRM_WORK_TOOLS } from './work'
 export const CRM_AI_TOOLS: AnySteelAiTool[] = [
   ...CRM_INSIGHT_TOOLS,
   ...CRM_LEAD_TOOLS,
+  ...CRM_MAILING_LIST_TOOLS,
   ...CRM_OPPORTUNITY_TOOLS,
   ...CRM_CONTACT_TOOLS,
   ...CRM_WORK_TOOLS,
