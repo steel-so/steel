@@ -34,7 +34,8 @@ export const SteelAgentRunStatusSchema = z.enum([
 ])
 
 export const STEEL_AGENT_MAX_TOOL_ROUNDS = 20
-export const STEEL_AGENT_MAX_TOOLS = 100
+/** Above the whole Steel AI catalog (it grew past 100): every tool can be allowed. */
+export const STEEL_AGENT_MAX_TOOLS = 500
 
 export const SteelAgentToolInputSchema = z.object({
   toolName: z
