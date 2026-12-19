@@ -64,9 +64,8 @@ export const EMPTY_FILTERS: ApolloSearchFiltersDTO = {
   organizationDomains: [],
   employeeRanges: [],
   keywords: '',
+  keywordTags: [],
   emailStatuses: [],
-  organizationNaicsCodes: [],
-  organizationSicCodes: [],
 }
 
 export const IMPORT_STATUS_LABELS: Record<CrmApolloImportStatusDTO, string> = {

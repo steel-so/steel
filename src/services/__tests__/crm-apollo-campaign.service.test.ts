@@ -24,14 +24,14 @@ vi.mock('../crm-apollo.service', () => ({
 }))
 
 import { logger } from '@/lib/axiom/logger'
+import {
+  SENIORITY_BY_ROLE,
+  splitTitlesBySeniority,
+} from '@/src/lib/integrations/apollo-search-strategy'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { ApolloSegmentService } from '../apollo-segment.service'
 import { assertModuleMember } from '../authz'
-import {
-  CrmApolloCampaignService,
-  SENIORITY_BY_ROLE,
-  splitTitlesBySeniority,
-} from '../crm-apollo-campaign.service'
+import { CrmApolloCampaignService } from '../crm-apollo-campaign.service'
 import { CrmApolloService } from '../crm-apollo.service'
 
 const resolve = vi.mocked(ApolloSegmentService.resolve)
@@ -99,9 +99,7 @@ describe('CrmApolloCampaignService.preview', () => {
 
     expect(search).toHaveBeenCalledWith('u1', 'ws1', {
       filters: expect.objectContaining({
-        keywords: 'dental clinic, odontologia',
-        organizationNaicsCodes: [],
-        organizationSicCodes: [],
+        keywordTags: ['dental clinic', 'odontologia'],
         organizationLocations: ['Curitiba, Brazil'],
         employeeRanges: ['11,50'],
         personTitles: [],
@@ -127,7 +125,7 @@ describe('CrmApolloCampaignService.preview', () => {
 
     expect(result.applied.keywords).toEqual(['odontologia'])
     expect(result.applied.droppedKeywords).toEqual(['pet shop'])
-    expect(search.mock.calls[0][2].filters.keywords).toBe('odontologia')
+    expect(search.mock.calls[0][2].filters.keywordTags).toEqual(['odontologia'])
   })
 
   it('refuses a missing segment and lists the active ones, with no search', async () => {
@@ -207,7 +205,7 @@ describe('CrmApolloCampaignService.preview', () => {
     search.mockImplementation(async (_actor, _ws, dto) => {
       const { filters } = dto
       let total = 9000
-      if (filters.keywords) total = 2000
+      if (filters.keywordTags.length > 0) total = 2000
       if (filters.seniorities.length > 0) total = 91
       return ok(searchResult(undefined, total))
     })
@@ -231,6 +229,41 @@ describe('CrmApolloCampaignService.preview', () => {
     for (const [, , dto] of search.mock.calls.slice(1)) {
       expect(dto.perPage).toBe(1)
     }
+  })
+
+  it('stops the funnel at the first failed count and keeps what succeeded', async () => {
+    search
+      .mockResolvedValueOnce(ok(searchResult(undefined, 91)))
+      .mockResolvedValueOnce(ok(searchResult(undefined, 9000)))
+      .mockResolvedValueOnce(
+        err({ code: 'APOLLO_RATE_LIMITED', message: 'x' } as never),
+      )
+    const result = expectOk(
+      await CrmApolloCampaignService.preview(
+        'u1',
+        'ws1',
+        spec({ cities: ['Santos, Brazil'], titles: ['Diretor'] }),
+      ),
+    )
+    // The real search + Cidade (ok) + Palavras-chave (rate limited): 3 calls.
+    expect(search).toHaveBeenCalledTimes(3)
+    expect(result.funnel.map((step) => step.label)).toEqual(['Cidade'])
+  })
+
+  it('keeps a catalog keyword with a comma as one term', async () => {
+    resolve.mockResolvedValue(
+      ok({
+        keywords: ['health, wellness & fitness'],
+        naicsCodes: [],
+        sicCodes: [],
+        segments: [{ slug: 'saude', name: 'Saúde' }],
+      }),
+    )
+    search.mockResolvedValue(ok(searchResult()))
+    await CrmApolloCampaignService.preview('u1', 'ws1', spec({}))
+    expect(search.mock.calls[0][2].filters.keywordTags).toEqual([
+      'health, wellness & fitness',
+    ])
   })
 
   it('maps roles only to seniorities the modal enum knows', () => {

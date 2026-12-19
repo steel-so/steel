@@ -101,3 +101,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0083 | [Mais formas de avatar e geração de avatar por descrição](./0083-formas-de-avatar-e-geracao-por-descricao.md) | Proposta | 2026-12-18 |
 | 0084 | [A engrenagem do chat abre o painel completo do agente](./0084-engrenagem-do-chat-abre-o-painel-do-agente.md) | Proposta | 2026-12-18 |
 | 0085 | [Card guiado de campanha em fases](./0085-card-guiado-de-campanha-em-fases.md) | Proposta | 2026-12-18 |
+| 0086 | [Uma engine de busca do Apollo para o modal e a Steel IA](./0086-uma-engine-de-busca-do-apollo.md) | Proposta | 2026-12-19 |

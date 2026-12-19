@@ -29729,30 +29729,22 @@
                             "type": "string",
                             "maxLength": 600
                           },
+                          "keywordTags": {
+                            "default": [],
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
                           "emailStatuses": {
                             "default": [],
                             "type": "array",
                             "items": {
                               "type": "string",
                               "enum": ["verified", "unverified", "likely to engage", "unavailable"]
-                            }
-                          },
-                          "organizationNaicsCodes": {
-                            "default": [],
-                            "maxItems": 30,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "pattern": "^\\d{2,6}(-\\d{2,6})?$"
-                            }
-                          },
-                          "organizationSicCodes": {
-                            "default": [],
-                            "maxItems": 30,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "pattern": "^\\d{4}$"
                             }
                           }
                         }
@@ -30673,30 +30665,22 @@
                         "type": "string",
                         "maxLength": 600
                       },
+                      "keywordTags": {
+                        "default": [],
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        }
+                      },
                       "emailStatuses": {
                         "default": [],
                         "type": "array",
                         "items": {
                           "type": "string",
                           "enum": ["verified", "unverified", "likely to engage", "unavailable"]
-                        }
-                      },
-                      "organizationNaicsCodes": {
-                        "default": [],
-                        "maxItems": 30,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^\\d{2,6}(-\\d{2,6})?$"
-                        }
-                      },
-                      "organizationSicCodes": {
-                        "default": [],
-                        "maxItems": 30,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^\\d{4}$"
                         }
                       }
                     }
@@ -30833,7 +30817,7 @@
         "tags": ["CRM · Leads"],
         "summary": "Sugestão de filtros e total estimado de um segmento",
         "operationId": "postWorkspacesByIdCrmApolloSegmentsResolve",
-        "description": "Traduz uma palavra (\"saúde\", \"hospital\") em palavras-chave e códigos NAICS/SIC do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Traduz uma palavra (\"saúde\", \"hospital\") em palavras-chave do catálogo e estima o total de pessoas (`api_search` com 1 pessoa): **0 créditos**.\n\nAcesso: sessão + membro do workspace com o módulo **CRM** habilitado e a permissão `leads` × `CREATE` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "name": "id",
@@ -231716,18 +231700,6 @@
               "type": "string"
             }
           },
-          "naicsCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "sicCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "totalEntries": {
             "anyOf": [
               {
@@ -231742,7 +231714,7 @@
             "description": "Pessoas que casam com a sugestão (contagem sem custo)."
           }
         },
-        "required": ["segment", "keywords", "naicsCodes", "sicCodes", "totalEntries"]
+        "required": ["segment", "keywords", "totalEntries"]
       },
       "CrmApolloTest": {
         "type": "object",

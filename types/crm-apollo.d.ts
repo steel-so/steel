@@ -61,8 +61,6 @@ export interface CrmApolloSegmentResolveDTO {
   /** null when the text matched no reviewed segment. */
   segment: CrmApolloSegmentDTO | null
   keywords: string[]
-  naicsCodes: string[]
-  sicCodes: string[]
   /** People matching the suggestion (0-credit count); null if unavailable. */
   totalEntries: number | null
 }

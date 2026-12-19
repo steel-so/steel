@@ -207,6 +207,9 @@ export function SteelAiCampaignWizard({
 
   const steps = useMemo(() => stepsOf(choices), [choices])
   const position = Math.max(steps.indexOf(step), 0)
+  // The number of phases depends on the channels: until one is chosen the
+  // total is unknown, so the label shows only the step.
+  const channelChosen = choices.whatsapp || choices.email
   const whatsapp = options.data?.whatsapp
   const connections = whatsapp?.connections ?? []
   const connection =
@@ -368,7 +371,9 @@ export function SteelAiCampaignWizard({
             {STEP_TITLE[step]}
           </h3>
           <span className='shrink-0 text-muted-foreground text-xs'>
-            {position + 1}/{steps.length}
+            {channelChosen
+              ? `${position + 1}/${steps.length}`
+              : `Passo ${position + 1}`}
           </span>
         </div>
         <div

@@ -82,7 +82,7 @@ describe('<SteelAiCampaignWizard />', () => {
     renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
     expect(await screen.findByRole('checkbox', { name: 'E-mail' })).toBeTruthy()
     expect(screen.queryByRole('checkbox', { name: 'WhatsApp' })).toBeNull()
-    expect(screen.getByText('1/3')).toBeTruthy()
+    expect(screen.getByText('Passo 1')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Avançar' })).toHaveProperty(
       'disabled',
       true,

@@ -16,9 +16,8 @@ const EMPTY: ApolloSearchFilters = {
   organizationDomains: [],
   employeeRanges: [],
   keywords: '',
+  keywordTags: [],
   emailStatuses: [],
-  organizationNaicsCodes: [],
-  organizationSicCodes: [],
 }
 
 describe('buildApolloSearchBody', () => {
@@ -33,7 +32,7 @@ describe('buildApolloSearchBody', () => {
     expect(
       buildApolloSearchBody(
         {
-          personTitles: ['CTO'],
+          personTitles: ['Engenheiro de redes'],
           includeSimilarTitles: false,
           seniorities: ['c_suite'],
           personLocations: ['Brazil'],
@@ -41,9 +40,8 @@ describe('buildApolloSearchBody', () => {
           organizationDomains: ['acme.com'],
           employeeRanges: ['11,50'],
           keywords: '  telecom , ISP ,, ',
+          keywordTags: [],
           emailStatuses: ['verified'],
-          organizationNaicsCodes: ['62211'],
-          organizationSicCodes: ['8062'],
         },
         3,
         100,
@@ -51,7 +49,7 @@ describe('buildApolloSearchBody', () => {
     ).toEqual({
       page: 3,
       per_page: 100,
-      person_titles: ['CTO'],
+      person_titles: ['Engenheiro de redes'],
       include_similar_titles: false,
       person_seniorities: ['c_suite'],
       person_locations: ['Brazil'],
@@ -60,9 +58,36 @@ describe('buildApolloSearchBody', () => {
       organization_num_employees_ranges: ['11,50'],
       contact_email_status: ['verified'],
       q_organization_keyword_tags: ['telecom', 'ISP'],
-      organization_naics_codes: ['62211'],
-      organization_sic_codes: ['8062'],
     })
+  })
+
+  it('keeps a keyword tag with a comma as one Apollo term', () => {
+    const body = buildApolloSearchBody(
+      {
+        ...EMPTY,
+        keywordTags: ['health, wellness & fitness', 'hospital'],
+        keywords: 'hospital, clinic',
+      },
+      1,
+      10,
+    )
+    expect(body.q_organization_keyword_tags).toEqual([
+      'health, wellness & fitness',
+      'hospital',
+      'clinic',
+    ])
+  })
+
+  it('never sends NAICS or SIC and turns role words into seniorities', () => {
+    const body = buildApolloSearchBody(
+      { ...EMPTY, personTitles: ['Diretor', 'Médico'], seniorities: ['vp'] },
+      1,
+      10,
+    )
+    expect(body).not.toHaveProperty('organization_naics_codes')
+    expect(body).not.toHaveProperty('organization_sic_codes')
+    expect(body.person_titles).toEqual(['Médico'])
+    expect(body.person_seniorities).toEqual(['vp', 'director'])
   })
 })
 

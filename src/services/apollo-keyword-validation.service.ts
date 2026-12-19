@@ -40,10 +40,9 @@ function filtersFor(term: string): ApolloSearchFilters {
     organizationLocations: APOLLO_VALIDATION_LOCATIONS,
     organizationDomains: [],
     employeeRanges: [],
-    keywords: term,
+    keywords: '',
+    keywordTags: [term],
     emailStatuses: [],
-    organizationNaicsCodes: [],
-    organizationSicCodes: [],
   }
 }
 
