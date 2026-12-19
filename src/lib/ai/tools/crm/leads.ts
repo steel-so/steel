@@ -84,29 +84,51 @@ const LEAD_DESCRIPTION_FIELDS =
 
 /* ---------------------------------- list ---------------------------------- */
 
-const ListLeadsArgs = z.object({
-  query: z.string().trim().min(1).max(200).optional(),
-  stage: CrmLeadStageEnum.optional(),
-  status: z.enum(['OPEN', 'WON', 'LOST']).optional(),
-  owner: z.string().trim().min(1).optional(),
-  source: z.string().trim().min(1).optional(),
-  minScore: z.coerce.number().int().optional(),
-  temperature: z.enum(['COLD', 'WARM', 'HOT', 'QUALIFIED']).optional(),
-  ...pageSchema,
-})
+/**
+ * Models often fill every optional field of a strict tool schema with `null`
+ * or an empty string ("no filter") and use "*" as a wildcard. All of them mean
+ * "no filter": drop them so an unfiltered list is a valid call.
+ */
+function dropEmptyFilters(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input))
+    return input
+  return Object.fromEntries(
+    Object.entries(input).filter(([, value]) => {
+      if (value === null || value === undefined) return false
+      if (typeof value !== 'string') return true
+      const text = value.trim()
+      return text !== '' && text !== '*'
+    }),
+  )
+}
+
+export const ListLeadsArgs = z.preprocess(
+  dropEmptyFilters,
+  z.object({
+    query: z.string().trim().min(1).max(200).optional(),
+    stage: CrmLeadStageEnum.optional(),
+    status: z.enum(['OPEN', 'WON', 'LOST']).optional(),
+    owner: z.string().trim().min(1).optional(),
+    source: z.string().trim().min(1).optional(),
+    minScore: z.coerce.number().int().optional(),
+    temperature: z.enum(['COLD', 'WARM', 'HOT', 'QUALIFIED']).optional(),
+    ...pageSchema,
+  }),
+)
 
 export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
   name: 'crm_list_leads',
   label: 'Consultando leads',
   module: 'CRM',
   kind: 'READ',
-  description: `Lista os leads do CRM com filtros e paginação — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
+  description: `Lista os leads do CRM com filtros e paginação, sem nenhum filtro obrigatório; o resultado traz o total (use para contar: "quantos leads eu tenho") — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
   parameters: {
     type: 'object',
     properties: {
       query: {
         type: 'string',
-        description: 'Trecho do nome, empresa, e-mail ou telefone.',
+        description:
+          'Trecho do nome, empresa, e-mail ou telefone. Omita para listar todos (não aceita curinga como "*").',
       },
       stage: { type: 'string', enum: CrmLeadStageEnum.options },
       status: { type: 'string', enum: ['OPEN', 'WON', 'LOST'] },

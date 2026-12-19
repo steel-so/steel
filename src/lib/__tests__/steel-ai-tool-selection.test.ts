@@ -589,6 +589,36 @@ describe('new leads go to Apollo, not to the CRM list', () => {
   })
 })
 
+describe('counting CRM leads uses the CRM list tool', () => {
+  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+  const namesFor = (message: string) =>
+    selectSteelAiTools({ available, message }).tools.map((tool) => tool.name)
+
+  it('should select crm_list_leads and no Apollo tool for a count', () => {
+    for (const message of [
+      'quantos leads eu tenho',
+      'liste os leads',
+      'quero que leia todos os leads e me fale o nome e a empresa',
+    ]) {
+      const names = namesFor(message)
+      expect(names).toContain('crm_list_leads')
+      expect(names.some((name) => name.startsWith('crm_apollo_'))).toBe(false)
+    }
+  })
+
+  it('should tell the model to count with crm_list_leads', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana Souza',
+      workspaceName: 'Acme Telecom',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: FULL_ACCESS.modules,
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('chame crm_list_leads SEM filtros')
+  })
+})
+
 describe('new campaign goes through the guided card only', () => {
   const available = [
     ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
