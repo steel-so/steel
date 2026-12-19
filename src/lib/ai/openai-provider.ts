@@ -1,4 +1,5 @@
 import type OpenAI from 'openai'
+import { AiProviderStreamError } from './guardrails/failover'
 import { aiModelSupportsEffort } from './models'
 import {
   type AiChatRequest,
@@ -200,14 +201,18 @@ export function createOpenAiProvider(client: OpenAI): AiProvider {
         ) {
           final = event.response
         } else if (event.type === 'response.failed') {
-          throw new Error(
+          throw new AiProviderStreamError(
             event.response.error?.message ?? 'OpenAI response failed',
           )
         } else if (event.type === 'error') {
-          throw new Error(event.message)
+          throw new AiProviderStreamError(event.message)
         }
       }
-      if (!final) throw new Error('OpenAI stream ended without a response')
+      if (!final) {
+        throw new AiProviderStreamError(
+          'OpenAI stream ended without a response',
+        )
+      }
 
       yield { type: 'done', response: toChatResponse(final) }
     },

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  AiProviderStreamError,
   AiTimeoutError,
   failoverReason,
   isFailoverError,
@@ -29,6 +30,10 @@ describe('isFailoverError()', () => {
     [{ name: 'APIConnectionTimeoutError' }, true],
     [{ code: 'ECONNRESET' }, true],
     [new AiTimeoutError(10), true],
+    [new AiProviderStreamError('response failed'), true],
+    [new Error('Your organization must be verified to stream gpt-5'), true],
+    [{ status: 400, message: 'The model `gpt-5` does not exist' }, true],
+    [{ status: 400, message: 'bad json' }, false],
     [new Error('boom'), false],
     ['string', false],
     [null, false],

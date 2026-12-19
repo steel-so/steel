@@ -14,7 +14,27 @@ export class AiTimeoutError extends Error {
   }
 }
 
+/**
+ * A provider stream that reported a failure (`response.failed`, an `error`
+ * event, or ended without an answer). The SDK raises no HTTP status for these,
+ * so the failover needs the name to tell them from a bug of ours.
+ */
+export class AiProviderStreamError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AiProviderStreamError'
+  }
+}
+
+/**
+ * Text of a refusal tied to the model or the key ("organization must be
+ * verified", unknown model, no access). Another model may still answer.
+ */
+export const MODEL_REFUSAL_TEXT =
+  /must be verified|api key|authentication|model.*(not found|does not exist)|not have access/i
+
 const NETWORK_ERROR_NAMES = new Set([
+  'AiProviderStreamError',
   'APIConnectionError',
   'APIConnectionTimeoutError',
   'AbortError',
@@ -37,11 +57,21 @@ const REQUEST_ERROR_STATUSES = new Set([400, 413, 422])
  * Whether an error of a provider call should make the failover try the next
  * model: timeouts, network errors, rate limits, overload, 5xx, and auth or
  * "model not found" errors (a revoked platform key or a retired model is an
- * outage from the workspace's point of view). Malformed requests are not.
+ * outage from the workspace's point of view), and failures a provider stream
+ * reports. Malformed requests are not.
  */
 export function isFailoverError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
-  const e = error as { name?: unknown; code?: unknown; status?: unknown }
+  const e = error as {
+    name?: unknown
+    code?: unknown
+    status?: unknown
+    message?: unknown
+  }
+  // A refusal of the model or the key counts even as a 400 or a bare Error.
+  if (typeof e.message === 'string' && MODEL_REFUSAL_TEXT.test(e.message)) {
+    return true
+  }
   if (typeof e.name === 'string' && NETWORK_ERROR_NAMES.has(e.name)) return true
   if (typeof e.code === 'string' && NETWORK_ERROR_CODES.has(e.code)) return true
   if (typeof e.status === 'number') {
