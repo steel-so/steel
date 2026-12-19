@@ -792,8 +792,8 @@ describe('new campaign goes through the guided card only', () => {
       modules: ['CRM'],
       mode: 'AGENT',
     })
-    expect(prompt).toContain('NÃO pergunte cargos, celular ou fixo antes')
-    expect(prompt).toContain('Nunca abra o card guiado e faça perguntas')
+    expect(prompt).toContain('sem perguntar cargos nem celular antes')
+    expect(prompt).toContain('Nunca abra o card guiado e pergunte na mesma resposta')
   })
 
   it('should offer the wizard again on a follow-up without keywords', () => {
