@@ -80,9 +80,9 @@ describe('<SteelAiCampaignWizard />', () => {
   it('offers only e-mail when WhatsApp is unavailable and shows progress', async () => {
     mockFetch(routes(options(0, false)))
     renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
-    expect(await screen.findByLabelText('E-mail')).toBeTruthy()
-    expect(screen.queryByLabelText('WhatsApp')).toBeNull()
-    expect(screen.getByText('1/4')).toBeTruthy()
+    expect(await screen.findByRole('checkbox', { name: 'E-mail' })).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: 'WhatsApp' })).toBeNull()
+    expect(screen.getByText('1/3')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Avançar' })).toHaveProperty(
       'disabled',
       true,
@@ -93,7 +93,7 @@ describe('<SteelAiCampaignWizard />', () => {
     const user = userEvent.setup()
     const spy = mockFetch(routes(options(0, false)))
     renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
-    await user.click(await screen.findByLabelText('E-mail'))
+    await user.click(await screen.findByRole('checkbox', { name: 'E-mail' }))
     await user.click(screen.getByRole('button', { name: 'Avançar' }))
     await user.click(
       await screen.findByLabelText('Template de e-mail Boas-vindas'),
@@ -140,7 +140,7 @@ describe('<SteelAiCampaignWizard />', () => {
     const user = userEvent.setup()
     mockFetch(routes(options(1)))
     const { unmount } = renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
-    await user.click(await screen.findByLabelText('WhatsApp'))
+    await user.click(await screen.findByRole('checkbox', { name: 'WhatsApp' }))
     await user.click(screen.getByRole('button', { name: 'Avançar' }))
     expect(await screen.findByLabelText('Template Modelo t1')).toBeTruthy()
     expect(screen.queryByLabelText('Número do WhatsApp')).toBeNull()
@@ -150,7 +150,7 @@ describe('<SteelAiCampaignWizard />', () => {
     window.localStorage.clear()
     mockFetch(routes(options(2)))
     renderSteelAi(<SteelAiCampaignWizard campaignId={null} />)
-    await user.click(await screen.findByLabelText('WhatsApp'))
+    await user.click(await screen.findByRole('checkbox', { name: 'WhatsApp' }))
     await user.click(screen.getByRole('button', { name: 'Avançar' }))
     expect(await screen.findByLabelText('Número do WhatsApp')).toBeTruthy()
   })
@@ -174,6 +174,6 @@ describe('<SteelAiCampaignWizard />', () => {
     await waitFor(() =>
       expect(screen.getByText('Template do WhatsApp')).toBeTruthy(),
     )
-    expect(screen.getByText('2/4')).toBeTruthy()
+    expect(screen.getByText('2/5')).toBeTruthy()
   })
 })

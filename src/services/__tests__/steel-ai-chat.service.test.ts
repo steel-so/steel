@@ -771,6 +771,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
       'sd_list_tickets',
       'sd_create_ticket',
       'ask_user_choice',
+      'steel_find_tools',
     ])
     expect(pendingRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -886,7 +887,10 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
       rounds: [
         { response: { toolCalls: [call('c1', 'sd_list_tickets')] } },
         { response: { text: '' } },
-        { response: { text: 'Próximo passo aberto.' } },
+        {
+          deltas: ['Próximo passo aberto.'],
+          response: { text: 'Próximo passo aberto.' },
+        },
       ],
       conversationOverrides: { title: 'x' },
     })
@@ -967,6 +971,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     await send({ content: 'Oi' })
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
       'ask_user_choice',
+      'steel_find_tools',
     ])
     expect(fake.requests[0].toolChoice).toBe('auto')
   })

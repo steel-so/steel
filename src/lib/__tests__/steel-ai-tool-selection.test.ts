@@ -3,6 +3,7 @@ import { createFakeAiMessage } from '@/src/__tests__/factories/steel-ai.factory'
 import { ok } from '@/src/lib/result'
 import { buildSteelAiSystemPrompt } from '../ai/steel-ai-prompt'
 import { STEEL_AI_TOOLS } from '../ai/tools'
+import { CHOICE_AI_TOOLS } from '../ai/tools/ask-choice'
 import {
   type AiToolAccess,
   availableTools,
@@ -27,6 +28,8 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsNewCampaign,
+  wantsNewLeads,
 } from '../ai/tools/selection'
 import type { AnySteelAiTool } from '../ai/tools/types'
 
@@ -539,5 +542,84 @@ describe('token budget (real Steel AI registry)', () => {
     }
     const moduleTools = available.filter((t) => t.module)
     expect(moduleTools.every((t) => reachable.has(t.name))).toBe(true)
+  })
+})
+
+describe('new leads go to Apollo, not to the CRM list', () => {
+  it('should recognise requests for new leads or Apollo', () => {
+    expect(
+      wantsNewLeads(
+        'lista de leads da área de saúde de Santos-SP, só cargos de decisão',
+      ),
+    ).toBe(true)
+    expect(wantsNewLeads('pensei em trazer leads do apollo')).toBe(true)
+    expect(wantsNewLeads('fazer nova busca no Apollo')).toBe(true)
+    expect(wantsNewLeads('prospecte clínicas em Curitiba')).toBe(true)
+    expect(wantsNewLeads('quais leads estão em negociação?')).toBe(false)
+    expect(wantsNewLeads('oi')).toBe(false)
+  })
+
+  it('should offer the Apollo preview before crm_list_leads', () => {
+    const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+    const { tools } = selectSteelAiTools({
+      available,
+      message:
+        'lista de leads da área de saúde de Santos-SP, só cargos de decisão',
+    })
+    const names = tools.map((t) => t.name)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).toContain('crm_apollo_propose_import')
+    const apollo = names.indexOf('crm_apollo_preview_campaign')
+    const list = names.indexOf('crm_list_leads')
+    expect(list === -1 || apollo < list).toBe(true)
+  })
+
+  it('should tell the prompt to prefer the Apollo preview for new leads', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana',
+      workspaceName: 'Acme',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('Leads NOVOS')
+    expect(prompt).toContain('nunca responda com crm_list_leads')
+  })
+})
+
+describe('new campaign goes through the guided card only', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const namesFor = (message: string, previousMessages?: string[]) =>
+    selectSteelAiTools({ available, message, previousMessages }).tools.map(
+      (tool) => tool.name,
+    )
+
+  it('should detect creating a campaign but not launching one', () => {
+    expect(wantsNewCampaign('quero criar uma nova campanha')).toBe(true)
+    expect(wantsNewCampaign('nova campanha de e-mail')).toBe(true)
+    expect(wantsNewCampaign('dispare a campanha de natal')).toBe(false)
+    expect(wantsNewCampaign('oi')).toBe(false)
+  })
+
+  it('should offer the wizard and hide save_draft and propose_launch', () => {
+    const names = namesFor('quero criar uma nova campanha')
+    expect(names).toContain('crm_campaign_open_wizard')
+    expect(names).not.toContain('crm_campaign_save_draft')
+    expect(names).not.toContain('crm_campaign_propose_launch')
+  })
+
+  it('should offer the wizard again on a follow-up without keywords', () => {
+    const names = namesFor('quero outra', ['criar uma nova campanha'])
+    expect(names).toContain('crm_campaign_open_wizard')
+    expect(names).not.toContain('crm_campaign_propose_launch')
+  })
+
+  it('should keep propose_launch when the user asks to launch', () => {
+    const names = namesFor('dispare a campanha de natal')
+    expect(names).toContain('crm_campaign_propose_launch')
   })
 })

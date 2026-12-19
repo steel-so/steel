@@ -47,6 +47,7 @@ import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
 import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
+import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
@@ -694,7 +695,19 @@ async function* runTurn(
           conversationId: conversation.id,
           message: cause instanceof Error ? cause.message : String(cause),
         },
-        { model: call.model.key },
+        {
+          model: call.model.key,
+          // Where it was thrown (provider, tool plumbing or card readers).
+          stack:
+            cause instanceof Error
+              ? cause.stack?.split('\n').slice(0, 6).join(' | ')
+              : undefined,
+          errorName: cause instanceof Error ? cause.name : typeof cause,
+          status:
+            typeof (cause as { status?: unknown })?.status === 'number'
+              ? (cause as { status: number }).status
+              : undefined,
+        },
       ),
     )
     // What was consumed before the failure still counts against the quota.
@@ -712,7 +725,7 @@ async function* runTurn(
       : {
           type: 'error',
           code: 'AI_PROVIDER_UNAVAILABLE',
-          message: PROVIDER_ERROR,
+          message: providerFailureMessage(cause, PROVIDER_ERROR),
         }
     return
   }
