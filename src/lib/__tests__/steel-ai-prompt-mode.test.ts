@@ -23,3 +23,10 @@ describe('Ask prompt: how to reach Build', () => {
     expect(prompt).toContain('configurações dele')
   })
 })
+
+describe('Apollo prompt: phone filter', () => {
+  it('tells the model the search cannot filter by phone', () => {
+    const prompt = buildSteelAiSystemPrompt(base)
+    expect(prompt).toContain('A busca não filtra por telefone')
+  })
+})
