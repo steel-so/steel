@@ -33,7 +33,7 @@ export const apolloSpecParameters = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'Opcional: subconjunto das palavras-chave do segmento (as fora do catálogo vão em droppedKeywords).',
+      'Subconjunto das palavras-chave do segmento (as fora do catálogo vão em droppedKeywords).',
   },
   cities: {
     type: 'array',
@@ -66,7 +66,7 @@ export const apolloSpecParameters = {
   onlyWithEmail: {
     type: 'boolean',
     description:
-      'true só para pessoas com e-mail verificado ou provável de engajar. Só restringe: repita os MESMOS filtros da busca anterior e some este; o total nunca sobe.',
+      'true para só pessoas com e-mail verificado ou provável de engajar ("só quem tem e-mail"). Só restringe: repita os MESMOS filtros da busca anterior e some este; o total nunca sobe.',
   },
 }
 
@@ -110,7 +110,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
 }
 
 const keysDescription = (what: string) =>
-  `${what} que o usuário já tem, para ver quantos já existem como lead no workspace. Só contagens voltam.`
+  `${what} que o usuário já tem, para ver quantos já são leads do workspace; só contagens voltam.`
 
 export const crmApolloCheckDuplicatesTool: SteelAiTool<
   z.output<typeof ApolloDuplicateCheckSchema>
