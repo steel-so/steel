@@ -310,7 +310,11 @@ export const crmApolloProposeImportTool: SteelAiTool<
     // Only the Steel AI chat: other origins reuse the field for other ids.
     if (ctx.source !== 'assistant' || !ctx.conversationId) return args
     const last = await AiMessageRepository.lastToolCallArguments(
-      ctx.conversationId,
+      {
+        conversationId: ctx.conversationId,
+        workspaceId: ctx.workspaceId,
+        userId: ctx.actorId,
+      },
       APOLLO_SPEC_TOOLS,
     )
     return inheritApolloSpec(last.ok ? last.value : null, args)

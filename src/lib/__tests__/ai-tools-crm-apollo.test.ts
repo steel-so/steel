@@ -528,7 +528,7 @@ describe('crm_apollo_propose_import inheritArgs', () => {
       listName: 'Lista',
     })
     expect(messages.lastToolCallArguments).toHaveBeenCalledWith(
-      'conv_1',
+      { conversationId: 'conv_1', workspaceId: WS, userId: ctx.actorId },
       expect.arrayContaining(['crm_apollo_preview_campaign']),
     )
     expect(result).toEqual({

@@ -331,16 +331,55 @@ describe('AiMessageRepository', () => {
 
     expect(
       expectOk(
-        await AiMessageRepository.lastToolCallArguments(conversation.id, [
-          'crm_apollo_preview_campaign',
-        ]),
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: user.id,
+          },
+          ['crm_apollo_preview_campaign'],
+        ),
       ),
     ).toEqual({ n: 2 })
     expect(
       expectOk(
-        await AiMessageRepository.lastToolCallArguments(conversation.id, [
-          'crm_apollo_estimate_cost',
-        ]),
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: user.id,
+          },
+          ['crm_apollo_estimate_cost'],
+        ),
+      ),
+    ).toBeNull()
+
+    // Another user or another workspace never reads this conversation.
+    const stranger = await seedUser()
+    const otherWorkspace = await seedWorkspace()
+    const names = ['crm_apollo_preview_campaign']
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: workspace.id,
+            userId: stranger.id,
+          },
+          names,
+        ),
+      ),
+    ).toBeNull()
+    expect(
+      expectOk(
+        await AiMessageRepository.lastToolCallArguments(
+          {
+            conversationId: conversation.id,
+            workspaceId: otherWorkspace.id,
+            userId: user.id,
+          },
+          names,
+        ),
       ),
     ).toBeNull()
   })
@@ -371,7 +410,10 @@ describe('AiMessageRepository', () => {
     )
     expectErr(await AiMessageRepository.listRecent('c', 5), 'DATABASE_ERROR')
     expectErr(
-      await AiMessageRepository.lastToolCallArguments('c', ['x']),
+      await AiMessageRepository.lastToolCallArguments(
+        { conversationId: 'c', workspaceId: 'w', userId: 'u' },
+        ['x'],
+      ),
       'DATABASE_ERROR',
     )
     expectErr(

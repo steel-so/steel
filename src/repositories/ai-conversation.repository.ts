@@ -244,16 +244,28 @@ export const AiMessageRepository = {
   },
 
   /**
-   * Arguments of the most recent call, in this conversation, to one of the
-   * named tools (null when there is none). Reads the assistant rows only.
+   * Arguments of the most recent call, in one conversation, to one of the
+   * named tools (null when there is none). The conversation must belong to
+   * the given workspace and user (taken from the server context, never from
+   * the model), otherwise nothing is read. Reads the assistant rows only and
+   * looks at the latest 40 of them: in a very long chat an old call falls out
+   * of the window and the caller behaves as if there was none.
    */
   async lastToolCallArguments(
-    conversationId: string,
+    scope: { conversationId: string; workspaceId: string; userId: string },
     toolNames: readonly string[],
   ): Promise<Result<Record<string, unknown> | null>> {
     try {
       const rows = await prisma.aiMessage.findMany({
-        where: { conversationId, role: 'ASSISTANT' },
+        where: {
+          role: 'ASSISTANT',
+          conversation: {
+            id: scope.conversationId,
+            workspaceId: scope.workspaceId,
+            userId: scope.userId,
+            deletedAt: null,
+          },
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { toolCalls: true },
         take: 40,
