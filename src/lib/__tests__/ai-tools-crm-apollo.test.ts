@@ -559,6 +559,16 @@ describe('crm_apollo_propose_import inheritArgs', () => {
     expect(messages.lastToolCallArguments).not.toHaveBeenCalled()
   })
 
+  it('should keep the call as is when the chat has no previous search', async () => {
+    messages.lastToolCallArguments.mockResolvedValue(ok(null))
+    const args = { quantity: 20, listName: 'Lista' }
+    // Left without filters on purpose: planImport then refuses and asks for
+    // the search (see the planImport test), it never creates an empty proposal.
+    expect(
+      await crmApolloProposeImportTool.inheritArgs?.(chatCtx, args),
+    ).toEqual(args)
+  })
+
   it('should keep the call when the history read fails', async () => {
     messages.lastToolCallArguments.mockResolvedValue(err(dbErr))
     const args = { quantity: 20, listName: 'Lista' }
