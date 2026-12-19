@@ -180,6 +180,15 @@ describe('guided campaign cards', () => {
     }),
   ]
 
+  it('should never expire a single wizard card', () => {
+    const [, turn] = toAiMessageDTOs(wizardTurn(1), [], meta)
+
+    expect(turn.toolCalls[0].campaignCard).toEqual({
+      kind: 'campaign_wizard',
+      campaignId: null,
+    })
+  })
+
   it('should expire an older wizard card when a newer one exists', () => {
     const turns = toAiMessageDTOs(
       [...wizardTurn(1), ...wizardTurn(2)],
