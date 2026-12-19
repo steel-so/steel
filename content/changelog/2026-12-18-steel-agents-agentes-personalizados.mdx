@@ -2,7 +2,7 @@
 title: "18 de dezembro de 2026: Steel Agents, agentes que trabalham do jeito da sua equipe"
 slug: steel-agents-agentes-personalizados
 date: 2026-12-18
-summary: Crie agentes de IA com nome, rosto e instruções próprias, prospecte clientes por segmento com a mesma busca na IA e no modal, veja onde a busca perde gente e monte campanhas conversando. A IA propõe, você confirma, e nada é enviado ou importado sem o seu OK.
+summary: Crie agentes de IA com nome, rosto e instruções próprias, prospecte clientes por segmento com a mesma busca na IA e no modal, veja onde a busca perde gente e monte campanhas conversando. No Build a IA propõe e você confirma, e a importação da Apollo e o disparo de campanha sempre pedem o seu OK.
 tags: [IA, CRM, COMUNICACAO]
 version: 2026.12.19.3
 cover: /changelog/2026-12-18/capa.jpg
@@ -39,14 +39,14 @@ fazer.
 
 - **Ask** só consulta e responde, sem alterar nada.
 - **Build** propõe criar, alterar ou excluir, e nada acontece sem a sua confirmação.
-- **Autopilot** executa as alterações sozinho. É opcional, vem desligado e um
-  administrador liga em Ajustes.
+- **Autopilot** executa as alterações sozinho, inclusive exclusões e mensagens a
+  clientes. É opcional, vem desligado e um administrador liga em Ajustes.
 - **Teste** mostra o que o agente faria, com dados reais, sem alterar nada. Dá para
   conferir o plano antes de executar no Build.
 
 ![Cartões dos modos Ask, Build, Autopilot e Teste e a barra de modos do chat](/changelog/2026-12-18/modos.webp)
 
-*Quatro modos no chat: Ask consulta, Build pede confirmação, Autopilot executa sozinho (desligado por padrão; importação da Apollo e disparo de campanha sempre pedem confirmação) e Teste simula.*
+*Quatro modos no chat: Ask consulta, Build pede confirmação, Autopilot executa sozinho, inclusive exclusões e mensagens a clientes (desligado por padrão; só importação da Apollo e disparo de campanha pedem confirmação) e Teste simula.*
 
 ## Prospecção por segmento, sem gastar crédito para olhar
 
@@ -92,10 +92,12 @@ começa quando você clica em **Confirmar**, e um segundo clique não reenvia na
 
 ## Segurança em primeiro lugar
 
-- **No Build, nada é feito sem a sua confirmação.** O **Autopilot** é opcional, vem
-  desligado e só um administrador libera. O modo **Teste** mostra o que seria feito
+- **No Build, nada é feito sem a sua confirmação.** O **Autopilot**, que executa sem pedir confirmação
+  (inclusive exclusões e mensagens a clientes), é opcional, vem desligado e só um
+  administrador libera. O modo **Teste** mostra o que seria feito
   sem alterar nada.
-- A importação da Apollo e o disparo de campanha sempre pedem a sua confirmação.
+- Mesmo no Autopilot, a importação da Apollo e o disparo de campanha sempre pedem a
+  sua confirmação.
 - Os cartões não mostram nome, telefone nem e-mail de ninguém.
 - Rotinas automáticas **nascem pausadas** e não importam nem disparam sozinhas.
 - Cada workspace tem o seu isolamento e o seu interruptor geral.
