@@ -224,6 +224,9 @@ const WRITE_INTENT = [
   'pedir',
 ]
 
+/** Change verbs that count only as a whole word ("mudança" is not one). */
+const WRITE_INTENT_WORDS = new Set(['muda'])
+
 function hasKeyword(normalized: string, keyword: string): boolean {
   return ` ${normalized}`.includes(` ${keyword}`)
 }
@@ -292,10 +295,21 @@ const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_propose_launch',
 ])
 
+/** "Altera o telefone do lead X", "atualiza o lead X: empresa vira Y". */
+const EDIT_LEAD_INTENT =
+  /\b(alter\w*|mud\w+|atualiz\w+|edit\w+|troc\w+|troqu\w+|corrij\w+|corrig\w+)\b.*\blead\b/
+
+/** Editing an existing lead: find it, then update it (never delete/create). */
+export function wantsLeadEdit(text: string): boolean {
+  return EDIT_LEAD_INTENT.test(normalizeText(text))
+}
+
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
-  return words.some((word) =>
-    WRITE_INTENT.some((verb) => word.startsWith(verb)),
+  return words.some(
+    (word) =>
+      WRITE_INTENT_WORDS.has(word) ||
+      WRITE_INTENT.some((verb) => word.startsWith(verb)),
   )
 }
 
@@ -472,6 +486,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
+      : []),
+    ...(wantsLeadEdit(input.message)
+      ? ['crm_list_leads', 'crm_update_lead']
       : []),
   ])
   for (const name of intended) {
