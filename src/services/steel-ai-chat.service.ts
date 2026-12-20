@@ -130,6 +130,18 @@ import {
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
 
 /** Read tools whose repeat in one request reuses the first result. */
+/** JSON with sorted keys, so equal arguments give equal text. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
 const ONE_PER_TURN_TOOLS = new Set(['crm_apollo_preview_campaign'])
 
 const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
@@ -479,12 +491,12 @@ async function* runTurn(
       summary = error.message
     } else if (tool.kind === 'READ') {
       toolModules.push(tool.module)
-      const runKey = `${tool.name}:${JSON.stringify(toolCall.arguments)}`
+      // Same name and arguments (any key order) count as one identical call;
+      // an identical Apollo preview reuses its first result in this request.
+      const runKey = `${tool.name}:${stableJson(toolCall.arguments)}`
       const seen = readRuns.get(runKey) ?? 0
       readRuns.set(runKey, seen + 1)
-      // One Apollo preview per request: a repeat reuses the first result, so
-      // the totals do not change within one answer.
-      const reused = onePerTurn.get(tool.name)
+      const reused = onePerTurn.get(runKey)
       if (seen >= MAX_IDENTICAL_READS) {
         // A loop on the same call (long chats): stop it and make the model
         // answer with what it already has.
@@ -515,7 +527,7 @@ async function* runTurn(
           if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
         }
         if (run.ok && ONE_PER_TURN_TOOLS.has(tool.name)) {
-          onePerTurn.set(tool.name, {
+          onePerTurn.set(runKey, {
             content: run.content,
             summary: run.output.summary,
           })
