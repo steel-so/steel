@@ -71,6 +71,44 @@ export const apolloSpecParameters = {
   },
 }
 
+type PreviewDto = {
+  totalEntries: number
+  funnel: Array<{ label: string; totalEntries: number }>
+  applied: {
+    segment: { name: string } | null
+    keywords: string[]
+    cities: string[]
+    employeeRanges: string[]
+    titles: string[]
+    seniorities: string[]
+  }
+}
+
+/**
+ * The summary the model repeats to the user: the filters ACTUALLY applied and
+ * the total after each one, taken from this result and not from the history
+ * (a removed or added filter must not be described from an older search).
+ */
+export function previewSummary(preview: PreviewDto): string {
+  const { applied } = preview
+  const roles = [...applied.titles, ...applied.seniorities]
+  const parts = [
+    applied.segment ? `segmento ${applied.segment.name}` : null,
+    applied.keywords.length
+      ? `palavras-chave ${applied.keywords.join(', ')}`
+      : null,
+    applied.cities.length ? `cidades ${applied.cities.join('; ')}` : null,
+    applied.employeeRanges.length
+      ? `porte ${applied.employeeRanges.join('; ')}`
+      : null,
+    roles.length ? `cargos ${roles.join(', ')}` : 'sem filtro de cargo',
+  ].filter(Boolean)
+  const steps = preview.funnel
+    .map((step) => `${step.label}: ${step.totalEntries}`)
+    .join(' → ')
+  return `${preview.totalEntries} pessoa(s) no Apollo (0 crédito). Filtros aplicados nesta busca: ${parts.join(' | ')}.${steps ? ` Total por etapa: ${steps}.` : ''} Descreva só estes filtros e este total.`
+}
+
 export const crmApolloPreviewCampaignTool: SteelAiTool<
   z.output<typeof ApolloCampaignPreviewSchema>
 > = {
@@ -105,7 +143,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
     if (!preview.ok) return preview
     return ok({
       data: preview.value,
-      summary: `${preview.value.totalEntries} pessoa(s) no Apollo (0 crédito)`,
+      summary: previewSummary(preview.value),
     })
   },
 }
