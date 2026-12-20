@@ -14,17 +14,19 @@ de cada workspace, e o primeiro agente pronto para usar é o **Agente de Campanh
 
 ## Crie o seu agente em minutos
 
-Em **Agente novo**, escolha um modelo pronto ou comece do zero. Defina nome, cor e
-avatar, escreva com o que o agente deve ajudar e escolha o modelo de IA e o esforço de
-raciocínio. Cada agente age com as **suas permissões**, nunca com mais do que você pode
+Em **Criar agente > Novo agente**, escolha um modelo pronto ou comece do zero. Defina
+nome, cor e avatar, escreva com o que o agente deve ajudar e escolha o modelo de IA. O
+esforço de raciocínio fica depois, em **Configurar o agente > Cérebro**, nos modelos que
+usam esforço. Cada agente age com as **suas permissões**, nunca com mais do que você pode
 fazer.
 
 ![Tela Novo agente com formato, cor e nome, e o painel Visual com os estados do avatar](/changelog/2026-12-18/agentes-avatares.webp)
 
 *Agentes com rosto e jeito próprio: nome, função, formato, cor e olhos.*
 
-- **Uma conversa por agente.** Cada agente tem a sua conversa, sem "Novo chat" e sem
-  histórico espalhado.
+- **Uma conversa por agente.** Cada agente tem a sua conversa, com **Novo chat** em
+  Mais opções e o **Histórico** do agente à mão.
+- **Limite por agente.** Cada agente pode usar até 500 ferramentas.
 - **Memórias, rotinas e comandos.** O agente guarda o que importa, pode ter rotinas e
   atende aos comandos que você chama com `/`.
 
@@ -33,7 +35,7 @@ fazer.
 *Memórias sempre usadas e rotinas que rodam sozinhas no horário combinado.*
 
 - **Chame outro agente com @.** Digite @ para escolher um agente na conversa.
-- **Modelo e esforço no topo do chat**, onde é fácil trocar.
+- **O modelo aparece no topo do chat**, para você saber qual está respondendo.
 
 ## Modos Ask, Build, Autopilot e Teste
 
@@ -85,14 +87,10 @@ crédito. Os botões ao lado refazem a busca num clique:
 ## Campanha por conversa
 
 Peça no chat: *"monte uma campanha de WhatsApp para a lista de clientes de Curitiba"*.
-Um **cartão guiado em fases** pergunta o formato, os templates, o assunto, as listas e o
-nome, e cria só o **rascunho**. Antes de disparar, o agente mostra um cartão com canal,
+Um **cartão guiado em 4 fases** pergunta o formato, o template, as listas e mostra o
+resumo, e cria só o **rascunho**. Antes de disparar, o agente mostra um cartão com canal,
 destinatários, template, intervalo entre envios e a **base legal da LGPD**. O disparo só
 começa quando você clica em **Confirmar**, e um segundo clique não reenvia nada.
-
-![Cartões do template de e-mail (3/5) e do resumo da campanha (5/5) no chat do Steel AI](/changelog/2026-12-18/campanha-guiada.webp)
-
-*Campanha guiada em 5 fases: formato, templates, listas e resumo. No fim cria só o rascunho.*
 
 ## Segurança em primeiro lugar
 
@@ -102,5 +100,7 @@ começa quando você clica em **Confirmar**, e um segundo clique não reenvia na
   sem alterar nada.
 - Mesmo no Autopilot, a importação da Apollo e o disparo de campanha sempre pedem a
   sua confirmação.
-- Rotinas automáticas **nascem pausadas** e não importam nem disparam sozinhas.
+- Rotinas criadas na tela do agente nascem **ativas** e rodam no horário combinado. A
+  rotina que o Agente de Campanhas propõe pela IA nasce **pausada** até você ativar.
+  Nenhuma delas importa da Apollo nem dispara campanha sem a sua confirmação.
 - Cada workspace tem o seu isolamento e o seu interruptor geral.
