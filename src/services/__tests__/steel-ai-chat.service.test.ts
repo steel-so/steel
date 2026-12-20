@@ -706,6 +706,42 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     })
   })
 
+  it('should run the Apollo preview once per request and reuse it', async () => {
+    const previewExecute = vi
+      .fn()
+      .mockResolvedValue(ok({ data: { total: 7076 }, summary: '7.076' }))
+    tools.list = [
+      {
+        ...readTool,
+        name: 'crm_apollo_preview_campaign',
+        module: null,
+        execute: previewExecute,
+      },
+    ]
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'crm_apollo_preview_campaign', { segment: 'a' }),
+              call('c2', 'crm_apollo_preview_campaign', { segment: 'b' }),
+            ],
+          },
+        },
+        { response: { text: 'Pronto.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+
+    const events = await send({ content: 'Prévia de clínicas' })
+    const ends = events.filter(
+      (e): e is Extract<SteelAiStreamEvent, { type: 'tool.end' }> =>
+        e.type === 'tool.end',
+    )
+    expect(previewExecute).toHaveBeenCalledTimes(1)
+    expect(ends.map((e) => e.call.summary)).toEqual(['7.076', '7.076'])
+  })
+
   it('should report read tool errors and unavailable tools to the model', async () => {
     readExecute.mockResolvedValue(err(forbidden()))
     setup({
