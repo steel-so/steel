@@ -64,4 +64,19 @@ describe('crm_list_mailing_lists', () => {
     expect((out.data as { total: number }).total).toBe(1)
     expect(svc.list).toHaveBeenCalledWith(ME, WS, { archived: 'include' })
   })
+
+  it.each(['listas', 'minhas listas', 'todas as listas'])(
+    'does not filter by the generic words "%s"',
+    async (query) => {
+      const out = expectOk(await run(crmListMailingListsTool, { query }))
+      expect((out.data as { total: number }).total).toBe(2)
+    },
+  )
+
+  it('drops generic words but keeps the real name filter', async () => {
+    const out = expectOk(
+      await run(crmListMailingListsTool, { query: 'minhas listas de saude' }),
+    )
+    expect((out.data as { total: number }).total).toBe(1)
+  })
 })
