@@ -140,6 +140,21 @@ describe('crm_apollo_preview_campaign', () => {
     expect(out.summary).toContain('Cidade: 900 → Cargos: 340')
   })
 
+  it('names the segment, not a profession, for "dentistas em Curitiba"', async () => {
+    svc.preview.mockResolvedValue(
+      ok({ ...previewDto, totalEntries: 73314, funnel: [] }),
+    )
+    const out = expectOk(
+      await run(crmApolloPreviewCampaignTool, {
+        segment: 'dentistas',
+        cities: ['Curitiba, Brazil'],
+      }),
+    )
+    expect(out.summary).toContain('segmento Saúde')
+    expect(out.summary).toContain('sem filtro de cargo')
+    expect(out.summary).toContain('pessoas no segmento')
+  })
+
   it('says there is no role filter when none was applied', async () => {
     svc.preview.mockResolvedValue(ok(previewDto))
     const out = expectOk(await run(crmApolloPreviewCampaignTool, {}))
