@@ -897,12 +897,23 @@ describe('routing of acquisition and campaign phrases', () => {
   })
 
   it.each([
+    'me traz leads de clínica em Santos',
+    'traz uns 50 contatos de dentistas em Santos',
+    'contatos de dentista em Santos',
+    'nova lista de dentistas em Campinas',
+  ])('treats "%s" as new acquisition', (text) => {
+    expect(wantsNewLeads(text)).toBe(true)
+  })
+
+  it.each([
     'crie uma nova lista de clientes em Curitiba',
     'contatos de clientes em Curitiba',
     'me traz meus leads de Curitiba',
     'me traz os leads de hoje',
     'traz todos os leads quentes',
     'traz os leads da lista',
+    'crie uma nova lista de tarefas em Campinas',
+    'nova lista de chamados em Santos',
   ])('keeps "%s" on the CRM path', (text) => {
     expect(wantsNewLeads(text)).toBe(false)
   })

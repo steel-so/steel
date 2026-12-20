@@ -242,7 +242,7 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uns |umas |alguns |algumas |os |as |uma )?(lista de )?(leads?|contatos|pessoas)\b|\btraz (uns |umas |alguns |algumas |uma |\d+ )(lista de )?(leads?|contatos|pessoas)\b|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+s em \w+|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uns |umas |alguns |algumas |os |as |uma )?(lista de )?(leads?|contatos|pessoas)\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?(leads?|contatos|pessoas)\b|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b|tarefas\b|chamados\b|tickets\b|campanhas\b|mensagens\b|oportunidades\b|propostas\b|notas\b|usuarios\b)\w+ em \w+|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
 /**
  * "Quantos dentistas existem em Curitiba? só a prévia, sem importar": a count
@@ -253,7 +253,7 @@ const PEOPLE_COUNT_PREVIEW =
 
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
-  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b|\btraz (uns|umas|alguns|algumas|uma|\d+)\b.*\b(leads?|pessoas|contatos)\b/
+  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?(leads?|contatos|pessoas)\b/
 
 export function wantsExplicitApollo(text: string): boolean {
   const normalized = normalizeText(text)
@@ -273,7 +273,7 @@ const OWN_BASE = /\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
 /** Prospecting verbs: "no CRM" is then only where the result goes. */
 const ACQUIRE_INTENT =
-  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\btraz (uns|umas|alguns|algumas|uma|\d+)\b.*\bleads?\b|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+s em \w+|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\bnovos? leads?\b/
+  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?leads?\b|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b|tarefas\b|chamados\b|tickets\b|campanhas\b|mensagens\b|oportunidades\b|propostas\b|notas\b|usuarios\b)\w+ em \w+|\bnovos? leads?\b/
 
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
