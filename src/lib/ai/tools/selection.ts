@@ -463,6 +463,12 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
+      // Launching needs an explicit ask to send (this turn or the one before).
+      !(
+        tool.name === 'crm_campaign_propose_launch' &&
+        !hasLaunchIntent(input.message) &&
+        !(previous !== undefined && hasLaunchIntent(previous))
+      ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard'),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))

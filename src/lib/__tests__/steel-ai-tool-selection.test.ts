@@ -834,6 +834,14 @@ describe('new campaign goes through the guided card only', () => {
     expect(names).not.toContain('crm_campaign_propose_launch')
   })
 
+  it.each([
+    'salva o rascunho da campanha de natal',
+    'me mostra as campanhas que eu tenho',
+    'quero ver a campanha de boas-vindas, sem enviar nada',
+  ])('should not offer propose_launch without a launch ask: %s', (text) => {
+    expect(namesFor(text)).not.toContain('crm_campaign_propose_launch')
+  })
+
   it('should keep propose_launch when the user asks to launch', () => {
     const names = namesFor('dispare a campanha de natal')
     expect(names).toContain('crm_campaign_propose_launch')
