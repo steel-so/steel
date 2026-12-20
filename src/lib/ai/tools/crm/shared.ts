@@ -30,7 +30,12 @@ export const MAX_LIMIT = 50
 /** Turns a Zod schema into a tool `parse` (VALIDATION_ERROR with issues). */
 export function zodParser<S extends z.ZodType>(schema: S) {
   return (args: Record<string, unknown>): Result<z.output<S>> => {
-    const parsed = schema.safeParse(args ?? {})
+    // A blank string is "not set" (the model often sends "" for an unused
+    // optional filter); required fields still fail as missing.
+    const given = Object.entries(args ?? {}).filter(
+      ([, value]) => !(typeof value === 'string' && value.trim() === ''),
+    )
+    const parsed = schema.safeParse(Object.fromEntries(given))
     if (parsed.success) return ok(parsed.data)
     return err(
       validationError(

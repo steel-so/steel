@@ -244,6 +244,17 @@ export function detectModules(text: string): ModuleKind[] {
 const NEW_LEADS_INTENT =
   /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
+/** "Importa os 50 primeiros", "importa esses": acts on the last search. */
+const IMPORT_FOLLOW_UP = /\bimport\w*\b/
+const NOT_APOLLO_IMPORT = /\b(csv|planilha|arquivo|excel|xlsx)\b/
+
+export function wantsApolloImport(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    IMPORT_FOLLOW_UP.test(normalized) && !NOT_APOLLO_IMPORT.test(normalized)
+  )
+}
+
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
   /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
@@ -482,11 +493,18 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
 
   // The tool the request is plainly about enters even when the platform tools
   // already used the budget: a few hundred tokens beat answering in text.
+  // "Importa esses" after an Apollo search: the import proposal is offered
+  // so the model does not repeat the preview.
+  const importFollowUp =
+    wantsApolloImport(input.message) &&
+    ((input.pinned ?? []).some((name) => name.startsWith('crm_apollo_')) ||
+      (previous !== undefined && wantsNewLeads(previous)))
   const intended = new Set<string>([
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
+    ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
