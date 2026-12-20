@@ -272,7 +272,7 @@ const ACQUIRE_INTENT =
 const MANUAL_LEAD_CREATE =
   /\b(criar|crie|cadastr\w+|adicion\w+|inclu\w+) ((um|uma|o|este|novo) )*lead\b|\bnovo lead\b.*(\d{8}|\btelefone\b|\bemail\b|\be mail\b|\borigem\b|\bnome\b)/
 const NOT_MANUAL_CREATE =
-  /\bapollo\b|prospec|\blista\b|campanha|\bnovos leads\b/
+  /\bapollo\b|prospec|\blista\b|campanha|\bnovos leads\b|\bleads? (de|do|da|dos|das) \w+ em \w+/
 
 export function wantsLeadCreate(text: string): boolean {
   const normalized = normalizeText(text)

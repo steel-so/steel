@@ -616,6 +616,31 @@ describe('creating one lead by hand', () => {
   it('still lets "novo lead de clínicas" prospect', () => {
     expect(wantsNewLeads('novo lead de clínicas em Curitiba')).toBe(true)
   })
+
+  describe('with the real registry', () => {
+    const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+    const pick = (message: string) =>
+      names(selectSteelAiTools({ available, message }).tools)
+
+    it('selects crm_create_lead for a manual create with a phone', () => {
+      const picked = pick('criar lead qa-lead-382b com telefone 11944443333')
+      expect(picked).toContain('crm_create_lead')
+      expect(picked).not.toContain('crm_apollo_propose_import')
+    })
+
+    it('does not select crm_create_lead to prospect clinics', () => {
+      const picked = pick('prospecte clínicas em Curitiba')
+      expect(picked).not.toContain('crm_create_lead')
+      expect(picked).toContain('crm_apollo_preview_campaign')
+    })
+
+    it.each([
+      'criar um lead de clínicas em Curitiba',
+      'novo lead de clínicas em Curitiba',
+    ])('reads "%s" as a segment search, not a manual create', (message) => {
+      expect(wantsLeadCreate(message)).toBe(false)
+    })
+  })
 })
 
 describe('counting CRM leads uses the CRM list tool', () => {
