@@ -126,7 +126,7 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
   label: 'Consultando leads',
   module: 'CRM',
   kind: 'READ',
-  description: `Lista os leads do CRM com filtros e paginação, sem nenhum filtro obrigatório; o resultado traz o total (use para contar: "quantos leads eu tenho"; o total é o número de leads que bate com os filtros, nunca o tamanho da página). Para "leads novos"/"que entraram hoje, ontem ou nesta semana" use \`createdSince\` (data AAAA-MM-DD, fuso de Brasília): vem do mais novo para o mais antigo — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
+  description: `Lista os leads do CRM com filtros e paginação, sem nenhum filtro obrigatório; o resultado traz o total (use para contar: "quantos leads eu tenho"; o total conta os leads do filtro, não a página). "Leads novos/de hoje": use \`createdSince\` — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
   parameters: {
     type: 'object',
     properties: {
