@@ -302,10 +302,11 @@ describe('crm_update_lead', () => {
     svc.getById.mockResolvedValue(
       err({ code: 'RESOURCE_NOT_FOUND', message: 'x' }),
     )
-    expectErr(
+    const out = expectErr(
       await previewOf(crmUpdateLeadTool, { leadId: 'nope', city: 'Rio' }),
       'RESOURCE_NOT_FOUND',
     )
+    expect(out.message).toContain('crm_list_leads')
   })
 
   it('executes the update without the id in the dto', async () => {

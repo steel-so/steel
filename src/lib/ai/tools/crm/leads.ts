@@ -299,7 +299,15 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
       ctx.workspaceId,
       args.leadId,
     )
-    if (!lead.ok) return lead
+    if (!lead.ok) {
+      if (lead.error.code !== 'RESOURCE_NOT_FOUND') return lead
+      // The model often sends the lead name as the id.
+      return err({
+        ...lead.error,
+        message:
+          'Lead não encontrado com esse id. Use o id que vem de crm_list_leads (busque antes por nome ou telefone); o nome não serve como id.',
+      })
+    }
     const before = lead.value
     const fields = changeFields([
       ['Nome', before.name, args.name],
