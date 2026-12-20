@@ -913,6 +913,7 @@ describe('importing after an Apollo search', () => {
         available,
         message: 'importa os 20 primeiros',
         previousMessages: ['busque donos de clínicas em Santos'],
+        pinned: ['crm_apollo_preview_campaign'],
       }).tools,
     )
     expect(picked).toContain('crm_apollo_propose_import')
