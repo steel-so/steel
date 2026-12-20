@@ -31,6 +31,7 @@ import {
   wantsExplicitApollo,
   wantsLeadEdit,
   wantsNewCampaign,
+  wantsLeadCreate,
   wantsNewLeads,
 } from '../ai/tools/selection'
 import type { AnySteelAiTool } from '../ai/tools/types'
@@ -587,6 +588,33 @@ describe('new leads go to Apollo, not to the CRM list', () => {
     })
     expect(prompt).toContain('Leads NOVOS')
     expect(prompt).toContain('nunca responda com crm_list_leads')
+  })
+})
+
+describe('creating one lead by hand', () => {
+  it.each([
+    'criar lead qa-lead-382b com telefone 11944443333, origem Cadastro manual',
+    'crie um lead com nome qa-lead-382, telefone 11955554444',
+    'novo lead: Maria QA 382, telefone 11955554444',
+  ])('offers crm_create_lead and no Apollo for "%s"', (message) => {
+    expect(wantsLeadCreate(message)).toBe(true)
+    expect(wantsNewLeads(message)).toBe(false)
+  })
+
+  it.each([
+    'prospecte clínicas em Curitiba',
+    'quero novos leads de saúde no apollo',
+    'criar uma lista de leads do segmento saúde',
+    'criar campanha para os leads',
+    'novo lead de clínicas em Curitiba',
+    'inclua o telefone 11999990000 no lead qa-lead-382',
+    'atualiza o lead X: crie telefone novo',
+  ])('does not read "%s" as a manual create', (message) => {
+    expect(wantsLeadCreate(message)).toBe(false)
+  })
+
+  it('still lets "novo lead de clínicas" prospect', () => {
+    expect(wantsNewLeads('novo lead de clínicas em Curitiba')).toBe(true)
   })
 })
 

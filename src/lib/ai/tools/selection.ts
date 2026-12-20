@@ -265,8 +265,27 @@ const OWN_BASE = /\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 const ACQUIRE_INTENT =
   /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bnovos? leads?\b/
 
+/**
+ * "Criar/cadastrar um lead com nome e telefone", "novo lead: Maria, telefone
+ * ...": one manual lead, never a prospecting search.
+ */
+const MANUAL_LEAD_CREATE =
+  /\b(criar|crie|cadastr\w+|adicion\w+|inclu\w+) ((um|uma|o|este|novo) )*lead\b|\bnovo lead\b.*(\d{8}|\btelefone\b|\bemail\b|\be mail\b|\borigem\b|\bnome\b)/
+const NOT_MANUAL_CREATE =
+  /\bapollo\b|prospec|\blista\b|campanha|\bnovos leads\b/
+
+export function wantsLeadCreate(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    MANUAL_LEAD_CREATE.test(normalized) &&
+    !NOT_MANUAL_CREATE.test(normalized) &&
+    !wantsLeadEdit(text)
+  )
+}
+
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
+  if (wantsLeadCreate(text)) return false
   if (/\bapollo\b/.test(normalized) === false && OWN_BASE.test(normalized)) {
     return false
   }
@@ -490,6 +509,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
+    ...(wantsLeadCreate(input.message) ? ['crm_create_lead'] : []),
   ])
   for (const name of intended) {
     const tool = byName.get(name)
