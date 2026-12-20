@@ -1062,6 +1062,8 @@ export const SteelAiChatService = {
       timezone: preference.ok ? preference.value.timezone : DEFAULT_TIMEZONE,
       modules: access.value.modules,
       mode,
+      // Only the system agent's chat has the Ask | Build selector.
+      modeSelector: !agent,
       sections: [
         agent ? agentPromptSection(agent) : '',
         skill ? skillSection(skill) : '',

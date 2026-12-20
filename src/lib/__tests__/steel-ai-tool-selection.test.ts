@@ -28,6 +28,8 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsExplicitApollo,
+  wantsLeadEdit,
   wantsNewCampaign,
   wantsNewLeads,
 } from '../ai/tools/selection'
@@ -588,6 +590,36 @@ describe('new leads go to Apollo, not to the CRM list', () => {
   })
 })
 
+describe('counting CRM leads uses the CRM list tool', () => {
+  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+  const namesFor = (message: string) =>
+    selectSteelAiTools({ available, message }).tools.map((tool) => tool.name)
+
+  it('should select crm_list_leads and no Apollo tool for a count', () => {
+    for (const message of [
+      'quantos leads eu tenho',
+      'liste os leads',
+      'quero que leia todos os leads e me fale o nome e a empresa',
+    ]) {
+      const names = namesFor(message)
+      expect(names).toContain('crm_list_leads')
+      expect(names.some((name) => name.startsWith('crm_apollo_'))).toBe(false)
+    }
+  })
+
+  it('should tell the model to count with crm_list_leads', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana Souza',
+      workspaceName: 'Acme Telecom',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: FULL_ACCESS.modules,
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('chame crm_list_leads SEM filtros')
+  })
+})
+
 describe('new campaign goes through the guided card only', () => {
   const available = [
     ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
@@ -612,6 +644,189 @@ describe('new campaign goes through the guided card only', () => {
     expect(names).not.toContain('crm_campaign_propose_launch')
   })
 
+  it('should open Apollo, not the wizard, for "uma nova lista" without campanha', () => {
+    const message =
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil'
+    expect(wantsNewLeads(message)).toBe(true)
+    expect(wantsNewCampaign(message)).toBe(false)
+    const names = namesFor(message)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).not.toContain('crm_campaign_open_wizard')
+    expect(firstTurnTokens(message)).toBeLessThan(5_000)
+  })
+
+  it('should do the same in a custom agent chat (allowlist, wizard allowed)', () => {
+    const message =
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil'
+    const allowed = new Set([
+      'crm_apollo_preview_campaign',
+      'crm_apollo_propose_import',
+      'crm_campaign_open_wizard',
+      'crm_list_leads',
+    ])
+    const agentTools = available.filter((tool) => allowed.has(tool.name))
+    const names = selectSteelAiTools({
+      available: agentTools,
+      message,
+    }).tools.map((tool) => tool.name)
+    expect(names).toContain('crm_apollo_preview_campaign')
+    expect(names).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('should recognise other ways to ask for a list of a segment', () => {
+    expect(wantsNewLeads('me traga uma lista de leads de dentistas')).toBe(true)
+    expect(wantsNewLeads('me monte uma lista do segmento de saúde')).toBe(true)
+    expect(wantsNewLeads('quais listas eu tenho?')).toBe(false)
+  })
+
+  it('should keep CRM list requests on the CRM path', () => {
+    for (const message of [
+      'crie uma nova lista de clientes',
+      'mostre a lista de clientes em Curitiba',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      const names = namesFor(message)
+      expect(names).not.toContain('crm_apollo_preview_campaign')
+      expect(names).not.toContain('crm_apollo_propose_import')
+    }
+  })
+
+  it('should run the preview first when the list is mixed with campanha and Apollo', () => {
+    const phrases = [
+      'vamos montar a lista da campanha busque no apollo segmente saúde e cidade de Santos, Brazil',
+      'quero uma nova lista do segmento de saúde e da cidade Santos, Brazil',
+    ]
+    const allowed = new Set([
+      'crm_apollo_preview_campaign',
+      'crm_apollo_propose_import',
+      'crm_campaign_open_wizard',
+      'crm_campaign_save_draft',
+    ])
+    for (const message of phrases) {
+      for (const pool of [
+        available,
+        available.filter((tool) => allowed.has(tool.name)),
+      ]) {
+        const names = selectSteelAiTools({ available: pool, message }).tools.map(
+          (tool) => tool.name,
+        )
+        expect(names).toContain('crm_apollo_preview_campaign')
+        expect(names).not.toContain('crm_campaign_open_wizard')
+      }
+    }
+  })
+
+  it('should keep the first turn under budget for the mixed phrase', () => {
+    expect(
+      firstTurnTokens(
+        'vamos montar a lista da campanha busque no apollo segmente saúde e cidade de Santos, Brazil',
+      ),
+    ).toBeLessThan(5_000)
+  })
+
+  it('should still open the wizard for campaigns that mention a CRM list', () => {
+    for (const message of [
+      'crie uma campanha para a lista de clientes em Curitiba',
+      'quero criar uma nova campanha com uma nova lista',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).toContain('crm_campaign_open_wizard')
+    }
+  })
+
+  it('should let "criar campanha" beat a segment list, but not explicit Apollo', () => {
+    expect(
+      namesFor('quero criar uma campanha com a lista do segmento de saúde'),
+    ).toContain('crm_campaign_open_wizard')
+    expect(
+      namesFor('crie uma campanha e busque no apollo leads de saúde'),
+    ).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('should keep "lista de leads do CRM" on the CRM path', () => {
+    for (const message of [
+      'mostre a lista de leads do CRM',
+      'quero ver a lista de leads da minha base',
+      'mostre a lista de leads que já tenho',
+      'busque meus leads',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).not.toContain('crm_apollo_preview_campaign')
+    }
+  })
+
+  it('should keep "leads novos" reads on the CRM path', () => {
+    for (const message of [
+      'quais leads novos eu tenho?',
+      'mostre os leads novos do CRM',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(false)
+      expect(namesFor(message)).not.toContain('crm_apollo_preview_campaign')
+    }
+  })
+
+  it('should keep Apollo when the CRM is only the destination', () => {
+    for (const message of [
+      'traga novos leads para minha base',
+      'prospecte clínicas em Curitiba e salve na minha base',
+      'prospecte clínicas em Curitiba e salve no CRM',
+      'traga leads novos para o CRM',
+    ]) {
+      expect(wantsNewLeads(message)).toBe(true)
+      expect(namesFor(message)).toContain('crm_apollo_preview_campaign')
+    }
+  })
+
+  it('should follow the object-vs-destination table for the CRM marker', () => {
+    const apollo = [
+      'traga novos leads para minha base',
+      'prospecte clínicas em Curitiba e salve na minha base',
+      'traga leads novos para o CRM',
+      'prospecte clínicas em Curitiba e salve no CRM',
+      'me traga uma lista de leads de dentistas',
+      'mostre a lista de leads do CRM no apollo',
+    ]
+    const crm = [
+      'busque meus leads',
+      'mostre a lista de leads do CRM',
+      'quais leads novos eu tenho?',
+      'mostre os leads novos do CRM',
+      'leads que já tenho em Curitiba',
+    ]
+    for (const message of apollo) {
+      expect(namesFor(message), message).toContain('crm_apollo_preview_campaign')
+    }
+    for (const message of crm) {
+      expect(namesFor(message), message).not.toContain(
+        'crm_apollo_preview_campaign',
+      )
+    }
+  })
+
+  it('should open the wizard for a prospecting campaign request', () => {
+    const message = 'quero criar uma campanha de prospecção de saúde em Santos'
+    expect(wantsExplicitApollo(message)).toBe(false)
+    expect(namesFor(message)).toContain('crm_campaign_open_wizard')
+  })
+
+  it('should open the wizard for a plain campaign request', () => {
+    const names = namesFor('quero criar uma nova campanha de saúde')
+    expect(names).toContain('crm_campaign_open_wizard')
+  })
+
+  it('should tell the prompt to preview first without asking questions', () => {
+    const prompt = buildSteelAiSystemPrompt({
+      userName: 'Ana',
+      workspaceName: 'Acme',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: ['CRM'],
+      mode: 'AGENT',
+    })
+    expect(prompt).toContain('sem perguntar cargos nem celular antes')
+    expect(prompt).toContain('Nunca abra o card guiado e pergunte na mesma resposta')
+  })
+
   it('should offer the wizard again on a follow-up without keywords', () => {
     const names = namesFor('quero outra', ['criar uma nova campanha'])
     expect(names).toContain('crm_campaign_open_wizard')
@@ -621,5 +836,36 @@ describe('new campaign goes through the guided card only', () => {
   it('should keep propose_launch when the user asks to launch', () => {
     const names = namesFor('dispare a campanha de natal')
     expect(names).toContain('crm_campaign_propose_launch')
+  })
+
+  it.each([
+    'altera o telefone do lead João Silva',
+    'muda a empresa do lead João Silva',
+    'atualiza o lead João Silva: empresa vira Acme',
+  ])(
+    'should offer find and update to edit a lead: %s',
+    (message) => {
+      expect(wantsLeadEdit(message)).toBe(true)
+      expect(hasWriteIntent(message)).toBe(true)
+      const names = namesFor(message)
+      expect(names).toContain('crm_list_leads')
+      expect(names).toContain('crm_update_lead')
+    },
+  )
+
+  it('should read "muda" as a change verb only as a whole word', () => {
+    expect(hasWriteIntent('muda a empresa do lead X')).toBe(true)
+    expect(hasWriteIntent('quais as mudanças no pipeline?')).toBe(false)
+    expect(hasWriteIntent('estou mudando de etapa')).toBe(false)
+  })
+
+  it('should not treat other lead requests as edits', () => {
+    for (const message of [
+      'exclua o lead João Silva',
+      'crie um lead novo',
+      'quantos leads eu tenho',
+    ]) {
+      expect(wantsLeadEdit(message)).toBe(false)
+    }
   })
 })

@@ -102,3 +102,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0084 | [A engrenagem do chat abre o painel completo do agente](./0084-engrenagem-do-chat-abre-o-painel-do-agente.md) | Proposta | 2026-12-18 |
 | 0085 | [Card guiado de campanha em fases](./0085-card-guiado-de-campanha-em-fases.md) | Proposta | 2026-12-18 |
 | 0086 | [Uma engine de busca do Apollo para o modal e a Steel IA](./0086-uma-engine-de-busca-do-apollo.md) | Proposta | 2026-12-19 |
+| 0087 | [Seletor de modo volta ao chat do Steel AI](./0087-seletor-de-modo-no-chat-do-steel-ai.md) | Proposta | 2026-12-19 |

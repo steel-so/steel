@@ -224,6 +224,9 @@ const WRITE_INTENT = [
   'pedir',
 ]
 
+/** Change verbs that count only as a whole word ("mudança" is not one). */
+const WRITE_INTENT_WORDS = new Set(['muda'])
+
 function hasKeyword(normalized: string, keyword: string): boolean {
   return ` ${normalized}`.includes(` ${keyword}`)
 }
@@ -239,10 +242,38 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|trazer|achar|encontrar|puxar|gerar) (uma )?(lista de )?leads?\b/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
+
+/** Explicit Apollo wording: it wins even over "campanha" in the text. */
+const APOLLO_EXPLICIT =
+  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
+
+export function wantsExplicitApollo(text: string): boolean {
+  return APOLLO_EXPLICIT.test(normalizeText(text))
+}
+
+/** The user's own base: "do CRM", "da minha base", "meus leads". */
+const CRM_SCOPE = /\bcrm\b|\bminha base\b|\bmeus leads\b|\bja tenho\b|\bja cadastrad/
+
+/**
+ * The user's own records as the object (never a destination such as "para
+ * minha base"): wins over a search verb ("busque meus leads").
+ */
+const OWN_BASE = /\bmeus leads\b|\bja tenho\b|\bja cadastrad/
+
+/** Prospecting verbs: "no CRM" is then only where the result goes. */
+const ACQUIRE_INTENT =
+  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bnovos? leads?\b/
 
 export function wantsNewLeads(text: string): boolean {
-  return NEW_LEADS_INTENT.test(normalizeText(text))
+  const normalized = normalizeText(text)
+  if (/\bapollo\b/.test(normalized) === false && OWN_BASE.test(normalized)) {
+    return false
+  }
+  if (CRM_SCOPE.test(normalized) && !ACQUIRE_INTENT.test(normalized)) {
+    return false
+  }
+  return NEW_LEADS_INTENT.test(normalized)
 }
 
 /** "Criar/montar/nova campanha" (not launching an existing one). */
@@ -264,10 +295,21 @@ const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_propose_launch',
 ])
 
+/** "Altera o telefone do lead X", "atualiza o lead X: empresa vira Y". */
+const EDIT_LEAD_INTENT =
+  /\b(alter\w*|mud\w+|atualiz\w+|edit\w+|troc\w+|troqu\w+|corrij\w+|corrig\w+)\b.*\blead\b/
+
+/** Editing an existing lead: find it, then update it (never delete/create). */
+export function wantsLeadEdit(text: string): boolean {
+  return EDIT_LEAD_INTENT.test(normalizeText(text))
+}
+
 export function hasWriteIntent(text: string): boolean {
   const words = normalizeText(text).split(' ')
-  return words.some((word) =>
-    WRITE_INTENT.some((verb) => word.startsWith(verb)),
+  return words.some(
+    (word) =>
+      WRITE_INTENT_WORDS.has(word) ||
+      WRITE_INTENT.some((verb) => word.startsWith(verb)),
   )
 }
 
@@ -399,14 +441,24 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   // Creating a campaign goes through the guided card only: the draft/launch
   // tools stay out of the round so the model cannot skip the phases.
   const previous = input.previousMessages?.[0]
+  // A list / Apollo request runs the 0-credit preview first, even when the
+  // text also says "campanha" ("montar a lista da campanha, busque no
+  // Apollo"): the campaign card is offered only afterwards.
+  // Order: explicit Apollo, then "criar campanha", then a list of a segment.
+  const listOnly =
+    wantsNewLeads(input.message) &&
+    (wantsExplicitApollo(input.message) || !wantsNewCampaign(input.message))
   const guided =
-    wantsNewCampaign(input.message) ||
-    (previous !== undefined &&
-      wantsNewCampaign(previous) &&
-      !LAUNCH_INTENT.test(normalizeText(input.message)))
-  const available = guided
-    ? input.available.filter((tool) => !WIZARD_BYPASS_TOOLS.has(tool.name))
-    : input.available
+    !listOnly &&
+    (wantsNewCampaign(input.message) ||
+      (previous !== undefined &&
+        wantsNewCampaign(previous) &&
+        !LAUNCH_INTENT.test(normalizeText(input.message))))
+  const available = input.available.filter(
+    (tool) =>
+      !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
+      !(listOnly && tool.name === 'crm_campaign_open_wizard'),
+  )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
   const chosen = new Map<string, AnySteelAiTool>()
   let used = specTokens(findToolsSpec())
@@ -434,6 +486,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
+      : []),
+    ...(wantsLeadEdit(input.message)
+      ? ['crm_list_leads', 'crm_update_lead']
       : []),
   ])
   for (const name of intended) {

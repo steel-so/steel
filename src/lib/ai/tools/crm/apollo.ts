@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { APOLLO_AI_IMPORT_MAX_CONTACTS } from '@/src/lib/integrations/apollo-ai-import'
 import { ok } from '@/src/lib/result'
+import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import {
   APOLLO_PREVIEW_SAMPLE_DEFAULT,
   APOLLO_PREVIEW_SAMPLE_MAX,
@@ -27,13 +28,13 @@ export const apolloSpecParameters = {
   segment: {
     type: 'string',
     description:
-      'Segmento em português (ex.: "clínicas", "saúde"), resolvido no catálogo global; só palavras-chave ATIVAS do catálogo são usadas.',
+      'Segmento em português (ex.: "clínicas", "saúde"), do catálogo (só palavras-chave ativas).',
   },
   keywords: {
     type: 'array',
     items: { type: 'string' },
     description:
-      'Opcional: subconjunto das palavras-chave do segmento. Termos fora do catálogo ativo são descartados e listados em droppedKeywords.',
+      'Subconjunto das palavras-chave do segmento (as fora do catálogo vão em droppedKeywords).',
   },
   cities: {
     type: 'array',
@@ -61,7 +62,12 @@ export const apolloSpecParameters = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'Cargos das pessoas (ex.: "Diretor", "Proprietário"). Cargos de decisão viram senioridade do Apollo, com cargos semelhantes.',
+      'Cargos (ex.: "Diretor", "Proprietário"); os de decisão viram senioridade.',
+  },
+  onlyWithEmail: {
+    type: 'boolean',
+    description:
+      'true para só pessoas com e-mail verificado ou provável de engajar ("só quem tem e-mail"). Só restringe: repita os MESMOS filtros da busca anterior e some este; o total nunca sobe.',
   },
 }
 
@@ -73,7 +79,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Prévia de uma prospecção no Apollo SEM gastar crédito: monta a busca a partir de um segmento do catálogo (só palavras-chave ativas) e filtros de cidade, porte e cargo, e devolve o total de pessoas e uma pequena amostra (nome com sobrenome ocultado, cargo, empresa e se há e-mail/telefone; nunca os contatos). Usa a conexão Apollo do próprio workspace. Use antes de propor importar ou criar campanha; para custo e duplicados use crm_apollo_estimate_cost e crm_apollo_check_duplicates. Se segmentNotFound vier true, avise que o segmento não está no catálogo ativo e que o resultado usa só os outros filtros.',
+    'Prévia de uma prospecção no Apollo SEM gastar crédito: monta a busca a partir de um segmento do catálogo e filtros de cidade, porte e cargo, e devolve o total de pessoas e uma pequena amostra (nome com sobrenome ocultado, cargo, empresa e se há e-mail/telefone; nunca os contatos). Use antes de propor importar ou criar campanha; para custo e duplicados use crm_apollo_estimate_cost e crm_apollo_check_duplicates. Se segmentNotFound vier true, o segmento não está no catálogo ativo e só os outros filtros valem.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -105,7 +111,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
 }
 
 const keysDescription = (what: string) =>
-  `${what} que o usuário já tem, para ver quantos já existem como lead no workspace. Só contagens voltam.`
+  `${what} que o usuário já tem, para ver quantos já são leads do workspace; só contagens voltam.`
 
 export const crmApolloCheckDuplicatesTool: SteelAiTool<
   z.output<typeof ApolloDuplicateCheckSchema>
@@ -115,7 +121,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca Apollo só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores (e-mail, telefone e domínio da empresa) contra os leads ativos; provedores genéricos de e-mail (gmail.com, hotmail.com, outlook.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar. Só afirme duplicados, "sem duplicados" ou domínios ignorados após chamar esta ferramenta no turno.',
+    'Conta quantos contatos já existem como lead do workspace e quantos são novos, sem expor dados pessoais. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca só pelo id da pessoa na Apollo (detecta quem já foi importado do Apollo, não leads de outra origem) e estima os novos no total; com emails, phones e domains confere esses valores contra os leads ativos; provedores genéricos (gmail.com, hotmail.com etc.) são ignorados no domínio e listados em ignoredGenericDomains/notice — avise o usuário. Não gasta crédito. Use antes de propor importar. Só afirme duplicados, "sem duplicados" ou domínios ignorados após chamar esta ferramenta no turno.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -172,7 +178,7 @@ export const crmApolloEstimateCostTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), e também o teto sem celular (credits.maxWithoutPhones = novos × 1), que é o que vale quando o usuário não pede celular; o esperado é só referência. Pessoas já importadas do Apollo são puladas e não custam; leads de outra origem (manual, CSV) não são detectados e podem custar de novo. O saldo pode vir como desconhecido (known=false): a API não o expõe, então diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
+    'Estima os créditos Apollo de uma importação desta busca e informa o saldo atual. É sempre uma ESTIMATIVA, nunca valor exato: diga "estimativa" e mostre o TETO máximo (campo message/credits.max = novos × 9 créditos, contando 1 por pessoa + 8 por celular), e também o teto sem celular (credits.maxWithoutPhones = novos × 1), que vale quando o usuário não pede celular; o esperado é só referência. Já importados do Apollo não custam; leads de outra origem (manual, CSV) podem custar de novo. Saldo desconhecido (known=false): diga isso e peça para conferir no painel da Apollo. Não gasta crédito. SEMPRE mostre a estimativa (teto) e o saldo antes de propor importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -215,6 +221,55 @@ export const crmApolloEstimateCostTool: SteelAiTool<
 const DEDUPE_NOTE =
   'Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento.'
 
+/** Tools whose arguments carry the search spec the user is looking at. */
+const APOLLO_SPEC_TOOLS = [
+  'crm_apollo_preview_campaign',
+  'crm_apollo_check_duplicates',
+  'crm_apollo_estimate_cost',
+  'crm_apollo_propose_import',
+] as const
+
+const APOLLO_SPEC_FIELDS = [
+  'segment',
+  'keywords',
+  'cities',
+  'employeeRanges',
+  'titles',
+  'onlyWithEmail',
+] as const
+
+function hasValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return false
+  return !(Array.isArray(value) && value.length === 0)
+}
+
+/**
+ * Fills the import call with the spec of the last Apollo search of the chat.
+ * A call that names its own segment, keywords or titles is a new search and is
+ * kept as is; otherwise the previous filters apply and only the fields the
+ * call set explicitly override them.
+ */
+export function inheritApolloSpec(
+  last: Record<string, unknown> | null,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!last) return args
+  if (
+    hasValue(args.segment) ||
+    hasValue(args.keywords) ||
+    hasValue(args.titles)
+  ) {
+    return args
+  }
+  const merged: Record<string, unknown> = { ...args }
+  for (const field of APOLLO_SPEC_FIELDS) {
+    if (!hasValue(merged[field]) && hasValue(last[field])) {
+      merged[field] = last[field]
+    }
+  }
+  return merged
+}
+
 export const crmApolloProposeImportTool: SteelAiTool<
   z.output<typeof ApolloProposeImportSchema>
 > = {
@@ -224,7 +279,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Quando o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Pessoas já importadas do Apollo são puladas. Leads de outra origem (manual, CSV) podem ser cobrados de novo; o e-mail só é deduplicado após o enriquecimento. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Quando o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName: os filtros são HERDADOS da última busca da conversa (não pergunte o segmento de novo; só envie filtros se for outra busca); máximo 200 contatos e 1000 créditos de teto, acima disso é recusada. Rode antes preview, check_duplicates e estimate_cost e mostre a ESTIMATIVA (teto) e o saldo (ou desconhecido). Leads de outra origem (manual, CSV) podem ser cobrados de novo. Celular (revealPhones) custa +8 créditos por pessoa; só se o usuário pedir.',
   parameters: {
     type: 'object',
     properties: {
@@ -251,6 +306,19 @@ export const crmApolloProposeImportTool: SteelAiTool<
   },
   permission: { resource: 'leads', action: 'CREATE' },
   parse: zodParser(ApolloProposeImportSchema),
+  async inheritArgs(ctx, args) {
+    // Only the Steel AI chat: other origins reuse the field for other ids.
+    if (ctx.source !== 'assistant' || !ctx.conversationId) return args
+    const last = await AiMessageRepository.lastToolCallArguments(
+      {
+        conversationId: ctx.conversationId,
+        workspaceId: ctx.workspaceId,
+        userId: ctx.actorId,
+      },
+      APOLLO_SPEC_TOOLS,
+    )
+    return inheritApolloSpec(last.ok ? last.value : null, args)
+  },
   async preview(ctx, args) {
     const plan = await CrmApolloCampaignService.planImport(
       ctx.actorId,

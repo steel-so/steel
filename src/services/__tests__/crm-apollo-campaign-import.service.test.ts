@@ -181,6 +181,21 @@ describe('CrmApolloCampaignService.planImport', () => {
     )
   })
 
+  it('asks for the search instead of importing when the call has no segment, keyword or title', async () => {
+    vi.mocked(ApolloSegmentService.listActive).mockResolvedValue(ok([]))
+    const error = expectErr(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ segment: undefined, cities: ['Curitiba, Brazil'] }),
+      ),
+      'VALIDATION_ERROR',
+    )
+    expect(error.message).toContain('peça ao usuário a busca')
+    expect(search).not.toHaveBeenCalled()
+    expect(createList).not.toHaveBeenCalled()
+  })
+
   it('requires the right to create mailing lists before any search', async () => {
     member.mockResolvedValue(err(forbidden()))
 
