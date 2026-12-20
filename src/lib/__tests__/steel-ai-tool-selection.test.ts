@@ -19,6 +19,7 @@ import {
   FIND_TOOLS_TOOL_NAME,
   findTools,
   findToolsSpec,
+  hasLaunchIntent,
   hasWriteIntent,
   keywordStems,
   MAX_PINNED_TOOLS,
@@ -867,5 +868,33 @@ describe('new campaign goes through the guided card only', () => {
     ]) {
       expect(wantsLeadEdit(message)).toBe(false)
     }
+  })
+})
+
+describe('a draft-only campaign request', () => {
+  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+  const message =
+    'quero criar uma campanha de boas-vindas para novos clientes de telecom em Santos, só rascunho, sem enviar nada'
+
+  it.each(['sem enviar nada', 'não dispare ainda', 'nunca envie sem eu ver'])(
+    'does not read "%s" as a launch',
+    (text) => {
+      expect(hasLaunchIntent(text)).toBe(false)
+    },
+  )
+
+  it.each(['dispare a campanha de natal', 'envie agora e não espere'])(
+    'still reads "%s" as a launch',
+    (text) => {
+      expect(hasLaunchIntent(text)).toBe(true)
+    },
+  )
+
+  it('opens the guided card and keeps the launch tools out', () => {
+    expect(wantsNewCampaign(message)).toBe(true)
+    const picked = names(selectSteelAiTools({ available, message }).tools)
+    expect(picked).toContain('crm_campaign_open_wizard')
+    expect(picked).not.toContain('crm_campaign_propose_launch')
+    expect(picked).not.toContain('crm_campaign_save_draft')
   })
 })
