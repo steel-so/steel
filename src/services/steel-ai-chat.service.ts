@@ -130,6 +130,18 @@ import {
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
 
 /** Read tools whose repeat in one request reuses the first result. */
+/** JSON with sorted keys, so equal arguments give equal text. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
 const ONE_PER_TURN_TOOLS = new Set(['crm_apollo_preview_campaign'])
 
 const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
@@ -472,9 +484,10 @@ async function* runTurn(
       summary = error.message
     } else if (tool.kind === 'READ') {
       toolModules.push(tool.module)
-      // One Apollo preview per request: a repeat reuses the first result, so
-      // the totals do not change within one answer.
-      const reused = onePerTurn.get(tool.name)
+      // Apollo preview: an identical repeat (same name and arguments) reuses
+      // the first result, so totals do not change within one answer.
+      const turnKey = `${tool.name}:${stableJson(toolCall.arguments)}`
+      const reused = onePerTurn.get(turnKey)
       if (reused) {
         content = reused.content
         status = 'done'
@@ -497,7 +510,7 @@ async function* runTurn(
           if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
         }
         if (run.ok && ONE_PER_TURN_TOOLS.has(tool.name)) {
-          onePerTurn.set(tool.name, {
+          onePerTurn.set(turnKey, {
             content: run.content,
             summary: run.output.summary,
           })
