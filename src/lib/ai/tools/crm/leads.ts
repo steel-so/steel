@@ -146,7 +146,7 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
     additionalProperties: false,
   },
   permission: { resource: 'leads', action: 'VIEW' },
-  parse: zodParser(ListLeadsArgs),
+  parse: zodParser(ListLeadsArgs, { dropBlank: true }),
   async execute(ctx, args) {
     const leads = await CrmLeadService.list(ctx.actorId, ctx.workspaceId, {
       stage: args.stage,

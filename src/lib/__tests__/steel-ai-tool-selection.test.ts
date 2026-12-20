@@ -901,7 +901,7 @@ describe('importing after an Apollo search', () => {
       selectSteelAiTools({
         available,
         message: 'importa esses',
-        previousMessages: ['quero uma nova lista de clínicas em Campinas'],
+        previousMessages: ['busque leads de clínicas em Campinas'],
       }).tools,
     )
     expect(picked).toContain('crm_apollo_propose_import')
