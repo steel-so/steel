@@ -28,10 +28,10 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsApolloImport,
   wantsExplicitApollo,
   wantsLeadEdit,
   wantsNewCampaign,
-  wantsApolloImport,
   wantsNewLeads,
 } from '../ai/tools/selection'
 import type { AnySteelAiTool } from '../ai/tools/types'
