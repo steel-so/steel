@@ -244,12 +244,22 @@ export function detectModules(text: string): ModuleKind[] {
 const NEW_LEADS_INTENT =
   /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|traz|achar|encontrar|puxar|puxe|gerar|gere) (uns |umas |alguns |algumas |os |as |uma )?(lista de )?(leads?|contatos|pessoas)\b|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+s em \w+|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
+/**
+ * "Quantos dentistas existem em Curitiba? só a prévia, sem importar": a count
+ * of people outside the CRM, which is the Apollo preview (0 credit).
+ */
+const PEOPLE_COUNT_PREVIEW =
+  /\bquant[oa]s (?!(leads?|clientes|contatos|chamados|tickets|tarefas|oportunidades|propostas|listas|usuarios|membros)\b)\w+ (existem|ha|tem) em \w+|\bso a previa\b|\bsem importar\b/
+
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
   /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|traz|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
 
 export function wantsExplicitApollo(text: string): boolean {
-  return APOLLO_EXPLICIT.test(normalizeText(text))
+  const normalized = normalizeText(text)
+  return (
+    APOLLO_EXPLICIT.test(normalized) || PEOPLE_COUNT_PREVIEW.test(normalized)
+  )
 }
 
 /** The user's own base: "do CRM", "da minha base", "meus leads". */
@@ -270,6 +280,7 @@ export function wantsNewLeads(text: string): boolean {
   if (/\bapollo\b/.test(normalized) === false && OWN_BASE.test(normalized)) {
     return false
   }
+  if (PEOPLE_COUNT_PREVIEW.test(normalized)) return true
   if (CRM_SCOPE.test(normalized) && !ACQUIRE_INTENT.test(normalized)) {
     return false
   }
