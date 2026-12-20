@@ -900,6 +900,9 @@ describe('routing of acquisition and campaign phrases', () => {
     'crie uma nova lista de clientes em Curitiba',
     'contatos de clientes em Curitiba',
     'me traz meus leads de Curitiba',
+    'me traz os leads de hoje',
+    'traz todos os leads quentes',
+    'traz os leads da lista',
   ])('keeps "%s" on the CRM path', (text) => {
     expect(wantsNewLeads(text)).toBe(false)
   })
