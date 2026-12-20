@@ -907,6 +907,17 @@ describe('importing after an Apollo search', () => {
     expect(picked).toContain('crm_apollo_propose_import')
   })
 
+  it('offers the import after the QA search "donos de clínicas em Santos"', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'importa os 20 primeiros',
+        previousMessages: ['busque donos de clínicas em Santos'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_apollo_propose_import')
+  })
+
   it('does not add the import proposal without a previous search', () => {
     const picked = names(
       selectSteelAiTools({ available, message: 'importa esses' }).tools,
