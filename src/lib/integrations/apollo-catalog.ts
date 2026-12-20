@@ -76,13 +76,44 @@ export interface CatalogSegmentLike {
   synonyms: string[]
 }
 
+/**
+ * Words people use for a segment that the stored synonyms may not carry (the
+ * catalog rows are seeded once). They count in matching, by segment slug.
+ */
+export const APOLLO_BUILTIN_SYNONYMS: Readonly<Record<string, string[]>> = {
+  saude: [
+    'dentista',
+    'dentistas',
+    'odontologia',
+    'odontologico',
+    'clinica odontologica',
+    'consultorio',
+    'fisioterapeuta',
+    'fisioterapia',
+    'psicologo',
+    'psicologia',
+    'nutricionista',
+    'enfermagem',
+    'laboratorio',
+    'farmacia',
+    'medicos',
+    'clinicas',
+    'hospitais',
+  ],
+}
+
 /** Best score of the query against the segment's name, slug and synonyms. */
 export function scoreSegment(
   query: string,
   segment: CatalogSegmentLike,
 ): number {
   const normalized = normalizeCatalogTerm(query)
-  const names = [segment.name, segment.slug, ...segment.synonyms]
+  const names = [
+    segment.name,
+    segment.slug,
+    ...segment.synonyms,
+    ...(APOLLO_BUILTIN_SYNONYMS[segment.slug] ?? []),
+  ]
   return Math.max(
     0,
     ...names.map((name) => matchScore(normalized, normalizeCatalogTerm(name))),
