@@ -190,7 +190,7 @@ export function SteelAgentRoutine({
                   )
                 }
               >
-                {agent.enabled ? 'Pausar' : 'Despausar'}
+                {agent.enabled ? 'Pausar' : 'Retomar'}
               </Button>
               <Button size='sm' variant='outline' onClick={() => open('edit')}>
                 Editar
