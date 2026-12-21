@@ -310,7 +310,7 @@ export function wantsNewCampaign(text: string): boolean {
 
 /** "Minhas listas", "listas de mailing", "quais listas eu tenho". */
 const MAILING_LISTS_ASK =
-  /\b(minhas|meus) listas?\b|\blistas? de mailing\b|\bmailing\b|\b(quais|liste|mostra|mostre|mostrar) (sao )?(as |todas as |minhas )?listas\b/
+  /\b(minhas|meus) listas?\b|\blistas? de mailing\b|\bmeus mailings\b|\b(quais|liste|mostra|mostre|mostrar) (sao )?(as |todas as |minhas )?listas( (eu|que eu) tenho)?$/
 
 /**
  * Asking for the user's own mailing lists: `crm_list_mailing_lists`, never

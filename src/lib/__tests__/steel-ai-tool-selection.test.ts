@@ -949,7 +949,13 @@ describe('asking for the own mailing lists', () => {
     'nova lista de dentistas em Campinas',
     'traz os leads de hoje',
     'me traz leads de clínica em Santos',
+    'busca no mailing o telefone da Ana',
+    'mostra listas de leads de Santos',
   ])('does not take "%s" as a lists question', (text) => {
     expect(wantsMailingLists(text)).toBe(false)
+  })
+
+  it('keeps the workspace search for a name lookup', () => {
+    expect(pick('busca no mailing o telefone da Ana')).toContain('ws_search')
   })
 })
