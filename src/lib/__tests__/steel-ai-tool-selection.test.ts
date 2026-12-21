@@ -880,7 +880,10 @@ describe('new campaign goes through the guided card only', () => {
 })
 
 describe('a draft-only campaign request', () => {
-  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
   const message =
     'quero criar uma campanha de boas-vindas para novos clientes de telecom em Santos, só rascunho, sem enviar nada'
 
