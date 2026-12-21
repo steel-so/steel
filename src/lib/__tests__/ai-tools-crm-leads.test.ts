@@ -539,6 +539,6 @@ describe('blank optional arguments', () => {
   it('keeps a blank company on update because it clears the field', () => {
     const parsed = crmUpdateLeadTool.parse({ leadId: 'lead_1', company: '' })
     expect(parsed.ok).toBe(true)
-    if (parsed.ok) expect(parsed.data.company).toBe('')
+    if (parsed.ok) expect(parsed.value.company).toBe('')
   })
 })
