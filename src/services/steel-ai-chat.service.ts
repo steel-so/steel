@@ -150,6 +150,11 @@ const MODULE_ORDER: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 const REFUSAL_REPLY =
   'Não posso ajudar com esse pedido. Tente reformular a pergunta.'
 const EMPTY_REPLY = 'Não consegui gerar uma resposta agora.'
+/** Identical read calls allowed in one request before the model is stopped. */
+const MAX_IDENTICAL_READS = 2
+const REPEATED_CALL_NOTE =
+  'Você já fez esta mesma consulta nesta resposta. Use o resultado anterior para responder; se ela deu erro, explique o erro ao usuário em vez de repetir.'
+
 /** Shown when the model only opened the guided campaign card. */
 const WIZARD_REPLY = 'Preencha o card abaixo para montar a campanha.'
 /** Sent (not persisted) when the model goes silent right after using tools. */
@@ -380,6 +385,8 @@ async function* runTurn(
 
   /** First result of the tools that run once per request. */
   const onePerTurn = new Map<string, { content: string; summary?: string }>()
+  /** How many times each read call (name + arguments) ran in this request. */
+  const readRuns = new Map<string, number>()
   /** Executes one tool call (or turns a write into a pending action). */
   async function* handleToolCall(
     toolCall: AiToolCall,
@@ -484,11 +491,21 @@ async function* runTurn(
       summary = error.message
     } else if (tool.kind === 'READ') {
       toolModules.push(tool.module)
-      // Apollo preview: an identical repeat (same name and arguments) reuses
-      // the first result, so totals do not change within one answer.
-      const turnKey = `${tool.name}:${stableJson(toolCall.arguments)}`
-      const reused = onePerTurn.get(turnKey)
-      if (reused) {
+      // Same name and arguments (any key order) count as one identical call;
+      // an identical Apollo preview reuses its first result in this request.
+      const runKey = `${tool.name}:${stableJson(toolCall.arguments)}`
+      const seen = readRuns.get(runKey) ?? 0
+      readRuns.set(runKey, seen + 1)
+      const reused = onePerTurn.get(runKey)
+      if (seen >= MAX_IDENTICAL_READS) {
+        // A loop on the same call (long chats): stop it and make the model
+        // answer with what it already has.
+        content = serializeToolResult({
+          status: 'error',
+          error: { code: 'REPEATED_CALL', message: REPEATED_CALL_NOTE },
+        })
+        summary = 'Consulta repetida'
+      } else if (reused) {
         content = reused.content
         status = 'done'
         summary = reused.summary
@@ -510,7 +527,7 @@ async function* runTurn(
           if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
         }
         if (run.ok && ONE_PER_TURN_TOOLS.has(tool.name)) {
-          onePerTurn.set(turnKey, {
+          onePerTurn.set(runKey, {
             content: run.content,
             summary: run.output.summary,
           })

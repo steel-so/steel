@@ -33,6 +33,7 @@ import {
   wantsExplicitApollo,
   wantsLeadCreate,
   wantsLeadEdit,
+  wantsMailingLists,
   wantsNewCampaign,
   wantsNewLeads,
 } from '../ai/tools/selection'
@@ -991,6 +992,42 @@ describe('importing after an Apollo search', () => {
       selectSteelAiTools({ available, message: 'importa esses' }).tools,
     )
     expect(picked).not.toContain('crm_apollo_propose_import')
+  })
+})
+
+describe('asking for the own mailing lists', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string) =>
+    names(selectSteelAiTools({ available, message }).tools)
+
+  it.each([
+    'minhas listas',
+    'quais são minhas listas de mailing?',
+    'mostra minhas listas',
+  ])('offers the list tool, not the search nor the card, for "%s"', (text) => {
+    expect(wantsMailingLists(text)).toBe(true)
+    const picked = pick(text)
+    expect(picked).toContain('crm_list_mailing_lists')
+    expect(picked).not.toContain('ws_search')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it.each([
+    'quero criar uma campanha com minhas listas',
+    'nova lista de dentistas em Campinas',
+    'traz os leads de hoje',
+    'me traz leads de clínica em Santos',
+    'busca no mailing o telefone da Ana',
+    'mostra listas de leads de Santos',
+  ])('does not take "%s" as a lists question', (text) => {
+    expect(wantsMailingLists(text)).toBe(false)
+  })
+
+  it('keeps the workspace search for a name lookup', () => {
+    expect(pick('busca no mailing o telefone da Ana')).toContain('ws_search')
   })
 })
 

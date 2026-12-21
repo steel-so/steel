@@ -338,6 +338,27 @@ export function wantsNewCampaign(text: string): boolean {
   return NEW_CAMPAIGN_INTENT.test(normalized) && !hasLaunchIntent(text)
 }
 
+/** "Minhas listas", "listas de mailing", "quais listas eu tenho". */
+const MAILING_LISTS_ASK =
+  /\b(minhas|meus) listas?\b|\blistas? de mailing\b|\bmeus mailings\b|\b(quais|liste|mostra|mostre|mostrar) (sao )?(as |todas as |minhas )?listas( (eu|que eu) tenho)?$/
+
+/**
+ * Asking for the user's own mailing lists: `crm_list_mailing_lists`, never
+ * the workspace search nor the campaign card. A new list, a campaign or a
+ * lead search keeps its own routing.
+ */
+export function wantsMailingLists(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    MAILING_LISTS_ASK.test(normalized) &&
+    !wantsNewLeads(text) &&
+    !wantsNewCampaign(text)
+  )
+}
+
+/** Tools that would answer "minhas listas" with the wrong thing. */
+const MY_LISTS_BLOCKED = new Set(['ws_search', 'crm_campaign_open_wizard'])
+
 /** Tools that would skip the guided campaign card (the card does it all). */
 const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_save_draft',
@@ -503,6 +524,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       (previous !== undefined &&
         wantsNewCampaign(previous) &&
         !hasLaunchIntent(input.message)))
+  const myLists = wantsMailingLists(input.message)
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   const available = input.available.filter(
@@ -515,6 +537,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         !(previous !== undefined && hasLaunchIntent(previous))
       ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
+      !(myLists && MY_LISTS_BLOCKED.has(tool.name)) &&
       !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
@@ -552,6 +575,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
+    ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
