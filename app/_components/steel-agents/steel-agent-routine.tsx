@@ -156,7 +156,7 @@ export function SteelAgentRoutine({
             </Badge>
           </div>
           <dl className='grid gap-1 text-muted-foreground text-xs sm:grid-cols-3'>
-            <div>
+            <div className='min-w-0 break-words'>
               <dt className='inline'>Roda: </dt>
               <dd className='inline'>
                 {agent.triggerType === 'SCHEDULE'
@@ -164,13 +164,13 @@ export function SteelAgentRoutine({
                   : routineWhenLabel(agent, events)}
               </dd>
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               <dt className='inline'>Próxima execução: </dt>
               <dd className='inline'>
                 {nextRunLabel(agent) ?? '—'}
               </dd>
             </div>
-            <div>
+            <div className='min-w-0 break-words'>
               <dt className='inline'>Última execução: </dt>
               <dd className='inline'>
                 {formatAgentDate(agent.lastRunAt, agent.timezone)}
@@ -190,7 +190,7 @@ export function SteelAgentRoutine({
                   )
                 }
               >
-                {agent.enabled ? 'Pausar' : 'Despausar'}
+                {agent.enabled ? 'Pausar' : 'Retomar'}
               </Button>
               <Button size='sm' variant='outline' onClick={() => open('edit')}>
                 Editar

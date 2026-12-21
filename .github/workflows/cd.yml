@@ -160,6 +160,10 @@ jobs:
           tags: |
             type=raw,value=${{ needs.version.outputs.version }}
             type=raw,value=sha-${{ needs.version.outputs.short_sha }}
+          # On workflow_run, github.sha is the CURRENT head of main, not the
+          # commit CI tested (head_sha): pin the revision label to the built one.
+          labels: |
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || inputs.sha }}
 
       # Only the dependency layer (pnpm install) is worth caching: every other
       # layer changes with each commit, and exporting them cost ~95 s per run.
@@ -209,7 +213,7 @@ jobs:
             NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_META_APP_ID=${{ secrets.NEXT_PUBLIC_META_APP_ID }}
             NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID=${{ secrets.NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID }}
-            NEXT_PUBLIC_SENTRY_RELEASE=${{ github.sha }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ github.event.workflow_run.head_sha || inputs.sha }}
             # Version skew protection across the rolling deploy (ADR 0038).
             NEXT_DEPLOYMENT_ID=${{ github.event.workflow_run.head_sha || inputs.sha }}
             NEXT_PUBLIC_SENTRY_ENVIRONMENT=production

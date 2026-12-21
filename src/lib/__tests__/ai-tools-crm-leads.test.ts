@@ -116,6 +116,22 @@ describe('crm_list_leads', () => {
     expect(svc.list).toHaveBeenCalledWith(ME, WS, { stage: undefined })
   })
 
+  it('filters by creation date, newest first', async () => {
+    svc.list.mockResolvedValue(
+      ok([
+        lead({ id: 'old', createdAt: '2026-10-01T12:00:00.000Z' }),
+        lead({ id: 'new', createdAt: '2026-10-05T15:00:00.000Z' }),
+        lead({ id: 'mid', createdAt: '2026-10-03T15:00:00.000Z' }),
+      ]),
+    )
+    const out = expectOk(
+      await run(crmListLeadsTool, { createdSince: '2026-10-03', limit: 1 }),
+    )
+    const data = out.data as { total: number; items: { id: string }[] }
+    expect(data.total).toBe(2)
+    expect(data.items.map((i) => i.id)).toEqual(['new'])
+  })
+
   it('filters by query, status, owner, source and score', async () => {
     svc.list.mockResolvedValue(ok(leads))
     const byQuery = expectOk(await run(crmListLeadsTool, { query: 'joao' }))
@@ -302,10 +318,11 @@ describe('crm_update_lead', () => {
     svc.getById.mockResolvedValue(
       err({ code: 'RESOURCE_NOT_FOUND', message: 'x' }),
     )
-    expectErr(
+    const out = expectErr(
       await previewOf(crmUpdateLeadTool, { leadId: 'nope', city: 'Rio' }),
       'RESOURCE_NOT_FOUND',
     )
+    expect(out.message).toContain('crm_list_leads')
   })
 
   it('executes the update without the id in the dto', async () => {

@@ -242,7 +242,7 @@ export function detectModules(text: string): ModuleKind[] {
 
 /** "Leads novos", "lista de leads", "nova busca" or a mention of Apollo. */
 const NEW_LEADS_INTENT =
-  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uma )?(lista de )?leads?\b|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
+  /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uns |umas |alguns |algumas |os |as |uma )?(lista de )?(leads?|contatos|pessoas)\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?(leads?|contatos|pessoas)\b|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b|tarefas\b|chamados\b|tickets\b|campanhas\b|mensagens\b|atendimentos\b|oportunidades\b|propostas\b|notas\b|usuarios\b)\w+ em \w+|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
 /** "Importa os 50 primeiros", "importa esses": acts on the last search. */
 const IMPORT_FOLLOW_UP = /\bimport\w*\b/
@@ -257,7 +257,7 @@ export function wantsApolloImport(text: string): boolean {
 
 /** Explicit Apollo wording: it wins even over "campanha" in the text. */
 const APOLLO_EXPLICIT =
-  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b/
+  /\bapollo\b|\b(buscar|busque|puxe|puxar|traga|trazer|achar|encontrar|gerar)\b.*\b(leads?|pessoas|contatos)\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?(leads?|contatos|pessoas)\b/
 
 export function wantsExplicitApollo(text: string): boolean {
   return APOLLO_EXPLICIT.test(normalizeText(text))
@@ -274,10 +274,29 @@ const OWN_BASE = /\bmeus leads\b|\bja tenho\b|\bja cadastrad/
 
 /** Prospecting verbs: "no CRM" is then only where the result goes. */
 const ACQUIRE_INTENT =
-  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\bnovos? leads?\b/
+  /\bapollo\b|prospec|\b(buscar|busque|puxar|puxe|trazer|traga|achar|encontrar|gerar|gere)\b.*\bleads?\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?leads?\b|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b|tarefas\b|chamados\b|tickets\b|campanhas\b|mensagens\b|atendimentos\b|oportunidades\b|propostas\b|notas\b|usuarios\b)\w+ em \w+|\bnovos? leads?\b/
+
+/**
+ * "Criar/cadastrar um lead com nome e telefone", "novo lead: Maria, telefone
+ * ...": one manual lead, never a prospecting search.
+ */
+const MANUAL_LEAD_CREATE =
+  /\b(criar|crie|cadastr\w+|adicion\w+|inclu\w+) ((um|uma|o|este|novo) )*lead\b|\bnovo lead\b.*(\d{8}|\btelefone\b|\bemail\b|\be mail\b|\borigem\b|\bnome\b)/
+const NOT_MANUAL_CREATE =
+  /\bapollo\b|prospec|\blista\b|campanha|\bnovos leads\b|\bleads? (de|do|da|dos|das) \w+ em \w+/
+
+export function wantsLeadCreate(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    MANUAL_LEAD_CREATE.test(normalized) &&
+    !NOT_MANUAL_CREATE.test(normalized) &&
+    !wantsLeadEdit(text)
+  )
+}
 
 export function wantsNewLeads(text: string): boolean {
   const normalized = normalizeText(text)
+  if (wantsLeadCreate(text)) return false
   if (/\bapollo\b/.test(normalized) === false && OWN_BASE.test(normalized)) {
     return false
   }
@@ -465,10 +484,13 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       (previous !== undefined &&
         wantsNewCampaign(previous) &&
         !LAUNCH_INTENT.test(normalizeText(input.message))))
+  // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
+  const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
-      !(listOnly && tool.name === 'crm_campaign_open_wizard'),
+      !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
+      !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
   const chosen = new Map<string, AnySteelAiTool>()
@@ -508,6 +530,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
+    ...(wantsLeadCreate(input.message) ? ['crm_create_lead'] : []),
   ])
   for (const name of intended) {
     const tool = byName.get(name)

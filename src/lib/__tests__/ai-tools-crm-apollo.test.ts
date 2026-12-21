@@ -123,6 +123,44 @@ describe('crm_apollo_preview_campaign', () => {
     expect(out.summary).toContain('0 crédito')
   })
 
+  it('summarizes the applied filters and the total per step', async () => {
+    svc.preview.mockResolvedValue(
+      ok({
+        ...previewDto,
+        funnel: [
+          { label: 'Cidade', totalEntries: 900 },
+          { label: 'Cargos', totalEntries: 340 },
+        ],
+        applied: { ...previewDto.applied, titles: ['Dono'] },
+      }),
+    )
+    const out = expectOk(await run(crmApolloPreviewCampaignTool, {}))
+    expect(out.summary).toContain('cidades Curitiba, Brazil')
+    expect(out.summary).toContain('cargos Dono')
+    expect(out.summary).toContain('Cidade: 900 → Cargos: 340')
+  })
+
+  it('names the segment, not a profession, for "dentistas em Curitiba"', async () => {
+    svc.preview.mockResolvedValue(
+      ok({ ...previewDto, totalEntries: 73314, funnel: [] }),
+    )
+    const out = expectOk(
+      await run(crmApolloPreviewCampaignTool, {
+        segment: 'dentistas',
+        cities: ['Curitiba, Brazil'],
+      }),
+    )
+    expect(out.summary).toContain('segmento Saúde')
+    expect(out.summary).toContain('sem filtro de cargo')
+    expect(out.summary).toContain('pessoas no segmento')
+  })
+
+  it('says there is no role filter when none was applied', async () => {
+    svc.preview.mockResolvedValue(ok(previewDto))
+    const out = expectOk(await run(crmApolloPreviewCampaignTool, {}))
+    expect(out.summary).toContain('sem filtro de cargo')
+  })
+
   it('clamps sampleSize to the maximum', () => {
     const parsed = expectOk(
       crmApolloPreviewCampaignTool.parse({ segment: 'x', sampleSize: 500 }),

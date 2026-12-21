@@ -70,7 +70,7 @@ export function ApolloSegmentPicker({
           ? 'Calculando o total...'
           : total !== null
             ? `Total estimado: ${numberFormat.format(total)} pessoas (0 crédito)`
-            : 'Preenche as palavras-chave e os códigos do segmento. Você pode editar depois.'}
+            : 'Preenche as palavras-chave do segmento. Você pode editar depois.'}
       </p>
     </div>
   )

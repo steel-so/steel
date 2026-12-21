@@ -574,6 +574,17 @@ export function SteelAiCampaignWizard({
                   Você ainda não tem listas de contatos.
                 </p>
               ) : null}
+              <Link
+                href={`/${slug}/crm/mailing-lists`}
+                target='_blank'
+                rel='noreferrer'
+                className='font-medium text-primary text-xs underline-offset-4 hover:underline'
+              >
+                Criar lista nova
+              </Link>
+              <p className='text-muted-foreground text-xs'>
+                Abre em outra aba. Ao voltar, a lista nova aparece aqui.
+              </p>
             </PhaseBody>
           ) : null}
 
