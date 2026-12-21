@@ -24,6 +24,7 @@ import { readSimulation } from '@/src/lib/ai/tools/simulation'
 import {
   ACTION_RESULT_PREFIX,
   parseToolResult,
+  toolErrorSummary,
   type ToolResultPayload,
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolCall } from '@/src/lib/ai/types'
@@ -94,7 +95,8 @@ export function toolCallStatusOf(
 
 function summaryOf(payload: ToolResultPayload): string | undefined {
   if (payload.status === 'canceled') return 'Ação cancelada'
-  return payload.summary ?? payload.error?.message
+  if (payload.summary !== undefined) return payload.summary
+  return payload.error ? toolErrorSummary(payload.error) : undefined
 }
 
 /**

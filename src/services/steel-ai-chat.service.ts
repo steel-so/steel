@@ -69,7 +69,10 @@ import {
   selectionSpecs,
   selectSteelAiTools,
 } from '@/src/lib/ai/tools/selection'
-import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
+import {
+  serializeToolResult,
+  toolErrorSummary,
+} from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import type {
   AiChatResponse,
@@ -478,7 +481,7 @@ async function* runTurn(
       const run = await runTool(memoryTool, ctx, toolCall.arguments)
       content = run.content
       status = run.ok ? 'done' : 'error'
-      summary = run.ok ? run.output.summary : run.error.message
+      summary = run.ok ? run.output.summary : toolErrorSummary(run.error)
       if (run.ok) memory = readMemoryRef(run.output.data) ?? undefined
     } else if (!tool) {
       const error = aiToolNotAllowed(
@@ -513,7 +516,7 @@ async function* runTurn(
         const run = await runReadTool(tool, ctx, toolCall.arguments)
         content = run.content
         status = run.ok ? 'done' : 'error'
-        summary = run.ok ? run.output.summary : run.error.message
+        summary = run.ok ? run.output.summary : toolErrorSummary(run.error)
         if (run.ok && tool.name === STEEL_SEARCH_TOOL_NAME) {
           const found = readCitations(run.output.data)
           if (found.length > 0) citations = found

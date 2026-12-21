@@ -30,6 +30,25 @@ export interface ToolResultPayload {
   note?: string
 }
 
+const REPEATED_SUMMARY = 'Consulta repetida'
+const INVALID_ARGS_SUMMARY = 'Não consegui aplicar esse filtro; ajustando a busca'
+
+/**
+ * One friendly line for the chat chip of a failed tool call. The raw
+ * `error.message` is written for the model (internal instructions, Zod
+ * issues) and must not reach the user.
+ */
+export function toolErrorSummary(error: {
+  code: string
+  message: string
+}): string {
+  if (error.code === 'REPEATED_CALL') return REPEATED_SUMMARY
+  if (error.message.startsWith('Argumentos inválidos')) {
+    return INVALID_ARGS_SUMMARY
+  }
+  return error.message
+}
+
 /** Max size of the JSON returned to the model for a single tool call. */
 export const TOOL_OUTPUT_MAX_BYTES = 20_000
 
