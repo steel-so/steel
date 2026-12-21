@@ -150,3 +150,22 @@ que o modelo não alcança.
   os rascunhos disponíveis (nome e id, no máximo 10), como a lista de listas
   do rascunho; a descrição manda usar o id de `crm_campaign_save_draft`, nunca
   o nome.
+
+## Adendo: card guiado completo e disparo pedido na conversa
+
+- O card guiado (ADR 0085) passou a coletar o que faltava para o rascunho
+  sair sem pendências: variáveis do template do WhatsApp (mesmas fontes do
+  editor manual; botão de URL começa em `link_code`), destino do link
+  (formulário, página de site ou link externo http/https, mais `utmMedium`),
+  remetente do e-mail e base legal (LGPD).
+- Remetente e base legal continuam decisão só do humano: quem os digita é a
+  pessoa, no card (ou na tela da campanha). Nenhuma ferramenta de IA os
+  preenche; `crm_campaign_save_draft` segue sem esses campos.
+- Quando o usuário pede para enviar o rascunho ("podemos enviar agora?"), o
+  agente chama `crm_campaign_propose_launch` com o `campaignId` da seção do
+  rascunho em andamento, no mesmo turno. A ferramenta é oferecida para esse
+  pedido mesmo sem palavra-chave do CRM (`wantsDraftLaunch`). Se houver
+  pendências, o agente diz o que falta; ele nunca manda "confirmar na tela"
+  sem ter proposto.
+- O disparo não mudou: só PROPÕE, o cartão de confirmação é obrigatório em
+  qualquer modo (inclusive Autopilot) e não existe ferramenta que envie direto.
