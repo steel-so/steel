@@ -187,8 +187,8 @@ export function SteelAgentRoutine({
                   run(
                     { enabled: !agent.enabled },
                     agent.enabled
-                      ? 'Agente pausado: o chat e a rotina ficam parados.'
-                      : 'Agente retomado: o chat e a rotina voltam a funcionar.',
+                      ? 'Agente pausado: não roda sozinho nem pode ser mencionado. O chat direto continua.'
+                      : 'Agente retomado: a rotina e as menções voltam a funcionar.',
                   )
                 }
               >
