@@ -1050,7 +1050,8 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     const rounds: Round[] = Array.from(
       { length: STEEL_AI_MAX_TOOL_ROUNDS },
       (_, i) => ({
-        response: { toolCalls: [call(`c${i}`, 'sd_list_tickets')] },
+        // Argumentos distintos por rodada: a mesma chamada repetida é barrada.
+        response: { toolCalls: [call(`c${i}`, 'sd_list_tickets', { page: i })] },
       }),
     )
     const fake = setup({ rounds, conversationOverrides: { title: 'x' } })
