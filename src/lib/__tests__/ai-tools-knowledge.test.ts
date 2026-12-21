@@ -16,6 +16,10 @@ const search = vi.mocked(AiKnowledgeSearchService)
 const ctx = { workspaceId: 'ws1', actorId: 'u1', source: 'assistant' as const }
 
 describe('steel_search tool', () => {
+  it('points to wiki_pages_list to list Wiki pages', () => {
+    expect(steelSearchTool.description).toContain('wiki_pages_list')
+  })
+
   it('should be a valid, platform-level read tool in the registry', () => {
     expect(STEEL_AI_TOOLS).toContain(steelSearchTool)
     expect(validateToolRegistry([steelSearchTool])).toEqual([])
