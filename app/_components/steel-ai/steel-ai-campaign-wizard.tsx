@@ -1358,7 +1358,7 @@ function LinkPhase({
         </p>
       ) : null}
       {destination.type !== '' ? (
-        <label className='block space-y-1 text-xs'>
+        <div className='block space-y-1 text-xs'>
           <span className='text-muted-foreground'>
             Origem nos relatórios (opcional)
           </span>
@@ -1375,7 +1375,7 @@ function LinkPhase({
               Use letras, números, "-" ou "_".
             </span>
           ) : null}
-        </label>
+        </div>
       ) : null}
     </PhaseBody>
   )
