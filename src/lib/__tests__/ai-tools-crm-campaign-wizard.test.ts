@@ -49,6 +49,7 @@ describe('crm_campaign_open_wizard', () => {
     const out = expectOk(await crmCampaignOpenWizardTool.execute(ctx, parsed))
     expect(out.data).toEqual({ wizard: true, campaignId: 'c1' })
     expect(out.note).toContain('Pare agora')
+    expect(out.note).toContain('crm_campaign_propose_launch')
     const fresh = expectOk(crmCampaignOpenWizardTool.parse({}))
     const none = expectOk(await crmCampaignOpenWizardTool.execute(ctx, fresh))
     expect(none.data).toEqual({ wizard: true, campaignId: null })

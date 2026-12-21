@@ -19,7 +19,7 @@ const Args = z.object({
 })
 
 const WAIT_NOTE =
-  'O card guiado da campanha foi exibido ao usuário. Pare agora: não faça perguntas em texto sobre a campanha nem chame outras ferramentas de campanha. O usuário preenche tudo no card.'
+  'O card guiado da campanha foi exibido ao usuário. Pare agora: não faça perguntas em texto sobre a campanha nem chame outras ferramentas de campanha. O usuário preenche tudo no card. Depois, se ele pedir para enviar o rascunho, chame crm_campaign_propose_launch com o campaignId do rascunho (nunca mande "confirmar na tela" sem chamá-la).'
 
 export const crmCampaignOpenWizardTool: SteelAiTool<z.output<typeof Args>> = {
   name: CAMPAIGN_WIZARD_TOOL_NAME,

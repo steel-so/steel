@@ -694,7 +694,7 @@ export function SteelAiCampaignWizard({
                 />
               ) : null}
               <label className='block space-y-1 text-xs'>
-                <span className='text-muted-foreground'>Base legal (LGPD)</span>
+                <span className='text-muted-foreground'>Base legal</span>
                 <select
                   aria-label='Base legal (LGPD)'
                   className='h-9 w-full rounded-md border border-input bg-background px-2 text-sm'

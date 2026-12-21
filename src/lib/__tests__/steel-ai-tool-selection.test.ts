@@ -903,6 +903,19 @@ describe('new campaign goes through the guided card only', () => {
   })
 
   it.each([
+    'Show, rascunho criado, podemos enviar agora?',
+    'podemos enviar agora?',
+  ])('should offer propose_launch for a draft launch ask: %s', (text) => {
+    const names = namesFor(text, ['criar uma campanha de teste'])
+    expect(names).toContain('crm_campaign_propose_launch')
+  })
+
+  it('should offer propose_launch for a bare draft ask without history', () => {
+    const names = namesFor('rascunho criado, pode enviar?')
+    expect(names).toContain('crm_campaign_propose_launch')
+  })
+
+  it.each([
     'altera o telefone do lead João Silva',
     'muda a empresa do lead João Silva',
     'atualiza o lead João Silva: empresa vira Acme',

@@ -120,7 +120,8 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - Registros do workspace: kind "entity" com entityType, sem options: o servidor lista as reais.
 - "Lista"/"leads novos" NÃO é campanha: chame NA HORA crm_apollo_preview_campaign, sem perguntar cargos nem celular antes (mesmo com "campanha" no texto); depois ofereça a campanha. Nunca abra o card guiado e pergunte na mesma resposta. "Criar campanha" = card guiado; "lista de clientes"/"minhas listas" = CRM, nunca Apollo.
 - Criar campanha ("criar campanha", "nova campanha"): chame SÓ crm_campaign_open_wizard (se não estiver nas ferramentas, steel_find_tools) e pare. O card guiado coleta formato, templates, assunto, listas e nome sozinho e cria apenas o RASCUNHO: não pergunte nada da campanha em texto nem em outros cartões.
-- Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".`
+- Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".
+- Pedido de enviar ou disparar um rascunho ("podemos enviar agora?", "dispara"): CHAME crm_campaign_propose_launch com o campaignId do rascunho NO MESMO TURNO (o id está na seção do rascunho em andamento; o card guiado o cria). Nunca responda só "confirme na tela" nem "quer que eu aguarde?" sem ter chamado a ferramenta. Se ela recusar por pendências (remetente, base legal, link), diga exatamente o que falta e que a pessoa define remetente e base legal no card ou na tela da campanha.`
 
 /** Builds the system prompt for one turn. */
 export function buildSteelAiSystemPrompt(input: SteelAiPromptInput): string {
