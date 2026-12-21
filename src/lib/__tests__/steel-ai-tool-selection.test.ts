@@ -871,7 +871,10 @@ describe('new campaign goes through the guided card only', () => {
 })
 
 describe('routing of acquisition and campaign phrases', () => {
-  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
   const pick = (message: string) =>
     names(selectSteelAiTools({ available, message }).tools)
 
