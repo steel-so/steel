@@ -129,6 +129,21 @@ import {
 /** Tool rounds per user message (the last one is forced to answer in text). */
 export const STEEL_AI_MAX_TOOL_ROUNDS = 8
 
+/** Read tools whose repeat in one request reuses the first result. */
+/** JSON with sorted keys, so equal arguments give equal text. */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+const ONE_PER_TURN_TOOLS = new Set(['crm_apollo_preview_campaign'])
+
 const DEFAULT_TIMEZONE = 'America/Sao_Paulo'
 const MODULE_ORDER: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 
@@ -363,6 +378,8 @@ async function* runTurn(
     firstRow = false
   }
 
+  /** First result of the tools that run once per request. */
+  const onePerTurn = new Map<string, { content: string; summary?: string }>()
   /** Executes one tool call (or turns a write into a pending action). */
   async function* handleToolCall(
     toolCall: AiToolCall,
@@ -467,21 +484,37 @@ async function* runTurn(
       summary = error.message
     } else if (tool.kind === 'READ') {
       toolModules.push(tool.module)
-      const run = await runReadTool(tool, ctx, toolCall.arguments)
-      content = run.content
-      status = run.ok ? 'done' : 'error'
-      summary = run.ok ? run.output.summary : run.error.message
-      if (run.ok && tool.name === STEEL_SEARCH_TOOL_NAME) {
-        const found = readCitations(run.output.data)
-        if (found.length > 0) citations = found
-      }
-      if (run.ok && CAMPAIGN_READ_CARD_TOOLS.has(tool.name)) {
-        campaignCard =
-          readCampaignCard(tool.name, run.output.data) ?? undefined
-      }
-      if (run.ok && tool.name === ASK_USER_CHOICE_TOOL_NAME) {
-        choiceCard = readChoiceCard(run.output.data) ?? undefined
-        if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
+      // Apollo preview: an identical repeat (same name and arguments) reuses
+      // the first result, so totals do not change within one answer.
+      const turnKey = `${tool.name}:${stableJson(toolCall.arguments)}`
+      const reused = onePerTurn.get(turnKey)
+      if (reused) {
+        content = reused.content
+        status = 'done'
+        summary = reused.summary
+      } else {
+        const run = await runReadTool(tool, ctx, toolCall.arguments)
+        content = run.content
+        status = run.ok ? 'done' : 'error'
+        summary = run.ok ? run.output.summary : run.error.message
+        if (run.ok && tool.name === STEEL_SEARCH_TOOL_NAME) {
+          const found = readCitations(run.output.data)
+          if (found.length > 0) citations = found
+        }
+        if (run.ok && CAMPAIGN_READ_CARD_TOOLS.has(tool.name)) {
+          campaignCard =
+            readCampaignCard(tool.name, run.output.data) ?? undefined
+        }
+        if (run.ok && tool.name === ASK_USER_CHOICE_TOOL_NAME) {
+          choiceCard = readChoiceCard(run.output.data) ?? undefined
+          if (choiceCard) raw = run.output.data as Prisma.InputJsonValue
+        }
+        if (run.ok && ONE_PER_TURN_TOOLS.has(tool.name)) {
+          onePerTurn.set(turnKey, {
+            content: run.content,
+            summary: run.output.summary,
+          })
+        }
       }
     } else if (
       input.mode === 'AUTOPILOT' &&
