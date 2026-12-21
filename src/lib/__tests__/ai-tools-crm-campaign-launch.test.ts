@@ -284,43 +284,22 @@ describe('crm_campaign_propose_launch', () => {
     )
   })
 
-  it('lists the drafts (name and id, max 10) when the id is unknown', async () => {
+  it('does not list other drafts when the id is unknown', async () => {
     plan.mockResolvedValue(err(crmCampaignNotFound()))
-    const rows = Array.from({ length: 12 }, (_, i) => ({
-      id: `d${i}`,
-      name: `Rascunho ${i}`,
-      status: 'DRAFT',
-      email: 'x@y.com',
-    }))
     listCampaigns.mockResolvedValue(
       ok([
-        { id: 'sent-1', name: 'Enviada', status: 'COMPLETED' },
-        ...rows,
+        { id: 'd0', name: 'Rascunho 0', status: 'DRAFT' },
       ] as never),
     )
 
-    const result = await previewOf(crmCampaignProposeLaunchTool, {
-      campaignId: 'Clínicas',
-    })
-
-    const error = expectErr(result, 'VALIDATION_ERROR')
-    expect(error.message).toContain('nunca o nome')
-    expect(error.message).toContain('“Rascunho 0” (id d0)')
-    expect(error.message).toContain('(id d9)')
-    expect(error.message).not.toContain('(id d10)')
-    expect(error.message).not.toContain('Enviada')
-    expect(error.message).not.toContain('x@y.com')
-  })
-
-  it('points to the save-draft tool when there are no drafts', async () => {
-    plan.mockResolvedValue(err(crmCampaignNotFound()))
-    listCampaigns.mockResolvedValue(ok([] as never))
-
     const error = expectErr(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'x' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'Clínicas' }),
       'VALIDATION_ERROR',
     )
+    expect(error.message).toContain('nunca do nome')
     expect(error.message).toContain('crm_campaign_save_draft')
+    expect(error.message).not.toContain('Rascunho 0')
+    expect(error.message).not.toContain('d0')
   })
 
   it('tells the model to use the returned id, never the name', () => {
