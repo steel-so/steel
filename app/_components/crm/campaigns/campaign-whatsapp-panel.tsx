@@ -24,105 +24,30 @@ import { cn } from '@/lib/utils'
 import { useWhatsAppTemplates } from '@/src/hooks/use-whatsapp-templates'
 import { TEMPLATE_QUALITY } from '@/src/lib/whatsapp/button-editor'
 import type {
-  CrmCampaignCustomFieldEntity,
   CrmCampaignCustomFieldOptionDTO,
   CrmCampaignOptionsDTO,
   CrmCampaignQuickReplyOptionDTO,
   CrmCampaignVariableSourceDTO,
-  CrmCampaignVariableSourceKind,
   CrmCampaignWhatsAppTemplateOptionDTO,
-  CrmCampaignWhatsAppVariablesDTO,
 } from '@/types/crm-campaign'
 import { CreateCallout, CreateLinkButton } from './campaign-create-callout'
 import type { CampaignDraft, DraftChange } from './campaign-draft'
-import {
-  CUSTOM_FIELD_ENTITY_LABEL,
-  VARIABLE_SOURCE_LABEL,
-} from './campaign-labels'
 import {
   fillTemplateText,
   fillZapiText,
   SAMPLE_NAME,
   WhatsAppBubble,
 } from './campaign-previews'
-
-const EMPTY_VARIABLES: CrmCampaignWhatsAppVariablesDTO = {
-  header: {},
-  body: {},
-  buttons: {},
-}
-
-type VariableGroup = keyof CrmCampaignWhatsAppVariablesDTO
-
-function variableSlots(template: CrmCampaignWhatsAppTemplateOptionDTO) {
-  const slots: { group: VariableGroup; key: string; label: string }[] = []
-  for (let i = 1; i <= template.fields.headerVariables; i += 1) {
-    slots.push({ group: 'header', key: String(i), label: `Cabeçalho {{${i}}}` })
-  }
-  for (let i = 1; i <= template.fields.bodyVariables; i += 1) {
-    slots.push({ group: 'body', key: String(i), label: `Mensagem {{${i}}}` })
-  }
-  for (const index of template.fields.urlButtons) {
-    const button = template.buttons[index]
-    slots.push({
-      group: 'buttons',
-      key: String(index),
-      label: `Botão “${button?.label ?? index + 1}” (fim da URL)`,
-    })
-  }
-  return slots
-}
-
-/**
- * Starting mapping of a template: every dynamic URL button takes the
- * campaign link code — the button's base URL points to the click redirect
- * (`…/api/crm/campaigns/c/{{1}}`), so each contact opens their tracked link.
- */
-export function defaultTemplateVariables(
-  template: CrmCampaignWhatsAppTemplateOptionDTO,
-): CrmCampaignWhatsAppVariablesDTO {
-  const buttons: Record<string, CrmCampaignVariableSourceDTO> = {}
-  for (const index of template.fields.urlButtons) {
-    buttons[String(index)] = { source: 'link_code' }
-  }
-  return { header: {}, body: {}, buttons }
-}
-
-const CUSTOM_FIELD_PREFIX = 'custom_field:'
-
-const BASE_SOURCE_ITEMS = (
-  Object.keys(VARIABLE_SOURCE_LABEL) as CrmCampaignVariableSourceKind[]
-)
-  .filter((value) => value !== 'custom_field')
-  .map((value) => ({
-    value: value as string,
-    label: VARIABLE_SOURCE_LABEL[value],
-  }))
-
-function customFieldItems(fields: CrmCampaignCustomFieldOptionDTO[]) {
-  return fields.map((field) => ({
-    value: `${CUSTOM_FIELD_PREFIX}${field.entity}:${field.key}`,
-    label: `${CUSTOM_FIELD_ENTITY_LABEL[field.entity]} › ${field.label}`,
-  }))
-}
-
-function sourceSelectValue(current: CrmCampaignVariableSourceDTO | undefined) {
-  if (!current) return null
-  if (current.source !== 'custom_field') return current.source
-  return `${CUSTOM_FIELD_PREFIX}${current.entity}:${current.key}`
-}
-
-function sourceFromSelectValue(value: string): CrmCampaignVariableSourceDTO {
-  if (!value.startsWith(CUSTOM_FIELD_PREFIX)) {
-    return { source: value as CrmCampaignVariableSourceKind }
-  }
-  const [entity, ...key] = value.slice(CUSTOM_FIELD_PREFIX.length).split(':')
-  return {
-    source: 'custom_field',
-    entity: entity as CrmCampaignCustomFieldEntity,
-    key: key.join(':'),
-  }
-}
+import {
+  BASE_SOURCE_ITEMS,
+  customFieldItems,
+  defaultTemplateVariables,
+  EMPTY_VARIABLES,
+  sourceFromSelectValue,
+  sourceSelectValue,
+  type VariableGroup,
+  variableSlots,
+} from './campaign-variables'
 
 const HEADER_LABEL: Record<string, string> = {
   IMAGE: 'Imagem',
