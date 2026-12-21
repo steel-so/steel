@@ -59,7 +59,7 @@ function list(over: Partial<AiSkillListDTO> = {}): AiSkillListDTO {
 
 function setup(data = list()) {
   return mockFetch([
-    { match: /\/ai\/skills$/, data },
+    { match: /\/ai\/skills(\?agentId=.*)?$/, data },
     {
       match: '/agents/catalog',
       data: {
