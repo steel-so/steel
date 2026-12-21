@@ -4,6 +4,7 @@ import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
 import type { SteelAiTool } from '../types'
 import {
   matchesQuery,
+  normalize,
   pageParameters,
   pageSchema,
   paginate,
@@ -18,6 +19,16 @@ const ListMailingListsArgs = z.object({
   includeArchived: z.boolean().nullish(),
   ...pageSchema,
 })
+
+const GENERIC_QUERY_WORDS =
+  /\b(minhas?|meus?|nossas?|todas?|todos?|as|os|a|o|de|da|do|das|dos|lista|listas|mailing|contatos?)\b/g
+
+/** "listas" or "minhas listas" is the ask, not a name filter: drop those. */
+function cleanQuery(query: string | null | undefined): string | undefined {
+  if (!query) return undefined
+  const rest = normalize(query).replace(GENERIC_QUERY_WORDS, ' ').trim()
+  return rest.replace(/\s+/g, ' ') || undefined
+}
 
 export const crmListMailingListsTool: SteelAiTool<
   z.output<typeof ListMailingListsArgs>
@@ -53,7 +64,7 @@ export const crmListMailingListsTool: SteelAiTool<
     )
     if (!lists.ok) return lists
     const filtered = lists.value.filter((list) =>
-      matchesQuery(args.query ?? undefined, [list.name, list.description]),
+      matchesQuery(cleanQuery(args.query), [list.name, list.description]),
     )
     const page = paginate(filtered, args, (list) => ({
       id: list.id,

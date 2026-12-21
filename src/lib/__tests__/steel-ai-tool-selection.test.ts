@@ -30,6 +30,7 @@ import {
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
   wantsExplicitApollo,
+  wantsLeadCreate,
   wantsLeadEdit,
   wantsNewCampaign,
   wantsNewLeads,
@@ -591,6 +592,58 @@ describe('new leads go to Apollo, not to the CRM list', () => {
   })
 })
 
+describe('creating one lead by hand', () => {
+  it.each([
+    'criar lead qa-lead-382b com telefone 11944443333, origem Cadastro manual',
+    'crie um lead com nome qa-lead-382, telefone 11955554444',
+    'novo lead: Maria QA 382, telefone 11955554444',
+  ])('offers crm_create_lead and no Apollo for "%s"', (message) => {
+    expect(wantsLeadCreate(message)).toBe(true)
+    expect(wantsNewLeads(message)).toBe(false)
+  })
+
+  it.each([
+    'prospecte clínicas em Curitiba',
+    'quero novos leads de saúde no apollo',
+    'criar uma lista de leads do segmento saúde',
+    'criar campanha para os leads',
+    'novo lead de clínicas em Curitiba',
+    'inclua o telefone 11999990000 no lead qa-lead-382',
+    'atualiza o lead X: crie telefone novo',
+  ])('does not read "%s" as a manual create', (message) => {
+    expect(wantsLeadCreate(message)).toBe(false)
+  })
+
+  it('still lets "novo lead de clínicas" prospect', () => {
+    expect(wantsNewLeads('novo lead de clínicas em Curitiba')).toBe(true)
+  })
+
+  describe('with the real registry', () => {
+    const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+    const pick = (message: string) =>
+      names(selectSteelAiTools({ available, message }).tools)
+
+    it('selects crm_create_lead for a manual create with a phone', () => {
+      const picked = pick('criar lead qa-lead-382b com telefone 11944443333')
+      expect(picked).toContain('crm_create_lead')
+      expect(picked).not.toContain('crm_apollo_propose_import')
+    })
+
+    it('does not select crm_create_lead to prospect clinics', () => {
+      const picked = pick('prospecte clínicas em Curitiba')
+      expect(picked).not.toContain('crm_create_lead')
+      expect(picked).toContain('crm_apollo_preview_campaign')
+    })
+
+    it.each([
+      'criar um lead de clínicas em Curitiba',
+      'novo lead de clínicas em Curitiba',
+    ])('reads "%s" as a segment search, not a manual create', (message) => {
+      expect(wantsLeadCreate(message)).toBe(false)
+    })
+  })
+})
+
 describe('counting CRM leads uses the CRM list tool', () => {
   const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
   const namesFor = (message: string) =>
@@ -907,5 +960,58 @@ describe('a draft-only campaign request', () => {
     expect(picked).toContain('crm_campaign_open_wizard')
     expect(picked).not.toContain('crm_campaign_propose_launch')
     expect(picked).not.toContain('crm_campaign_save_draft')
+  })
+})
+
+describe('routing of acquisition and campaign phrases', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string) =>
+    names(selectSteelAiTools({ available, message }).tools)
+
+  it.each([
+    'quero uma nova lista de clínicas em Campinas',
+    'me traz uns leads de clínica em Santos',
+    'contatos de hospitais em Curitiba só dono ou diretor',
+    'traz alguns leads de dentistas em Santos',
+  ])('sends "%s" to the Apollo preview, not the wizard or the CRM', (text) => {
+    expect(wantsNewLeads(text)).toBe(true)
+    const picked = pick(text)
+    expect(picked).toContain('crm_apollo_preview_campaign')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('opens only the card for a prospecting campaign request', () => {
+    const picked = pick(
+      'quero criar uma campanha de prospecção de saúde em Santos',
+    )
+    expect(picked).toContain('crm_campaign_open_wizard')
+    expect(picked).not.toContain('crm_apollo_preview_campaign')
+    expect(picked).not.toContain('crm_apollo_propose_import')
+  })
+
+  it.each([
+    'me traz leads de clínica em Santos',
+    'traz uns 50 contatos de dentistas em Santos',
+    'contatos de dentista em Santos',
+    'nova lista de dentistas em Campinas',
+  ])('treats "%s" as new acquisition', (text) => {
+    expect(wantsNewLeads(text)).toBe(true)
+  })
+
+  it.each([
+    'crie uma nova lista de clientes em Curitiba',
+    'contatos de clientes em Curitiba',
+    'me traz meus leads de Curitiba',
+    'me traz os leads de hoje',
+    'traz todos os leads quentes',
+    'traz os leads da lista',
+    'crie uma nova lista de tarefas em Campinas',
+    'nova lista de chamados em Santos',
+    'nova lista de atendimentos em Santos',
+  ])('keeps "%s" on the CRM path', (text) => {
+    expect(wantsNewLeads(text)).toBe(false)
   })
 })

@@ -7,6 +7,7 @@ import {
   renderWithQuery,
 } from '@/src/__tests__/component-utils'
 import type { SteelAgentDTO } from '@/types/steel-agent'
+import { describeCron } from '../steel-agent-labels'
 import { SteelAgentRoutine } from '../steel-agent-routine'
 
 vi.mock('@/lib/notify', () => ({
@@ -129,10 +130,10 @@ describe('<SteelAgentRoutine />', () => {
     )
   })
 
-  it('offers "Despausar" for a paused routine', async () => {
+  it('offers "Retomar" for a paused routine', async () => {
     const spy = setup(makeAgent({ ...scheduled, enabled: false }))
     expect(screen.getByText('Pausada')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Despausar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retomar' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
         enabled: true,
@@ -166,5 +167,17 @@ describe('<SteelAgentRoutine />', () => {
         eventKey: null,
       }),
     )
+  })
+})
+
+describe('describeCron()', () => {
+  it.each([
+    ['0 9 * * 1-5', 'Dias úteis às 09:00'],
+    ['30 7 * * *', 'Todo dia às 07:30'],
+    ['0 9 * * 1', 'Segundas às 09:00'],
+    ['0 8 15 * *', 'Dia 15 de cada mês às 08:00'],
+    ['*/5 * * * *', 'Cron */5 * * * *'],
+  ])('describes %s in Portuguese', (cron, label) => {
+    expect(describeCron(cron)).toBe(label)
   })
 })

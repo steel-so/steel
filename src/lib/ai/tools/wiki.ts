@@ -58,7 +58,7 @@ export const wikiPagesListTool: SteelAiTool<z.output<typeof ListArgs>> = {
   onDemand: true,
   kind: 'READ',
   description:
-    'Lista as páginas da Wiki do workspace (título, página-mãe, se está publicada e a data da última edição). Filtre por parte do título com `query`. Para ler o conteúdo de uma página use wiki_page_get; para responder perguntas de "como fazemos…" prefira steel_search.',
+    'Lista as páginas da Wiki do workspace (título, página-mãe, se está publicada e a data da última edição). Use para "quais páginas da Wiki existem" (steel_search não lista páginas). Filtre por parte do título com `query`. Para ler o conteúdo de uma página use wiki_page_get; para responder perguntas de "como fazemos…" prefira steel_search.',
   parameters: {
     type: 'object',
     properties: {
