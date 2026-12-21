@@ -152,7 +152,7 @@ export function SteelAgentRoutine({
               {agent.name} · {routineWhenLabel(agent, events)}
             </p>
             <Badge variant={agent.enabled ? 'secondary' : 'outline'}>
-              {agent.enabled ? 'Agente ativo' : 'Agente pausado'}
+              {agent.enabled ? 'Rotina ativa' : 'Rotina pausada'}
             </Badge>
           </div>
           <dl className='grid gap-1 text-muted-foreground text-xs sm:grid-cols-3'>
@@ -187,12 +187,12 @@ export function SteelAgentRoutine({
                   run(
                     { enabled: !agent.enabled },
                     agent.enabled
-                      ? 'Agente pausado: não roda sozinho nem pode ser mencionado. O chat direto continua.'
-                      : 'Agente retomado: a rotina e as menções voltam a funcionar.',
+                      ? 'Rotina pausada: o agente não roda sozinho nem responde a @menção.'
+                      : 'Rotina retomada: o agente volta a rodar sozinho e a responder a @menção.',
                   )
                 }
               >
-                {agent.enabled ? 'Pausar agente' : 'Retomar agente'}
+                {agent.enabled ? 'Pausar rotina' : 'Retomar rotina'}
               </Button>
               <Button size='sm' variant='outline' onClick={() => open('edit')}>
                 Editar

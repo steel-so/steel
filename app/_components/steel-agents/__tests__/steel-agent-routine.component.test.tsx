@@ -107,7 +107,7 @@ describe('<SteelAgentRoutine />', () => {
       makeAgent({ ...scheduled, createdById: 'u1', canEdit: false }),
     )
     expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Pausar agente' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pausar rotina' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Nova rotina' })).toBeNull()
@@ -116,13 +116,13 @@ describe('<SteelAgentRoutine />', () => {
   it('lists the routine with its schedule, next run and state', () => {
     setup(makeAgent(scheduled))
     expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
-    expect(screen.getByText('Agente ativo')).toBeTruthy()
+    expect(screen.getByText('Rotina ativa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Nova rotina' })).toBeNull()
   })
 
   it('pauses an active routine', async () => {
     const spy = setup(makeAgent(scheduled))
-    fireEvent.click(screen.getByRole('button', { name: 'Pausar agente' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar rotina' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
         enabled: false,
@@ -130,10 +130,10 @@ describe('<SteelAgentRoutine />', () => {
     )
   })
 
-  it('offers "Retomar agente" for a paused agent', async () => {
+  it('offers "Retomar rotina" for a paused routine', async () => {
     const spy = setup(makeAgent({ ...scheduled, enabled: false }))
-    expect(screen.getByText('Agente pausado')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Retomar agente' }))
+    expect(screen.getByText('Rotina pausada')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retomar rotina' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
         enabled: true,
