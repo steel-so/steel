@@ -244,6 +244,19 @@ export function detectModules(text: string): ModuleKind[] {
 const NEW_LEADS_INTENT =
   /\bapollo\b|prospec|\bnovos? (leads?|contatos?|pessoas|busca)\b|\bnova busca\b|\blista de leads\b|\b(buscar|busque|trazer|traga|achar|encontrar|puxar|puxe|gerar|gere) (uns |umas |alguns |algumas |os |as |uma )?(lista de )?(leads?|contatos|pessoas)\b|\btraz (uns |umas |alguns |algumas |uma )?(\d+ )?(lista de )?(leads?|contatos|pessoas)\b|\bnovas? listas? (de|do|da|dos|das) (?!clientes\b|tarefas\b|chamados\b|tickets\b|campanhas\b|mensagens\b|atendimentos\b|oportunidades\b|propostas\b|notas\b|usuarios\b)\w+ em \w+|\bcontatos (de|do|da|dos|das) (?!clientes\b)\w+ em \w+|\blistas? (do|de|da) (segmento|setor|ramo|nicho)\b|\bme (traga|monte|faca|passe|de|gere|arrume) (uma )?(nova )?lista (de|do|da) (leads?|segmento|setor|ramo|nicho)\b/
 
+/** "Importa os 50 primeiros", "importa esses": acts on the last search. */
+const IMPORT_FOLLOW_UP = /\bimport\w*\b/
+// A negated import ('só a prévia, sem importar', 'não importe') is no follow-up.
+const NOT_APOLLO_IMPORT =
+  /\b(csv|planilha|arquivo|excel|xlsx)\b|\bsem importar\b|\bnao import\w*\b/
+
+export function wantsApolloImport(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    IMPORT_FOLLOW_UP.test(normalized) && !NOT_APOLLO_IMPORT.test(normalized)
+  )
+}
+
 /**
  * "Quantos dentistas existem em Curitiba? só a prévia, sem importar": a count
  * of people outside the CRM, which is the Apollo preview (0 credit).
@@ -550,11 +563,18 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
 
   // The tool the request is plainly about enters even when the platform tools
   // already used the budget: a few hundred tokens beat answering in text.
+  // "Importa esses" after an Apollo search: the import proposal is offered
+  // so the model does not repeat the preview.
+  const importFollowUp =
+    wantsApolloImport(input.message) &&
+    ((input.pinned ?? []).some((name) => name.startsWith('crm_apollo_')) ||
+      (previous !== undefined && wantsNewLeads(previous)))
   const intended = new Set<string>([
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
+    ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']

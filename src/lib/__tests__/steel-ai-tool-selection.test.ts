@@ -29,6 +29,7 @@ import {
   selectionSpecs,
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
+  wantsApolloImport,
   wantsExplicitApollo,
   wantsLeadCreate,
   wantsLeadEdit,
@@ -930,6 +931,67 @@ describe('new campaign goes through the guided card only', () => {
     ]) {
       expect(wantsLeadEdit(message)).toBe(false)
     }
+  })
+})
+
+describe('importing after an Apollo search', () => {
+  const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+
+  it.each(['importa os 50 primeiros', 'importa esses', 'Importe 30'])(
+    'reads "%s" as an import follow-up',
+    (message) => {
+      expect(wantsApolloImport(message)).toBe(true)
+    },
+  )
+
+  it('does not read a file import as an Apollo import', () => {
+    expect(wantsApolloImport('importar leads de uma planilha csv')).toBe(false)
+  })
+
+  it('does not read a negated import as an Apollo import', () => {
+    expect(wantsApolloImport('só a prévia, sem importar')).toBe(false)
+    expect(wantsApolloImport('não importe ainda')).toBe(false)
+  })
+
+  it('offers the import proposal when an Apollo tool was used before', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'importa os 50 primeiros',
+        pinned: ['crm_apollo_preview_campaign'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_apollo_propose_import')
+  })
+
+  it('offers the import proposal when the last message was a search', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'importa esses',
+        previousMessages: ['busque leads de clínicas em Campinas'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_apollo_propose_import')
+  })
+
+  it('offers the import after the QA search "donos de clínicas em Santos"', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'importa os 20 primeiros',
+        previousMessages: ['busque donos de clínicas em Santos'],
+        pinned: ['crm_apollo_preview_campaign'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_apollo_propose_import')
+  })
+
+  it('does not add the import proposal without a previous search', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'importa esses' }).tools,
+    )
+    expect(picked).not.toContain('crm_apollo_propose_import')
   })
 })
 

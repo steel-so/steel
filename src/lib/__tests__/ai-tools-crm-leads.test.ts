@@ -546,3 +546,16 @@ describe('crm_reopen_lead', () => {
     expectErr(await run(crmReopenLeadTool, args), 'DATABASE_ERROR')
   })
 })
+
+describe('blank optional arguments', () => {
+  it('treats a blank query as not set instead of a validation error', () => {
+    expect(crmListLeadsTool.parse({ query: '' }).ok).toBe(true)
+    expect(crmListLeadsTool.parse({ query: '   ', limit: 5 }).ok).toBe(true)
+  })
+
+  it('keeps a blank company on update because it clears the field', () => {
+    const parsed = crmUpdateLeadTool.parse({ leadId: 'lead_1', company: '' })
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.value.company).toBe('')
+  })
+})
