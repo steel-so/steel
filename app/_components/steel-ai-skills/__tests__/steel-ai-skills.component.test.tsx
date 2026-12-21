@@ -59,7 +59,7 @@ function list(over: Partial<AiSkillListDTO> = {}): AiSkillListDTO {
 
 function setup(data = list()) {
   return mockFetch([
-    { match: /\/ai\/skills$/, data },
+    { match: /\/ai\/skills(\?agentId=.*)?$/, data },
     {
       match: '/agents/catalog',
       data: {
@@ -232,6 +232,18 @@ describe('<SteelAiSkillsPage />', () => {
     expect(
       screen.getByRole('button', { name: 'Usar /sla no chat' }),
     ).toBeTruthy()
+  })
+
+  it('opens the chat of the owning agent from "Usar no chat"', async () => {
+    setup()
+    renderSteelAi(
+      <SteelAiSkillsPage workspaceId='ws_1' slug='acme' agentId='agt_1' />,
+    )
+    expect(
+      (await screen.findByLabelText('Usar /resumo no chat')).getAttribute(
+        'href',
+      ),
+    ).toBe('/acme/ai?agent=agt_1&skill=resumo')
   })
 
   it('toggles a built-in', async () => {
