@@ -344,7 +344,7 @@ const CAMPAIGN_WORDS = /\b(campanhas?|rascunhos?|disparos?)\b/
 export function wantsDraftLaunch(
   text: string,
   previous?: string,
-  pinned: string[] = [],
+  pinned: readonly string[] = [],
 ): boolean {
   if (!hasLaunchIntent(text)) return false
   return (

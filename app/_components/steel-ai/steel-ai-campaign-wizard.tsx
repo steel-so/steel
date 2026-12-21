@@ -1190,7 +1190,7 @@ function VariablesPhase({
         Escolha de onde sai cada valor. O botão de link usa o código do link.
       </p>
       {slots.map((slot) => {
-        const current = variables[slot.group][slot.key]
+        const current = variables[slot.group]?.[slot.key]
         const set = (value: NonNullable<typeof current>) =>
           onChange({
             ...variables,
