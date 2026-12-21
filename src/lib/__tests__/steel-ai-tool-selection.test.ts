@@ -922,3 +922,56 @@ describe('new campaign goes through the guided card only', () => {
     }
   })
 })
+
+describe('routing of acquisition and campaign phrases', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string) =>
+    names(selectSteelAiTools({ available, message }).tools)
+
+  it.each([
+    'quero uma nova lista de clínicas em Campinas',
+    'me traz uns leads de clínica em Santos',
+    'contatos de hospitais em Curitiba só dono ou diretor',
+    'traz alguns leads de dentistas em Santos',
+  ])('sends "%s" to the Apollo preview, not the wizard or the CRM', (text) => {
+    expect(wantsNewLeads(text)).toBe(true)
+    const picked = pick(text)
+    expect(picked).toContain('crm_apollo_preview_campaign')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('opens only the card for a prospecting campaign request', () => {
+    const picked = pick(
+      'quero criar uma campanha de prospecção de saúde em Santos',
+    )
+    expect(picked).toContain('crm_campaign_open_wizard')
+    expect(picked).not.toContain('crm_apollo_preview_campaign')
+    expect(picked).not.toContain('crm_apollo_propose_import')
+  })
+
+  it.each([
+    'me traz leads de clínica em Santos',
+    'traz uns 50 contatos de dentistas em Santos',
+    'contatos de dentista em Santos',
+    'nova lista de dentistas em Campinas',
+  ])('treats "%s" as new acquisition', (text) => {
+    expect(wantsNewLeads(text)).toBe(true)
+  })
+
+  it.each([
+    'crie uma nova lista de clientes em Curitiba',
+    'contatos de clientes em Curitiba',
+    'me traz meus leads de Curitiba',
+    'me traz os leads de hoje',
+    'traz todos os leads quentes',
+    'traz os leads da lista',
+    'crie uma nova lista de tarefas em Campinas',
+    'nova lista de chamados em Santos',
+    'nova lista de atendimentos em Santos',
+  ])('keeps "%s" on the CRM path', (text) => {
+    expect(wantsNewLeads(text)).toBe(false)
+  })
+})
