@@ -107,7 +107,7 @@ describe('<SteelAgentRoutine />', () => {
       makeAgent({ ...scheduled, createdById: 'u1', canEdit: false }),
     )
     expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pausar agente' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remover' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Nova rotina' })).toBeNull()
@@ -116,13 +116,13 @@ describe('<SteelAgentRoutine />', () => {
   it('lists the routine with its schedule, next run and state', () => {
     setup(makeAgent(scheduled))
     expect(screen.getByText(/Triagem · Dias úteis às 8h/)).toBeTruthy()
-    expect(screen.getByText('Ativa')).toBeTruthy()
+    expect(screen.getByText('Agente ativo')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Nova rotina' })).toBeNull()
   })
 
   it('pauses an active routine', async () => {
     const spy = setup(makeAgent(scheduled))
-    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar agente' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
         enabled: false,
@@ -130,10 +130,10 @@ describe('<SteelAgentRoutine />', () => {
     )
   })
 
-  it('offers "Retomar" for a paused routine', async () => {
+  it('offers "Retomar agente" for a paused agent', async () => {
     const spy = setup(makeAgent({ ...scheduled, enabled: false }))
-    expect(screen.getByText('Pausada')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Retomar' }))
+    expect(screen.getByText('Agente pausado')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retomar agente' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toMatchObject({
         enabled: true,
@@ -158,7 +158,7 @@ describe('<SteelAgentRoutine />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(patches(spy)).toHaveLength(0)
-    expect(within(dialog).getByText(/continua no modo Ambos/)).toBeTruthy()
+    expect(within(dialog).getByText(/continua conversando no chat/)).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({

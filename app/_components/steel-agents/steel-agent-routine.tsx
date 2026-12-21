@@ -68,7 +68,7 @@ export function SteelAgentRoutine({
   })
   const hasRoutine = agent.triggerType !== 'MANUAL'
   const keepsBoth =
-    agent.mode === 'BOTH' ? ' O agente continua no modo Ambos.' : ''
+    agent.mode === 'BOTH' ? ' O agente continua conversando no chat.' : ''
 
   function open(mode: 'create' | 'edit') {
     setDraft({
@@ -152,7 +152,7 @@ export function SteelAgentRoutine({
               {agent.name} · {routineWhenLabel(agent, events)}
             </p>
             <Badge variant={agent.enabled ? 'secondary' : 'outline'}>
-              {agent.enabled ? 'Ativa' : 'Pausada'}
+              {agent.enabled ? 'Agente ativo' : 'Agente pausado'}
             </Badge>
           </div>
           <dl className='grid gap-1 text-muted-foreground text-xs sm:grid-cols-3'>
@@ -186,11 +186,13 @@ export function SteelAgentRoutine({
                 onClick={() =>
                   run(
                     { enabled: !agent.enabled },
-                    agent.enabled ? 'Rotina pausada.' : 'Rotina despausada.',
+                    agent.enabled
+                      ? 'Agente pausado: o chat e a rotina ficam parados.'
+                      : 'Agente retomado: o chat e a rotina voltam a funcionar.',
                   )
                 }
               >
-                {agent.enabled ? 'Pausar' : 'Retomar'}
+                {agent.enabled ? 'Pausar agente' : 'Retomar agente'}
               </Button>
               <Button size='sm' variant='outline' onClick={() => open('edit')}>
                 Editar
