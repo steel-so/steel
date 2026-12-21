@@ -116,7 +116,6 @@ const AREA_EN: Record<string, string> = {
   produtos: 'Product',
   produto: 'Product',
   juridico: 'Legal',
-  clinica: 'Clinical',
   administrativo: 'Administrative',
   suprimentos: 'Supply Chain',
   engenharia: 'Engineering',
@@ -129,9 +128,30 @@ const plain = (value: string) =>
   value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
 /**
+ * Roles that read well with an area ("Diretor de TI" -> "IT Director").
+ * Other roles (Dentista, Médico, Contador...) are never combined with an
+ * area: the result would not be a real job title.
+ */
+const AREA_ROLES = new Set([
+  'diretor',
+  'diretora',
+  'gerente',
+  'coordenador',
+  'coordenadora',
+  'supervisor',
+  'supervisora',
+  'consultor',
+  'consultora',
+  'analista',
+  'especialista',
+])
+
+/**
  * A job title typed in Portuguese, written the way Apollo indexes it
- * ("Diretor de TI" -> "Director of IT"). What is not known stays as typed
- * (already English, or a term we cannot translate safely).
+ * ("Diretor de TI" -> "IT Director"). English puts the area before the role,
+ * so "X de Y" is only translated when both words are known and the role takes
+ * an area; anything else stays as typed (already English, or a term we cannot
+ * translate safely).
  */
 export function titleToEnglish(title: string): string {
   const key = plain(title)
@@ -141,7 +161,7 @@ export function titleToEnglish(title: string): string {
   if (match) {
     const role = ROLE_EN[match[1]]
     const area = AREA_EN[match[2]]
-    if (role && area) return `${role} of ${area}`
+    if (role && area && AREA_ROLES.has(match[1])) return `${area} ${role}`
   }
   return title.trim()
 }

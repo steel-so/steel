@@ -4,10 +4,10 @@ import { APOLLO_AI_IMPORT_MAX_CONTACTS } from '@/src/lib/integrations/apollo-ai-
 import { ok } from '@/src/lib/result'
 import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import {
-  APOLLO_DEDUPE_SAMPLE_DEFAULT,
-  APOLLO_DEDUPE_SAMPLE_MAX,
   APOLLO_PREVIEW_SAMPLE_DEFAULT,
   APOLLO_PREVIEW_SAMPLE_MAX,
+  APOLLO_DEDUPE_SAMPLE_DEFAULT,
+  APOLLO_DEDUPE_SAMPLE_MAX,
   ApolloCampaignPreviewSchema,
   ApolloCostEstimateSchema,
   ApolloDuplicateCheckSchema,
@@ -63,7 +63,7 @@ export const apolloSpecParameters = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'Cargos em português (ex.: "Diretor de TI", "Proprietário"); o sistema consulta a Apollo em inglês e sempre inclui cargos semelhantes. Os de decisão viram senioridade. Para "tomadores de decisão" use TODOS: Proprietário, C-level, VP, Diretor, Fundador, Sócio, Head.',
+      'Cargos em português (ex.: "Diretor de TI", "Proprietário"); o sistema traduz para inglês quando conhece o cargo. Os de decisão viram senioridade. Para "tomadores de decisão" use TODOS: Proprietário, C-level, VP, Diretor, Fundador, Sócio, Head.',
   },
   onlyWithEmail: {
     type: 'boolean',

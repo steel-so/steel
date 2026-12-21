@@ -55,7 +55,7 @@ describe('buildApolloSearchBody', () => {
       page: 3,
       per_page: 100,
       person_titles: ['Engenheiro de redes'],
-      include_similar_titles: true,
+      include_similar_titles: false,
       person_seniorities: ['c_suite'],
       person_locations: ['Brazil'],
       organization_locations: ['São Paulo, Brazil'],
@@ -97,21 +97,31 @@ describe('buildApolloSearchBody', () => {
 })
 
 describe('cargos em português, busca em inglês', () => {
-  it('sempre inclui cargos semelhantes quando há cargo', () => {
-    const body = buildApolloSearchBody(
-      { ...EMPTY, personTitles: ['Contador'], includeSimilarTitles: false },
-      1,
-      10,
-    )
-    expect(body.include_similar_titles).toBe(true)
+  it('respeita a escolha de cargos semelhantes quando há cargo', () => {
+    const titles = { ...EMPTY, personTitles: ['Contador'] }
+    expect(
+      buildApolloSearchBody({ ...titles, includeSimilarTitles: false }, 1, 10)
+        .include_similar_titles,
+    ).toBe(false)
+    expect(
+      buildApolloSearchBody({ ...titles, includeSimilarTitles: true }, 1, 10)
+        .include_similar_titles,
+    ).toBe(true)
   })
 
   it('traduz cargos conhecidos e mantém o resto como digitado', () => {
-    expect(titleToEnglish('Diretor de TI')).toBe('Director of IT')
-    expect(titleToEnglish('Gerente de Vendas')).toBe('Manager of Sales')
+    expect(titleToEnglish('Diretor de TI')).toBe('IT Director')
+    expect(titleToEnglish('Gerente de Vendas')).toBe('Sales Manager')
+    expect(titleToEnglish('Consultor de TI')).toBe('IT Consultant')
     expect(titleToEnglish('Contador')).toBe('Accountant')
     expect(titleToEnglish('Engenheiro de redes')).toBe('Engenheiro de redes')
     expect(titleToEnglish('Director of IT')).toBe('Director of IT')
+  })
+
+  it('nunca monta "of" nem combina cargos que não aceitam área', () => {
+    expect(titleToEnglish('Dentista de Clínica')).toBe('Dentista de Clínica')
+    expect(titleToEnglish('Médico de TI')).toBe('Médico de TI')
+    expect(titleToEnglish('Consultor de TI')).not.toContain(' of ')
   })
 
   it('cargos de decisão viram as senioridades da Apollo (em inglês)', () => {
