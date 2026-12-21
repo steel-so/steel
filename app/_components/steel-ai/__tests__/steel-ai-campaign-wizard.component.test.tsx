@@ -144,6 +144,8 @@ describe('<SteelAiCampaignWizard />', () => {
     expect(screen.queryByLabelText('Lista Lista 13')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Mostrar mais listas' }))
     expect(await screen.findByLabelText('Lista Lista 13')).toBeTruthy()
+    const create = screen.getByRole('link', { name: 'Criar lista nova' })
+    expect(create.getAttribute('href')).toMatch(/\/crm\/mailing-lists$/)
   })
 
   it('picks the only WhatsApp number automatically and asks with several', async () => {

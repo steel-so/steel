@@ -112,6 +112,11 @@ export const ListLeadsArgs = z.preprocess(
     source: z.string().trim().min(1).optional(),
     minScore: z.coerce.number().int().optional(),
     temperature: z.enum(['COLD', 'WARM', 'HOT', 'QUALIFIED']).optional(),
+    createdSince: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     ...pageSchema,
   }),
 )
@@ -121,7 +126,7 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
   label: 'Consultando leads',
   module: 'CRM',
   kind: 'READ',
-  description: `Lista os leads do CRM com filtros e paginação, sem nenhum filtro obrigatório; o resultado traz o total (use para contar: "quantos leads eu tenho") — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
+  description: `Lista os leads do CRM com filtros e paginação, sem nenhum filtro obrigatório; o resultado traz o total (use para contar: "quantos leads eu tenho"; o total conta os leads do filtro, não a página). "Leads novos/de hoje": use \`createdSince\` — nome, empresa, contato, origem, etapa, pontuação, classificação (temperatura) e responsável, com link. ${LEAD_DESCRIPTION_FIELDS} \`status\`: OPEN (em aberto), WON (ganhos), LOST (perdidos).`,
   parameters: {
     type: 'object',
     properties: {
@@ -140,6 +145,11 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
         enum: ['COLD', 'WARM', 'HOT', 'QUALIFIED'],
         description:
           'Classificação: COLD (frio, sem interesse identificado), WARM (morno, interagiu com o conteúdo), HOT (quente, demonstrou interesse no produto), QUALIFIED (qualificado, pediu informações comerciais).',
+      },
+      createdSince: {
+        type: 'string',
+        description:
+          'Criados desde esta data (AAAA-MM-DD, Brasília), do mais novo ao mais antigo. "Hoje" = a data de hoje.',
       },
       ...pageParameters,
     },
@@ -160,8 +170,12 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
       ownerId = owner.value.id
     }
 
-    const filtered = leads.value.filter(
+    const since = args.createdSince
+      ? new Date(`${args.createdSince}T00:00:00-03:00`).getTime()
+      : undefined
+    const matched = leads.value.filter(
       (l) =>
+        (since === undefined || new Date(l.createdAt).getTime() >= since) &&
         matchesQuery(args.query, [
           l.name,
           l.company,
@@ -177,6 +191,13 @@ export const crmListLeadsTool: SteelAiTool<z.output<typeof ListLeadsArgs>> = {
         (args.minScore === undefined || l.score >= args.minScore) &&
         (!args.temperature || l.temperature === args.temperature),
     )
+    const filtered =
+      since === undefined
+        ? matched
+        : [...matched].sort(
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+          )
 
     const [base, owners] = await Promise.all([crmBase(ctx), memberNames(ctx)])
     const page = paginate(filtered, args, (l) => compactLead(l, base, owners))
@@ -299,7 +320,15 @@ export const crmUpdateLeadTool: SteelAiTool<z.output<typeof UpdateLeadArgs>> = {
       ctx.workspaceId,
       args.leadId,
     )
-    if (!lead.ok) return lead
+    if (!lead.ok) {
+      if (lead.error.code !== 'RESOURCE_NOT_FOUND') return lead
+      // The model often sends the lead name as the id.
+      return err({
+        ...lead.error,
+        message:
+          'Lead não encontrado com esse id. Use o id que vem de crm_list_leads (busque antes por nome ou telefone); o nome não serve como id.',
+      })
+    }
     const before = lead.value
     const fields = changeFields([
       ['Nome', before.name, args.name],
