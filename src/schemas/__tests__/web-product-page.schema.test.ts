@@ -31,12 +31,13 @@ const objectPage = (): ProductPage => {
 }
 
 describe('PRODUCT_PAGES content', () => {
-  it('has the four modules and the seven capabilities, each once', () => {
+  it('has the five modules and the seven capabilities, each once', () => {
     expect(PRODUCT_PAGE_PATHS).toEqual([
       '/product/servicedesk',
       '/product/crm',
       '/product/comunicacao',
       '/product/steel-ai',
+      '/product/steel-agents',
       '/features/portal-do-solicitante',
       '/features/sla',
       '/features/base-de-conhecimento',

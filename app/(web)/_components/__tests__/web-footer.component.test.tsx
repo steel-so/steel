@@ -85,7 +85,7 @@ describe('<WebFooter />', () => {
     expect(container.textContent).toMatch(/© Stratus Telecom/)
   })
 
-  it('lists the four modules, both docs and the legal pages', () => {
+  it('lists the five modules, both docs and the legal pages', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => new Promise(() => {})),
@@ -97,6 +97,7 @@ describe('<WebFooter />', () => {
       '/product/crm',
       '/product/comunicacao',
       '/product/steel-ai',
+      '/product/steel-agents',
       '/docs',
       '/dev',
       '/legals/terms',

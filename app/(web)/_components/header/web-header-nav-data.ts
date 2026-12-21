@@ -6,6 +6,7 @@ import {
   DatabaseIcon,
   Mail02Icon,
   PresentationLineChart02Icon,
+  RoboticIcon,
   SparklesIcon,
   Target01Icon,
   UserGroupIcon,
@@ -30,7 +31,7 @@ export interface WebNavItem extends WebNavLink {
  * may point at `#`.
  */
 export const webNav = {
-  /** The four modules (Produto menu, first column). */
+  /** The modules (Produto menu, first column). */
   product: [
     {
       label: 'ServiceDesk',
@@ -55,6 +56,12 @@ export const webNav = {
       href: '/product/steel-ai',
       description: 'Assistente de IA que age com sua confirmação',
       icon: SparklesIcon,
+    },
+    {
+      label: 'Steel Agents',
+      href: '/product/steel-agents',
+      description: 'Agentes de IA com rotina, testes e aprovação',
+      icon: RoboticIcon,
     },
   ] satisfies WebNavItem[],
   /** Feature pages (Produto menu, "Capacidades de Recursos"). */

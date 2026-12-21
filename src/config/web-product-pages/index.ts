@@ -11,6 +11,7 @@ import { dashboardsPage } from './dashboards'
 import { portalPage } from './portal'
 import { servicedeskPage } from './servicedesk'
 import { slaPage } from './sla'
+import { steelAgentsPage } from './steel-agents'
 import { steelAiPage } from './steel-ai'
 import { workflowsPage } from './workflows'
 
@@ -23,6 +24,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
   crmPage,
   comunicacaoPage,
   steelAiPage,
+  steelAgentsPage,
   portalPage,
   slaPage,
   knowledgeBasePage,

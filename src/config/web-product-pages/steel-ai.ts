@@ -298,7 +298,7 @@ export const steelAiPage: ProductPage = {
   },
   connected: {
     eyebrow: 'Recursos conectados',
-    title: 'Uma IA para os três módulos',
+    title: 'Uma IA para os três módulos, e uma equipe de agentes',
     subtitle:
       'A Steel AI usa as ferramentas de cada módulo habilitado no workspace, e só deles.',
     items: [
@@ -347,6 +347,20 @@ export const steelAiPage: ProductPage = {
             preview: '"Oi, Carla! O novo endereço já está no pedido 4521."',
             confirm: 'Enviar',
           },
+        },
+      },
+      {
+        title: 'Steel Agents',
+        description:
+          'Agentes com rotina, versões, testes e aprovação, que trabalham nos três módulos sem você pedir.',
+        href: '/product/steel-agents',
+        visual: {
+          kind: 'flow',
+          steps: [
+            { label: 'Agenda · dias úteis, 30 em 30 min', tone: 'info' },
+            { label: 'Nota interna proposta no INC-1042', tone: 'warning' },
+            { label: 'Aprovado na caixa de entrada', tone: 'success' },
+          ],
         },
       },
     ],
