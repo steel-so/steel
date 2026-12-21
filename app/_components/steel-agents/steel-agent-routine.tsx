@@ -121,7 +121,7 @@ export function SteelAgentRoutine({
   async function remove() {
     const removed = await run(
       { triggerType: 'MANUAL', cron: null, eventKey: null },
-      `Rotina removida. O histórico de execuções foi mantido.`,
+      'Rotina removida. O histórico de execuções foi mantido.',
     )
     if (removed) setRemoving(false)
   }
