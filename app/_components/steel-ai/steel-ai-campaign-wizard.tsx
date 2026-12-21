@@ -11,6 +11,19 @@ import {
   useState,
 } from 'react'
 import { EmailTemplateThumbnail } from '@/app/_components/crm/campaigns/campaign-email-template-picker'
+import { LEGAL_BASIS_LABEL } from '@/app/_components/crm/campaigns/campaign-labels'
+import {
+  BASE_SOURCE_ITEMS,
+  customFieldItems,
+  defaultTemplateVariables,
+  EMPTY_VARIABLES,
+  sourceFromSelectValue,
+  sourceSelectValue,
+  variableSlots,
+  variablesComplete,
+  variablesUseLink,
+} from '@/app/_components/crm/campaigns/campaign-variables'
+import { EmailSenderPicker } from '@/app/_components/crm/email-sender-picker'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -25,24 +38,43 @@ import {
   useCrmCampaigns,
 } from '@/src/hooks/use-crm-campaigns'
 import { suggestCrmCampaignCopy } from '@/src/hooks/use-crm-email-editor'
-import type { CrmCampaignDetailDTO } from '@/types/crm-campaign'
+import type {
+  CrmCampaignCustomFieldOptionDTO,
+  CrmCampaignDestinationTypeDTO,
+  CrmCampaignDetailDTO,
+  CrmCampaignLegalBasisDTO,
+  CrmCampaignOptionsDTO,
+  CrmCampaignWhatsAppTemplateOptionDTO,
+  CrmCampaignWhatsAppVariablesDTO,
+} from '@/types/crm-campaign'
 import { useSteelAiWorkspace } from './steel-ai-context'
 
 /**
- * Guided campaign card (ADR 0085, amends 0080): one card, five phases. Format,
- * WhatsApp template, e-mail template and subject, lists, summary. Every phase
+ * Guided campaign card (ADR 0085, amends 0080): one card, a few phases.
+ * Format, WhatsApp template (with its variables), e-mail template and subject,
+ * link, lists, sender and legal basis (typed by the human here, ADR 0078),
+ * summary. Every phase
  * is saved into the DRAFT campaign (so a refresh reopens where it stopped) and
  * nothing is ever sent or scheduled here: launching stays a separate,
  * confirmed step (ADR 0077/0078).
  */
 
-type Step = 'format' | 'whatsapp' | 'email' | 'lists' | 'summary'
+type Step =
+  | 'format'
+  | 'whatsapp'
+  | 'email'
+  | 'link'
+  | 'lists'
+  | 'sending'
+  | 'summary'
 
 const STEP_TITLE: Record<Step, string> = {
   format: 'Formato da campanha',
   whatsapp: 'Template do WhatsApp',
   email: 'Template do e-mail',
+  link: 'Link da campanha',
   lists: 'Listas de contatos',
+  sending: 'Remetente e base legal',
   summary: 'Resumo da campanha',
 }
 
@@ -62,14 +94,36 @@ function writeStoredId(workspaceId: string, id: string | null) {
   }
 }
 
+interface Destination {
+  type: CrmCampaignDestinationTypeDTO | ''
+  formId: string
+  siteId: string
+  sitePageId: string
+  externalUrl: string
+  utmMedium: string
+}
+
+const NO_DESTINATION: Destination = {
+  type: '',
+  formId: '',
+  siteId: '',
+  sitePageId: '',
+  externalUrl: '',
+  utmMedium: '',
+}
+
 interface Choices {
   email: boolean
   whatsapp: boolean
   connectionId: string | null
   whatsappTemplateId: string | null
+  whatsappVariables: CrmCampaignWhatsAppVariablesDTO | null
   emailTemplateId: string | null
   subject: string
+  destination: Destination
   listIds: string[]
+  emailFrom: string
+  legalBasis: CrmCampaignLegalBasisDTO | null
   name: string
 }
 
@@ -78,9 +132,13 @@ const EMPTY: Choices = {
   whatsapp: false,
   connectionId: null,
   whatsappTemplateId: null,
+  whatsappVariables: null,
   emailTemplateId: null,
   subject: '',
+  destination: NO_DESTINATION,
   listIds: [],
+  emailFrom: '',
+  legalBasis: null,
   name: '',
 }
 
@@ -90,9 +148,20 @@ function fromDraft(draft: CrmCampaignDetailDTO): Choices {
     whatsapp: draft.whatsappEnabled,
     connectionId: draft.whatsappConnectionId,
     whatsappTemplateId: draft.whatsappTemplateId,
+    whatsappVariables: draft.whatsappVariables ?? null,
     emailTemplateId: draft.emailTemplateId,
     subject: draft.emailSubject ?? '',
+    destination: {
+      type: draft.destinationType ?? '',
+      formId: draft.formId ?? '',
+      siteId: draft.siteId ?? '',
+      sitePageId: draft.sitePageId ?? '',
+      externalUrl: draft.externalUrl ?? '',
+      utmMedium: draft.utmMedium ?? '',
+    },
     listIds: draft.audience.mailingListIds,
+    emailFrom: draft.emailFrom ?? '',
+    legalBasis: draft.emailLegalBasis ?? draft.whatsappLegalBasis ?? null,
     name: draft.name === PLACEHOLDER_NAME ? '' : draft.name,
   }
 }
@@ -102,9 +171,35 @@ function stepsOf(choices: Choices): Step[] {
     'format',
     ...(choices.whatsapp ? (['whatsapp'] as const) : []),
     ...(choices.email ? (['email'] as const) : []),
+    ...(needsLink(choices) ? (['link'] as const) : []),
     'lists',
+    'sending',
     'summary',
   ]
+}
+
+/** E-mail may carry the link; WhatsApp does when a variable uses it. */
+function needsLink(choices: Choices): boolean {
+  return (
+    choices.email ||
+    (choices.whatsapp && variablesUseLink(choices.whatsappVariables))
+  )
+}
+
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const UTM_SHAPE = /^[a-z0-9_-]{1,60}$/i
+const HTTP_URL = /^https?:\/\/\S+$/i
+
+function destinationValid(destination: Destination, required: boolean) {
+  const { type } = destination
+  const utm = destination.utmMedium.trim()
+  if (utm && !UTM_SHAPE.test(utm)) return false
+  if (type === '') return !required
+  if (type === 'FORM') return Boolean(destination.formId)
+  if (type === 'SITE_PAGE') {
+    return Boolean(destination.siteId && destination.sitePageId)
+  }
+  return HTTP_URL.test(destination.externalUrl.trim())
 }
 
 /** First phase that still lacks an answer (where a reopened card resumes). */
@@ -115,6 +210,9 @@ function firstIncomplete(choices: Choices): Step {
     return 'email'
   }
   if (choices.listIds.length === 0) return 'lists'
+  if (!choices.legalBasis || (choices.email && !choices.emailFrom)) {
+    return 'sending'
+  }
   return 'summary'
 }
 
@@ -208,6 +306,10 @@ export function SteelAiCampaignWizard({
     connections.find((item) => item.id === choices.connectionId) ??
     (connections.length === 1 ? connections[0] : undefined)
   const emailTemplates = options.data?.emailTemplates ?? []
+  const customFields = options.data?.customFields ?? []
+  const chosenTemplate = connection?.templates.find(
+    (item) => item.id === choices.whatsappTemplateId,
+  )
   const allLists = lists.data ?? []
 
   const patch = (data: Record<string, unknown>) => {
@@ -286,6 +388,7 @@ export function SteelAiCampaignWizard({
       {
         whatsappConnectionId: connectionId,
         whatsappTemplateId: choices.whatsappTemplateId,
+        whatsappVariables: choices.whatsappVariables ?? EMPTY_VARIABLES,
       },
       after('whatsapp'),
     )
@@ -299,6 +402,34 @@ export function SteelAiCampaignWizard({
       after('email'),
     )
 
+  const saveLink = () => {
+    const { destination } = choices
+    const type = destination.type || null
+    const utm = destination.utmMedium.trim()
+    return save(
+      {
+        destinationType: type,
+        formId: type === 'FORM' ? destination.formId : null,
+        siteId: type === 'SITE_PAGE' ? destination.siteId : null,
+        sitePageId: type === 'SITE_PAGE' ? destination.sitePageId : null,
+        externalUrl:
+          type === 'EXTERNAL_URL' ? destination.externalUrl.trim() : null,
+        ...(utm ? { utmMedium: utm } : {}),
+      },
+      after('link'),
+    )
+  }
+
+  const saveSending = () =>
+    save(
+      {
+        ...(choices.email ? { emailFrom: choices.emailFrom.trim() } : {}),
+        emailLegalBasis: choices.legalBasis,
+        whatsappLegalBasis: choices.legalBasis,
+      },
+      'summary',
+    )
+
   const saveLists = () =>
     save(
       {
@@ -308,7 +439,7 @@ export function SteelAiCampaignWizard({
           leadStages: [],
         },
       },
-      'summary',
+      'sending',
     )
 
   const finish = async () => {
@@ -320,6 +451,10 @@ export function SteelAiCampaignWizard({
     }
   }
 
+  const destinationLabel = describeDestination(
+    choices.destination,
+    options.data,
+  )
   const listNames = allLists.filter((item) => choices.listIds.includes(item.id))
   const contacts = listNames.reduce((sum, item) => sum + item.memberCount, 0)
 
@@ -333,7 +468,8 @@ export function SteelAiCampaignWizard({
         <h3 className='font-semibold text-sm'>Rascunho de campanha criado</h3>
         <p className='text-muted-foreground text-xs leading-relaxed'>
           “{choices.name.trim()}” foi salva como rascunho. Nada foi enviado nem
-          agendado.
+          agendado. Para enviar, peça no chat: eu preparo o disparo e você
+          confirma na tela.
         </p>
         <Link
           href={`/${slug}/crm/campaigns/${draftId}`}
@@ -473,6 +609,10 @@ export function SteelAiCampaignWizard({
                           update({
                             whatsappTemplateId: template.id,
                             connectionId: connection?.id ?? null,
+                            whatsappVariables:
+                              selected && choices.whatsappVariables
+                                ? choices.whatsappVariables
+                                : defaultTemplateVariables(template),
                           })
                         }
                         className={cn(
@@ -503,6 +643,16 @@ export function SteelAiCampaignWizard({
                   Este número não tem template aprovado.
                 </p>
               ) : null}
+              {chosenTemplate ? (
+                <VariablesPhase
+                  template={chosenTemplate}
+                  variables={choices.whatsappVariables ?? EMPTY_VARIABLES}
+                  customFields={customFields}
+                  onChange={(whatsappVariables) =>
+                    update({ whatsappVariables })
+                  }
+                />
+              ) : null}
             </PhaseBody>
           ) : null}
 
@@ -520,6 +670,58 @@ export function SteelAiCampaignWizard({
               }
               onSubject={(subject) => update({ subject })}
             />
+          ) : null}
+
+          {step === 'link' ? (
+            <LinkPhase
+              options={options.data}
+              destination={choices.destination}
+              required={
+                !choices.email && variablesUseLink(choices.whatsappVariables)
+              }
+              onChange={(destination) => update({ destination })}
+            />
+          ) : null}
+
+          {step === 'sending' ? (
+            <PhaseBody>
+              {choices.email ? (
+                <EmailSenderPicker
+                  workspaceId={workspaceId}
+                  workspaceSlug={slug}
+                  value={choices.emailFrom}
+                  onChange={(emailFrom) => update({ emailFrom })}
+                />
+              ) : null}
+              <label className='block space-y-1 text-xs'>
+                <span className='text-muted-foreground'>Base legal (LGPD)</span>
+                <select
+                  aria-label='Base legal (LGPD)'
+                  className='h-9 w-full rounded-md border border-input bg-background px-2 text-sm'
+                  value={choices.legalBasis ?? ''}
+                  onChange={(event) =>
+                    update({
+                      legalBasis:
+                        (event.target.value as CrmCampaignLegalBasisDTO) ||
+                        null,
+                    })
+                  }
+                >
+                  <option value=''>Escolha a base legal</option>
+                  {(
+                    Object.keys(LEGAL_BASIS_LABEL) as CrmCampaignLegalBasisDTO[]
+                  ).map((value) => (
+                    <option key={value} value={value}>
+                      {LEGAL_BASIS_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                Remetente e base legal são decisão sua: a IA nunca os preenche.
+                Vale para todos os canais e fica registrada.
+              </p>
+            </PhaseBody>
           ) : null}
 
           {step === 'lists' ? (
@@ -600,6 +802,7 @@ export function SteelAiCampaignWizard({
                 (item) => item.id === choices.whatsappTemplateId,
               )?.name}
               listNames={listNames.map((item) => item.name)}
+              destinationLabel={destinationLabel}
               contacts={contacts}
               onName={(name) => update({ name })}
               slug={slug}
@@ -635,7 +838,11 @@ export function SteelAiCampaignWizard({
             {step === 'whatsapp' ? (
               <Button
                 size='sm'
-                disabled={busy || !choices.whatsappTemplateId}
+                disabled={
+                  busy ||
+                  !chosenTemplate ||
+                  !variablesComplete(chosenTemplate, choices.whatsappVariables)
+                }
                 onClick={saveWhatsapp}
               >
                 Avançar
@@ -648,6 +855,35 @@ export function SteelAiCampaignWizard({
                   busy || !choices.emailTemplateId || !choices.subject.trim()
                 }
                 onClick={saveEmail}
+              >
+                Avançar
+              </Button>
+            ) : null}
+            {step === 'link' ? (
+              <Button
+                size='sm'
+                disabled={
+                  busy ||
+                  !destinationValid(
+                    choices.destination,
+                    !choices.email &&
+                      variablesUseLink(choices.whatsappVariables),
+                  )
+                }
+                onClick={saveLink}
+              >
+                Avançar
+              </Button>
+            ) : null}
+            {step === 'sending' ? (
+              <Button
+                size='sm'
+                disabled={
+                  busy ||
+                  !choices.legalBasis ||
+                  (choices.email && !EMAIL_SHAPE.test(choices.emailFrom.trim()))
+                }
+                onClick={saveSending}
               >
                 Avançar
               </Button>
@@ -809,6 +1045,7 @@ function SummaryPhase({
   templateName,
   whatsappName,
   listNames,
+  destinationLabel,
   contacts,
   onName,
   slug,
@@ -819,6 +1056,7 @@ function SummaryPhase({
   templateName?: string
   whatsappName?: string
   listNames: string[]
+  destinationLabel?: string
   contacts: number
   onName: (name: string) => void
   slug: string
@@ -858,6 +1096,12 @@ function SummaryPhase({
     ['Template WhatsApp', whatsappName],
     ['Template de e-mail', templateName],
     ['Assunto', choices.subject],
+    ['Remetente', choices.email ? choices.emailFrom : undefined],
+    ['Link', destinationLabel],
+    [
+      'Base legal',
+      choices.legalBasis ? LEGAL_BASIS_LABEL[choices.legalBasis] : undefined,
+    ],
     ['Listas', listNames.join(', ')],
     ['Contatos', contacts.toLocaleString('pt-BR')],
   ]
@@ -890,8 +1134,8 @@ function SummaryPhase({
           ))}
       </dl>
       <p className='text-muted-foreground text-xs leading-relaxed'>
-        Só cria o rascunho: nada é enviado. Remetente e base legal você define
-        na tela da campanha.{' '}
+        Só cria o rascunho: nada é enviado. O disparo é outro passo, com a sua
+        confirmação na tela.{' '}
         {draftId ? (
           <Link
             href={`/${slug}/crm/campaigns/${draftId}`}
@@ -901,6 +1145,238 @@ function SummaryPhase({
           </Link>
         ) : null}
       </p>
+    </PhaseBody>
+  )
+}
+
+function describeDestination(
+  destination: Destination,
+  options: CrmCampaignOptionsDTO | undefined,
+): string | undefined {
+  if (destination.type === 'FORM') {
+    const form = options?.forms.find((item) => item.id === destination.formId)
+    return form ? `Formulário ${form.name}` : 'Formulário'
+  }
+  if (destination.type === 'SITE_PAGE') {
+    const site = options?.sites.find((item) => item.id === destination.siteId)
+    const page = site?.pages.find((item) => item.id === destination.sitePageId)
+    return site ? `${site.name}${page ? `, ${page.title}` : ''}` : 'Site'
+  }
+  if (destination.type === 'EXTERNAL_URL') return destination.externalUrl.trim()
+  return undefined
+}
+
+const SELECT_CLASS =
+  'h-9 w-full rounded-md border border-input bg-background px-2 text-sm'
+
+function VariablesPhase({
+  template,
+  variables,
+  customFields,
+  onChange,
+}: {
+  template: CrmCampaignWhatsAppTemplateOptionDTO
+  variables: CrmCampaignWhatsAppVariablesDTO
+  customFields: CrmCampaignCustomFieldOptionDTO[]
+  onChange: (variables: CrmCampaignWhatsAppVariablesDTO) => void
+}) {
+  const slots = variableSlots(template)
+  if (slots.length === 0) return null
+  const items = [...BASE_SOURCE_ITEMS, ...customFieldItems(customFields)]
+  return (
+    <div className='space-y-2 rounded-lg border border-border p-2.5'>
+      <p className='font-medium text-xs'>Variáveis do template</p>
+      <p className='text-muted-foreground text-xs'>
+        Escolha de onde sai cada valor. O botão de link usa o código do link.
+      </p>
+      {slots.map((slot) => {
+        const current = variables[slot.group][slot.key]
+        const set = (value: NonNullable<typeof current>) =>
+          onChange({
+            ...variables,
+            [slot.group]: { ...variables[slot.group], [slot.key]: value },
+          })
+        return (
+          <div key={`${slot.group}-${slot.key}`} className='space-y-1 text-xs'>
+            <span className='text-muted-foreground'>{slot.label}</span>
+            <select
+              aria-label={`Valor de ${slot.label}`}
+              className={SELECT_CLASS}
+              value={sourceSelectValue(current) ?? ''}
+              onChange={(event) =>
+                event.target.value
+                  ? set(sourceFromSelectValue(event.target.value))
+                  : undefined
+              }
+            >
+              <option value=''>Preencher com…</option>
+              {items.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            {current?.source === 'static' ? (
+              <Input
+                aria-label={`Texto de ${slot.label}`}
+                value={current.value ?? ''}
+                onChange={(event) =>
+                  set({ source: 'static', value: event.target.value })
+                }
+              />
+            ) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+const DESTINATION_LABEL: Record<CrmCampaignDestinationTypeDTO, string> = {
+  FORM: 'Formulário',
+  SITE_PAGE: 'Página de um site',
+  EXTERNAL_URL: 'Link externo',
+}
+
+function LinkPhase({
+  options,
+  destination,
+  required,
+  onChange,
+}: {
+  options: CrmCampaignOptionsDTO | undefined
+  destination: Destination
+  required: boolean
+  onChange: (destination: Destination) => void
+}) {
+  const forms = (options?.forms ?? []).filter((item) => item.published)
+  const sites = (options?.sites ?? []).filter((item) => item.published)
+  const site = sites.find((item) => item.id === destination.siteId)
+  const utmInvalid =
+    destination.utmMedium.trim() !== '' &&
+    !UTM_SHAPE.test(destination.utmMedium.trim())
+  return (
+    <PhaseBody>
+      <p className='text-muted-foreground text-xs'>
+        {required
+          ? 'O template usa o link da campanha: escolha para onde ele leva.'
+          : 'Para onde o botão do e-mail leva. Sem destino, a campanha sai só como aviso.'}
+      </p>
+      <select
+        aria-label='Destino do link'
+        className={SELECT_CLASS}
+        value={destination.type}
+        onChange={(event) =>
+          onChange({
+            ...NO_DESTINATION,
+            utmMedium: destination.utmMedium,
+            type: event.target.value as Destination['type'],
+          })
+        }
+      >
+        <option value=''>{required ? 'Escolha o destino' : 'Sem link'}</option>
+        {(
+          Object.keys(DESTINATION_LABEL) as CrmCampaignDestinationTypeDTO[]
+        ).map((value) => (
+          <option key={value} value={value}>
+            {DESTINATION_LABEL[value]}
+          </option>
+        ))}
+      </select>
+      {destination.type === 'FORM' ? (
+        <select
+          aria-label='Formulário de destino'
+          className={SELECT_CLASS}
+          value={destination.formId}
+          onChange={(event) =>
+            onChange({ ...destination, formId: event.target.value })
+          }
+        >
+          <option value=''>Escolha o formulário</option>
+          {forms.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      {destination.type === 'SITE_PAGE' ? (
+        <>
+          <select
+            aria-label='Site de destino'
+            className={SELECT_CLASS}
+            value={destination.siteId}
+            onChange={(event) =>
+              onChange({
+                ...destination,
+                siteId: event.target.value,
+                sitePageId: '',
+              })
+            }
+          >
+            <option value=''>Escolha o site</option>
+            {sites.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          {site ? (
+            <select
+              aria-label='Página de destino'
+              className={SELECT_CLASS}
+              value={destination.sitePageId}
+              onChange={(event) =>
+                onChange({ ...destination, sitePageId: event.target.value })
+              }
+            >
+              <option value=''>Escolha a página</option>
+              {site.pages.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </>
+      ) : null}
+      {destination.type === 'EXTERNAL_URL' ? (
+        <Input
+          aria-label='Link externo'
+          placeholder='https://…'
+          value={destination.externalUrl}
+          onChange={(event) =>
+            onChange({ ...destination, externalUrl: event.target.value })
+          }
+        />
+      ) : null}
+      {destination.type === 'EXTERNAL_URL' &&
+      destination.externalUrl.trim() !== '' &&
+      !HTTP_URL.test(destination.externalUrl.trim()) ? (
+        <p role='alert' className='text-destructive text-xs'>
+          Informe um link que comece com http:// ou https://.
+        </p>
+      ) : null}
+      {destination.type !== '' ? (
+        <label className='block space-y-1 text-xs'>
+          <span className='text-muted-foreground'>
+            Origem nos relatórios (opcional)
+          </span>
+          <Input
+            aria-label='Origem do link (utm)'
+            value={destination.utmMedium}
+            maxLength={60}
+            onChange={(event) =>
+              onChange({ ...destination, utmMedium: event.target.value })
+            }
+          />
+          {utmInvalid ? (
+            <span role='alert' className='text-destructive'>
+              Use letras, números, "-" ou "_".
+            </span>
+          ) : null}
+        </label>
+      ) : null}
     </PhaseBody>
   )
 }
