@@ -1015,3 +1015,34 @@ describe('routing of acquisition and campaign phrases', () => {
     expect(wantsNewLeads(text)).toBe(false)
   })
 })
+
+describe('counting people outside the CRM', () => {
+  it.each([
+    'quantos dentistas existem em Curitiba? só a prévia, sem importar',
+    'quantas clínicas tem em Santos',
+    'só a prévia dos médicos de Joinville',
+  ])('reads "%s" as an Apollo preview ask', (message) => {
+    expect(wantsNewLeads(message)).toBe(true)
+    expect(wantsExplicitApollo(message)).toBe(true)
+  })
+
+  it.each([
+    'quantos leads existem em Curitiba',
+    'quantos chamados tem em aberto',
+    'quantos clientes tem em Santos',
+  ])('keeps "%s" as a CRM question', (message) => {
+    expect(wantsNewLeads(message)).toBe(false)
+  })
+
+  it('offers the Apollo preview for the QA question in a long chat', () => {
+    const message =
+      'quantos dentistas existem em Curitiba? só a prévia, sem importar'
+    const available = availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS)
+    const picked = selectSteelAiTools({
+      available,
+      message,
+      pinned: ['crm_list_pipelines', 'ws_members', 'crm_list_mailing_lists'],
+    }).tools.map((tool) => tool.name)
+    expect(picked).toContain('crm_apollo_preview_campaign')
+  })
+})
