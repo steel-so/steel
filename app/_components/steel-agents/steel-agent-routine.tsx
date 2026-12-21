@@ -67,8 +67,6 @@ export function SteelAgentRoutine({
     eventKey: null,
   })
   const hasRoutine = agent.triggerType !== 'MANUAL'
-  const keepsBoth =
-    agent.mode === 'BOTH' ? ' O agente continua conversando no chat.' : ''
 
   function open(mode: 'create' | 'edit') {
     setDraft({
@@ -123,7 +121,7 @@ export function SteelAgentRoutine({
   async function remove() {
     const removed = await run(
       { triggerType: 'MANUAL', cron: null, eventKey: null },
-      `Rotina removida. O histórico de execuções foi mantido.${keepsBoth}`,
+      `Rotina removida. O histórico de execuções foi mantido.`,
     )
     if (removed) setRemoving(false)
   }
@@ -291,7 +289,6 @@ export function SteelAgentRoutine({
             <AlertDialogDescription>
               O agente deixa de rodar sozinho e volta a rodar só pelo botão
               “Executar agora”. O histórico de execuções é mantido.
-              {keepsBoth}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -158,7 +158,10 @@ describe('<SteelAgentRoutine />', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(patches(spy)).toHaveLength(0)
-    expect(within(dialog).getByText(/continua conversando no chat/)).toBeTruthy()
+    expect(
+      within(dialog).getByText(/histórico de execuções é mantido/),
+    ).toBeTruthy()
+    expect(within(dialog).queryByText(/Ambos/)).toBeNull()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }))
     await waitFor(() =>
       expect(fetchBody(spy, /agents\/ag1$/, 'PATCH')).toEqual({
