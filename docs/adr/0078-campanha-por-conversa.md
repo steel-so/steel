@@ -151,7 +151,9 @@ que o modelo não alcança.
   do rascunho; a descrição manda usar o id de `crm_campaign_save_draft`, nunca
   o nome.
 
-## Adendo: card guiado completo e disparo pedido na conversa
+## Adendo (2026-12-21): card guiado completo e disparo pedido na conversa
+
+Acréscimo datado: o texto aceito acima não foi alterado; a decisão não mudou.
 
 - O card guiado (ADR 0085) passou a coletar o que faltava para o rascunho
   sair sem pendências: variáveis do template do WhatsApp (mesmas fontes do
