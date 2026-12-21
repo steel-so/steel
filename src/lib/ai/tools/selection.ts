@@ -246,7 +246,9 @@ const NEW_LEADS_INTENT =
 
 /** "Importa os 50 primeiros", "importa esses": acts on the last search. */
 const IMPORT_FOLLOW_UP = /\bimport\w*\b/
-const NOT_APOLLO_IMPORT = /\b(csv|planilha|arquivo|excel|xlsx)\b/
+// A negated import ('só a prévia, sem importar', 'não importe') is no follow-up.
+const NOT_APOLLO_IMPORT =
+  /\b(csv|planilha|arquivo|excel|xlsx)\b|\bsem importar\b|\bnao import\w*\b/
 
 export function wantsApolloImport(text: string): boolean {
   const normalized = normalizeText(text)

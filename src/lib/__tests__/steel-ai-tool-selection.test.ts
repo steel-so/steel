@@ -947,6 +947,11 @@ describe('importing after an Apollo search', () => {
     expect(wantsApolloImport('importar leads de uma planilha csv')).toBe(false)
   })
 
+  it('does not read a negated import as an Apollo import', () => {
+    expect(wantsApolloImport('só a prévia, sem importar')).toBe(false)
+    expect(wantsApolloImport('não importe ainda')).toBe(false)
+  })
+
   it('offers the import proposal when an Apollo tool was used before', () => {
     const picked = names(
       selectSteelAiTools({
