@@ -308,6 +308,27 @@ export function wantsNewCampaign(text: string): boolean {
   )
 }
 
+/** "Minhas listas", "listas de mailing", "quais listas eu tenho". */
+const MAILING_LISTS_ASK =
+  /\b(minhas|meus) listas?\b|\blistas? de mailing\b|\bmailing\b|\b(quais|liste|mostra|mostre|mostrar) (sao )?(as |todas as |minhas )?listas\b/
+
+/**
+ * Asking for the user's own mailing lists: `crm_list_mailing_lists`, never
+ * the workspace search nor the campaign card. A new list, a campaign or a
+ * lead search keeps its own routing.
+ */
+export function wantsMailingLists(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    MAILING_LISTS_ASK.test(normalized) &&
+    !wantsNewLeads(text) &&
+    !wantsNewCampaign(text)
+  )
+}
+
+/** Tools that would answer "minhas listas" with the wrong thing. */
+const MY_LISTS_BLOCKED = new Set(['ws_search', 'crm_campaign_open_wizard'])
+
 /** Tools that would skip the guided campaign card (the card does it all). */
 const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_save_draft',
@@ -473,10 +494,12 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       (previous !== undefined &&
         wantsNewCampaign(previous) &&
         !LAUNCH_INTENT.test(normalizeText(input.message))))
+  const myLists = wantsMailingLists(input.message)
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
-      !(listOnly && tool.name === 'crm_campaign_open_wizard'),
+      !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
+      !(myLists && MY_LISTS_BLOCKED.has(tool.name)),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
   const chosen = new Map<string, AnySteelAiTool>()
@@ -506,6 +529,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(wantsNewLeads(input.message)
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
+    ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
