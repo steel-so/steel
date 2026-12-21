@@ -191,7 +191,7 @@ describe('CrmApolloCampaignService.planImport', () => {
       ),
       'VALIDATION_ERROR',
     )
-    expect(error.message).toContain('peça ao usuário a busca')
+    expect(error.message).toContain('Informe qual segmento ou cargo buscar')
     expect(search).not.toHaveBeenCalled()
     expect(createList).not.toHaveBeenCalled()
   })

@@ -58,6 +58,36 @@ export const CRON_PRESETS: { cron: string; label: string }[] = [
   { cron: '0 8 1 * *', label: 'Dia 1 de cada mês às 8h' },
 ]
 
+const WEEKDAYS = [
+  'Domingos',
+  'Segundas',
+  'Terças',
+  'Quartas',
+  'Quintas',
+  'Sextas',
+  'Sábados',
+]
+
+/** "0 9 * * 1-5" → "Dias úteis às 09:00"; unknown shapes keep the raw cron. */
+export function describeCron(cron: string | null | undefined): string {
+  const raw = `Cron ${cron ?? ''}`
+  const parts = (cron ?? '').trim().split(/\s+/)
+  if (parts.length !== 5) return raw
+  const [minute, hour, dayOfMonth, month, weekday] = parts
+  if (!/^\d{1,2}$/.test(minute) || !/^\d{1,2}$/.test(hour)) return raw
+  if (month !== '*') return raw
+  const time = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
+  if (dayOfMonth === '*' && weekday === '*') return `Todo dia às ${time}`
+  if (dayOfMonth === '*' && weekday === '1-5') return `Dias úteis às ${time}`
+  if (dayOfMonth === '*' && /^[0-6]$/.test(weekday)) {
+    return `${WEEKDAYS[Number(weekday)]} às ${time}`
+  }
+  if (/^\d{1,2}$/.test(dayOfMonth) && weekday === '*') {
+    return `Dia ${Number(dayOfMonth)} de cada mês às ${time}`
+  }
+  return raw
+}
+
 export const TIMEZONES = [
   'America/Sao_Paulo',
   'America/Manaus',
@@ -77,7 +107,7 @@ export function describeTrigger(
 ): string {
   if (agent.triggerType === 'SCHEDULE') {
     const preset = CRON_PRESETS.find((p) => p.cron === agent.cron)
-    return `${preset?.label ?? `Cron ${agent.cron ?? ''}`} (${agent.timezone})`
+    return `${preset?.label ?? describeCron(agent.cron)} (${agent.timezone})`
   }
   if (agent.triggerType === 'EVENT') {
     const event = events.find((e) => e.key === agent.eventKey)
@@ -93,7 +123,7 @@ export function routineWhenLabel(
 ): string {
   if (agent.triggerType === 'SCHEDULE') {
     const preset = CRON_PRESETS.find((p) => p.cron === agent.cron)
-    return preset?.label ?? `Cron ${agent.cron ?? ''}`
+    return preset?.label ?? describeCron(agent.cron)
   }
   const event = events.find((e) => e.key === agent.eventKey)
   return `Quando: ${event?.label ?? agent.eventKey ?? '—'}`

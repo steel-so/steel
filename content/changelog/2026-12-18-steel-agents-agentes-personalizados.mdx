@@ -1,0 +1,105 @@
+---
+title: "18 de dezembro de 2026: Steel Agents, agentes que trabalham do jeito da sua equipe"
+slug: steel-agents-agentes-personalizados
+date: 2026-12-18
+summary: Crie agentes de IA com nome, rosto e instruções próprias, prospecte clientes por segmento com a mesma busca na IA e no modal, veja onde a busca perde gente e monte campanhas conversando. No Build a IA propõe e você confirma, e a importação da Apollo e o disparo de campanha sempre pedem o seu OK.
+tags: [IA, CRM, COMUNICACAO]
+version: 2026.12.19.7
+cover: /changelog/2026-12-18/capa.jpg
+---
+
+Agora cada pessoa da equipe pode ter o seu próprio agente de IA: com nome, avatar,
+instruções e as ferramentas certas para o trabalho. O Steel AI virou o agente padrão
+de cada workspace, e o primeiro agente pronto para usar é o **Agente de Campanhas**.
+
+## Crie o seu agente em minutos
+
+Em **Criar agente > Novo agente**, escolha um modelo pronto ou comece do zero. Defina
+nome, cor e avatar, escreva com o que o agente deve ajudar e escolha o modelo de IA. O
+esforço de raciocínio fica depois, em **Configurar o agente > Cérebro**, nos modelos que
+usam esforço. Cada agente age com as **suas permissões**, nunca com mais do que você pode
+fazer.
+
+![Tela Novo agente com formato, cor e nome, e o painel Visual com os estados do avatar](/changelog/2026-12-18/agentes-avatares.webp)
+
+*Agentes com rosto e jeito próprio: nome, função, formato, cor e olhos.*
+
+- **Uma conversa por agente.** Cada agente tem a sua conversa, com **Novo chat** em
+  Mais opções e o **Histórico** do agente à mão.
+- **Limite por agente.** Cada agente pode usar até 500 ferramentas.
+- **Memórias, rotinas e comandos.** O agente guarda o que importa, pode ter rotinas e
+  atende aos comandos que você chama com `/`.
+
+![Painel de memórias com 10 de 10 sempre usadas e uma rotina ativa de dias úteis às 8h](/changelog/2026-12-18/memorias-rotinas.webp)
+
+*Memórias sempre usadas e rotinas que rodam sozinhas no horário combinado.*
+
+- **Chame outro agente com @.** Digite @ para escolher um agente na conversa.
+- **O modelo aparece no topo do chat**, para você saber qual está respondendo.
+
+## Modos Ask, Build, Autopilot e Teste
+
+- **Ask** só consulta e responde, sem alterar nada.
+- **Build** propõe criar, alterar ou excluir, e nada acontece sem a sua confirmação.
+- **Autopilot** executa as alterações sozinho, inclusive exclusões e mensagens a
+  clientes. É opcional, vem desligado e um administrador liga em Ajustes.
+- **Teste** mostra o que o agente faria, com dados reais, sem alterar nada. Dá para
+  conferir o plano antes de executar no Build.
+
+No **Steel AI** (o agente padrão), o modo é escolhido no próprio campo de mensagem, por
+conversa, e só aparecem os modos que o seu workspace liberou. Nos agentes
+personalizados, o modo continua nos ajustes do agente.
+
+![Cartões dos modos Ask, Build, Autopilot e Teste e a barra de modos do chat](/changelog/2026-12-18/modos.webp)
+
+*Quatro modos no chat: Ask consulta, Build pede confirmação, Autopilot executa sozinho, inclusive exclusões e mensagens a clientes (desligado por padrão; só importação da Apollo e disparo de campanha pedem confirmação) e Teste simula.*
+
+## Prospecção por segmento, sem gastar crédito para olhar
+
+O **catálogo de segmentos e palavras-chave** (Saúde, por exemplo) deixa o agente buscar
+pessoas por cidade, segmento e cargo. Ver quantas existem **não custa nada**: a prévia
+usa 0 crédito. Importar só acontece depois que você vê o custo estimado e confirma.
+
+![Filtros de segmento e palavras-chave do Apollo e o funil Cidade, Palavras-chave e Cargos com os totais](/changelog/2026-12-18/apollo-funil.webp)
+
+*Prospecção por segmento: catálogo com palavras-chave e funil com o total de pessoas em cada filtro.*
+
+- **A mesma busca na IA e no modal.** O Steel AI e a janela "Importar da Apollo" usam
+  agora a mesma busca. Com os mesmos filtros, dão o mesmo total.
+- **Cargos de decisão viram senioridade.** Se você digita Diretor, Dono ou CEO, a busca
+  usa a senioridade correspondente e encontra mais gente do que o cargo exato.
+- **Sem códigos NAICS e SIC.** Eles reduziam o total sem ajudar a achar o público
+  certo, e saíram da busca, da IA e do painel do catálogo.
+- **Palavras-chave exatas.** Cada palavra-chave do segmento vale como um termo só,
+  mesmo quando tem vírgula.
+
+### Veja onde a busca perde gente
+
+Depois de buscar no modal, **Ver funil dos filtros** mostra o total depois de cada
+filtro (cidade, palavras-chave do segmento e cargos de decisão), sem gastar
+crédito. Os botões ao lado refazem a busca num clique:
+
+- **Ampliar a busca** tira os cargos e as senioridades.
+- **Incluir região** troca cada cidade pelo país todo.
+- **Só com e-mail** limita a e-mails verificados ou prováveis de engajar.
+- **Cargos** foca em dono, fundador, C-level, sócio e diretor.
+
+## Campanha por conversa
+
+Peça no chat: *"monte uma campanha de WhatsApp para a lista de clientes de Curitiba"*.
+Um **cartão guiado em 4 fases** pergunta o formato, o template, as listas e mostra o
+resumo, e cria só o **rascunho**. Antes de disparar, o agente mostra um cartão com canal,
+destinatários, template, intervalo entre envios e a **base legal da LGPD**. O disparo só
+começa quando você clica em **Confirmar**, e um segundo clique não reenvia nada.
+
+## Segurança em primeiro lugar
+
+- **No Build, nada é feito sem a sua confirmação.** O **Autopilot**, que executa sem pedir confirmação
+  (inclusive exclusões e mensagens a clientes), é opcional, vem desligado e só um
+  administrador libera. O modo **Teste** mostra o que seria feito
+  sem alterar nada.
+- Mesmo no Autopilot, a importação da Apollo e o disparo de campanha sempre pedem a
+  sua confirmação.
+- Rotinas criadas na tela do agente nascem **ativas** e rodam no horário combinado.
+  Nenhuma delas importa da Apollo nem dispara campanha sem a sua confirmação.
+- Cada workspace tem o seu próprio isolamento.
