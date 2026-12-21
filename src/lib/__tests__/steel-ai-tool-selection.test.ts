@@ -697,6 +697,11 @@ describe('new campaign goes through the guided card only', () => {
     const message = 'cria campanha de boas-vindas só rascunho'
     expect(wantsNewCampaign(message)).toBe(true)
     expect(wantsNewCampaign('monta uma campanha de natal')).toBe(true)
+    const prepare =
+      'prepara a campanha de boas-vindas mas não envie nada, sem disparar'
+    expect(wantsNewCampaign(prepare)).toBe(true)
+    expect(namesFor(prepare)).toContain('crm_campaign_open_wizard')
+    expect(namesFor(prepare)).not.toContain('crm_apollo_preview_campaign')
     expect(namesFor(message)).toContain('crm_campaign_open_wizard')
     expect(namesFor(message)).not.toContain('crm_campaign_propose_launch')
   })

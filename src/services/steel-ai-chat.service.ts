@@ -158,6 +158,11 @@ const MAX_IDENTICAL_READS = 2
 const REPEATED_CALL_NOTE =
   'Você já fez esta mesma consulta nesta resposta. Use o resultado anterior para responder; se ela deu erro, explique o erro ao usuário em vez de repetir.'
 
+/** Distinct Apollo previews allowed in one request (0 credit, but a loop). */
+const MAX_PREVIEWS_PER_TURN = 1
+const PREVIEW_LIMIT_NOTE =
+  'Você já fez buscas Apollo suficientes nesta resposta. Não tente outros segmentos por conta própria: explique o resultado e, se o segmento não foi encontrado, pergunte ao usuário qual segmento ele quer.'
+
 /** Shown when the model only opened the guided campaign card. */
 const WIZARD_REPLY = 'Preencha o card abaixo para montar a campanha.'
 /** Sent (not persisted) when the model goes silent right after using tools. */
@@ -500,7 +505,20 @@ async function* runTurn(
       const seen = readRuns.get(runKey) ?? 0
       readRuns.set(runKey, seen + 1)
       const reused = onePerTurn.get(runKey)
-      if (seen >= MAX_IDENTICAL_READS) {
+      if (
+        ONE_PER_TURN_TOOLS.has(tool.name) &&
+        !reused &&
+        onePerTurn.size >= MAX_PREVIEWS_PER_TURN
+      ) {
+        content = serializeToolResult({
+          status: 'error',
+          error: { code: 'PREVIEW_LIMIT', message: PREVIEW_LIMIT_NOTE },
+        })
+        summary = toolErrorSummary({
+          code: 'PREVIEW_LIMIT',
+          message: PREVIEW_LIMIT_NOTE,
+        })
+      } else if (seen >= MAX_IDENTICAL_READS) {
         // A loop on the same call (long chats): stop it and make the model
         // answer with what it already has.
         content = serializeToolResult({

@@ -31,6 +31,7 @@ export interface ToolResultPayload {
 }
 
 const REPEATED_SUMMARY = 'Consulta repetida'
+const PREVIEW_LIMIT_SUMMARY = 'Limite de buscas desta resposta'
 const INVALID_ARGS_SUMMARY = 'Não consegui aplicar esse filtro; ajustando a busca'
 
 /**
@@ -43,6 +44,7 @@ export function toolErrorSummary(error: {
   message: string
 }): string {
   if (error.code === 'REPEATED_CALL') return REPEATED_SUMMARY
+  if (error.code === 'PREVIEW_LIMIT') return PREVIEW_LIMIT_SUMMARY
   if (error.message.startsWith('Argumentos inválidos')) {
     return INVALID_ARGS_SUMMARY
   }
