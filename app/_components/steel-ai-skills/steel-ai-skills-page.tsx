@@ -96,6 +96,7 @@ type Editing =
 function SkillRow({
   skill,
   slug,
+  agentId,
   onToggle,
   onEdit,
   onView,
@@ -104,6 +105,8 @@ function SkillRow({
 }: {
   skill: AiSkillDTO
   slug: string
+  /** Skills of a custom agent run in that agent's chat, not Steel AI. */
+  agentId?: string
   onToggle: (enabled: boolean) => void
   onEdit: () => void
   onView: () => void
@@ -153,7 +156,11 @@ function SkillRow({
           disabled={!skill.enabled}
           render={
             skill.enabled ? (
-              <Link href={`/${slug}/ai?skill=${skill.slug}`} />
+              <Link
+                href={`/${slug}/ai?${
+                  agentId ? `agent=${encodeURIComponent(agentId)}&` : ''
+                }skill=${skill.slug}`}
+              />
             ) : undefined
           }
           nativeButton={!skill.enabled}
@@ -414,6 +421,7 @@ export function SteelAiSkillsPage({
                           key={skill.id}
                           skill={skill}
                           slug={slug}
+                          agentId={agentId}
                           toggling={update.isPending}
                           onToggle={(enabled) => toggle(skill, enabled)}
                           onEdit={() => setEditing({ kind: 'edit', skill })}

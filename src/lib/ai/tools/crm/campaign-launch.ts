@@ -2,7 +2,6 @@ import type { z } from 'zod'
 import { validationError } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
-import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
   CrmCampaignLaunchService,
@@ -49,7 +48,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   customerFacing: true,
   annotations: { destructiveHint: false, openWorldHint: true },
   description:
-    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Use SEMPRE o id devolvido por crm_campaign_save_draft (ou o de um rascunho da lista de erro), nunca o nome da campanha. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
+    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Use SEMPRE o id devolvido por crm_campaign_save_draft, nunca o nome da campanha. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
   parameters: {
     type: 'object',
     properties: {
@@ -67,7 +66,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       ctx.workspaceId,
       args.campaignId,
     )
-    if (!plan.ok) return unknownDraftHint(ctx, refusal(plan))
+    if (!plan.ok) return unknownDraftHint(refusal(plan))
     const p = plan.value
     return ok({
       title: `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
@@ -85,7 +84,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       // declaration the manual route takes in its body.
       { confirmLegalBasis: true },
     )
-    if (!launched.ok) return unknownDraftHint(ctx, refusal(launched))
+    if (!launched.ok) return unknownDraftHint(refusal(launched))
     const { id, name, status, messages } = launched.value
     return ok({
       data: launched.value,
@@ -95,18 +94,12 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   },
 }
 
-/** Drafts named in the refusal for an unknown campaign id (a reasonable cap). */
-const DRAFT_HINT_LIMIT = 10
-
 /**
- * An id that is unknown (or not a DRAFT) is refused with the workspace's own
- * drafts (name and id only, no contact data), in the pattern of the draft
- * tool's list check, so the model picks one instead of passing the name.
+ * An id that is unknown (or not a DRAFT) is refused with a short pt-BR text.
+ * The existing drafts are NOT listed: a list invites the model to pick one by
+ * name similarity and propose launching a campaign the user never named.
  */
-async function unknownDraftHint<T>(
-  ctx: { actorId: string; workspaceId: string },
-  result: Result<T>,
-): Promise<Result<T>> {
+function unknownDraftHint<T>(result: Result<T>): Result<T> {
   if (
     result.ok ||
     (result.error.code !== 'CRM_CAMPAIGN_NOT_FOUND' &&
@@ -114,20 +107,9 @@ async function unknownDraftHint<T>(
   ) {
     return result
   }
-  const campaigns = await CrmCampaignService.list(ctx.actorId, ctx.workspaceId)
-  if (!campaigns.ok) return result
-  const drafts = campaigns.value
-    .filter((c) => c.status === 'DRAFT')
-    .slice(0, DRAFT_HINT_LIMIT)
-    .map((c) => ({ id: c.id, name: c.name }))
-  const hint =
-    drafts.length > 0
-      ? ` Rascunhos disponíveis: ${drafts.map((d) => `“${d.name}” (id ${d.id})`).join('; ')}.`
-      : ' Não há rascunhos neste workspace; salve um com crm_campaign_save_draft.'
   return err(
     validationError(
-      `Rascunho de campanha não encontrado (ou já lançado): o campaignId deve ser o id devolvido por crm_campaign_save_draft ou o de um rascunho abaixo, nunca o nome. Nunca invente ids.${hint}`,
-      { availableDrafts: drafts },
+      'Não achei essa campanha para disparar (ou ela já foi lançada). O id vem só de crm_campaign_save_draft nesta conversa, nunca do nome. Não escolha outra campanha por semelhança: se o usuário não pediu para enviar, não proponha o disparo; salve o rascunho e pergunte qual campanha ele quer enviar.',
     ),
   )
 }

@@ -312,11 +312,17 @@ const NEW_CAMPAIGN_INTENT =
 const LAUNCH_INTENT =
   /\b(disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/
 
+/** "sem enviar nada", "não dispare": a negated launch is not a launch. */
+const NEGATED_LAUNCH =
+  /\b(sem|nao|nunca|nem)\b( \w+){0,2} (disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/g
+
+export function hasLaunchIntent(text: string): boolean {
+  return LAUNCH_INTENT.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
+}
+
 export function wantsNewCampaign(text: string): boolean {
   const normalized = normalizeText(text)
-  return (
-    NEW_CAMPAIGN_INTENT.test(normalized) && !LAUNCH_INTENT.test(normalized)
-  )
+  return NEW_CAMPAIGN_INTENT.test(normalized) && !hasLaunchIntent(text)
 }
 
 /** Tools that would skip the guided campaign card (the card does it all). */
@@ -483,12 +489,18 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     (wantsNewCampaign(input.message) ||
       (previous !== undefined &&
         wantsNewCampaign(previous) &&
-        !LAUNCH_INTENT.test(normalizeText(input.message))))
+        !hasLaunchIntent(input.message)))
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
+      // Launching needs an explicit ask to send (this turn or the one before).
+      !(
+        tool.name === 'crm_campaign_propose_launch' &&
+        !hasLaunchIntent(input.message) &&
+        !(previous !== undefined && hasLaunchIntent(previous))
+      ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
       !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
