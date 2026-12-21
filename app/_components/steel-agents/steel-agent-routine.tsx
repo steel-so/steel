@@ -67,8 +67,6 @@ export function SteelAgentRoutine({
     eventKey: null,
   })
   const hasRoutine = agent.triggerType !== 'MANUAL'
-  const keepsBoth =
-    agent.mode === 'BOTH' ? ' O agente continua no modo Ambos.' : ''
 
   function open(mode: 'create' | 'edit') {
     setDraft({
@@ -123,7 +121,7 @@ export function SteelAgentRoutine({
   async function remove() {
     const removed = await run(
       { triggerType: 'MANUAL', cron: null, eventKey: null },
-      `Rotina removida. O histórico de execuções foi mantido.${keepsBoth}`,
+      'Rotina removida. O histórico de execuções foi mantido.',
     )
     if (removed) setRemoving(false)
   }
@@ -152,7 +150,7 @@ export function SteelAgentRoutine({
               {agent.name} · {routineWhenLabel(agent, events)}
             </p>
             <Badge variant={agent.enabled ? 'secondary' : 'outline'}>
-              {agent.enabled ? 'Ativa' : 'Pausada'}
+              {agent.enabled ? 'Rotina ativa' : 'Rotina pausada'}
             </Badge>
           </div>
           <dl className='grid gap-1 text-muted-foreground text-xs sm:grid-cols-3'>
@@ -186,11 +184,13 @@ export function SteelAgentRoutine({
                 onClick={() =>
                   run(
                     { enabled: !agent.enabled },
-                    agent.enabled ? 'Rotina pausada.' : 'Rotina despausada.',
+                    agent.enabled
+                      ? 'Rotina pausada: o agente não roda sozinho nem responde a @menção.'
+                      : 'Rotina retomada: o agente volta a rodar sozinho e a responder a @menção.',
                   )
                 }
               >
-                {agent.enabled ? 'Pausar' : 'Retomar'}
+                {agent.enabled ? 'Pausar rotina' : 'Retomar rotina'}
               </Button>
               <Button size='sm' variant='outline' onClick={() => open('edit')}>
                 Editar
@@ -289,7 +289,6 @@ export function SteelAgentRoutine({
             <AlertDialogDescription>
               O agente deixa de rodar sozinho e volta a rodar só pelo botão
               “Executar agora”. O histórico de execuções é mantido.
-              {keepsBoth}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
