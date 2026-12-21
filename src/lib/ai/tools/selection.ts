@@ -548,9 +548,22 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   const myLists = wantsMailingLists(input.message)
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
+  // "Importa esses" after an Apollo search: the import proposal is offered
+  // so the model does not repeat the preview.
+  const importFollowUp =
+    wantsApolloImport(input.message) &&
+    ((input.pinned ?? []).some((name) => name.startsWith('crm_apollo_')) ||
+      (previous !== undefined && wantsNewLeads(previous)))
+  // The import proposal needs a search before it: it never enters by the
+  // module ranking alone.
+  const importAllowed =
+    importFollowUp ||
+    wantsNewLeads(input.message) ||
+    (input.pinned ?? []).includes('crm_apollo_propose_import')
   const available = input.available.filter(
     (tool) =>
       !(guided && WIZARD_BYPASS_TOOLS.has(tool.name)) &&
+      !(tool.name === 'crm_apollo_propose_import' && !importAllowed) &&
       // Launching needs an explicit ask to send (this turn or the one before).
       !(
         tool.name === 'crm_campaign_propose_launch' &&
@@ -584,12 +597,6 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
 
   // The tool the request is plainly about enters even when the platform tools
   // already used the budget: a few hundred tokens beat answering in text.
-  // "Importa esses" after an Apollo search: the import proposal is offered
-  // so the model does not repeat the preview.
-  const importFollowUp =
-    wantsApolloImport(input.message) &&
-    ((input.pinned ?? []).some((name) => name.startsWith('crm_apollo_')) ||
-      (previous !== undefined && wantsNewLeads(previous)))
   const intended = new Set<string>([
     ...(guided ? ['crm_campaign_open_wizard'] : []),
     ...(wantsNewLeads(input.message)
