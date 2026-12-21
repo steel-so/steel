@@ -779,6 +779,39 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(ends.map((e) => e.call.summary)).toEqual(['clínicas', 'dentistas'])
   })
 
+  it('should stop a read call repeated with the same arguments', async () => {
+    const listExecute = vi
+      .fn()
+      .mockResolvedValue(ok({ data: { total: 4 }, summary: '4 itens' }))
+    tools.list = [
+      { ...readTool, name: 'crm_list_pipelines', execute: listExecute },
+    ]
+    setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'crm_list_pipelines'),
+              call('c2', 'crm_list_pipelines'),
+              call('c3', 'crm_list_pipelines'),
+            ],
+          },
+        },
+        { response: { text: 'Pronto.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+
+    const events = await send({ content: 'Quais pipelines?' })
+    const ends = events.filter(
+      (e): e is Extract<SteelAiStreamEvent, { type: 'tool.end' }> =>
+        e.type === 'tool.end',
+    )
+    expect(listExecute).toHaveBeenCalledTimes(2)
+    expect(ends.map((e) => e.call.status)).toEqual(['done', 'done', 'error'])
+    expect(ends[2].call.summary).toBe('Consulta repetida')
+  })
+
   it('should report read tool errors and unavailable tools to the model', async () => {
     readExecute.mockResolvedValue(err(forbidden()))
     setup({
@@ -1017,7 +1050,8 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     const rounds: Round[] = Array.from(
       { length: STEEL_AI_MAX_TOOL_ROUNDS },
       (_, i) => ({
-        response: { toolCalls: [call(`c${i}`, 'sd_list_tickets')] },
+        // Argumentos distintos por rodada: a mesma chamada repetida é barrada.
+        response: { toolCalls: [call(`c${i}`, 'sd_list_tickets', { page: i })] },
       }),
     )
     const fake = setup({ rounds, conversationOverrides: { title: 'x' } })
