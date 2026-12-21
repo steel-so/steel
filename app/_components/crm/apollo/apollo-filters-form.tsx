@@ -8,6 +8,10 @@ import {
   APOLLO_DOMAIN_ERROR,
   normalizeApolloDomain,
 } from '@/src/lib/integrations/apollo-domain'
+import {
+  DECISION_MAKER_SENIORITIES,
+  titleToEnglish,
+} from '@/src/lib/integrations/apollo-search-strategy'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
@@ -101,6 +105,10 @@ export function ApolloFiltersForm({
     next: ApolloSearchFiltersDTO[K],
   ) => onChange({ ...value, [key]: next })
 
+  const translatedTitles = value.personTitles
+    .map((typed) => ({ typed, sent: titleToEnglish(typed) }))
+    .filter(({ typed, sent }) => sent !== typed.trim())
+
   return (
     <div className='grid min-w-0 gap-4 md:grid-cols-2'>
       <div className='flex min-w-0 flex-col gap-3'>
@@ -126,6 +134,35 @@ export function ApolloFiltersForm({
             Incluir cargos semelhantes
           </Label>
         </div>
+        <button
+          type='button'
+          className='self-start rounded-md border px-2.5 py-1 text-sm hover:bg-muted'
+          onClick={() =>
+            onChange({
+              ...value,
+              seniorities: [
+                ...new Set([
+                  ...value.seniorities,
+                  ...DECISION_MAKER_SENIORITIES,
+                ]),
+              ],
+            })
+          }
+        >
+          Tomadores de decisão
+        </button>
+        <p className='text-muted-foreground text-xs'>
+          Marca Proprietário, C-level, VP, Diretor, Fundador, Sócio e Head.
+        </p>
+        {translatedTitles.length > 0 && (
+          <p className='text-muted-foreground text-xs'>
+            Traduzimos cargos que conhecemos; os outros seguem como digitados.
+            Busca na Apollo:{' '}
+            {translatedTitles
+              .map(({ typed, sent }) => `${typed} → ${sent}`)
+              .join(', ')}
+          </p>
+        )}
         <CheckboxGroup
           legend='Senioridade'
           prefix='apollo-seniority'

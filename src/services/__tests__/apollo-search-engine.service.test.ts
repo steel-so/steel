@@ -83,7 +83,7 @@ describe('ApolloSearchEngine', () => {
       'hospital',
     ])
     expect(aiBody.person_seniorities).toEqual(['director'])
-    expect(aiBody.person_titles).toEqual(['Contador'])
+    expect(aiBody.person_titles).toEqual(['Accountant'])
     expect(aiBody).not.toHaveProperty('organization_naics_codes')
     expect(aiBody).not.toHaveProperty('organization_sic_codes')
   })

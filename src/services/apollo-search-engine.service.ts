@@ -49,7 +49,7 @@ export const ApolloSearchEngine = {
           ? [...APOLLO_REACHABLE_EMAIL_STATUSES]
           : [],
       },
-      titles: roles.titles,
+      titles: roles.originals,
       seniorities: roles.seniorities,
     }
   },

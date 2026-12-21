@@ -185,7 +185,7 @@ describe('CrmApolloCampaignService.preview', () => {
 
     expect(search).toHaveBeenCalledWith('u1', 'ws1', {
       filters: expect.objectContaining({
-        personTitles: ['Contador'],
+        personTitles: ['Accountant'],
         seniorities: ['manager', 'director', 'owner', 'partner'],
         includeSimilarTitles: true,
       }),
@@ -273,7 +273,8 @@ describe('CrmApolloCampaignService.preview', () => {
     }
     expect(splitTitlesBySeniority(['Presidente', 'Diretor'])).toEqual({
       seniorities: ['director'],
-      titles: ['Presidente'],
+      titles: ['President'],
+      originals: ['Presidente'],
     })
   })
 

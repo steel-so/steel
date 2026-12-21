@@ -6,6 +6,11 @@ import {
   maskApolloKey,
   sanitizeApolloPhones,
 } from '../integrations/apollo'
+import {
+  DECISION_MAKER_ROLES,
+  DECISION_MAKER_SENIORITIES,
+  titleToEnglish,
+} from '../integrations/apollo-search-strategy'
 
 const EMPTY: ApolloSearchFilters = {
   personTitles: [],
@@ -86,8 +91,52 @@ describe('buildApolloSearchBody', () => {
     )
     expect(body).not.toHaveProperty('organization_naics_codes')
     expect(body).not.toHaveProperty('organization_sic_codes')
-    expect(body.person_titles).toEqual(['Médico'])
+    expect(body.person_titles).toEqual(['Physician'])
     expect(body.person_seniorities).toEqual(['vp', 'director'])
+  })
+})
+
+describe('cargos em português, busca em inglês', () => {
+  it('respeita a escolha de cargos semelhantes quando há cargo', () => {
+    const titles = { ...EMPTY, personTitles: ['Contador'] }
+    expect(
+      buildApolloSearchBody({ ...titles, includeSimilarTitles: false }, 1, 10)
+        .include_similar_titles,
+    ).toBe(false)
+    expect(
+      buildApolloSearchBody({ ...titles, includeSimilarTitles: true }, 1, 10)
+        .include_similar_titles,
+    ).toBe(true)
+  })
+
+  it('traduz cargos conhecidos e mantém o resto como digitado', () => {
+    expect(titleToEnglish('Diretor de TI')).toBe('IT Director')
+    expect(titleToEnglish('Gerente de Vendas')).toBe('Sales Manager')
+    expect(titleToEnglish('Consultor de TI')).toBe('IT Consultant')
+    expect(titleToEnglish('Contador')).toBe('Accountant')
+    expect(titleToEnglish('Engenheiro de redes')).toBe('Engenheiro de redes')
+    expect(titleToEnglish('Director of IT')).toBe('Director of IT')
+  })
+
+  it('nunca monta "of" nem combina cargos que não aceitam área', () => {
+    expect(titleToEnglish('Dentista de Clínica')).toBe('Dentista de Clínica')
+    expect(titleToEnglish('Médico de TI')).toBe('Médico de TI')
+    expect(titleToEnglish('Consultor de TI')).not.toContain(' of ')
+  })
+
+  it('cargos de decisão viram as senioridades da Apollo (em inglês)', () => {
+    const body = buildApolloSearchBody(
+      {
+        ...EMPTY,
+        personTitles: DECISION_MAKER_ROLES.map((role) => role.label),
+      },
+      1,
+      10,
+    )
+    expect(body).not.toHaveProperty('person_titles')
+    expect([...(body.person_seniorities as string[])].sort()).toEqual(
+      [...DECISION_MAKER_SENIORITIES].sort(),
+    )
   })
 })
 

@@ -1013,6 +1013,24 @@ describe('importing after an Apollo search', () => {
     expect(picked).toContain('crm_apollo_propose_import')
   })
 
+  it('offers the import for "importa os 20 primeiros" after a preview', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'importa os 20 primeiros',
+        previousMessages: ['quantos dentistas existem em Curitiba?'],
+        pinned: ['crm_apollo_preview_campaign'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_apollo_propose_import')
+  })
+
+  it('keeps the import proposal out of a CRM request with no search', () => {
+    const message = 'mostra meus leads do CRM'
+    const picked = names(selectSteelAiTools({ available, message }).tools)
+    expect(picked).not.toContain('crm_apollo_propose_import')
+  })
+
   it('does not add the import proposal without a previous search', () => {
     const picked = names(
       selectSteelAiTools({ available, message: 'importa esses' }).tools,
