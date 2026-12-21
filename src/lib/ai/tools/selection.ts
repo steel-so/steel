@@ -321,7 +321,7 @@ export function wantsNewLeads(text: string): boolean {
 
 /** "Criar/montar/nova campanha" (not launching an existing one). */
 const NEW_CAMPAIGN_INTENT =
-  /\b(criar|crie|montar|monte|fazer|faca|nova|novo|quero|preciso)\b.*\bcampanha\b|\bcampanha\b.*\b(nova|novo)\b/
+  /\b(criar|crie|cria|montar|monte|monta|fazer|faca|nova|novo|quero|preciso)\b.*\bcampanha\b|\bcampanha\b.*\b(nova|novo)\b/
 const LAUNCH_INTENT =
   /\b(disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/
 

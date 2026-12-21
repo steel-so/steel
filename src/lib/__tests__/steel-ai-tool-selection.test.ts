@@ -693,6 +693,14 @@ describe('new campaign goes through the guided card only', () => {
     expect(wantsNewCampaign('oi')).toBe(false)
   })
 
+  it('should open the wizard for "cria campanha de boas-vindas só rascunho"', () => {
+    const message = 'cria campanha de boas-vindas só rascunho'
+    expect(wantsNewCampaign(message)).toBe(true)
+    expect(wantsNewCampaign('monta uma campanha de natal')).toBe(true)
+    expect(namesFor(message)).toContain('crm_campaign_open_wizard')
+    expect(namesFor(message)).not.toContain('crm_campaign_propose_launch')
+  })
+
   it('should offer the wizard and hide save_draft and propose_launch', () => {
     const names = namesFor('quero criar uma nova campanha')
     expect(names).toContain('crm_campaign_open_wizard')
