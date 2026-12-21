@@ -31,8 +31,8 @@ import {
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { ApolloSegmentService } from '../apollo-segment.service'
 import { assertModuleMember } from '../authz'
-import { CrmApolloCampaignService } from '../crm-apollo-campaign.service'
 import { CrmApolloService } from '../crm-apollo.service'
+import { CrmApolloCampaignService } from '../crm-apollo-campaign.service'
 
 const resolve = vi.mocked(ApolloSegmentService.resolve)
 const search = vi.mocked(CrmApolloService.search)
@@ -185,7 +185,7 @@ describe('CrmApolloCampaignService.preview', () => {
 
     expect(search).toHaveBeenCalledWith('u1', 'ws1', {
       filters: expect.objectContaining({
-        personTitles: ['Contador'],
+        personTitles: ['Accountant'],
         seniorities: ['manager', 'director', 'owner', 'partner'],
         includeSimilarTitles: true,
       }),
@@ -273,7 +273,8 @@ describe('CrmApolloCampaignService.preview', () => {
     }
     expect(splitTitlesBySeniority(['Presidente', 'Diretor'])).toEqual({
       seniorities: ['director'],
-      titles: ['Presidente'],
+      titles: ['President'],
+      originals: ['Presidente'],
     })
   })
 
@@ -411,10 +412,7 @@ describe('CrmApolloCampaignService.checkDuplicates', () => {
   it('counts new vs already imported people of the Apollo sample', async () => {
     search.mockResolvedValue(
       ok(
-        searchResult(
-          [person(1, true), person(2), person(3), person(4)],
-          1000,
-        ),
+        searchResult([person(1, true), person(2), person(3), person(4)], 1000),
       ),
     )
 

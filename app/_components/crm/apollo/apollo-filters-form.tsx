@@ -8,6 +8,7 @@ import {
   APOLLO_DOMAIN_ERROR,
   normalizeApolloDomain,
 } from '@/src/lib/integrations/apollo-domain'
+import { DECISION_MAKER_SENIORITIES } from '@/src/lib/integrations/apollo-search-strategy'
 import type { ApolloSearchFiltersDTO } from '@/src/schemas/crm-apollo.schema'
 import {
   EMAIL_STATUS_OPTIONS,
@@ -117,15 +118,35 @@ export function ApolloFiltersForm({
           />
         </Field>
         <div className='flex items-center gap-2'>
-          <Switch
-            id='apollo-similar'
-            checked={value.includeSimilarTitles}
-            onCheckedChange={(checked) => set('includeSimilarTitles', checked)}
-          />
+          {/* Sempre ativo: a Apollo indexa cargos em texto livre e a busca
+              exata deixa de fora a maioria dos decisores. */}
+          <Switch id='apollo-similar' checked disabled />
           <Label htmlFor='apollo-similar' className='font-normal'>
-            Incluir cargos semelhantes
+            Incluir cargos semelhantes (sempre ativo)
           </Label>
         </div>
+        <button
+          type='button'
+          className='self-start rounded-md border px-2.5 py-1 text-sm hover:bg-muted'
+          onClick={() =>
+            onChange({
+              ...value,
+              includeSimilarTitles: true,
+              seniorities: [
+                ...new Set([
+                  ...value.seniorities,
+                  ...DECISION_MAKER_SENIORITIES,
+                ]),
+              ],
+            })
+          }
+        >
+          Tomadores de decisão
+        </button>
+        <p className='text-muted-foreground text-xs'>
+          Marca Proprietário, C-level, VP, Diretor, Fundador, Sócio e Head. Você
+          vê em português; a busca na Apollo vai em inglês.
+        </p>
         <CheckboxGroup
           legend='Senioridade'
           prefix='apollo-seniority'

@@ -90,9 +90,9 @@ export function buildApolloSearchBody(
   for (const [key, value] of arrays) {
     if (value.length > 0) body[key] = value
   }
-  if (filters.personTitles.length > 0) {
-    body.include_similar_titles = filters.includeSimilarTitles
-  }
+  // Always on when filtering by title: Apollo's titles are free text, and
+  // the exact match alone leaves most real decision makers out.
+  if (filters.personTitles.length > 0) body.include_similar_titles = true
   const keywordTags = [
     ...new Set(
       [...filters.keywordTags, ...filters.keywords.split(',')]

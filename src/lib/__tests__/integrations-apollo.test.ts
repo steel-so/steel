@@ -6,6 +6,11 @@ import {
   maskApolloKey,
   sanitizeApolloPhones,
 } from '../integrations/apollo'
+import {
+  DECISION_MAKER_ROLES,
+  DECISION_MAKER_SENIORITIES,
+  titleToEnglish,
+} from '../integrations/apollo-search-strategy'
 
 const EMPTY: ApolloSearchFilters = {
   personTitles: [],
@@ -50,7 +55,7 @@ describe('buildApolloSearchBody', () => {
       page: 3,
       per_page: 100,
       person_titles: ['Engenheiro de redes'],
-      include_similar_titles: false,
+      include_similar_titles: true,
       person_seniorities: ['c_suite'],
       person_locations: ['Brazil'],
       organization_locations: ['São Paulo, Brazil'],
@@ -86,8 +91,42 @@ describe('buildApolloSearchBody', () => {
     )
     expect(body).not.toHaveProperty('organization_naics_codes')
     expect(body).not.toHaveProperty('organization_sic_codes')
-    expect(body.person_titles).toEqual(['Médico'])
+    expect(body.person_titles).toEqual(['Physician'])
     expect(body.person_seniorities).toEqual(['vp', 'director'])
+  })
+})
+
+describe('cargos em português, busca em inglês', () => {
+  it('sempre inclui cargos semelhantes quando há cargo', () => {
+    const body = buildApolloSearchBody(
+      { ...EMPTY, personTitles: ['Contador'], includeSimilarTitles: false },
+      1,
+      10,
+    )
+    expect(body.include_similar_titles).toBe(true)
+  })
+
+  it('traduz cargos conhecidos e mantém o resto como digitado', () => {
+    expect(titleToEnglish('Diretor de TI')).toBe('Director of IT')
+    expect(titleToEnglish('Gerente de Vendas')).toBe('Manager of Sales')
+    expect(titleToEnglish('Contador')).toBe('Accountant')
+    expect(titleToEnglish('Engenheiro de redes')).toBe('Engenheiro de redes')
+    expect(titleToEnglish('Director of IT')).toBe('Director of IT')
+  })
+
+  it('cargos de decisão viram as senioridades da Apollo (em inglês)', () => {
+    const body = buildApolloSearchBody(
+      {
+        ...EMPTY,
+        personTitles: DECISION_MAKER_ROLES.map((role) => role.label),
+      },
+      1,
+      10,
+    )
+    expect(body).not.toHaveProperty('person_titles')
+    expect([...(body.person_seniorities as string[])].sort()).toEqual(
+      [...DECISION_MAKER_SENIORITIES].sort(),
+    )
   })
 })
 

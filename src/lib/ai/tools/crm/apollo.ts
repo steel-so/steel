@@ -1,12 +1,13 @@
 import type { z } from 'zod'
+import { APOLLO_SENIORITIES } from '@/src/lib/integrations/apollo'
 import { APOLLO_AI_IMPORT_MAX_CONTACTS } from '@/src/lib/integrations/apollo-ai-import'
 import { ok } from '@/src/lib/result'
 import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import {
-  APOLLO_PREVIEW_SAMPLE_DEFAULT,
-  APOLLO_PREVIEW_SAMPLE_MAX,
   APOLLO_DEDUPE_SAMPLE_DEFAULT,
   APOLLO_DEDUPE_SAMPLE_MAX,
+  APOLLO_PREVIEW_SAMPLE_DEFAULT,
+  APOLLO_PREVIEW_SAMPLE_MAX,
   ApolloCampaignPreviewSchema,
   ApolloCostEstimateSchema,
   ApolloDuplicateCheckSchema,
@@ -62,7 +63,7 @@ export const apolloSpecParameters = {
     type: 'array',
     items: { type: 'string' },
     description:
-      'Cargos (ex.: "Diretor", "Proprietário"); os de decisão viram senioridade.',
+      'Cargos em português (ex.: "Diretor de TI", "Proprietário"); o sistema consulta a Apollo em inglês e sempre inclui cargos semelhantes. Os de decisão viram senioridade. Para "tomadores de decisão" use TODOS: Proprietário, C-level, VP, Diretor, Fundador, Sócio, Head.',
   },
   onlyWithEmail: {
     type: 'boolean',
@@ -89,9 +90,12 @@ type PreviewDto = {
  * the total after each one, taken from this result and not from the history
  * (a removed or added filter must not be described from an older search).
  */
+const seniorityLabel = (value: string) =>
+  APOLLO_SENIORITIES.find((s) => s.value === value)?.label ?? value
+
 export function previewSummary(preview: PreviewDto): string {
   const { applied } = preview
-  const roles = [...applied.titles, ...applied.seniorities]
+  const roles = [...applied.titles, ...applied.seniorities.map(seniorityLabel)]
   const parts = [
     applied.segment ? `segmento ${applied.segment.name}` : null,
     applied.keywords.length
@@ -385,7 +389,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
         ['Cidades', applied.cities],
         ['Porte', applied.employeeRanges],
         ['Cargos', applied.titles],
-        ['Senioridade', applied.seniorities],
+        ['Senioridade', applied.seniorities.map(seniorityLabel)],
         ['Revelar celulares', plan.value.revealPhones ? 'Sim' : 'Não'],
         ['Créditos (teto)', ceilingCredits],
         ['Créditos (esperado)', credits.expected],
