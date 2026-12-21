@@ -145,7 +145,7 @@
     "@shadcn/react": "^0.3.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tanstack/react-query": "^5.108.4",
-    "@tanstack/react-table": "9.2.8",
+    "@tanstack/react-table": "9.3.1",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-details": "3.31.3",
     "@tiptap/extension-image": "3.31.3",
