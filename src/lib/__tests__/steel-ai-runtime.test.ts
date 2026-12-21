@@ -355,6 +355,9 @@ describe('buildSteelAiSystemPrompt()', () => {
     expect(prompt).toContain(
       'Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo',
     )
+    expect(prompt).toContain(
+      'CHAME crm_campaign_propose_launch com o campaignId do rascunho NO MESMO TURNO',
+    )
     expect(prompt).toContain('como "Recomendado"')
     expect(prompt).not.toContain('Pré-selecione')
   })

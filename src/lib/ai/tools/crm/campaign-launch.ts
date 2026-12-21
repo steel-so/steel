@@ -48,7 +48,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   customerFacing: true,
   annotations: { destructiveHint: false, openWorldHint: true },
   description:
-    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Use SEMPRE o id devolvido por crm_campaign_save_draft, nunca o nome da campanha. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
+    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Use SEMPRE o id do rascunho (devolvido por crm_campaign_save_draft ou criado pelo card guiado), nunca o nome da campanha. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
   parameters: {
     type: 'object',
     properties: {

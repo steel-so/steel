@@ -110,6 +110,7 @@ describe('campaign agent template (ADR 0078)', () => {
     for (const tool of CAMPAIGN_AGENT_TOOLS) expect(text).toContain(tool.toolName)
     expect(text).toContain('Nunca descreva uma proposta')
     expect(text).toContain('Nunca invente ids')
+    expect(text).toContain('Nunca diga "confirme na tela" sem chamá-la')
     expect(text).toContain('Nunca preencha remetente nem base legal')
     expect(text).toContain('ask_user_choice')
     expect(text).toContain(

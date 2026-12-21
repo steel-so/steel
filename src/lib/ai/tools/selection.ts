@@ -333,6 +333,27 @@ export function hasLaunchIntent(text: string): boolean {
   return LAUNCH_INTENT.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
 }
 
+/** The text talks about a campaign or its draft ("rascunho criado"). */
+const CAMPAIGN_WORDS = /\b(campanhas?|rascunhos?|disparos?)\b/
+
+/**
+ * "Show, rascunho criado, podemos enviar agora?": a launch ask about a
+ * campaign draft. It offers `crm_campaign_propose_launch` (which only
+ * proposes; the human confirms on screen) even without a CRM keyword.
+ */
+export function wantsDraftLaunch(
+  text: string,
+  previous?: string,
+  pinned: readonly string[] = [],
+): boolean {
+  if (!hasLaunchIntent(text)) return false
+  return (
+    CAMPAIGN_WORDS.test(normalizeText(text)) ||
+    (previous !== undefined && CAMPAIGN_WORDS.test(normalizeText(previous))) ||
+    pinned.some((name) => name.startsWith('crm_campaign_'))
+  )
+}
+
 export function wantsNewCampaign(text: string): boolean {
   const normalized = normalizeText(text)
   return NEW_CAMPAIGN_INTENT.test(normalized) && !hasLaunchIntent(text)
@@ -575,6 +596,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
+    ...(wantsDraftLaunch(input.message, previous, input.pinned)
+      ? ['crm_campaign_propose_launch']
+      : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']

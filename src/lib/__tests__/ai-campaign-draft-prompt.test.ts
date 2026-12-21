@@ -36,6 +36,12 @@ describe('campaignDraftSection()', () => {
     expect(text).toContain('intervalo (s): 20')
   })
 
+  it('should tell the model to propose the launch of this draft', () => {
+    const text = campaignDraftSection(draft())
+    expect(text).toContain('crm_campaign_propose_launch com campaignId camp-1')
+    expect(text).toContain('nunca mande confirmar na tela sem chamá-la')
+  })
+
   it('should leave out what is still missing', () => {
     const text = campaignDraftSection(draft())
     expect(text).not.toContain('whatsappTemplateId')
