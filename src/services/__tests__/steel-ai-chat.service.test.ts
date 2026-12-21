@@ -742,7 +742,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(ends.map((e) => e.call.summary)).toEqual(['7.076', '7.076'])
   })
 
-  it('should run the Apollo preview again for another segment', async () => {
+  it('should allow only one Apollo preview per response', async () => {
     const previewExecute = vi
       .fn()
       .mockResolvedValueOnce(ok({ data: { total: 1 }, summary: 'clínicas' }))
@@ -775,8 +775,12 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
       (e): e is Extract<SteelAiStreamEvent, { type: 'tool.end' }> =>
         e.type === 'tool.end',
     )
-    expect(previewExecute).toHaveBeenCalledTimes(2)
-    expect(ends.map((e) => e.call.summary)).toEqual(['clínicas', 'dentistas'])
+    expect(previewExecute).toHaveBeenCalledTimes(1)
+    expect(ends.map((e) => e.call.summary)).toEqual([
+      'clínicas',
+      'Limite de buscas desta resposta',
+    ])
+    expect(ends[1].call.status).toBe('error')
   })
 
   it('should stop a read call repeated with the same arguments', async () => {

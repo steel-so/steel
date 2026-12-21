@@ -106,7 +106,11 @@ export function previewSummary(preview: PreviewDto): string {
   const steps = preview.funnel
     .map((step) => `${step.label}: ${step.totalEntries}`)
     .join(' → ')
-  return `${preview.totalEntries} pessoa(s) no Apollo (0 crédito). Filtros aplicados nesta busca: ${parts.join(' | ')}.${steps ? ` Total por etapa: ${steps}.` : ''} Descreva só estes filtros e este total. Sem filtro de cargo, não diga "N dentistas" (nem outra profissão): diga "N pessoas no segmento X".`
+  const segmentName = applied.segment?.name
+  const rule = segmentName
+    ? `Sem filtro de cargo, não diga "N dentistas" (nem outra profissão) e não use o termo do usuário como nome do segmento: diga "N pessoas no segmento ${segmentName}".`
+    : 'Sem filtro de cargo, não diga "N dentistas" (nem outra profissão): diga "N pessoas" sem inventar um segmento.'
+  return `${preview.totalEntries} pessoa(s) no Apollo (0 crédito). Filtros aplicados nesta busca: ${parts.join(' | ')}.${steps ? ` Total por etapa: ${steps}.` : ''} Descreva só estes filtros e este total. ${rule}`
 }
 
 export const crmApolloPreviewCampaignTool: SteelAiTool<

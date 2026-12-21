@@ -155,6 +155,20 @@ describe('crm_apollo_preview_campaign', () => {
     expect(out.summary).toContain('pessoas no segmento')
   })
 
+  it('tells the model to use the real segment name, not the user term', async () => {
+    svc.preview.mockResolvedValue(
+      ok({ ...previewDto, totalEntries: 73309, funnel: [] }),
+    )
+    const out = expectOk(
+      await run(crmApolloPreviewCampaignTool, {
+        segment: 'clínicas odontológicas',
+        cities: ['Curitiba, Brazil'],
+      }),
+    )
+    expect(out.summary).toContain('"N pessoas no segmento Saúde"')
+    expect(out.summary).not.toContain('segmento X')
+  })
+
   it('says there is no role filter when none was applied', async () => {
     svc.preview.mockResolvedValue(ok(previewDto))
     const out = expectOk(await run(crmApolloPreviewCampaignTool, {}))
