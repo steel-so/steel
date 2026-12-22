@@ -402,7 +402,7 @@ describe('Steel AI list flow in AGENT mode (fake model)', () => {
         {
           response: {
             toolCalls: [
-              call('c1', 'crm_create_mailing_list', { name: 'Piloto' }),
+              call('c1', 'crm_create_mailing_list', { name: 'Clientes VIP' }),
             ],
           },
         },
@@ -411,10 +411,10 @@ describe('Steel AI list flow in AGENT mode (fake model)', () => {
       conversationOverrides: { mode: 'AGENT', title: 'x' },
     })
 
-    const events = await send({ content: 'cria a lista Piloto' })
+    const events = await send({ content: 'cria a lista Clientes VIP' })
 
     expect(types(events)).toContain('action.pending')
-    expect(pendingPreview()[0].title).toContain('Piloto')
+    expect(pendingPreview()[0].title).toContain('Clientes VIP')
     expect(lists.create).not.toHaveBeenCalled()
   })
 
