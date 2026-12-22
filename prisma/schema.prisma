@@ -1412,6 +1412,9 @@ model WhatsAppContact {
   /// Cadastro único (ADR 0066): pessoa do CRM que é este contato. Opcional;
   /// sem vínculo, o casamento por telefone continua valendo como reserva.
   crmPersonId           String?               @map("crm_person_id")
+  /// Última vez que uma importação de planilha inseriu ou reimportou este
+  /// contato. Nulo = nunca importado (vale o createdAt).
+  importedAt            DateTime?             @map("imported_at")
   createdAt             DateTime              @default(now()) @map("created_at")
   updatedAt             DateTime              @updatedAt @map("updated_at")
 

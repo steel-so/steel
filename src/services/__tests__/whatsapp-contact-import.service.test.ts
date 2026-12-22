@@ -67,12 +67,57 @@ describe('WhatsAppContactImportService.import()', () => {
     expect(contactRepo.update).toHaveBeenCalledWith('c1', {
       name: 'Maria',
       description: 'VIP',
+      importedAt: expect.any(Date),
     })
     expect(contactRepo.create).toHaveBeenCalledWith({
       workspaceId: 'ws1',
       waId: '5511977776666',
       name: 'João',
       description: undefined,
+      importedAt: expect.any(Date),
+    })
+  })
+
+  it('bumps importedAt of an existing contact whose row changes nothing', async () => {
+    asMember()
+    const existing = createFakeWhatsAppContact({
+      id: 'c1',
+      workspaceId: 'ws1',
+      waId: '5511999998888',
+      name: 'Maria',
+      description: 'VIP',
+    })
+    contactRepo.findManyByWaIds.mockResolvedValue(ok([existing]))
+    contactRepo.update.mockResolvedValue(ok(existing))
+
+    const result = await WhatsAppContactImportService.import('u1', 'ws1', {
+      csv: 'Nome;Telefone;Descrição\nMaria;5511999998888;VIP',
+    })
+
+    expect(expectOk(result)).toMatchObject({ created: 0, updated: 1 })
+    expect(contactRepo.update).toHaveBeenCalledWith('c1', {
+      name: 'Maria',
+      description: 'VIP',
+      importedAt: expect.any(Date),
+    })
+  })
+
+  it('never erases data on a blank row but still bumps importedAt', async () => {
+    asMember()
+    const existing = createFakeWhatsAppContact({
+      id: 'c1',
+      workspaceId: 'ws1',
+      waId: '5511999998888',
+    })
+    contactRepo.findManyByWaIds.mockResolvedValue(ok([existing]))
+    contactRepo.update.mockResolvedValue(ok(existing))
+
+    await WhatsAppContactImportService.import('u1', 'ws1', {
+      csv: 'Nome;Telefone;Descrição\n;5511999998888;',
+    })
+
+    expect(contactRepo.update).toHaveBeenCalledWith('c1', {
+      importedAt: expect.any(Date),
     })
   })
 
