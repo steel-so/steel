@@ -2,7 +2,7 @@ import type { CrmCampaign } from '@prisma/client'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 
 /** A draft untouched for longer than this is not "in progress" any more. */
-const RECENT_DRAFT_MS = 60 * 60 * 1000
+const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 function audienceListIds(audience: unknown): string[] {
   const ids = (audience as { mailingListIds?: unknown } | null)?.mailingListIds
@@ -52,7 +52,7 @@ export function campaignDraftSection(draft: CrmCampaign | null): string {
     .map(([label, value]) => `${label}: ${value}`)
   return `
 
-Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${safeName(draft.name)}"${known.length ? `, ${known.join('; ')}` : ''}. Para ENVIAR este rascunho quando o usuário pedir ("podemos enviar?", "dispara"), chame crm_campaign_propose_launch com campaignId ${draft.id} no mesmo turno: ela cria o cartão de confirmação; nunca mande confirmar na tela sem chamá-la e, se recusar por pendências, diga o que falta. Se o usuário não está montando uma campanha agora, ignore.`
+Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${safeName(draft.name)}"${known.length ? `, ${known.join('; ')}` : ''}. Para ENVIAR este rascunho quando o usuário pedir ("podemos enviar?", "dispara", "manda", "executa"), chame crm_campaign_propose_launch com campaignId ${draft.id} no mesmo turno: ela cria o cartão de confirmação; nunca mande confirmar na tela sem chamá-la nem peça o id ao usuário e, se recusar por pendências, diga o que falta. Se o usuário não está montando uma campanha agora, ignore.`
 }
 
 export async function campaignDraftForPrompt(

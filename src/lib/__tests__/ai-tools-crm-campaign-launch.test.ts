@@ -4,6 +4,7 @@ import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
 import { err, ok } from '@/src/lib/result'
 import { crmCampaignNotFound } from '@/src/errors/app-error'
+import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import { CrmCampaignLaunchService } from '@/src/services/crm-campaign-launch.service'
 import {
@@ -21,10 +22,19 @@ vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
 }))
 
+vi.mock('@/src/repositories/crm-campaign.repository', () => ({
+  CrmCampaignRepository: {
+    findRecentDraft: vi.fn(),
+    listByWorkspace: vi.fn(),
+  },
+}))
+
 vi.mock('@/src/services/crm-campaign.service', () => ({
   CrmCampaignService: { list: vi.fn() },
 }))
 
+const recentDraft = vi.mocked(CrmCampaignRepository.findRecentDraft)
+const workspaceCampaigns = vi.mocked(CrmCampaignRepository.listByWorkspace)
 const listCampaigns = vi.mocked(CrmCampaignService.list)
 const plan = vi.mocked(CrmCampaignLaunchService.plan)
 const launch = vi.mocked(CrmCampaignLaunchService.launch)
@@ -79,8 +89,8 @@ describe('crm_campaign_propose_launch', () => {
     })
   })
 
-  it('needs the campaign id', () => {
-    expectErr(crmCampaignProposeLaunchTool.parse({}), 'VALIDATION_ERROR')
+  it('parses with no id so the tool can find the draft itself', () => {
+    expect(expectOk(crmCampaignProposeLaunchTool.parse({}))).toEqual({})
     expectOk(crmCampaignProposeLaunchTool.parse({ campaignId: 'camp-1' }))
   })
 
@@ -164,7 +174,7 @@ describe('crm_campaign_propose_launch', () => {
         (crmCampaignProposeLaunchTool.parameters as { properties: object })
           .properties,
       ),
-    ).toEqual(['campaignId'])
+    ).toEqual(['campaignId', 'campaignName'])
   })
 
   it('previews an e-mail campaign with the subject', async () => {
@@ -309,5 +319,77 @@ describe('crm_campaign_propose_launch', () => {
     expect(crmCampaignProposeLaunchTool.description).toContain(
       'nunca o nome',
     )
+  })
+
+  describe('finding the draft without an id from the user', () => {
+    const inherit = (args: Record<string, unknown>) =>
+      crmCampaignProposeLaunchTool.inheritArgs?.(ctx, args)
+
+    it('keeps the id the model gave', async () => {
+      expect(await inherit({ campaignId: 'camp-9' })).toEqual({
+        campaignId: 'camp-9',
+      })
+      expect(recentDraft).not.toHaveBeenCalled()
+    })
+
+    it('uses the newest draft of the user when there is no id or name', async () => {
+      recentDraft.mockResolvedValue(ok({ id: 'camp-7' } as never))
+
+      expect(await inherit({})).toEqual({ campaignId: 'camp-7' })
+      expect(recentDraft).toHaveBeenCalledWith(
+        WS,
+        ctx.actorId,
+        expect.any(Date),
+      )
+    })
+
+    it('finds the one draft with the name the user said', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          { id: 'a', name: 'Outra', status: 'DRAFT' },
+          { id: 'b', name: 'Novidades do Steel Q3', status: 'DRAFT' },
+          { id: 'c', name: 'Novidades do Steel Q3', status: 'COMPLETED' },
+        ] as never),
+      )
+
+      expect(
+        await inherit({ campaignName: 'novidades do steel  q3' }),
+      ).toEqual({ campaignId: 'b' })
+      expect(recentDraft).not.toHaveBeenCalled()
+    })
+
+    it('does not guess when the name matches no draft or more than one', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          { id: 'a', name: 'Promo', status: 'DRAFT' },
+          { id: 'b', name: 'Promo', status: 'DRAFT' },
+        ] as never),
+      )
+
+      expect(await inherit({ campaignName: 'Promo' })).toEqual({
+        campaignName: 'Promo',
+      })
+      expect(await inherit({ campaignName: 'Outra' })).toEqual({
+        campaignName: 'Outra',
+      })
+      expect(recentDraft).not.toHaveBeenCalled()
+    })
+
+    it('tells the model not to ask for the id when no draft is found', async () => {
+      recentDraft.mockResolvedValue(ok(null))
+      const args = (await inherit({})) ?? {}
+
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, args),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('Não peça o id ao usuário')
+      expect(plan).not.toHaveBeenCalled()
+      expectErr(
+        await run(crmCampaignProposeLaunchTool, args),
+        'VALIDATION_ERROR',
+      )
+      expect(launch).not.toHaveBeenCalled()
+    })
   })
 })

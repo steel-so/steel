@@ -1097,6 +1097,122 @@ describe('a draft-only campaign request', () => {
     },
   )
 
+  it.each([
+    'pode mandar a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+    'manda a campanha agora',
+    'publica o rascunho',
+    'dispara a campanha',
+  ])('reads "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(true)
+  })
+
+  it.each([
+    'sem mandar a campanha ainda',
+    'não executa a campanha',
+    'não pode mandar a campanha',
+    'manda o resumo',
+    'manda o resumo da campanha para o time',
+    'quais campanhas ativas eu tenho',
+  ])('does not read "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(false)
+  })
+
+  it.each([
+    'pode mandar a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+    'dispara a campanha',
+    'disparem a campanha',
+  ])(
+    'offers the launch proposal and not the card for "%s" after creating',
+    (text) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: text,
+          previousMessages: ['agora vamos criar uma campanha'],
+        }).tools,
+      )
+      expect(picked).toContain('crm_campaign_propose_launch')
+      expect(picked).not.toContain('crm_campaign_open_wizard')
+    },
+  )
+
+  it.each(['sem mandar a campanha ainda', 'não executa a campanha'])(
+    'does not offer the launch proposal for "%s"',
+    (text) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: text,
+          previousMessages: ['agora vamos criar uma campanha'],
+        }).tools,
+      )
+      expect(picked).not.toContain('crm_campaign_propose_launch')
+    },
+  )
+
+  it.each([
+    'pode mandar a campanha',
+    'dispara a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+  ])('never offers a deleting tool for "%s"', (text) => {
+    const picked = selectSteelAiTools({
+      available,
+      message: text,
+      previousMessages: ['agora vamos criar uma campanha'],
+    }).tools
+    expect(picked.filter((tool) => tool.kind === 'DELETE')).toEqual([])
+    expect(names(picked)).not.toContain('crm_list_pipelines')
+    expect(names(picked)).toContain('crm_campaign_propose_launch')
+  })
+
+  it.each(['crm_delete_person', 'crm_list_pipelines'])(
+    'does not keep the pinned %s on "pode mandar a campanha"',
+    (pinnedName) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: 'pode mandar a campanha',
+          previousMessages: ['agora vamos criar uma campanha'],
+          pinned: [pinnedName, 'crm_campaign_propose_launch'],
+        }).tools,
+      )
+      expect(picked).not.toContain(pinnedName)
+      expect(picked).toContain('crm_campaign_propose_launch')
+      expect(picked).not.toContain('crm_campaign_open_wizard')
+    },
+  )
+
+  it('keeps a pinned delete tool when the user asks to delete', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'exclua o contato João Silva do CRM',
+        pinned: ['crm_delete_person'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_delete_person')
+  })
+
+  it('still offers the delete tool when the user asks to delete', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'exclua o contato João Silva do CRM' })
+        .tools,
+    )
+    expect(picked).toContain('crm_delete_person')
+  })
+
+  it('does not offer the launch proposal for "manda o resumo"', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'manda o resumo' }).tools,
+    )
+    expect(picked).not.toContain('crm_campaign_propose_launch')
+  })
+
   it('opens the guided card and keeps the launch tools out', () => {
     expect(wantsNewCampaign(message)).toBe(true)
     const picked = names(selectSteelAiTools({ available, message }).tools)

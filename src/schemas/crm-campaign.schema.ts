@@ -301,7 +301,8 @@ export type SaveCrmCampaignDraftInput = z.infer<
 
 /** AI proposal to launch a DRAFT campaign (ADR 0078, confirmation 2). */
 export const ProposeCrmCampaignLaunchSchema = z.object({
-  campaignId: z.string().min(1),
+  // Filled by the tool (newest draft or the named one) when the model has no id.
+  campaignId: z.string().min(1).optional(),
 })
 
 export type ProposeCrmCampaignLaunchInput = z.infer<

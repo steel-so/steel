@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { validationError } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
+import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
@@ -10,7 +11,7 @@ import type {
   CrmCampaignIssueDTO,
   CrmCampaignLaunchPlanDTO,
 } from '@/types/crm-campaign'
-import type { AnySteelAiTool, SteelAiTool } from '../types'
+import type { AiToolContext, AnySteelAiTool, SteelAiTool } from '../types'
 import { incompleteCampaignError } from './campaign-issues'
 import { afterFields, zodParser } from './shared'
 
@@ -32,6 +33,12 @@ const QUALITY_LABEL = {
   UNKNOWN: 'Desconhecida',
 } as const
 
+/** How far back "the draft I was building" still counts (the card saves it). */
+const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
+
+const NO_DRAFT_MESSAGE =
+  'Não achei o rascunho para disparar. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se citou um nome que não bate com um rascunho único, pergunte qual campanha.'
+
 const BASIS_LABEL: Record<string, string> = {
   CONSENT: 'Consentimento',
   LEGITIMATE_INTEREST: 'Legítimo interesse',
@@ -48,19 +55,32 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   customerFacing: true,
   annotations: { destructiveHint: false, openWorldHint: true },
   description:
-    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Use SEMPRE o id do rascunho (devolvido por crm_campaign_save_draft ou criado pelo card guiado), nunca o nome da campanha. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
+    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Passe o id do rascunho (de crm_campaign_save_draft ou do card guiado), nunca o nome em campaignId; sem id, omita campaignId (use campaignName se o usuário citou o nome) que o sistema acha o rascunho. Nunca peça o id ao usuário. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
   parameters: {
     type: 'object',
     properties: {
-      campaignId: { type: 'string', description:
-          'Id do rascunho (devolvido por crm_campaign_save_draft), nunca o nome.' },
+      campaignId: {
+        type: 'string',
+        description: 'Id do rascunho, nunca o nome. Omita se não tiver.',
+      },
+      campaignName: {
+        type: 'string',
+        description: 'Nome citado pelo usuário, se não houver id.',
+      },
     },
-    required: ['campaignId'],
     additionalProperties: false,
   },
   permission: { resource: 'email', action: 'EDIT' },
   parse: zodParser(ProposeCrmCampaignLaunchSchema),
+  async inheritArgs(ctx, args) {
+    if (typeof args.campaignId === 'string' && args.campaignId.trim()) {
+      return args
+    }
+    const id = await resolveDraftId(ctx, args.campaignName)
+    return id ? { campaignId: id } : args
+  },
   async preview(ctx, args) {
+    if (!args.campaignId) return err(validationError(NO_DRAFT_MESSAGE))
     const plan = await CrmCampaignLaunchService.plan(
       ctx.actorId,
       ctx.workspaceId,
@@ -76,6 +96,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
     })
   },
   async execute(ctx, args) {
+    if (!args.campaignId) return err(validationError(NO_DRAFT_MESSAGE))
     const launched = await CrmCampaignLaunchService.launch(
       ctx.actorId,
       ctx.workspaceId,
@@ -92,6 +113,42 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+function normalizeName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+/**
+ * The draft the user means when the model has no id: the one they NAMED (only
+ * if exactly one DRAFT has that name) or, with no name, the newest DRAFT they
+ * touched recently. The confirmation card still shows the campaign name and
+ * the recipient count, so a human always sees which one goes out.
+ */
+async function resolveDraftId(
+  ctx: AiToolContext,
+  rawName: unknown,
+): Promise<string | null> {
+  const name = typeof rawName === 'string' ? normalizeName(rawName) : ''
+  if (name) {
+    const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
+    if (!all.ok) return null
+    const named = all.value.filter(
+      (c) => c.status === 'DRAFT' && normalizeName(c.name) === name,
+    )
+    return named.length === 1 ? (named[0]?.id ?? null) : null
+  }
+  const recent = await CrmCampaignRepository.findRecentDraft(
+    ctx.workspaceId,
+    ctx.actorId,
+    new Date(Date.now() - RECENT_DRAFT_MS),
+  )
+  return recent.ok && recent.value ? recent.value.id : null
 }
 
 /**
