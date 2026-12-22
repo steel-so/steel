@@ -33,7 +33,6 @@ vi.mock('@/src/services/crm-campaign.service', () => ({
   CrmCampaignService: { list: vi.fn() },
 }))
 
-const recentDraft = vi.mocked(CrmCampaignRepository.findRecentDraft)
 const workspaceCampaigns = vi.mocked(CrmCampaignRepository.listByWorkspace)
 const listCampaigns = vi.mocked(CrmCampaignService.list)
 const plan = vi.mocked(CrmCampaignLaunchService.plan)
@@ -324,45 +323,74 @@ describe('crm_campaign_propose_launch', () => {
   describe('finding the draft without an id from the user', () => {
     const inherit = (args: Record<string, unknown>) =>
       crmCampaignProposeLaunchTool.inheritArgs?.(ctx, args)
+    const draftOf = (over: Record<string, unknown>) => ({
+      status: 'DRAFT',
+      createdById: ctx.actorId,
+      updatedAt: new Date(),
+      ...over,
+    })
 
     it('keeps the id the model gave', async () => {
       expect(await inherit({ campaignId: 'camp-9' })).toEqual({
         campaignId: 'camp-9',
       })
-      expect(recentDraft).not.toHaveBeenCalled()
+      expect(workspaceCampaigns).not.toHaveBeenCalled()
     })
 
-    it('uses the newest draft of the user when there is no id or name', async () => {
-      recentDraft.mockResolvedValue(ok({ id: 'camp-7' } as never))
-
-      expect(await inherit({})).toEqual({ campaignId: 'camp-7' })
-      expect(recentDraft).toHaveBeenCalledWith(
-        WS,
-        ctx.actorId,
-        expect.any(Date),
-      )
-    })
-
-    it('finds the one draft with the name the user said', async () => {
+    it('uses the only recent draft of the user when there is no id or name', async () => {
       workspaceCampaigns.mockResolvedValue(
         ok([
-          { id: 'a', name: 'Outra', status: 'DRAFT' },
-          { id: 'b', name: 'Novidades do Steel Q3', status: 'DRAFT' },
-          { id: 'c', name: 'Novidades do Steel Q3', status: 'COMPLETED' },
+          draftOf({ id: 'camp-7', name: 'A' }),
+          draftOf({ id: 'old', name: 'B', updatedAt: new Date(0) }),
+          draftOf({ id: 'other', name: 'C', createdById: 'someone-else' }),
+        ] as never),
+      )
+
+      expect(await inherit({})).toEqual({ campaignId: 'camp-7' })
+    })
+
+    it('does not guess with two recent drafts and no name', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({ id: 'a', name: 'A' }),
+          draftOf({ id: 'b', name: 'B' }),
+        ] as never),
+      )
+
+      expect(await inherit({})).toEqual({})
+    })
+
+    it('finds the one draft of the user with the name they said', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({ id: 'a', name: 'Outra' }),
+          draftOf({ id: 'b', name: 'Novidades do Steel Q3' }),
+          draftOf({ id: 'c', name: 'Novidades do Steel Q3', status: 'COMPLETED' }),
         ] as never),
       )
 
       expect(
         await inherit({ campaignName: 'novidades do steel  q3' }),
       ).toEqual({ campaignId: 'b' })
-      expect(recentDraft).not.toHaveBeenCalled()
+    })
+
+    it('never takes a draft that another member created, even by name', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({ id: 'x', name: 'Promo', createdById: 'someone-else' }),
+        ] as never),
+      )
+
+      expect(await inherit({ campaignName: 'Promo' })).toEqual({
+        campaignName: 'Promo',
+      })
     })
 
     it('does not guess when the name matches no draft or more than one', async () => {
       workspaceCampaigns.mockResolvedValue(
         ok([
-          { id: 'a', name: 'Promo', status: 'DRAFT' },
-          { id: 'b', name: 'Promo', status: 'DRAFT' },
+          draftOf({ id: 'a', name: 'Promo' }),
+          draftOf({ id: 'b', name: 'Promo' }),
         ] as never),
       )
 
@@ -372,11 +400,10 @@ describe('crm_campaign_propose_launch', () => {
       expect(await inherit({ campaignName: 'Outra' })).toEqual({
         campaignName: 'Outra',
       })
-      expect(recentDraft).not.toHaveBeenCalled()
     })
 
     it('tells the model not to ask for the id when no draft is found', async () => {
-      recentDraft.mockResolvedValue(ok(null))
+      workspaceCampaigns.mockResolvedValue(ok([] as never))
       const args = (await inherit({})) ?? {}
 
       const error = expectErr(

@@ -37,7 +37,7 @@ const QUALITY_LABEL = {
 const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 const NO_DRAFT_MESSAGE =
-  'Não achei o rascunho para disparar. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se citou um nome que não bate com um rascunho único, pergunte qual campanha.'
+  'Não achei o rascunho para disparar. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
 
 const BASIS_LABEL: Record<string, string> = {
   CONSENT: 'Consentimento',
@@ -125,30 +125,27 @@ function normalizeName(value: string): string {
 }
 
 /**
- * The draft the user means when the model has no id: the one they NAMED (only
- * if exactly one DRAFT has that name) or, with no name, the newest DRAFT they
- * touched recently. The confirmation card still shows the campaign name and
- * the recipient count, so a human always sees which one goes out.
+ * The draft the user means when the model has no id: among the DRAFTs the
+ * ACTOR created, the one they NAMED (only if exactly one has that name) or,
+ * with no name, the only one touched recently. With more than one candidate
+ * nothing is guessed (the model asks which). The confirmation card still shows
+ * the campaign name and the recipient count.
  */
 async function resolveDraftId(
   ctx: AiToolContext,
   rawName: unknown,
 ): Promise<string | null> {
   const name = typeof rawName === 'string' ? normalizeName(rawName) : ''
-  if (name) {
-    const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
-    if (!all.ok) return null
-    const named = all.value.filter(
-      (c) => c.status === 'DRAFT' && normalizeName(c.name) === name,
-    )
-    return named.length === 1 ? (named[0]?.id ?? null) : null
-  }
-  const recent = await CrmCampaignRepository.findRecentDraft(
-    ctx.workspaceId,
-    ctx.actorId,
-    new Date(Date.now() - RECENT_DRAFT_MS),
+  const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
+  if (!all.ok) return null
+  const since = Date.now() - RECENT_DRAFT_MS
+  const mine = all.value.filter(
+    (c) => c.status === 'DRAFT' && c.createdById === ctx.actorId,
   )
-  return recent.ok && recent.value ? recent.value.id : null
+  const candidates = name
+    ? mine.filter((c) => normalizeName(c.name) === name)
+    : mine.filter((c) => c.updatedAt.getTime() >= since)
+  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null
 }
 
 /**
