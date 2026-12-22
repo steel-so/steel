@@ -175,6 +175,7 @@ describe('crm_add_leads_to_list', () => {
           listId: 'ml1',
           leads: ['Lima', 'Bia'],
         }),
+        'VALIDATION_ERROR',
       )
       expect(error.message).toContain('Nenhum lead do CRM')
       expect(lists.addMember).not.toHaveBeenCalled()
@@ -223,6 +224,7 @@ describe('crm_add_leads_to_list', () => {
           listId: 'ml1',
           leads: ['5599000000000'],
         }),
+        'VALIDATION_ERROR',
       )
       expect(error.message).toContain('Nenhum lead do CRM')
       expect(lists.addMember).not.toHaveBeenCalled()
