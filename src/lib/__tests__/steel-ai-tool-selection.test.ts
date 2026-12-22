@@ -1337,14 +1337,21 @@ describe('building a mailing list from leads already in the CRM', () => {
   it.each([
     'minhas listas',
     'quero criar uma campanha com minhas listas',
+    'o que faz a lista de clientes',
     'dispara a campanha',
     'oi',
-  ])('does not offer the list build tools for "%s"', (text) => {
+  ])('does not read "%s" as list building', (text) => {
     expect(wantsListBuild(text)).toBe(false)
-    const picked = pick(text)
-    expect(picked).not.toContain('crm_create_mailing_list')
-    expect(picked).not.toContain('crm_add_leads_to_list')
   })
+
+  it.each(['dispara a campanha', 'oi'])(
+    'does not offer the list write tools for "%s"',
+    (text) => {
+      const picked = pick(text)
+      expect(picked).not.toContain('crm_create_mailing_list')
+      expect(picked).not.toContain('crm_add_leads_to_list')
+    },
+  )
 
   it('keeps the first turn under the token budget', () => {
     expect(

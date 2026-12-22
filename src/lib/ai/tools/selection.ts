@@ -396,7 +396,7 @@ export function wantsMailingLists(text: string): boolean {
 
 /** "Cria a lista X", "adiciona esses leads na lista": building a list. */
 const LIST_BUILD_INTENT =
-  /\b(cri\w+|mont\w+|faz\w*|nova|novo|adicion\w+|coloc\w+|poe|ponha|inclu\w+|inser\w+|bota\w*)\b.*\blistas?\b/
+  /\b(cri\w+|mont\w+|faca|fazer|faz uma?|nova|novo|adicion\w+|coloc\w+|poe|ponha|inclu\w+|inser\w+|bota\w*)\b.*\blistas?\b/
 
 /**
  * Making a mailing list or putting leads of the CRM in one: the two list

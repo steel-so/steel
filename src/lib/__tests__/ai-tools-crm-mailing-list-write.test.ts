@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { crmMailingListMemberConflict } from '@/src/errors'
+import { crmMailingListMemberConflict, notFound } from '@/src/errors'
 import {
   crmAddLeadsToListTool,
   crmCreateMailingListTool,
@@ -28,7 +28,7 @@ vi.mock('@/src/services/crm-mailing-list.service', () => ({
   },
 }))
 vi.mock('@/src/services/crm-lead.service', () => ({
-  CrmLeadService: { list: vi.fn() },
+  CrmLeadService: { getById: vi.fn() },
 }))
 
 const lists = vi.mocked(CrmMailingListService)
@@ -53,14 +53,16 @@ beforeEach(() => {
   lists.list.mockResolvedValue(ok([listDto({})]))
   lists.create.mockResolvedValue(ok(listDto({ id: 'ml9', name: 'Dentistas' })))
   lists.addMember.mockResolvedValue(ok({} as never))
-  leads.list.mockResolvedValue(
-    ok([
-      lead({ id: 'l1', name: 'Ana', emails: ['ana@x.com'], phones: ['1199'] }),
-      lead({ id: 'l2', name: 'Bia', emails: ['bia@x.com'], phones: [] }),
-      lead({ id: 'l3', name: 'Caio', emails: [], phones: ['1188'] }),
-      lead({ id: 'l4', name: 'Duda', emails: [], phones: [] }),
-    ]),
-  )
+  const all = [
+    lead({ id: 'l1', name: 'Ana', emails: ['ana@x.com'], phones: ['1199'] }),
+    lead({ id: 'l2', name: 'Bia', emails: ['bia@x.com'], phones: [] }),
+    lead({ id: 'l3', name: 'Caio', emails: [], phones: ['1188'] }),
+    lead({ id: 'l4', name: 'Duda', emails: [], phones: [] }),
+  ]
+  leads.getById.mockImplementation(async (_actor, _ws, id) => {
+    const found = all.find((l) => l.id === id)
+    return found ? ok(found) : err(notFound('CrmLead'))
+  })
 })
 
 describe('crm_create_mailing_list', () => {
@@ -92,6 +94,13 @@ describe('crm_create_mailing_list', () => {
     )
     expect(error.message).toContain('Já existe uma lista')
     expect(lists.create).not.toHaveBeenCalled()
+  })
+
+  it('warns about a repeated name in the preview, before the card', async () => {
+    expectErr(
+      await previewOf(crmCreateMailingListTool, { name: 'Clientes ativos' }),
+      'VALIDATION_ERROR',
+    )
   })
 
   it('rejects a blank name', () => {
@@ -161,7 +170,12 @@ describe('crm_add_leads_to_list', () => {
     )
     expect(out.data).toMatchObject({ added: 1, missing: 1 })
     expect(lists.addMember).toHaveBeenCalledTimes(1)
-    expect(leads.list).toHaveBeenCalledWith(ME, WS, {})
+    expect(leads.getById).toHaveBeenCalledTimes(2)
+    expect(leads.getById).toHaveBeenCalledWith(
+      ME,
+      WS,
+      'lead-of-another-workspace',
+    )
   })
 
   it('handles a repeated id once', async () => {
