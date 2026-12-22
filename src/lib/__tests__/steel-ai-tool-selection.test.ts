@@ -33,6 +33,7 @@ import {
   wantsExplicitApollo,
   wantsLeadCreate,
   wantsLeadEdit,
+  wantsListBuild,
   wantsMailingLists,
   wantsNewCampaign,
   wantsNewLeads,
@@ -1310,5 +1311,44 @@ describe('counting people outside the CRM', () => {
       pinned: ['crm_list_pipelines', 'ws_members', 'crm_list_mailing_lists'],
     }).tools.map((tool) => tool.name)
     expect(picked).toContain('crm_apollo_preview_campaign')
+  })
+})
+
+describe('building a mailing list from leads already in the CRM', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string) =>
+    names(selectSteelAiTools({ available, message }).tools)
+
+  it.each([
+    'cria a lista Clientes VIP e adiciona os leads',
+    'coloca a Ana na lista Clientes VIP',
+    'adiciona esses leads na lista de teste',
+  ])('offers the list build tools for "%s"', (text) => {
+    expect(wantsListBuild(text)).toBe(true)
+    const picked = pick(text)
+    expect(picked).toContain('crm_create_mailing_list')
+    expect(picked).toContain('crm_add_leads_to_list')
+    expect(picked).toContain('crm_list_leads')
+  })
+
+  it.each([
+    'minhas listas',
+    'quero criar uma campanha com minhas listas',
+    'dispara a campanha',
+    'oi',
+  ])('does not offer the list build tools for "%s"', (text) => {
+    expect(wantsListBuild(text)).toBe(false)
+    const picked = pick(text)
+    expect(picked).not.toContain('crm_create_mailing_list')
+    expect(picked).not.toContain('crm_add_leads_to_list')
+  })
+
+  it('keeps the first turn under the token budget', () => {
+    expect(
+      firstTurnTokens('cria a lista Clientes VIP e adiciona os leads'),
+    ).toBeLessThan(5_000)
   })
 })
