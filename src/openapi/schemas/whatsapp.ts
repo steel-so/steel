@@ -346,6 +346,10 @@ export const WhatsAppContactDTO = dto(
       description: 'Quando a checagem "tem WhatsApp?" foi feita.',
     }),
     conversationCount: z.number().int(),
+    importedAt: nullableDateTime().optional().meta({
+      description:
+        'Última importação de planilha que inseriu ou reimportou o contato; `null` se nunca foi importado.',
+    }),
     customFields: z
       .record(
         z.string(),

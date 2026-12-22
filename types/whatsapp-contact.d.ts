@@ -20,6 +20,8 @@ export interface WhatsAppContactDTO {
   blocked?: boolean
   /** `definitionId -> value` of the workspace's contact fields (list/update). */
   customFields?: Record<string, string | number | boolean | null>
+  /** Last spreadsheet import that inserted or reimported it (null = never). */
+  importedAt?: string | null
   createdAt: string
   updatedAt: string
 }
