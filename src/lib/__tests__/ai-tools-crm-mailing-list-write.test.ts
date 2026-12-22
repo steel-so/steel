@@ -132,7 +132,7 @@ describe('crm_add_leads_to_list', () => {
           }),
           lead({ id: 'l2', name: 'Bia Lima', emails: ['bia@x.com'] }),
           lead({ id: 'l3', name: 'Ana Costa', phones: ['1188887777'] }),
-          lead({ id: 'l4', name: 'ana  souza', emails: [], phones: [] }),
+          lead({ id: 'l4', name: 'Ana Souza', emails: [], phones: [] }),
         ]),
       )
       leads.getById.mockImplementation(async (_actor, _ws, id) =>
