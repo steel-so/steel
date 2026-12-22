@@ -30,6 +30,7 @@ describe('toWhatsAppContactDTO()', () => {
       hasWhatsapp: null,
       whatsappCheckedAt: null,
       conversationCount: 0,
+      importedAt: null,
       createdAt: contact.createdAt.toISOString(),
       updatedAt: contact.updatedAt.toISOString(),
     })

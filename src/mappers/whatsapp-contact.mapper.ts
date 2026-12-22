@@ -23,6 +23,7 @@ export function toWhatsAppContactDTO(
       ? contact.whatsappCheckedAt.toISOString()
       : null,
     conversationCount: contact._count?.conversations ?? 0,
+    importedAt: contact.importedAt ? contact.importedAt.toISOString() : null,
     createdAt: contact.createdAt.toISOString(),
     updatedAt: contact.updatedAt.toISOString(),
   }
