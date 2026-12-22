@@ -390,6 +390,9 @@ beforeEach(() => {
   crmLeads.getById.mockResolvedValue(
     ok(lead({ id: 'l1', name: 'Ana', phones: ['5513991279910'] })),
   )
+  crmLeads.list.mockResolvedValue(
+    ok([lead({ id: 'l1', name: 'Ana', phones: ['5513991279910'] })]),
+  )
   campaignRepo.listByWorkspace.mockResolvedValue(ok([DRAFT] as never))
   launchService.plan.mockResolvedValue(ok(PLAN))
 })

@@ -132,6 +132,7 @@ describe('crm_add_leads_to_list', () => {
           }),
           lead({ id: 'l2', name: 'Bia Lima', emails: ['bia@x.com'] }),
           lead({ id: 'l3', name: 'Ana Costa', phones: ['1188887777'] }),
+          lead({ id: 'l4', name: 'ana  souza', emails: [], phones: [] }),
         ]),
       )
       leads.getById.mockImplementation(async (_actor, _ws, id) =>
@@ -168,11 +169,47 @@ describe('crm_add_leads_to_list', () => {
       expect(out.data).toMatchObject({ added: 2 })
     })
 
+    it('never picks a lead by part of a name', async () => {
+      const error = expectErr(
+        await run(crmAddLeadsToListTool, {
+          listId: 'ml1',
+          leads: ['Lima', 'Bia'],
+        }),
+      )
+      expect(error.message).toContain('Nenhum lead do CRM')
+      expect(lists.addMember).not.toHaveBeenCalled()
+    })
+
+    it('shows in the card who really enters, not the typed count', async () => {
+      const preview = expectOk(
+        await previewOf(crmAddLeadsToListTool, {
+          listId: 'ml1',
+          leads: ['5513991279910', 'ninguem'],
+        }),
+      )
+      expect(preview.title).toContain('Adicionar 1 lead(s)')
+      expect(JSON.stringify(preview.fields)).toContain('Ana Souza')
+      expect(JSON.stringify(preview.fields)).toContain('Não encontrados')
+      expect(lists.addMember).not.toHaveBeenCalled()
+    })
+
+    it('limits ids and refs together to the per-call maximum', () => {
+      const half = Array.from({ length: MAX_LEADS_PER_CALL }, (_, i) => `x${i}`)
+      expectErr(
+        crmAddLeadsToListTool.parse({
+          listId: 'ml1',
+          leadIds: ['l1'],
+          leads: half,
+        }),
+        'VALIDATION_ERROR',
+      )
+    })
+
     it('does not guess an ambiguous name and says so', async () => {
       const out = expectOk(
         await run(crmAddLeadsToListTool, {
           listId: 'ml1',
-          leads: ['Ana', '5513991279910', 'ninguem'],
+          leads: ['Ana Souza', '5513991279910', 'ninguem'],
         }),
       )
       expect(out.data).toMatchObject({ added: 1 })
