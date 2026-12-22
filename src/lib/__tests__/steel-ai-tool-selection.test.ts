@@ -1440,6 +1440,8 @@ describe('building a mailing list from leads already in the CRM', () => {
     expect(picked).toContain('crm_create_mailing_list')
     expect(picked).toContain('crm_add_leads_to_list')
     expect(picked).not.toContain('crm_list_leads')
+    expect(picked).not.toContain('crm_list_people')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
     expect(picked).not.toContain('ws_search')
   })
 
