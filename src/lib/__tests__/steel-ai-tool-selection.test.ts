@@ -1363,15 +1363,22 @@ describe('a campaign draft in focus of the chat', () => {
     expect(pick('e agora?')).not.toContain('crm_campaign_propose_launch')
   })
 
-  it('should not read "não dispare ainda" as a launch even with a draft in focus', () => {
-    expect(wantsDraftLaunch('não dispare ainda', undefined, [], true)).toBe(
-      false,
-    )
-    expect(wantsDraftLaunch('não dispare ainda', undefined, [], false)).toBe(
-      false,
-    )
-    expect(pick('não dispare ainda', true)).toContain('ws_search')
-  })
+  it.each(['não dispare ainda', 'não envie', 'espera', 'ainda não manda'])(
+    'should keep the launch tool out of "%s", with or without focus',
+    (text) => {
+      for (const focus of [true, false]) {
+        expect(wantsDraftLaunch(text, undefined, [], focus)).toBe(false)
+        expect(pick(text, focus)).not.toContain('crm_campaign_propose_launch')
+      }
+    },
+  )
+
+  it.each(['pode ir', 'manda', 'dispara', 'envie agora e não espere'])(
+    'should still offer the launch tool on "%s" with the draft in focus',
+    (text) => {
+      expect(pick(text, true)).toContain('crm_campaign_propose_launch')
+    },
+  )
 
   it('should keep the first turn under 5000 tokens with the draft in the prompt', () => {
     const message = 'pode ir'

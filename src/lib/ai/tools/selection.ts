@@ -353,6 +353,18 @@ export function hasLaunchIntent(text: string): boolean {
   return LAUNCH_INTENT.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
 }
 
+/**
+ * "não dispare ainda": the user refused the launch in this very message. The
+ * launch tool stays out even when a draft is in focus.
+ */
+export function deniesLaunch(text: string): boolean {
+  const normalized = normalizeText(text)
+  const refused =
+    new RegExp(NEGATED_LAUNCH.source).test(normalized) ||
+    /^(espera|espere|aguarda|aguarde|calma|segura)\b/.test(normalized)
+  return refused && !hasLaunchIntent(text)
+}
+
 /** The text talks about a campaign or its draft ("rascunho criado"). */
 const CAMPAIGN_WORDS = /\b(campanhas?|rascunhos?|disparos?)\b/
 
@@ -595,6 +607,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         !hasLaunchIntent(input.message)))
   const myLists = wantsMailingLists(input.message)
   const listBuild = wantsListBuild(input.message)
+  const launchDenied = deniesLaunch(input.message)
   const draftLaunch = wantsDraftLaunch(
     input.message,
     previous,
@@ -622,9 +635,10 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // Launching needs an explicit ask to send (this turn or the one before).
       !(
         tool.name === 'crm_campaign_propose_launch' &&
-        !input.campaignFocus &&
-        !hasLaunchIntent(input.message) &&
-        !(previous !== undefined && hasLaunchIntent(previous))
+        (launchDenied ||
+          (!input.campaignFocus &&
+            !hasLaunchIntent(input.message) &&
+            !(previous !== undefined && hasLaunchIntent(previous))))
       ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
       // A launch ask on a draft never reopens the card (and its stale copies).
@@ -676,7 +690,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
-    ...(draftLaunch || input.campaignFocus
+    ...(draftLaunch || (input.campaignFocus && !launchDenied)
       ? ['crm_campaign_propose_launch']
       : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
