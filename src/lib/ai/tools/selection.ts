@@ -432,6 +432,17 @@ export function wantsListBuild(text: string): boolean {
 /** Tools that would answer "minhas listas" with the wrong thing. */
 const MY_LISTS_BLOCKED = new Set(['ws_search', 'crm_campaign_open_wizard'])
 
+/**
+ * Tools that pull a list-building ask off course: the lead search loops
+ * ("Consulta repetida"), the workspace search says the lists do not work and
+ * the personal skill is made INSTEAD of the list. The two list tools do it.
+ */
+const LIST_BUILD_BLOCKED = new Set([
+  'crm_list_leads',
+  'ws_search',
+  'agent_save_skill',
+])
+
 /** Tools that would skip the guided campaign card (the card does it all). */
 const WIZARD_BYPASS_TOOLS = new Set([
   'crm_campaign_save_draft',
@@ -644,6 +655,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // A launch ask on a draft never reopens the card (and its stale copies).
       !(draftLaunch && tool.name === 'crm_campaign_open_wizard') &&
       !(myLists && MY_LISTS_BLOCKED.has(tool.name)) &&
+      !(listBuild && LIST_BUILD_BLOCKED.has(tool.name)) &&
       // A launch ask never goes through the workspace search: the launch tool
       // finds the draft by itself, a search only makes the model say "none".
       !(draftLaunch && tool.name === 'ws_search') &&
@@ -698,7 +710,6 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? [
           'crm_create_mailing_list',
           'crm_add_leads_to_list',
-          'crm_list_leads',
         ]
       : []),
     ...(wantsLeadEdit(input.message)

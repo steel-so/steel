@@ -482,6 +482,8 @@ describe('crm_campaign_propose_launch', () => {
         'VALIDATION_ERROR',
       )
       expect(error.message).toContain('rascunho PRÓPRIO')
+      expect(error.message).toContain('não há campanha pendente')
+      expect(error.message).toContain('nunca mande "confirmar na tela"')
       expect(error.message).not.toContain('Promo')
     })
 
@@ -513,6 +515,7 @@ describe('crm_campaign_propose_launch', () => {
       expect(error.message).toContain('"Novidades do Steel Q3"')
       expect(error.message).toContain('"Nova campanha"')
       expect(error.message).toContain('pergunte ao usuário qual enviar')
+      expect(error.message).toContain('Nunca mande "confirmar na tela"')
       expect(error.message).not.toContain('"a"')
     })
 

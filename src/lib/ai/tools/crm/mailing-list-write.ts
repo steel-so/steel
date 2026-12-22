@@ -55,7 +55,7 @@ export const crmCreateMailingListTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria uma lista de mailing VAZIA ("criar uma lista", "montar uma lista"). Não envia nada. Depois use crm_add_leads_to_list para pôr leads que já estão no CRM; leads novos só pela importação da Apollo. Recusa nome igual ao de uma lista existente.',
+    'SEMPRE use esta ferramenta para criar uma lista de mailing ("crie a lista X", "cria uma lista chamada X", "montar uma lista"): não busque leads, não consulte listas e não crie skill antes. Cria a lista VAZIA e não envia nada. Depois use crm_add_leads_to_list para pôr leads que já estão no CRM; leads novos só pela importação da Apollo. Recusa nome igual ao de uma lista existente.',
   parameters: {
     type: 'object',
     properties: {
@@ -107,12 +107,34 @@ const AddLeadsArgs = z
   .object({
     listId: z.string().trim().min(1).nullish(),
     listName: z.string().trim().min(1).nullish(),
-    leadIds: z.array(z.string().trim().min(1)).min(1).max(MAX_LEADS_PER_CALL),
+    leadIds: z
+      .array(z.string().trim().min(1))
+      .min(1)
+      .max(MAX_LEADS_PER_CALL)
+      .nullish(),
+    leads: z
+      .array(z.string().trim().min(1).max(200))
+      .min(1)
+      .max(MAX_LEADS_PER_CALL)
+      .nullish(),
   })
   .refine((args) => args.listId || args.listName, {
     message: 'Informe listId ou listName',
     path: ['listId'],
   })
+  .refine(
+    (args) => (args.leadIds?.length ?? 0) + (args.leads?.length ?? 0) > 0,
+    { message: 'Informe leadIds ou leads', path: ['leads'] },
+  )
+  .refine(
+    (args) =>
+      (args.leadIds?.length ?? 0) + (args.leads?.length ?? 0) <=
+      MAX_LEADS_PER_CALL,
+    {
+      message: `No máximo ${MAX_LEADS_PER_CALL} leads por chamada`,
+      path: ['leads'],
+    },
+  )
 
 type ListRef = { id: string; name: string }
 
@@ -150,6 +172,75 @@ async function resolveList(
   )
 }
 
+function digitsOf(value: string): string {
+  return value.replace(/\D/g, '')
+}
+
+/** Same phone when the last 10 digits match (ignores country code, mask). */
+function samePhone(a: string, b: string): boolean {
+  const x = digitsOf(a)
+  const y = digitsOf(b)
+  if (x.length < 8 || y.length < 8) return false
+  const size = Math.min(10, x.length, y.length)
+  return x.slice(-size) === y.slice(-size)
+}
+
+type LeadRefMatch = 'found' | 'none' | 'many'
+
+function matchLead(
+  ref: string,
+  all: readonly CrmLeadDTO[],
+): { kind: LeadRefMatch; id?: string; name?: string } {
+  const text = ref.trim()
+  let hits: CrmLeadDTO[]
+  if (text.includes('@')) {
+    const mail = text.toLowerCase()
+    hits = all.filter((l) => l.emails.some((e) => e.toLowerCase() === mail))
+  } else if (digitsOf(text).length >= 8) {
+    hits = all.filter((l) => l.phones.some((p) => samePhone(p, text)))
+  } else {
+    // Only the whole name: a part of a name (or of a word) never picks a lead.
+    const wanted = normalize(text)
+    hits = all.filter((l) => normalize(l.name) === wanted)
+  }
+  const first = hits[0]
+  if (hits.length === 1 && first) {
+    return { kind: 'found', id: first.id, name: first.name }
+  }
+  return { kind: hits.length === 0 ? 'none' : 'many' }
+}
+
+type ResolvedRefs = {
+  found: { id: string; name: string }[]
+  none: number
+  many: number
+}
+
+/**
+ * Phones, e-mails or whole names of leads already in the CRM → the leads.
+ * Read only (the preview uses it too). Debt: `list` loads every lead of the
+ * workspace (no take); a lookup by phone/e-mail/name in the repository would
+ * be lighter in a big CRM.
+ */
+async function resolveLeadRefs(
+  ctx: { actorId: string; workspaceId: string },
+  refs: readonly string[],
+): Promise<Result<ResolvedRefs>> {
+  const all = await CrmLeadService.list(ctx.actorId, ctx.workspaceId, {})
+  if (!all.ok) return all
+  const found: ResolvedRefs['found'] = []
+  let none = 0
+  let many = 0
+  for (const ref of refs) {
+    const hit = matchLead(ref, all.value)
+    if (hit.kind === 'found' && hit.id) {
+      found.push({ id: hit.id, name: hit.name ?? '' })
+    } else if (hit.kind === 'many') many++
+    else none++
+  }
+  return ok({ found, none, many })
+}
+
 function summaryOf(counts: {
   added: number
   already: number
@@ -179,6 +270,19 @@ function summaryOf(counts: {
   return `${parts.join(', ')}.${warn}`
 }
 
+function noLeadFound(): AppError {
+  return validationError(
+    'Nenhum lead do CRM com esse telefone, e-mail ou nome completo (ou mais de um com o mesmo nome). Confira com o usuário; leads novos só pela importação da Apollo.',
+  )
+}
+
+function refsNote(refs: { none: number; many: number }): string {
+  const parts: string[] = []
+  if (refs.none > 0) parts.push(`${refs.none} não encontrado(s) no CRM`)
+  if (refs.many > 0) parts.push(`${refs.many} ambíguo(s) (mais de um lead)`)
+  return parts.length ? ` Atenção: ${parts.join('; ')}.` : ''
+}
+
 export const crmAddLeadsToListTool: SteelAiTool<
   z.output<typeof AddLeadsArgs>
 > = {
@@ -187,7 +291,7 @@ export const crmAddLeadsToListTool: SteelAiTool<
   module: 'CRM',
   kind: 'UPDATE',
   annotations: { idempotentHint: true, destructiveHint: false },
-  description: `Põe leads que JÁ estão no CRM numa lista de mailing (até ${MAX_LEADS_PER_CALL} por chamada). Passe os ids de crm_list_leads e a lista por listId (ou listName). Não envia nada, não cria leads e não duplica quem já está na lista. Diz quantos entraram, quantos já estavam e quantos não têm e-mail nem telefone; avise o usuário se algum só tem um dos canais. Leads novos: só crm_apollo_propose_import.`,
+  description: `SEMPRE use esta ferramenta para colocar lead que JÁ está no CRM numa lista de mailing ("adicione o lead X à lista Y"): não busque o lead nem a lista antes. Passe a lista por listId ou listName e os leads em \`leads\` (telefone, e-mail ou nome, resolvidos aqui) ou em \`leadIds\` (até ${MAX_LEADS_PER_CALL}). Não envia nada, não cria leads e não duplica quem já está na lista. Diz quantos entraram, quantos já estavam e quantos não têm e-mail nem telefone; avise o usuário se algum só tem um dos canais. Leads novos: só crm_apollo_propose_import.`,
   parameters: {
     type: 'object',
     properties: {
@@ -196,13 +300,17 @@ export const crmAddLeadsToListTool: SteelAiTool<
         type: 'string',
         description: 'Nome exato da lista, se não houver id.',
       },
+      leads: {
+        type: 'array',
+        items: { type: 'string' },
+        description: `Telefone, e-mail ou nome de leads do CRM (máximo ${MAX_LEADS_PER_CALL}).`,
+      },
       leadIds: {
         type: 'array',
         items: { type: 'string' },
-        description: `Ids de leads do CRM (máximo ${MAX_LEADS_PER_CALL}).`,
+        description: `Ids de leads do CRM, se já tiver (máximo ${MAX_LEADS_PER_CALL}).`,
       },
     },
-    required: ['leadIds'],
     additionalProperties: false,
   },
   permission: { resource: 'email', action: 'EDIT' },
@@ -210,13 +318,23 @@ export const crmAddLeadsToListTool: SteelAiTool<
   async preview(ctx, args) {
     const list = await resolveList(ctx, args)
     if (!list.ok) return list
+    // The card shows who really enters: refs are resolved here (read only).
+    const refs = args.leads?.length
+      ? await resolveLeadRefs(ctx, args.leads)
+      : ok<ResolvedRefs>({ found: [], none: 0, many: 0 })
+    if (!refs.ok) return refs
+    const total = (args.leadIds?.length ?? 0) + refs.value.found.length
+    if (total === 0) return err(noLeadFound())
     return ok({
-      title: `Adicionar ${args.leadIds.length} lead(s) à lista “${list.value.name}”`,
+      title: `Adicionar ${total} lead(s) à lista “${list.value.name}”`,
       summary:
         'Só põe leads que já estão no CRM na lista. Não envia nada: o envio da campanha é outro passo, com confirmação própria.',
       fields: afterFields([
         ['Lista', list.value.name],
-        ['Leads', args.leadIds.length],
+        ['Leads', total],
+        ['Encontrados', refs.value.found.map((l) => l.name).slice(0, 10)],
+        ['Não encontrados', refs.value.none || undefined],
+        ['Ambíguos (não entram)', refs.value.many || undefined],
       ]),
       target: {
         type: 'crm_mailing_list',
@@ -231,7 +349,17 @@ export const crmAddLeadsToListTool: SteelAiTool<
     // Only the asked ids are read, each one scoped to the actor's workspace:
     // an id from another workspace is just "not found" and never reaches
     // the list.
-    const ids = [...new Set(args.leadIds)]
+    const refs = args.leads?.length
+      ? await resolveLeadRefs(ctx, args.leads)
+      : ok<ResolvedRefs>({ found: [], none: 0, many: 0 })
+    if (!refs.ok) return refs
+    const ids = [
+      ...new Set([
+        ...(args.leadIds ?? []),
+        ...refs.value.found.map((l) => l.id),
+      ]),
+    ]
+    if (ids.length === 0) return err(noLeadFound())
     const loaded = await Promise.all(
       ids.map((id) =>
         CrmLeadService.getById(ctx.actorId, ctx.workspaceId, id),
@@ -290,7 +418,7 @@ export const crmAddLeadsToListTool: SteelAiTool<
     }
     return ok({
       data: { listId: list.value.id, ...counts },
-      summary: summaryOf(counts),
+      summary: `${summaryOf(counts)}${refsNote(refs.value)}`,
       target: {
         type: 'crm_mailing_list',
         id: list.value.id,

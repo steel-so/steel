@@ -4,6 +4,7 @@ import { ok } from '@/src/lib/result'
 import { campaignDraftSection } from '../ai/campaign/draft-prompt'
 import { buildSteelAiSystemPrompt } from '../ai/steel-ai-prompt'
 import { STEEL_AI_TOOLS } from '../ai/tools'
+import { agentSaveSkillTool } from '../ai/tools/agent-self'
 import { CHOICE_AI_TOOLS } from '../ai/tools/ask-choice'
 import {
   type AiToolAccess,
@@ -1428,8 +1429,35 @@ describe('building a mailing list from leads already in the CRM', () => {
     const picked = pick(text)
     expect(picked).toContain('crm_create_mailing_list')
     expect(picked).toContain('crm_add_leads_to_list')
-    expect(picked).toContain('crm_list_leads')
   })
+
+  it.each([
+    'crie a lista qa-lista-a',
+    'cria uma lista chamada qa-lista-c',
+    'adicione o lead de telefone 5513991279910 à lista qa-e2e-1-contato',
+  ])('pins the list tools and drops the detours for "%s"', (text) => {
+    const picked = pick(text)
+    expect(picked).toContain('crm_create_mailing_list')
+    expect(picked).toContain('crm_add_leads_to_list')
+    expect(picked).not.toContain('crm_list_leads')
+    expect(picked).not.toContain('ws_search')
+  })
+
+  it('keeps the personal skill tool out of a list ask, not out of others', () => {
+    const withSkill = [...available, agentSaveSkillTool]
+    const offered = (message: string) =>
+      names(selectSteelAiTools({ available: withSkill, message }).tools)
+    expect(offered('crie a lista qa-lista-b')).not.toContain('agent_save_skill')
+    expect(offered('oi')).toContain('agent_save_skill')
+  })
+
+  it.each(['qual a lista qa-lista-a', 'minhas listas', 'oi'])(
+    'does not read "%s" as list building',
+    (text) => {
+      expect(wantsListBuild(text)).toBe(false)
+      expect(pick(text)).not.toContain('crm_add_leads_to_list')
+    },
+  )
 
   // Decision of the Tech Lead: campaign rounds may still see the list tools
   // ("campanha com minhas listas"); sending stays only on the launch card.
