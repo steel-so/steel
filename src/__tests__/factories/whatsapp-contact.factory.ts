@@ -21,6 +21,7 @@ export function createFakeWhatsAppContact(
     whatsappCheckedAt: null,
     whatsappLid: null,
     crmPersonId: null,
+    importedAt: null,
     createdAt: now,
     updatedAt: now,
     _count: { conversations: 0 },

@@ -81,22 +81,27 @@ export const WhatsAppContactImportService = {
     if (!existing.ok) return existing
     const existingByWaId = new Map(existing.value.map((c) => [c.waId, c]))
 
+    // Every row of the sheet stamps the same import instant, new or not.
+    const importedAt = new Date()
     let created = 0
     let updated = 0
     const savedIds: string[] = []
     for (const row of parsed.valid) {
       const current = existingByWaId.get(row.waId)
-      // Blank cells never erase data already stored on the contact.
+      // Blank cells never erase data already stored on the contact. A
+      // reimport always bumps `importedAt`, even when nothing else changes.
       const saved = current
         ? await WhatsAppContactRepository.update(current.id, {
             ...(row.name ? { name: row.name } : {}),
             ...(row.description ? { description: row.description } : {}),
+            importedAt,
           })
         : await WhatsAppContactRepository.create({
             workspaceId,
             waId: row.waId,
             name: row.name,
             description: row.description,
+            importedAt,
           })
       if (!saved.ok) {
         rejected.push({ line: row.line, message: 'Falha ao salvar o contato.' })

@@ -130,6 +130,7 @@ export function createFakeSchedAppointmentFull(
       hasWhatsapp: null,
       whatsappCheckedAt: null,
       whatsappLid: null,
+      importedAt: null,
       createdAt: now(),
       updatedAt: now(),
     } as WhatsAppContact)

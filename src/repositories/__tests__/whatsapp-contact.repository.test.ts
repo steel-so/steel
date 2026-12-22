@@ -165,6 +165,77 @@ describe('WhatsAppContactRepository', () => {
     })
   })
 
+  describe('listByWorkspace() reimported contacts', () => {
+    async function seedContact(
+      workspaceId: string,
+      waId: string,
+      createdAt: Date,
+      importedAt?: Date,
+    ) {
+      const contact = expectOk(
+        await WhatsAppContactRepository.create({ workspaceId, waId }),
+      )
+      await prisma.whatsAppContact.update({
+        where: { id: contact.id },
+        data: { createdAt, ...(importedAt ? { importedAt } : {}) },
+      })
+      return contact
+    }
+
+    it('should list a contact reimported today and skip one imported before', async () => {
+      const workspace = await seedWorkspace()
+      const from = new Date('2026-10-27T03:00:00Z')
+      const reimported = await seedContact(
+        workspace.id,
+        '5511988887777',
+        new Date('2026-09-01T15:00:00Z'),
+        new Date('2026-10-27T12:00:00Z'),
+      )
+      await seedContact(
+        workspace.id,
+        '5511977776666',
+        new Date('2026-09-01T15:00:00Z'),
+        new Date('2026-10-26T12:00:00Z'),
+      )
+      await seedContact(
+        workspace.id,
+        '5511966665555',
+        new Date('2026-09-01T15:00:00Z'),
+      )
+
+      const list = expectOk(
+        await WhatsAppContactRepository.listByWorkspace(
+          workspace.id,
+          undefined,
+          undefined,
+          from,
+        ),
+      )
+
+      expect(list.map((contact) => contact.id)).toEqual([reimported.id])
+    })
+
+    it('should fall back to the creation date when never imported', async () => {
+      const workspace = await seedWorkspace()
+      const fresh = await seedContact(
+        workspace.id,
+        '5511988887777',
+        new Date('2026-10-27T12:00:00Z'),
+      )
+
+      const list = expectOk(
+        await WhatsAppContactRepository.listByWorkspace(
+          workspace.id,
+          undefined,
+          undefined,
+          new Date('2026-10-27T03:00:00Z'),
+        ),
+      )
+
+      expect(list.map((contact) => contact.id)).toEqual([fresh.id])
+    })
+  })
+
   describe('listByWorkspace() conversation count', () => {
     it('should include the number of conversations for each contact', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])

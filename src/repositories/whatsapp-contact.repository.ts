@@ -21,7 +21,19 @@ export const WhatsAppContactRepository = {
       const contacts = await prisma.whatsAppContact.findMany({
         where: {
           workspaceId,
-          ...(createdFrom ? { createdAt: { gte: createdFrom } } : {}),
+          // "Inserted since": the last import wins, else the creation date.
+          ...(createdFrom
+            ? {
+                AND: [
+                  {
+                    OR: [
+                      { importedAt: { gte: createdFrom } },
+                      { importedAt: null, createdAt: { gte: createdFrom } },
+                    ],
+                  },
+                ],
+              }
+            : {}),
           ...(description
             ? { description: { contains: description, mode: 'insensitive' } }
             : {}),
@@ -96,6 +108,7 @@ export const WhatsAppContactRepository = {
     name?: string
     avatarUrl?: string
     description?: string
+    importedAt?: Date
   }): Promise<Result<WhatsAppContact>> {
     try {
       const contact = await prisma.whatsAppContact.create({ data })
@@ -212,6 +225,7 @@ export const WhatsAppContactRepository = {
       name?: string | null
       avatarUrl?: string | null
       description?: string | null
+      importedAt?: Date
     },
   ): Promise<Result<WhatsAppContact>> {
     try {
