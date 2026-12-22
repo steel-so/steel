@@ -8,7 +8,7 @@ import { ok } from '@/src/lib/result'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
-  CrmCampaignRepository: { findRecentDraft: vi.fn() },
+  CrmCampaignRepository: { listRecentDrafts: vi.fn() },
 }))
 
 function draft(over: Partial<CrmCampaign> = {}): CrmCampaign {
@@ -76,8 +76,8 @@ describe('campaignDraftSection()', () => {
 
 describe('campaignDraftForPrompt()', () => {
   it('should look back 24 hours for the draft of the same user', async () => {
-    const find = vi.mocked(CrmCampaignRepository.findRecentDraft)
-    find.mockResolvedValue(ok(draft()))
+    const find = vi.mocked(CrmCampaignRepository.listRecentDrafts)
+    find.mockResolvedValue(ok([draft()]))
     const now = new Date('2026-12-21T12:00:00.000Z')
 
     const text = await campaignDraftForPrompt('ws-1', 'user-1', now)
@@ -88,5 +88,19 @@ describe('campaignDraftForPrompt()', () => {
       new Date('2026-12-20T12:00:00.000Z'),
     )
     expect(text).toContain('crm_campaign_propose_launch com campaignId camp-1')
+  })
+
+  it('should add no section when there are two recent drafts', async () => {
+    vi.mocked(CrmCampaignRepository.listRecentDrafts).mockResolvedValue(
+      ok([draft({ id: 'camp-1' }), draft({ id: 'camp-2' })]),
+    )
+
+    expect(await campaignDraftForPrompt('ws-1', 'user-1')).toBe('')
+  })
+
+  it('should add no section when there is no recent draft', async () => {
+    vi.mocked(CrmCampaignRepository.listRecentDrafts).mockResolvedValue(ok([]))
+
+    expect(await campaignDraftForPrompt('ws-1', 'user-1')).toBe('')
   })
 })

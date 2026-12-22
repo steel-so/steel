@@ -130,14 +130,17 @@ export const CrmCampaignRepository = {
     }
   },
 
-  /** The newest DRAFT of `createdById` touched since `since` (the guided chat flow's draft). */
-  async findRecentDraft(
+  /**
+   * Up to two DRAFTs of `createdById` touched since `since`, newest first (the
+   * guided chat flow's draft). Two are enough to tell "one" from "several".
+   */
+  async listRecentDrafts(
     workspaceId: string,
     createdById: string,
     since: Date,
-  ): Promise<Result<CrmCampaign | null>> {
+  ): Promise<Result<CrmCampaign[]>> {
     try {
-      const campaign = await prisma.crmCampaign.findFirst({
+      const campaigns = await prisma.crmCampaign.findMany({
         where: {
           workspaceId,
           createdById,
@@ -146,10 +149,13 @@ export const CrmCampaignRepository = {
           updatedAt: { gte: since },
         },
         orderBy: { updatedAt: 'desc' },
+        take: 2,
       })
-      return ok(campaign)
+      return ok(campaigns)
     } catch (error) {
-      return err(dbError('Failed to read the recent CRM campaign draft', error))
+      return err(
+        dbError('Failed to read the recent CRM campaign drafts', error),
+      )
     }
   },
 

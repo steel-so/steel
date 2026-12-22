@@ -24,7 +24,6 @@ vi.mock('@/src/services/crm-campaign-launch.service', () => ({
 
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
   CrmCampaignRepository: {
-    findRecentDraft: vi.fn(),
     listByWorkspace: vi.fn(),
   },
 }))
