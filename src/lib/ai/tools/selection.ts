@@ -322,12 +322,21 @@ export function wantsNewLeads(text: string): boolean {
 /** "Criar/montar/nova campanha" (not launching an existing one). */
 const NEW_CAMPAIGN_INTENT =
   /\b(criar|crie|cria|montar|monte|monta|preparar|prepare|prepara|fazer|faca|nova|novo|quero|preciso)\b.*\bcampanha\b|\bcampanha\b.*\b(nova|novo)\b/
-const LAUNCH_INTENT =
-  /\b(disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/
+const LAUNCH_VERBS =
+  'disparar|dispare|dispara|disparo|lancar|lance|iniciar|inicie|enviar|envie'
+// "Mandar/executar/rodar/publicar/ativar" launch only when aimed at a
+// campaign ("pode executar a campanha"), so "manda o resumo" is no launch.
+const CAMPAIGN_VERBS =
+  'mandar|manda|mande|executar|executa|execute|rodar|roda|rode|publicar|publica|publique|ativar|ativa|ative'
+const LAUNCH_INTENT = new RegExp(
+  `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b`,
+)
 
 /** "sem enviar nada", "não dispare": a negated launch is not a launch. */
-const NEGATED_LAUNCH =
-  /\b(sem|nao|nunca|nem)\b( \w+){0,2} (disparar|dispare|disparo|lancar|lance|iniciar|inicie|enviar|envie)\b/g
+const NEGATED_LAUNCH = new RegExp(
+  `\\b(sem|nao|nunca|nem)\\b( \\w+){0,2} (${LAUNCH_VERBS}|${CAMPAIGN_VERBS})\\b`,
+  'g',
+)
 
 export function hasLaunchIntent(text: string): boolean {
   return LAUNCH_INTENT.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
@@ -546,6 +555,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         wantsNewCampaign(previous) &&
         !hasLaunchIntent(input.message)))
   const myLists = wantsMailingLists(input.message)
+  const draftLaunch = wantsDraftLaunch(input.message, previous, input.pinned)
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   // "Importa esses" after an Apollo search: the import proposal is offered
@@ -571,6 +581,8 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         !(previous !== undefined && hasLaunchIntent(previous))
       ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
+      // A launch ask on a draft never reopens the card (and its stale copies).
+      !(draftLaunch && tool.name === 'crm_campaign_open_wizard') &&
       !(myLists && MY_LISTS_BLOCKED.has(tool.name)) &&
       !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
@@ -603,9 +615,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
-    ...(wantsDraftLaunch(input.message, previous, input.pinned)
-      ? ['crm_campaign_propose_launch']
-      : []),
+    ...(draftLaunch ? ['crm_campaign_propose_launch'] : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']

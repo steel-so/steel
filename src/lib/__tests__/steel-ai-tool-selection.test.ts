@@ -1097,6 +1097,68 @@ describe('a draft-only campaign request', () => {
     },
   )
 
+  it.each([
+    'pode mandar a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+    'manda a campanha agora',
+    'publica o rascunho',
+    'dispara a campanha',
+  ])('reads "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(true)
+  })
+
+  it.each([
+    'sem mandar a campanha ainda',
+    'não executa a campanha',
+    'não pode mandar a campanha',
+    'manda o resumo',
+    'manda o resumo da campanha para o time',
+    'quais campanhas ativas eu tenho',
+  ])('does not read "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(false)
+  })
+
+  it.each([
+    'pode mandar a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+  ])(
+    'offers the launch proposal and not the card for "%s" after creating',
+    (text) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: text,
+          previousMessages: ['agora vamos criar uma campanha'],
+        }).tools,
+      )
+      expect(picked).toContain('crm_campaign_propose_launch')
+      expect(picked).not.toContain('crm_campaign_open_wizard')
+    },
+  )
+
+  it.each(['sem mandar a campanha ainda', 'não executa a campanha'])(
+    'does not offer the launch proposal for "%s"',
+    (text) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: text,
+          previousMessages: ['agora vamos criar uma campanha'],
+        }).tools,
+      )
+      expect(picked).not.toContain('crm_campaign_propose_launch')
+    },
+  )
+
+  it('does not offer the launch proposal for "manda o resumo"', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'manda o resumo' }).tools,
+    )
+    expect(picked).not.toContain('crm_campaign_propose_launch')
+  })
+
   it('opens the guided card and keeps the launch tools out', () => {
     expect(wantsNewCampaign(message)).toBe(true)
     const picked = names(selectSteelAiTools({ available, message }).tools)
