@@ -12,6 +12,7 @@ import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { crmCampaignNoRecipients } from '@/src/errors/app-error'
 import { lead } from '@/src/lib/__tests__/ai-tools-crm.fixtures'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
+import { crmListLeadsTool } from '@/src/lib/ai/tools/crm/leads'
 import {
   crmAddLeadsToListTool,
   crmCreateMailingListTool,
@@ -36,7 +37,7 @@ vi.mock('@/src/services/crm-mailing-list.service', () => ({
   },
 }))
 vi.mock('@/src/services/crm-lead.service', () => ({
-  CrmLeadService: { getById: vi.fn() },
+  CrmLeadService: { getById: vi.fn(), list: vi.fn() },
 }))
 vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
@@ -381,6 +382,7 @@ beforeEach(() => {
     crmCreateMailingListTool,
     crmAddLeadsToListTool,
     crmCampaignProposeLaunchTool,
+    crmListLeadsTool,
   ]
   lists.list.mockResolvedValue(ok([LIST]))
   lists.create.mockResolvedValue(ok(LIST))
@@ -416,6 +418,65 @@ describe('Steel AI list flow in AGENT mode (fake model)', () => {
     expect(types(events)).toContain('action.pending')
     expect(pendingPreview()[0].title).toContain('Clientes VIP')
     expect(lists.create).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'crie a lista qa-lista-a',
+    'cria uma lista chamada qa-lista-c',
+  ])('offers the list tools and not the lead search for "%s"', async (text) => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'crm_create_mailing_list', { name: 'qa-lista-a' }),
+            ],
+          },
+        },
+        { response: { text: 'Proposta pronta.' } },
+      ],
+      conversationOverrides: { mode: 'AGENT', title: 'x' },
+    })
+
+    const events = await send({ content: text })
+
+    const offered = (fake.requests[0]?.tools ?? []).map((t) => t.name)
+    expect(offered).toContain('crm_create_mailing_list')
+    expect(offered).toContain('crm_add_leads_to_list')
+    expect(offered).not.toContain('crm_list_leads')
+    expect(offered).not.toContain('ws_search')
+    expect(types(events)).toContain('action.pending')
+    expect(lists.create).not.toHaveBeenCalled()
+  })
+
+  it('proposes adding a lead given by phone, with no lead search first', async () => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'crm_add_leads_to_list', {
+                listName: 'Piloto',
+                leads: ['5513991279910'],
+              }),
+            ],
+          },
+        },
+        { response: { text: 'Proposta pronta.' } },
+      ],
+      conversationOverrides: { mode: 'AGENT', title: 'x' },
+    })
+
+    const events = await send({
+      content: 'adicione o lead de telefone 5513991279910 à lista Piloto',
+    })
+
+    const offered = (fake.requests[0]?.tools ?? []).map((t) => t.name)
+    expect(offered).toContain('crm_add_leads_to_list')
+    expect(offered).not.toContain('crm_list_leads')
+    expect(types(events)).toContain('action.pending')
+    expect(pendingPreview()[0].title).toContain('Piloto')
+    expect(lists.addMember).not.toHaveBeenCalled()
   })
 
   it('proposes adding an existing lead without adding it before confirm', async () => {

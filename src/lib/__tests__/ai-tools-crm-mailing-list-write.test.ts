@@ -28,7 +28,7 @@ vi.mock('@/src/services/crm-mailing-list.service', () => ({
   },
 }))
 vi.mock('@/src/services/crm-lead.service', () => ({
-  CrmLeadService: { getById: vi.fn() },
+  CrmLeadService: { getById: vi.fn(), list: vi.fn() },
 }))
 
 const lists = vi.mocked(CrmMailingListService)
@@ -120,6 +120,85 @@ describe('crm_create_mailing_list', () => {
 })
 
 describe('crm_add_leads_to_list', () => {
+  describe('leads given by phone, e-mail or name', () => {
+    beforeEach(() => {
+      leads.list.mockResolvedValue(
+        ok([
+          lead({
+            id: 'l1',
+            name: 'Ana Souza',
+            emails: ['ana@x.com'],
+            phones: ['+55 (13) 99127-9910'],
+          }),
+          lead({ id: 'l2', name: 'Bia Lima', emails: ['bia@x.com'] }),
+          lead({ id: 'l3', name: 'Ana Costa', phones: ['1188887777'] }),
+        ]),
+      )
+      leads.getById.mockImplementation(async (_actor, _ws, id) =>
+        ok(
+          lead({
+            id,
+            name: `Lead ${id}`,
+            emails: ['a@x.com'],
+            phones: ['11999990000'],
+          }),
+        ),
+      )
+    })
+
+    it('resolves a phone typed without mask or country code', async () => {
+      const out = expectOk(
+        await run(crmAddLeadsToListTool, {
+          listName: 'Clientes ativos',
+          leads: ['5513991279910'],
+        }),
+      )
+      expect(lists.addMember).toHaveBeenCalledTimes(1)
+      expect(lists.addMember.mock.calls[0]?.[3]).toMatchObject({ leadId: 'l1' })
+      expect(out.data).toMatchObject({ added: 1 })
+    })
+
+    it('resolves an e-mail and a unique full name together', async () => {
+      const out = expectOk(
+        await run(crmAddLeadsToListTool, {
+          listId: 'ml1',
+          leads: ['ANA@x.com', 'bia lima'],
+        }),
+      )
+      expect(out.data).toMatchObject({ added: 2 })
+    })
+
+    it('does not guess an ambiguous name and says so', async () => {
+      const out = expectOk(
+        await run(crmAddLeadsToListTool, {
+          listId: 'ml1',
+          leads: ['Ana', '5513991279910', 'ninguem'],
+        }),
+      )
+      expect(out.data).toMatchObject({ added: 1 })
+      expect(out.summary).toContain('1 não encontrado(s) no CRM')
+      expect(out.summary).toContain('1 ambíguo(s)')
+    })
+
+    it('refuses when no lead of the CRM matches', async () => {
+      const error = expectErr(
+        await run(crmAddLeadsToListTool, {
+          listId: 'ml1',
+          leads: ['5599000000000'],
+        }),
+      )
+      expect(error.message).toContain('Nenhum lead do CRM')
+      expect(lists.addMember).not.toHaveBeenCalled()
+    })
+
+    it('asks for leads or leadIds', () => {
+      expectErr(
+        crmAddLeadsToListTool.parse({ listId: 'ml1' }),
+        'VALIDATION_ERROR',
+      )
+    })
+  })
+
   it('adds existing leads with their contact and counts each case', async () => {
     const out = expectOk(
       await run(crmAddLeadsToListTool, {
