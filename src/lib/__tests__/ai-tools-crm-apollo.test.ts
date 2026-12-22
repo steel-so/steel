@@ -495,6 +495,23 @@ describe('crm_apollo_propose_import', () => {
     })
   })
 
+  it('warns that phone reveal may skip people without a verified e-mail', async () => {
+    svc.planImport.mockResolvedValue(ok({ ...plan, revealPhones: true }))
+    const withPhones = expectOk(
+      await previewOf(crmApolloProposeImportTool, {
+        ...args,
+        revealPhones: true,
+      }),
+    )
+    expect(withPhones.summary).toContain('só vira lead se o número chegar')
+
+    svc.planImport.mockResolvedValue(ok({ ...plan, revealPhones: false }))
+    const emailOnly = expectOk(
+      await previewOf(crmApolloProposeImportTool, args),
+    )
+    expect(emailOnly.summary).not.toContain('só vira lead se o número chegar')
+  })
+
   it('refuses the preview when the plan is refused (ceilings, permission)', async () => {
     svc.planImport.mockResolvedValue(
       err({ code: 'VALIDATION_ERROR', message: 'acima do limite' } as never),

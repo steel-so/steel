@@ -60,10 +60,13 @@ export async function campaignDraftForPrompt(
   userId: string,
   now: Date = new Date(),
 ): Promise<string> {
-  const found = await CrmCampaignRepository.findRecentDraft(
+  const found = await CrmCampaignRepository.listRecentDrafts(
     workspaceId,
     userId,
     new Date(now.getTime() - RECENT_DRAFT_MS),
   )
-  return found.ok ? campaignDraftSection(found.value) : ''
+  // Two recent drafts: no section, the model must ask which one (no guess).
+  return found.ok && found.value.length === 1
+    ? campaignDraftSection(found.value[0])
+    : ''
 }

@@ -267,6 +267,9 @@ export const crmApolloEstimateCostTool: SteelAiTool<
 const DEDUPE_NOTE =
   'Pessoas já importadas do Apollo são puladas. Leads que você já tem por outra origem (cadastro manual, CSV) podem ser cobrados de novo, e a deduplicação por e-mail só acontece depois do enriquecimento.'
 
+const PHONE_NOTE =
+  'Com celular, quem não tem e-mail verificado só vira lead se o número chegar: pode ficar de fora e já ter gasto crédito.'
+
 /** Tools whose arguments carry the search spec the user is looking at. */
 const APOLLO_SPEC_TOOLS = [
   'crm_apollo_preview_campaign',
@@ -377,9 +380,10 @@ export const crmApolloProposeImportTool: SteelAiTool<
     const ceilingText = plan.value.revealPhones
       ? `teto de ${ceilingCredits} (${estimatedNew} novos × 9, com celular); celulares serão revelados`
       : `teto de ${ceilingCredits} (${estimatedNew} novos × 1, sem celular)`
+    const phoneNote = plan.value.revealPhones ? ` ${PHONE_NOTE}` : ''
     return ok({
       title: `Importar ${plan.value.quantity} contato(s) do Apollo para a lista “${args.listName}”`,
-      summary: `Estimativa de créditos (não é valor exato): ${ceilingText}. ${DEDUPE_NOTE} Confirmar gasta créditos Apollo.`,
+      summary: `Estimativa de créditos (não é valor exato): ${ceilingText}. ${DEDUPE_NOTE}${phoneNote} Confirmar gasta créditos Apollo.`,
       fields: afterFields([
         ['Lista', args.listName],
         ['Quantidade', plan.value.quantity],

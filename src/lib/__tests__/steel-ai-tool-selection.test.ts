@@ -1206,6 +1206,13 @@ describe('a draft-only campaign request', () => {
     expect(picked).toContain('crm_delete_person')
   })
 
+  it('does not offer the launch proposal for "pode ir" without a campaign', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'pode ir' }).tools,
+    )
+    expect(picked).not.toContain('crm_campaign_propose_launch')
+  })
+
   it('does not offer the launch proposal for "manda o resumo"', () => {
     const picked = names(
       selectSteelAiTools({ available, message: 'manda o resumo' }).tools,
