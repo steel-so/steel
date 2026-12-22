@@ -910,6 +910,20 @@ describe('new campaign goes through the guided card only', () => {
     expect(namesFor(text)).not.toContain('crm_campaign_propose_launch')
   })
 
+  it.each([
+    'dispara a campanha',
+    'pode mandar a campanha',
+    'dispara a campanha Novidades do Steel Q3',
+  ])('should offer propose_launch and no workspace search for: %s', (text) => {
+    const names = namesFor(text)
+    expect(names).toContain('crm_campaign_propose_launch')
+    expect(names).not.toContain('ws_search')
+  })
+
+  it('should keep the workspace search when nothing is launched', () => {
+    expect(namesFor('busca a campanha de natal')).toContain('ws_search')
+  })
+
   it('should keep propose_launch when the user asks to launch', () => {
     const names = namesFor('dispare a campanha de natal')
     expect(names).toContain('crm_campaign_propose_launch')
@@ -1104,6 +1118,10 @@ describe('a draft-only campaign request', () => {
     'manda a campanha agora',
     'publica o rascunho',
     'dispara a campanha',
+    'faz o envio da qa-e2e-camp',
+    'quero o envio da campanha qa-e2e-camp',
+    'vamos fazer o envio da campanha',
+    'pode fazer o envio',
   ])('reads "%s" as a launch', (text) => {
     expect(hasLaunchIntent(text)).toBe(true)
   })
@@ -1115,6 +1133,10 @@ describe('a draft-only campaign request', () => {
     'manda o resumo',
     'manda o resumo da campanha para o time',
     'quais campanhas ativas eu tenho',
+    'qual o custo do envio de e-mail',
+    'qual o envio da campanha de natal',
+    'mostra o envio da campanha X',
+    'resultado do envio da campanha',
   ])('does not read "%s" as a launch', (text) => {
     expect(hasLaunchIntent(text)).toBe(false)
   })
