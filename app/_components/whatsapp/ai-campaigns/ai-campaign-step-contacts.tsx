@@ -177,7 +177,9 @@ function SelectContacts({
                 <span className='flex shrink-0 flex-col items-end text-muted-foreground text-xs sm:flex-row sm:gap-2'>
                   <span>{contact.waId}</span>
                   <span title='Inserido em'>
-                    {formatContactCreatedAt(contact.createdAt)}
+                    {formatContactCreatedAt(
+                      contact.importedAt ?? contact.createdAt,
+                    )}
                   </span>
                 </span>
                 {contact.broadcastOptedOutAt ? (
