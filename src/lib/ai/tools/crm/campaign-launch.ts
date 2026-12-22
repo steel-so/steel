@@ -38,7 +38,7 @@ const QUALITY_LABEL = {
 const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 const NO_DRAFT_MESSAGE =
-  'O usuário não tem rascunho PRÓPRIO para disparar (a campanha pode ser de outro membro, que precisa dispará-la). Não diga que a campanha não existe. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
+  'O usuário não tem rascunho PRÓPRIO para disparar (a campanha pode ser de outro membro, que precisa dispará-la). Não diga que a campanha não existe. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga em uma frase que não há campanha pendente e pergunte se quer criar uma nova (abra o card) ou escolher outra; se ele já montou a campanha, salve o rascunho com crm_campaign_save_draft e proponha de novo; nunca mande "confirmar na tela" nem "concluir o card": não existe tela de confirmação sem esta ferramenta ter proposto o disparo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
 
 const BASIS_LABEL: Record<string, string> = {
   CONSENT: 'Consentimento',
@@ -213,7 +213,7 @@ async function noDraftMessage(ctx: AiToolContext): Promise<string> {
         .map((c) => `"${safeName(c.name)}" (${shortDate(c.updatedAt)})`)
     : []
   if (!names.length) return NO_DRAFT_MESSAGE
-  return `Rascunhos do próprio usuário, do mais recente: ${names.join(', ')}. Nenhum ou mais de um serve para este pedido: pergunte ao usuário qual enviar, mostrando o nome com a data, sem escolher por semelhança, e chame de novo com campaignName igual ao nome listado, sem alterar (não troque espaços por "_" nem invente regra de nome). Se dois tiverem o mesmo nome, peça para renomear um antes. Não peça o id ao usuário.`
+  return `Rascunhos do próprio usuário, do mais recente: ${names.join(', ')}. Nenhum ou mais de um serve para este pedido: pergunte ao usuário qual enviar, mostrando o nome com a data, sem escolher por semelhança, e chame de novo com campaignName igual ao nome listado, sem alterar (não troque espaços por "_" nem invente regra de nome). Se dois tiverem o mesmo nome, peça para renomear um antes. Não peça o id ao usuário. Nunca mande "confirmar na tela": só existe confirmação depois que esta ferramenta propõe o disparo de um rascunho.`
 }
 
 /** "22/12 14:05" in the Brazilian time zone, to tell equal names apart. */
