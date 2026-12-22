@@ -598,6 +598,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // A launch ask on a draft never reopens the card (and its stale copies).
       !(draftLaunch && tool.name === 'crm_campaign_open_wizard') &&
       !(myLists && MY_LISTS_BLOCKED.has(tool.name)) &&
+      // A launch ask never goes through the workspace search: the launch tool
+      // finds the draft by itself, a search only makes the model say "none".
+      !(draftLaunch && tool.name === 'ws_search') &&
       !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))

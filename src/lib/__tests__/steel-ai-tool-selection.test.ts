@@ -910,6 +910,20 @@ describe('new campaign goes through the guided card only', () => {
     expect(namesFor(text)).not.toContain('crm_campaign_propose_launch')
   })
 
+  it.each([
+    'dispara a campanha',
+    'pode mandar a campanha',
+    'dispara a campanha Novidades do Steel Q3',
+  ])('should offer propose_launch and no workspace search for: %s', (text) => {
+    const names = namesFor(text)
+    expect(names).toContain('crm_campaign_propose_launch')
+    expect(names).not.toContain('ws_search')
+  })
+
+  it('should keep the workspace search when nothing is launched', () => {
+    expect(namesFor('busca a campanha de natal')).toContain('ws_search')
+  })
+
   it('should keep propose_launch when the user asks to launch', () => {
     const names = namesFor('dispare a campanha de natal')
     expect(names).toContain('crm_campaign_propose_launch')
