@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { findProductPage, PRODUCT_PAGES } from '@/src/config/web-product-pages'
 import { productPageMetadata } from '@/src/lib/seo/product'
 import { ProductPageView } from '../../_components/product/product-page-view'
+import { SteelAgentsPageView } from '../../_components/product/steel-agents/steel-agents-page-view'
 
 interface Props {
   params: Promise<{ slug: string }>
@@ -24,5 +25,6 @@ export default async function ProductModulePage({ params }: Props) {
   const { slug } = await params
   const page = findProductPage('product', slug)
   if (!page) notFound()
+  if (page.slug === 'steel-agents') return <SteelAgentsPageView />
   return <ProductPageView page={page} />
 }

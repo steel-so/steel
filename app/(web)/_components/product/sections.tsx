@@ -100,7 +100,7 @@ export function VisualFrame({
   )
 }
 
-function CtaButtons({ className }: { className?: string }) {
+export function CtaButtons({ className }: { className?: string }) {
   return (
     <div
       className={cn(

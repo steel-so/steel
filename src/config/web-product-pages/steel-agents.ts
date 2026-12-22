@@ -370,7 +370,7 @@ export const steelAgentsPage: ProductPage = {
       {
         title: 'Comunicação',
         description:
-          'Conversas paradas no WhatsApp e quem deve assumir cada uma, com a mensagem ao cliente sempre confirmada.',
+          'Conversas paradas no WhatsApp e quem deve assumir cada uma, com a mensagem ao cliente como rascunho para você conferir no modo Build.',
         href: '/product/comunicacao',
         visual: {
           kind: 'stats',
