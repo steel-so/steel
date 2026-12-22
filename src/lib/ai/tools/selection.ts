@@ -365,9 +365,11 @@ export function wantsDraftLaunch(
   text: string,
   previous?: string,
   pinned: readonly string[] = [],
+  campaignFocus = false,
 ): boolean {
   if (!hasLaunchIntent(text)) return false
   return (
+    campaignFocus ||
     CAMPAIGN_WORDS.test(normalizeText(text)) ||
     (previous !== undefined && CAMPAIGN_WORDS.test(normalizeText(previous))) ||
     pinned.some((name) => name.startsWith('crm_campaign_'))
@@ -504,6 +506,8 @@ export interface ToolSelectionInput {
   message: string
   /** Earlier user messages of the conversation, most recent first. */
   previousMessages?: readonly string[]
+  /** A campaign draft is in focus: a launch ask needs no campaign word. */
+  campaignFocus?: boolean
   /** Tool names called or activated recently, most recent first. */
   pinned?: readonly string[]
   budgetTokens?: number
@@ -572,7 +576,12 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         wantsNewCampaign(previous) &&
         !hasLaunchIntent(input.message)))
   const myLists = wantsMailingLists(input.message)
-  const draftLaunch = wantsDraftLaunch(input.message, previous, input.pinned)
+  const draftLaunch = wantsDraftLaunch(
+    input.message,
+    previous,
+    input.pinned,
+    input.campaignFocus,
+  )
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   // "Importa esses" after an Apollo search: the import proposal is offered
@@ -594,6 +603,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // Launching needs an explicit ask to send (this turn or the one before).
       !(
         tool.name === 'crm_campaign_propose_launch' &&
+        !input.campaignFocus &&
         !hasLaunchIntent(input.message) &&
         !(previous !== undefined && hasLaunchIntent(previous))
       ) &&

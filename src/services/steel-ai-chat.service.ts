@@ -253,6 +253,8 @@ interface TurnInput {
   isFirstExchange: boolean
   /** Tools called/activated in the recent history, most recent first. */
   pinnedTools: string[]
+  /** A campaign draft is in focus (the prompt names it): launch may follow. */
+  campaignFocus?: boolean
   /** Earlier user messages, most recent first (module detection). */
   previousMessages: string[]
   /** Custom agent chat: only these tools are offered (null = the default). */
@@ -345,6 +347,7 @@ async function* runTurn(
         available: tools,
         message: input.content,
         previousMessages: input.previousMessages,
+        campaignFocus: input.campaignFocus,
         pinned: [
           ...activated,
           ...[...toolNames].reverse(),
@@ -1045,7 +1048,12 @@ export const SteelAiChatService = {
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
         canReadCampaignDraft(access.value)
-          ? campaignDraftForPrompt(workspaceId, actorId)
+          ? campaignDraftForPrompt(
+              workspaceId,
+              actorId,
+              new Date(),
+              conversation.value.createdAt,
+            )
           : Promise.resolve(''),
       ])
     if (!user.ok) return user
@@ -1168,6 +1176,7 @@ export const SteelAiChatService = {
           : (changed.modelKey ?? conversation.value.modelKey ?? null),
         isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
         pinnedTools: pinnedToolsFromHistory(capped),
+        campaignFocus: campaignDraft !== '',
         previousMessages: capped
           .filter((row) => row.role === 'USER')
           .map((row) => row.content)

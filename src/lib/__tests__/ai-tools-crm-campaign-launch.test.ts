@@ -4,6 +4,7 @@ import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
 import { err, ok } from '@/src/lib/result'
 import { crmCampaignNotFound } from '@/src/errors/app-error'
+import { AiConversationRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import { CrmCampaignLaunchService } from '@/src/services/crm-campaign-launch.service'
@@ -20,6 +21,10 @@ import {
 vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
+}))
+
+vi.mock('@/src/repositories/ai-conversation.repository', () => ({
+  AiConversationRepository: { findById: vi.fn() },
 }))
 
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
@@ -357,6 +362,61 @@ describe('crm_campaign_propose_launch', () => {
       )
 
       expect(await inherit({})).toEqual({})
+    })
+
+    it('uses the draft created in this chat when several are recent', async () => {
+      const chatStart = new Date('2026-12-22T15:00:00Z')
+      vi.mocked(AiConversationRepository.findById).mockResolvedValue(
+        ok({ createdAt: chatStart } as never),
+      )
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'made-here',
+            name: 'Novidades',
+            createdAt: new Date('2026-12-22T15:05:00Z'),
+          }),
+          draftOf({
+            id: 'older',
+            name: 'Outra',
+            createdAt: new Date('2026-12-22T09:00:00Z'),
+          }),
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(
+          { ...ctx, conversationId: 'conv-1' },
+          {},
+        ),
+      ).toEqual({ campaignId: 'made-here' })
+      expect(AiConversationRepository.findById).toHaveBeenCalledWith(
+        'conv-1',
+        ctx.workspaceId,
+        ctx.actorId,
+      )
+    })
+
+    it('does not use the chat draft when the user named another one', async () => {
+      vi.mocked(AiConversationRepository.findById).mockResolvedValue(
+        ok({ createdAt: new Date('2026-12-22T15:00:00Z') } as never),
+      )
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'made-here',
+            name: 'Novidades',
+            createdAt: new Date('2026-12-22T15:05:00Z'),
+          }),
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(
+          { ...ctx, conversationId: 'conv-1' },
+          { campaignName: 'Nao existe' },
+        ),
+      ).toEqual({ campaignName: 'Nao existe' })
     })
 
     it('finds the one draft of the user with the name they said', async () => {

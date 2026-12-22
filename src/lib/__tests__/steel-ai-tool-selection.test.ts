@@ -30,6 +30,7 @@ import {
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
   wantsApolloImport,
+  wantsDraftLaunch,
   wantsExplicitApollo,
   wantsLeadCreate,
   wantsLeadEdit,
@@ -1332,5 +1333,31 @@ describe('counting people outside the CRM', () => {
       pinned: ['crm_list_pipelines', 'ws_members', 'crm_list_mailing_lists'],
     }).tools.map((tool) => tool.name)
     expect(picked).toContain('crm_apollo_preview_campaign')
+  })
+})
+
+describe('a campaign draft in focus of the chat', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string, campaignFocus?: boolean) =>
+    names(selectSteelAiTools({ available, message, campaignFocus }).tools)
+
+  it('should read "pode ir" as a draft launch only with a draft in focus', () => {
+    expect(wantsDraftLaunch('pode ir')).toBe(false)
+    expect(wantsDraftLaunch('pode ir', undefined, [], true)).toBe(true)
+  })
+
+  it('should offer the launch tool and no workspace search with a draft in focus', () => {
+    const picked = pick('pode ir', true)
+    expect(picked).toContain('crm_campaign_propose_launch')
+    expect(picked).not.toContain('ws_search')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('should offer the launch tool on a plain ask while the draft is in focus', () => {
+    expect(pick('e agora?', true)).toContain('crm_campaign_propose_launch')
+    expect(pick('e agora?')).not.toContain('crm_campaign_propose_launch')
   })
 })

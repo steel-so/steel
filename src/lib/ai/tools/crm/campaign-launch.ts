@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { validationError } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
+import { AiConversationRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
 import {
@@ -135,6 +136,7 @@ type DraftRow = {
   name: string
   status: string
   createdById: string | null
+  createdAt: Date
   updatedAt: Date
 }
 
@@ -165,7 +167,28 @@ async function resolveDraftId(
   const candidates = said
     ? mine.filter((c) => normalizeName(c.name) === name)
     : mine.filter((c) => c.updatedAt.getTime() >= since)
-  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null
+  if (candidates.length === 1) return candidates[0]?.id ?? null
+  // No name and no single recent draft: the campaign this chat just created.
+  return said ? null : createdInThisChat(ctx, mine)
+}
+
+/** The newest own draft created since this conversation began, if any. */
+async function createdInThisChat(
+  ctx: AiToolContext,
+  mine: DraftRow[],
+): Promise<string | null> {
+  if (!ctx.conversationId) return null
+  const chat = await AiConversationRepository.findById(
+    ctx.conversationId,
+    ctx.workspaceId,
+    ctx.actorId,
+  )
+  if (!chat.ok) return null
+  const start = chat.value.createdAt.getTime()
+  const fresh = mine
+    .filter((c) => c.createdAt.getTime() >= start)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  return fresh[0]?.id ?? null
 }
 
 /** User text inside a tool message: one short line, no quotes. */
