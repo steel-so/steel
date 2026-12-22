@@ -125,7 +125,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Prévia de prospecção no Apollo SEM gastar crédito: busca por segmento do catálogo e filtros de cidade, porte e cargo; devolve o total e uma pequena amostra (sobrenome oculto, cargo, empresa, e-mail/telefone). Use antes de propor importar ou criar campanha. Se segmentNotFound vier true, o segmento não está no catálogo ativo e só os outros filtros valem.',
+    'Prévia de prospecção no Apollo SEM gastar crédito: busca por segmento do catálogo e filtros de cidade, porte e cargo; devolve o total e uma pequena amostra (sobrenome oculto, cargo, empresa, e-mail/telefone). Use antes de propor importar ou criar campanha.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -167,7 +167,7 @@ export const crmApolloCheckDuplicatesTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Conta quantos contatos já são lead do workspace e quantos são novos. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca pelo id da pessoa na Apollo (só detecta o já importado do Apollo) e estima os novos; com emails, phones e domains confere contra os leads ativos; provedores genéricos (gmail.com etc.) são ignorados (ignoredGenericDomains/notice): avise o usuário. Não gasta crédito. Use antes de propor importar.',
+    'Conta quantos contatos já são lead do workspace e quantos são novos. Com filtros (segmento, cidade, porte, cargo) confere uma amostra da busca pelo id da pessoa na Apollo (só detecta o já importado do Apollo) e estima os novos; com emails, phones e domains confere contra os leads ativos; provedores genéricos são ignorados (ignoredGenericDomains/notice): avise o usuário. Não gasta crédito. Use antes de importar.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',
@@ -325,7 +325,7 @@ export const crmApolloProposeImportTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista nova. Se o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; os filtros são HERDADOS da última busca (envie só se for outra); máximo 200 contatos e 1000 créditos de teto. Rode antes preview, check_duplicates e estimate_cost; mostre a ESTIMATIVA (teto) e o saldo.',
+    'PROPÕE importar do Apollo as pessoas novas de uma busca para uma lista NOVA, que recebe só as importadas: não junta leads que já estão na base (diga que dá pela tela de Listas) e não ofereça criar lista. Se o usuário pedir para importar, CHAME esta ferramenta no mesmo turno: nunca descreva a proposta só em texto nem diga que não tem acesso sem tentar; se faltar quantity ou listName, pergunte antes. Não importa nada: cria uma pendência com prévia que o usuário confirma com um clique (é aqui que gasta créditos), SEMPRE, mesmo no Autopilot. Informe quantity e listName; os filtros são HERDADOS da última busca (envie só se for outra); máximo 200 contatos e 1000 créditos de teto. Rode antes preview, check_duplicates e estimate_cost; mostre a ESTIMATIVA (teto) e o saldo. O cartão só tem os filtros da busca: não diga que filtrou e-mail ou telefone; celular só se o usuário pedir (revealPhones).',
   parameters: {
     type: 'object',
     properties: {
