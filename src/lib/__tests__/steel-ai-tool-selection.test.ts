@@ -1118,6 +1118,9 @@ describe('a draft-only campaign request', () => {
     'manda a campanha agora',
     'publica o rascunho',
     'dispara a campanha',
+    'faz o envio da qa-e2e-camp',
+    'quero o envio da campanha qa-e2e-camp',
+    'pode fazer o envio',
   ])('reads "%s" as a launch', (text) => {
     expect(hasLaunchIntent(text)).toBe(true)
   })
@@ -1129,6 +1132,7 @@ describe('a draft-only campaign request', () => {
     'manda o resumo',
     'manda o resumo da campanha para o time',
     'quais campanhas ativas eu tenho',
+    'qual o custo do envio de e-mail',
   ])('does not read "%s" as a launch', (text) => {
     expect(hasLaunchIntent(text)).toBe(false)
   })

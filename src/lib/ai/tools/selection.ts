@@ -337,7 +337,10 @@ const LAUNCH_VERBS =
 const CAMPAIGN_VERBS =
   'mandar|manda|mande|executar|executa|execute|rodar|roda|rode|publicar|publica|publique|ativar|ativa|ative'
 const LAUNCH_INTENT = new RegExp(
-  `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b`,
+  `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b` +
+    // "faz o envio da qa-e2e-camp": the noun form, by name or by campaign.
+    '|\\b(faz|faca|fazer|pedir|pedindo|quero|pode fazer) (o )?envio\\b' +
+    '|\\benvio\\b( \\w+){0,3} (campanhas?|rascunhos?)\\b',
 )
 
 /** "sem enviar nada", "não dispare": a negated launch is not a launch. */
