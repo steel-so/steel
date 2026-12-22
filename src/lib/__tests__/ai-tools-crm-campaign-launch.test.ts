@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
 import { err, ok } from '@/src/lib/result'
 import { crmCampaignNotFound } from '@/src/errors/app-error'
-import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import { CrmCampaignLaunchService } from '@/src/services/crm-campaign-launch.service'
@@ -23,8 +23,8 @@ vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
 }))
 
-vi.mock('@/src/repositories/ai-conversation.repository', () => ({
-  AiMessageRepository: { listRecent: vi.fn() },
+vi.mock('@/src/lib/ai/campaign/draft-focus', () => ({
+  campaignStartedAt: vi.fn(),
 }))
 
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
@@ -327,11 +327,6 @@ describe('crm_campaign_propose_launch', () => {
   describe('finding the draft without an id from the user', () => {
     const inherit = (args: Record<string, unknown>) =>
       crmCampaignProposeLaunchTool.inheritArgs?.(ctx, args)
-    const cardCall = (at: string) => ({
-      role: 'ASSISTANT',
-      toolCalls: [{ name: 'crm_campaign_open_wizard' }],
-      createdAt: new Date(at),
-    })
     const draftOf = (over: Record<string, unknown>) => ({
       status: 'DRAFT',
       createdById: ctx.actorId,
@@ -370,8 +365,8 @@ describe('crm_campaign_propose_launch', () => {
     })
 
     it('uses the draft created in this chat when several are recent', async () => {
-      vi.mocked(AiMessageRepository.listRecent).mockResolvedValue(
-        ok([cardCall('2026-12-22T15:00:00Z')] as never),
+      vi.mocked(campaignStartedAt).mockResolvedValue(
+        new Date('2026-12-22T15:00:00Z'),
       )
       workspaceCampaigns.mockResolvedValue(
         ok([
@@ -394,16 +389,15 @@ describe('crm_campaign_propose_launch', () => {
           {},
         ),
       ).toEqual({ campaignId: 'made-here' })
-      expect(AiMessageRepository.listRecent).toHaveBeenCalledWith(
-        'conv-1',
-        200,
-      )
+      expect(campaignStartedAt).toHaveBeenCalledWith({
+        conversationId: 'conv-1',
+        workspaceId: ctx.workspaceId,
+        userId: ctx.actorId,
+      })
     })
 
     it('does not guess a draft when this chat never opened the card', async () => {
-      vi.mocked(AiMessageRepository.listRecent).mockResolvedValue(
-        ok([{ role: 'USER', toolCalls: null, createdAt: new Date() }] as never),
-      )
+      vi.mocked(campaignStartedAt).mockResolvedValue(undefined)
       workspaceCampaigns.mockResolvedValue(
         ok([
           draftOf({
@@ -428,8 +422,8 @@ describe('crm_campaign_propose_launch', () => {
     })
 
     it('does not use the chat draft when the user named another one', async () => {
-      vi.mocked(AiMessageRepository.listRecent).mockResolvedValue(
-        ok([cardCall('2026-12-22T15:00:00Z')] as never),
+      vi.mocked(campaignStartedAt).mockResolvedValue(
+        new Date('2026-12-22T15:00:00Z'),
       )
       workspaceCampaigns.mockResolvedValue(
         ok([

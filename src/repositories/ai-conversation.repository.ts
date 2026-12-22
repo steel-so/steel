@@ -295,6 +295,45 @@ export const AiMessageRepository = {
     }
   },
 
+  /**
+   * When the conversation FIRST called one of the named tools (null when it
+   * never did). Same ownership rule as `lastToolCallArguments`; reads the
+   * assistant rows from the start of the chat (oldest 500), so a long chat
+   * does not lose its first call.
+   */
+  async firstToolCallAt(
+    scope: { conversationId: string; workspaceId: string; userId: string },
+    toolNames: readonly string[],
+  ): Promise<Result<Date | null>> {
+    try {
+      const rows = await prisma.aiMessage.findMany({
+        where: {
+          role: 'ASSISTANT',
+          conversation: {
+            id: scope.conversationId,
+            workspaceId: scope.workspaceId,
+            userId: scope.userId,
+            deletedAt: null,
+          },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { toolCalls: true, createdAt: true },
+        take: 500,
+      })
+      for (const row of rows) {
+        if (!Array.isArray(row.toolCalls)) continue
+        const called = (row.toolCalls as { name?: unknown }[]).some(
+          (call) =>
+            typeof call?.name === 'string' && toolNames.includes(call.name),
+        )
+        if (called) return ok(row.createdAt)
+      }
+      return ok(null)
+    } catch (error) {
+      return err(dbError('Failed to read the first AI tool call', error))
+    }
+  },
+
   /** The TOOL row of one tool call of a conversation (null when absent). */
   async findToolResult(
     conversationId: string,

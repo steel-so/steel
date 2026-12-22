@@ -340,14 +340,6 @@ const PLAN = {
 const CHAT_START = new Date('2026-12-22T15:00:00.000Z')
 const OVERRIDES = { mode: 'AGENT' as const, title: 'x' }
 
-/** The assistant turn in which this chat opened the campaign card. */
-const CARD_TURN = createFakeAiMessage({
-  role: 'ASSISTANT',
-  content: 'Abri o card.',
-  toolCalls: [{ id: 'w1', name: 'crm_campaign_open_wizard', arguments: {} }],
-  createdAt: CHAT_START,
-})
-
 /** A draft made by the card in this chat, and two older ones of the user. */
 const made = {
   id: 'camp-new',
@@ -371,6 +363,8 @@ const older = (id: string, name: string) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // This chat opened the campaign card at CHAT_START (read from its own history).
+  messages.firstToolCallAt.mockResolvedValue(ok(CHAT_START))
   tools.list = [crmCampaignProposeLaunchTool]
   campaignRepo.listByWorkspace.mockResolvedValue(
     ok([made, older('old-1', 'Teste A'), older('old-2', 'Teste B')] as never),
@@ -389,7 +383,6 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
   it('names the new draft in the prompt even with several recent drafts', async () => {
     const fake = setup({
       rounds: [{ response: { text: 'ok' } }],
-      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 
@@ -419,7 +412,6 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
         },
         { response: { text: 'Confirme na tela.' } },
       ],
-      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 
@@ -447,7 +439,6 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
         },
         { response: { text: 'Confirme na tela.' } },
       ],
-      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 
@@ -456,5 +447,42 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
     expect(types(events)).toContain('action.pending')
     expect(launchService.plan).toHaveBeenCalledWith('u1', 'ws1', 'camp-new')
     expect(launchService.launch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the campaign in focus after a long chat (40 exchanges)', async () => {
+    const talk = Array.from({ length: 80 }, (_, i) =>
+      createFakeAiMessage({
+        role: i % 2 === 0 ? 'USER' : 'ASSISTANT',
+        content: `troca ${i}`,
+        createdAt: new Date(CHAT_START.getTime() + (i + 1) * 60_000),
+      }),
+    )
+    const fake = setup({
+      rounds: [{ response: { text: 'ok' } }],
+      history: talk,
+      conversationOverrides: { ...OVERRIDES },
+    })
+
+    await send({ content: 'pode ir' })
+
+    expect(fake.requests[0]?.system ?? '').toContain('campaignId camp-new')
+    expect(campaignRepo.findNewestDraftCreatedSince).toHaveBeenCalledWith(
+      'ws1',
+      'u1',
+      CHAT_START,
+    )
+  })
+
+  it('names no campaign when this chat never opened the card', async () => {
+    messages.firstToolCallAt.mockResolvedValue(ok(null))
+    const fake = setup({
+      rounds: [{ response: { text: 'ok' } }],
+      conversationOverrides: { ...OVERRIDES },
+    })
+
+    await send({ content: 'quero enviar a campanha Novidades do Steel AI' })
+
+    expect(fake.requests[0]?.system ?? '').not.toContain('campaignId camp-new')
+    expect(campaignRepo.findNewestDraftCreatedSince).not.toHaveBeenCalled()
   })
 })

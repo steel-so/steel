@@ -46,7 +46,6 @@ import {
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
-import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
 import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
@@ -1058,7 +1057,7 @@ export const SteelAiChatService = {
           workspaceId,
           actorId,
           new Date(),
-          campaignStartedAt(recent.value),
+          conversationId,
         )
       : ''
 

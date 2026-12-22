@@ -2,7 +2,6 @@ import type { z } from 'zod'
 import { validationError } from '@/src/errors'
 import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { err, ok, type Result } from '@/src/lib/result'
-import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
 import {
@@ -179,9 +178,11 @@ async function createdInThisChat(
   mine: DraftRow[],
 ): Promise<string | null> {
   if (!ctx.conversationId) return null
-  const rows = await AiMessageRepository.listRecent(ctx.conversationId, 200)
-  if (!rows.ok) return null
-  const start = campaignStartedAt(rows.value)
+  const start = await campaignStartedAt({
+    conversationId: ctx.conversationId,
+    workspaceId: ctx.workspaceId,
+    userId: ctx.actorId,
+  })
   if (!start) return null
   const fresh = mine
     .filter((c) => c.createdAt.getTime() >= start.getTime())

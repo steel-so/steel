@@ -1,4 +1,5 @@
 import type { CrmCampaign } from '@prisma/client'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 
 /** A draft untouched for longer than this is not "in progress" any more. */
@@ -57,14 +58,14 @@ Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já es
 
 /**
  * The draft the prompt puts in focus: the only recent one, or else the newest
- * the user created in THIS conversation (since `campaignStart`), so a workspace
- * with several old drafts still follows the campaign the chat just made.
+ * the user created in THIS conversation (since it opened the card), so a
+ * workspace with several old drafts still follows the chat's own campaign.
  */
 export async function campaignDraftForPrompt(
   workspaceId: string,
   userId: string,
   now: Date = new Date(),
-  campaignStart?: Date,
+  conversationId?: string,
 ): Promise<string> {
   const found = await CrmCampaignRepository.listRecentDrafts(
     workspaceId,
@@ -75,6 +76,12 @@ export async function campaignDraftForPrompt(
     return campaignDraftSection(found.value[0])
   }
   // Several recent drafts: only the one made in this chat is "the" campaign.
+  if (!conversationId) return ''
+  const campaignStart = await campaignStartedAt({
+    conversationId,
+    workspaceId,
+    userId,
+  })
   if (!campaignStart) return ''
   const created = await CrmCampaignRepository.findNewestDraftCreatedSince(
     workspaceId,

@@ -1367,7 +1367,10 @@ describe('a campaign draft in focus of the chat', () => {
     expect(wantsDraftLaunch('não dispare ainda', undefined, [], true)).toBe(
       false,
     )
-    expect(pick('não dispare ainda', true)).not.toContain('ws_search')
+    expect(wantsDraftLaunch('não dispare ainda', undefined, [], false)).toBe(
+      false,
+    )
+    expect(pick('não dispare ainda', true)).toContain('ws_search')
   })
 
   it('should keep the first turn under 5000 tokens with the draft in the prompt', () => {
