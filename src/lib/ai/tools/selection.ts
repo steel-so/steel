@@ -339,8 +339,8 @@ const CAMPAIGN_VERBS =
 const LAUNCH_INTENT = new RegExp(
   `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b` +
     // "faz o envio da qa-e2e-camp": the noun form, by name or by campaign.
-    '|\\b(faz|faca|fazer|pedir|pedindo|quero|pode fazer) (o )?envio\\b' +
-    '|\\benvio\\b( \\w+){0,3} (campanhas?|rascunhos?)\\b',
+    '|\\b(faz|faca|fazer|pedir|pedindo|quero|preciso|vamos|pode fazer)' +
+    ' (o )?envio\\b',
 )
 
 /** "sem enviar nada", "não dispare": a negated launch is not a launch. */
