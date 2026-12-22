@@ -397,6 +397,24 @@ export function wantsMailingLists(text: string): boolean {
   )
 }
 
+/** "Cria a lista X", "adiciona esses leads na lista": building a list. */
+const LIST_BUILD_INTENT =
+  /\b(cri\w+|mont\w+|faca|fazer|faz uma?|nova|novo|adicion\w+|coloc\w+|poe|ponha|inclu\w+|inser\w+|bota\w*)\b.*\blistas?\b/
+
+/**
+ * Making a mailing list or putting leads of the CRM in one: the two list
+ * tools enter. A campaign or a launch keeps its own routing.
+ */
+export function wantsListBuild(text: string): boolean {
+  const normalized = normalizeText(text)
+  return (
+    LIST_BUILD_INTENT.test(normalized) &&
+    !wantsNewCampaign(text) &&
+    !wantsNewLeads(text) &&
+    !hasLaunchIntent(text)
+  )
+}
+
 /** Tools that would answer "minhas listas" with the wrong thing. */
 const MY_LISTS_BLOCKED = new Set(['ws_search', 'crm_campaign_open_wizard'])
 
@@ -572,6 +590,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         wantsNewCampaign(previous) &&
         !hasLaunchIntent(input.message)))
   const myLists = wantsMailingLists(input.message)
+  const listBuild = wantsListBuild(input.message)
   const draftLaunch = wantsDraftLaunch(input.message, previous, input.pinned)
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
@@ -649,6 +668,13 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
     ...(draftLaunch ? ['crm_campaign_propose_launch'] : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
+    ...(listBuild
+      ? [
+          'crm_create_mailing_list',
+          'crm_add_leads_to_list',
+          'crm_list_leads',
+        ]
+      : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']
       : []),
