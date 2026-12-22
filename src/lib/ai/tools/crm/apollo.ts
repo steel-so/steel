@@ -125,7 +125,7 @@ export const crmApolloPreviewCampaignTool: SteelAiTool<
   module: 'CRM',
   kind: 'READ',
   description:
-    'Prévia de prospecção no Apollo SEM gastar crédito: busca por segmento do catálogo e filtros de cidade, porte e cargo; devolve o total e uma pequena amostra (sobrenome oculto, cargo, empresa, e-mail/telefone). Use antes de propor importar ou criar campanha.',
+    'Prévia de prospecção no Apollo SEM gastar crédito: busca por segmento do catálogo e filtros de cidade, porte e cargo; devolve o total e uma pequena amostra (sobrenome oculto, cargo, empresa). A busca NÃO filtra por e-mail nem telefone: nunca diga que os contatos os têm. Use antes de propor importar ou criar campanha.',
   annotations: { idempotentHint: true },
   parameters: {
     type: 'object',

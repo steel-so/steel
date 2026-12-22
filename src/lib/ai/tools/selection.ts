@@ -227,6 +227,13 @@ const WRITE_INTENT = [
 /** Change verbs that count only as a whole word ("mudança" is not one). */
 const WRITE_INTENT_WORDS = new Set(['muda'])
 
+const DELETE_INTENT = /\b(exclu\w*|delet\w*|apag\w*|remov\w*|remova|elimin\w*|descart\w*)\b/
+
+/** Whether the text plainly asks to delete something (deleting tools need it). */
+export function wantsDelete(text: string): boolean {
+  return DELETE_INTENT.test(normalizeText(text))
+}
+
 function hasKeyword(normalized: string, keyword: string): boolean {
   return ` ${normalized}`.includes(` ${keyword}`)
 }
@@ -511,14 +518,20 @@ function rankForModules(
   available: readonly AnySteelAiTool[],
   modules: ModuleKind[],
   text: string,
+  campaignOnly = false,
 ): AnySteelAiTool[] {
   const stems = keywordStems(text)
+  // A tool that deletes enters only when the user asked to delete: a filler
+  // slot or a weak word match must never offer it (e.g. "pode mandar").
+  const deleting = wantsDelete(text)
   const writeFirst = hasWriteIntent(text)
   // Looking for NEW leads: the Apollo tools beat `crm_list_leads` (which only
   // knows leads already in the CRM), whatever the word "lead" scores.
   const newLeads = wantsNewLeads(text)
   const ranked = available
     .filter((tool) => tool.module && modules.includes(tool.module))
+    .filter((tool) => tool.kind !== 'DELETE' || deleting)
+    .filter((tool) => !campaignOnly || tool.name.startsWith('crm_campaign_'))
     .map((tool, index) => {
       const isRead = tool.kind === 'READ'
       const kindBonus = writeFirst ? (isRead ? 1 : 2) : isRead ? 2 : 0
@@ -637,7 +650,12 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
   }
   modules = modules.filter((m) => available.some((tool) => tool.module === m))
 
-  for (const tool of rankForModules(available, modules, input.message)) {
+  for (const tool of rankForModules(
+    available,
+    modules,
+    input.message,
+    draftLaunch,
+  )) {
     if (chosen.has(tool.name)) continue
     const cost = specTokens(tool)
     if (used + cost > budget) continue

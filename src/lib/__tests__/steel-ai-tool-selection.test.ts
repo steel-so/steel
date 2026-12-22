@@ -1154,6 +1154,30 @@ describe('a draft-only campaign request', () => {
     },
   )
 
+  it.each([
+    'pode mandar a campanha',
+    'dispara a campanha',
+    'pode executar a campanha',
+    'executa a campanha Novidades do Steel Q3',
+  ])('never offers a deleting tool for "%s"', (text) => {
+    const picked = selectSteelAiTools({
+      available,
+      message: text,
+      previousMessages: ['agora vamos criar uma campanha'],
+    }).tools
+    expect(picked.filter((tool) => tool.kind === 'DELETE')).toEqual([])
+    expect(names(picked)).not.toContain('crm_list_pipelines')
+    expect(names(picked)).toContain('crm_campaign_propose_launch')
+  })
+
+  it('still offers the delete tool when the user asks to delete', () => {
+    const picked = names(
+      selectSteelAiTools({ available, message: 'exclua o contato João Silva do CRM' })
+        .tools,
+    )
+    expect(picked).toContain('crm_delete_person')
+  })
+
   it('does not offer the launch proposal for "manda o resumo"', () => {
     const picked = names(
       selectSteelAiTools({ available, message: 'manda o resumo' }).tools,
