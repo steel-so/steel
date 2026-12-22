@@ -292756,6 +292756,18 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "importedAt": {
+            "description": "Última importação de planilha que inseriu ou reimportou o contato; `null` se nunca foi importado.",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "customFields": {
             "description": "Campos extras do contato (`idDoCampo` → valor), definidos em `/whatsapp/contact-fields`. CPF, CNPJ, CEP e telefone voltam só com dígitos.",
             "type": "object",
