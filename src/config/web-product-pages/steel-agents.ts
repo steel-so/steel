@@ -27,7 +27,7 @@ export const steelAgentsPage: ProductPage = {
   hero: {
     eyebrow: 'Steel Agents',
     title:
-      'Uma equipe de agentes de IA que trabalha o dia inteiro, e só age com o seu aval',
+      'Uma equipe de agentes de IA que trabalha o dia inteiro, com você no controle',
     subtitle:
       'Crie agentes com nome, memória, ferramentas e rotina. Eles vigiam o SLA, destravam o funil e cuidam das conversas com as permissões de uma pessoa do time. Você testa, simula e mede antes de soltar.',
     window: {
@@ -335,7 +335,7 @@ export const steelAgentsPage: ProductPage = {
       {
         title: 'ServiceDesk',
         description:
-          'Triagem, atribuição, SLA em risco e notas internas, sempre com a prévia antes de mudar o chamado.',
+          'Triagem, atribuição, SLA em risco e notas internas, com a prévia antes de mudar o chamado quando a escrita pede aprovação.',
         href: '/product/servicedesk',
         visual: {
           kind: 'chat',
@@ -370,7 +370,7 @@ export const steelAgentsPage: ProductPage = {
       {
         title: 'Comunicação',
         description:
-          'Conversas paradas no WhatsApp e quem deve assumir cada uma, com a mensagem ao cliente como rascunho para você conferir no modo Build.',
+          'Conversas paradas no WhatsApp e quem deve assumir cada uma, com importações e disparos de campanha sempre pedindo a sua aprovação. Nos demais modos, você escolhe o que o agente faz sozinho.',
         href: '/product/comunicacao',
         visual: {
           kind: 'stats',
@@ -400,6 +400,6 @@ export const steelAgentsPage: ProductPage = {
   cta: {
     title: 'Ponha o primeiro agente para trabalhar ainda hoje',
     subtitle:
-      'Escolha um modelo pronto, teste sem alterar nada e ative quando a nota fechar. Quem aprova é sempre você.',
+      'Escolha um modelo pronto, teste sem alterar nada e ative quando a nota fechar. Importar contatos e disparar campanha sempre pedem a sua aprovação.',
   },
 }

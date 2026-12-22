@@ -147,7 +147,7 @@ export const TRIGGERS = {
     {
       title: 'Mencione no chamado ou na conversa',
       description:
-        'Escreva @ e o nome do agente. Ele responde no chat, com a prévia antes de mudar qualquer coisa.',
+        'Escreva @ e o nome do agente. Ele responde no chat.',
       file: 'gatilho-mencionar.webp',
       width: 400,
       height: 340,
@@ -294,7 +294,7 @@ export const CONNECTED_MODULES = {
     {
       title: 'ServiceDesk',
       description:
-        'Triagem, atribuição, SLA em risco e notas internas, sempre com a prévia antes de mudar o chamado.',
+        'Triagem, atribuição, SLA em risco e notas internas, com a prévia antes de mudar o chamado quando a escrita pede aprovação.',
       href: '/product/servicedesk',
       file: 'recursos-servicedesk.webp',
       mobile: { file: 'recursos-servicedesk-mobile.webp' },
@@ -312,7 +312,7 @@ export const CONNECTED_MODULES = {
     {
       title: 'Comunicação',
       description:
-        'Conversas paradas no WhatsApp e quem deve assumir cada uma. A mensagem ao cliente aparece como rascunho para você conferir no modo Build.',
+        'Conversas paradas no WhatsApp e quem deve assumir cada uma. Importações e disparos de campanha sempre pedem a sua aprovação. Nos demais modos, você escolhe o que o agente faz sozinho.',
       href: '/product/comunicacao',
       file: 'recursos-comunicacao.webp',
       mobile: { file: 'recursos-comunicacao-mobile.webp' },
