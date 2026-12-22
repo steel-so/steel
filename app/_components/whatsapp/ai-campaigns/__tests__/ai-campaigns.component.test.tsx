@@ -370,6 +370,30 @@ describe('<AiCampaignStepContacts /> "Inseridos hoje"', () => {
       }),
     )
   })
+
+  it('shows the reimport date instead of the creation date', async () => {
+    mockFetch([
+      {
+        match: '/api/workspaces/ws_1/whatsapp/contacts',
+        data: [
+          contact('ct_07', {
+            createdAt: '2026-09-01T15:00:00.000Z',
+            importedAt: '2026-10-27T12:15:00.000Z',
+          }),
+        ],
+      },
+    ])
+    renderWithQuery(
+      <AiCampaignStepContacts
+        workspaceId='ws_1'
+        campaign={campaign()}
+        onDone={vi.fn()}
+      />,
+    )
+
+    expect(await screen.findByText('27/10/2026 09:15')).toBeTruthy()
+    expect(screen.queryByText('01/09/2026 12:00')).toBeNull()
+  })
 })
 
 describe('<WhatsappAiCampaignWizard />', () => {
