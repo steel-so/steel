@@ -338,11 +338,15 @@ const PLAN = {
 }
 
 const CHAT_START = new Date('2026-12-22T15:00:00.000Z')
-const OVERRIDES = {
-  mode: 'AGENT' as const,
-  title: 'x',
+const OVERRIDES = { mode: 'AGENT' as const, title: 'x' }
+
+/** The assistant turn in which this chat opened the campaign card. */
+const CARD_TURN = createFakeAiMessage({
+  role: 'ASSISTANT',
+  content: 'Abri o card.',
+  toolCalls: [{ id: 'w1', name: 'crm_campaign_open_wizard', arguments: {} }],
   createdAt: CHAT_START,
-}
+})
 
 /** A draft made by the card in this chat, and two older ones of the user. */
 const made = {
@@ -385,6 +389,7 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
   it('names the new draft in the prompt even with several recent drafts', async () => {
     const fake = setup({
       rounds: [{ response: { text: 'ok' } }],
+      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 
@@ -414,6 +419,7 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
         },
         { response: { text: 'Confirme na tela.' } },
       ],
+      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 
@@ -441,6 +447,7 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
         },
         { response: { text: 'Confirme na tela.' } },
       ],
+      history: [CARD_TURN],
       conversationOverrides: { ...OVERRIDES },
     })
 

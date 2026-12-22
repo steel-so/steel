@@ -1,7 +1,8 @@
 import type { z } from 'zod'
 import { validationError } from '@/src/errors'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { err, ok, type Result } from '@/src/lib/result'
-import { AiConversationRepository } from '@/src/repositories/ai-conversation.repository'
+import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
 import {
@@ -172,21 +173,18 @@ async function resolveDraftId(
   return said ? null : createdInThisChat(ctx, mine)
 }
 
-/** The newest own draft created since this conversation began, if any. */
+/** Newest own draft made after this chat opened the card or saved one. */
 async function createdInThisChat(
   ctx: AiToolContext,
   mine: DraftRow[],
 ): Promise<string | null> {
   if (!ctx.conversationId) return null
-  const chat = await AiConversationRepository.findById(
-    ctx.conversationId,
-    ctx.workspaceId,
-    ctx.actorId,
-  )
-  if (!chat.ok) return null
-  const start = chat.value.createdAt.getTime()
+  const rows = await AiMessageRepository.listRecent(ctx.conversationId, 200)
+  if (!rows.ok) return null
+  const start = campaignStartedAt(rows.value)
+  if (!start) return null
   const fresh = mine
-    .filter((c) => c.createdAt.getTime() >= start)
+    .filter((c) => c.createdAt.getTime() >= start.getTime())
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   return fresh[0]?.id ?? null
 }

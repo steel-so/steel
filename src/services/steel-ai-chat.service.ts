@@ -46,6 +46,7 @@ import {
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
 import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
@@ -1035,7 +1036,6 @@ export const SteelAiChatService = {
       invocation,
       catalog,
       memory,
-      campaignDraft,
     ] = await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
@@ -1047,18 +1047,20 @@ export const SteelAiChatService = {
           : resolveSkillInvocation(ctx, content),
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
-        canReadCampaignDraft(access.value)
-          ? campaignDraftForPrompt(
-              workspaceId,
-              actorId,
-              new Date(),
-              conversation.value.createdAt,
-            )
-          : Promise.resolve(''),
       ])
     if (!user.ok) return user
     if (!workspace.ok) return workspace
     if (!recent.ok) return recent
+    // The draft in focus: made by THIS chat (its card/save call is in the
+    // history), never one that another chat created meanwhile.
+    const campaignDraft = canReadCampaignDraft(access.value)
+      ? await campaignDraftForPrompt(
+          workspaceId,
+          actorId,
+          new Date(),
+          campaignStartedAt(recent.value),
+        )
+      : ''
 
     const changed: { mode?: SteelAiMode; modelKey?: string } = {}
     if (mode !== conversation.value.mode) changed.mode = mode

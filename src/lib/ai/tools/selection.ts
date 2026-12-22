@@ -657,7 +657,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
-    ...(draftLaunch ? ['crm_campaign_propose_launch'] : []),
+    ...(draftLaunch || input.campaignFocus
+      ? ['crm_campaign_propose_launch']
+      : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(wantsLeadEdit(input.message)
       ? ['crm_list_leads', 'crm_update_lead']

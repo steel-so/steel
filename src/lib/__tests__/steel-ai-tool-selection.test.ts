@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeAiMessage } from '@/src/__tests__/factories/steel-ai.factory'
 import { ok } from '@/src/lib/result'
+import { campaignDraftSection } from '../ai/campaign/draft-prompt'
 import { buildSteelAiSystemPrompt } from '../ai/steel-ai-prompt'
 import { STEEL_AI_TOOLS } from '../ai/tools'
 import { CHOICE_AI_TOOLS } from '../ai/tools/ask-choice'
@@ -1359,5 +1360,42 @@ describe('a campaign draft in focus of the chat', () => {
   it('should offer the launch tool on a plain ask while the draft is in focus', () => {
     expect(pick('e agora?', true)).toContain('crm_campaign_propose_launch')
     expect(pick('e agora?')).not.toContain('crm_campaign_propose_launch')
+  })
+
+  it('should not read "não dispare ainda" as a launch even with a draft in focus', () => {
+    expect(wantsDraftLaunch('não dispare ainda', undefined, [], true)).toBe(
+      false,
+    )
+    expect(pick('não dispare ainda', true)).not.toContain('ws_search')
+  })
+
+  it('should keep the first turn under 5000 tokens with the draft in the prompt', () => {
+    const message = 'pode ir'
+    const specs = selectionSpecs(
+      selectSteelAiTools({ available, message, campaignFocus: true }),
+    )
+    const system = buildSteelAiSystemPrompt({
+      userName: 'Ana Souza',
+      workspaceName: 'Acme Telecom',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: FULL_ACCESS.modules,
+      mode: 'AGENT',
+      sections: [
+        campaignDraftSection({
+          id: 'camp-1',
+          name: 'Novidades do Steel AI',
+          firstChannel: 'WHATSAPP',
+          whatsappEnabled: true,
+          emailEnabled: false,
+          audience: { mailingListIds: ['l1'] },
+        } as never),
+      ],
+    })
+    const tokens =
+      estimateTokens(system) +
+      estimateTokens(JSON.stringify(specs)) +
+      estimateTokens(message)
+    expect(tokens).toBeLessThan(5_000)
   })
 })

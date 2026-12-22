@@ -57,14 +57,14 @@ Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já es
 
 /**
  * The draft the prompt puts in focus: the only recent one, or else the newest
- * the user created in THIS conversation (`conversationStart`), so a workspace
+ * the user created in THIS conversation (since `campaignStart`), so a workspace
  * with several old drafts still follows the campaign the chat just made.
  */
 export async function campaignDraftForPrompt(
   workspaceId: string,
   userId: string,
   now: Date = new Date(),
-  conversationStart?: Date,
+  campaignStart?: Date,
 ): Promise<string> {
   const found = await CrmCampaignRepository.listRecentDrafts(
     workspaceId,
@@ -75,11 +75,11 @@ export async function campaignDraftForPrompt(
     return campaignDraftSection(found.value[0])
   }
   // Several recent drafts: only the one made in this chat is "the" campaign.
-  if (!conversationStart) return ''
+  if (!campaignStart) return ''
   const created = await CrmCampaignRepository.findNewestDraftCreatedSince(
     workspaceId,
     userId,
-    conversationStart,
+    campaignStart,
   )
   return created.ok ? campaignDraftSection(created.value) : ''
 }
