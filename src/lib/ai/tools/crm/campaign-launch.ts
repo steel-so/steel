@@ -55,7 +55,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   customerFacing: true,
   annotations: { destructiveHint: false, openWorldHint: true },
   description:
-    'PROPÕE iniciar o disparo de um rascunho de campanha (WhatsApp com template aprovado ou e-mail). Não envia: cria uma pendência com o resumo final (destinatários, janela, ritmo, limite do plano, qualidade do número) que o usuário confirma, SEMPRE, até no Autopilot. Passe o id do rascunho (de crm_campaign_save_draft ou do card guiado), nunca o nome em campaignId; sem id, omita campaignId (use campaignName se o usuário citou o nome) que o sistema acha o rascunho. Nunca peça o id ao usuário. Recusa se houver pendências no rascunho, número ou template vermelho, limite estourado ou ninguém alcançável.',
+    'SEMPRE use para disparar/mandar/enviar/executar/rodar campanha; não busque o rascunho antes, a ferramenta o acha sozinha. Só PROPÕE (não envia): cria a pendência com o resumo final (destinatários, janela, ritmo, limite, qualidade do número) que o usuário confirma, até no Autopilot. campaignId só com o id de crm_campaign_save_draft ou do card, nunca o nome; sem id, omita e passe campaignName se o usuário citou o nome. Nunca peça o id. Recusa se houver pendências, número ou template vermelho, limite estourado ou ninguém alcançável.',
   parameters: {
     type: 'object',
     properties: {
@@ -186,11 +186,25 @@ async function noDraftMessage(ctx: AiToolContext): Promise<string> {
   const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
   const names = all.ok
     ? draftsOf(all.value, ctx.actorId)
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
         .slice(0, 10)
-        .map((c) => `"${safeName(c.name)}"`)
+        .map((c) => `"${safeName(c.name)}" (${shortDate(c.updatedAt)})`)
     : []
   if (!names.length) return NO_DRAFT_MESSAGE
-  return `Rascunhos do próprio usuário: ${names.join(', ')}. Nenhum ou mais de um serve para este pedido: pergunte ao usuário qual enviar, sem escolher por semelhança, e chame de novo com campaignName igual ao nome escolhido. Não peça o id ao usuário.`
+  return `Rascunhos do próprio usuário, do mais recente: ${names.join(', ')}. Nenhum ou mais de um serve para este pedido: pergunte ao usuário qual enviar, mostrando o nome com a data, sem escolher por semelhança, e chame de novo com campaignName igual ao nome listado, sem alterar (não troque espaços por "_" nem invente regra de nome). Se dois tiverem o mesmo nome, peça para renomear um antes. Não peça o id ao usuário.`
+}
+
+/** "22/12 14:05" in the Brazilian time zone, to tell equal names apart. */
+function shortDate(date: Date): string {
+  return date
+    .toLocaleString('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    .replace(',', '')
 }
 
 /**

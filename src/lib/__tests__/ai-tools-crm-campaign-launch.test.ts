@@ -432,6 +432,32 @@ describe('crm_campaign_propose_launch', () => {
       expect(error.message).not.toContain('"a"')
     })
 
+    it('shows the date of each draft, newest first, and forbids renaming', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'a',
+            name: 'Nova campanha',
+            updatedAt: new Date('2026-12-20T15:00:00Z'),
+          }),
+          draftOf({
+            id: 'b',
+            name: 'Nova campanha',
+            updatedAt: new Date('2026-12-22T17:05:00Z'),
+          }),
+        ] as never),
+      )
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, {}),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain(
+        '"Nova campanha" (22/12 14:05), "Nova campanha" (20/12 12:00)',
+      )
+      expect(error.message).toContain('não troque espaços por "_"')
+      expect(error.message).toContain('peça para renomear um antes')
+    })
+
     it('does not guess when the name matches no draft or more than one', async () => {
       workspaceCampaigns.mockResolvedValue(
         ok([

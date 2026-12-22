@@ -337,7 +337,10 @@ const LAUNCH_VERBS =
 const CAMPAIGN_VERBS =
   'mandar|manda|mande|executar|executa|execute|rodar|roda|rode|publicar|publica|publique|ativar|ativa|ative'
 const LAUNCH_INTENT = new RegExp(
-  `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b`,
+  `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b` +
+    // "faz o envio da qa-e2e-camp": the noun form, by name or by campaign.
+    '|\\b(faz|faca|fazer|pedir|pedindo|quero|preciso|vamos|pode fazer)' +
+    ' (o )?envio\\b',
 )
 
 /** "sem enviar nada", "não dispare": a negated launch is not a launch. */
@@ -617,6 +620,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // A launch ask on a draft never reopens the card (and its stale copies).
       !(draftLaunch && tool.name === 'crm_campaign_open_wizard') &&
       !(myLists && MY_LISTS_BLOCKED.has(tool.name)) &&
+      // A launch ask never goes through the workspace search: the launch tool
+      // finds the draft by itself, a search only makes the model say "none".
+      !(draftLaunch && tool.name === 'ws_search') &&
       !(askedCampaign && tool.name.startsWith('crm_apollo_')),
   )
   const byName = new Map(available.map((tool) => [tool.name, tool]))
