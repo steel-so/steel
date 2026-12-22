@@ -1337,6 +1337,7 @@ describe('building a mailing list from leads already in the CRM', () => {
   it.each([
     'minhas listas',
     'quero criar uma campanha com minhas listas',
+    'o que faz a lista de clientes',
     'dispara a campanha',
     'oi',
   ])('does not offer the list build tools for "%s"', (text) => {

@@ -36,7 +36,7 @@ vi.mock('@/src/services/crm-mailing-list.service', () => ({
   },
 }))
 vi.mock('@/src/services/crm-lead.service', () => ({
-  CrmLeadService: { list: vi.fn() },
+  CrmLeadService: { getById: vi.fn() },
 }))
 vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
@@ -385,8 +385,8 @@ beforeEach(() => {
   lists.list.mockResolvedValue(ok([LIST]))
   lists.create.mockResolvedValue(ok(LIST))
   lists.addMember.mockResolvedValue(ok({} as never))
-  crmLeads.list.mockResolvedValue(
-    ok([lead({ id: 'l1', name: 'Ana', phones: ['5513991279910'] })]),
+  crmLeads.getById.mockResolvedValue(
+    ok(lead({ id: 'l1', name: 'Ana', phones: ['5513991279910'] })),
   )
   campaignRepo.listByWorkspace.mockResolvedValue(ok([DRAFT] as never))
   launchService.plan.mockResolvedValue(ok(PLAN))

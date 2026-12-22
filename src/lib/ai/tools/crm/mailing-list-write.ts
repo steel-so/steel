@@ -3,6 +3,7 @@ import { type AppError, validationError } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmLeadService } from '@/src/services/crm-lead.service'
 import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
+import type { CrmLeadDTO } from '@/types/crm-lead'
 import type { SteelAiTool } from '../types'
 import { afterFields, normalize, zodParser } from './shared'
 
@@ -23,6 +24,27 @@ const CreateMailingListArgs = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000).nullish(),
 })
+
+/** Refuses a name equal to a non-archived list (accent-insensitive). */
+async function findSameName(
+  ctx: { actorId: string; workspaceId: string },
+  name: string,
+): Promise<Result<null>> {
+  const lists = await CrmMailingListService.list(
+    ctx.actorId,
+    ctx.workspaceId,
+    { archived: 'exclude' },
+  )
+  if (!lists.ok) return lists
+  const wanted = normalize(name)
+  const same = lists.value.find((list) => normalize(list.name) === wanted)
+  if (!same) return ok(null)
+  return err(
+    validationError(
+      `Já existe uma lista chamada “${same.name}” (id ${same.id}). Use essa lista ou peça outro nome ao usuário.`,
+    ),
+  )
+}
 
 export const crmCreateMailingListTool: SteelAiTool<
   z.output<typeof CreateMailingListArgs>
@@ -45,7 +67,9 @@ export const crmCreateMailingListTool: SteelAiTool<
   },
   permission: { resource: 'email', action: 'CREATE' },
   parse: zodParser(CreateMailingListArgs),
-  async preview(_ctx, args) {
+  async preview(ctx, args) {
+    const same = await findSameName(ctx, args.name)
+    if (!same.ok) return same
     return ok({
       title: `Criar a lista “${args.name}”`,
       summary: 'A lista nasce vazia. Criar a lista não envia nada.',
@@ -57,21 +81,8 @@ export const crmCreateMailingListTool: SteelAiTool<
     })
   },
   async execute(ctx, args) {
-    const lists = await CrmMailingListService.list(
-      ctx.actorId,
-      ctx.workspaceId,
-      { archived: 'exclude' },
-    )
-    if (!lists.ok) return lists
-    const wanted = normalize(args.name)
-    const same = lists.value.find((list) => normalize(list.name) === wanted)
-    if (same) {
-      return err(
-        validationError(
-          `Já existe uma lista chamada “${same.name}” (id ${same.id}). Use essa lista ou peça outro nome ao usuário.`,
-        ),
-      )
-    }
+    const same = await findSameName(ctx, args.name)
+    if (!same.ok) return same
     const created = await CrmMailingListService.create(
       ctx.actorId,
       ctx.workspaceId,
@@ -217,11 +228,23 @@ export const crmAddLeadsToListTool: SteelAiTool<
   async execute(ctx, args) {
     const list = await resolveList(ctx, args)
     if (!list.ok) return list
-    // Only leads of the actor's workspace are ever read: an id from another
-    // workspace is just "not found" and never reaches the list.
-    const leads = await CrmLeadService.list(ctx.actorId, ctx.workspaceId, {})
-    if (!leads.ok) return leads
-    const byId = new Map(leads.value.map((l) => [l.id, l]))
+    // Only the asked ids are read, each one scoped to the actor's workspace:
+    // an id from another workspace is just "not found" and never reaches
+    // the list.
+    const ids = [...new Set(args.leadIds)]
+    const loaded = await Promise.all(
+      ids.map((id) =>
+        CrmLeadService.getById(ctx.actorId, ctx.workspaceId, id),
+      ),
+    )
+    const byId = new Map<string, CrmLeadDTO>()
+    for (const [index, result] of loaded.entries()) {
+      if (result.ok) {
+        byId.set(ids[index] as string, result.value)
+      } else if (!result.error.code.includes('NOT_FOUND')) {
+        return result
+      }
+    }
     const counts = {
       added: 0,
       already: 0,
@@ -232,7 +255,7 @@ export const crmAddLeadsToListTool: SteelAiTool<
       phoneOnly: 0,
     }
     let firstError: AppError | null = null
-    for (const leadId of new Set(args.leadIds)) {
+    for (const leadId of ids) {
       const found = byId.get(leadId)
       if (!found) {
         counts.missing++
