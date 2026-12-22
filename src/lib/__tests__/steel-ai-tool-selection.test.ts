@@ -1431,6 +1431,9 @@ describe('building a mailing list from leads already in the CRM', () => {
     expect(picked).toContain('crm_list_leads')
   })
 
+  // Decision of the Tech Lead: campaign rounds may still see the list tools
+  // ("campanha com minhas listas"); sending stays only on the launch card.
+  // So this asserts the list-build INTENT, not the exposure of the tools.
   it.each([
     'minhas listas',
     'quero criar uma campanha com minhas listas',
