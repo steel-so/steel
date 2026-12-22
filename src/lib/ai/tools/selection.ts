@@ -323,7 +323,8 @@ export function wantsNewLeads(text: string): boolean {
 const NEW_CAMPAIGN_INTENT =
   /\b(criar|crie|cria|montar|monte|monta|preparar|prepare|prepara|fazer|faca|nova|novo|quero|preciso)\b.*\bcampanha\b|\bcampanha\b.*\b(nova|novo)\b/
 const LAUNCH_VERBS =
-  'disparar|dispare|dispara|disparo|lancar|lance|iniciar|inicie|enviar|envie'
+  'disparar|dispare|dispara|disparem|dispararem|disparo|lancar|lance|' +
+  'iniciar|inicie|enviar|envie'
 // "Mandar/executar/rodar/publicar/ativar" launch only when aimed at a
 // campaign ("pode executar a campanha"), so "manda o resumo" is no launch.
 const CAMPAIGN_VERBS =

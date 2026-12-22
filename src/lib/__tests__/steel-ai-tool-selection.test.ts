@@ -1123,6 +1123,8 @@ describe('a draft-only campaign request', () => {
     'pode mandar a campanha',
     'pode executar a campanha',
     'executa a campanha Novidades do Steel Q3',
+    'dispara a campanha',
+    'disparem a campanha',
   ])(
     'offers the launch proposal and not the card for "%s" after creating',
     (text) => {
