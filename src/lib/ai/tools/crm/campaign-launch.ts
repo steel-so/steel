@@ -37,7 +37,7 @@ const QUALITY_LABEL = {
 const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 const NO_DRAFT_MESSAGE =
-  'Não achei o rascunho para disparar. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
+  'Não achei um único rascunho para disparar (nenhum, ou mais de um). Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
 
 const BASIS_LABEL: Record<string, string> = {
   CONSENT: 'Consentimento',
