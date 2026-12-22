@@ -131,6 +131,34 @@ export const CrmCampaignRepository = {
   },
 
   /**
+   * The newest DRAFT the user created since `since` (the start of a chat): the
+   * campaign "in focus" of that conversation, even when older drafts exist.
+   */
+  async findNewestDraftCreatedSince(
+    workspaceId: string,
+    createdById: string,
+    since: Date,
+  ): Promise<Result<CrmCampaign | null>> {
+    try {
+      const campaign = await prisma.crmCampaign.findFirst({
+        where: {
+          workspaceId,
+          createdById,
+          deletedAt: null,
+          status: 'DRAFT',
+          createdAt: { gte: since },
+        },
+        orderBy: { createdAt: 'desc' },
+      })
+      return ok(campaign)
+    } catch (error) {
+      return err(
+        dbError('Failed to read the newest CRM campaign draft', error),
+      )
+    }
+  },
+
+  /**
    * Up to two DRAFTs of `createdById` touched since `since`, newest first (the
    * guided chat flow's draft). Two are enough to tell "one" from "several".
    */

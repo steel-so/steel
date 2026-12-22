@@ -253,6 +253,8 @@ interface TurnInput {
   isFirstExchange: boolean
   /** Tools called/activated in the recent history, most recent first. */
   pinnedTools: string[]
+  /** A campaign draft is in focus (the prompt names it): launch may follow. */
+  campaignFocus?: boolean
   /** Earlier user messages, most recent first (module detection). */
   previousMessages: string[]
   /** Custom agent chat: only these tools are offered (null = the default). */
@@ -345,6 +347,7 @@ async function* runTurn(
         available: tools,
         message: input.content,
         previousMessages: input.previousMessages,
+        campaignFocus: input.campaignFocus,
         pinned: [
           ...activated,
           ...[...toolNames].reverse(),
@@ -1032,7 +1035,6 @@ export const SteelAiChatService = {
       invocation,
       catalog,
       memory,
-      campaignDraft,
     ] = await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
@@ -1044,13 +1046,20 @@ export const SteelAiChatService = {
           : resolveSkillInvocation(ctx, content),
         skillsCatalogForPrompt(ctx),
         memoryForPrompt(ctx),
-        canReadCampaignDraft(access.value)
-          ? campaignDraftForPrompt(workspaceId, actorId)
-          : Promise.resolve(''),
       ])
     if (!user.ok) return user
     if (!workspace.ok) return workspace
     if (!recent.ok) return recent
+    // The draft in focus: made by THIS chat (its card/save call is in the
+    // history), never one that another chat created meanwhile.
+    const campaignDraft = canReadCampaignDraft(access.value)
+      ? await campaignDraftForPrompt(
+          workspaceId,
+          actorId,
+          new Date(),
+          conversationId,
+        )
+      : ''
 
     const changed: { mode?: SteelAiMode; modelKey?: string } = {}
     if (mode !== conversation.value.mode) changed.mode = mode
@@ -1168,6 +1177,7 @@ export const SteelAiChatService = {
           : (changed.modelKey ?? conversation.value.modelKey ?? null),
         isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
         pinnedTools: pinnedToolsFromHistory(capped),
+        campaignFocus: campaignDraft !== '',
         previousMessages: capped
           .filter((row) => row.role === 'USER')
           .map((row) => row.content)

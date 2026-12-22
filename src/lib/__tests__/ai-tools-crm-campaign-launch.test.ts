@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
@@ -20,6 +21,10 @@ import {
 vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
+}))
+
+vi.mock('@/src/lib/ai/campaign/draft-focus', () => ({
+  campaignStartedAt: vi.fn(),
 }))
 
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
@@ -357,6 +362,85 @@ describe('crm_campaign_propose_launch', () => {
       )
 
       expect(await inherit({})).toEqual({})
+    })
+
+    it('uses the draft created in this chat when several are recent', async () => {
+      vi.mocked(campaignStartedAt).mockResolvedValue(
+        new Date('2026-12-22T15:00:00Z'),
+      )
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'made-here',
+            name: 'Novidades',
+            createdAt: new Date('2026-12-22T15:05:00Z'),
+          }),
+          draftOf({
+            id: 'older',
+            name: 'Outra',
+            createdAt: new Date('2026-12-22T09:00:00Z'),
+          }),
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(
+          { ...ctx, conversationId: 'conv-1' },
+          {},
+        ),
+      ).toEqual({ campaignId: 'made-here' })
+      expect(campaignStartedAt).toHaveBeenCalledWith({
+        conversationId: 'conv-1',
+        workspaceId: ctx.workspaceId,
+        userId: ctx.actorId,
+      })
+    })
+
+    it('does not guess a draft when this chat never opened the card', async () => {
+      vi.mocked(campaignStartedAt).mockResolvedValue(undefined)
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'other-chat',
+            name: 'A',
+            createdAt: new Date('2026-12-22T15:05:00Z'),
+          }),
+          draftOf({
+            id: 'b',
+            name: 'B',
+            createdAt: new Date('2026-12-22T15:06:00Z'),
+          }),
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(
+          { ...ctx, conversationId: 'conv-1' },
+          {},
+        ),
+      ).toEqual({})
+    })
+
+    it('does not use the chat draft when the user named another one', async () => {
+      vi.mocked(campaignStartedAt).mockResolvedValue(
+        new Date('2026-12-22T15:00:00Z'),
+      )
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({
+            id: 'made-here',
+            name: 'Novidades',
+            createdAt: new Date('2026-12-22T15:05:00Z'),
+          }),
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(
+          { ...ctx, conversationId: 'conv-1' },
+          { campaignName: 'Nao existe' },
+        ),
+      ).toEqual({ campaignName: 'Nao existe' })
     })
 
     it('finds the one draft of the user with the name they said', async () => {

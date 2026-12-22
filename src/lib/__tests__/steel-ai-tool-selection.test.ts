@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFakeAiMessage } from '@/src/__tests__/factories/steel-ai.factory'
 import { ok } from '@/src/lib/result'
+import { campaignDraftSection } from '../ai/campaign/draft-prompt'
 import { buildSteelAiSystemPrompt } from '../ai/steel-ai-prompt'
 import { STEEL_AI_TOOLS } from '../ai/tools'
 import { CHOICE_AI_TOOLS } from '../ai/tools/ask-choice'
@@ -30,6 +31,7 @@ import {
   selectSteelAiTools,
   TOOL_SPECS_TOKEN_BUDGET,
   wantsApolloImport,
+  wantsDraftLaunch,
   wantsExplicitApollo,
   wantsLeadCreate,
   wantsLeadEdit,
@@ -1333,6 +1335,79 @@ describe('counting people outside the CRM', () => {
       pinned: ['crm_list_pipelines', 'ws_members', 'crm_list_mailing_lists'],
     }).tools.map((tool) => tool.name)
     expect(picked).toContain('crm_apollo_preview_campaign')
+  })
+})
+
+describe('a campaign draft in focus of the chat', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (message: string, campaignFocus?: boolean) =>
+    names(selectSteelAiTools({ available, message, campaignFocus }).tools)
+
+  it('should read "pode ir" as a draft launch only with a draft in focus', () => {
+    expect(wantsDraftLaunch('pode ir')).toBe(false)
+    expect(wantsDraftLaunch('pode ir', undefined, [], true)).toBe(true)
+  })
+
+  it('should offer the launch tool and no workspace search with a draft in focus', () => {
+    const picked = pick('pode ir', true)
+    expect(picked).toContain('crm_campaign_propose_launch')
+    expect(picked).not.toContain('ws_search')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('should offer the launch tool on a plain ask while the draft is in focus', () => {
+    expect(pick('e agora?', true)).toContain('crm_campaign_propose_launch')
+    expect(pick('e agora?')).not.toContain('crm_campaign_propose_launch')
+  })
+
+  it.each(['não dispare ainda', 'não envie', 'espera', 'ainda não manda'])(
+    'should keep the launch tool out of "%s", with or without focus',
+    (text) => {
+      for (const focus of [true, false]) {
+        expect(wantsDraftLaunch(text, undefined, [], focus)).toBe(false)
+        expect(pick(text, focus)).not.toContain('crm_campaign_propose_launch')
+      }
+    },
+  )
+
+  it.each(['pode ir', 'manda', 'dispara', 'envie agora e não espere'])(
+    'should still offer the launch tool on "%s" with the draft in focus',
+    (text) => {
+      expect(pick(text, true)).toContain('crm_campaign_propose_launch')
+    },
+  )
+
+  it('should keep the first turn under 5000 tokens with the draft in the prompt', () => {
+    const message = 'pode ir'
+    const specs = selectionSpecs(
+      selectSteelAiTools({ available, message, campaignFocus: true }),
+    )
+    const system = buildSteelAiSystemPrompt({
+      userName: 'Ana Souza',
+      workspaceName: 'Acme Telecom',
+      now: new Date('2026-10-06T12:00:00Z'),
+      timezone: 'America/Sao_Paulo',
+      modules: FULL_ACCESS.modules,
+      mode: 'AGENT',
+      sections: [
+        campaignDraftSection({
+          id: 'camp-1',
+          name: 'Novidades do Steel AI',
+          firstChannel: 'WHATSAPP',
+          whatsappEnabled: true,
+          emailEnabled: false,
+          audience: { mailingListIds: ['l1'] },
+        } as never),
+      ],
+    })
+    const tokens =
+      estimateTokens(system) +
+      estimateTokens(JSON.stringify(specs)) +
+      estimateTokens(message)
+    expect(tokens).toBeLessThan(5_000)
   })
 })
 

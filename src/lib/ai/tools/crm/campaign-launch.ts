@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import { validationError } from '@/src/errors'
+import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
@@ -135,6 +136,7 @@ type DraftRow = {
   name: string
   status: string
   createdById: string | null
+  createdAt: Date
   updatedAt: Date
 }
 
@@ -165,7 +167,27 @@ async function resolveDraftId(
   const candidates = said
     ? mine.filter((c) => normalizeName(c.name) === name)
     : mine.filter((c) => c.updatedAt.getTime() >= since)
-  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null
+  if (candidates.length === 1) return candidates[0]?.id ?? null
+  // No name and no single recent draft: the campaign this chat just created.
+  return said ? null : createdInThisChat(ctx, mine)
+}
+
+/** Newest own draft made after this chat opened the card or saved one. */
+async function createdInThisChat(
+  ctx: AiToolContext,
+  mine: DraftRow[],
+): Promise<string | null> {
+  if (!ctx.conversationId) return null
+  const start = await campaignStartedAt({
+    conversationId: ctx.conversationId,
+    workspaceId: ctx.workspaceId,
+    userId: ctx.actorId,
+  })
+  if (!start) return null
+  const fresh = mine
+    .filter((c) => c.createdAt.getTime() >= start.getTime())
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  return fresh[0]?.id ?? null
 }
 
 /** User text inside a tool message: one short line, no quotes. */

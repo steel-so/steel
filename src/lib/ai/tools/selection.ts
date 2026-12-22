@@ -353,6 +353,18 @@ export function hasLaunchIntent(text: string): boolean {
   return LAUNCH_INTENT.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
 }
 
+/**
+ * "não dispare ainda": the user refused the launch in this very message. The
+ * launch tool stays out even when a draft is in focus.
+ */
+export function deniesLaunch(text: string): boolean {
+  const normalized = normalizeText(text)
+  const refused =
+    new RegExp(NEGATED_LAUNCH.source).test(normalized) ||
+    /^(espera|espere|aguarda|aguarde|calma|segura)\b/.test(normalized)
+  return refused && !hasLaunchIntent(text)
+}
+
 /** The text talks about a campaign or its draft ("rascunho criado"). */
 const CAMPAIGN_WORDS = /\b(campanhas?|rascunhos?|disparos?)\b/
 
@@ -365,9 +377,11 @@ export function wantsDraftLaunch(
   text: string,
   previous?: string,
   pinned: readonly string[] = [],
+  campaignFocus = false,
 ): boolean {
   if (!hasLaunchIntent(text)) return false
   return (
+    campaignFocus ||
     CAMPAIGN_WORDS.test(normalizeText(text)) ||
     (previous !== undefined && CAMPAIGN_WORDS.test(normalizeText(previous))) ||
     pinned.some((name) => name.startsWith('crm_campaign_'))
@@ -522,6 +536,8 @@ export interface ToolSelectionInput {
   message: string
   /** Earlier user messages of the conversation, most recent first. */
   previousMessages?: readonly string[]
+  /** A campaign draft is in focus: a launch ask needs no campaign word. */
+  campaignFocus?: boolean
   /** Tool names called or activated recently, most recent first. */
   pinned?: readonly string[]
   budgetTokens?: number
@@ -591,7 +607,13 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         !hasLaunchIntent(input.message)))
   const myLists = wantsMailingLists(input.message)
   const listBuild = wantsListBuild(input.message)
-  const draftLaunch = wantsDraftLaunch(input.message, previous, input.pinned)
+  const launchDenied = deniesLaunch(input.message)
+  const draftLaunch = wantsDraftLaunch(
+    input.message,
+    previous,
+    input.pinned,
+    input.campaignFocus,
+  )
   // "Criar uma campanha de prospecção de saúde": the guided card, not Apollo.
   const askedCampaign = wantsNewCampaign(input.message) && !listOnly
   // "Importa esses" after an Apollo search: the import proposal is offered
@@ -613,8 +635,10 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       // Launching needs an explicit ask to send (this turn or the one before).
       !(
         tool.name === 'crm_campaign_propose_launch' &&
-        !hasLaunchIntent(input.message) &&
-        !(previous !== undefined && hasLaunchIntent(previous))
+        (launchDenied ||
+          (!input.campaignFocus &&
+            !hasLaunchIntent(input.message) &&
+            !(previous !== undefined && hasLaunchIntent(previous))))
       ) &&
       !(listOnly && tool.name === 'crm_campaign_open_wizard') &&
       // A launch ask on a draft never reopens the card (and its stale copies).
@@ -666,7 +690,9 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
       ? ['crm_apollo_preview_campaign', 'crm_apollo_propose_import']
       : []),
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
-    ...(draftLaunch ? ['crm_campaign_propose_launch'] : []),
+    ...(draftLaunch || (input.campaignFocus && !launchDenied)
+      ? ['crm_campaign_propose_launch']
+      : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(listBuild
       ? [
