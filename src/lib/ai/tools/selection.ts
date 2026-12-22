@@ -434,11 +434,15 @@ const MY_LISTS_BLOCKED = new Set(['ws_search', 'crm_campaign_open_wizard'])
 
 /**
  * Tools that pull a list-building ask off course: the lead search loops
- * ("Consulta repetida"), the workspace search says the lists do not work and
- * the personal skill is made INSTEAD of the list. The two list tools do it.
+ * ("Consulta repetida"), the people search finds nothing, the campaign card
+ * asks "CRM ou Apollo?" instead of making the list, the workspace search says
+ * the lists do not work and the personal skill is made INSTEAD of the list.
+ * The two list tools do it.
  */
 const LIST_BUILD_BLOCKED = new Set([
+  'crm_campaign_open_wizard',
   'crm_list_leads',
+  'crm_list_people',
   'ws_search',
   'agent_save_skill',
 ])
