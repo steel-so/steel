@@ -373,7 +373,7 @@ describe('crm_campaign_propose_launch', () => {
       ).toEqual({ campaignId: 'b' })
     })
 
-    it('finds the draft by the exact name even if another author created it', async () => {
+    it('never takes a draft that another member created, even by name', async () => {
       workspaceCampaigns.mockResolvedValue(
         ok([
           draftOf({ id: 'x', name: 'Promo', createdById: 'someone-else' }),
@@ -381,18 +381,34 @@ describe('crm_campaign_propose_launch', () => {
       )
 
       expect(await inherit({ campaignName: 'Promo' })).toEqual({
-        campaignId: 'x',
+        campaignName: 'Promo',
       })
+      expect(await inherit({})).toEqual({})
     })
 
-    it('does not take another member draft when there is no name', async () => {
+    it('says the user has no draft of their own when only others exist', async () => {
       workspaceCampaigns.mockResolvedValue(
         ok([
           draftOf({ id: 'x', name: 'Promo', createdById: 'someone-else' }),
         ] as never),
       )
 
-      expect(await inherit({})).toEqual({})
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, {}),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('rascunho PRÓPRIO')
+      expect(error.message).not.toContain('Promo')
+    })
+
+    it('treats a name made only of symbols as a name that matches nothing', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([draftOf({ id: 'a', name: 'Promo' })] as never),
+      )
+
+      expect(await inherit({ campaignName: '???' })).toEqual({
+        campaignName: '???',
+      })
     })
 
     it('asks which one by name when there are three recent drafts', async () => {
@@ -412,7 +428,7 @@ describe('crm_campaign_propose_launch', () => {
       )
       expect(error.message).toContain('"Novidades do Steel Q3"')
       expect(error.message).toContain('"Nova campanha"')
-      expect(error.message).toContain('Pergunte ao usuário qual enviar')
+      expect(error.message).toContain('pergunte ao usuário qual enviar')
       expect(error.message).not.toContain('"a"')
     })
 

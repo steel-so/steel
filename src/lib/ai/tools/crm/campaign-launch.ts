@@ -37,7 +37,7 @@ const QUALITY_LABEL = {
 const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 const NO_DRAFT_MESSAGE =
-  'Não achei um único rascunho para disparar (nenhum, ou mais de um). Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
+  'O usuário não tem rascunho PRÓPRIO para disparar (a campanha pode ser de outro membro, que precisa dispará-la). Não diga que a campanha não existe. Não peça o id ao usuário: se ele ainda não terminou a campanha, diga para concluir o card ou salve o rascunho com crm_campaign_save_draft e proponha de novo; se houver mais de um rascunho possível ou o nome não bater com um único, pergunte qual campanha.'
 
 const BASIS_LABEL: Record<string, string> = {
   CONSENT: 'Consentimento',
@@ -130,35 +130,42 @@ function normalizeName(value: string): string {
     .trim()
 }
 
+type DraftRow = {
+  id: string
+  name: string
+  status: string
+  createdById: string | null
+  updatedAt: Date
+}
+
+/** The DRAFTs the ACTOR created: nobody launches another member's campaign. */
+function draftsOf(all: DraftRow[], actorId: string): DraftRow[] {
+  return all.filter((c) => c.status === 'DRAFT' && c.createdById === actorId)
+}
+
 /**
- * The draft the user means when the model has no id. With a NAME: the only
- * DRAFT of the workspace with exactly that name (the user said it, whoever
- * created it). Without a name: the only DRAFT the ACTOR touched in the last
- * 24 hours. With more than one candidate nothing is guessed (the model asks
- * which). The confirmation card still shows the name and the recipients.
+ * The draft the user means when the model has no id, always among the DRAFTs
+ * the ACTOR created: the one they NAMED (only if exactly one has that name)
+ * or, with no name at all, the only one touched in the last 24 hours. A name
+ * that normalizes to nothing (only symbols) is a name that matches nothing,
+ * never "no name". With more than one candidate nothing is guessed (the model
+ * asks which). The confirmation card still shows the name and recipients.
  */
 async function resolveDraftId(
   ctx: AiToolContext,
   rawName: unknown,
 ): Promise<string | null> {
-  const name = typeof rawName === 'string' ? normalizeName(rawName) : ''
   const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
   if (!all.ok) return null
-  const drafts = all.value.filter((c) => c.status === 'DRAFT')
-  const candidates = name
-    ? drafts.filter((c) => normalizeName(c.name) === name)
-    : recentDraftsOf(drafts, ctx.actorId)
-  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null
-}
-
-function recentDraftsOf(
-  drafts: { createdById: string | null; updatedAt: Date }[],
-  actorId: string,
-) {
+  const mine = draftsOf(all.value, ctx.actorId)
+  const said = typeof rawName === 'string' && rawName.trim() !== ''
+  const name = said ? normalizeName(String(rawName)) : ''
+  if (said && !name) return null
   const since = Date.now() - RECENT_DRAFT_MS
-  return drafts.filter(
-    (c) => c.createdById === actorId && c.updatedAt.getTime() >= since,
-  )
+  const candidates = said
+    ? mine.filter((c) => normalizeName(c.name) === name)
+    : mine.filter((c) => c.updatedAt.getTime() >= since)
+  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null
 }
 
 /** User text inside a tool message: one short line, no quotes. */
@@ -171,19 +178,19 @@ function safeName(name: string): string {
 }
 
 /**
- * Why no draft was resolved: with recent drafts of the actor the model gets
- * their NAMES (never ids) to ask the user which one; otherwise there is none.
+ * Why no draft was resolved: the model gets the NAMES (never ids) of the
+ * drafts the actor created, to ask which one; with none, it is told the user
+ * has no draft of their own (someone else's campaign is not theirs to launch).
  */
 async function noDraftMessage(ctx: AiToolContext): Promise<string> {
   const all = await CrmCampaignRepository.listByWorkspace(ctx.workspaceId)
   const names = all.ok
-    ? recentDraftsOf(
-        all.value.filter((c) => c.status === 'DRAFT'),
-        ctx.actorId,
-      ).map((c) => `"${safeName(c.name)}"`)
+    ? draftsOf(all.value, ctx.actorId)
+        .slice(0, 10)
+        .map((c) => `"${safeName(c.name)}"`)
     : []
   if (!names.length) return NO_DRAFT_MESSAGE
-  return `Há rascunhos recentes: ${names.join(', ')}. Pergunte ao usuário qual enviar, sem escolher por semelhança, e chame de novo com campaignName igual ao nome escolhido. Não peça o id ao usuário.`
+  return `Rascunhos do próprio usuário: ${names.join(', ')}. Nenhum ou mais de um serve para este pedido: pergunte ao usuário qual enviar, sem escolher por semelhança, e chame de novo com campaignName igual ao nome escolhido. Não peça o id ao usuário.`
 }
 
 /**
