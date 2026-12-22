@@ -383,6 +383,53 @@ describe('crm_campaign_propose_launch', () => {
       expect(await inherit({ campaignName: 'Promo' })).toEqual({
         campaignName: 'Promo',
       })
+      expect(await inherit({})).toEqual({})
+    })
+
+    it('says the user has no draft of their own when only others exist', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({ id: 'x', name: 'Promo', createdById: 'someone-else' }),
+        ] as never),
+      )
+
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, {}),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('rascunho PRÓPRIO')
+      expect(error.message).not.toContain('Promo')
+    })
+
+    it('treats a name made only of symbols as a name that matches nothing', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([draftOf({ id: 'a', name: 'Promo' })] as never),
+      )
+
+      expect(await inherit({ campaignName: '???' })).toEqual({
+        campaignName: '???',
+      })
+    })
+
+    it('asks which one by name when there are three recent drafts', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          draftOf({ id: 'a', name: 'Novidades do Steel Q3' }),
+          draftOf({ id: 'b', name: 'Teste automação' }),
+          draftOf({ id: 'c', name: 'Nova campanha' }),
+        ] as never),
+      )
+      const args = (await inherit({})) ?? {}
+
+      expect(args).toEqual({})
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, args),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('"Novidades do Steel Q3"')
+      expect(error.message).toContain('"Nova campanha"')
+      expect(error.message).toContain('pergunte ao usuário qual enviar')
+      expect(error.message).not.toContain('"a"')
     })
 
     it('does not guess when the name matches no draft or more than one', async () => {
