@@ -614,8 +614,20 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     if (!tool.module && !tool.onDemand) take(tool)
 
   const pinned: AnySteelAiTool[] = []
+  // Pinned tools (called this turn, activated by the finder or kept from the
+  // chat) follow the same gates as the ranking: nothing that deletes unless the
+  // text asks for it, and only campaign tools when the user asks to launch.
+  const deleting = wantsDelete(input.message)
   for (const name of input.pinned ?? []) {
     const tool = byName.get(name)
+    if (tool?.kind === 'DELETE' && !deleting) continue
+    if (
+      tool?.module &&
+      draftLaunch &&
+      !tool.name.startsWith('crm_campaign_')
+    ) {
+      continue
+    }
     if (tool && !pinned.includes(tool)) pinned.push(tool)
     if (pinned.length >= MAX_PINNED_TOOLS) break
   }

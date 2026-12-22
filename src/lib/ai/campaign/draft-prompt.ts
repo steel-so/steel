@@ -2,7 +2,7 @@ import type { CrmCampaign } from '@prisma/client'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 
 /** A draft untouched for longer than this is not "in progress" any more. */
-const RECENT_DRAFT_MS = 60 * 60 * 1000
+const RECENT_DRAFT_MS = 24 * 60 * 60 * 1000
 
 function audienceListIds(audience: unknown): string[] {
   const ids = (audience as { mailingListIds?: unknown } | null)?.mailingListIds

@@ -1170,6 +1170,34 @@ describe('a draft-only campaign request', () => {
     expect(names(picked)).toContain('crm_campaign_propose_launch')
   })
 
+  it.each(['crm_delete_person', 'crm_list_pipelines'])(
+    'does not keep the pinned %s on "pode mandar a campanha"',
+    (pinnedName) => {
+      const picked = names(
+        selectSteelAiTools({
+          available,
+          message: 'pode mandar a campanha',
+          previousMessages: ['agora vamos criar uma campanha'],
+          pinned: [pinnedName, 'crm_campaign_propose_launch'],
+        }).tools,
+      )
+      expect(picked).not.toContain(pinnedName)
+      expect(picked).toContain('crm_campaign_propose_launch')
+      expect(picked).not.toContain('crm_campaign_open_wizard')
+    },
+  )
+
+  it('keeps a pinned delete tool when the user asks to delete', () => {
+    const picked = names(
+      selectSteelAiTools({
+        available,
+        message: 'exclua o contato João Silva do CRM',
+        pinned: ['crm_delete_person'],
+      }).tools,
+    )
+    expect(picked).toContain('crm_delete_person')
+  })
+
   it('still offers the delete tool when the user asks to delete', () => {
     const picked = names(
       selectSteelAiTools({ available, message: 'exclua o contato João Silva do CRM' })
