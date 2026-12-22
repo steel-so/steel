@@ -12,7 +12,6 @@ import {
   TimeScheduleIcon,
   UserLock01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
-import type { ProductVisual } from '@/src/schemas/web-product-page.schema'
 
 /** Modules an agent works in (the "Funciona em" chips and the filter). */
 export const AGENT_MODULES = [
@@ -38,7 +37,8 @@ export const AGENT_STEPS = {
       description:
         'Escolha o nome, o que ele deve cuidar e o resultado esperado. O agente tem um responsável humano e age com as permissões dessa pessoa.',
       file: 'passo-1-funcao.webp',
-      alt: 'Ficha do agente com nome, responsabilidade e resultado esperado.',
+      mobile: { file: 'passo-1-funcao-mobile.webp', width: 484, height: 384 },
+      alt: 'Formulário Novo agente com nome SLA em risco, responsabilidade e resultado esperado.',
     },
     {
       tab: 'Dê um playbook',
@@ -46,7 +46,8 @@ export const AGENT_STEPS = {
       description:
         'Escreva como ele trabalha e libere só as ferramentas que ele precisa. Cada escrita é automática ou espera a sua aprovação.',
       file: 'passo-2-playbook.webp',
-      alt: 'Playbook do agente com instruções, lista de ferramentas e modelo de IA.',
+      mobile: { file: 'passo-2-playbook-mobile.webp', width: 400, height: 384 },
+      alt: 'Playbook em quatro passos, ferramentas automáticas e com aprovação, e o modelo da conta.',
     },
     {
       tab: 'Escolha quando começa',
@@ -54,7 +55,8 @@ export const AGENT_STEPS = {
       description:
         'Ele acorda quando um chamado é atribuído, quando alguém o menciona, quando um evento acontece (chamado criado, SLA em risco, oportunidade parada) ou em uma rotina agendada.',
       file: 'passo-3-gatilho.webp',
-      alt: 'Escolha do gatilho do agente: atribuição, menção, evento ou rotina, com os eventos que podem chamá-lo.',
+      mobile: { file: 'passo-3-gatilho-mobile.webp', width: 360, height: 400 },
+      alt: 'Quatro formas de começar (atribuição, menção, evento, rotina), com evento marcado e eventos que chamam o agente.',
     },
     {
       tab: 'Conecte o contexto',
@@ -62,7 +64,8 @@ export const AGENT_STEPS = {
       description:
         'O agente usa as ferramentas dos módulos habilitados no workspace, e só delas. O que a pessoa responsável não pode ver, ele também não vê.',
       file: 'passo-4-contexto.webp',
-      alt: 'Módulos conectados ao agente e as permissões da pessoa responsável.',
+      mobile: { file: 'passo-4-contexto-mobile.webp', width: 360, height: 400 },
+      alt: 'Módulos que o agente enxerga, com um desligado, e o agente agindo com as permissões da Ana.',
     },
   ],
 } as const
@@ -126,11 +129,7 @@ export const READY_AGENTS = {
   ],
 } as const
 
-export const TRIGGERS: {
-  eyebrow: string
-  title: string
-  items: { title: string; description: string; visual: ProductVisual }[]
-} = {
+export const TRIGGERS = {
   eyebrow: 'Gatilhos',
   title: 'Aparecem quando o trabalho aparece',
   items: [
@@ -138,73 +137,55 @@ export const TRIGGERS: {
       title: 'Atribua a um agente',
       description:
         'Atribua o chamado ou a conversa a um agente como faria com uma pessoa do time.',
-      visual: {
-        kind: 'list',
-        title: 'Atribuído a',
-        items: [
-          { label: 'INC-1047 · Agente SLA em risco', tone: 'brand' },
-          { label: 'INC-1051 · Bruno', tone: 'neutral' },
-        ],
-      },
+      file: 'gatilho-atribuir.webp',
+      width: 816,
+      height: 340,
+      mobile: { file: 'gatilho-atribuir-mobile.webp', width: 420, height: 340 },
+      wide: true,
+      alt: 'Chamado com lista para atribuir a pessoas ou agentes, com o agente SLA em risco escolhido.',
     },
     {
       title: 'Mencione no chamado ou na conversa',
       description:
         'Escreva @ e o nome do agente. Ele responde no chat, com a prévia antes de mudar qualquer coisa.',
-      visual: {
-        kind: 'chat',
-        messages: [
-          { from: 'user', text: '@Triagem, olha esse chamado' },
-          { from: 'agent', text: 'Li o histórico. Proponho escalar ao N2.' },
-        ],
-      },
+      file: 'gatilho-mencionar.webp',
+      width: 400,
+      height: 340,
+      wide: false,
+      alt: 'Comentário mencionando o agente SLA em risco no chamado e a resposta dele.',
     },
     {
       title: 'Dispare por evento',
       description:
         'Chamado criado, SLA em risco ou oportunidade parada chamam o agente na hora.',
-      visual: {
-        kind: 'toggles',
-        title: 'Quando acontecer',
-        items: [
-          { label: 'Chamado criado', on: true },
-          { label: 'SLA em risco', on: true },
-          { label: 'Oportunidade parada', on: false },
-        ],
-      },
+      file: 'gatilho-evento.webp',
+      width: 400,
+      height: 300,
+      wide: false,
+      alt: 'Chamado criado, SLA em risco e oportunidade parada chamando o agente.',
     },
     {
       title: 'Agende uma rotina',
       description:
         'Defina dias, horário e fuso. O agente roda sozinho, e as escritas seguem a regra de aprovação.',
-      visual: {
-        kind: 'list',
-        title: 'Rotina',
-        items: [
-          {
-            label: 'Dias úteis, 8h às 18h',
-            meta: 'Fuso de São Paulo',
-            tone: 'info',
-          },
-          { label: 'A cada 30 minutos', tone: 'neutral' },
-        ],
-      },
+      file: 'gatilho-rotina.webp',
+      width: 400,
+      height: 300,
+      wide: false,
+      alt: 'Rotina semanal com dois horários e o resumo da diretoria.',
     },
     {
       title: 'Conecte os módulos',
       description:
         'ServiceDesk, CRM, Comunicação e Steel AI: o agente usa as ferramentas dos módulos que você habilitou.',
-      visual: {
-        kind: 'flow',
-        steps: [
-          { label: 'ServiceDesk', tone: 'info' },
-          { label: 'CRM', tone: 'brand' },
-          { label: 'Comunicação', tone: 'success' },
-        ],
-      },
+      file: 'gatilho-conectar.webp',
+      width: 400,
+      height: 300,
+      wide: false,
+      alt: 'Agente no centro ligado a ServiceDesk, CRM, Comunicação e Steel AI.',
     },
   ],
-}
+} as const
 
 export const TEST_BEFORE = {
   eyebrow: 'Teste antes de soltar',

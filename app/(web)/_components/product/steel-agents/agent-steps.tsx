@@ -113,6 +113,7 @@ export function AgentSteps() {
                 alt={current.alt}
                 width={684}
                 height={384}
+                mobile={current.mobile}
               />
             </VisualFrame>
           </div>

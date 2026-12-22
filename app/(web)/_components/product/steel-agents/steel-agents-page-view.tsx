@@ -14,7 +14,6 @@ import {
   VisualFrame,
   WebContainer,
 } from '../sections'
-import { ProductVisualView } from '../visuals/product-visual'
 import { AgentSteps } from './agent-steps'
 import { Faq } from './faq'
 import { ProductImage } from './product-image'
@@ -96,22 +95,24 @@ function Triggers() {
     <section data-section='triggers' className='bg-muted/40 py-20 sm:py-28'>
       <WebContainer className='space-y-14'>
         <SectionHeading eyebrow={TRIGGERS.eyebrow} title={TRIGGERS.title} />
-        <div className='grid gap-6 md:grid-cols-6'>
+        <div className='grid gap-6 md:grid-cols-3'>
           {TRIGGERS.items.map((item, index) => (
             <Reveal
               key={item.title}
-              delay={index * 80}
+              delay={(index % 3) * 80}
               className={cn(
-                'flex flex-col gap-5 rounded-2xl border border-border bg-background p-6',
-                index < 2 ? 'md:col-span-3' : 'md:col-span-2',
+                'flex flex-col overflow-hidden rounded-2xl border border-border bg-background',
+                item.wide && 'md:col-span-2',
               )}
             >
-              <div className='flex min-h-40 items-center justify-center rounded-xl bg-muted/50 p-4'>
-                <div className='w-full max-w-sm'>
-                  <ProductVisualView visual={item.visual} />
-                </div>
-              </div>
-              <div className='space-y-2'>
+              <ProductImage
+                file={item.file}
+                alt={item.alt}
+                width={item.width}
+                height={item.height}
+                mobile={'mobile' in item ? item.mobile : undefined}
+              />
+              <div className='space-y-2 p-6'>
                 <h3 className='text-lg font-medium text-foreground'>
                   {item.title}
                 </h3>

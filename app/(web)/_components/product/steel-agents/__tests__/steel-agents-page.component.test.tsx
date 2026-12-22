@@ -67,6 +67,11 @@ describe('<SteelAgentsPageView />', () => {
   })
 })
 
+function panelAlt() {
+  const panel = screen.getByRole('tabpanel')
+  return within(panel).getByRole('img').getAttribute('alt')
+}
+
 describe('"Monte um agente" steps', () => {
   it('shows the picked step and moves with the arrow keys', () => {
     render(<SteelAgentsPageView />)
@@ -76,16 +81,12 @@ describe('"Monte um agente" steps', () => {
     const tabs = within(list).getAllByRole('tab')
     expect(tabs).toHaveLength(AGENT_STEPS.items.length)
     expect(tabs[0].getAttribute('aria-selected')).toBe('true')
-    expect(
-      within(screen.getByRole('tabpanel')).getByRole('img').getAttribute('alt'),
-    ).toBe(AGENT_STEPS.items[0].alt)
+    expect(panelAlt()).toBe(AGENT_STEPS.items[0].alt)
 
     fireEvent.click(tabs[2])
     expect(tabs[2].getAttribute('aria-selected')).toBe('true')
     expect(tabs[0].getAttribute('aria-selected')).toBe('false')
-    expect(
-      within(screen.getByRole('tabpanel')).getByRole('img').getAttribute('alt'),
-    ).toBe(AGENT_STEPS.items[2].alt)
+    expect(panelAlt()).toBe(AGENT_STEPS.items[2].alt)
 
     fireEvent.keyDown(tabs[2], { key: 'ArrowRight' })
     expect(tabs[3].getAttribute('aria-selected')).toBe('true')
@@ -108,9 +109,8 @@ describe('ready agents filter', () => {
         .map((agent) => agent.name)
 
     expect(names()).toEqual(READY_AGENTS.items.map((agent) => agent.name))
-    expect(
-      within(group).getByRole('button', { name: 'Todos' }).ariaPressed,
-    ).toBe('true')
+    const all = within(group).getByRole('button', { name: 'Todos' })
+    expect(all.getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(within(group).getByRole('button', { name: 'CRM' }))
     expect(names()).toEqual(['Oportunidades paradas', 'Agente de Campanhas'])
