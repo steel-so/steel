@@ -3,6 +3,7 @@ import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignProposeLaunchTool } from '@/src/lib/ai/tools/crm/campaign-launch'
+import { toolErrorSummary } from '@/src/lib/ai/tools/tool-result'
 import { err, ok } from '@/src/lib/result'
 import { crmCampaignNotFound } from '@/src/errors/app-error'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
@@ -262,7 +263,7 @@ describe('crm_campaign_propose_launch', () => {
       expect(saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
         launch.mock.invocationCallOrder[0] ?? 0,
       )
-      expect(out.summary).toContain('agendado')
+      expect(out.summary).toContain('agendado para 24/12/2026 10:00 (Brasília)')
     })
 
     it.each([
@@ -276,6 +277,7 @@ describe('crm_campaign_propose_launch', () => {
         'VALIDATION_ERROR',
       )
       expect(preview.message).toContain('Pergunte ao usuário')
+      expect(toolErrorSummary(preview)).not.toMatch(/Pergunte|scheduledAt|crm_/)
       expectErr(await run(crmCampaignProposeLaunchTool, args), 'VALIDATION_ERROR')
       expect(plan).not.toHaveBeenCalled()
       expect(saveDraft).not.toHaveBeenCalled()
