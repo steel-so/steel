@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toolErrorSummary } from '../ai/tools/tool-result'
+import { MODEL_NOTE_MARK, toolErrorSummary } from '../ai/tools/tool-result'
 
 describe('toolErrorSummary()', () => {
   it('should hide the internal repeated-call instruction from the chip', () => {
@@ -29,5 +29,15 @@ describe('toolErrorSummary()', () => {
     })
 
     expect(summary).toBe('Sem permissão')
+  })
+
+  it('should show the user only the part before the model note', () => {
+    const summary = toolErrorSummary({
+      code: 'VALIDATION_ERROR',
+      message: `Escolha um horário mais tarde.${MODEL_NOTE_MARK}Use crm_campaign_save_draft com scheduledAt.`,
+    })
+
+    expect(summary).toBe('Escolha um horário mais tarde.')
+    expect(summary).not.toContain('crm_campaign_save_draft')
   })
 })

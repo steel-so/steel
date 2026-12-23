@@ -483,7 +483,7 @@ async function* runTurn(
         status = 'simulated'
         summary = run.simulation.preview.title
       } else {
-        summary = run.error.message
+        summary = toolErrorSummary(run.error)
       }
     } else if (memoryTool) {
       const run = await runTool(memoryTool, ctx, toolCall.arguments)
@@ -591,7 +591,7 @@ async function* runTurn(
             message: executed.error.message,
           },
         })
-        summary = executed.error.message
+        summary = toolErrorSummary(executed.error)
       }
     } else {
       toolModules.push(tool.module)
@@ -618,7 +618,7 @@ async function* runTurn(
           status: 'error',
           error: { code: action.error.code, message: action.error.message },
         })
-        summary = action.error.message
+        summary = toolErrorSummary(action.error)
       }
     }
 

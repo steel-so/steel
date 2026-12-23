@@ -30,6 +30,12 @@ export interface ToolResultPayload {
   note?: string
 }
 
+/**
+ * Splits an error message in two: what comes before is for the user (shown in
+ * the chat), what comes after is an instruction for the model only.
+ */
+export const MODEL_NOTE_MARK = '\n\nPara o assistente: '
+
 const REPEATED_SUMMARY = 'Consulta repetida'
 const PREVIEW_LIMIT_SUMMARY = 'Limite de buscas desta resposta'
 const INVALID_ARGS_SUMMARY = 'Não consegui aplicar esse filtro; ajustando a busca'
@@ -48,7 +54,8 @@ export function toolErrorSummary(error: {
   if (error.message.startsWith('Argumentos inválidos')) {
     return INVALID_ARGS_SUMMARY
   }
-  return error.message
+  const cut = error.message.indexOf(MODEL_NOTE_MARK)
+  return cut >= 0 ? error.message.slice(0, cut) : error.message
 }
 
 /** Max size of the JSON returned to the model for a single tool call. */
