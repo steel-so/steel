@@ -5,6 +5,7 @@ import { formatCampaignStart } from '@/src/lib/crm-campaign/schedule'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
+import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
   CrmCampaignLaunchService,
@@ -86,6 +87,8 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       const message = await noDraftMessage(ctx)
       return err(validationError(message))
     }
+    const ahead = await startNotPassed(ctx, args.campaignId)
+    if (!ahead.ok) return ahead
     const plan = await CrmCampaignLaunchService.plan(
       ctx.actorId,
       ctx.workspaceId,
@@ -111,6 +114,10 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       const message = await noDraftMessage(ctx)
       return err(validationError(message))
     }
+    // The card may sit pending past the start: never turn a schedule into an
+    // immediate send behind the user's back.
+    const ahead = await startNotPassed(ctx, args.campaignId)
+    if (!ahead.ok) return ahead
     const launched = await CrmCampaignLaunchService.launch(
       ctx.actorId,
       ctx.workspaceId,
@@ -127,6 +134,28 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+/**
+ * A draft scheduled for a time that already passed would start sending right
+ * away (the launch only schedules a FUTURE start). Refused, so the model asks
+ * for a new time. A draft with no start keeps starting on confirm.
+ */
+async function startNotPassed(
+  ctx: AiToolContext,
+  campaignId: string,
+): Promise<Result<true>> {
+  const found = await CrmCampaignService.get(
+    ctx.actorId,
+    ctx.workspaceId,
+    campaignId,
+  )
+  if (!found.ok) return unknownDraftHint(found)
+  const { scheduledAt } = found.value
+  if (!scheduledAt || new Date(scheduledAt) > new Date()) return ok(true)
+  const when = formatCampaignStart(scheduledAt)
+  const message = `O horário agendado (${when}) já passou e o disparo começaria agora. Avise o usuário e pergunte o novo horário; depois salve de novo com crm_campaign_save_draft (scheduledAt) e proponha o disparo. Se ele quiser enviar agora, salve scheduledAt como null.`
+  return err(validationError(message))
 }
 
 function normalizeName(value: string): string {
