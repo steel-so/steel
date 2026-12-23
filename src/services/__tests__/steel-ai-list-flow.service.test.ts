@@ -43,6 +43,15 @@ vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
 }))
+vi.mock('@/src/services/crm-campaign.service', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/src/services/crm-campaign.service')
+  >()),
+  // The launch tool reads the draft's start; these flows use an unscheduled one.
+  CrmCampaignService: {
+    get: vi.fn(async () => ({ ok: true, value: { scheduledAt: null } })),
+  },
+}))
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
   CrmCampaignRepository: { listByWorkspace: vi.fn() },
 }))
