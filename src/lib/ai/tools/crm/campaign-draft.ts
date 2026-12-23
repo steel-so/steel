@@ -40,7 +40,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId (ou campaignName se o usuário citou o nome) e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Agendar: scheduledAt. Retorna o que falta.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId (ou campaignName) e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Agendar: scheduledAt. Retorna o que falta.',
   parameters: {
     type: 'object',
     properties: {

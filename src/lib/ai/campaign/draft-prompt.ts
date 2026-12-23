@@ -53,7 +53,7 @@ export function campaignDraftSection(draft: CrmCampaign | null): string {
     .map(([label, value]) => `${label}: ${value}`)
   return `
 
-Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${safeName(draft.name)}"${known.length ? `, ${known.join('; ')}` : ''}. Para ENVIAR este rascunho quando o usuário pedir ("podemos enviar?", "dispara", "manda", "executa"), chame crm_campaign_propose_launch com campaignId ${draft.id} no mesmo turno: ela cria o cartão de confirmação; nunca mande confirmar na tela sem chamá-la nem peça o id ao usuário e, se recusar por pendências, diga o que falta. Se o usuário citar OUTRA campanha pelo nome, não use este campaignId: passe campaignName com o nome dito. Se o usuário não está montando uma campanha agora, ignore.`
+Rascunho de campanha em andamento (já salvo; NÃO pergunte de novo o que já está aqui, pergunte só o que falta e atualize com crm_campaign_save_draft usando este campaignId): campaignId ${draft.id}, nome "${safeName(draft.name)}"${known.length ? `, ${known.join('; ')}` : ''}. Para ENVIAR este rascunho quando o usuário pedir ("podemos enviar?", "dispara", "manda", "executa"), chame crm_campaign_propose_launch com campaignId ${draft.id} no mesmo turno: ela cria o cartão de confirmação; nunca mande confirmar na tela sem chamá-la nem peça o id ao usuário e, se recusar por pendências, diga o que falta. Se citar OUTRA campanha, passe campaignName com o nome dito, não este id. Se o usuário não está montando uma campanha agora, ignore.`
 }
 
 /**
