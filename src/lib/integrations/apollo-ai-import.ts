@@ -14,7 +14,7 @@ import { APOLLO_PHONE_CREDITS } from './apollo-webhook'
 export const APOLLO_AI_IMPORT_MAX_CONTACTS = Math.min(200, APOLLO_MAX_IMPORT)
 
 /** Credit ceiling (worst case) of a single AI-proposed import. */
-export const APOLLO_AI_IMPORT_MAX_CREDITS = 1000
+export const APOLLO_AI_IMPORT_MAX_CREDITS = 10_000
 
 /** Search pages (100 people each) read to find the new people to import. */
 export const APOLLO_AI_IMPORT_MAX_PAGES = 10

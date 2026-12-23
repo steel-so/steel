@@ -54,7 +54,7 @@ que o modelo não alcança.
 - O rascunho da campanha fica em `CrmCampaign` com status `DRAFT`, e não em
   `AiProcedure`, que modela passos conversacionais. É a mesma tabela que o
   disparo lê; salvar o rascunho não envia nem agenda nada.
-- Teto por importação como trava de segurança: 200 contatos, 1000 créditos
+- Teto por importação como trava de segurança: 200 contatos, 10000 créditos
   (teto) e 10 páginas de busca. Acima disso a importação é recusada.
 - A lista "sempre confirma" (`always-confirm.ts`) ignora o Autopilot: a
   importação só ocorre após o clique humano, em qualquer modo.
