@@ -3,7 +3,6 @@ import { ok } from '@/src/lib/result'
 import { CrmMailingListService } from '@/src/services/crm-mailing-list.service'
 import type { SteelAiTool } from '../types'
 import {
-  matchesQuery,
   normalize,
   pageParameters,
   pageSchema,
@@ -20,14 +19,60 @@ const ListMailingListsArgs = z.object({
   ...pageSchema,
 })
 
-const GENERIC_QUERY_WORDS =
-  /\b(minhas?|meus?|nossas?|todas?|todos?|as|os|a|o|de|da|do|das|dos|lista|listas|mailing|contatos?)\b/g
+const GENERIC_QUERY_WORDS = new Set([
+  'minha',
+  'minhas',
+  'meu',
+  'meus',
+  'nossa',
+  'nossas',
+  'toda',
+  'todas',
+  'todo',
+  'todos',
+  'as',
+  'os',
+  'a',
+  'o',
+  'de',
+  'da',
+  'do',
+  'das',
+  'dos',
+  'lista',
+  'listas',
+  'mailing',
+  'contato',
+  'contatos',
+])
 
-/** "listas" or "minhas listas" is the ask, not a name filter: drop those. */
+/** Case, accent and punctuation blind: "QA-Lista-I" and "qa lista i" match. */
+function squash(text: string): string {
+  const plain = normalize(text)
+  return plain.replace(/[^a-z0-9]+/g, ' ').trim()
+}
+
+/**
+ * "listas" or "minhas listas" is the ask, not a name filter: drop those
+ * words. Only whole words go: "lista" inside "qa-lista-i" is part of a name.
+ */
 function cleanQuery(query: string | null | undefined): string | undefined {
   if (!query) return undefined
-  const rest = normalize(query).replace(GENERIC_QUERY_WORDS, ' ').trim()
-  return rest.replace(/\s+/g, ' ') || undefined
+  const rest = normalize(query)
+    .split(/\s+/)
+    .filter((word) => !GENERIC_QUERY_WORDS.has(word))
+    .join(' ')
+  return squash(rest) || undefined
+}
+
+function matchesList(
+  needle: string | undefined,
+  values: ReadonlyArray<string | null | undefined>,
+): boolean {
+  if (!needle) return true
+  return values.some(
+    (value) => typeof value === 'string' && squash(value).includes(needle),
+  )
 }
 
 export const crmListMailingListsTool: SteelAiTool<
@@ -63,8 +108,9 @@ export const crmListMailingListsTool: SteelAiTool<
       { archived: args.includeArchived ? 'include' : 'exclude' },
     )
     if (!lists.ok) return lists
+    const needle = cleanQuery(args.query)
     const filtered = lists.value.filter((list) =>
-      matchesQuery(cleanQuery(args.query), [list.name, list.description]),
+      matchesList(needle, [list.name, list.description]),
     )
     const page = paginate(filtered, args, (list) => ({
       id: list.id,
