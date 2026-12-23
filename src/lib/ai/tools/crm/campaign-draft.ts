@@ -3,7 +3,7 @@ import {
   formatCampaignStart,
   parseCampaignScheduledAt,
 } from '@/src/lib/crm-campaign/schedule'
-import { err, ok } from '@/src/lib/result'
+import { ok } from '@/src/lib/result'
 import { SaveCrmCampaignDraftSchema } from '@/src/schemas/crm-campaign.schema'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
