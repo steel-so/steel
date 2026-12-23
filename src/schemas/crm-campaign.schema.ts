@@ -316,6 +316,18 @@ export type SaveCrmCampaignDraftInput = z.infer<
 export const ProposeCrmCampaignLaunchSchema = z.object({
   // Filled by the tool (newest draft or the named one) when the model has no id.
   campaignId: z.string().min(1).optional(),
+  // How the launch starts: the user chooses explicitly (now or a date). The
+  // tool refuses a proposal without it, so the model asks instead of guessing.
+  startMode: z.enum(['NOW', 'SCHEDULED']).optional(),
+  // With SCHEDULED: validated by the tool and stored on the draft only when the
+  // user confirms the card.
+  scheduledAt: z.iso
+    .datetime({
+      offset: true,
+      error:
+        'Informe a data em ISO 8601 com fuso, ex.: 2026-12-24T09:00:00-03:00. Se o usuário não deu data e hora claras, pergunte.',
+    })
+    .optional(),
 })
 
 export type ProposeCrmCampaignLaunchInput = z.infer<

@@ -26,15 +26,6 @@ vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },
 }))
-vi.mock('@/src/services/crm-campaign.service', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('@/src/services/crm-campaign.service')
-  >()),
-  // The launch tool reads the draft's start; these flows use an unscheduled one.
-  CrmCampaignService: {
-    get: vi.fn(async () => ({ ok: true, value: { scheduledAt: null } })),
-  },
-}))
 vi.mock('@/src/repositories/crm-campaign.repository', () => ({
   CrmCampaignRepository: {
     listByWorkspace: vi.fn(),
@@ -415,6 +406,7 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
             toolCalls: [
               call('c1', 'crm_campaign_propose_launch', {
                 campaignId: 'camp-new',
+                startMode: 'NOW',
               }),
             ],
           },
@@ -443,7 +435,7 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
       rounds: [
         {
           response: {
-            toolCalls: [call('c1', 'crm_campaign_propose_launch', {})],
+            toolCalls: [call('c1', 'crm_campaign_propose_launch', { startMode: 'NOW' })],
           },
         },
         { response: { text: 'Confirme na tela.' } },

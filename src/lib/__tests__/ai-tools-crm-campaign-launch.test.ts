@@ -7,6 +7,7 @@ import { err, ok } from '@/src/lib/result'
 import { crmCampaignNotFound } from '@/src/errors/app-error'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmCampaignService } from '@/src/services/crm-campaign.service'
+import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
 import { CrmCampaignLaunchService } from '@/src/services/crm-campaign-launch.service'
 import {
   ctx,
@@ -34,12 +35,16 @@ vi.mock('@/src/repositories/crm-campaign.repository', () => ({
 }))
 
 vi.mock('@/src/services/crm-campaign.service', () => ({
-  CrmCampaignService: { list: vi.fn(), get: vi.fn() },
+  CrmCampaignService: { list: vi.fn() },
+}))
+
+vi.mock('@/src/services/crm-campaign-draft.service', () => ({
+  CrmCampaignDraftService: { save: vi.fn() },
 }))
 
 const workspaceCampaigns = vi.mocked(CrmCampaignRepository.listByWorkspace)
 const listCampaigns = vi.mocked(CrmCampaignService.list)
-const getCampaign = vi.mocked(CrmCampaignService.get)
+const saveDraft = vi.mocked(CrmCampaignDraftService.save)
 const plan = vi.mocked(CrmCampaignLaunchService.plan)
 const launch = vi.mocked(CrmCampaignLaunchService.launch)
 
@@ -75,7 +80,7 @@ const fieldOf = (fields: Fields, label: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  getCampaign.mockResolvedValue(ok({ scheduledAt: null } as never))
+  saveDraft.mockResolvedValue(ok({} as never))
 })
 
 describe('crm_campaign_propose_launch', () => {
@@ -103,7 +108,7 @@ describe('crm_campaign_propose_launch', () => {
     plan.mockResolvedValue(ok(planDto))
 
     const preview = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
 
     expect(plan).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1')
@@ -119,101 +124,216 @@ describe('crm_campaign_propose_launch', () => {
       'Ao confirmar, você declara a base legal Legítimo interesse (WhatsApp) para este envio.',
     )
     expect(fieldOf(fields, 'Janela de envio')).toBe('9h–18h (só dias úteis)')
-    expect(fieldOf(fields, 'Início')).toBe('Ao confirmar')
+    expect(fieldOf(fields, 'Início')).toBe('Agora (ao confirmar)')
     expect(fieldOf(fields, 'Qualidade do número')).toBe('Média (amarela)')
     expect(fieldOf(fields, 'Limite do plano restante')).toBe(
       '900 mensagem(ns) de WhatsApp no mês',
     )
   })
 
-  it('shows a scheduled start in São Paulo time and says it schedules', async () => {
-    plan.mockResolvedValue(
-      ok({ ...planDto, scheduledAt: '2026-12-24T12:00:00.000Z' }),
-    )
-
-    const preview = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
-    )
-
-    expect(fieldOf(preview.fields, 'Início')).toBe(
-      '24/12/2026 09:00 (Brasília)',
-    )
-    expect(preview.title).toContain('Agendar o disparo')
-    expect(preview.title).toContain('24/12/2026 09:00 (Brasília)')
-    expect(preview.summary).toContain('AGENDA o envio para 24/12/2026 09:00')
-    expect(preview.summary).toContain('não prova de consentimento')
-    expect(launch).not.toHaveBeenCalled()
-  })
-
-  it('keeps the immediate wording when the plan has no start', async () => {
-    plan.mockResolvedValue(ok(planDto))
-
-    const preview = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
-    )
-
-    expect(preview.title).toContain('Iniciar o disparo')
-    expect(preview.summary).toContain('ENVIA as mensagens')
-  })
-
-  describe('a start that already passed', () => {
+  describe('the start the user chooses', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date('2026-12-24T13:40:00Z'))
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
-    it('refuses the preview and tells the model to ask for a new time', async () => {
-      getCampaign.mockResolvedValue(
-        ok({ scheduledAt: '2026-12-24T13:30:00.000Z' } as never),
-      )
-
-      const error = expectErr(
-        await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
-        'VALIDATION_ERROR',
-      )
-
-      expect(error.message).toContain('já passou')
-      expect(error.message).toContain('10:30')
-      expect(error.message).toContain('pergunte o novo horário')
-      expect(plan).not.toHaveBeenCalled()
-    })
-
-    it('refuses to launch after the click and never calls launch()', async () => {
-      getCampaign.mockResolvedValue(
-        ok({ scheduledAt: '2026-12-24T13:30:00.000Z' } as never),
-      )
-
-      const error = expectErr(
-        await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
-        'VALIDATION_ERROR',
-      )
-
-      expect(error.message).toContain('já passou')
-      expect(launch).not.toHaveBeenCalled()
-    })
-
-    it('still launches a future start (and a draft with no start)', async () => {
+      vi.setSystemTime(new Date('2026-12-23T18:00:00Z'))
       plan.mockResolvedValue(ok(planDto))
       launch.mockResolvedValue(
         ok({
           id: 'camp-1',
           name: 'Clínicas',
           status: 'SCHEDULED',
-          messages: 3,
+          messages: 10,
         } as never),
       )
-      for (const scheduledAt of ['2026-12-24T14:30:00.000Z', null]) {
-        getCampaign.mockResolvedValue(ok({ scheduledAt } as never))
-        expectOk(
-          await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
-        )
-      }
+    })
 
-      expect(launch).toHaveBeenCalledTimes(2)
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const SCHEDULED = {
+      campaignId: 'camp-1',
+      startMode: 'SCHEDULED',
+      scheduledAt: '2026-12-24T10:00:00-03:00',
+    }
+
+    it('refuses without startMode and tells the model to ask', async () => {
+      const preview = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+        'VALIDATION_ERROR',
+      )
+      expect(preview.message).toContain('ask_user_choice')
+      expect(preview.message).toContain('Enviar agora ou agendar?')
+      expect(plan).not.toHaveBeenCalled()
+
+      expectErr(
+        await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+        'VALIDATION_ERROR',
+      )
+      expect(saveDraft).not.toHaveBeenCalled()
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('asks for scheduledAt when SCHEDULED comes without it', async () => {
+      const args = { campaignId: 'camp-1', startMode: 'SCHEDULED' }
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, args),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('exige scheduledAt')
+      expectErr(await run(crmCampaignProposeLaunchTool, args), 'VALIDATION_ERROR')
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('refuses NOW with a scheduledAt (mixed signals)', async () => {
+      const error = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, {
+          campaignId: 'camp-1',
+          startMode: 'NOW',
+          scheduledAt: '2026-12-24T10:00:00-03:00',
+        }),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('NOW não leva scheduledAt')
+    })
+
+    it('NOW shows "Enviar agora" even when the draft still has an old start', async () => {
+      plan.mockResolvedValue(
+        ok({ ...planDto, scheduledAt: '2026-12-25T12:00:00.000Z' }),
+      )
+      const preview = expectOk(
+        await previewOf(crmCampaignProposeLaunchTool, {
+          campaignId: 'camp-1',
+          startMode: 'NOW',
+        }),
+      )
+
+      expect(preview.title).toContain('Enviar agora a campanha')
+      expect(preview.title).toContain('10 destinatário(s)')
+      expect(preview.summary).toContain('ENVIA as mensagens AGORA')
+      expect(fieldOf(preview.fields, 'Início')).toBe('Agora (ao confirmar)')
+      expect(saveDraft).not.toHaveBeenCalled()
+    })
+
+    it('NOW clears the old start, then launches', async () => {
+      launch.mockResolvedValue(
+        ok({ id: 'camp-1', name: 'Clínicas', status: 'SENDING', messages: 10 }),
+      )
+      const out = expectOk(
+        await run(crmCampaignProposeLaunchTool, {
+          campaignId: 'camp-1',
+          startMode: 'NOW',
+        }),
+      )
+
+      expect(saveDraft).toHaveBeenCalledWith(ctx.actorId, WS, {
+        campaignId: 'camp-1',
+        scheduledAt: null,
+      })
+      expect(launch).toHaveBeenCalledTimes(1)
+      expect(out.summary).toContain('Disparo iniciado')
+    })
+
+    it('SCHEDULED shows the card "Agendar o disparo" without writing in the preview', async () => {
+      const preview = expectOk(
+        await previewOf(crmCampaignProposeLaunchTool, SCHEDULED),
+      )
+
+      expect(preview.title).toContain('Agendar o disparo')
+      expect(preview.title).toContain('24/12/2026 10:00 (Brasília)')
+      expect(preview.summary).toContain('AGENDA o envio para 24/12/2026 10:00')
+      expect(fieldOf(preview.fields, 'Início')).toBe(
+        '24/12/2026 10:00 (Brasília)',
+      )
+      expect(saveDraft).not.toHaveBeenCalled()
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('SCHEDULED stores the start before launching, which then schedules', async () => {
+      const out = expectOk(await run(crmCampaignProposeLaunchTool, SCHEDULED))
+
+      expect(saveDraft).toHaveBeenCalledWith(ctx.actorId, WS, {
+        campaignId: 'camp-1',
+        scheduledAt: '2026-12-24T13:00:00.000Z',
+      })
+      expect(saveDraft.mock.invocationCallOrder[0]).toBeLessThan(
+        launch.mock.invocationCallOrder[0] ?? 0,
+      )
+      expect(out.summary).toContain('agendado')
+    })
+
+    it.each([
+      ['in the past', '2026-12-23T10:00:00-03:00'],
+      ['under 5 minutes ahead', '2026-12-23T15:03:00-03:00'],
+      ['over 90 days ahead', '2027-06-01T10:00:00-03:00'],
+    ])('refuses a start %s, in the preview and after the click', async (_l, scheduledAt) => {
+      const args = { ...SCHEDULED, scheduledAt }
+      const preview = expectErr(
+        await previewOf(crmCampaignProposeLaunchTool, args),
+        'VALIDATION_ERROR',
+      )
+      expect(preview.message).toContain('Pergunte ao usuário')
+      expectErr(await run(crmCampaignProposeLaunchTool, args), 'VALIDATION_ERROR')
+      expect(plan).not.toHaveBeenCalled()
+      expect(saveDraft).not.toHaveBeenCalled()
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('refuses a date that is not ISO 8601 with a time zone', () => {
+      expectErr(
+        crmCampaignProposeLaunchTool.parse({
+          ...SCHEDULED,
+          scheduledAt: 'amanhã às 10h',
+        }),
+        'VALIDATION_ERROR',
+      )
+    })
+
+    it('refuses to launch when the card is confirmed after the start passed', async () => {
+      // The card was previewed at 18:00Z; it is clicked after 13:00Z the next day.
+      vi.setSystemTime(new Date('2026-12-24T13:30:00Z'))
+
+      const error = expectErr(
+        await run(crmCampaignProposeLaunchTool, SCHEDULED),
+        'VALIDATION_ERROR',
+      )
+
+      expect(error.message).toContain('Pergunte ao usuário')
+      expect(saveDraft).not.toHaveBeenCalled()
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('does not launch when storing the start is refused', async () => {
+      saveDraft.mockResolvedValue(err(forbiddenErr))
+
+      expectErr(await run(crmCampaignProposeLaunchTool, SCHEDULED), 'FORBIDDEN')
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('keeps the start in the args when the draft is found by name', async () => {
+      workspaceCampaigns.mockResolvedValue(
+        ok([
+          {
+            id: 'camp-7',
+            name: 'Promo',
+            status: 'DRAFT',
+            createdById: ctx.actorId,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ] as never),
+      )
+
+      expect(
+        await crmCampaignProposeLaunchTool.inheritArgs?.(ctx, {
+          campaignName: 'Promo',
+          startMode: 'SCHEDULED',
+          scheduledAt: '2026-12-24T10:00:00-03:00',
+        }),
+      ).toEqual({
+        campaignId: 'camp-7',
+        startMode: 'SCHEDULED',
+        scheduledAt: '2026-12-24T10:00:00-03:00',
+      })
     })
   })
 
@@ -242,10 +362,10 @@ describe('crm_campaign_propose_launch', () => {
     )
 
     const first = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
     const second = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
 
     expect(plan).toHaveBeenCalledTimes(2)
@@ -270,7 +390,7 @@ describe('crm_campaign_propose_launch', () => {
         (crmCampaignProposeLaunchTool.parameters as { properties: object })
           .properties,
       ),
-    ).toEqual(['campaignId', 'campaignName'])
+    ).toEqual(['campaignId', 'campaignName', 'startMode', 'scheduledAt'])
   })
 
   it('previews an e-mail campaign with the subject', async () => {
@@ -295,7 +415,7 @@ describe('crm_campaign_propose_launch', () => {
     )
 
     const preview = expectOk(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
     const { fields } = preview
 
@@ -331,7 +451,7 @@ describe('crm_campaign_propose_launch', () => {
     )
 
     const error = expectErr(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
       'CRM_CAMPAIGN_INCOMPLETE',
     )
 
@@ -351,7 +471,7 @@ describe('crm_campaign_propose_launch', () => {
       err({ code: 'WHATSAPP_QUALITY_BLOCKED', message: 'RED' }),
     )
     expectErr(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
       'WHATSAPP_QUALITY_BLOCKED',
     )
   })
@@ -362,7 +482,7 @@ describe('crm_campaign_propose_launch', () => {
     )
 
     const out = expectOk(
-      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
 
     expect(launch).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1', {
@@ -377,7 +497,7 @@ describe('crm_campaign_propose_launch', () => {
       ok({ id: 'camp-1', name: 'Clínicas', status: 'SCHEDULED', messages: 3 }),
     )
     const out = expectOk(
-      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
     )
     expect(out.summary).toContain('agendado')
   })
@@ -385,7 +505,7 @@ describe('crm_campaign_propose_launch', () => {
   it('propagates the service refusal (permission, already launched)', async () => {
     launch.mockResolvedValue(err(forbiddenErr))
     expectErr(
-      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+      await run(crmCampaignProposeLaunchTool, { campaignId: 'camp-1', startMode: 'NOW' }),
       'FORBIDDEN',
     )
   })
@@ -399,7 +519,7 @@ describe('crm_campaign_propose_launch', () => {
     )
 
     const error = expectErr(
-      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'Clínicas' }),
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'Clínicas', startMode: 'NOW' }),
       'VALIDATION_ERROR',
     )
     expect(error.message).toContain('nunca do nome')
