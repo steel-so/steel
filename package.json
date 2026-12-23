@@ -162,7 +162,7 @@
     "@udecode/cn": "^52.3.4",
     "@xyflow/react": "^12.12.1",
     "argon2": "^0.44.0",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.16",
     "bullmq": "^5.81.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
