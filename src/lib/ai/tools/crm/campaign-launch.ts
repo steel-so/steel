@@ -18,6 +18,7 @@ import type {
   CrmCampaignIssueDTO,
   CrmCampaignLaunchPlanDTO,
 } from '@/types/crm-campaign'
+import { MODEL_NOTE_MARK } from '../tool-result'
 import type { AiToolContext, AnySteelAiTool, SteelAiTool } from '../types'
 import { incompleteCampaignError } from './campaign-issues'
 import { afterFields, zodParser } from './shared'
@@ -179,16 +180,17 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       return unknownDraftHint(refusal(launched))
     }
     const { id, name, status, messages } = launched.value
+    const at = start.value ? ` para ${formatCampaignStart(start.value)}` : ''
     return ok({
       data: launched.value,
-      summary: `Disparo ${status === 'SCHEDULED' ? 'agendado' : 'iniciado'}: “${name}”, ${messages} destinatário(s). O envio segue a janela e o ritmo da campanha.`,
+      summary: `Disparo ${status === 'SCHEDULED' ? `agendado${at}` : 'iniciado'}: “${name}”, ${messages} destinatário(s). O envio segue a janela e o ritmo da campanha.`,
       target: { type: 'crm_campaign', id, label: name },
     })
   },
 }
 
 const ASK_START =
-  'Falta o início. Pergunte ao usuário com ask_user_choice: "Enviar agora ou agendar? Se agendar, que dia e hora?" (opções Agora e Agendar, allowOther para o horário). Depois chame de novo com startMode NOW, ou SCHEDULED e scheduledAt. Se ele já disse o horário ou "agora", não pergunte de novo.'
+  `Falta escolher o início: enviar agora ou agendar.${MODEL_NOTE_MARK}Pergunte ao usuário com ask_user_choice: "Enviar agora ou agendar? Se agendar, que dia e hora?" (opções Agora e Agendar, allowOther para o horário). Depois chame de novo com startMode NOW, ou SCHEDULED e scheduledAt. Se ele já disse o horário ou "agora", não pergunte de novo.`
 
 /**
  * The start the user chose: NOW (null) or a checked date. A proposal without
@@ -202,7 +204,7 @@ function chosenStart(args: {
     if (args.scheduledAt === undefined) return ok(null)
     return err(
       validationError(
-        'startMode NOW não leva scheduledAt. Se o usuário quer agendar, use startMode SCHEDULED com scheduledAt.',
+        `Não ficou claro se o disparo é agora ou agendado.${MODEL_NOTE_MARK}startMode NOW não leva scheduledAt. Se o usuário quer agendar, use startMode SCHEDULED com scheduledAt.`,
       ),
     )
   }
@@ -212,7 +214,7 @@ function chosenStart(args: {
     }
     return err(
       validationError(
-        'startMode SCHEDULED exige scheduledAt. Pergunte ao usuário o dia e a hora; não chute.',
+        `Falta o dia e a hora do agendamento.${MODEL_NOTE_MARK}startMode SCHEDULED exige scheduledAt. Pergunte ao usuário o dia e a hora; não chute.`,
       ),
     )
   }

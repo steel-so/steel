@@ -33,6 +33,7 @@ import {
   actionResultCallId,
   serializeToolResult,
   TOOL_OUTPUT_MAX_BYTES,
+  toolErrorSummary,
   type ToolResultPayload,
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
@@ -129,7 +130,7 @@ async function runClaimed(
           } as Prisma.InputJsonValue,
           executedAt: new Date(),
         }
-      : { status: 'FAILED', error: run.error.message },
+      : { status: 'FAILED', error: toolErrorSummary(run.error) },
   )
   if (!completed.ok) return completed
 

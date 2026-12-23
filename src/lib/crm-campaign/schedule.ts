@@ -1,4 +1,5 @@
 import { validationError } from '@/src/errors'
+import { MODEL_NOTE_MARK } from '@/src/lib/ai/tools/tool-result'
 import { err, ok, type Result } from '@/src/lib/result'
 
 /**
@@ -17,8 +18,13 @@ const MINUTE_MS = 60_000
 const DAY_MS = 86_400_000
 const ASK_USER = 'Pergunte ao usuário a data e a hora desejadas; não chute.'
 
+/** For the model only: the chat shows just the sentence before it. */
+const MODEL_NOTE = `${MODEL_NOTE_MARK}Nada foi salvo nem agendado: a data anterior, se havia, continua valendo. Diga ao usuário que o horário foi recusado e por quê, e peça outro. ${ASK_USER} Não diga que agendou nem proponha o disparo antes da resposta.`
+
 function refuse(message: string): Result<Date> {
-  return err(validationError(message, { field: 'scheduledAt' }))
+  return err(
+    validationError(`${message}${MODEL_NOTE}`, { field: 'scheduledAt' }),
+  )
 }
 
 /**
@@ -31,19 +37,19 @@ export function parseCampaignScheduledAt(
 ): Result<Date> {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) {
-    return refuse(`Data de início inválida (“${value}”). ${ASK_USER}`)
+    return refuse(`Não entendi a data de início (“${value}”).`)
   }
   const at = date.getTime()
   if (at < now.getTime() + CAMPAIGN_SCHEDULE_MIN_MINUTES * MINUTE_MS) {
     const given = formatCampaignStart(date)
     return refuse(
-      `A data de início precisa estar pelo menos ${CAMPAIGN_SCHEDULE_MIN_MINUTES} minutos no futuro (informada: ${given}). ${ASK_USER}`,
+      `Escolha um horário com pelo menos ${CAMPAIGN_SCHEDULE_MIN_MINUTES} minutos de antecedência (informado: ${given}).`,
     )
   }
   if (at > now.getTime() + CAMPAIGN_SCHEDULE_MAX_DAYS * DAY_MS) {
     const given = formatCampaignStart(date)
     return refuse(
-      `A data de início passa de ${CAMPAIGN_SCHEDULE_MAX_DAYS} dias (informada: ${given}). ${ASK_USER}`,
+      `Escolha uma data em até ${CAMPAIGN_SCHEDULE_MAX_DAYS} dias (informada: ${given}).`,
     )
   }
   return ok(date)

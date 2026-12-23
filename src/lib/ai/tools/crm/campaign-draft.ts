@@ -1,14 +1,19 @@
 import type { z } from 'zod'
 import {
+  draftsNamed,
+  namedDraftRefusal,
+} from '@/src/lib/ai/campaign/named-draft'
+import {
   formatCampaignStart,
   parseCampaignScheduledAt,
 } from '@/src/lib/crm-campaign/schedule'
 import { ok } from '@/src/lib/result'
 import { SaveCrmCampaignDraftSchema } from '@/src/schemas/crm-campaign.schema'
+import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
-import type { AnySteelAiTool, SteelAiTool } from '../types'
+import type { AiToolContext, AnySteelAiTool, SteelAiTool } from '../types'
 import { describeCampaignIssues } from './campaign-issues'
 import { afterFields, zodParser } from './shared'
 
@@ -35,13 +40,17 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Agendar: scheduledAt. Retorna o que falta.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId (ou campaignName) e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Agendar: scheduledAt. Retorna o que falta.',
   parameters: {
     type: 'object',
     properties: {
       campaignId: {
         type: 'string',
         description: 'Rascunho existente a editar (omita para criar).',
+      },
+      campaignName: {
+        type: 'string',
+        description: 'Nome citado de campanha existente, sem id.',
       },
       name: { type: 'string', description: 'Nome da campanha (ao criar).' },
       channel: {
@@ -99,21 +108,37 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   },
   permission: { resource: 'email', action: 'CREATE' },
   parse: zodParser(SaveCrmCampaignDraftSchema),
+  async inheritArgs(ctx, args) {
+    const said =
+      typeof args.campaignName === 'string' ? args.campaignName.trim() : ''
+    if (!said) return args
+    // The NAMED draft always wins over an id (e.g. the draft in focus). One
+    // match replaces the id; none or several drop it, so the call is refused
+    // and the model asks, instead of editing the wrong campaign.
+    const found = await draftsNamed(ctx, said)
+    const id = found?.length === 1 ? found[0]?.id : undefined
+    return { ...args, campaignId: id }
+  },
   async preview(ctx, args) {
+    if (!args.campaignId && args.campaignName) {
+      return namedDraftRefusal(ctx, args.campaignName)
+    }
     if (typeof args.scheduledAt === 'string') {
       const when = parseCampaignScheduledAt(args.scheduledAt)
       if (!when.ok) return when
     }
     const creating = !args.campaignId
     const names = await namesOf(ctx.workspaceId, args)
+    const current = await currentName(ctx, args.campaignId)
     return ok({
       title: creating
         ? `Criar rascunho da campanha “${args.name}”`
-        : 'Atualizar o rascunho da campanha',
+        : `Atualizar o rascunho da campanha${current ? ` “${current}”` : ''}`,
       summary: args.scheduledAt
         ? 'Só salva o rascunho com a data de início: nada é enviado agora. O agendamento só vale quando o disparo for confirmado, em um passo separado.'
         : 'Só salva o rascunho: nada é enviado nem agendado. O disparo é um passo separado, com confirmação própria.',
       fields: afterFields([
+        ['Campanha', current],
         ['Nome', args.name],
         ['Canal', channelsLabel(args)],
         ['Listas', names.lists],
@@ -130,11 +155,14 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       target: {
         type: 'crm_campaign',
         ...(args.campaignId ? { id: args.campaignId } : {}),
-        label: args.name ?? 'Rascunho de campanha',
+        label: args.name ?? current ?? 'Rascunho de campanha',
       },
     })
   },
   async execute(ctx, args) {
+    if (!args.campaignId && args.campaignName) {
+      return namedDraftRefusal(ctx, args.campaignName)
+    }
     const saved = await CrmCampaignDraftService.save(
       ctx.actorId,
       ctx.workspaceId,
@@ -155,6 +183,19 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+/** Name of the draft being edited, so the card says WHICH campaign. */
+async function currentName(
+  ctx: AiToolContext,
+  campaignId: string | undefined,
+): Promise<string | null> {
+  if (!campaignId) return null
+  const found = await CrmCampaignRepository.findById(
+    campaignId,
+    ctx.workspaceId,
+  )
+  return found.ok ? found.value.name : null
 }
 
 /** Human names for the preview; falls back to the id when not found. */

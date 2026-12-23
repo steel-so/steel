@@ -3,7 +3,9 @@ import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignSaveDraftTool } from '@/src/lib/ai/tools/crm/campaign-draft'
 import { notFound } from '@/src/errors'
+import { toolErrorSummary } from '@/src/lib/ai/tools/tool-result'
 import { err, ok } from '@/src/lib/result'
+import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
@@ -21,6 +23,9 @@ vi.mock('@/src/services/crm-campaign-draft.service', () => ({
   CrmCampaignDraftService: { save: vi.fn() },
 }))
 
+vi.mock('@/src/repositories/crm-campaign.repository', () => ({
+  CrmCampaignRepository: { findById: vi.fn(), listByWorkspace: vi.fn() },
+}))
 vi.mock('@/src/repositories/crm-mailing-list.repository', () => ({
   CrmMailingListRepository: { findById: vi.fn() },
 }))
@@ -30,6 +35,8 @@ vi.mock('@/src/repositories/whatsapp-template.repository', () => ({
 
 const save = vi.mocked(CrmCampaignDraftService.save)
 const findList = vi.mocked(CrmMailingListRepository.findById)
+const findCampaign = vi.mocked(CrmCampaignRepository.findById)
+const listCampaigns = vi.mocked(CrmCampaignRepository.listByWorkspace)
 const findTemplate = vi.mocked(WhatsAppTemplateRepository.findById)
 
 const saved = {
@@ -53,6 +60,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   findList.mockResolvedValue(err(notFound('CrmMailingList')))
   findTemplate.mockResolvedValue(ok(null))
+  findCampaign.mockResolvedValue(err(notFound('CrmCampaign')))
+  listCampaigns.mockResolvedValue(ok([]))
 })
 
 describe('crm_campaign_save_draft', () => {
@@ -360,5 +369,115 @@ describe('crm_campaign_save_draft scheduling', () => {
 
     expect(save.mock.calls[0][2]).not.toHaveProperty('scheduledAt')
     expect(out.summary).not.toContain('Início guardado')
+  })
+})
+
+describe('crm_campaign_save_draft with a campaign named by the user', () => {
+  const draft = (id: string, name: string, over: object = {}) =>
+    ({
+      id,
+      name,
+      status: 'DRAFT',
+      createdById: ctx.actorId,
+      updatedAt: new Date('2026-12-23T12:00:00Z'),
+      ...over,
+    }) as never
+
+  const inherit = (raw: Record<string, unknown>) =>
+    crmCampaignSaveDraftTool.inheritArgs?.(ctx, raw)
+
+  it('resolves the named draft, not the one in focus, ignoring case and accents', async () => {
+    listCampaigns.mockResolvedValue(
+      ok([
+        draft('camp-focus', 'Novidades Steel Q3'),
+        draft('camp-named', 'QA-Camp 416 Á'),
+        draft('camp-other', 'QA-Camp 416 Á', { createdById: 'someone-else' }),
+        draft('camp-sent', 'qa camp 416 a', { status: 'RUNNING' }),
+      ]),
+    )
+
+    expect(await inherit({ campaignName: 'qa-camp 416 a' })).toEqual({
+      campaignName: 'qa-camp 416 a',
+      campaignId: 'camp-named',
+    })
+  })
+
+  it('lets the named draft replace the id of the draft in focus', async () => {
+    listCampaigns.mockResolvedValue(
+      ok([draft('camp-focus', 'Foco'), draft('camp-named', 'Promo')]),
+    )
+
+    expect(
+      await inherit({ campaignId: 'camp-focus', campaignName: 'Promo' }),
+    ).toEqual({ campaignId: 'camp-named', campaignName: 'Promo' })
+  })
+
+  it('drops the id and refuses when the name matches no own draft', async () => {
+    listCampaigns.mockResolvedValue(ok([draft('camp-focus', 'Foco')]))
+    const inherited = await inherit({
+      campaignId: 'camp-focus',
+      campaignName: 'Promo',
+      whatsappText: 'oi',
+    })
+
+    expect(inherited?.campaignId).toBeUndefined()
+    const error = expectErr(
+      await run(crmCampaignSaveDraftTool, inherited ?? {}),
+      'VALIDATION_ERROR',
+    )
+    expect(toolErrorSummary(error)).toBe(
+      'Não achei um rascunho seu chamado “Promo”.',
+    )
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses two drafts with the same name and asks, hiding tool names from the chat', async () => {
+    listCampaigns.mockResolvedValue(
+      ok([draft('a', 'Promo'), draft('b', 'promo')]),
+    )
+    const raw = { campaignName: 'Promo', whatsappText: 'oi' }
+    const inherited = await inherit(raw)
+    expect(inherited).toEqual(raw)
+
+    const error = expectErr(
+      await previewOf(crmCampaignSaveDraftTool, inherited ?? {}),
+      'VALIDATION_ERROR',
+    )
+    expect(error.message).toContain('mais de uma campanha')
+    expect(toolErrorSummary(error)).toBe(
+      'Há mais de uma campanha chamada “Promo”.',
+    )
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses a name with no draft of the user and lists their drafts for the model', async () => {
+    listCampaigns.mockResolvedValue(ok([draft('a', 'Outra campanha')]))
+    const error = expectErr(
+      await run(crmCampaignSaveDraftTool, { campaignName: 'Promo' }),
+      'VALIDATION_ERROR',
+    )
+
+    expect(error.message).toContain('"Outra campanha"')
+    expect(toolErrorSummary(error)).toBe(
+      'Não achei um rascunho seu chamado “Promo”.',
+    )
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('shows the name of the campaign being updated on the card', async () => {
+    findCampaign.mockResolvedValue(ok({ name: 'QA-Camp 416' } as never))
+
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, {
+        campaignId: 'camp-named',
+        whatsappText: 'Olá',
+      }),
+    )
+
+    expect(preview.title).toBe('Atualizar o rascunho da campanha “QA-Camp 416”')
+    expect(preview.fields).toContainEqual(
+      expect.objectContaining({ label: 'Campanha', after: 'QA-Camp 416' }),
+    )
+    expect(preview.target).toMatchObject({ label: 'QA-Camp 416' })
   })
 })

@@ -79,4 +79,27 @@ describe('crm_list_mailing_lists', () => {
     )
     expect((out.data as { total: number }).total).toBe(1)
   })
+
+  it.each([
+    'qa-lista-i',
+    'QA-Lista-I',
+    'qa lista i',
+    'lista qa-lista-i',
+    'minhas listas qa-lista-i',
+  ])('finds a list whose name has a generic word: "%s"', async (query) => {
+    svc.list.mockResolvedValue(
+      ok([list({}), list({ id: 'ml3', name: 'qa-lista-i', memberCount: 1 })]),
+    )
+    const out = expectOk(await run(crmListMailingListsTool, { query }))
+    const data = out.data as { total: number; items: Array<{ id: string }> }
+    expect(data.total).toBe(1)
+    expect(data.items[0]?.id).toBe('ml3')
+  })
+
+  it('matches names with accents and any case', async () => {
+    const out = expectOk(
+      await run(crmListMailingListsTool, { query: 'PROSPECTS SAÚDE' }),
+    )
+    expect((out.data as { total: number }).total).toBe(1)
+  })
 })
