@@ -54,7 +54,7 @@ que o modelo não alcança.
 - O rascunho da campanha fica em `CrmCampaign` com status `DRAFT`, e não em
   `AiProcedure`, que modela passos conversacionais. É a mesma tabela que o
   disparo lê; salvar o rascunho não envia nem agenda nada.
-- Teto por importação como trava de segurança: 200 contatos, 10000 créditos
+- Teto por importação como trava de segurança: 200 contatos, 1000 créditos
   (teto) e 10 páginas de busca. Acima disso a importação é recusada.
 - A lista "sempre confirma" (`always-confirm.ts`) ignora o Autopilot: a
   importação só ocorre após o clique humano, em qualquer modo.
@@ -171,3 +171,10 @@ Acréscimo datado: o texto aceito acima não foi alterado; a decisão não mudou
   sem ter proposto.
 - O disparo não mudou: só PROPÕE, o cartão de confirmação é obrigatório em
   qualquer modo (inclusive Autopilot) e não existe ferramenta que envie direto.
+
+## Atualização 2026-12-23 (PR #426)
+
+O teto por importação feita por IA passa de 1000 para 10000 créditos, por
+pedido do dono do produto. Os 200 contatos por importação, as 10 páginas de
+busca e a confirmação na tela, em qualquer modo, continuam valendo. Com 200
+contatos o pior caso real é de cerca de 1800 créditos (200 x 9, com celular).
