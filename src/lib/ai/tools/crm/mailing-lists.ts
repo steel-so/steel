@@ -108,10 +108,15 @@ export const crmListMailingListsTool: SteelAiTool<
       { archived: args.includeArchived ? 'include' : 'exclude' },
     )
     if (!lists.ok) return lists
-    const needle = cleanQuery(args.query)
-    const filtered = lists.value.filter((list) =>
-      matchesList(needle, [list.name, list.description]),
-    )
+    // The words as typed first ("qa lista i" is a name); the generic words
+    // dropped only when nothing matches ("minhas listas de saude").
+    const typed = args.query ? squash(args.query) : undefined
+    const byName = (needle: string | undefined) =>
+      lists.value.filter((list) =>
+        matchesList(needle, [list.name, list.description]),
+      )
+    const exact = typed ? byName(typed) : []
+    const filtered = exact.length > 0 ? exact : byName(cleanQuery(args.query))
     const page = paginate(filtered, args, (list) => ({
       id: list.id,
       name: list.name,
