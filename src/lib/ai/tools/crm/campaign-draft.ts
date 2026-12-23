@@ -111,12 +111,13 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   async inheritArgs(ctx, args) {
     const said =
       typeof args.campaignName === 'string' ? args.campaignName.trim() : ''
-    if (!said || (typeof args.campaignId === 'string' && args.campaignId)) {
-      return args
-    }
-    // The NAMED draft wins over the one in focus; two with that name: ask.
+    if (!said) return args
+    // The NAMED draft always wins over an id (e.g. the draft in focus). One
+    // match replaces the id; none or several drop it, so the call is refused
+    // and the model asks, instead of editing the wrong campaign.
     const found = await draftsNamed(ctx, said)
-    return found?.length === 1 ? { ...args, campaignId: found[0]?.id } : args
+    const id = found?.length === 1 ? found[0]?.id : undefined
+    return { ...args, campaignId: id }
   },
   async preview(ctx, args) {
     if (!args.campaignId && args.campaignName) {

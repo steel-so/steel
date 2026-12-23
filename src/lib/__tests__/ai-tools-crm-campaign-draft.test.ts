@@ -402,10 +402,33 @@ describe('crm_campaign_save_draft with a campaign named by the user', () => {
     })
   })
 
-  it('keeps the id the model already has', async () => {
-    const raw = { campaignId: 'camp-1', campaignName: 'Promo' }
-    expect(await inherit(raw)).toEqual(raw)
-    expect(listCampaigns).not.toHaveBeenCalled()
+  it('lets the named draft replace the id of the draft in focus', async () => {
+    listCampaigns.mockResolvedValue(
+      ok([draft('camp-focus', 'Foco'), draft('camp-named', 'Promo')]),
+    )
+
+    expect(
+      await inherit({ campaignId: 'camp-focus', campaignName: 'Promo' }),
+    ).toEqual({ campaignId: 'camp-named', campaignName: 'Promo' })
+  })
+
+  it('drops the id and refuses when the name matches no own draft', async () => {
+    listCampaigns.mockResolvedValue(ok([draft('camp-focus', 'Foco')]))
+    const inherited = await inherit({
+      campaignId: 'camp-focus',
+      campaignName: 'Promo',
+      whatsappText: 'oi',
+    })
+
+    expect(inherited?.campaignId).toBeUndefined()
+    const error = expectErr(
+      await run(crmCampaignSaveDraftTool, inherited ?? {}),
+      'VALIDATION_ERROR',
+    )
+    expect(toolErrorSummary(error)).toBe(
+      'Não achei um rascunho seu chamado “Promo”.',
+    )
+    expect(save).not.toHaveBeenCalled()
   })
 
   it('refuses two drafts with the same name and asks, hiding tool names from the chat', async () => {
