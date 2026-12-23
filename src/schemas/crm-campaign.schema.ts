@@ -264,6 +264,19 @@ export const SaveCrmCampaignDraftSchema = z
     sendWeekdaysOnly: z.boolean().optional(),
     maxAttemptsPerLead: z.number().int().min(1).max(50).optional(),
     stopOnReply: z.boolean().optional(),
+    /**
+     * Start date (ISO 8601 WITH offset, e.g. 2026-12-24T09:00:00-03:00); null
+     * clears it. The future window is checked by `parseCampaignScheduledAt`
+     * (tool preview and draft service), not here, because it depends on now.
+     */
+    scheduledAt: z.iso
+      .datetime({
+        offset: true,
+        error:
+          'Informe a data em ISO 8601 com fuso, ex.: 2026-12-24T09:00:00-03:00. Se o usuário não deu data e hora claras, pergunte.',
+      })
+      .nullable()
+      .optional(),
   })
   .refine(
     (v) =>

@@ -1,9 +1,11 @@
 import type { z } from 'zod'
 import { validationError } from '@/src/errors'
 import { campaignStartedAt } from '@/src/lib/ai/campaign/draft-focus'
+import { formatCampaignStart } from '@/src/lib/crm-campaign/schedule'
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
+import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
   CrmCampaignLaunchService,
@@ -56,7 +58,7 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
   customerFacing: true,
   annotations: { destructiveHint: false, openWorldHint: true },
   description:
-    'SEMPRE use para disparar/mandar/enviar/executar/rodar campanha; não busque o rascunho antes, a ferramenta o acha sozinha. Só PROPÕE (não envia): cria a pendência com o resumo final (destinatários, janela, ritmo, limite, qualidade do número) que o usuário confirma, até no Autopilot. campaignId só com o id de crm_campaign_save_draft ou do card, nunca o nome; sem id, omita e passe campaignName se o usuário citou o nome. Nunca peça o id. Recusa se houver pendências, número ou template vermelho, limite estourado ou ninguém alcançável.',
+    'SEMPRE use para disparar/enviar/agendar/executar campanha (agendar: salve antes scheduledAt no rascunho); não busque o rascunho antes, a ferramenta o acha sozinha. Só PROPÕE (não envia): cria a pendência com o resumo final (destinatários, janela, ritmo, limite, qualidade) que o usuário confirma, até no Autopilot. campaignId só com o id de crm_campaign_save_draft ou do card, nunca o nome; sem id, omita e passe campaignName se o usuário citou o nome. Nunca peça o id. Recusa se houver pendências, número ou template vermelho, limite estourado ou ninguém alcançável.',
   parameters: {
     type: 'object',
     properties: {
@@ -85,6 +87,8 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       const message = await noDraftMessage(ctx)
       return err(validationError(message))
     }
+    const ahead = await startNotPassed(ctx, args.campaignId)
+    if (!ahead.ok) return ahead
     const plan = await CrmCampaignLaunchService.plan(
       ctx.actorId,
       ctx.workspaceId,
@@ -92,9 +96,15 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
     )
     if (!plan.ok) return unknownDraftHint(refusal(plan))
     const p = plan.value
+    const when = p.scheduledAt ? formatCampaignStart(p.scheduledAt) : null
+    const effect = when
+      ? `Confirmar AGENDA o envio para ${when}: nessa hora as mensagens saem`
+      : 'Confirmar ENVIA as mensagens'
     return ok({
-      title: `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
-      summary: `Confirmar ENVIA as mensagens a pessoas de fora, respeitando descadastro, janela e ritmo. ${declarationOf(p)} ${CAMPAIGN_OPT_IN_NOTICE}`,
+      title: when
+        ? `Agendar o disparo da campanha “${p.name}” para ${when} (${p.messages} destinatário(s))`
+        : `Iniciar o disparo da campanha “${p.name}” para ${p.messages} destinatário(s)`,
+      summary: `${effect} a pessoas de fora, respeitando descadastro, janela e ritmo. ${declarationOf(p)} ${CAMPAIGN_OPT_IN_NOTICE}`,
       fields: afterFields(fieldsOf(p)),
       target: { type: 'crm_campaign', id: p.campaignId, label: p.name },
     })
@@ -104,6 +114,10 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       const message = await noDraftMessage(ctx)
       return err(validationError(message))
     }
+    // The card may sit pending past the start: never turn a schedule into an
+    // immediate send behind the user's back.
+    const ahead = await startNotPassed(ctx, args.campaignId)
+    if (!ahead.ok) return ahead
     const launched = await CrmCampaignLaunchService.launch(
       ctx.actorId,
       ctx.workspaceId,
@@ -120,6 +134,28 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       target: { type: 'crm_campaign', id, label: name },
     })
   },
+}
+
+/**
+ * A draft scheduled for a time that already passed would start sending right
+ * away (the launch only schedules a FUTURE start). Refused, so the model asks
+ * for a new time. A draft with no start keeps starting on confirm.
+ */
+async function startNotPassed(
+  ctx: AiToolContext,
+  campaignId: string,
+): Promise<Result<true>> {
+  const found = await CrmCampaignService.get(
+    ctx.actorId,
+    ctx.workspaceId,
+    campaignId,
+  )
+  if (!found.ok) return unknownDraftHint(found)
+  const { scheduledAt } = found.value
+  if (!scheduledAt || new Date(scheduledAt) > new Date()) return ok(true)
+  const when = formatCampaignStart(scheduledAt)
+  const message = `O horário agendado (${when}) já passou e o disparo começaria agora. Avise o usuário e pergunte o novo horário; depois salve de novo com crm_campaign_save_draft (scheduledAt) e proponha o disparo. Se ele quiser enviar agora, salve scheduledAt como null.`
+  return err(validationError(message))
 }
 
 function normalizeName(value: string): string {
@@ -262,6 +298,7 @@ function refusal<T>(result: Result<T>): Result<T> {
 }
 
 function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
+  const start = p.scheduledAt ? formatCampaignStart(p.scheduledAt) : null
   const { email, whatsapp } = p.reach
   const weekdays = p.sendWeekdaysOnly ? ' (só dias úteis)' : ''
   const window =
@@ -283,7 +320,7 @@ function fieldsOf(p: CrmCampaignLaunchPlanDTO): [string, unknown][] {
     ['Remetente do e-mail', p.emailFrom],
     ['Janela de envio', window],
     ['Intervalo (s)', p.sendIntervalSeconds],
-    ['Início', p.scheduledAt ?? 'Ao confirmar'],
+    ['Início', start ?? 'Ao confirmar'],
     [
       'Limite do plano restante',
       p.planRemaining === null

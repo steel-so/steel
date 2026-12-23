@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
 import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { crmCampaignSaveDraftTool } from '@/src/lib/ai/tools/crm/campaign-draft'
@@ -262,5 +262,103 @@ describe('crm_campaign_save_draft', () => {
   it('propagates the service refusal (permission, locked campaign)', async () => {
     save.mockResolvedValue(err(forbiddenErr))
     expectErr(await run(crmCampaignSaveDraftTool, args), 'FORBIDDEN')
+  })
+})
+
+describe('crm_campaign_save_draft scheduling', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-23T15:00:00Z'))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  type Preview = { fields?: { label: string; after?: string | null }[] }
+  const fieldsOf = (preview: Preview) =>
+    Object.fromEntries((preview.fields ?? []).map((f) => [f.label, f.after]))
+
+  it('tells the model how to send the date, and asks instead of guessing', () => {
+    const props = (
+      crmCampaignSaveDraftTool.parameters as {
+        properties: Record<string, { description?: string }>
+      }
+    ).properties
+    expect(Object.keys(props)).toContain('scheduledAt')
+    expect(props.scheduledAt.description).toContain('ISO 8601')
+    expect(props.scheduledAt.description).toContain('-03:00')
+    expect(props.scheduledAt.description).toContain('pergunte')
+    expect(crmCampaignSaveDraftTool.description).toContain('scheduledAt')
+  })
+
+  it('shows the start in São Paulo time in the preview', async () => {
+    const preview = expectOk(
+      await previewOf(crmCampaignSaveDraftTool, {
+        ...args,
+        scheduledAt: '2026-12-24T12:00:00Z',
+      }),
+    )
+
+    expect(save).not.toHaveBeenCalled()
+    expect(fieldsOf(preview).Início).toBe('24/12/2026 09:00 (Brasília)')
+    expect(preview.summary).toContain('nada é enviado agora')
+  })
+
+  it('has no start field when the call carries no date', async () => {
+    const preview = expectOk(await previewOf(crmCampaignSaveDraftTool, args))
+
+    expect(fieldsOf(preview)).not.toHaveProperty('Início')
+  })
+
+  it('refuses a past date in the preview, telling the model to ask', async () => {
+    const error = expectErr(
+      await previewOf(crmCampaignSaveDraftTool, {
+        ...args,
+        scheduledAt: '2026-12-22T09:00:00-03:00',
+      }),
+      'VALIDATION_ERROR',
+    )
+
+    expect(error.message).toContain('Pergunte ao usuário')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('refuses a date with no offset or in no ISO form at parse time', () => {
+    for (const scheduledAt of ['2026-12-24T09:00:00', 'amanhã 9h']) {
+      const error = expectErr(
+        crmCampaignSaveDraftTool.parse({ ...args, scheduledAt }),
+        'VALIDATION_ERROR',
+      )
+      expect(error.message).toContain('pergunte')
+    }
+  })
+
+  it('passes the date to the service and says it only schedules on confirm', async () => {
+    save.mockResolvedValue(ok({ ...saved, issues: [] }))
+    const scheduledAt = '2026-12-24T09:00:00-03:00'
+
+    const out = expectOk(
+      await run(crmCampaignSaveDraftTool, { ...args, scheduledAt }),
+    )
+
+    expect(save).toHaveBeenCalledWith(
+      ctx.actorId,
+      WS,
+      expect.objectContaining({ scheduledAt }),
+    )
+    expect(out.summary).toContain(
+      'Início guardado: 24/12/2026 09:00 (Brasília)',
+    )
+    expect(out.summary).toContain('crm_campaign_propose_launch')
+  })
+
+  it('without a date the launch still starts on confirm (no schedule text)', async () => {
+    save.mockResolvedValue(ok({ ...saved, issues: [] }))
+
+    const out = expectOk(await run(crmCampaignSaveDraftTool, args))
+
+    expect(save.mock.calls[0][2]).not.toHaveProperty('scheduledAt')
+    expect(out.summary).not.toContain('Início guardado')
   })
 })
