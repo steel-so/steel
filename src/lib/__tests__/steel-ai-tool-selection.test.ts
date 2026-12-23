@@ -1501,6 +1501,14 @@ describe('scheduling a campaign launch', () => {
     extra: { campaignFocus?: boolean; previousMessages?: string[] } = {},
   ) => names(selectSteelAiTools({ available, message, ...extra }).tools)
 
+  it('keeps the choice card available to ask "agora ou agendar?" on a launch', () => {
+    for (const text of ['envia a campanha', 'dispara a campanha Natal']) {
+      const offered = pick(text, { campaignFocus: true })
+      expect(offered).toContain('crm_campaign_propose_launch')
+      expect(offered).toContain('ask_user_choice')
+    }
+  })
+
   it.each([
     'agende a campanha para amanhã às 9h',
     'agendar a campanha de natal para sexta 10h',
