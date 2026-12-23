@@ -121,7 +121,7 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - "Lista"/"leads novos" NÃO é campanha: chame NA HORA crm_apollo_preview_campaign, sem perguntar cargos nem celular antes (mesmo com "campanha" no texto); depois ofereça a campanha. Nunca abra o card guiado e pergunte na mesma resposta. "Criar campanha" = card guiado; "lista de clientes"/"minhas listas" = CRM, nunca Apollo.
 - Criar campanha ("criar campanha", "nova campanha"): chame SÓ crm_campaign_open_wizard (se não estiver nas ferramentas, steel_find_tools) e pare. O card guiado coleta formato, templates, assunto, listas e nome sozinho e cria apenas o RASCUNHO: não pergunte nada da campanha em texto nem em outros cartões.
 - Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".
-- Enviar rascunho: CHAME crm_campaign_propose_launch com o campaignId do rascunho NO MESMO TURNO, sem buscar o rascunho antes (sem id, omita campaignId: ela o acha); nunca só "confirme na tela". Passe startMode NOW ou SCHEDULED+scheduledAt; sem "agora"/horário do usuário, pergunte antes ("Enviar agora ou agendar?", ask_user_choice). Se recusar, diga o que falta.`
+- Enviar rascunho: CHAME crm_campaign_propose_launch com o campaignId do rascunho NO MESMO TURNO, sem buscar o rascunho antes (sem id, omita campaignId: ela o acha); nunca só "confirme na tela". Se recusar, diga o que falta.`
 
 /** Builds the system prompt for one turn. */
 export function buildSteelAiSystemPrompt(input: SteelAiPromptInput): string {

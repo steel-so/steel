@@ -393,10 +393,16 @@ describe('crm_campaign_propose_launch', () => {
 
   it('builds the preview from the recomputed plan, never from model text', async () => {
     plan.mockResolvedValue(ok(planDto))
-    const forged = { campaignId: 'camp-1', messages: 1, reachable: 1, summary: 'x' }
+    const forged = {
+      campaignId: 'camp-1',
+      startMode: 'NOW',
+      messages: 1,
+      reachable: 1,
+      summary: 'x',
+    }
 
     const parsed = expectOk(crmCampaignProposeLaunchTool.parse(forged))
-    expect(parsed).toEqual({ campaignId: 'camp-1' })
+    expect(parsed).toEqual({ campaignId: 'camp-1', startMode: 'NOW' })
 
     const preview = expectOk(await previewOf(crmCampaignProposeLaunchTool, forged))
 
