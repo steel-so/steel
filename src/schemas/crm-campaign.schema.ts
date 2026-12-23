@@ -221,6 +221,8 @@ function asChannelList(value: unknown): unknown {
 export const SaveCrmCampaignDraftSchema = z
   .object({
     campaignId: z.string().min(1).optional(),
+    /** An existing draft the user NAMED; the tool resolves it to campaignId. */
+    campaignName: z.string().trim().min(1).max(120).optional(),
     name: z.string().trim().min(1).max(120).optional(),
     channel: CrmCampaignChannelEnum.optional(),
     /**
@@ -280,7 +282,9 @@ export const SaveCrmCampaignDraftSchema = z
   })
   .refine(
     (v) =>
-      Boolean(v.campaignId) || Boolean(v.name && (v.channel || v.channels)),
+      Boolean(v.campaignId) ||
+      Boolean(v.campaignName) ||
+      Boolean(v.name && (v.channel || v.channels)),
     {
       message: 'Para criar um rascunho informe name e channel (ou channels)',
       path: ['name'],
