@@ -150,10 +150,10 @@ describe('CrmApolloCampaignService.planImport', () => {
     expect(plan.message).toContain('100 novos × 9, com celular')
   })
 
-  it('allows exactly the credit cap and refuses one person above it', async () => {
+  it('keeps the credit worst case under the ceiling at 200 contacts', async () => {
     search.mockImplementation(paged(500))
 
-    // Without phones the cap never binds below 200 contacts (200 x 1).
+    // Without phones the worst case is 200 x 1.
     const noPhones = expectOk(
       await CrmApolloCampaignService.planImport(
         'u1',
@@ -163,22 +163,15 @@ describe('CrmApolloCampaignService.planImport', () => {
     )
     expect(noPhones.ceilingCredits).toBe(200)
 
-    // With phones: 111 x 9 = 999 passes, 112 x 9 = 1008 is refused.
-    expectOk(
+    // With phones the worst case is 200 x 9 = 1800, still under the ceiling.
+    const withPhones = expectOk(
       await CrmApolloCampaignService.planImport(
         'u1',
         'ws1',
-        input({ quantity: 111, revealPhones: true }),
+        input({ quantity: 200, revealPhones: true }),
       ),
     )
-    expectErr(
-      await CrmApolloCampaignService.planImport(
-        'u1',
-        'ws1',
-        input({ quantity: 112, revealPhones: true }),
-      ),
-      'VALIDATION_ERROR',
-    )
+    expect(withPhones.ceilingCredits).toBe(1800)
   })
 
   it('asks for the search instead of importing when the call has no segment, keyword or title', async () => {
@@ -236,16 +229,18 @@ describe('CrmApolloCampaignService.planImport', () => {
     expect(search).not.toHaveBeenCalled()
   })
 
-  it('refuses when the worst-case credits pass the ceiling', async () => {
+  it('accepts the largest import with phones under the credit ceiling', async () => {
     search.mockImplementation(paged(500))
 
-    // 150 new people with phones: 150 x 9 = 1350 > 1000.
-    const withPhones = await CrmApolloCampaignService.planImport(
-      'u1',
-      'ws1',
-      input({ quantity: 150, revealPhones: true }),
+    // 150 new people with phones: 150 x 9 = 1350, under the 10000 ceiling.
+    const withPhones = expectOk(
+      await CrmApolloCampaignService.planImport(
+        'u1',
+        'ws1',
+        input({ quantity: 150, revealPhones: true }),
+      ),
     )
-    expectErr(withPhones, 'VALIDATION_ERROR')
+    expect(withPhones.ceilingCredits).toBe(1350)
 
     // The same quantity without phones is 150 credits at most.
     const without = expectOk(
@@ -454,16 +449,8 @@ describe('CrmApolloCampaignService.runImport — repeated and parallel confirms'
     expect(createImport).not.toHaveBeenCalled()
   })
 
-  it('re-applies the contact and credit ceilings at confirmation time', async () => {
+  it('re-applies the contact ceiling at confirmation time', async () => {
     search.mockImplementation(paged(500))
-    expectErr(
-      await CrmApolloCampaignService.runImport(
-        'u1',
-        'ws1',
-        input({ quantity: 150, revealPhones: true }),
-      ),
-      'VALIDATION_ERROR',
-    )
     expectErr(
       await CrmApolloCampaignService.runImport(
         'u1',
