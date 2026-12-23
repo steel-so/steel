@@ -334,13 +334,18 @@ const LAUNCH_VERBS =
   'iniciar|inicie|enviar|envie'
 // "Mandar/executar/rodar/publicar/ativar" launch only when aimed at a
 // campaign ("pode executar a campanha"), so "manda o resumo" is no launch.
-const CAMPAIGN_VERBS =
-  'mandar|manda|mande|executar|executa|execute|rodar|roda|rode|publicar|publica|publique|ativar|ativa|ative'
+// "Agendar/programar" schedule the launch of a campaign (the model sends the
+// date to the draft); with a bare noun ("agende uma reunião") they are not.
+const SCHEDULE_VERBS = 'agendar|agende|agendem|programar|programe|programem'
+const CAMPAIGN_VERBS = `mandar|manda|mande|executar|executa|execute|rodar|roda|rode|publicar|publica|publique|ativar|ativa|ative|${SCHEDULE_VERBS}`
 const LAUNCH_INTENT = new RegExp(
   `\\b(${LAUNCH_VERBS})\\b|\\b(${CAMPAIGN_VERBS})\\b( \\w+){0,2} (campanhas?|rascunhos?|disparos?)\\b|\\bpode (mandar|executar|rodar|publicar|ativar|ir)\\b` +
     // "faz o envio da qa-e2e-camp": the noun form, by name or by campaign.
     '|\\b(faz|faca|fazer|pedir|pedindo|quero|preciso|vamos|pode fazer)' +
-    ' (o )?envio\\b',
+    ' (o )?envio\\b' +
+    // "agenda a campanha": the present tense needs an article, so "minha
+    // agenda de campanhas" (an appointment book) stays out.
+    '|\\b(agenda|programa) (a|o|essa|esse|esta|este|minha|nossa|uma|um)( \\w+)? (campanhas?|rascunhos?|disparos?)\\b',
 )
 
 /** "sem enviar nada", "não dispare": a negated launch is not a launch. */
@@ -368,6 +373,41 @@ export function deniesLaunch(text: string): boolean {
 /** The text talks about a campaign or its draft ("rascunho criado"). */
 const CAMPAIGN_WORDS = /\b(campanhas?|rascunhos?|disparos?)\b/
 
+/** Things that are scheduled that are not a campaign launch. */
+const NOT_CAMPAIGN_SCHEDULE =
+  /\b(reunia\w*|demo\w*|call|ligac\w*|visita|compromisso|tarefa|lembrete|evento|atendimento|consulta|agenda)\b/
+
+/** The text asks to SCHEDULE (not only to launch): the draft needs a date. */
+const SCHEDULE_ASK = new RegExp(`\\b(${SCHEDULE_VERBS}|agenda|programa)\\b`)
+
+function asksSchedule(text: string): boolean {
+  return SCHEDULE_ASK.test(normalizeText(text).replace(NEGATED_LAUNCH, ' '))
+}
+
+/**
+ * "Agende para amanhã às 9h" with no noun, said about a campaign in focus,
+ * in the previous message or pinned: still a launch (scheduled). Without a
+ * campaign around it, or about a meeting/appointment, it is not.
+ */
+export function wantsCampaignSchedule(
+  text: string,
+  previous?: string,
+  pinned: readonly string[] = [],
+  campaignFocus = false,
+): boolean {
+  const normalized = normalizeText(text)
+  const asked = new RegExp(`\\b(${SCHEDULE_VERBS})\\b`).test(
+    normalized.replace(NEGATED_LAUNCH, ' '),
+  )
+  if (!asked || NOT_CAMPAIGN_SCHEDULE.test(normalized)) return false
+  return (
+    campaignFocus ||
+    CAMPAIGN_WORDS.test(normalized) ||
+    (previous !== undefined && CAMPAIGN_WORDS.test(normalizeText(previous))) ||
+    pinned.some((name) => name.startsWith('crm_campaign_'))
+  )
+}
+
 /**
  * "Show, rascunho criado, podemos enviar agora?": a launch ask about a
  * campaign draft. It offers `crm_campaign_propose_launch` (which only
@@ -379,7 +419,12 @@ export function wantsDraftLaunch(
   pinned: readonly string[] = [],
   campaignFocus = false,
 ): boolean {
-  if (!hasLaunchIntent(text)) return false
+  if (
+    !hasLaunchIntent(text) &&
+    !wantsCampaignSchedule(text, previous, pinned, campaignFocus)
+  ) {
+    return false
+  }
   return (
     campaignFocus ||
     CAMPAIGN_WORDS.test(normalizeText(text)) ||
@@ -652,6 +697,7 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
         tool.name === 'crm_campaign_propose_launch' &&
         (launchDenied ||
           (!input.campaignFocus &&
+            !draftLaunch &&
             !hasLaunchIntent(input.message) &&
             !(previous !== undefined && hasLaunchIntent(previous))))
       ) &&
@@ -708,6 +754,10 @@ export function selectSteelAiTools(input: ToolSelectionInput): ToolSelection {
     ...(importFollowUp ? ['crm_apollo_propose_import'] : []),
     ...(draftLaunch || (input.campaignFocus && !launchDenied)
       ? ['crm_campaign_propose_launch']
+      : []),
+    // Scheduling stores the date in the draft before the launch is proposed.
+    ...(draftLaunch && asksSchedule(input.message)
+      ? ['crm_campaign_save_draft']
       : []),
     ...(myLists ? ['crm_list_mailing_lists'] : []),
     ...(listBuild

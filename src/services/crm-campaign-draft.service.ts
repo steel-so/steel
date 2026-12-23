@@ -2,6 +2,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { validationError } from '@/src/errors'
+import { parseCampaignScheduledAt } from '@/src/lib/crm-campaign/schedule'
 import { err, ok, type Result } from '@/src/lib/result'
 import type {
   SaveCrmCampaignDraftInput,
@@ -59,7 +60,10 @@ async function assertKnownLists(
  * isolation are those of `CrmCampaignService` (CRM > email).
  */
 
-function toUpdate(input: SaveCrmCampaignDraftInput): UpdateCrmCampaignDTO {
+function toUpdate(
+  input: SaveCrmCampaignDraftInput,
+  scheduledAt: Date | null | undefined,
+): UpdateCrmCampaignDTO {
   const dto: UpdateCrmCampaignDTO = {}
   if (input.name !== undefined) dto.name = input.name
   const channels = input.channels ?? (input.channel ? [input.channel] : null)
@@ -116,6 +120,7 @@ function toUpdate(input: SaveCrmCampaignDraftInput): UpdateCrmCampaignDTO {
     dto.maxAttemptsPerLead = input.maxAttemptsPerLead
   }
   if (input.stopOnReply !== undefined) dto.stopOnReply = input.stopOnReply
+  if (scheduledAt !== undefined) dto.scheduledAt = scheduledAt
   return dto
 }
 
@@ -132,6 +137,15 @@ export const CrmCampaignDraftService = {
       input.mailingListIds,
     )
     if (!known.ok) return known
+    // Checked again here: the time may have passed between preview and click.
+    let scheduledAt: Date | null | undefined
+    if (typeof input.scheduledAt === 'string') {
+      const when = parseCampaignScheduledAt(input.scheduledAt)
+      if (!when.ok) return when
+      scheduledAt = when.value
+    } else if (input.scheduledAt === null) {
+      scheduledAt = null
+    }
     let campaignId = input.campaignId
     let created = false
     if (!campaignId) {
@@ -147,7 +161,7 @@ export const CrmCampaignDraftService = {
       actorId,
       workspaceId,
       campaignId,
-      toUpdate(input),
+      toUpdate(input, scheduledAt),
     )
     if (!saved.ok) {
       // Do not leave an empty draft behind when its first save is refused.
@@ -177,6 +191,7 @@ export const CrmCampaignDraftService = {
         channels,
         lists: campaign.audience.mailingListIds.length,
         issues: campaign.issues.length,
+        scheduled: Boolean(scheduledAt),
       },
     })
     logger.info(

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { forbidden } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
@@ -374,5 +374,102 @@ describe('CrmCampaignDraftService.save', () => {
     expect(logged).toContain('"actorId"')
     expect(logged).not.toContain('texto-secreto')
     expect(logged).not.toContain('privado')
+  })
+})
+
+describe('CrmCampaignDraftService.save scheduling', () => {
+  const NOW = new Date('2026-12-23T15:00:00Z')
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('only takes an ISO 8601 date with an offset (or null to clear)', () => {
+    const ok = (scheduledAt: unknown) =>
+      SaveCrmCampaignDraftSchema.safeParse({ campaignId: 'c', scheduledAt })
+        .success
+    expect(ok('2026-12-24T09:00:00-03:00')).toBe(true)
+    expect(ok('2026-12-24T12:00:00Z')).toBe(true)
+    expect(ok(null)).toBe(true)
+    expect(ok('2026-12-24T09:00:00')).toBe(false)
+    expect(ok('amanhã às 9h')).toBe(false)
+    expect(ok('')).toBe(false)
+  })
+
+  it('stores a future start on the draft (and nothing else changes)', async () => {
+    update.mockResolvedValue(ok(detail()))
+
+    expectOk(
+      await CrmCampaignDraftService.save(
+        'u1',
+        'ws-1',
+        parse({
+          campaignId: 'camp-1',
+          scheduledAt: '2026-12-24T09:00:00-03:00',
+        }),
+      ),
+    )
+
+    const [, , , dto] = update.mock.calls[0]
+    expect(dto.scheduledAt).toEqual(new Date('2026-12-24T12:00:00Z'))
+  })
+
+  it('does not touch the start when the call has no scheduledAt', async () => {
+    update.mockResolvedValue(ok(detail()))
+
+    await CrmCampaignDraftService.save(
+      'u1',
+      'ws-1',
+      parse({ campaignId: 'camp-1', emailSubject: 'x' }),
+    )
+
+    expect(update.mock.calls[0][3]).not.toHaveProperty('scheduledAt')
+  })
+
+  it('clears the start with null', async () => {
+    update.mockResolvedValue(ok(detail()))
+
+    await CrmCampaignDraftService.save(
+      'u1',
+      'ws-1',
+      parse({ campaignId: 'camp-1', scheduledAt: null }),
+    )
+
+    expect(update.mock.calls[0][3].scheduledAt).toBeNull()
+  })
+
+  it.each([
+    ['in the past', '2026-12-22T09:00:00-03:00'],
+    ['less than 5 minutes ahead', '2026-12-23T15:03:00Z'],
+    ['more than 90 days ahead', '2027-04-01T09:00:00-03:00'],
+  ])('refuses a start %s before creating anything', async (_label, when) => {
+    const result = await CrmCampaignDraftService.save(
+      'u1',
+      'ws-1',
+      parse({ name: 'X', channel: 'EMAIL', scheduledAt: when }),
+    )
+
+    const error = expectErr(result, 'VALIDATION_ERROR')
+    expect(error.message).toContain('Pergunte ao usuário')
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('accepts a start 5 minutes and 90 days ahead', async () => {
+    update.mockResolvedValue(ok(detail()))
+    for (const when of ['2026-12-23T15:05:00Z', '2027-03-23T15:00:00Z']) {
+      expectOk(
+        await CrmCampaignDraftService.save(
+          'u1',
+          'ws-1',
+          parse({ campaignId: 'camp-1', scheduledAt: when }),
+        ),
+      )
+    }
   })
 })

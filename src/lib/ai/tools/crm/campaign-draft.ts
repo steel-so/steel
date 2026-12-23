@@ -1,5 +1,9 @@
 import type { z } from 'zod'
-import { ok } from '@/src/lib/result'
+import {
+  formatCampaignStart,
+  parseCampaignScheduledAt,
+} from '@/src/lib/crm-campaign/schedule'
+import { err, ok } from '@/src/lib/result'
 import { SaveCrmCampaignDraftSchema } from '@/src/schemas/crm-campaign.schema'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
@@ -31,7 +35,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
   kind: 'CREATE',
   annotations: { destructiveHint: false },
   description:
-    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado nem agendado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Retorna o que falta para iniciar e o próximo passo.',
+    'Cria ou atualiza o RASCUNHO de uma campanha do CRM; nada é enviado. Criar: name e channel (WHATSAPP ou EMAIL) ou channels com os dois (WhatsApp exige o módulo Comunicação). Editar: campaignId e só o que muda. Público: mailingListIds com ids REAIS das listas (mailingListId; NUNCA invente: pergunte por cartão). Conteúdo: template ou texto do canal. Link opcional: formId OU externalUrl. Cadência: sendIntervalSeconds, janela, sendWeekdaysOnly, maxAttemptsPerLead, stopOnReply. Agendar: scheduledAt. Retorna o que falta.',
   parameters: {
     type: 'object',
     properties: {
@@ -57,7 +61,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
         type: 'array',
         items: { type: 'string' },
         description:
-          'Ids reais das listas do público (nunca inventados): vêm da importação do Apollo ou da lista de listas devolvida no erro.',
+          'Ids reais das listas (do Apollo ou do erro); nunca invente.',
       },
       whatsappConnectionId: { type: 'string' },
       whatsappTemplateId: { type: 'string' },
@@ -85,20 +89,30 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
       sendWeekdaysOnly: { type: 'boolean' },
       maxAttemptsPerLead: { type: 'integer', minimum: 1, maximum: 50 },
       stopOnReply: { type: 'boolean' },
+      scheduledAt: {
+        type: ['string', 'null'],
+        description:
+          'Início ISO 8601 com fuso (-03:00 se omitido), do "Agora"; vago: pergunte. null limpa.',
+      },
     },
     additionalProperties: false,
   },
   permission: { resource: 'email', action: 'CREATE' },
   parse: zodParser(SaveCrmCampaignDraftSchema),
   async preview(ctx, args) {
+    if (typeof args.scheduledAt === 'string') {
+      const when = parseCampaignScheduledAt(args.scheduledAt)
+      if (!when.ok) return when
+    }
     const creating = !args.campaignId
     const names = await namesOf(ctx.workspaceId, args)
     return ok({
       title: creating
         ? `Criar rascunho da campanha “${args.name}”`
         : 'Atualizar o rascunho da campanha',
-      summary:
-        'Só salva o rascunho: nada é enviado nem agendado. O disparo é um passo separado, com confirmação própria.',
+      summary: args.scheduledAt
+        ? 'Só salva o rascunho com a data de início: nada é enviado agora. O agendamento só vale quando o disparo for confirmado, em um passo separado.'
+        : 'Só salva o rascunho: nada é enviado nem agendado. O disparo é um passo separado, com confirmação própria.',
       fields: afterFields([
         ['Nome', args.name],
         ['Canal', channelsLabel(args)],
@@ -111,6 +125,7 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
         ['Intervalo (s)', args.sendIntervalSeconds],
         ['Janela de envio (h)', windowOf(args)],
         ['Só dias úteis', args.sendWeekdaysOnly],
+        ['Início', startOf(args.scheduledAt)],
       ]),
       target: {
         type: 'crm_campaign',
@@ -127,9 +142,12 @@ export const crmCampaignSaveDraftTool: SteelAiTool<
     )
     if (!saved.ok) return saved
     const { id, name, created, issues } = saved.value
+    const start = args.scheduledAt
+      ? ` Início guardado: ${formatCampaignStart(args.scheduledAt)}; só agenda quando o usuário confirmar o disparo (crm_campaign_propose_launch).`
+      : ''
     return ok({
       data: saved.value,
-      summary: `${created ? 'Rascunho criado' : 'Rascunho atualizado'}: “${name}”. ${
+      summary: `${created ? 'Rascunho criado' : 'Rascunho atualizado'}: “${name}”.${start} ${
         issues.length > 0
           ? `Falta para iniciar:\n${describeCampaignIssues(issues)}\n${NEXT_STEP}`
           : 'Pronto para iniciar o disparo (outro passo, com confirmação).'
@@ -169,6 +187,12 @@ function channelsLabel(args: {
 }): string | null {
   const list = args.channels ?? (args.channel ? [args.channel] : [])
   return list.length > 0 ? list.map((c) => CHANNEL_LABEL[c]).join(' e ') : null
+}
+
+function startOf(value: string | null | undefined): string | null {
+  if (value === undefined) return null
+  if (value === null) return 'Sem data (inicia ao confirmar)'
+  return formatCampaignStart(value)
 }
 
 function windowOf(args: {

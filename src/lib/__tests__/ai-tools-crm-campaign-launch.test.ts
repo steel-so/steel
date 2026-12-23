@@ -124,6 +124,36 @@ describe('crm_campaign_propose_launch', () => {
     )
   })
 
+  it('shows a scheduled start in São Paulo time and says it schedules', async () => {
+    plan.mockResolvedValue(
+      ok({ ...planDto, scheduledAt: '2026-12-24T12:00:00.000Z' }),
+    )
+
+    const preview = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(fieldOf(preview.fields, 'Início')).toBe(
+      '24/12/2026 09:00 (Brasília)',
+    )
+    expect(preview.title).toContain('Agendar o disparo')
+    expect(preview.title).toContain('24/12/2026 09:00 (Brasília)')
+    expect(preview.summary).toContain('AGENDA o envio para 24/12/2026 09:00')
+    expect(preview.summary).toContain('não prova de consentimento')
+    expect(launch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the immediate wording when the plan has no start', async () => {
+    plan.mockResolvedValue(ok(planDto))
+
+    const preview = expectOk(
+      await previewOf(crmCampaignProposeLaunchTool, { campaignId: 'camp-1' }),
+    )
+
+    expect(preview.title).toContain('Iniciar o disparo')
+    expect(preview.summary).toContain('ENVIA as mensagens')
+  })
+
   it('builds the preview from the recomputed plan, never from model text', async () => {
     plan.mockResolvedValue(ok(planDto))
     const forged = { campaignId: 'camp-1', messages: 1, reachable: 1, summary: 'x' }

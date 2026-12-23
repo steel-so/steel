@@ -15,6 +15,7 @@ import {
 import {
   compactSchema,
   compactToolSpec,
+  deniesLaunch,
   detectModules,
   estimateTokens,
   FIND_TOOLS_MAX_RESULTS,
@@ -1486,6 +1487,102 @@ describe('building a mailing list from leads already in the CRM', () => {
   it('keeps the first turn under the token budget', () => {
     expect(
       firstTurnTokens('cria a lista Clientes VIP e adiciona os leads'),
+    ).toBeLessThan(5_000)
+  })
+})
+
+describe('scheduling a campaign launch', () => {
+  const available = [
+    ...availableTools(FULL_ACCESS, 'AGENT', STEEL_AI_TOOLS),
+    ...availableTools(FULL_ACCESS, 'AGENT', CHOICE_AI_TOOLS),
+  ]
+  const pick = (
+    message: string,
+    extra: { campaignFocus?: boolean; previousMessages?: string[] } = {},
+  ) => names(selectSteelAiTools({ available, message, ...extra }).tools)
+
+  it.each([
+    'agende a campanha para amanhã às 9h',
+    'agendar a campanha de natal para sexta 10h',
+    'programe o disparo para segunda 14h',
+    'quero programar a campanha para o dia 24',
+    'agenda a campanha para amanhã 9h',
+    'agende o rascunho para as 8h',
+  ])('reads "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(true)
+    expect(wantsNewCampaign(text)).toBe(false)
+  })
+
+  it.each([
+    'agende uma reunião para amanhã às 9h',
+    'agenda uma demo com o lead para segunda',
+    'qual a minha agenda de campanhas',
+    'agende uma reunião sobre a campanha de natal',
+    'programa a ligação para amanhã',
+    'não agende a campanha',
+    'sem agendar nada ainda',
+  ])('does not read "%s" as a launch', (text) => {
+    expect(hasLaunchIntent(text)).toBe(false)
+  })
+
+  it.each(['não agende a campanha ainda', 'sem agendar nada ainda'])(
+    'denies the launch on "%s"',
+    (text) => {
+      expect(deniesLaunch(text)).toBe(true)
+      expect(pick(text, { campaignFocus: true })).not.toContain(
+        'crm_campaign_propose_launch',
+      )
+    },
+  )
+
+  it.each([
+    'agende a campanha para amanhã às 9h',
+    'programe o disparo para segunda 14h',
+  ])('offers the launch and draft tools for "%s"', (text) => {
+    const picked = pick(text)
+    expect(picked).toContain('crm_campaign_propose_launch')
+    expect(picked).toContain('crm_campaign_save_draft')
+    expect(picked).not.toContain('crm_campaign_open_wizard')
+  })
+
+  it('offers the launch tool on a bare "agende para amanhã 9h" about a campaign', () => {
+    const text = 'agende para amanhã às 9h'
+    expect(wantsDraftLaunch(text)).toBe(false)
+    expect(wantsDraftLaunch(text, undefined, [], true)).toBe(true)
+    expect(
+      wantsDraftLaunch(text, 'Rascunho da campanha criado. Falta o horário.'),
+    ).toBe(true)
+    expect(
+      pick(text, { previousMessages: ['A campanha está pronta para enviar.'] }),
+    ).toContain('crm_campaign_propose_launch')
+    expect(pick(text, { campaignFocus: true })).toContain(
+      'crm_campaign_propose_launch',
+    )
+  })
+
+  it.each([
+    'agende uma reunião com o cliente',
+    'agenda uma ligação para amanhã',
+    'agende uma visita para segunda',
+  ])('keeps "%s" an appointment, even right after a campaign talk', (text) => {
+    const previous = 'Rascunho da campanha criado.'
+    expect(wantsDraftLaunch(text, previous)).toBe(false)
+    expect(wantsDraftLaunch(text, previous, [], true)).toBe(false)
+    expect(pick(text, { previousMessages: [previous] })).not.toContain(
+      'crm_campaign_propose_launch',
+    )
+  })
+
+  it('keeps a bare "agende" with no campaign around it out of the launch', () => {
+    expect(wantsDraftLaunch('agende para amanhã às 9h')).toBe(false)
+    expect(pick('agende para amanhã às 9h')).not.toContain(
+      'crm_campaign_propose_launch',
+    )
+  })
+
+  it('keeps the first turn under the token budget', () => {
+    expect(
+      firstTurnTokens('agende a campanha para amanhã às 9h'),
     ).toBeLessThan(5_000)
   })
 })
