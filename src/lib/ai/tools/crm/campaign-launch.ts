@@ -8,6 +8,7 @@ import {
 import { err, ok, type Result } from '@/src/lib/result'
 import { CrmCampaignRepository } from '@/src/repositories/crm-campaign.repository'
 import { ProposeCrmCampaignLaunchSchema } from '@/src/schemas/crm-campaign.schema'
+import { CrmCampaignService } from '@/src/services/crm-campaign.service'
 import { CrmCampaignDraftService } from '@/src/services/crm-campaign-draft.service'
 import {
   CAMPAIGN_OPT_IN_NOTICE,
@@ -137,6 +138,13 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
     // so a schedule never turns into an immediate send behind the user's back.
     const start = chosenStart(args)
     if (!start.ok) return start
+    // The start the draft had: put back if the launch is refused after this.
+    const before = await CrmCampaignService.get(
+      ctx.actorId,
+      ctx.workspaceId,
+      args.campaignId,
+    )
+    if (!before.ok) return unknownDraftHint(before)
     // Same path as crm_campaign_save_draft. NOW also clears an old start.
     const saved = await CrmCampaignDraftService.save(
       ctx.actorId,
@@ -155,7 +163,21 @@ export const crmCampaignProposeLaunchTool: SteelAiTool<
       // declaration the manual route takes in its body.
       { confirmLegalBasis: true },
     )
-    if (!launched.ok) return unknownDraftHint(refusal(launched))
+    if (!launched.ok) {
+      // A refused launch (limit, pending item, red number) must not leave the
+      // draft with a start the user never confirmed for it.
+      await CrmCampaignService.update(
+        ctx.actorId,
+        ctx.workspaceId,
+        args.campaignId,
+        {
+          scheduledAt: before.value.scheduledAt
+            ? new Date(before.value.scheduledAt)
+            : null,
+        },
+      )
+      return unknownDraftHint(refusal(launched))
+    }
     const { id, name, status, messages } = launched.value
     return ok({
       data: launched.value,

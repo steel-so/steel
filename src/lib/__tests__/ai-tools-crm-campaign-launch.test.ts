@@ -35,7 +35,7 @@ vi.mock('@/src/repositories/crm-campaign.repository', () => ({
 }))
 
 vi.mock('@/src/services/crm-campaign.service', () => ({
-  CrmCampaignService: { list: vi.fn() },
+  CrmCampaignService: { list: vi.fn(), get: vi.fn(), update: vi.fn() },
 }))
 
 vi.mock('@/src/services/crm-campaign-draft.service', () => ({
@@ -45,6 +45,8 @@ vi.mock('@/src/services/crm-campaign-draft.service', () => ({
 const workspaceCampaigns = vi.mocked(CrmCampaignRepository.listByWorkspace)
 const listCampaigns = vi.mocked(CrmCampaignService.list)
 const saveDraft = vi.mocked(CrmCampaignDraftService.save)
+const getCampaign = vi.mocked(CrmCampaignService.get)
+const updateCampaign = vi.mocked(CrmCampaignService.update)
 const plan = vi.mocked(CrmCampaignLaunchService.plan)
 const launch = vi.mocked(CrmCampaignLaunchService.launch)
 
@@ -81,6 +83,8 @@ const fieldOf = (fields: Fields, label: string) =>
 beforeEach(() => {
   vi.clearAllMocks()
   saveDraft.mockResolvedValue(ok({} as never))
+  getCampaign.mockResolvedValue(ok({ scheduledAt: null } as never))
+  updateCampaign.mockResolvedValue(ok({} as never))
 })
 
 describe('crm_campaign_propose_launch', () => {
@@ -306,6 +310,56 @@ describe('crm_campaign_propose_launch', () => {
       saveDraft.mockResolvedValue(err(forbiddenErr))
 
       expectErr(await run(crmCampaignProposeLaunchTool, SCHEDULED), 'FORBIDDEN')
+      expect(launch).not.toHaveBeenCalled()
+    })
+
+    it('puts the old start back when the launch is refused after the save', async () => {
+      getCampaign.mockResolvedValue(
+        ok({ scheduledAt: '2026-12-30T12:00:00.000Z' } as never),
+      )
+      launch.mockResolvedValue(
+        err({ code: 'WHATSAPP_QUALITY_BLOCKED', message: 'RED' }),
+      )
+
+      expectErr(
+        await run(crmCampaignProposeLaunchTool, SCHEDULED),
+        'WHATSAPP_QUALITY_BLOCKED',
+      )
+
+      expect(saveDraft).toHaveBeenCalledTimes(1)
+      expect(updateCampaign).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1', {
+        scheduledAt: new Date('2026-12-30T12:00:00.000Z'),
+      })
+    })
+
+    it('puts "no start" back when the launch is refused on a draft with none', async () => {
+      launch.mockResolvedValue(err(forbiddenErr))
+
+      expectErr(
+        await run(crmCampaignProposeLaunchTool, SCHEDULED),
+        'FORBIDDEN',
+      )
+
+      expect(updateCampaign).toHaveBeenCalledWith(ctx.actorId, WS, 'camp-1', {
+        scheduledAt: null,
+      })
+    })
+
+    it('does not touch the start again when the launch works', async () => {
+      expectOk(await run(crmCampaignProposeLaunchTool, SCHEDULED))
+
+      expect(updateCampaign).not.toHaveBeenCalled()
+    })
+
+    it('does not save or launch when the draft cannot be read', async () => {
+      getCampaign.mockResolvedValue(err(crmCampaignNotFound()))
+
+      expectErr(
+        await run(crmCampaignProposeLaunchTool, SCHEDULED),
+        'VALIDATION_ERROR',
+      )
+
+      expect(saveDraft).not.toHaveBeenCalled()
       expect(launch).not.toHaveBeenCalled()
     })
 
