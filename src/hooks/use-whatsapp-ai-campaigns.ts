@@ -125,6 +125,7 @@ export function useQueueWhatsAppAiCampaign(workspaceId: string, id: string) {
       apiFetch<
         WhatsAppAiCampaignDTO & {
           added: number
+          requeued: number
           rejected: number
           optedOut: number
         }

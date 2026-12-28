@@ -311,6 +311,45 @@ export const WhatsAppAiCampaignRepository = {
     }
   },
 
+  /**
+   * Puts already processed contacts (sent, failed or skipped) back at the end
+   * of the queue. The last send stays on the row until the next one.
+   */
+  async requeueRecipients(
+    campaignId: string,
+    rows: { contactId: string; values?: Record<string, string> }[],
+  ): Promise<Result<number>> {
+    try {
+      const processed = await prisma.whatsAppAiCampaignRecipient.findMany({
+        where: {
+          campaignId,
+          status: { not: 'PENDING' },
+          contactId: { in: rows.map((row) => row.contactId) },
+        },
+        select: { id: true, contactId: true },
+      })
+      const values = new Map(rows.map((row) => [row.contactId, row.values]))
+      const queuedAt = new Date()
+      await prisma.$transaction(
+        processed.map((recipient) => {
+          const next = values.get(recipient.contactId)
+          return prisma.whatsAppAiCampaignRecipient.update({
+            where: { id: recipient.id },
+            data: {
+              status: 'PENDING',
+              errorMessage: null,
+              createdAt: queuedAt,
+              ...(next && Object.keys(next).length > 0 ? { values: next } : {}),
+            },
+          })
+        }),
+      )
+      return ok(processed.length)
+    } catch (error) {
+      return err(dbError('Failed to requeue whatsapp ai campaign', error))
+    }
+  },
+
   /** Queues the contacts; ones already in the campaign (any status) stay. */
   async addRecipients(
     campaignId: string,
@@ -339,6 +378,13 @@ export const WhatsAppAiCampaignRepository = {
     all: boolean,
   ): Promise<Result<number>> {
     try {
+      // A requeued contact goes back to "sent" instead of losing its history.
+      if (!all) {
+        await prisma.whatsAppAiCampaignRecipient.updateMany({
+          where: { campaignId, status: 'PENDING', sentAt: { not: null } },
+          data: { status: 'SENT' },
+        })
+      }
       const deleted = await prisma.whatsAppAiCampaignRecipient.deleteMany({
         where: { campaignId, ...(all ? {} : { status: 'PENDING' }) },
       })

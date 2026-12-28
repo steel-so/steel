@@ -367,6 +367,7 @@ describe('WhatsAppAiCampaignService — management', () => {
         ]),
       ),
     )
+    repo.requeueRecipients.mockResolvedValue(ok(2))
     repo.addRecipients.mockResolvedValue(ok(1))
 
     const dto = expectOk(
@@ -384,7 +385,8 @@ describe('WhatsAppAiCampaignService — management', () => {
     ])
     expect(dto).toEqual(
       expect.objectContaining({
-        added: 1,
+        added: 3,
+        requeued: 2,
         rejected: 1,
         optedOut: 1,
         status: 'PAUSED',

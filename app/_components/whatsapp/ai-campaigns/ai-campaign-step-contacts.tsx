@@ -41,10 +41,12 @@ const NO_DESCRIPTION = '__none__'
 
 function queuedMessage(result: {
   added: number
+  requeued: number
   rejected: number
   optedOut: number
 }): string {
   const parts = [`${result.added} contato(s) adicionados`]
+  if (result.requeued) parts.push(`${result.requeued} vão receber de novo`)
   if (result.optedOut)
     parts.push(`${result.optedOut} descadastrado(s) ficaram de fora`)
   if (result.rejected) parts.push(`${result.rejected} telefone(s) inválido(s)`)
@@ -505,7 +507,7 @@ export function AiCampaignStepContacts({
             <p className='text-sm'>
               Adiciona todos os contatos do WhatsApp do workspace (até 10.000),
               menos os descadastrados. Quem já está na campanha não entra de
-              novo.
+              novo; para reenviar, selecione os contatos.
             </p>
             <Button
               disabled={queue.isPending}

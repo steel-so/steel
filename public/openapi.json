@@ -157545,7 +157545,7 @@
         "tags": ["Comunicação · Campanhas de IA"],
         "summary": "Adicionar contatos à campanha",
         "operationId": "postWorkspacesByIdWhatsappAiCampaignsByCampaignIdRecipients",
-        "description": "Uma das três formas: `contactIds`, `all: true` (até 10.000) ou `rows` da planilha (até 5.000: telefone, nome e colunas extras usadas nas variáveis; telefones novos viram contatos). Descadastrados e telefones inválidos ficam de fora; quem já está na campanha não entra de novo. Uma campanha concluída volta a `PAUSED`. Devolve a campanha com `added`, `rejected` e `optedOut`. Auditado. Módulo **Comunicação** habilitado e permissão `broadcasts` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Uma das três formas: `contactIds`, `all: true` (até 10.000) ou `rows` da planilha (até 5.000: telefone, nome e colunas extras usadas nas variáveis; telefones novos viram contatos). Descadastrados e telefones inválidos ficam de fora; em `contactIds` e `rows`, quem já recebeu, falhou ou foi pulado volta para a fila (contado em `added` e `requeued`); `all` não reenvia. Uma campanha concluída volta a `PAUSED`. Devolve a campanha com `added`, `requeued`, `rejected` e `optedOut`. Auditado. Módulo **Comunicação** habilitado e permissão `broadcasts` × `EDIT` no perfil (OWNER/ADMIN sempre passam).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"

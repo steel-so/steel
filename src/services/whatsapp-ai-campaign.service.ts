@@ -606,6 +606,7 @@ export const WhatsAppAiCampaignService = {
     Result<
       WhatsAppAiCampaignDTO & {
         added: number
+        requeued: number
         rejected: number
         optedOut: number
       }
@@ -655,12 +656,19 @@ export const WhatsAppAiCampaignService = {
       if (dto.contactIds) optedOut = dto.contactIds.length - rows.length
     }
 
-    const added = await WhatsAppAiCampaignRepository.addRecipients(id, rows)
-    if (!added.ok) return added
+    // Picking or re-importing a contact means "send again"; "all" never does.
+    const requeued = dto.all
+      ? ok(0)
+      : await WhatsAppAiCampaignRepository.requeueRecipients(id, rows)
+    if (!requeued.ok) return requeued
+
+    const created = await WhatsAppAiCampaignRepository.addRecipients(id, rows)
+    if (!created.ok) return created
+    const added = created.value + requeued.value
 
     let current = campaign.value
     // A finished campaign picks the new contacts up on the next play.
-    if (current.status === 'DONE' && added.value > 0) {
+    if (current.status === 'DONE' && added > 0) {
       const reset = await WhatsAppAiCampaignRepository.update(id, {
         status: 'PAUSED',
       })
@@ -675,13 +683,20 @@ export const WhatsAppAiCampaignService = {
       targetId: id,
       meta: {
         workspaceId,
-        queued: added.value,
+        queued: added,
+        requeued: requeued.value,
         source: dto.rows ? 'import' : dto.all ? 'all' : 'selection',
       },
     })
     const result = await toDTO(current)
     if (!result.ok) return result
-    return ok({ ...result.value, added: added.value, rejected, optedOut })
+    return ok({
+      ...result.value,
+      added,
+      requeued: requeued.value,
+      rejected,
+      optedOut,
+    })
   },
 
   async clear(
@@ -1050,6 +1065,7 @@ export const WhatsAppAiCampaignService = {
         providerMessageId: sent.value.providerMessageId,
         conversationId: conversation.value.id,
         sentAt: new Date(),
+        repliedAt: null,
         errorMessage: null,
       },
     )

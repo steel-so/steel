@@ -109,6 +109,41 @@ describe('WhatsAppAiCampaignRepository', () => {
     expect(next?.values).toEqual({ valor: 'R$ 10' })
   })
 
+  it('should requeue processed contacts and keep their send on clear', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const sent = await seedContact(workspace.id)
+    const fresh = await seedContact(workspace.id)
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: sent.id },
+    ])
+    await prisma.whatsAppAiCampaignRecipient.updateMany({
+      where: { campaignId: campaign.id },
+      data: { status: 'SENT', sentAt: new Date() },
+    })
+
+    expect(
+      expectOk(
+        await WhatsAppAiCampaignRepository.requeueRecipients(campaign.id, [
+          { contactId: sent.id },
+          { contactId: fresh.id },
+        ]),
+      ),
+    ).toBe(1)
+    expect(
+      expectOk(await WhatsAppAiCampaignRepository.countPending(campaign.id)),
+    ).toBe(1)
+
+    expect(
+      expectOk(
+        await WhatsAppAiCampaignRepository.clearRecipients(campaign.id, false),
+      ),
+    ).toBe(0)
+    const kept = await prisma.whatsAppAiCampaignRecipient.findMany({
+      where: { campaignId: campaign.id },
+    })
+    expect(kept.map((row) => row.status)).toEqual(['SENT'])
+  })
+
   it('should create the spreadsheet contacts and return the id of each phone', async () => {
     const { workspace } = await seedFixtures()
     const existing = await seedContact(workspace.id, true)
