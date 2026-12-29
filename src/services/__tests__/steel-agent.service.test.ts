@@ -497,6 +497,15 @@ describe('SteelAgentService.create', () => {
     expect(agents.create).not.toHaveBeenCalled()
   })
 
+  it('should not let a VIEWER create under the default policy', async () => {
+    member.mockResolvedValue(ok(VIEWER))
+    expectErr(
+      await SteelAgentService.create('v1', 'ws1', baseCreate()),
+      'FORBIDDEN',
+    )
+    expect(agents.create).not.toHaveBeenCalled()
+  })
+
   it('should forbid members and viewers', async () => {
     member.mockResolvedValue(err(forbidden()))
     expectErr(
