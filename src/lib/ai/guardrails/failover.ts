@@ -49,10 +49,11 @@ function isStreamOutage(e: { code?: unknown; message?: unknown }): boolean {
 
 /**
  * Text of a refusal tied to the model or the key ("organization must be
- * verified", unknown model, no access). Another model may still answer.
+ * verified", unknown model, no access, account out of credit). Another model
+ * may still answer.
  */
 export const MODEL_REFUSAL_TEXT =
-  /must be verified|api key|authentication|model.*(not found|does not exist)|not have access/i
+  /must be verified|api key|authentication|model.*(not found|does not exist)|not have access|usage limits|credit balance/i
 
 const NETWORK_ERROR_NAMES = new Set([
   'APIConnectionError',
@@ -95,9 +96,7 @@ export function isFailoverError(error: unknown): boolean {
   if (typeof e.status === 'number') {
     if (e.status >= 401 && !REQUEST_ERROR_STATUSES.has(e.status)) return true
     // A 400 that refuses this model or key ("organization must be verified").
-    return (
-      typeof e.message === 'string' && MODEL_REFUSAL_TEXT.test(e.message)
-    )
+    return typeof e.message === 'string' && MODEL_REFUSAL_TEXT.test(e.message)
   }
   return false
 }

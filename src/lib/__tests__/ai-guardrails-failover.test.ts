@@ -34,15 +34,29 @@ describe('isFailoverError()', () => {
     [new AiProviderStreamError('x', 'rate_limit_exceeded'), true],
     [new AiProviderStreamError('Model is overloaded'), true],
     [new AiProviderStreamError('Your organization must be verified'), true],
-    [new AiProviderStreamError('ended without a response', 'no_response'), true],
+    [
+      new AiProviderStreamError('ended without a response', 'no_response'),
+      true,
+    ],
     [new AiProviderStreamError('bad input', 'invalid_request_error'), false],
     [new AiProviderStreamError('blocked', 'content_filter'), false],
     [new AiProviderStreamError('failed'), false],
     [{ status: 400, message: 'Your organization must be verified' }, true],
-    [{ status: 400, message: 'The model `gpt-5` does not exist' }, true],
+    [{ status: 400, message: 'The model `gpt-6.2-sol` does not exist' }, true],
+    [
+      {
+        status: 400,
+        message: 'You have reached your specified API usage limits.',
+      },
+      true,
+    ],
+    [{ status: 400, message: 'Your credit balance is too low' }, true],
     [{ status: 400, message: 'bad json' }, false],
     // Errors of our own have no status: a missing key must not hide behind a fallback.
-    [new Error('Your organization must be verified to stream gpt-5'), false],
+    [
+      new Error('Your organization must be verified to stream gpt-6.2-sol'),
+      false,
+    ],
     [new Error('api key missing for the workspace'), false],
     [new Error('boom'), false],
     ['string', false],
@@ -68,7 +82,7 @@ describe('failoverReason()', () => {
 describe('selectFallbackModels()', () => {
   it('should prefer the other provider and the tier of the class', () => {
     const fallbacks = selectFallbackModels(
-      byKey('openai:gpt-4o-mini'),
+      byKey('openai:gpt-6-luna'),
       catalog,
       'CLASSIFICATION',
     )
@@ -80,20 +94,23 @@ describe('selectFallbackModels()', () => {
       selectFallbackModels(byKey('anthropic:claude-sonnet-5'), catalog, 'AGENT')
         .map((m) => m.key)
         .at(0),
-    ).toBe('openai:gpt-5')
+    ).toBe('openai:gpt-6.1-terra')
   })
 
   it('should use the same provider when it is the only one enabled', () => {
     const openai = catalog.filter((m) => m.provider === 'openai')
     expect(
-      selectFallbackModels(byKey('openai:gpt-5'), openai, 'ASSISTANT', 1).map(
-        (m) => m.key,
-      ),
-    ).toEqual(['openai:gpt-4o-mini'])
+      selectFallbackModels(
+        byKey('openai:gpt-6.2-sol'),
+        openai,
+        'ASSISTANT',
+        1,
+      ).map((m) => m.key),
+    ).toEqual(['openai:gpt-6.1-terra'])
     expect(
       selectFallbackModels(
-        byKey('openai:gpt-5'),
-        [byKey('openai:gpt-5')],
+        byKey('openai:gpt-6.2-sol'),
+        [byKey('openai:gpt-6.2-sol')],
         'AGENT',
       ),
     ).toEqual([])
