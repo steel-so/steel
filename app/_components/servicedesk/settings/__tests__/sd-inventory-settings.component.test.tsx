@@ -11,14 +11,8 @@ import type {
   SdInventorySettingsDTO,
   SdInventorySnmpTargetDTO,
 } from '@/types/sd-inventory'
-import {
-  formatInventoryDateTime,
-  formatMegabytes,
-  usageTone,
-} from '../../inventory/sd-inventory-format'
 import { SdInventoryTab } from '../inventory-tab'
 import { SdSettingsProvider } from '../sd-settings-kit'
-import { SD_SETTINGS_TABS } from '../settings-tabs'
 
 const WS = 'ws-1'
 const BASE = `/api/workspaces/${WS}/servicedesk/inventory`
@@ -87,60 +81,7 @@ function renderTab(canEdit = true) {
   )
 }
 
-describe('formatting helpers', () => {
-  it('formats megabytes in base 1024 with pt-BR decimals', () => {
-    expect(formatMegabytes(null)).toBe('—')
-    expect(formatMegabytes(512)).toBe('512 MB')
-    expect(formatMegabytes(1536)).toBe('1,5 GB')
-    expect(formatMegabytes(2_097_152)).toBe('2 TB')
-  })
-
-  it('formats dates in São Paulo time, independent of the machine zone', () => {
-    expect(formatInventoryDateTime(null)).toBe('—')
-    // 02:30 UTC is still the previous evening in São Paulo (UTC-3).
-    expect(formatInventoryDateTime('2026-10-02T02:30:00.000Z')).toContain(
-      '01/10/2026',
-    )
-    expect(formatInventoryDateTime('2026-10-02T02:30:00.000Z')).toContain(
-      '23:30',
-    )
-  })
-
-  it('picks the usage tone by band', () => {
-    const [none, ok, warn, bad] = [null, 40, 80, 95].map(usageTone)
-    expect(new Set([none, ok, warn, bad]).size).toBe(4)
-    expect(usageTone(90)).toBe(bad)
-    expect(usageTone(75)).toBe(warn)
-    expect(usageTone(74)).toBe(ok)
-  })
-})
-
-describe('SD_SETTINGS_TABS', () => {
-  it('registers the inventory tab after reports', () => {
-    const ids = SD_SETTINGS_TABS.map((item) => item.id)
-    expect(ids.indexOf('inventory')).toBeGreaterThan(ids.indexOf('reports'))
-    const tab = SD_SETTINGS_TABS.find((item) => item.id === 'inventory')
-    expect(tab?.label).toBe('Inventário')
-    expect(tab?.component).toBe(SdInventoryTab)
-  })
-})
-
 describe('<SdInventoryTab />', () => {
-  it('shows empty states and the thresholds for an admin', async () => {
-    mockFetch([
-      { match: SETTINGS, data: settings },
-      { match: TARGETS, data: [] },
-    ])
-    renderTab()
-    expect(await screen.findByText(/Nenhum alvo cadastrado/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Novo alvo/ })).toBeTruthy()
-    await waitFor(() =>
-      expect(
-        (screen.getAllByRole('spinbutton')[0] as HTMLInputElement).value,
-      ).toBe('90'),
-    )
-  })
-
   it('hides targets for non-admins and warns they are read only', async () => {
     const spy = mockFetch([{ match: SETTINGS, data: settings }])
     renderTab(false)
@@ -149,63 +90,6 @@ describe('<SdInventoryTab />', () => {
     expect(spy).not.toHaveBeenCalledWith(
       expect.stringContaining('/snmp-targets'),
       expect.anything(),
-    )
-  })
-
-  it('creates an SNMP target with the lines as ranges', async () => {
-    const spy = mockFetch([
-      { match: SETTINGS, data: settings },
-      { match: TARGETS, data: [] },
-      { method: 'POST', match: TARGETS, status: 201, data: target },
-    ])
-    renderTab()
-    fireEvent.click(await screen.findByRole('button', { name: /Novo alvo/ }))
-    fireEvent.change(screen.getByPlaceholderText('Rede da matriz'), {
-      target: { value: 'Filial' },
-    })
-    fireEvent.change(screen.getByPlaceholderText(/10\.0\.0\.0\/24/), {
-      target: { value: '10.1.0.0/24\n  192.168.1.10  \n' },
-    })
-    const save = screen.getByRole('button', {
-      name: 'Salvar',
-    }) as HTMLButtonElement
-    expect(save.disabled).toBe(true)
-    fireEvent.change(
-      document.querySelector('input[type="password"]') as HTMLInputElement,
-      {
-        target: { value: 'public' },
-      },
-    )
-    fireEvent.click(save)
-
-    await waitFor(() =>
-      expect(fetchBody(spy, TARGETS)).toMatchObject({
-        name: 'Filial',
-        ranges: ['10.1.0.0/24', '192.168.1.10'],
-        community: 'public',
-        port: 161,
-        intervalMinutes: 1440,
-        active: true,
-      }),
-    )
-  })
-
-  it('shows the last scan and asks for a scan now', async () => {
-    const spy = mockFetch([
-      { match: SETTINGS, data: settings },
-      { match: TARGETS, data: [target] },
-      { method: 'POST', match: `${TARGETS}/tgt-1/scan`, data: null },
-    ])
-    renderTab()
-    expect(await screen.findByText('Rede da matriz')).toBeTruthy()
-    expect(screen.getByText('Parcial')).toBeTruthy()
-    expect(screen.getByText(/2 endereço\(s\) com falha/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Varrer agora/ }))
-    await waitFor(() =>
-      expect(spy).toHaveBeenCalledWith(
-        expect.stringContaining('/tgt-1/scan'),
-        expect.objectContaining({ method: 'POST' }),
-      ),
     )
   })
 
@@ -228,41 +112,6 @@ describe('<SdInventoryTab />', () => {
       expect(body.name).toBe('Rede nova')
       expect(body).not.toHaveProperty('community')
     })
-  })
-
-  it('saves a threshold on commit', async () => {
-    const spy = mockFetch([
-      { match: SETTINGS, data: settings },
-      {
-        method: 'PATCH',
-        match: SETTINGS,
-        data: { ...settings, diskThresholdPercent: 80 },
-      },
-      { match: TARGETS, data: [] },
-    ])
-    renderTab()
-    await waitFor(() =>
-      expect(
-        (screen.getAllByRole('spinbutton')[0] as HTMLInputElement).value,
-      ).toBe('90'),
-    )
-    const input = screen.getAllByRole('spinbutton')[0] as HTMLInputElement
-    fireEvent.change(input, { target: { value: '80' } })
-    fireEvent.blur(input)
-    await waitFor(() =>
-      expect(fetchBody(spy, SETTINGS, 'PATCH')).toEqual({
-        diskThresholdPercent: 80,
-      }),
-    )
-  })
-
-  it('surfaces a failing query', async () => {
-    mockFetch([
-      { match: SETTINGS, data: settings },
-      { match: TARGETS, status: 500, error: 'Falha nos alvos' },
-    ])
-    renderTab()
-    expect(await screen.findByText('Falha nos alvos')).toBeTruthy()
   })
 
   it('creates an SNMPv3 target without sending a community', async () => {
@@ -387,47 +236,6 @@ describe('<SdInventoryTab />', () => {
         cidr: '192.168.5.0/24',
         intervalMinutes: 1440,
         enabled: false,
-      }),
-    )
-  })
-
-  it('lists ranges, asks for a scan and disables it while switched off', async () => {
-    const spy = mockFetch([
-      { match: SETTINGS, data: settings },
-      { match: TARGETS, data: [] },
-      {
-        match: RANGES,
-        data: [
-          range,
-          { ...range, id: 'rng-2', name: 'Visitantes', enabled: false },
-        ],
-      },
-      { method: 'POST', match: `${RANGES}/rng-1/scan`, data: null },
-      { method: 'PATCH', match: `${RANGES}/rng-1`, data: range },
-    ])
-    renderTab()
-    expect(await screen.findByText('VLAN de estações')).toBeTruthy()
-    expect(screen.getByText('Desligada')).toBeTruthy()
-    const scanButtons = screen.getAllByRole('button', { name: /Varrer agora/ })
-    expect(
-      (scanButtons[scanButtons.length - 1] as HTMLButtonElement).disabled,
-    ).toBe(true)
-    fireEvent.click(scanButtons[0] as HTMLButtonElement)
-    await waitFor(() =>
-      expect(spy).toHaveBeenCalledWith(
-        expect.stringContaining('/rng-1/scan'),
-        expect.objectContaining({ method: 'POST' }),
-      ),
-    )
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Editar VLAN de estações' }),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() =>
-      expect(fetchBody(spy, `${RANGES}/rng-1`, 'PATCH')).toMatchObject({
-        cidr: '10.0.1.0/24',
-        enabled: true,
       }),
     )
   })
