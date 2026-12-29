@@ -265,6 +265,19 @@ describe('AiKnowledgeChunkRepository (text half)', () => {
     await prisma.workspace.delete({ where: { id: ws.id } })
     expect(await prisma.aiKnowledgeChunk.count()).toBe(0)
   })
+
+  it('should short-circuit empty inputs', async () => {
+    expect(expectOk(await repo.saveEmbeddings(MODEL, []))).toBe(0)
+    expect(
+      expectOk(
+        await repo.searchVector({
+          ...query('w', { types: [] }),
+          vector: '[1]',
+          model: MODEL,
+        }),
+      ),
+    ).toEqual([])
+  })
 })
 
 /*

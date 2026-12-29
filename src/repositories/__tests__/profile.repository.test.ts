@@ -41,6 +41,20 @@ describe('ProfileRepository', () => {
       )
       expect(taken).toBe(true)
     })
+
+    it('should exclude the given id', async () => {
+      const workspace = await seedWorkspace()
+      const profile = await seedProfile(workspace.id, { name: 'Vendedor' })
+
+      const taken = expectOk(
+        await ProfileRepository.existsByName(
+          workspace.id,
+          'Vendedor',
+          profile.id,
+        ),
+      )
+      expect(taken).toBe(false)
+    })
   })
 
   describe('ensureSystemProfiles()', () => {
@@ -125,6 +139,19 @@ describe('ProfileRepository', () => {
       )
       const member = profiles.find((p) => p.systemKey === 'MEMBER')
       expect(member?.permissions).toEqual(SYSTEM_PROFILE_PERMISSIONS.MEMBER)
+    })
+  })
+
+  describe('countMemberships()', () => {
+    it('should count memberships linked to the profile', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const profile = await seedProfile(workspace.id)
+      await seedMembership({ userId: user.id, workspaceId: workspace.id })
+
+      const before = expectOk(
+        await ProfileRepository.countMemberships(profile.id),
+      )
+      expect(before).toBe(0)
     })
   })
 })

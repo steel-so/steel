@@ -170,4 +170,29 @@ describe('WorkspaceAccessLogRepository', () => {
       expect(left.map((r) => r.id)).toEqual([kept.id])
     })
   })
+
+  describe('count()', () => {
+    it('counts the filtered rows', async () => {
+      const workspace = await seedWorkspace()
+      await seedWorkspaceAccessLog(workspace.id, {
+        createdAt: at('2026-10-10T12:00:00.000Z'),
+        outcome: 'BLOCKED',
+      })
+      await seedWorkspaceAccessLog(workspace.id, {
+        createdAt: at('2026-10-11T12:00:00.000Z'),
+      })
+      expect(
+        expectOk(
+          await WorkspaceAccessLogRepository.count(filter(workspace.id)),
+        ),
+      ).toBe(2)
+      expect(
+        expectOk(
+          await WorkspaceAccessLogRepository.count(
+            filter(workspace.id, { outcome: 'BLOCKED' }),
+          ),
+        ),
+      ).toBe(1)
+    })
+  })
 })

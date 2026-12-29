@@ -70,4 +70,31 @@ describe('WorkspaceFeatureOverrideRepository', () => {
       expect(updated.updatedById).toBe(otherAdmin.id)
     })
   })
+
+  describe('remove()', () => {
+    it('should delete the override and report whether one existed', async () => {
+      const [workspace, admin] = await Promise.all([
+        seedWorkspace(),
+        seedUser(),
+      ])
+      await seedWorkspaceFeatureOverride(workspace.id, admin.id)
+
+      expect(
+        expectOk(
+          await WorkspaceFeatureOverrideRepository.remove(
+            workspace.id,
+            'crm.aiAssistant',
+          ),
+        ),
+      ).toBe(true)
+      expect(
+        expectOk(
+          await WorkspaceFeatureOverrideRepository.remove(
+            workspace.id,
+            'crm.aiAssistant',
+          ),
+        ),
+      ).toBe(false)
+    })
+  })
 })

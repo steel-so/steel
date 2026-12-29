@@ -107,6 +107,18 @@ describe('WorkspaceRepository', () => {
       })
       expect(after.onboardingStep).toBeNull()
     })
+
+    it('should return CONFLICT when slug is taken', async () => {
+      const owner = await seedUser({ email: 'conf@example.com' })
+      await seedWorkspace({ slug: 'conflict-slug' })
+
+      const result = await WorkspaceRepository.createWithOwner(
+        { name: 'X', slug: 'conflict-slug' },
+        owner.id,
+      )
+
+      expectErr(result, 'CONFLICT')
+    })
   })
 
   describe('update()', () => {

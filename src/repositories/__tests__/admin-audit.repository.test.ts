@@ -69,4 +69,23 @@ describe('AdminOperationRepository', () => {
     const found = expectOk(await AdminOperationRepository.findById(op.id))
     expect(found).toMatchObject({ status: 'FAILED', error: 'boom' })
   })
+
+  it('lists recent operations, optionally per workspace', async () => {
+    expectOk(await AdminOperationRepository.create(base))
+    expectOk(
+      await AdminOperationRepository.create({ ...base, workspaceId: 'ws2' }),
+    )
+
+    expect(
+      expectOk(await AdminOperationRepository.listRecent({ limit: 10 })),
+    ).toHaveLength(2)
+    expect(
+      expectOk(
+        await AdminOperationRepository.listRecent({
+          workspaceId: 'ws2',
+          limit: 10,
+        }),
+      ),
+    ).toHaveLength(1)
+  })
 })

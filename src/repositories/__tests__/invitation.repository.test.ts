@@ -184,6 +184,32 @@ describe('InvitationRepository', () => {
         expectOk(await InvitationRepository.countPendingByWorkspace(other.id)),
       ).toBe(0)
     })
+
+    it('should count only PENDING invitations of the workspace', async () => {
+      const { inviter, ws } = await seedInviterAndWorkspace()
+      await seedInvitation({
+        invitedById: inviter.id,
+        workspaceId: ws.id,
+        email: 'p1@example.com',
+        status: 'PENDING',
+      })
+      await seedInvitation({
+        invitedById: inviter.id,
+        workspaceId: ws.id,
+        email: 'p2@example.com',
+        status: 'PENDING',
+      })
+      await seedInvitation({
+        invitedById: inviter.id,
+        workspaceId: ws.id,
+        email: 'r@example.com',
+        status: 'REVOKED',
+      })
+
+      expect(
+        expectOk(await InvitationRepository.countPendingByWorkspace(ws.id)),
+      ).toBe(2)
+    })
   })
 
   describe('accept() with a project invite', () => {
@@ -231,6 +257,41 @@ describe('InvitationRepository', () => {
       expect(
         await prisma.membership.count({ where: { workspaceId: ws.id } }),
       ).toBe(0)
+    })
+  })
+
+  describe('findById() / listByWorkspace() / updateStatus()', () => {
+    it('should find by id, list the workspace invites newest first and update status', async () => {
+      const { inviter, ws } = await seedInviterAndWorkspace()
+      const other = await seedWorkspace()
+      const older = await seedInvitation({
+        invitedById: inviter.id,
+        workspaceId: ws.id,
+      })
+      await prisma.workspaceInvitation.update({
+        where: { id: older.id },
+        data: { createdAt: new Date('2020-01-01') },
+      })
+      const newer = await seedInvitation({
+        invitedById: inviter.id,
+        workspaceId: ws.id,
+      })
+      await seedInvitation({ invitedById: inviter.id, workspaceId: other.id })
+
+      expect(expectOk(await InvitationRepository.findById(older.id))?.id).toBe(
+        older.id,
+      )
+      expect(
+        expectOk(await InvitationRepository.findById('missing')),
+      ).toBeNull()
+
+      const list = expectOk(await InvitationRepository.listByWorkspace(ws.id))
+      expect(list.map((i) => i.id)).toEqual([newer.id, older.id])
+
+      const revoked = expectOk(
+        await InvitationRepository.updateStatus(newer.id, 'REVOKED'),
+      )
+      expect(revoked.status).toBe('REVOKED')
     })
   })
 })
