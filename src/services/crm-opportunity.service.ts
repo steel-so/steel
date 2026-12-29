@@ -48,6 +48,7 @@ import {
 } from './crm-custom-field-sync'
 import { CrmCustomerGrowthHooks } from './crm-customer-growth-hooks.service'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
+import { assertLinkedRecords } from './crm-linked-records'
 import {
   notifyCrmOpportunityAssigned,
   notifyCrmOpportunityReopened,
@@ -407,6 +408,12 @@ export const CrmOpportunityService = {
       })
     }
     const productId = dto.productId ?? linkedItems[0]?.productId
+    const links = await assertLinkedRecords(workspaceId, {
+      companyId: dto.companyId,
+      personId: dto.pointOfContactId,
+      memberId: dto.ownerId,
+    })
+    if (!links.ok) return links
     const loss = lossForCreate(stageRefs.value, dto)
     if (!loss.ok) return loss
     const customerLink = await CrmCustomerGrowthHooks.validateLink(
@@ -619,6 +626,21 @@ export const CrmOpportunityService = {
       })
       if (!linkage.ok) return linkage
     }
+
+    const links = await assertLinkedRecords(
+      workspaceId,
+      {
+        companyId: dto.companyId,
+        personId: dto.pointOfContactId,
+        memberId: dto.ownerId,
+      },
+      {
+        companyId: existing.value.companyId,
+        personId: existing.value.pointOfContactId,
+        memberId: existing.value.ownerId,
+      },
+    )
+    if (!links.ok) return links
 
     const result = await CrmOpportunityRepository.update(opportunityId, {
       name: dto.name,

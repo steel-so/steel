@@ -14,6 +14,7 @@ import type {
 import type { CrmNoteDTO } from '@/types/crm-note'
 import { assertModuleMember } from './authz'
 import { recordCrmActivity } from './crm-activity-recorder'
+import { assertLinkedRecords } from './crm-linked-records'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 import { dispatchSteelAgentMentions } from './steel-agent-assignment.service'
 
@@ -45,6 +46,9 @@ export const CrmNoteService = {
       action: 'CREATE',
     })
     if (!membership.ok) return membership
+
+    const links = await assertLinkedRecords(workspaceId, dto)
+    if (!links.ok) return links
 
     const result = await CrmNoteRepository.create({
       workspaceId,
@@ -125,6 +129,9 @@ export const CrmNoteService = {
 
     const existing = await CrmNoteRepository.findById(noteId, workspaceId)
     if (!existing.ok) return existing
+
+    const links = await assertLinkedRecords(workspaceId, dto, existing.value)
+    if (!links.ok) return links
 
     const result = await CrmNoteRepository.update(noteId, {
       title: dto.title,

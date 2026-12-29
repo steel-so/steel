@@ -14,6 +14,7 @@ import type { CrmTaskDTO } from '@/types/crm-task'
 import { assertModuleMember } from './authz'
 import { recordCrmActivity } from './crm-activity-recorder'
 import { CrmLeadFunnelTrigger } from './crm-lead-funnel-trigger'
+import { assertLinkedRecords } from './crm-linked-records'
 import { notifyCrmTaskAssigned } from './crm-notifications'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 
@@ -76,6 +77,12 @@ export const CrmTaskService = {
 
     const invalid = validateFollowUp(dto)
     if (invalid) return err(invalid)
+
+    const links = await assertLinkedRecords(workspaceId, {
+      ...dto,
+      memberId: dto.assigneeId,
+    })
+    if (!links.ok) return links
 
     const result = await CrmTaskRepository.create({
       workspaceId,
@@ -183,6 +190,13 @@ export const CrmTaskService = {
         dto.companyId === undefined ? existing.value.companyId : dto.companyId,
     })
     if (invalid) return err(invalid)
+
+    const links = await assertLinkedRecords(
+      workspaceId,
+      { ...dto, memberId: dto.assigneeId },
+      { ...existing.value, memberId: existing.value.assigneeId },
+    )
+    if (!links.ok) return links
 
     const result = await CrmTaskRepository.update(taskId, {
       title: dto.title,

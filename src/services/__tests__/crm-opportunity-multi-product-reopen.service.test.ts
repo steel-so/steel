@@ -13,6 +13,9 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/services/crm-linked-records', () => ({
+  assertLinkedRecords: vi.fn(async () => ({ ok: true, value: true })),
+}))
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/src/services/crm-opportunity-webhooks', () => ({
   emitCrmOpportunityStageWebhooks: vi.fn(async () => undefined),

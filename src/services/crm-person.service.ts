@@ -17,6 +17,7 @@ import {
   withCustomFieldsList,
 } from './crm-custom-field-sync'
 import { CrmDuplicateService } from './crm-duplicate.service'
+import { assertLinkedRecords } from './crm-linked-records'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 import { emitEntityWebhook } from './webhook-entity-events'
 
@@ -67,6 +68,11 @@ export const CrmPersonService = {
       action: 'CREATE',
     })
     if (!membership.ok) return membership
+
+    const links = await assertLinkedRecords(workspaceId, {
+      companyId: dto.companyId,
+    })
+    if (!links.ok) return links
 
     const result = await CrmPersonRepository.create({
       workspaceId,
@@ -156,6 +162,13 @@ export const CrmPersonService = {
 
     const existing = await CrmPersonRepository.findById(personId, workspaceId)
     if (!existing.ok) return existing
+
+    const links = await assertLinkedRecords(
+      workspaceId,
+      { companyId: dto.companyId },
+      { companyId: existing.value.companyId },
+    )
+    if (!links.ok) return links
 
     const result = await CrmPersonRepository.update(personId, {
       name: dto.name,
