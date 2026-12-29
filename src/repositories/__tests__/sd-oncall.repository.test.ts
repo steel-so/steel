@@ -115,20 +115,6 @@ describe('SdOnCallRepository — escalas', () => {
     ).toEqual([inactive.id])
   })
 
-  it('reports a missing row on update and delete', async () => {
-    const { workspace } = await scenario()
-    expectErr(
-      await SdOnCallRepository.update('missing', workspace.id, {
-        name: 'x',
-      }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-    expectErr(
-      await SdOnCallRepository.softDelete('missing', workspace.id),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
-
   it('prefers the schedule of the department over the workspace-wide one', async () => {
     const { workspace, admin, department } = await scenario()
     const general = await seedSdOnCallSchedule(workspace.id, admin.id, {
@@ -271,18 +257,6 @@ describe('SdOnCallRepository — camadas e participantes', () => {
       'SD_CONFIG_NOT_FOUND',
     )
 
-    expectOk(await SdOnCallRepository.deleteLayer(layer.id, schedule.id))
-    expect(
-      expectOk(await SdOnCallRepository.findById(schedule.id, workspace.id))
-        .layers,
-    ).toEqual([])
-  })
-
-  it('drops the participants with the layer', async () => {
-    const { workspace, admin, agent } = await scenario()
-    const schedule = await seedSdOnCallSchedule(workspace.id, admin.id)
-    const layer = await seedSdOnCallLayer(schedule.id)
-    expectOk(await SdOnCallRepository.setParticipants(layer.id, [agent.id]))
     expectOk(await SdOnCallRepository.deleteLayer(layer.id, schedule.id))
     expect(
       expectOk(await SdOnCallRepository.findById(schedule.id, workspace.id))

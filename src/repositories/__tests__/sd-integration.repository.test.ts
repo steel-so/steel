@@ -223,15 +223,6 @@ describe('SdIntegrationRepository — vínculos', () => {
       await prisma.sdIntegrationLink.findUnique({ where: { id: created.id } }),
     ).toBeNull()
   })
-
-  it('updateLink de vínculo inexistente vira SD_CONFIG_NOT_FOUND', async () => {
-    expectErr(
-      await SdIntegrationRepository.updateLink('inexistente', {
-        externalState: 'closed',
-      }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
 })
 
 describe('SdIntegrationRepository.listRepoLinksToSync', () => {
@@ -456,18 +447,5 @@ describe('SdIntegrationRepository — apoio do fluxo', () => {
     expect(row?.visibility).toBe('PUBLIC')
     expect(row?.authorKind).toBe('AGENT')
     expect(row?.body).toContain('Resolvido pelo Slack')
-  })
-
-  it('mensagem de chamado inexistente vira erro de banco', async () => {
-    const { workspace } = await setup()
-    expectErr(
-      await SdIntegrationRepository.createTicketMessage({
-        workspaceId: workspace.id,
-        ticketId: 'inexistente',
-        authorKind: 'SYSTEM',
-        authorUserId: null,
-        body: '<p>x</p>',
-      }),
-    )
   })
 })

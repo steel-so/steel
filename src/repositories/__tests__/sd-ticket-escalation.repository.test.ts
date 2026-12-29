@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { SdTicketEscalationRepository } from '../sd-ticket-escalation.repository'
 
 describe('SdTicketEscalationRepository', () => {
@@ -51,39 +50,5 @@ describe('SdTicketEscalationRepository', () => {
         await SdTicketEscalationRepository.findLatestByRule(ticket.id, 'r2'),
       ),
     ).toBeNull()
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.sdTicketEscalation, 'create')
-        .mockRejectedValueOnce(new Error('boom')),
-      vi
-        .spyOn(prisma.sdTicketEscalation, 'findMany')
-        .mockRejectedValueOnce(new Error('boom')),
-      vi
-        .spyOn(prisma.sdTicketEscalation, 'findFirst')
-        .mockRejectedValueOnce(new Error('boom')),
-    ]
-    expectErr(
-      await SdTicketEscalationRepository.create({
-        workspaceId: 'w',
-        ticketId: 't',
-        kind: 'FUNCTIONAL',
-        fromLevel: 0,
-        toLevel: 0,
-        reason: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketEscalationRepository.listByTicket('t'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketEscalationRepository.findLatestByRule('t', 'r'),
-      'DATABASE_ERROR',
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

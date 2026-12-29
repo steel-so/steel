@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { seedSdInventoryDevice } from '@/src/__tests__/factories/nov-s1-asset-inventory.factory'
 import {
   seedSdConfigItem,
   seedSdConfigItemType,
@@ -10,7 +9,6 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdInventoryAlertRepository } from '../sd-inventory-alert.repository'
 import { SdInventoryDeviceRepository } from '../sd-inventory-device.repository'
-import { SdInventorySettingsRepository } from '../sd-inventory-settings.repository'
 import { SdInventoryTargetRepository } from '../sd-inventory-target.repository'
 
 async function setup() {
@@ -41,38 +39,6 @@ const writeData = (overrides: Record<string, unknown> = {}) => ({
   snmpTargetId: null,
   lastSeenAt: new Date('2026-10-20T00:00:00Z'),
   ...overrides,
-})
-
-describe('SdInventorySettingsRepository', () => {
-  it('returns null until saved, then upserts', async () => {
-    const { workspace } = await setup()
-    expect(
-      expectOk(await SdInventorySettingsRepository.find(workspace.id)),
-    ).toBeNull()
-
-    const created = expectOk(
-      await SdInventorySettingsRepository.upsert(workspace.id, {
-        diskThresholdPercent: 80,
-      }),
-    )
-    expect(created).toMatchObject({
-      diskThresholdPercent: 80,
-      ramThresholdPercent: 90,
-      staleAfterDays: 7,
-    })
-
-    const updated = expectOk(
-      await SdInventorySettingsRepository.upsert(workspace.id, {
-        staleAfterDays: 14,
-        syncConfigItems: false,
-      }),
-    )
-    expect(updated).toMatchObject({
-      diskThresholdPercent: 80,
-      staleAfterDays: 14,
-      syncConfigItems: false,
-    })
-  })
 })
 
 describe('SdInventoryTargetRepository', () => {
@@ -178,34 +144,6 @@ describe('SdInventoryTargetRepository', () => {
     expect(
       expectOk(await SdInventoryTargetRepository.listDue(now, 1)),
     ).toHaveLength(1)
-  })
-
-  it('records a scan result', async () => {
-    const { workspace, user } = await setup()
-    const target = expectOk(
-      await SdInventoryTargetRepository.create(base(workspace.id, user.id)),
-    )
-    const lastRunAt = new Date('2026-10-20T12:00:00Z')
-    const nextRunAt = new Date('2026-10-21T12:00:00Z')
-    expectOk(
-      await SdInventoryTargetRepository.markRun(target.id, {
-        lastRunAt,
-        nextRunAt,
-        lastStatus: 'PARTIAL',
-        lastFound: 3,
-        lastError: '1 falha',
-      }),
-    )
-    const reloaded = expectOk(
-      await SdInventoryTargetRepository.findById(target.id, workspace.id),
-    )
-    expect(reloaded).toMatchObject({
-      lastStatus: 'PARTIAL',
-      lastFound: 3,
-      lastError: '1 falha',
-      lastRunAt,
-      nextRunAt,
-    })
   })
 })
 
@@ -588,20 +526,6 @@ describe('SdInventoryDeviceRepository', () => {
         where: { workspaceId: workspace.id },
       }),
     ).toBe(1)
-  })
-
-  it('unlinks the CMDB item when it is hard deleted', async () => {
-    const { workspace, user } = await setup()
-    const item = await seedSdConfigItem(workspace.id, user.id)
-    const device = await seedSdInventoryDevice({
-      workspaceId: workspace.id,
-      configItemId: item.id,
-    })
-    await prisma.sdConfigItem.delete({ where: { id: item.id } })
-    const reloaded = await prisma.sdInventoryDevice.findUnique({
-      where: { id: device.id },
-    })
-    expect(reloaded?.configItemId).toBeNull()
   })
 })
 

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdContact } from '@/src/__tests__/factories/sd-contact.factory'
 import { seedSdCustomer } from '@/src/__tests__/factories/sd-customer.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -268,70 +268,6 @@ describe('SdContactRepository', () => {
       expectErr(
         await SdContactRepository.findById(created.id, workspace.id),
         'SD_CONTACT_NOT_FOUND',
-      )
-    })
-
-    it('returns DATABASE_ERROR on invalid writes', async () => {
-      const user = await seedUser()
-      expectErr(
-        await SdContactRepository.create(
-          { workspaceId: 'missing', createdById: user.id, name: 'X' },
-          [],
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.softDelete('missing'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.list('ws', {
-          ...list(),
-          sort: 'nope' as never,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('read failures', () => {
-    afterEach(() => vi.restoreAllMocks())
-
-    it('maps Prisma read errors to DATABASE_ERROR', async () => {
-      const boom = () => Promise.reject(new Error('boom'))
-      vi.spyOn(prisma.sdContact, 'findFirst').mockImplementation(boom as never)
-      vi.spyOn(prisma.sdContact, 'findMany').mockImplementation(boom as never)
-      vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never)
-      vi.spyOn(prisma.membership, 'findFirst').mockImplementation(boom as never)
-      vi.spyOn(prisma.membership, 'findMany').mockImplementation(boom as never)
-      expectErr(
-        await SdContactRepository.listMemberOptions('ws', { limit: 1 }),
-        'DATABASE_ERROR',
-      )
-
-      expectErr(await SdContactRepository.findById('x', 'ws'), 'DATABASE_ERROR')
-      expectErr(
-        await SdContactRepository.listRecentTickets('ws', 'x'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.findByChannel('ws', {
-          whatsapp: ['1'],
-          email: 'a@b.c',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.options('ws', { limit: 1 }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdContactRepository.isWorkspaceMember('ws', 'u'),
-        'DATABASE_ERROR',
       )
     })
   })

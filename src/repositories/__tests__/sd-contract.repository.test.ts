@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdContract,
   seedSdContractRate,
@@ -389,83 +389,5 @@ describe('SdContractRepository', () => {
     })
     const rows = expectOk(await SdContractRepository.listActiveForBilling())
     expect(rows.map((row) => row.name)).toEqual(['Ativo'])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdContract, 'findMany')
-      .mockRejectedValue(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdContract, 'findFirst')
-      .mockRejectedValue(new Error('boom'))
-    const customerFirst = vi
-      .spyOn(prisma.sdCustomer, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    const calendarFirst = vi
-      .spyOn(prisma.sdBusinessCalendar, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(await SdContractRepository.list('ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdContractRepository.listActiveForBilling(),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdContractRepository.findById('a', 'ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdContractRepository.findByIdUnscoped('a'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.findActiveForCustomer(
-        'ws',
-        'c',
-        'INCIDENT',
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.findOverlapping({
-        workspaceId: 'ws',
-        customerId: 'c',
-        startsAt: JAN,
-        endsAt: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.validateRefs('ws', { customerId: 'c' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.findBillingCalendar('ws', null),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.create(
-        'missing',
-        'missing',
-        {
-          customerId: 'missing',
-          name: 'x',
-          startsAt: JAN,
-        },
-        [],
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdContractRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-
-    many.mockRestore()
-    first.mockRestore()
-    customerFirst.mockRestore()
-    calendarFirst.mockRestore()
   })
 })

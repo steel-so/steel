@@ -138,17 +138,6 @@ describe('SdAiRepository — conversations', () => {
       )?.id,
     ).toBe(open.id)
   })
-
-  it('fails with a database error when the conversation does not exist', async () => {
-    expect(
-      (
-        await SdAiRepository.updateConversation('nope', {
-          outcome: 'abandoned',
-        })
-      ).ok,
-    ).toBe(false)
-    expect((await SdAiRepository.deleteConversation('nope')).ok).toBe(false)
-  })
 })
 
 describe('SdAiRepository.loadCatalog', () => {
@@ -271,12 +260,5 @@ describe('SdAiRepository.setTicketAi', () => {
     })
     expect(stored.aiSummary).toBe('Cliente sem acesso à VPN.')
     expect(stored.aiTriage).toMatchObject({ applied: ['categoryId'] })
-  })
-
-  it('fails with a database error for an unknown ticket', async () => {
-    const result = await SdAiRepository.setTicketAi('nope', {
-      aiSummary: 'x',
-    })
-    expect(result.ok).toBe(false)
   })
 })

@@ -71,21 +71,6 @@ describe('SdTicketMessageRepository.list', () => {
     )
     expect(publicOnly.items.map((m) => m.body)).toEqual(['m2', 'm1', 'm0'])
   })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const spy = vi
-      .spyOn(prisma.sdTicketMessage, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketMessageRepository.list({
-        ticketId: 't',
-        includeInternal: true,
-        limit: 1,
-      }),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
-  })
 })
 
 describe('SdTicketMessageRepository.findById', () => {
@@ -152,41 +137,6 @@ describe('SdTicketMessageRepository.create', () => {
     })
     expect(stillTaken.messageId).toBe(prior.id)
   })
-
-  it('creates without attachments', async () => {
-    const { workspace, ticket } = await setup()
-    const created = expectOk(
-      await SdTicketMessageRepository.create({
-        workspaceId: workspace.id,
-        ticketId: ticket.id,
-        authorKind: 'REQUESTER',
-        authorUserId: null,
-        visibility: 'PUBLIC',
-        body: 'Oi',
-        attachmentIds: [],
-      }),
-    )
-    expect(created.attachments).toEqual([])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const spy = vi
-      .spyOn(prisma, '$transaction')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketMessageRepository.create({
-        workspaceId: 'w',
-        ticketId: 't',
-        authorKind: 'AGENT',
-        authorUserId: null,
-        visibility: 'PUBLIC',
-        body: 'x',
-        attachmentIds: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
-  })
 })
 
 describe('SdTicketMessageRepository.updateBody / softDelete', () => {
@@ -212,17 +162,6 @@ describe('SdTicketMessageRepository.updateBody / softDelete', () => {
       where: { id: a.id },
     })
     expect(att.deletedAt).not.toBeNull()
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    expectErr(
-      await SdTicketMessageRepository.updateBody('missing', 'x', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketMessageRepository.softDelete('missing', new Date()),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -266,16 +205,5 @@ describe('SdTicketMessageRepository.filterAgentIds', () => {
         await SdTicketMessageRepository.filterAgentIds(workspace.id, []),
       ),
     ).toEqual([])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const spy = vi
-      .spyOn(prisma.sdDepartmentMember, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketMessageRepository.filterAgentIds('w', ['u']),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
   })
 })

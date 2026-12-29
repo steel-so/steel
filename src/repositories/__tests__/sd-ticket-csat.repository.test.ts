@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhaseFlow } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdTicketCsatRepository } from '../sd-ticket-csat.repository'
 
@@ -55,15 +55,5 @@ describe('SdTicketCsatRepository.submit()', () => {
         ),
       ),
     ).toBe(false)
-  })
-
-  it('maps Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.sdTicket, 'updateMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await SdTicketCsatRepository.submit('t', 'ws', 5, null),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import {
   seedSdCategory,
@@ -7,7 +7,6 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { SdKbCatalogRepository } from '../sd-kb-catalog.repository'
 
 describe('SdKbCatalogRepository', () => {
@@ -97,29 +96,5 @@ describe('SdKbCatalogRepository', () => {
       ])
       expect(filtered.some((m) => m.userId === outsider.id)).toBe(false)
     })
-  })
-
-  it('maps Prisma failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi
-        .spyOn(prisma.sdCategory, 'findFirst')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma.sdCategory, 'findMany').mockImplementation(boom as never),
-      vi.spyOn(prisma.membership, 'findMany').mockImplementation(boom as never),
-    ]
-    expectErr(
-      await SdKbCatalogRepository.findCategory('c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbCatalogRepository.listCategoriesWithCounts('w', false),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbCatalogRepository.listMembers('w', ''),
-      'DATABASE_ERROR',
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

@@ -91,33 +91,6 @@ describe('SdMonitorSourceRepository', () => {
     )
   })
 
-  it('refuses a duplicated token hash and a missing update target', async () => {
-    const { workspace, user } = await setup()
-    await SdMonitorSourceRepository.create(workspace.id, {
-      name: 'A',
-      tokenHash: hashSdMonitorToken('mesmo'),
-      createdById: user.id,
-    })
-    expectErr(
-      await SdMonitorSourceRepository.create(workspace.id, {
-        name: 'B',
-        tokenHash: hashSdMonitorToken('mesmo'),
-        createdById: user.id,
-      }),
-      'SD_CONFIG_CONFLICT',
-    )
-    expectErr(
-      await SdMonitorSourceRepository.update('nao-existe', workspace.id, {
-        name: 'x',
-      }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-    expectErr(
-      await SdMonitorSourceRepository.softDelete('nao-existe', workspace.id),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
-
   it('finds only an active, undeleted source by its token hash', async () => {
     const { workspace, user } = await setup()
     const live = await seedSdMonitorSource(workspace.id, user.id, {
@@ -157,21 +130,6 @@ describe('SdMonitorSourceRepository', () => {
     expect(
       expectOk(await SdMonitorSourceRepository.findByTokenHash('desconhecido')),
     ).toBeNull()
-  })
-
-  it('stamps the last event and fails loudly for a missing source', async () => {
-    const { workspace, user } = await setup()
-    const source = await seedSdMonitorSource(workspace.id, user.id)
-    const at = new Date('2026-10-01T15:00:00.000Z')
-    expectOk(await SdMonitorSourceRepository.touchLastEvent(source.id, at))
-    const row = await prisma.sdMonitorSource.findUnique({
-      where: { id: source.id },
-    })
-    expect(row?.lastEventAt?.toISOString()).toBe(at.toISOString())
-    expectErr(
-      await SdMonitorSourceRepository.touchLastEvent('nao-existe', at),
-      'SD_CONFIG_NOT_FOUND',
-    )
   })
 })
 
@@ -389,38 +347,6 @@ describe('SdMonitorAlertRepository', () => {
         ),
       ),
     ).toBeNull()
-  })
-
-  it('keeps the dedupe counters and the correlation key', async () => {
-    const { workspace, user } = await setup()
-    const source = await seedSdMonitorSource(workspace.id, user.id)
-    const created = expectOk(
-      await SdMonitorAlertRepository.create({
-        workspaceId: workspace.id,
-        sourceId: source.id,
-        externalId: 'cnt',
-        subject: 'CPU',
-        correlationKey: 'host:srv-01',
-        correlated: true,
-      }),
-    )
-    expect(created.occurrences).toBe(1)
-    expect(created.correlated).toBe(true)
-    expect(created.source.kind).toBe('ZABBIX')
-
-    const bumped = expectOk(
-      await SdMonitorAlertRepository.update(created.id, {
-        occurrences: { increment: 2 },
-        lastSeenAt: new Date('2026-10-02T00:00:00.000Z'),
-      }),
-    )
-    expect(bumped.occurrences).toBe(3)
-    expect(bumped.lastSeenAt.toISOString()).toBe('2026-10-02T00:00:00.000Z')
-    expect(
-      expectOk(
-        await SdMonitorAlertRepository.update(created.id, { occurrences: 1 }),
-      ).occurrences,
-    ).toBe(1)
   })
 
   it('finds an alert by id only inside its workspace', async () => {

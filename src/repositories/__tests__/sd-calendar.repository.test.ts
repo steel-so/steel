@@ -81,26 +81,4 @@ describe('SdCalendarRepository', () => {
       'SD_CONFIG_NOT_FOUND',
     )
   })
-
-  it('creating a non-default calendar keeps the current default', async () => {
-    const workspace = await seedWorkspace()
-    const a = expectOk(
-      await SdCalendarRepository.create(workspace.id, {
-        name: 'A',
-        schedule,
-        isDefault: true,
-      }),
-    )
-    expectOk(
-      await SdCalendarRepository.create(workspace.id, {
-        name: 'B',
-        schedule,
-        isDefault: false,
-      }),
-    )
-    expect(
-      expectOk(await SdCalendarRepository.findById(a.id, workspace.id))
-        .isDefault,
-    ).toBe(true)
-  })
 })

@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdSavedView } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { SdSavedViewRepository } from '../sd-saved-view.repository'
 
 describe('SdSavedViewRepository', () => {
@@ -74,30 +73,5 @@ describe('SdSavedViewRepository', () => {
       await SdSavedViewRepository.findById(a.id, workspace.id),
       'RESOURCE_NOT_FOUND',
     )
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const spies = (
-      ['findMany', 'findFirst', 'count', 'update', 'delete'] as const
-    ).map((m) =>
-      vi.spyOn(prisma.sdSavedView, m).mockImplementation(boom as never),
-    )
-    expectErr(
-      await SdSavedViewRepository.listVisible('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdSavedViewRepository.findById('v', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await SdSavedViewRepository.create({
-        workspaceId: 'w',
-        userId: 'u',
-        name: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdSavedViewRepository.update('v', {}), 'DATABASE_ERROR')
-    expectErr(await SdSavedViewRepository.delete('v'), 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

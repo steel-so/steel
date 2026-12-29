@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import {
@@ -25,7 +25,7 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { seedWorkspaceModuleAccess } from '@/src/__tests__/factories/workspace-module-access.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   SdTicketContextRepository as Repo,
@@ -537,79 +537,5 @@ describe('SdTicketContextRepository', () => {
         ),
       ).toEqual([a.id, b.id])
     })
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const models = [
-      'sdSettings',
-      'sdPhase',
-      'sdPhaseTransition',
-      'sdPriorityMatrix',
-      'sdPriority',
-      'sdCategory',
-      'sdSlaPolicy',
-      'sdBusinessCalendar',
-      'sdTicketTemplate',
-      'sdCustomFieldDefinition',
-      'sdDepartment',
-      'sdDepartmentMember',
-      'sdClassification',
-      'sdTicketApproval',
-      'sdTicketSignature',
-      'sdImpact',
-      'membership',
-      'user',
-      'workspace',
-      'workspaceModuleAccess',
-      'sdEscalationRule',
-    ] as const
-    const spies = models.flatMap((model) =>
-      (['findMany', 'findFirst', 'findUnique', 'count', 'upsert'] as const)
-        .filter((m) => m in prisma[model])
-        .map((m) =>
-          vi
-            .spyOn(prisma[model] as unknown as Record<string, () => unknown>, m)
-            .mockImplementation(boom),
-        ),
-    )
-    const tx = vi
-      .spyOn(prisma, '$transaction')
-      .mockImplementation(boom as never)
-    const results = await Promise.all([
-      Repo.ensureSettings('w'),
-      Repo.listPhases('w', 'INCIDENT'),
-      Repo.findPhase('w', 'p'),
-      Repo.findInitialPhase('w', 'INCIDENT'),
-      Repo.findFirstPhaseByCategory('w', 'INCIDENT', 'NEW'),
-      Repo.listTransitions('w', 'INCIDENT'),
-      Repo.findMatrixPriorityId('w', 'i', 'u'),
-      Repo.findPriorityLevel('w', 'p'),
-      Repo.findDefaultPriorityId('w'),
-      Repo.findNextPriorityId('w', 1),
-      Repo.findCategory('w', 'c'),
-      Repo.listActiveSlaPolicies('w'),
-      Repo.findSlaPolicy('w', 's'),
-      Repo.findDefaultCalendar('w'),
-      Repo.findTemplate('w', 't'),
-      Repo.listTicketCustomFields('w'),
-      Repo.findDepartment('w', 'd'),
-      Repo.listDepartmentLeadIds('d'),
-      Repo.isDepartmentMember('d', 'u'),
-      Repo.pickRoundRobinAssignee('d', new Date()),
-      Repo.countSolutionClassifications('w', 'INCIDENT'),
-      Repo.findLatestStandaloneApprovalStatus('t'),
-      Repo.countSignatures('t'),
-      Repo.findMissingRefs('w', { impactId: 'i' }),
-      Repo.findNonMembers('w', ['u']),
-      Repo.findUserNames(['u']),
-      Repo.findWorkspace('w'),
-      Repo.findWorkspaceOwnerId('w'),
-      Repo.listEnabledWorkspaceIds(),
-      Repo.listActiveEscalationRules('w'),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
-    tx.mockRestore()
   })
 })

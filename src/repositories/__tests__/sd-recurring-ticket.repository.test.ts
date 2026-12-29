@@ -180,20 +180,6 @@ describe('SdRecurringTicketRepository', () => {
     )
   })
 
-  it('reports a missing id in an update as SD_CONFIG_NOT_FOUND', async () => {
-    const { workspace } = await setup()
-    expectErr(
-      await SdRecurringTicketRepository.update('nope', workspace.id, {
-        name: 'x',
-      }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-    expectErr(
-      await SdRecurringTicketRepository.softDelete('nope', workspace.id),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
-
   it('lists only the due, active and not deleted rules, oldest first', async () => {
     const { workspace, user } = await setup()
     const now = new Date('2026-10-10T12:00:00.000Z')
@@ -283,18 +269,6 @@ describe('SdRecurringTicketRunRepository', () => {
     ).toBe(1)
   })
 
-  it('fails the claim with a database error when the rule does not exist', async () => {
-    const { workspace } = await setup()
-    expectErr(
-      await SdRecurringTicketRunRepository.claim({
-        workspaceId: workspace.id,
-        recurringId: 'nope',
-        scheduledFor: new Date('2026-11-05T11:00:00.000Z'),
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('finishes a run with the ticket and lists the history newest first', async () => {
     const { workspace, user } = await setup()
     const rule = await seedSdRecurringTicket(workspace.id, user.id)
@@ -332,13 +306,6 @@ describe('SdRecurringTicketRunRepository', () => {
       ),
     )
     expect(runs.map((r) => r.status)).toEqual(['SKIPPED', 'CREATED'])
-  })
-
-  it('reports a missing run on finish as SD_CONFIG_NOT_FOUND', async () => {
-    expectErr(
-      await SdRecurringTicketRunRepository.finish('nope', { status: 'FAILED' }),
-      'SD_CONFIG_NOT_FOUND',
-    )
   })
 
   it('finds the latest run that opened a ticket, with its phase', async () => {

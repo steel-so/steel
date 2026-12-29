@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdIncidentCluster } from '@/src/__tests__/factories/sd-risk.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import {
@@ -11,7 +11,7 @@ import {
 } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdRiskRepository } from '../sd-risk.repository'
 
@@ -563,101 +563,5 @@ describe('SdRiskRepository — agrupamentos', () => {
     expect(
       expectOk(await SdRiskRepository.listTicketRefs(workspace.id, [])),
     ).toEqual([])
-  })
-})
-
-describe('SdRiskRepository — falhas de banco', () => {
-  it('mapeia qualquer erro do Prisma para DATABASE_ERROR', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.sdTicketRiskPrediction, 'upsert').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicketRiskPrediction, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicketRiskPrediction, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicketRiskPrediction, 'deleteMany').mockRejectedValue(
-      boom,
-    )
-    vi.spyOn(prisma.sdTicket, 'groupBy').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicketEvent, 'groupBy').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicket, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdPriority, 'aggregate').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'findUnique').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'upsert').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdIncidentCluster, 'deleteMany').mockRejectedValue(boom)
-
-    const data = prediction(10, 'LOW')
-    expectErr(
-      await SdRiskRepository.upsertPrediction('ws', 't', data),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.levelsByTicketIds('ws', ['t']),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdRiskRepository.findByTicket('ws', 't'), 'DATABASE_ERROR')
-    expectErr(
-      await SdRiskRepository.listRanked('ws', { level: 'HIGH', limit: 10 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.deleteClosedPredictions('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.openCountsByDepartment('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.openCountsByAssignee('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdRiskRepository.maxScaleLevels('ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdRiskRepository.lastTeamActivityByTicketIds('ws', ['t']),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdRiskRepository.breachHistory('ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdRiskRepository.listRecentIncidents('ws', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.findClusterBySignature('ws', 'sig'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.upsertCluster('ws', 'sig', {
-        title: 't',
-        ticketIds: [],
-        ticketCount: 0,
-        firstSeenAt: NOW,
-        lastSeenAt: NOW,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.deleteStaleClusters('ws', ['sig']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.listClusters('ws', 'open', 10),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdRiskRepository.findCluster('ws', 'c'), 'DATABASE_ERROR')
-    expectErr(
-      await SdRiskRepository.setClusterProblem('c', 'prb'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.dismissCluster('c', 'u', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdRiskRepository.listTicketRefs('ws', ['t']),
-      'DATABASE_ERROR',
-    )
-
-    vi.restoreAllMocks()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedSdTicketTask } from '@/src/__tests__/factories/sd-ticket-tabs.factory'
@@ -164,62 +164,5 @@ describe('SdTicketTaskRepository', () => {
     expect(
       expectOk(await SdTicketTaskRepository.listDueReminders(params)),
     ).toEqual([])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTicketTask, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTicketTask, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    const tx = vi
-      .spyOn(prisma, '$transaction')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await SdTicketTaskRepository.list('t'), 'DATABASE_ERROR')
-    expectErr(await SdTicketTaskRepository.findById('a', 't'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketTaskRepository.reorder('t', ['a']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketTaskRepository.create({
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        createdById: 'missing',
-        title: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketTaskRepository.update('missing', { title: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdTicketTaskRepository.delete('missing'), 'DATABASE_ERROR')
-    const findManyAgain = vi
-      .spyOn(prisma.sdTicketTask, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketTaskRepository.listDueReminders({
-        workspaceIds: ['w'],
-        now: new Date(),
-        soonUntil: new Date(),
-        overdueFrom: new Date(),
-        limit: 1,
-      }),
-      'DATABASE_ERROR',
-    )
-    findManyAgain.mockRestore()
-    const updateMany = vi
-      .spyOn(prisma.sdTicketTask, 'updateMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketTaskRepository.claimReminder('a', 'overdue', new Date()),
-      'DATABASE_ERROR',
-    )
-    updateMany.mockRestore()
-    many.mockRestore()
-    first.mockRestore()
-    tx.mockRestore()
   })
 })

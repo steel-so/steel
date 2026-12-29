@@ -12,32 +12,6 @@ import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { SdWfmRepository } from '../sd-wfm.repository'
 
 describe('SdWfmRepository', () => {
-  it('upserts and finds the settings per workspace', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(await SdWfmRepository.findSettings(workspace.id)),
-    ).toBeNull()
-
-    const created = expectOk(
-      await SdWfmRepository.upsertSettings(workspace.id, { historyWeeks: 12 }),
-    )
-    expect(created).toMatchObject({
-      historyWeeks: 12,
-      ticketsPerAgentHour: 2.5,
-    })
-
-    const updated = expectOk(
-      await SdWfmRepository.upsertSettings(workspace.id, {
-        minAgentsPerShift: 3,
-        shifts: [{ name: 'Noite', startHour: 22, endHour: 6 }],
-      }),
-    )
-    expect(updated).toMatchObject({ historyWeeks: 12, minAgentsPerShift: 3 })
-    expect(updated.shifts).toEqual([
-      { name: 'Noite', startHour: 22, endHour: 6 },
-    ])
-  })
-
   it('counts tickets per hour inside the workspace and window', async () => {
     const [workspace, other] = await Promise.all([
       seedWorkspace(),

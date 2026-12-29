@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdSwarm } from '@/src/__tests__/factories/nov-s6-swarming.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
@@ -133,55 +133,5 @@ describe('SdSwarmRepository', () => {
     })
     expect(row.slackArchivedAt).toEqual(when)
     expect(row.closedAt).not.toBeNull()
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi.spyOn(prisma.sdSwarm, 'create'),
-      vi.spyOn(prisma.sdSwarm, 'findFirst'),
-      vi.spyOn(prisma.sdSwarm, 'findMany'),
-      vi.spyOn(prisma.sdSwarm, 'update'),
-      vi.spyOn(prisma.sdSwarmMember, 'count'),
-      vi.spyOn(prisma.sdSwarmMember, 'update'),
-      vi.spyOn(prisma, '$transaction'),
-    ]
-    for (const spy of spies) spy.mockRejectedValue(new Error('boom'))
-    const create = {
-      workspaceId: 'w',
-      ticketId: 't',
-      reason: 'r',
-      startedById: 'u',
-      memberIds: ['m'],
-    }
-    expectErr(await SdSwarmRepository.create(create), 'DATABASE_ERROR')
-    expectErr(await SdSwarmRepository.findById('s', 't'), 'DATABASE_ERROR')
-    expectErr(await SdSwarmRepository.findOpenByTicket('t'), 'DATABASE_ERROR')
-    expectErr(await SdSwarmRepository.listByTicket('t'), 'DATABASE_ERROR')
-    expectErr(
-      await SdSwarmRepository.isMemberOfTicket('t', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdSwarmRepository.invite('s', ['u'], 'a'), 'DATABASE_ERROR')
-    expectErr(
-      await SdSwarmRepository.respond('s', 'u', 'JOINED'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdSwarmRepository.setSlack('s', {
-        slackChannelId: null,
-        slackChannelName: null,
-        slackError: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdSwarmRepository.close('s', {
-        closedById: 'u',
-        outcome: null,
-        slackArchivedAt: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

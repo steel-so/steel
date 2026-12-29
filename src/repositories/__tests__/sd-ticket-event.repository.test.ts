@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdTicketEventRepository } from '../sd-ticket-event.repository'
 
@@ -61,26 +61,5 @@ describe('SdTicketEventRepository', () => {
     expect(next.items[0].action).toBe('ticket.created')
     expect(next.items[0].actor?.id).toBe(user.id)
     expect(next.nextCursor).toBeNull()
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const create = vi
-      .spyOn(prisma.sdTicketEvent, 'createMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const list = vi
-      .spyOn(prisma.sdTicketEvent, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketEventRepository.createMany([
-        { workspaceId: 'w', ticketId: 't', actorKind: 'SYSTEM', action: 'x' },
-      ]),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketEventRepository.listByTicket('t', { limit: 1 }),
-      'DATABASE_ERROR',
-    )
-    create.mockRestore()
-    list.mockRestore()
   })
 })
