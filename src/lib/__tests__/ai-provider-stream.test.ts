@@ -89,7 +89,11 @@ describe('createAnthropicProvider().chatStream()', () => {
     if (done.type !== 'done') return
     expect(done.response.text).toBe('Olá mundo')
     expect(done.response.stopReason).toBe('end')
-    expect(done.response.usage).toEqual({ inputTokens: 11, outputTokens: 4 })
+    expect(done.response.usage).toEqual({
+      inputTokens: 11,
+      outputTokens: 4,
+      cachedInputTokens: 1,
+    })
     expect(done.response.message.raw).toEqual({
       provider: 'anthropic',
       content: final.content,

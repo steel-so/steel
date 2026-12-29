@@ -1,5 +1,7 @@
-import type Anthropic from '@anthropic-ai/sdk'
+import Anthropic from '@anthropic-ai/sdk'
+import { AiConnectionError, AiProviderStreamError } from './guardrails/failover'
 import { type AiReasoningEffort, aiReasoningPlan } from './models'
+import { addAiUsage } from './quota'
 import {
   type AiChatRequest,
   type AiChatResponse,
@@ -8,6 +10,7 @@ import {
   type AiProvider,
   type AiStreamChunk,
   type AiToolCall,
+  type AiUsageTokens,
   parseToolArguments,
 } from './types'
 
@@ -178,12 +181,30 @@ function buildParams(request: AiChatRequest): CreateParams {
   }
 }
 
-function inputTokensOf(usage: Anthropic.Usage): number {
-  return (
-    usage.input_tokens +
-    (usage.cache_creation_input_tokens ?? 0) +
-    (usage.cache_read_input_tokens ?? 0)
-  )
+function toUsage(usage: Anthropic.Usage): AiUsageTokens {
+  const read = usage.cache_read_input_tokens ?? 0
+  const written = usage.cache_creation_input_tokens ?? 0
+  return {
+    inputTokens: usage.input_tokens + read + written,
+    outputTokens: usage.output_tokens,
+    ...(read > 0 && { cachedInputTokens: read }),
+    ...(written > 0 && { cacheWriteInputTokens: written }),
+  }
+}
+
+/** A failure inside a stream has no HTTP status, only the error type. */
+function toProviderError(error: unknown): unknown {
+  if (error instanceof Anthropic.APIConnectionError) {
+    return new AiConnectionError(error)
+  }
+  if (
+    error instanceof Anthropic.APIError &&
+    error.status === undefined &&
+    error.type
+  ) {
+    return new AiProviderStreamError(error.message, error.type)
+  }
+  return error
 }
 
 /** Continuation request after a `pause_turn` (server-side web search loop). */
@@ -202,7 +223,7 @@ function continuation(
 
 function toChatResponse(
   content: ContentBlock[],
-  usage: { inputTokens: number; outputTokens: number },
+  usage: AiUsageTokens,
   stopReason: Anthropic.Message['stop_reason'],
 ): AiChatResponse {
   const toolCalls: AiToolCall[] = content
@@ -254,56 +275,57 @@ export function createAnthropicProvider(client: Anthropic): AiProvider {
     async chat(request: AiChatRequest): Promise<AiChatResponse> {
       const params = buildParams(request)
       const content: ContentBlock[] = []
-      let inputTokens = 0
-      let outputTokens = 0
-      let response = await client.messages.create(params)
+      const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
+      try {
+        let response = await client.messages.create(params)
 
-      for (let i = 0; ; i++) {
-        content.push(...response.content)
-        inputTokens += inputTokensOf(response.usage)
-        outputTokens += response.usage.output_tokens
+        for (let i = 0; ; i++) {
+          content.push(...response.content)
+          addAiUsage(usage, toUsage(response.usage))
 
-        // A busca web roda num loop server-side que pode pausar; reenviar o
-        // turno do assistente faz a API retomar de onde parou.
-        if (
-          response.stop_reason !== 'pause_turn' ||
-          i >= MAX_PAUSE_CONTINUATIONS
-        ) {
-          break
+          // A busca web roda num loop server-side que pode pausar; reenviar o
+          // turno do assistente faz a API retomar de onde parou.
+          if (
+            response.stop_reason !== 'pause_turn' ||
+            i >= MAX_PAUSE_CONTINUATIONS
+          ) {
+            break
+          }
+          response = await client.messages.create(continuation(params, content))
         }
-        response = await client.messages.create(continuation(params, content))
-      }
 
-      return toChatResponse(
-        content,
-        { inputTokens, outputTokens },
-        response.stop_reason,
-      )
+        return toChatResponse(content, usage, response.stop_reason)
+      } catch (error) {
+        throw toProviderError(error)
+      }
     },
 
     async *chatStream(request: AiChatRequest): AsyncIterable<AiStreamChunk> {
       const params = buildParams(request)
       const content: ContentBlock[] = []
-      let inputTokens = 0
-      let outputTokens = 0
+      const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
 
       for (let i = 0; ; i++) {
-        const stream = client.messages.stream(
-          i === 0 ? params : continuation(params, content),
-        )
-        for await (const event of stream) {
-          if (
-            event.type === 'content_block_delta' &&
-            event.delta.type === 'text_delta' &&
-            event.delta.text
-          ) {
-            yield { type: 'text', delta: event.delta.text }
+        let response: Anthropic.Message
+        try {
+          const stream = client.messages.stream(
+            i === 0 ? params : continuation(params, content),
+          )
+          for await (const event of stream) {
+            if (
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'text_delta' &&
+              event.delta.text
+            ) {
+              yield { type: 'text', delta: event.delta.text }
+            }
           }
+          response = await stream.finalMessage()
+        } catch (error) {
+          throw toProviderError(error)
         }
-        const response = await stream.finalMessage()
         content.push(...response.content)
-        inputTokens += inputTokensOf(response.usage)
-        outputTokens += response.usage.output_tokens
+        addAiUsage(usage, toUsage(response.usage))
 
         if (
           response.stop_reason !== 'pause_turn' ||
@@ -311,11 +333,7 @@ export function createAnthropicProvider(client: Anthropic): AiProvider {
         ) {
           yield {
             type: 'done',
-            response: toChatResponse(
-              content,
-              { inputTokens, outputTokens },
-              response.stop_reason,
-            ),
+            response: toChatResponse(content, usage, response.stop_reason),
           }
           return
         }

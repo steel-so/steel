@@ -27,7 +27,7 @@ describe('isFailoverError()', () => {
     [{ status: 400 }, false],
     [{ status: 422 }, false],
     [{ status: 413 }, false],
-    [{ name: 'APIConnectionTimeoutError' }, true],
+    [{ name: 'AiConnectionError' }, true],
     [{ code: 'ECONNRESET' }, true],
     [new AiTimeoutError(10), true],
     [new AiProviderStreamError('failed', 'server_error'), true],

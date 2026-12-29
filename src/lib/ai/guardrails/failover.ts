@@ -14,6 +14,14 @@ export class AiTimeoutError extends Error {
   }
 }
 
+/** The provider could not be reached, or closed the connection. */
+export class AiConnectionError extends Error {
+  constructor(cause: Error) {
+    super(cause.message, { cause })
+    this.name = 'AiConnectionError'
+  }
+}
+
 /**
  * A provider stream that reported a failure (`response.failed`, an `error`
  * event, or ended without an answer). The SDK raises no HTTP status for these,
@@ -56,8 +64,7 @@ export const MODEL_REFUSAL_TEXT =
   /must be verified|api key|authentication|model.*(not found|does not exist)|not have access|usage limits|credit balance/i
 
 const NETWORK_ERROR_NAMES = new Set([
-  'APIConnectionError',
-  'APIConnectionTimeoutError',
+  'AiConnectionError',
   'AbortError',
   'FetchError',
   'AiTimeoutError',

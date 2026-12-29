@@ -1,5 +1,5 @@
-import type OpenAI from 'openai'
-import { AiProviderStreamError } from './guardrails/failover'
+import OpenAI from 'openai'
+import { AiConnectionError, AiProviderStreamError } from './guardrails/failover'
 import { aiReasoningPlan } from './models'
 import {
   type AiChatRequest,
@@ -180,6 +180,12 @@ function toChatResponse(response: OpenAI.Responses.Response): AiChatResponse {
   }
 }
 
+function toProviderError(error: unknown): unknown {
+  return error instanceof OpenAI.APIConnectionError
+    ? new AiConnectionError(error)
+    : error
+}
+
 /**
  * Adaptador da OpenAI sobre a Responses API (a mesma que o assistente do
  * CRM já usava). Recebe o client pronto para os testes injetarem um fake.
@@ -188,33 +194,40 @@ export function createOpenAiProvider(client: OpenAI): AiProvider {
   return {
     id: 'openai',
     async chat(request: AiChatRequest): Promise<AiChatResponse> {
-      const response = await client.responses.create(buildParams(request))
-      return toChatResponse(response)
+      try {
+        const response = await client.responses.create(buildParams(request))
+        return toChatResponse(response)
+      } catch (error) {
+        throw toProviderError(error)
+      }
     },
 
     async *chatStream(request: AiChatRequest): AsyncIterable<AiStreamChunk> {
-      const stream = await client.responses.create({
-        ...buildParams(request),
-        stream: true,
-      })
-
       let final: OpenAI.Responses.Response | null = null
-      for await (const event of stream) {
-        if (event.type === 'response.output_text.delta' && event.delta) {
-          yield { type: 'text', delta: event.delta }
-        } else if (
-          event.type === 'response.completed' ||
-          event.type === 'response.incomplete'
-        ) {
-          final = event.response
-        } else if (event.type === 'response.failed') {
-          throw new AiProviderStreamError(
-            event.response.error?.message ?? 'OpenAI response failed',
-            event.response.error?.code,
-          )
-        } else if (event.type === 'error') {
-          throw new AiProviderStreamError(event.message, event.code)
+      try {
+        const stream = await client.responses.create({
+          ...buildParams(request),
+          stream: true,
+        })
+        for await (const event of stream) {
+          if (event.type === 'response.output_text.delta' && event.delta) {
+            yield { type: 'text', delta: event.delta }
+          } else if (
+            event.type === 'response.completed' ||
+            event.type === 'response.incomplete'
+          ) {
+            final = event.response
+          } else if (event.type === 'response.failed') {
+            throw new AiProviderStreamError(
+              event.response.error?.message ?? 'OpenAI response failed',
+              event.response.error?.code,
+            )
+          } else if (event.type === 'error') {
+            throw new AiProviderStreamError(event.message, event.code)
+          }
         }
+      } catch (error) {
+        throw toProviderError(error)
       }
       if (!final) {
         throw new AiProviderStreamError(

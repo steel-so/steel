@@ -57,7 +57,11 @@ describe('createAnthropicProvider()', () => {
     expect(args).not.toHaveProperty('fallbacks')
     expect(result.text).toBe('Olá!')
     expect(result.stopReason).toBe('end')
-    expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 5 })
+    expect(result.usage).toEqual({
+      inputTokens: 12,
+      outputTokens: 5,
+      cachedInputTokens: 2,
+    })
   })
 
   it('should map tools + web search and return tool calls', async () => {
