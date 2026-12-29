@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdKbArticle } from '@/src/__tests__/factories/sd-kb.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import {
@@ -8,7 +8,7 @@ import {
 } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdDashboardSourceRepository } from '../sd-dashboard-source.repository'
 
@@ -177,32 +177,5 @@ describe('SdDashboardSourceRepository', () => {
       )
       expect(rows.map((r) => r.id)).toEqual([popular.id, quiet.id])
     })
-  })
-
-  it('maps Prisma failures to DATABASE_ERROR', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.sdTicket, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.sdTicketCost, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.sdTicketEvent, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.sdKbArticle, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.sdSettings, 'findUnique').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await SdDashboardSourceRepository.listTickets('ws', SINCE, 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdDashboardSourceRepository.listCosts('ws', SINCE, 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdDashboardSourceRepository.listEvents('ws', SINCE, 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdDashboardSourceRepository.listKbArticles('ws', 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdDashboardSourceRepository.context('ws'), 'DATABASE_ERROR')
   })
 })

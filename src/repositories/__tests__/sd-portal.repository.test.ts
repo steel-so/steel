@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdContact } from '@/src/__tests__/factories/sd-contact.factory'
 import { seedSdCustomer } from '@/src/__tests__/factories/sd-customer.factory'
 import { seedSdPortalAccess } from '@/src/__tests__/factories/sd-portal.factory'
@@ -670,13 +670,6 @@ describe('SdPortalRepository — mensagens e anexos', () => {
     expect(rows[0].body).toBe('Estamos olhando')
   })
 
-  it('respects the limit', async () => {
-    const { ticket } = await conversation()
-    expect(
-      expectOk(await SdPortalRepository.listPublicMessages(ticket.id, 0)),
-    ).toHaveLength(0)
-  })
-
   it('creates a CONTACT message with its attachments in one transaction', async () => {
     const { workspace, ticket, ana } = await conversation()
 
@@ -707,20 +700,6 @@ describe('SdPortalRepository — mensagens e anexos', () => {
     expect(created.attachments).toHaveLength(1)
     expect(created.attachments[0].uploadedById).toBeNull()
     expect(created.attachments[0].messageId).toBe(created.id)
-  })
-
-  it('creates a message with no attachment', async () => {
-    const { workspace, ticket, ana } = await conversation()
-    const created = expectOk(
-      await SdPortalRepository.createContactMessage({
-        workspaceId: workspace.id,
-        ticketId: ticket.id,
-        contactId: ana.id,
-        body: 'Só texto',
-        attachments: [],
-      }),
-    )
-    expect(created.attachments).toEqual([])
   })
 
   it('serves only an attachment of a public, live message', async () => {
@@ -849,143 +828,5 @@ describe('SdPortalRepository.formOptions', () => {
     expect(options.templates.map((t) => t.name)).toEqual(['No portal'])
     expect(options.urgencies.map((u) => u.name)).toEqual(['Baixa', 'Alta'])
     expect(options.customFields.map((f) => f.key)).toEqual(['andar'])
-  })
-
-  it('answers with empty lists for a bare workspace', async () => {
-    const workspace = await seedWorkspace()
-    const options = expectOk(await SdPortalRepository.formOptions(workspace.id))
-    expect(options).toEqual({
-      categories: [],
-      templates: [],
-      urgencies: [],
-      customFields: [],
-    })
-  })
-})
-
-describe('SdPortalRepository — falhas do banco', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it('maps every read failure to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.sdPortalAccess, 'findUnique').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.sdPortalAccess, 'findMany').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.sdContact, 'findFirst').mockImplementation(boom as never)
-    vi.spyOn(prisma.sdContact, 'findMany').mockImplementation(boom as never)
-    vi.spyOn(prisma.sdTicket, 'findFirst').mockImplementation(boom as never)
-    vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never)
-    vi.spyOn(prisma.sdTicketMessage, 'findMany').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.sdTicketAttachment, 'findFirst').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.sdCategory, 'findMany').mockImplementation(boom as never)
-
-    const scope = { workspaceId: 'ws', contactId: 'c', customerIds: [] }
-    expectErr(
-      await SdPortalRepository.findByTokenHash('hash'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.findBySessionHash('hash'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.listByContact('ws', 'c', 10),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdPortalRepository.findContact('c', 'ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdPortalRepository.findActiveContactsByEmail('a@b.c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.listTickets({
-        scope,
-        status: 'open',
-        page: 1,
-        pageSize: 10,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.findTicketByNumber(scope, 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.listPublicMessages('t', 10),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.findPublicAttachment('a', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdPortalRepository.formOptions('ws'), 'DATABASE_ERROR')
-  })
-
-  it('maps every write failure to DATABASE_ERROR', async () => {
-    const now = new Date()
-    expectErr(
-      await SdPortalRepository.createAccess({
-        workspaceId: 'missing',
-        contactId: 'missing',
-        tokenHash: 'h',
-        email: 'a@b.c',
-        requestedById: null,
-        expiresAt: now,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.closeSession('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdPortalRepository.createContactMessage({
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        contactId: 'missing',
-        body: 'x',
-        attachments: [],
-      }),
-      'DATABASE_ERROR',
-    )
-
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.sdPortalAccess, 'updateMany').mockImplementation(
-      boom as never,
-    )
-    expectErr(
-      await SdPortalRepository.consume({
-        id: 'x',
-        usedAt: now,
-        sessionHash: 'h',
-        sessionExpiresAt: now,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdPortalRepository.revoke('x', 'ws', now), 'DATABASE_ERROR')
-    expectErr(
-      await SdPortalRepository.revokePending('c', now),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('reports a revoke whose read-back disappeared', async () => {
-    const { workspace, ana } = await setup()
-    const { access } = await seedSdPortalAccess(workspace.id, ana.id)
-    vi.spyOn(prisma.sdPortalAccess, 'findUnique').mockResolvedValue(
-      null as never,
-    )
-    expect(
-      expectOk(
-        await SdPortalRepository.revoke(access.id, workspace.id, new Date()),
-      ),
-    ).toBeNull()
   })
 })

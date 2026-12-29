@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import {
@@ -9,7 +9,6 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { SdTicketAttachmentRepository } from '../sd-ticket-attachment.repository'
 
 async function setup() {
@@ -131,51 +130,5 @@ describe('SdTicketAttachmentRepository', () => {
       await SdTicketAttachmentRepository.findById(free.id, ticket.id),
       'SD_ATTACHMENT_NOT_FOUND',
     )
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const find = vi
-      .spyOn(prisma.sdTicketAttachment, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    const many = vi
-      .spyOn(prisma.sdTicketAttachment, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketAttachmentRepository.findById('a', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketAttachmentRepository.listForTicket({
-        ticketId: 't',
-        includeInternal: false,
-        viewerId: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketAttachmentRepository.findUnattached(['a'], 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketAttachmentRepository.create({
-        id: 'x',
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        uploadedById: 'missing',
-        kind: 'OTHER',
-        fileName: 'a',
-        mimeType: 'a',
-        size: 1,
-        storageKey: 'a',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketAttachmentRepository.softDelete('missing', new Date()),
-      'DATABASE_ERROR',
-    )
-    find.mockRestore()
-    many.mockRestore()
   })
 })

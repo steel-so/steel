@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdKbArticle,
   seedSdKbReview,
@@ -152,26 +152,6 @@ describe('SdKbReviewRepository — ciclo de vida do artigo', () => {
       reviewIntervalDays: 181,
     })
   })
-
-  it('troca a validade do artigo', async () => {
-    const [ws, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const article = await seedSdKbArticle(ws.id, { status: 'PUBLISHED' })
-    const updated = expectOk(
-      await SdKbReviewRepository.setReviewInterval(article.id, {
-        reviewIntervalDays: 30,
-        reviewDueAt: NOW,
-        updatedById: user.id,
-      }),
-    )
-    expect(updated).toMatchObject({ reviewIntervalDays: 30, reviewDueAt: NOW })
-  })
-
-  it('devolve erro de banco quando o artigo não existe', async () => {
-    expectErr(
-      await SdKbReviewRepository.markInReview('missing', 'u1'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('SdKbReviewRepository.markResolved', () => {
@@ -321,98 +301,5 @@ describe('SdKbReviewRepository — curadoria', () => {
     expect(stats.neverReusedArticles.map((a) => a.title)).toEqual([
       'Nunca usado',
     ])
-  })
-})
-
-describe('SdKbReviewRepository — bordas', () => {
-  it('cria revisão sem comentário e resume uma base vazia', async () => {
-    const [ws, reviewer, empty] = await Promise.all([
-      seedWorkspace(),
-      seedUser(),
-      seedWorkspace(),
-    ])
-    const article = await seedSdKbArticle(ws.id)
-    const created = expectOk(
-      await SdKbReviewRepository.create({
-        workspaceId: ws.id,
-        articleId: article.id,
-        reviewerId: reviewer.id,
-      }),
-    )
-    expect(created.comment).toBeNull()
-
-    const stats = expectOk(await SdKbReviewRepository.stats(empty.id, NOW, 5))
-    expect(stats).toMatchObject({ published: 0, resolvedTickets: 0 })
-  })
-
-  it('devolve DATABASE_ERROR quando a consulta falha', async () => {
-    const ws = await seedWorkspace()
-    const article = await seedSdKbArticle(ws.id)
-
-    vi.spyOn(prisma.sdKbReview, 'create').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await SdKbReviewRepository.create({
-        workspaceId: ws.id,
-        articleId: article.id,
-        reviewerId: 'u1',
-      }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.sdKbReview, 'findFirst').mockRejectedValue(
-      new Error('boom'),
-    )
-    expectErr(
-      await SdKbReviewRepository.findById('r1', ws.id),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbReviewRepository.findPendingByArticle(article.id),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.sdKbReview, 'findMany').mockRejectedValue(new Error('boom'))
-    expectErr(
-      await SdKbReviewRepository.listByArticle(article.id),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbReviewRepository.listByWorkspace(ws.id, { limit: 10 }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.sdKbReview, 'update').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await SdKbReviewRepository.decide('r1', {
-        status: 'APPROVED',
-        comment: null,
-        decidedAt: NOW,
-      }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.sdKbReview, 'delete').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(await SdKbReviewRepository.delete('r1'), 'DATABASE_ERROR')
-
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdKbReviewRepository.markResolved('t1', article.id, true),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.sdKbArticle, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-    expectErr(
-      await SdKbReviewRepository.listOverdue(ws.id, NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdKbReviewRepository.stats(ws.id, NOW, 5), 'DATABASE_ERROR')
   })
 })

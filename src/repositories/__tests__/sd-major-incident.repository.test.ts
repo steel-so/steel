@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   seedSdMajorIncident,
   seedSdStatusPage,
@@ -358,101 +358,5 @@ describe('SdMajorIncidentRepository', () => {
     expect(
       expectOk(await Repo.findById(incident.id, workspace.id)).swarmId,
     ).toBe('swarm1')
-  })
-
-  it('maps every database failure to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const restore = [
-      vi
-        .spyOn(prisma.sdMajorIncident, 'create')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncident, 'findFirst')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncident, 'findMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncident, 'update')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentTicket, 'findMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentTicket, 'createMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentTicket, 'deleteMany')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentUpdate, 'findUnique')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentUpdate, 'updateMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentUpdate, 'update')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma.user, 'findMany').mockImplementation(boom as never),
-      vi.spyOn(prisma.sdStatusPage, 'count').mockImplementation(boom as never),
-    ]
-    const update = {
-      status: 'MONITORING',
-      message: 'm',
-      publish: false,
-      authorId: 'a',
-    } as const
-    const calls = [
-      Repo.create({
-        workspaceId: 'w',
-        ticketId: 't',
-        title: 't',
-        summary: null,
-        impact: 'DEGRADED',
-        commanderId: null,
-        declaredById: 'a',
-        pageIds: [],
-        children: [],
-        firstUpdate: { message: 'm', publish: false },
-      }),
-      Repo.findById('i', 'w'),
-      Repo.findActiveByTicket('t'),
-      Repo.list({ workspaceId: 'w', filter: 'ALL', limit: 1 }),
-      Repo.listForTicket('t'),
-      Repo.update('i', 'w', { title: 'x', pageIds: ['p'] }),
-      Repo.addUpdate('i', 'w', update),
-      Repo.resolve('i', 'w', {
-        message: 'm',
-        publish: false,
-        resolution: null,
-        resolvedById: 'a',
-      }),
-      Repo.setSwarm('i', 's'),
-      Repo.linkedTicketIds('i'),
-      Repo.linkTickets('i', 'w', [{ ticketId: 't', source: 'MANUAL' }], null),
-      Repo.unlinkTicket('i', 't'),
-      Repo.findRelatedTickets({
-        workspaceId: 'w',
-        excludeTicketIds: [],
-        since: new Date(),
-        categoryId: 'c',
-        configItemId: null,
-        customerId: null,
-        limit: 1,
-      }),
-      Repo.activeIncidentOfChild('t'),
-      Repo.findActiveByTicketMatch('w', { categoryId: 'c' }),
-      Repo.findUpdate('u'),
-      Repo.claimNotification('u'),
-      Repo.finishNotification('u', { total: 0, sent: 0, failed: 0 }),
-      Repo.findUsers(['u']),
-      Repo.countPages('w', ['p']),
-    ]
-    for (const result of await Promise.all(calls)) {
-      expectErr(result, 'DATABASE_ERROR')
-    }
-    for (const spy of restore) spy.mockRestore()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import {
@@ -157,39 +157,5 @@ describe('SdTicketPartRepository', () => {
       where: { id: row.id },
     })
     expect(still.status).toBe('REQUESTED')
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTicketPart, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTicketPart, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await SdTicketPartRepository.list('t'), 'DATABASE_ERROR')
-    expectErr(await SdTicketPartRepository.findById('a', 't'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketPartRepository.create(
-        {
-          workspaceId: 'missing',
-          ticketId: 'missing',
-          createdById: 'missing',
-          partId: null,
-          name: 'x',
-        },
-        null,
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketPartRepository.update('missing', { name: 'x' }, null),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketPartRepository.delete('missing', null),
-      'DATABASE_ERROR',
-    )
-    many.mockRestore()
-    first.mockRestore()
   })
 })

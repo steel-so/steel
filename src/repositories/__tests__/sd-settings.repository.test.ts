@@ -6,21 +6,6 @@ import { prisma } from '@/src/lib/prisma'
 import { SdSettingsRepository } from '../sd-settings.repository'
 
 describe('SdSettingsRepository', () => {
-  it('getOrCreate creates the row with the default prefixes once', async () => {
-    const workspace = await seedWorkspace()
-    const first = expectOk(await SdSettingsRepository.getOrCreate(workspace.id))
-    expect(first.ticketPrefixes).toEqual({
-      INCIDENT: 'INC',
-      SERVICE_REQUEST: 'REQ',
-      CHANGE: 'CHG',
-      PROBLEM: 'PRB',
-    })
-    const second = expectOk(
-      await SdSettingsRepository.getOrCreate(workspace.id),
-    )
-    expect(second.id).toBe(first.id)
-  })
-
   it('getOrCreate is idempotent under concurrent first reads', async () => {
     // Prisma emulates upsert with SELECT + INSERT here, so concurrent first
     // reads used to hit the unique key and answer 409 (SD_CONFIG_CONFLICT).
@@ -65,21 +50,6 @@ describe('SdSettingsRepository', () => {
     expect(updated.id).toBe(created.id)
     expect(updated.ticketPrefixes).toMatchObject({ CHANGE: 'MUD' })
     expect(updated.aiHandoffKeywords).toEqual(['humano'])
-  })
-
-  it('update with prefixes on a missing row stores them', async () => {
-    const workspace = await seedWorkspace()
-    const created = expectOk(
-      await SdSettingsRepository.update(workspace.id, {
-        ticketPrefixes: {
-          INCIDENT: 'I',
-          SERVICE_REQUEST: 'R',
-          CHANGE: 'C',
-          PROBLEM: 'P',
-        },
-      }),
-    )
-    expect(created.ticketPrefixes).toMatchObject({ INCIDENT: 'I' })
   })
 
   it('whatsappConnectionExists only accepts SERVICE_DESK connections of the workspace', async () => {

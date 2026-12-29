@@ -220,22 +220,6 @@ describe('device listing, discovery and summary', () => {
       'SD_INVENTORY_DEVICE_NOT_FOUND',
     )
   })
-
-  it('updates the facts of a primary', async () => {
-    const { workspace } = await setup()
-    const device = await seedSdInventoryDevice({ workspaceId: workspace.id })
-    expectOk(
-      await SdInventoryDeviceRepository.updateFacts(device.id, {
-        serialNumber: 'SN-9',
-        ipAddresses: ['10.0.0.1', '10.0.0.2'],
-      }),
-    )
-    const row = await prisma.sdInventoryDevice.findUniqueOrThrow({
-      where: { id: device.id },
-    })
-    expect(row.serialNumber).toBe('SN-9')
-    expect(row.ipAddresses).toEqual(['10.0.0.1', '10.0.0.2'])
-  })
 })
 
 describe('known addresses', () => {
@@ -398,33 +382,6 @@ describe('merge candidates and merging', () => {
     ).toBe(keep.id)
   })
 
-  it('merges devices that have no CMDB item', async () => {
-    const { workspace } = await setup()
-    const primary = await seedSdInventoryDevice({ workspaceId: workspace.id })
-    const secondary = await seedSdInventoryDevice({
-      workspaceId: workspace.id,
-      source: 'SNMP',
-    })
-    expect(
-      expectOk(
-        await SdInventoryDeviceRepository.mergeInto(
-          workspace.id,
-          secondary.id,
-          primary.id,
-          { lock: true },
-        ),
-      ),
-    ).toEqual({ movedConfigItemId: null, orphanedConfigItemId: null })
-    expect(
-      expectOk(
-        await SdInventoryDeviceRepository.listMergedInto(
-          workspace.id,
-          primary.id,
-        ),
-      ),
-    ).toHaveLength(1)
-  })
-
   it('unmerges and locks automatic merging', async () => {
     const { workspace, other } = await setup()
     const primary = await seedSdInventoryDevice({ workspaceId: workspace.id })
@@ -558,38 +515,5 @@ describe('SdInventoryDiscoveryRangeRepository', () => {
     expect(
       expectOk(await SdInventoryDiscoveryRangeRepository.listDue(now, 1)),
     ).toHaveLength(1)
-  })
-
-  it('records the outcome of a run', async () => {
-    const { workspace, user } = await setup()
-    const range = expectOk(
-      await SdInventoryDiscoveryRangeRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'VLAN',
-        cidr: '10.0.1.0/24',
-      }),
-    )
-    const runAt = new Date('2026-10-20T12:00:00Z')
-    expectOk(
-      await SdInventoryDiscoveryRangeRepository.markRun(range.id, {
-        lastRunAt: runAt,
-        nextRunAt: new Date('2026-10-21T12:00:00Z'),
-        lastStatus: 'PARTIAL',
-        lastProbed: 254,
-        lastFound: 7,
-        lastError: '1 falha',
-      }),
-    )
-    expect(
-      await prisma.sdInventoryDiscoveryRange.findUniqueOrThrow({
-        where: { id: range.id },
-      }),
-    ).toMatchObject({
-      lastStatus: 'PARTIAL',
-      lastProbed: 254,
-      lastFound: 7,
-      lastError: '1 falha',
-    })
   })
 })

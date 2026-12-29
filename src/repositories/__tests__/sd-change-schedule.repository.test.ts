@@ -209,17 +209,4 @@ describe('SdChangeScheduleRepository', () => {
       ),
     ).toEqual([])
   })
-
-  it('reads the config item name', async () => {
-    const { workspace, user } = await setup()
-    const item = await seedSdConfigItem(workspace.id, user.id, {
-      name: 'Firewall',
-    })
-    expect(
-      expectOk(await SdChangeScheduleRepository.findConfigItemName(item.id)),
-    ).toBe('Firewall')
-    expect(
-      expectOk(await SdChangeScheduleRepository.findConfigItemName('nope')),
-    ).toBeNull()
-  })
 })

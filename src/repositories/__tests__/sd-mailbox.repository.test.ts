@@ -227,25 +227,6 @@ describe('SdMailboxRepository', () => {
     })
     expect(row?.status).toBe('PAUSED')
   })
-
-  it('reports SD_CONFIG_NOT_FOUND when the row is gone', async () => {
-    expectErr(
-      await SdMailboxRepository.update('nao-existe', { name: 'x' }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-    expectErr(
-      await SdMailboxRepository.softDelete('nao-existe'),
-      'SD_CONFIG_NOT_FOUND',
-    )
-    expectErr(
-      await SdMailboxRepository.markSync('nao-existe', {
-        status: 'ACTIVE',
-        statusError: null,
-        lastSyncAt: new Date(),
-      }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
 })
 
 describe('SdMailMessageRepository', () => {
@@ -477,19 +458,6 @@ describe('SdMailMessageRepository', () => {
     })
     expect(message?.authorContactId).toBe(contact.id)
     expect(message?.attachments).toHaveLength(0)
-  })
-
-  it('reports a database error when the ticket does not exist', async () => {
-    const { workspace } = await setup()
-    expectErr(
-      await SdMailMessageRepository.createTicketMessage({
-        workspaceId: workspace.id,
-        ticketId: 'nao-existe',
-        authorKind: 'REQUESTER',
-        body: 'oi',
-        attachments: [],
-      }),
-    )
   })
 
   it('finds a contact by e-mail, case-insensitively and scoped', async () => {

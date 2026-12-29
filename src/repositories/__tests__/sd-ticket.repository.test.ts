@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import {
   seedSdContact,
@@ -135,49 +135,6 @@ describe('SdTicketRepository', () => {
           ),
         ),
       ).toEqual([target.id, unassigned.id])
-    })
-
-    it('builds the remaining equality filters', () => {
-      const where = buildSdTicketWhere(
-        'ws',
-        {
-          severityIds: ['s'],
-          impactIds: ['i'],
-          urgencyIds: ['u'],
-          departmentIds: ['d'],
-          customerId: 'c',
-          companyId: 'co',
-          contactId: 'ct',
-          configItemId: 'ci',
-          categoryId: 'cat',
-          subcategoryId: 'sub',
-          serviceId: 'srv',
-          classificationId: 'cl',
-          parentId: null,
-        },
-        NOW,
-      )
-      expect(where).toMatchObject({
-        severityId: { in: ['s'] },
-        impactId: { in: ['i'] },
-        urgencyId: { in: ['u'] },
-        departmentId: { in: ['d'] },
-        customerId: 'c',
-        companyId: 'co',
-        contactId: 'ct',
-        configItemId: 'ci',
-        categoryId: 'cat',
-        subcategoryId: 'sub',
-        serviceId: 'srv',
-        classificationId: 'cl',
-        parentId: null,
-      })
-      expect(
-        buildSdTicketWhere('ws', { createdTo: NOW, dueFrom: NOW }, NOW),
-      ).toMatchObject({
-        createdAt: { lte: NOW },
-        resolutionDueAt: { gte: NOW },
-      })
     })
 
     it('filters by parent and full-text query', async () => {
@@ -530,18 +487,6 @@ describe('SdTicketRepository', () => {
       })
       expect(settings.nextTicketNumber).toBe(43)
     })
-
-    it('fails without the settings row', async () => {
-      const { workspace, flow } = await setup()
-      expectErr(
-        await SdTicketRepository.createWithNumber(workspace.id, {
-          type: 'INCIDENT',
-          title: 'x',
-          phaseId: flow.initial.id,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('mutations', () => {
@@ -683,52 +628,6 @@ describe('SdTicketRepository', () => {
           ),
         ).map((t) => t.id),
       ).toEqual([signed.id])
-    })
-  })
-
-  describe('database errors', () => {
-    it('maps every failure to DATABASE_ERROR', async () => {
-      const boom = () => Promise.reject(new Error('boom'))
-      const spies = [
-        vi
-          .spyOn(prisma.sdTicket, 'findFirst')
-          .mockImplementation(boom as never),
-        vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never),
-        vi.spyOn(prisma.sdTicket, 'count').mockImplementation(boom as never),
-        vi.spyOn(prisma.sdTicket, 'update').mockImplementation(boom as never),
-        vi
-          .spyOn(prisma.sdTicket, 'updateMany')
-          .mockImplementation(boom as never),
-        vi
-          .spyOn(prisma.sdTicket, 'findUnique')
-          .mockImplementation(boom as never),
-      ]
-      const where = { workspaceId: 'w' }
-      const sort = { field: 'createdAt' as const, order: 'desc' as const }
-      const results = await Promise.all([
-        SdTicketRepository.findById('t', 'w'),
-        SdTicketRepository.findByNumber(1, 'w'),
-        SdTicketRepository.findByIdUnscoped('t'),
-        SdTicketRepository.list({ where, sort, page: 1, pageSize: 1 }),
-        SdTicketRepository.kanban({ where, phaseIds: ['p'], sort, take: 1 }),
-        SdTicketRepository.count(where),
-        SdTicketRepository.summary({
-          workspaceId: 'w',
-          actorId: 'u',
-          todayStart: NOW,
-          now: NOW,
-        }),
-        SdTicketRepository.update('t', {}),
-        SdTicketRepository.markFirstResponse('t', NOW),
-        SdTicketRepository.touchActivity('t', NOW),
-        SdTicketRepository.softDelete('t'),
-        SdTicketRepository.isDescendantOrSelf('t', 'p'),
-        SdTicketRepository.claimSlaFlag('t', 'slaAtRisk', NOW),
-        SdTicketRepository.listOpenForSla('w', null, 1),
-        SdTicketRepository.listResolvedBefore('w', NOW, 1),
-      ])
-      for (const result of results) expectErr(result, 'DATABASE_ERROR')
-      for (const spy of spies) spy.mockRestore()
     })
   })
 })

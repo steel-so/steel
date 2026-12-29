@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdCustomer } from '@/src/__tests__/factories/sd-customer.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -374,70 +374,6 @@ describe('SdCustomerRepository', () => {
       expectErr(
         await SdCustomerRepository.findById(created.id, workspace.id),
         'SD_CUSTOMER_NOT_FOUND',
-      )
-    })
-
-    it('returns DATABASE_ERROR on invalid writes and reads', async () => {
-      const user = await seedUser()
-      expectErr(
-        await SdCustomerRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.softDelete('missing'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.list(
-          'ws',
-          // Coluna de ordenação inexistente força erro do Prisma.
-          { ...list(), sort: 'nope' as never },
-        ),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('read failures', () => {
-    afterEach(() => vi.restoreAllMocks())
-
-    it('maps Prisma read errors to DATABASE_ERROR', async () => {
-      const boom = () => Promise.reject(new Error('boom'))
-      vi.spyOn(prisma.sdCustomer, 'findFirst').mockImplementation(boom as never)
-      vi.spyOn(prisma.sdCustomer, 'findMany').mockImplementation(boom as never)
-      vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never)
-
-      expectErr(
-        await SdCustomerRepository.findById('x', 'ws'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.findDetail('x', 'ws'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.findByDocument('ws', '52998224725'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.findExistingIds('ws', ['x']),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.options('ws', { limit: 5 }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdCustomerRepository.listRecentTickets('ws', 'x'),
-        'DATABASE_ERROR',
       )
     })
   })

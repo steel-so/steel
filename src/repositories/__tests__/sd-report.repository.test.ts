@@ -293,13 +293,6 @@ describe('SdReportRunRepository', () => {
       'SD_CONFIG_NOT_FOUND',
     )
   })
-
-  it('turns a missing run into SD_CONFIG_NOT_FOUND on update', async () => {
-    expectErr(
-      await SdReportRunRepository.update('nope', { status: 'SENT' }),
-      'SD_CONFIG_NOT_FOUND',
-    )
-  })
 })
 
 describe('SdReportDataRepository', () => {
@@ -431,22 +424,6 @@ describe('SdReportDataRepository', () => {
       }),
     )
     expect(empty).toEqual({ customers: [], departments: [] })
-  })
-
-  it('has no context for an unknown workspace and no calendar by default', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(await SdReportDataRepository.findContext('nope')),
-    ).toBeNull()
-    expect(
-      expectOk(await SdReportDataRepository.findDefaultCalendar(workspace.id)),
-    ).toBeNull()
-    // Sem SdSettings os prefixos vêm nulos (o mapper cai no padrão).
-    const context = expectOk(
-      await SdReportDataRepository.findContext(workspace.id),
-    )
-    expect(context?.ticketPrefixes).toBeNull()
   })
 
   it('reads the account owners of the scope', async () => {

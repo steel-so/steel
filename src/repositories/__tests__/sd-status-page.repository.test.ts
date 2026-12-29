@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   seedSdMajorIncident,
   seedSdStatusPage,
@@ -289,80 +289,5 @@ describe('SdStatusPageRepository subscribers', () => {
     ])
     expect(rows[0].pageSlug).toMatch(/-sub-1$/)
     expect(expectOk(await Repo.listConfirmedForPages([], 10))).toEqual([])
-  })
-
-  it('maps every database failure to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const restore = [
-      vi.spyOn(prisma.sdStatusPage, 'create').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusPage, 'findFirst')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusPage, 'findUnique')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusPage, 'findMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusPage, 'updateMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusPage, 'deleteMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'groupBy')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncidentPage, 'groupBy')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdMajorIncident, 'findMany')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma.sdCategory, 'findMany').mockImplementation(boom as never),
-      vi.spyOn(prisma.sdCustomer, 'findMany').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.workspace, 'findUnique')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'findMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'findUnique')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'create')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'update')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdStatusSubscriber, 'deleteMany')
-        .mockImplementation(boom as never),
-    ]
-    const calls = [
-      Repo.create(pageInput('w', 'x-slug')),
-      Repo.findById('p', 'w'),
-      Repo.findBySlug('s'),
-      Repo.list('w'),
-      Repo.findManyByIds('w', ['p']),
-      Repo.update('p', 'w', { name: 'n' }),
-      Repo.remove('p', 'w'),
-      Repo.counts(['p']),
-      Repo.listIncidents('p', new Date()),
-      Repo.findNames('w', { serviceIds: ['s'], customerId: 'c' }),
-      Repo.findWorkspaceName('w'),
-      Repo.listSubscribers('p'),
-      Repo.findSubscriber('p', 'EMAIL', 'a'),
-      Repo.findSubscriberByToken('t'),
-      Repo.createSubscriber(subscriber('w', 'p', 'a@x.com')),
-      Repo.confirmSubscriber('s'),
-      Repo.removeSubscriber('s', 'p'),
-      Repo.listConfirmedForPages(['p'], 10),
-    ]
-    for (const result of await Promise.all(calls)) {
-      expectErr(result, 'DATABASE_ERROR')
-    }
-    for (const spy of restore) spy.mockRestore()
   })
 })

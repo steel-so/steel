@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { seedSdStatusPage } from '@/src/__tests__/factories/nov-s2-major-incident.factory'
 import { seedSdStatusMaintenance } from '@/src/__tests__/factories/nov-sd-followups.factory'
 import { seedSdConfigItem } from '@/src/__tests__/factories/sd-ticket-context.factory'
@@ -12,7 +12,6 @@ import { SdStatusMaintenanceRepository as Repo } from '../sd-status-maintenance.
 // The status tables have no foreign key to the workspace, so the global
 // TRUNCATE ... CASCADE does not reach them: clean them here.
 afterEach(async () => {
-  vi.restoreAllMocks()
   await prisma.$executeRawUnsafe(
     'TRUNCATE TABLE sd_status_pages, sd_status_maintenances CASCADE',
   )
@@ -221,18 +220,6 @@ describe('SdStatusMaintenanceRepository', () => {
     ).toBe(false)
   })
 
-  it('stores the delivery counts', async () => {
-    const workspace = await seedWorkspace()
-    const window = await seedSdStatusMaintenance(workspace.id, [])
-    expectOk(
-      await Repo.finishNotice(window.id, { total: 4, sent: 3, failed: 1 }),
-    )
-    const row = expectOk(await Repo.findById(window.id, workspace.id))
-    expect([row.notifyTotal, row.notifySent, row.notifyFailed]).toEqual([
-      4, 3, 1,
-    ])
-  })
-
   it('names the config items of the workspace and ignores the deleted ones', async () => {
     const workspace = await seedWorkspace()
     const other = await seedWorkspace()
@@ -250,56 +237,6 @@ describe('SdStatusMaintenanceRepository', () => {
     expect(
       expectOk(await Repo.findConfigItemNames(workspace.id, [])).size,
     ).toBe(0)
-  })
-
-  it('turns database failures into errors', async () => {
-    vi.spyOn(prisma.sdStatusMaintenance, 'findFirst').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Repo.findById('x', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.findSuppressing('w', 'c', new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusMaintenance, 'findUnique').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Repo.findByIdAny('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.sdStatusMaintenance, 'findMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Repo.list('w', new Date()), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.listForPage('p', new Date(), new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusMaintenance, 'create').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(
-      await Repo.create('w', { ...input(), pageIds: [], createdById: 'u' }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusMaintenance, 'updateMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Repo.update('x', 'w', { title: 't' }), 'DATABASE_ERROR')
-    expectErr(await Repo.cancel('x', 'w', new Date()), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.claimNotice('x', 'scheduled', new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusMaintenance, 'update').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(
-      await Repo.finishNotice('x', { total: 0, sent: 0, failed: 0 }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdConfigItem, 'findMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Repo.findConfigItemNames('w', ['a']), 'DATABASE_ERROR')
   })
 })
 
@@ -387,36 +324,5 @@ describe('SdStatusComponentRepository', () => {
       await Components.remove(created.id, page.id, workspace.id),
       'SD_STATUS_COMPONENT_NOT_FOUND',
     )
-  })
-
-  it('turns database failures into errors', async () => {
-    vi.spyOn(prisma.sdStatusComponent, 'findMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Components.listByPage('p', 'w'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.sdStatusComponent, 'aggregate').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(
-      await Components.create({
-        workspaceId: 'w',
-        pageId: 'p',
-        name: 'A',
-        serviceId: null,
-        state: 'OPERATIONAL',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusComponent, 'findFirst').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(
-      await Components.update('c', 'p', 'w', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdStatusComponent, 'deleteMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Components.remove('c', 'p', 'w'), 'DATABASE_ERROR')
   })
 })

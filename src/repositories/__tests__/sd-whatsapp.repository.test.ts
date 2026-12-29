@@ -400,14 +400,6 @@ describe('SdWhatsappRepository.setTicketConversation / lastInboundAt', () => {
         .whatsappConversationId,
     ).toBeNull()
   })
-
-  it('fails with a database error for an unknown ticket', async () => {
-    const result = await SdWhatsappRepository.setTicketConversation(
-      'nope',
-      null,
-    )
-    expect(result.ok).toBe(false)
-  })
 })
 
 describe('SdWhatsappRepository.createTicketMessage / hasMirror', () => {

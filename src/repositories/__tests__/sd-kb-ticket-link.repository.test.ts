@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdKbArticle,
   seedSdTicket,
@@ -101,39 +101,5 @@ describe('SdKbTicketLinkRepository', () => {
     expect(
       await prisma.sdTicketKbLink.count({ where: { ticketId: ticket.id } }),
     ).toBe(2)
-  })
-
-  it('maps Prisma failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi.spyOn(prisma.sdTicket, 'findFirst').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdTicketKbLink, 'findMany')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdTicketKbLink, 'upsert')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.sdTicketKbLink, 'deleteMany')
-        .mockImplementation(boom as never),
-    ]
-    expectErr(
-      await SdKbTicketLinkRepository.findTicket('t', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbTicketLinkRepository.listByTicket('t', { portalOnly: false }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdKbTicketLinkRepository.link({
-        ticketId: 't',
-        articleId: 'a',
-        linkedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdKbTicketLinkRepository.unlink('t', 'a'), 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

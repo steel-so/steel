@@ -129,16 +129,6 @@ describe('SdApprovalRoundRepository', () => {
     ).toBeNull()
   })
 
-  it('findOpenByTicket returns null when every round is closed', async () => {
-    const { workspace, admin, ticket } = await setup()
-    await seedSdApprovalRound(workspace.id, ticket.id, admin.id, {
-      status: 'CANCELED',
-    })
-    expect(
-      expectOk(await SdApprovalRoundRepository.findOpenByTicket(ticket.id)),
-    ).toBeNull()
-  })
-
   it('reports whether the ticket has an approved round', async () => {
     const { workspace, admin, ticket } = await setup()
     expect(

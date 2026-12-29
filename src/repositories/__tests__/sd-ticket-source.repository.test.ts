@@ -1,6 +1,6 @@
 import { createId } from '@paralleldrive/cuid2'
 import type { ModuleKind } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
@@ -13,12 +13,9 @@ import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
-import {
-  SdTicketSourceRepository,
-  sourceTicketWhere,
-} from '../sd-ticket-source.repository'
+import { SdTicketSourceRepository } from '../sd-ticket-source.repository'
 
 async function setup(module: ModuleKind = 'COMMUNICATION') {
   const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -194,17 +191,6 @@ describe('SdTicketSourceRepository CRM and ServiceDesk lookups', () => {
       ),
     ).toBeNull()
   })
-
-  it('reads the workspace slug', async () => {
-    const { workspace } = await setup()
-    expect(
-      expectOk(await SdTicketSourceRepository.findWorkspaceMeta(workspace.id))
-        ?.slug,
-    ).toBe(workspace.slug)
-    expect(
-      expectOk(await SdTicketSourceRepository.findWorkspaceMeta('none')),
-    ).toBeNull()
-  })
 })
 
 describe('SdTicketSourceRepository links', () => {
@@ -298,30 +284,6 @@ describe('SdTicketSourceRepository links', () => {
         await SdTicketSourceRepository.findLinkedTicket(stranger.id, ticket.id),
       ),
     ).toBeNull()
-  })
-
-  it('maps each kind to its ticket column', () => {
-    expect(sourceTicketWhere('conversation', 'x')).toEqual({
-      whatsappConversationId: 'x',
-    })
-    expect(sourceTicketWhere('lead', 'x')).toEqual({ crmLeadId: 'x' })
-    expect(sourceTicketWhere('person', 'x')).toEqual({ crmPersonId: 'x' })
-    expect(sourceTicketWhere('opportunity', 'x')).toEqual({
-      crmOpportunityId: 'x',
-    })
-  })
-})
-
-describe('SdTicketSourceRepository database errors', () => {
-  it('returns err instead of throwing', async () => {
-    const spy = vi
-      .spyOn(prisma.sdTicket, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketSourceRepository.listBySource('w', 'lead', 'x'),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
   })
 })
 

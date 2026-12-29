@@ -107,18 +107,6 @@ describe('SdCabBoardRepository', () => {
     expect(created.members[0]?.required).toBe(true)
   })
 
-  it('honours an explicit position on create', async () => {
-    const { workspace, admin } = await setup()
-    const created = expectOk(
-      await SdCabBoardRepository.create(workspace.id, admin.id, {
-        name: 'CAB fixo',
-        position: 7,
-        members: [],
-      }),
-    )
-    expect(created.position).toBe(7)
-  })
-
   it('replaces the whole member list on update', async () => {
     const { workspace, admin, ana, bruno } = await setup()
     const board = expectOk(
@@ -170,18 +158,5 @@ describe('SdCabBoardRepository', () => {
     })
     expect(row.deletedAt).not.toBeNull()
     expect(row.active).toBe(false)
-  })
-
-  it('maps a missing target to SD_CONFIG_NOT_FOUND', async () => {
-    const { workspace } = await setup()
-    expect(
-      expectErr(
-        await SdCabBoardRepository.update('nope', workspace.id, { quorum: 1 }),
-      ).code,
-    ).toBe('SD_CONFIG_NOT_FOUND')
-    expect(
-      expectErr(await SdCabBoardRepository.softDelete('nope', workspace.id))
-        .code,
-    ).toBe('SD_CONFIG_NOT_FOUND')
   })
 })

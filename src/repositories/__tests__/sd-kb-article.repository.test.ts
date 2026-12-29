@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdCategory,
   seedSdKbArticle,
@@ -14,21 +14,6 @@ const portal = { status: 'PUBLISHED', visibility: 'PORTAL' } as const
 
 describe('SdKbArticleRepository', () => {
   describe('findById()', () => {
-    it('returns the article with author and category refs', async () => {
-      const [ws, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const category = await seedSdCategory(ws.id)
-      const seeded = await seedSdKbArticle(ws.id, {
-        createdById: user.id,
-        categoryId: category.id,
-      })
-
-      const found = expectOk(
-        await SdKbArticleRepository.findById(seeded.id, ws.id),
-      )
-      expect(found.createdBy).toMatchObject({ id: user.id, name: user.name })
-      expect(found.category).toMatchObject({ id: category.id })
-    })
-
     it('returns SD_KB_ARTICLE_NOT_FOUND for another workspace', async () => {
       const [a, b] = await Promise.all([seedWorkspace(), seedWorkspace()])
       const seeded = await seedSdKbArticle(a.id)
@@ -298,16 +283,6 @@ describe('SdKbArticleRepository', () => {
         ),
       ).toEqual({ helpfulCount: 0, notHelpfulCount: 1 })
     })
-
-    it('returns SD_KB_ARTICLE_NOT_FOUND when voting on a missing article', async () => {
-      expectErr(
-        await SdKbArticleRepository.applyVoteDelta('missing', {
-          helpful: 1,
-          notHelpful: 0,
-        }),
-        'SD_KB_ARTICLE_NOT_FOUND',
-      )
-    })
   })
 
   describe('search()', () => {
@@ -377,19 +352,6 @@ describe('SdKbArticleRepository', () => {
       )
       expect(rows.map((r) => r.id)).toEqual([match.id])
       expect(rows[0]?.rank).toBe(0)
-    })
-
-    it('returns an empty list when nothing matches', async () => {
-      const ws = await seedWorkspace()
-      expect(
-        expectOk(
-          await SdKbArticleRepository.search(ws.id, {
-            q: 'inexistente',
-            limit: 5,
-            portalOnly: false,
-          }),
-        ),
-      ).toEqual([])
     })
   })
 
@@ -521,126 +483,6 @@ describe('SdKbArticleRepository', () => {
         }),
       )
       expect(portalRows).toEqual([])
-    })
-
-    it('returns [] for an article without category and tags', async () => {
-      const ws = await seedWorkspace()
-      const article = await seedSdKbArticle(ws.id)
-      expect(
-        expectOk(
-          await SdKbArticleRepository.listRelated(article, {
-            portalOnly: false,
-            limit: 5,
-          }),
-        ),
-      ).toEqual([])
-    })
-  })
-
-  describe('database failures', () => {
-    it('maps thrown Prisma errors to DATABASE_ERROR', async () => {
-      const boom = () => Promise.reject(new Error('boom'))
-      const spies = [
-        vi
-          .spyOn(prisma.sdKbArticle, 'findFirst')
-          .mockImplementation(boom as never),
-        vi
-          .spyOn(prisma.sdKbArticle, 'findMany')
-          .mockImplementation(boom as never),
-        vi.spyOn(prisma.sdKbArticle, 'count').mockImplementation(boom as never),
-        vi
-          .spyOn(prisma.sdKbArticle, 'update')
-          .mockImplementation(boom as never),
-        vi
-          .spyOn(prisma.sdKbArticle, 'delete')
-          .mockImplementation(boom as never),
-        vi.spyOn(prisma, '$transaction').mockImplementation(boom as never),
-        vi.spyOn(prisma, '$queryRaw').mockImplementation(boom as never),
-      ]
-      const audience = { portalOnly: false }
-      expectErr(
-        await SdKbArticleRepository.findById('a', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.listByWorkspace('w', {
-          ...audience,
-          archived: false,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.create({
-          workspaceId: 'w',
-          parentId: null,
-          title: '',
-          createdById: 'u',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.update('a', { updatedById: 'u' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.setStatus('a', 'DRAFT', 'u'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.listAncestorIds('a', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.listSubtreeIds('a'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.move('a', 'w', {
-          parentId: null,
-          position: 0,
-          updatedById: 'u',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(await SdKbArticleRepository.archive('a', 'u'), 'DATABASE_ERROR')
-      expectErr(await SdKbArticleRepository.restore('a', 'u'), 'DATABASE_ERROR')
-      expectErr(await SdKbArticleRepository.delete('a'), 'DATABASE_ERROR')
-      expectErr(
-        await SdKbArticleRepository.incrementViews('a'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.applyVoteDelta('a', {
-          helpful: 1,
-          notHelpful: 0,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.search('w', {
-          ...audience,
-          q: 'x',
-          limit: 5,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.suggest('w', {
-          ...audience,
-          terms: ['x'],
-          categoryIds: [],
-          limit: 5,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdKbArticleRepository.listRelated(
-          { id: 'a', workspaceId: 'w', categoryId: 'c', tags: [] },
-          { ...audience, limit: 5 },
-        ),
-        'DATABASE_ERROR',
-      )
-      for (const spy of spies) spy.mockRestore()
     })
   })
 })

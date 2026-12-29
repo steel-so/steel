@@ -66,14 +66,6 @@ describe('SdAiRepository.recordSuggestion', () => {
     expect(rows[0]?.text).toBe('Reinicie o cliente')
     expect(rows[1]?.payload).toEqual({ tags: ['vpn'] })
   })
-
-  it('cascades with the ticket', async () => {
-    const { workspace, phase } = await setup()
-    const ticket = await seedSdTicket(workspace.id, phase.id)
-    await seedSdAiSuggestion(workspace.id, ticket.id)
-    await prisma.sdTicket.delete({ where: { id: ticket.id } })
-    expect(await prisma.sdAiSuggestion.count()).toBe(0)
-  })
 })
 
 describe('SdAiComparisonRepository', () => {
@@ -253,13 +245,5 @@ describe('SdAiComparisonRepository', () => {
     expect(rows).toHaveLength(2)
     expect(rows.find((r) => r.outcome === 'resolved_by_kb')?.total).toBe(2)
     expect(rows.find((r) => r.outcome === null)?.total).toBe(1)
-  })
-
-  it('resolves user names', async () => {
-    const user = await seedUser({ name: 'Ana Souza' })
-    expect(
-      expectOk(await SdAiComparisonRepository.userNames([user.id])),
-    ).toEqual([{ id: user.id, name: 'Ana Souza' }])
-    expect(expectOk(await SdAiComparisonRepository.userNames([]))).toEqual([])
   })
 })

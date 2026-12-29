@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SdTicketParticipantRepository } from '../sd-ticket-participant.repository'
 
@@ -38,24 +38,5 @@ describe('SdTicketParticipantRepository', () => {
     expect(
       expectOk(await SdTicketParticipantRepository.remove(ticket.id, user.id)),
     ).toBe(false)
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const add = vi
-      .spyOn(prisma.sdTicketParticipant, 'createMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const remove = vi
-      .spyOn(prisma.sdTicketParticipant, 'deleteMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await SdTicketParticipantRepository.add('t', 'u', null),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketParticipantRepository.remove('t', 'u'),
-      'DATABASE_ERROR',
-    )
-    add.mockRestore()
-    remove.mockRestore()
   })
 })

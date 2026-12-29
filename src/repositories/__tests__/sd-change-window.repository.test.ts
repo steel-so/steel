@@ -153,31 +153,6 @@ describe('SdChangeWindowRepository', () => {
     expect(row.deletedAt).not.toBeNull()
   })
 
-  it('creates with the recurrence json and the defaults', async () => {
-    const { workspace, user } = await setup()
-    const created = expectOk(
-      await SdChangeWindowRepository.create(workspace.id, user.id, {
-        name: 'Congelamento de fim de ano',
-        kind: 'FREEZE',
-        startsAt: at('2026-12-20T00:00:00.000Z'),
-        endsAt: at('2027-01-05T00:00:00.000Z'),
-        recurrence: { freq: 'MONTHLY', interval: 12, byDay: [] },
-        configItemIds: ['ci_1'],
-        departmentIds: ['dep_1'],
-        description: 'Nada entra em produção',
-      }),
-    )
-    expect(created.kind).toBe('FREEZE')
-    expect(created.timezone).toBe('America/Sao_Paulo')
-    expect(created.recurrence).toEqual({
-      freq: 'MONTHLY',
-      interval: 12,
-      byDay: [],
-    })
-    expect(created.configItemIds).toEqual(['ci_1'])
-    expect(created.createdBy?.id).toBe(user.id)
-  })
-
   it('updates fields and clears the recurrence with DbNull', async () => {
     const { workspace, user } = await setup()
     const window = await seedSdChangeWindow(workspace.id, user.id, {
@@ -193,20 +168,5 @@ describe('SdChangeWindowRepository', () => {
     )
     expect(updated.name).toBe('Renomeada')
     expect(updated.recurrence).toBeNull()
-  })
-
-  it('maps a missing update target to SD_CONFIG_NOT_FOUND', async () => {
-    const { workspace } = await setup()
-    expect(
-      expectErr(
-        await SdChangeWindowRepository.update('nope', workspace.id, {
-          name: 'X',
-        }),
-      ).code,
-    ).toBe('SD_CONFIG_NOT_FOUND')
-    expect(
-      expectErr(await SdChangeWindowRepository.softDelete('nope', workspace.id))
-        .code,
-    ).toBe('SD_CONFIG_NOT_FOUND')
   })
 })

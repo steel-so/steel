@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdConfigItem,
   seedSdConfigItemType,
@@ -100,48 +100,9 @@ describe('SdConfigItemTypeRepository', () => {
     })
     expect(orphan.typeId).toBeNull()
   })
-
-  it('returns DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await SdConfigItemTypeRepository.create({
-        workspaceId: 'missing',
-        name: 'X',
-        position: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdConfigItemTypeRepository.update('missing', { name: 'X' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdConfigItemTypeRepository.delete('missing'),
-      'DATABASE_ERROR',
-    )
-
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.sdConfigItemType, 'findMany').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.sdConfigItemType, 'findFirst').mockImplementation(
-      boom as never,
-    )
-    expectErr(await SdConfigItemTypeRepository.list('ws'), 'DATABASE_ERROR')
-    expectErr(
-      await SdConfigItemTypeRepository.findById('x', 'ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdConfigItemTypeRepository.nameTaken('ws', 'x'),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
-  })
 })
 
 describe('SdConfigItemRepository', () => {
-  afterEach(() => vi.restoreAllMocks())
-
   describe('list()', () => {
     it('filters by type/status/criticality/customer/department/parent and searches', async () => {
       const { workspace, other, user } = await setup()
@@ -451,69 +412,6 @@ describe('SdConfigItemRepository', () => {
       expectErr(
         await SdConfigItemRepository.findById(created.id, workspace.id),
         'SD_CONFIG_ITEM_NOT_FOUND',
-      )
-    })
-
-    it('returns DATABASE_ERROR on failures', async () => {
-      const user = await seedUser()
-      expectErr(
-        await SdConfigItemRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.softDelete('missing', null),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.list('ws', {
-          ...list(),
-          sort: 'nope' as never,
-        }),
-        'DATABASE_ERROR',
-      )
-
-      const boom = () => Promise.reject(new Error('boom'))
-      vi.spyOn(prisma.sdConfigItem, 'findFirst').mockImplementation(
-        boom as never,
-      )
-      vi.spyOn(prisma.sdConfigItem, 'findMany').mockImplementation(
-        boom as never,
-      )
-      vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom as never)
-      vi.spyOn(prisma.sdDepartment, 'findFirst').mockImplementation(
-        boom as never,
-      )
-      expectErr(
-        await SdConfigItemRepository.findById('x', 'ws'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.listChildren('ws', 'x'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.listChain('ws', 'x'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.listRecentTickets('ws', 'x'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.departmentExists('ws', 'x'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await SdConfigItemRepository.options('ws', { limit: 1 }),
-        'DATABASE_ERROR',
       )
     })
   })

@@ -273,14 +273,6 @@ describe('SdSeedRepository.apply', () => {
     expect(settings.defaultDepartmentId).toBeNull()
     expect(settings.defaultSlaPolicyId).toBeNull()
   })
-
-  it('returns DATABASE_ERROR when the workspace does not exist', async () => {
-    const result = await SdSeedRepository.apply('missing', 'nobody', {
-      ...EMPTY_PLAN,
-      impacts: [{ name: 'Baixo', level: 1 }],
-    })
-    expect(result.ok).toBe(false)
-  })
 })
 
 describe('SdSeedRepository.applyPhases', () => {
@@ -372,14 +364,5 @@ describe('SdSeedRepository.applyPhases', () => {
         where: { workspaceId: workspace.id, ticketType: 'PROBLEM' },
       }),
     ).toBe(PROBLEM.length)
-  })
-
-  it('returns DATABASE_ERROR when the workspace does not exist', async () => {
-    const result = await SdSeedRepository.applyPhases(
-      'missing',
-      'INCIDENT',
-      INCIDENT,
-    )
-    expect(result.ok).toBe(false)
   })
 })

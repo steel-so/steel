@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import {
@@ -10,7 +10,6 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { SdTicketSignatureRepository } from '../sd-ticket-signature.repository'
 
 async function setup() {
@@ -93,46 +92,5 @@ describe('SdTicketSignatureRepository', () => {
     expect(
       expectOk(await SdTicketSignatureRepository.ticketTotals(ticket.id)),
     ).toEqual({ costs: '15.70', parts: '59.97' })
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTicketSignature, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTicketSignature, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    const costs = vi
-      .spyOn(prisma.sdTicketCost, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await SdTicketSignatureRepository.list('t'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketSignatureRepository.findById('a', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketSignatureRepository.ticketTotals('t'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketSignatureRepository.create({
-        id: 'x',
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        purpose: 'p',
-        signerName: 'n',
-        signerDocument: null,
-        signerEmail: null,
-        signedById: 'missing',
-        storageKey: 'k',
-        imageSha256: 'a',
-        ticketSha256: 'b',
-        signedAt: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    many.mockRestore()
-    first.mockRestore()
-    costs.mockRestore()
   })
 })

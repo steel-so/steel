@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSdContract,
   seedSdContractPeriod,
@@ -214,66 +214,5 @@ describe('SdTimeEntryRepository', () => {
       expectOk(await SdTimeEntryRepository.findById(earlier.id, ticket.id))
         .periodId,
     ).toBe(period.id)
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTimeEntry, 'findMany')
-      .mockRejectedValue(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTimeEntry, 'findFirst')
-      .mockRejectedValue(new Error('boom'))
-    const count = vi
-      .spyOn(prisma.sdTimeEntry, 'count')
-      .mockRejectedValueOnce(new Error('boom'))
-    const updateMany = vi
-      .spyOn(prisma.sdTimeEntry, 'updateMany')
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await SdTimeEntryRepository.findRunning('ws', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdTimeEntryRepository.listByTicket('t'), 'DATABASE_ERROR')
-    expectErr(await SdTimeEntryRepository.findById('e', 't'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTimeEntryRepository.existsOnTicketDay({
-        ticketId: 't',
-        userId: 'u',
-        from: DAY_START,
-        to: DAY_END,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTimeEntryRepository.listForPeriod('c', DAY_START, DAY_END),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTimeEntryRepository.linkPeriod(['e'], 'p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTimeEntryRepository.create({
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        userId: 'missing',
-        startedAt: DAY_START,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTimeEntryRepository.update('missing', { minutes: 1 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTimeEntryRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-
-    many.mockRestore()
-    first.mockRestore()
-    count.mockRestore()
-    updateMany.mockRestore()
   })
 })

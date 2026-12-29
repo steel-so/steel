@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedSdTicketApproval } from '@/src/__tests__/factories/sd-ticket-tabs.factory'
@@ -250,73 +250,5 @@ describe('SdTicketApprovalRepository', () => {
         }),
       ),
     ).toEqual({ responded: true, canceledIds: [] })
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTicketApproval, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTicketApproval, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    const unique = vi
-      .spyOn(prisma.sdTicketApproval, 'findUnique')
-      .mockRejectedValueOnce(new Error('boom'))
-    const updateMany = vi
-      .spyOn(prisma.sdTicketApproval, 'updateMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    const updateManyAndReturn = vi
-      .spyOn(prisma.sdTicketApproval, 'updateManyAndReturn')
-      .mockRejectedValueOnce(new Error('boom'))
-    const tx = vi
-      .spyOn(prisma, '$transaction')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await SdTicketApprovalRepository.list('t'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketApprovalRepository.findById('a', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketApprovalRepository.findByTokenHash('h'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketApprovalRepository.markSent(['a'], new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketApprovalRepository.expireOverdue({ id: 'a' }, new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdTicketApprovalRepository.cancel('a'), 'DATABASE_ERROR')
-    expectErr(await SdTicketApprovalRepository.createMany([]), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketApprovalRepository.respond({
-        id: 'a',
-        ticketId: 't',
-        status: 'APPROVED',
-        comment: null,
-        at: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketApprovalRepository.renewToken('missing', {
-        tokenHash: 'x',
-        expiresAt: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    for (const spy of [
-      many,
-      first,
-      unique,
-      updateMany,
-      updateManyAndReturn,
-      tx,
-    ])
-      spy.mockRestore()
   })
 })

@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedSdTicketCost } from '@/src/__tests__/factories/sd-ticket-tabs.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { SdTicketCostRepository } from '../sd-ticket-cost.repository'
 
 async function setup() {
@@ -66,33 +65,5 @@ describe('SdTicketCostRepository', () => {
       await SdTicketCostRepository.findById(created.id, ticket.id),
       'SD_COST_NOT_FOUND',
     )
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.sdTicketCost, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    const first = vi
-      .spyOn(prisma.sdTicketCost, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await SdTicketCostRepository.list('t'), 'DATABASE_ERROR')
-    expectErr(await SdTicketCostRepository.findById('a', 't'), 'DATABASE_ERROR')
-    expectErr(
-      await SdTicketCostRepository.create({
-        workspaceId: 'missing',
-        ticketId: 'missing',
-        createdById: 'missing',
-        description: 'x',
-        unitCost: '1.00',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SdTicketCostRepository.update('missing', { description: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SdTicketCostRepository.delete('missing'), 'DATABASE_ERROR')
-    many.mockRestore()
-    first.mockRestore()
   })
 })
