@@ -207,7 +207,7 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 30
     # unit + integration split across four runners, each with its own Postgres
-    # and Redis. The 95% floor is enforced once, on the merged report.
+    # and Redis. The 70% floor is enforced once, on the merged report.
     strategy:
       fail-fast: false
       matrix:
@@ -333,7 +333,7 @@ jobs:
           path: .vitest/blob
           merge-multiple: true
 
-      # Merges the four shards and applies the 95% floor of vite.config.ts.
+      # Merges the four shards and applies the 70% floor of vite.config.ts.
       - name: Merge reports and check the coverage floor
         run: pnpm vitest --merge-reports --coverage
 

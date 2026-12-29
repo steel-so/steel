@@ -41,7 +41,7 @@ pnpm test:integration     # repositories + cache — hits a real Postgres + Redi
 pnpm test:e2e             # app/**/__tests__/*.e2e.test.ts — runs against `next start` (BASE_URL defaults to :3001)
 pnpm test:component       # app/**/__tests__/*.component.test.tsx — jsdom
 pnpm test:all             # every project, --run
-pnpm test:coverage        # unit + integration with coverage (95% floor on all 4 metrics)
+pnpm test:coverage        # unit + integration with coverage (70% floor on all 4 metrics, nightly only)
 pnpm test:ui              # Vitest UI (browser): every project, on :51204
 pnpm test:ui:coverage     # same, with the coverage tab
 
