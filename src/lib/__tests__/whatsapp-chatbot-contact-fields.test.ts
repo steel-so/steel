@@ -96,7 +96,11 @@ describe('contact fields in a chatbot flow', () => {
     })
   })
 
-  it.each([undefined, {}, { campo_contrato: '123' }])(
+  it.each<Record<string, string> | undefined>([
+    undefined,
+    {},
+    { campo_contrato: '123' },
+  ])(
     'lets a condition divert a contact without the field: %o',
     async (values) => {
       const run = await startFlow(billFlow, ctx(values))
