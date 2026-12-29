@@ -15,6 +15,7 @@ import {
   Tick02Icon,
   Ticket01Icon,
   UserAdd01Icon,
+  UserCheck01Icon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import {
   Handle,
@@ -44,6 +45,7 @@ export const NODE_ICON: Record<ChatbotNodeType, IconType> = {
   message: Message01Icon,
   menu: ListViewIcon,
   question: QuestionIcon,
+  'verify-cpf': UserCheck01Icon,
   condition: GitBranchIcon,
   'set-variable': SourceCodeIcon,
   webhook: Link01Icon,
@@ -106,6 +108,12 @@ function outputsOf(node: ChatbotNode): Output[] {
         { handle: 'next', label: 'Resposta válida' },
         { handle: 'invalid', label: 'Resposta inválida', muted: true },
       ]
+    case 'verify-cpf':
+      return [
+        { handle: 'next', label: 'CPF confirmado' },
+        { handle: 'invalid', label: 'Não confere', muted: true },
+        { handle: 'missing', label: 'Sem CPF no cadastro', muted: true },
+      ]
     case 'condition':
       return [
         ...node.data.branches.map((branch, index) => ({
@@ -135,6 +143,7 @@ function previewOf(node: ChatbotNode): string | null {
     case 'message':
     case 'menu':
     case 'question':
+    case 'verify-cpf':
       return node.data.text
     case 'set-variable':
       return `${node.data.variable} = ${node.data.value || '(vazio)'}`
@@ -274,6 +283,7 @@ export const CHATBOT_NODE_TYPES_MAP = {
   message: ChatbotNodeView,
   menu: ChatbotNodeView,
   question: ChatbotNodeView,
+  'verify-cpf': ChatbotNodeView,
   condition: ChatbotNodeView,
   'set-variable': ChatbotNodeView,
   webhook: ChatbotNodeView,

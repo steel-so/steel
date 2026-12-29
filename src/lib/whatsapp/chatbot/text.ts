@@ -107,6 +107,19 @@ export function checkAnswer(
   }
 }
 
+/**
+ * Whether the answer carries the last `digits` digits of the CPF on file.
+ * The whole CPF is accepted too, for the contact who types all of it.
+ */
+export function matchesCpfEnding(
+  cpf: string,
+  answer: string,
+  digits: number,
+): boolean {
+  const typed = answer.replace(/\D/g, '')
+  return typed === cpf || (typed.length === digits && cpf.endsWith(typed))
+}
+
 function asNumber(value: string): number | null {
   const normalized = value.trim().replace(',', '.')
   if (!/^-?\d+(\.\d+)?$/.test(normalized)) return null

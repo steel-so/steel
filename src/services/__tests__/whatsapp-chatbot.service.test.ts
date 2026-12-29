@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCustomFieldDefinition } from '@/src/__tests__/factories/crm-custom-field.factory'
 import { createFakeMembership } from '@/src/__tests__/factories/membership.factory'
 import {
   createFakeChatbot,
@@ -10,10 +11,12 @@ import {
   createFakePublishedFlow,
 } from '@/src/__tests__/factories/nov-z3-whatsapp-flows.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 import { blankFlow, menuFlow } from '@/src/lib/whatsapp/chatbot/templates'
 
 vi.mock('@/src/repositories/membership.repository')
+vi.mock('@/src/repositories/crm-custom-field.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot-session.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot-node-stat.repository')
@@ -21,6 +24,7 @@ vi.mock('@/src/repositories/whatsapp-connection.repository')
 vi.mock('@/src/repositories/whatsapp-button-action.repository')
 vi.mock('@/src/repositories/whatsapp-flow.repository')
 
+import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppChatbotRepository } from '@/src/repositories/whatsapp-chatbot.repository'
@@ -41,6 +45,7 @@ const statRepo = vi.mocked(WhatsAppChatbotNodeStatRepository)
 const connectionRepo = vi.mocked(WhatsAppConnectionRepository)
 const teamRepo = vi.mocked(WhatsAppButtonActionRepository)
 const flowRepo = vi.mocked(WhatsAppFlowRepository)
+const fieldRepo = vi.mocked(CrmCustomFieldDefinitionRepository)
 
 const asRole = (role: 'OWNER' | 'ADMIN' | 'MEMBER') =>
   membershipRepo.findByUserAndWorkspace.mockResolvedValue(
@@ -504,6 +509,72 @@ describe('WhatsAppChatbotService', () => {
         await WhatsAppChatbotService.publish('u', 'ws', 'b'),
         'DATABASE_ERROR',
       )
+    })
+
+    describe('verify CPF block', () => {
+      beforeEach(() => {
+        const position = { x: 0, y: 0 }
+        botRepo.findById.mockResolvedValue(
+          ok(
+            createFakeChatbot({
+              draft: {
+                nodes: [
+                  { id: 'start', type: 'start', position, data: {} },
+                  {
+                    id: 'cpf',
+                    type: 'verify-cpf',
+                    position,
+                    data: { text: 'Final do CPF?', fieldId: 'f1' },
+                  },
+                  { id: 'end', type: 'end', position, data: {} },
+                ],
+                edges: [
+                  { id: 'a', source: 'start', target: 'cpf' },
+                  { id: 'b', source: 'cpf', target: 'end' },
+                ],
+              } as never,
+            }),
+          ),
+        )
+      })
+
+      const cpfField = (overrides = {}) =>
+        ok(
+          createFakeCrmCustomFieldDefinition({
+            entity: 'WHATSAPP_CONTACT',
+            type: 'CPF',
+            ...overrides,
+          }),
+        )
+
+      it('accepts a CPF field of the contacts', async () => {
+        fieldRepo.findById.mockResolvedValue(cpfField())
+        expectOk(await WhatsAppChatbotService.publish('u', 'ws', 'b'))
+        expect(fieldRepo.findById).toHaveBeenCalledWith('f1', 'ws')
+      })
+
+      it.each([
+        ['is gone', err(notFound('CrmCustomFieldDefinition'))],
+        ['is not a CPF', cpfField({ type: 'TEXT' })],
+        ['belongs to the CRM', cpfField({ entity: 'PERSON' })],
+      ])('refuses a field that %s', async (_name, field) => {
+        fieldRepo.findById.mockResolvedValue(field)
+        const error = expectErr(
+          await WhatsAppChatbotService.publish('u', 'ws', 'b'),
+          'WHATSAPP_CHATBOT_INVALID_FLOW',
+        )
+        expect(error.message).toContain('Confirmar CPF')
+      })
+
+      it('propagates a failure while checking the field', async () => {
+        fieldRepo.findById.mockResolvedValue(
+          err({ code: 'DATABASE_ERROR', message: 'x' }),
+        )
+        expectErr(
+          await WhatsAppChatbotService.publish('u', 'ws', 'b'),
+          'DATABASE_ERROR',
+        )
+      })
     })
 
     describe('cross-engine blocks', () => {

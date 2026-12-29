@@ -12,6 +12,7 @@ import {
   getWhatsappChatbotQueue,
 } from '@/src/lib/queue/queues'
 import { err, ok, type Result } from '@/src/lib/result'
+import { whatsappCandidates } from '@/src/lib/servicedesk/document'
 import {
   type ChatbotActionRequest,
   type ChatbotActionResponse,
@@ -32,6 +33,7 @@ import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { parseStoredFlow } from '@/src/mappers/whatsapp-chatbot.mapper'
 import { toWhatsAppConversationDTO } from '@/src/mappers/whatsapp-conversation.mapper'
 import { toWhatsAppMessageDTO } from '@/src/mappers/whatsapp-message.mapper'
+import { CrmCustomFieldValueRepository } from '@/src/repositories/crm-custom-field.repository'
 import { dbError } from '@/src/repositories/db-error'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
@@ -593,6 +595,44 @@ async function runChatbotAction(
   return { ok: true, value: ticket.value.code }
 }
 
+/**
+ * Meta may report a Brazilian mobile without the ninth digit while the
+ * spreadsheet that brought the field has it, which leaves two contacts for
+ * one number: the value is read from either, this contact's own first. A read
+ * failure counts as "no value", so a check never passes by accident.
+ */
+async function readContactField(
+  contact: WhatsAppContact,
+  origin: ChatbotOrigin,
+  fieldId: string,
+): Promise<string | null> {
+  const sameNumber = await WhatsAppContactRepository.findManyByWaIds(
+    origin.workspaceId,
+    whatsappCandidates(contact.waId),
+  )
+  const contactIds = [
+    contact.id,
+    ...(sameNumber.ok ? sameNumber.value.map((row) => row.id) : []),
+  ]
+  const values = await CrmCustomFieldValueRepository.listByRecords(contactIds)
+  if (!values.ok) {
+    logger.warn('whatsapp.chatbot.contact_field_failed', {
+      workspaceId: origin.workspaceId,
+      conversationId: origin.conversationId,
+      fieldId,
+      reason: values.error.code,
+    })
+    return null
+  }
+  for (const id of contactIds) {
+    const stored = values.value.find(
+      (row) => row.recordId === id && row.definitionId === fieldId,
+    )
+    if (typeof stored?.value === 'string' && stored.value) return stored.value
+  }
+  return null
+}
+
 function chatbotContext(
   contact: WhatsAppContact,
   origin: ChatbotOrigin,
@@ -601,6 +641,7 @@ function chatbotContext(
     contact: { name: contact.name, phone: contact.waId },
     callWebhook: callChatbotWebhook,
     runAction: (request) => runChatbotAction(contact, origin, request),
+    readContactField: (fieldId) => readContactField(contact, origin, fieldId),
   }
 }
 

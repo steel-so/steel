@@ -160174,6 +160174,63 @@
                                 },
                                 "type": {
                                   "type": "string",
+                                  "const": "verify-cpf"
+                                },
+                                "data": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 1024
+                                    },
+                                    "fieldId": {
+                                      "type": "string",
+                                      "maxLength": 40
+                                    },
+                                    "digits": {
+                                      "default": 2,
+                                      "type": "integer",
+                                      "minimum": 2,
+                                      "maximum": 11
+                                    },
+                                    "errorText": {
+                                      "type": "string",
+                                      "maxLength": 1024
+                                    },
+                                    "maxAttempts": {
+                                      "default": 2,
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 5
+                                    }
+                                  },
+                                  "required": ["text", "fieldId"]
+                                }
+                              },
+                              "required": ["id", "position", "type", "data"]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "position": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": ["x", "y"]
+                                },
+                                "type": {
+                                  "type": "string",
                                   "const": "condition"
                                 },
                                 "data": {
@@ -291466,6 +291523,63 @@
                             }
                           },
                           "required": ["text", "variable", "validation", "maxAttempts"]
+                        }
+                      },
+                      "required": ["id", "position", "type", "data"]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                        },
+                        "position": {
+                          "type": "object",
+                          "properties": {
+                            "x": {
+                              "type": "number"
+                            },
+                            "y": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["x", "y"]
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "verify-cpf"
+                        },
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            "fieldId": {
+                              "type": "string",
+                              "maxLength": 40
+                            },
+                            "digits": {
+                              "default": 2,
+                              "type": "integer",
+                              "minimum": 2,
+                              "maximum": 11
+                            },
+                            "errorText": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "maxAttempts": {
+                              "default": 2,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            }
+                          },
+                          "required": ["text", "fieldId", "digits", "maxAttempts"]
                         }
                       },
                       "required": ["id", "position", "type", "data"]

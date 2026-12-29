@@ -15,7 +15,7 @@ export interface ChatbotFlowIssue {
   message: string
 }
 
-const WAITING_TYPES = new Set(['menu', 'question'])
+const WAITING_TYPES = new Set(['menu', 'question', 'verify-cpf'])
 const TERMINAL_TYPES = new Set(['handoff-human', 'handoff-ai', 'end'])
 
 /** Handles a node can leave through. */
@@ -28,6 +28,8 @@ export function nodeHandles(node: ChatbotNode): string[] {
       return ['next']
     case 'question':
       return ['next', 'invalid']
+    case 'verify-cpf':
+      return ['next', 'invalid', 'missing']
     case 'webhook':
     case 'create-lead':
     case 'open-ticket':
@@ -45,6 +47,7 @@ export function nodeHandles(node: ChatbotNode): string[] {
 function requiredHandles(node: ChatbotNode): string[] {
   switch (node.type) {
     case 'start':
+    case 'verify-cpf':
       return ['next']
     case 'menu':
       return node.data.options.map((option) => option.id)
@@ -65,6 +68,8 @@ function describe(node: ChatbotNode): string {
       return 'Menu'
     case 'question':
       return 'Pergunta'
+    case 'verify-cpf':
+      return 'Confirmar CPF'
     case 'condition':
       return 'Condição'
     case 'set-variable':
@@ -158,6 +163,9 @@ export function validateChatbotFlow(flow: ChatbotFlow): ChatbotFlowIssue[] {
           error('Condição: ramos repetidos', node.id)
         branchIds.add(branch.id)
       }
+    }
+    if (node.type === 'verify-cpf' && !node.data.fieldId) {
+      error('Confirmar CPF: escolha o campo do contato', node.id)
     }
     if (node.type === 'send-form' && !node.data.flowId) {
       error('Enviar formulário: escolha o formulário', node.id)

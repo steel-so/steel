@@ -9,6 +9,7 @@ import {
   whatsappConnectionNotFound,
 } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
+import { SIMULATED_CPF } from '@/src/lib/whatsapp/chatbot/editor-model'
 import {
   type ChatbotContext,
   initialChatbotState,
@@ -29,6 +30,7 @@ import {
   toWhatsAppChatbotListItemDTO,
   toWhatsAppChatbotSessionDTO,
 } from '@/src/mappers/whatsapp-chatbot.mapper'
+import { CrmCustomFieldDefinitionRepository } from '@/src/repositories/crm-custom-field.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppChatbotRepository } from '@/src/repositories/whatsapp-chatbot.repository'
 import { WhatsAppChatbotNodeStatRepository } from '@/src/repositories/whatsapp-chatbot-node-stat.repository'
@@ -109,13 +111,35 @@ function statsFor(
   return stats
 }
 
-/** Teams, agents and forms named by nodes must exist in the workspace. */
+/** Teams, agents, forms and contact fields named by nodes must exist in the workspace. */
 async function referenceIssues(
   workspaceId: string,
   flow: ChatbotFlow,
 ): Promise<Result<ChatbotFlowIssue[]>> {
   const issues: ChatbotFlowIssue[] = []
   for (const node of flow.nodes) {
+    if (node.type === 'verify-cpf') {
+      // An empty choice is already reported by the structural check.
+      if (!node.data.fieldId) continue
+      const field = await CrmCustomFieldDefinitionRepository.findById(
+        node.data.fieldId,
+        workspaceId,
+      )
+      if (!field.ok && field.error.code !== 'RESOURCE_NOT_FOUND') return field
+      if (
+        !field.ok ||
+        field.value.entity !== 'WHATSAPP_CONTACT' ||
+        field.value.type !== 'CPF'
+      ) {
+        issues.push({
+          severity: 'error',
+          nodeId: node.id,
+          message:
+            'Confirmar CPF: o campo escolhido não existe mais ou não é do tipo CPF',
+        })
+      }
+      continue
+    }
     if (node.type === 'send-form') {
       // An empty choice is already reported by the structural check.
       if (!node.data.flowId) continue
@@ -504,6 +528,7 @@ export const WhatsAppChatbotService = {
         phone: dto.contactPhone ?? '5511999999999',
       },
       callWebhook: async () => ({ ok: true, json: {} }),
+      readContactField: async () => SIMULATED_CPF,
     }
     const input = dto.input ?? ''
     const state =

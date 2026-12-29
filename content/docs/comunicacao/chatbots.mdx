@@ -47,6 +47,7 @@ num bloco para configurá-lo no painel da direita.
 | **Mensagem** | Envia um texto |
 | **Menu** | Mostra opções (de 2 a 10). Até 3 opções curtas viram botões. Com mais opções (ou rótulos longos), a conexão da **API oficial da Meta** envia uma **lista interativa** (botão *Ver opções*, até 10 linhas); no Z-API, ou se a Meta recusar, vai uma lista numerada em texto. Cada opção tem a sua saída |
 | **Pergunta** | Faz uma pergunta e guarda a resposta numa variável. Valida texto, número, e-mail, telefone, CPF, CNPJ ou data. Resposta inválida repete a pergunta |
+| **Confirmar CPF** | Pede os últimos dígitos do CPF (ou o CPF inteiro) e compara com o CPF salvo no contato. Tem saídas para **confirmado**, **não confere** e **sem CPF no cadastro** |
 | **Condição** | Compara uma variável (igual, contém, maior que, está vazia...) e segue pelo primeiro ramo que bater, ou pela saída **senão** |
 | **Definir variável** | Guarda um valor, que pode usar outras variáveis |
 | **Integração** | Chama uma URL HTTPS sua (GET ou POST com JSON) e guarda um campo da resposta numa variável. Tem uma saída de **erro** |
@@ -73,6 +74,24 @@ e `{{last_message}}` (a última mensagem).
   a ligou; senão, a conversa vai para a fila de atendimento. Ninguém fica preso
   num laço.
 </Callout>
+
+### Confirmar CPF
+
+Use antes de mostrar dados do cliente, como parcelas e valores. O bloco compara
+a resposta com um **campo do tipo CPF** do contato. Para preencher o campo em
+massa, importe os contatos com uma coluna chamada **CPF**: o campo é criado
+sozinho. Contatos com CPF inválido são recusados na importação.
+
+- **O que o contato informa**: 2, 3 ou 4 últimos dígitos, ou o CPF completo.
+  Quem digitar o CPF inteiro também é aceito.
+- **Não confere**: segue depois do limite de tentativas. Sem ligação, a conversa
+  vai para um atendente, e o bot não recomeça até ela ser fechada.
+- **Sem CPF no cadastro**: segue sem perguntar nada. Sem ligação, vai para um
+  atendente.
+
+O bot nunca escreve o CPF do cadastro na conversa. O que o cliente digita
+aparece na conversa, mas não entra nas respostas da sessão. Em **Testar**, o
+contato simulado tem o CPF 529.982.247-25.
 
 ### Enviar formulário
 
