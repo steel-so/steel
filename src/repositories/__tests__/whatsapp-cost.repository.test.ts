@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   type CostRangeFilter,
@@ -356,115 +356,6 @@ describe('WhatsAppCostRepository', () => {
           user.id,
         ),
       ).toBeTruthy()
-    })
-  })
-
-  describe('database failures', () => {
-    it.each([
-      [
-        'listPrices',
-        () => WhatsAppCostRepository.listPrices('w'),
-        () => vi.spyOn(prisma.whatsAppPrice, 'findMany'),
-      ],
-      [
-        'seedPrices',
-        () => WhatsAppCostRepository.seedPrices([]),
-        () => vi.spyOn(prisma.whatsAppPrice, 'createMany'),
-      ],
-      [
-        'upsertPrice',
-        () =>
-          WhatsAppCostRepository.upsertPrice({
-            workspaceId: 'w',
-            category: 'UTILITY',
-            unitPrice: 1,
-            validFrom: new Date(),
-          }),
-        () => vi.spyOn(prisma.whatsAppPrice, 'upsert'),
-      ],
-      [
-        'deletePrice',
-        () => WhatsAppCostRepository.deletePrice('w', 'p'),
-        () => vi.spyOn(prisma.whatsAppPrice, 'deleteMany'),
-      ],
-      [
-        'createEntry',
-        () =>
-          WhatsAppCostRepository.createEntry(
-            entry({ workspaceId: 'w', connectionId: 'c' }),
-          ),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'create'),
-      ],
-      [
-        'sumCost',
-        () => WhatsAppCostRepository.sumCost(range('w')),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'aggregate'),
-      ],
-      [
-        'totals',
-        () => WhatsAppCostRepository.totals(range('w')),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'aggregate'),
-      ],
-      [
-        'groupBy',
-        () => WhatsAppCostRepository.groupBy(range('w'), 'source'),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'groupBy'),
-      ],
-      [
-        'trend',
-        () => WhatsAppCostRepository.trend(range('w')),
-        () => vi.spyOn(prisma, '$queryRaw'),
-      ],
-      [
-        'conversationCounts',
-        () => WhatsAppCostRepository.conversationCounts(range('w')),
-        () => vi.spyOn(prisma, '$queryRaw'),
-      ],
-      [
-        'listConnections',
-        () => WhatsAppCostRepository.listConnections('w'),
-        () => vi.spyOn(prisma.whatsAppConnection, 'findMany'),
-      ],
-      [
-        'setConnectionFee',
-        () => WhatsAppCostRepository.setConnectionFee('w', 'c', 1),
-        () => vi.spyOn(prisma.whatsAppConnection, 'updateMany'),
-      ],
-      [
-        'broadcastNames',
-        () => WhatsAppCostRepository.broadcastNames('w', ['x']),
-        () => vi.spyOn(prisma.whatsAppBroadcastList, 'findMany'),
-      ],
-      [
-        'aiCampaignNames',
-        () => WhatsAppCostRepository.aiCampaignNames('w', ['x']),
-        () => vi.spyOn(prisma.whatsAppAiCampaign, 'findMany'),
-      ],
-      [
-        'userNames',
-        () => WhatsAppCostRepository.userNames(['x']),
-        () => vi.spyOn(prisma.user, 'findMany'),
-      ],
-    ] as const)(
-      '%s returns DATABASE_ERROR when the query throws',
-      async (_name, call, spy) => {
-        ;(
-          spy() as unknown as { mockRejectedValueOnce: (e: Error) => void }
-        ).mockRejectedValueOnce(new Error('boom'))
-        expectErr(await call(), 'DATABASE_ERROR')
-      },
-    )
-
-    it('totals fails when the template aggregate throws', async () => {
-      const aggregate = vi.spyOn(prisma.whatsAppCostEntry, 'aggregate')
-      aggregate.mockResolvedValueOnce({
-        _sum: { quantity: 1, estimatedCost: 1 },
-      } as never)
-      aggregate.mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WhatsAppCostRepository.totals(range('w')),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

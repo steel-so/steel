@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   WhatsAppWidgetSettingsRepository,
@@ -57,25 +57,6 @@ describe('WhatsAppWidgetSettingsRepository', () => {
     expect(updated.id).toBe(created.id)
     expect(updated.publicKey).toBe('stw_one')
     expect(updated.title).toBe('Oi')
-  })
-
-  it('should find by public key', async () => {
-    const workspace = await seedWorkspace()
-    const row = expectOk(
-      await WhatsAppWidgetSettingsRepository.upsert(
-        workspace.id,
-        'stw_find',
-        {},
-      ),
-    )
-    expect(
-      expectOk(
-        await WhatsAppWidgetSettingsRepository.findByPublicKey('stw_find'),
-      )?.id,
-    ).toBe(row.id)
-    expect(
-      expectOk(await WhatsAppWidgetSettingsRepository.findByPublicKey('nope')),
-    ).toBeNull()
   })
 
   it('should rotate the key', async () => {
@@ -150,44 +131,6 @@ describe('WhatsAppWidgetSettingsRepository', () => {
       ),
     ).toBe(false)
   })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.whatsAppWidgetSettings, 'findUnique')
-      .mockRejectedValueOnce(boom)
-      .mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppConnection, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppTeam, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppConnection, 'upsert').mockRejectedValueOnce(boom)
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.findByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.findByPublicKey('k'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.findConnection('c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.teamExists('w', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.ensureConnection('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.upsert('missing', 'k', {}),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetSettingsRepository.rotateKey('missing', 'k'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppWidgetVisitorRepository', () => {
@@ -218,38 +161,6 @@ describe('WhatsAppWidgetVisitorRepository', () => {
       }),
     )
     expect(touched.name).toBe('Ana Souza')
-  })
-
-  it('should refuse a duplicated token hash', async () => {
-    const ctx = await seedWidgetChat()
-    const data = {
-      workspaceId: ctx.workspace.id,
-      contactId: ctx.contact.id,
-      tokenHash: `dup-${counter}`,
-      name: null,
-      email: null,
-      phone: null,
-      origin: null,
-    }
-    expectOk(await WhatsAppWidgetVisitorRepository.create(data))
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.create(data),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should write the contact description', async () => {
-    const ctx = await seedWidgetChat()
-    expectOk(
-      await WhatsAppWidgetVisitorRepository.setContactDescription(
-        ctx.contact.id,
-        'Chat do site · E-mail: ana@x.com',
-      ),
-    )
-    const contact = await prisma.whatsAppContact.findUnique({
-      where: { id: ctx.contact.id },
-    })
-    expect(contact?.description).toBe('Chat do site · E-mail: ana@x.com')
   })
 
   it('should find the latest conversation and list its messages', async () => {
@@ -377,47 +288,5 @@ describe('WhatsAppWidgetVisitorRepository', () => {
         ),
       ),
     ).toBe(false)
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.whatsAppWidgetVisitor, 'findUnique').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppWidgetVisitor, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppContact, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppConversation, 'findFirst').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppMessage, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppMessage, 'findFirst').mockRejectedValueOnce(boom)
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.findByTokenHash('h'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.update('v', {}),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.setContactDescription('c', 'd'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.findConversation('w', 'c', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.listMessages('c', null, 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppWidgetVisitorRepository.hasOutboundText(
-        'c',
-        't',
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
   })
 })

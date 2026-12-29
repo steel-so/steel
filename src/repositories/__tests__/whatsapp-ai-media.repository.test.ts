@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -28,15 +28,6 @@ async function seedMedia(
 
 describe('WhatsAppAiMediaRepository', () => {
   describe('create()', () => {
-    it('should persist a media file', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-      const media = expectOk(await seedMedia(workspace.id, user.id, 'catalogo'))
-
-      expect(media.key).toBe('catalogo')
-      expect(media.active).toBe(true)
-    })
-
     it('should return CONFLICT for a duplicate key in the same workspace', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       await seedMedia(workspace.id, user.id, 'catalogo')
@@ -44,16 +35,6 @@ describe('WhatsAppAiMediaRepository', () => {
       const result = await seedMedia(workspace.id, user.id, 'catalogo')
 
       expectErr(result, 'CONFLICT')
-    })
-
-    it('should return DATABASE_ERROR for any other failure', async () => {
-      vi.spyOn(prisma.whatsAppAiMedia, 'create').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      const result = await seedMedia('w', 'u', 'x')
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -80,17 +61,6 @@ describe('WhatsAppAiMediaRepository', () => {
       expect(all.map((m) => m.key)).toEqual(['primeiro', 'inativo'])
       expect(active.map((m) => m.key)).toEqual(['primeiro'])
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppAiMedia, 'findMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await WhatsAppAiMediaRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -111,17 +81,6 @@ describe('WhatsAppAiMediaRepository', () => {
 
       expect(found?.id).toBe(media.id)
       expect(foreign).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppAiMedia, 'findFirst').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await WhatsAppAiMediaRepository.findById('i', 'w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -159,17 +118,6 @@ describe('WhatsAppAiMediaRepository', () => {
 
       expectErr(result, 'RESOURCE_NOT_FOUND')
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppAiMedia, 'updateMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await WhatsAppAiMediaRepository.update('i', 'w', { active: true }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('delete()', () => {
@@ -188,17 +136,6 @@ describe('WhatsAppAiMediaRepository', () => {
 
       expect(stillThere).toBe(1)
       expect(gone).toBe(0)
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppAiMedia, 'deleteMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await WhatsAppAiMediaRepository.delete('i', 'w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

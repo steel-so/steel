@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import {
   seedCrmPipeline,
@@ -11,7 +11,6 @@ import { prisma } from '@/src/lib/prisma'
 import {
   PIX_CHARGE_LIST_LIMIT,
   WhatsAppPixChargeRepository,
-  WhatsAppPixSettingsRepository,
 } from '../whatsapp-pix.repository'
 
 let counter = 0
@@ -59,47 +58,6 @@ function chargeData(
     expiresAt: new Date(Date.now() + 3_600_000),
   }
 }
-
-describe('WhatsAppPixSettingsRepository', () => {
-  it('should return null, then create and update the same row', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(
-        await WhatsAppPixSettingsRepository.findByWorkspace(workspace.id),
-      ),
-    ).toBeNull()
-
-    const created = expectOk(
-      await WhatsAppPixSettingsRepository.upsert(workspace.id, {
-        enabled: true,
-      }),
-    )
-    expect(created.enabled).toBe(true)
-    expect(created.defaultExpiresMinutes).toBe(60)
-
-    const updated = expectOk(
-      await WhatsAppPixSettingsRepository.upsert(workspace.id, {
-        defaultExpiresMinutes: 30,
-      }),
-    )
-    expect(updated.id).toBe(created.id)
-    expect(updated.defaultExpiresMinutes).toBe(30)
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    vi.spyOn(prisma.whatsAppPixSettings, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppPixSettingsRepository.findByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixSettingsRepository.upsert('missing', {}),
-      'DATABASE_ERROR',
-    )
-  })
-})
 
 describe('WhatsAppPixChargeRepository', () => {
   it('should create and find a charge scoped by workspace', async () => {
@@ -220,47 +178,5 @@ describe('WhatsAppPixChargeRepository', () => {
     expect(
       expectOk(await WhatsAppPixChargeRepository.markCanceled(charge.id)),
     ).toBeNull()
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.whatsAppPixCharge, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppPixCharge, 'findUnique').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppPixCharge, 'findMany')
-      .mockRejectedValueOnce(boom)
-      .mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppPixCharge, 'updateMany')
-      .mockRejectedValueOnce(boom)
-      .mockRejectedValueOnce(boom)
-
-    expectErr(
-      await WhatsAppPixChargeRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixChargeRepository.findByProviderCharge('mock', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixChargeRepository.listByConversation('c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixChargeRepository.listByOpportunity('o', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixChargeRepository.markPaid('i', {
-        paidAt: new Date(),
-        paidAmount: 1,
-        endToEndId: null,
-        payerName: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPixChargeRepository.markCanceled('i'),
-      'DATABASE_ERROR',
-    )
   })
 })

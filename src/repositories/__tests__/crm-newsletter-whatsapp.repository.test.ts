@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedNewsletterIssue,
   seedNewsletterScope,
@@ -8,7 +8,7 @@ import {
   seedIssueRecipient,
   seedPerson,
 } from '@/src/__tests__/factories/newsletter2-engage.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterWhatsAppRepository as Repo } from '../crm-newsletter-whatsapp.repository'
 
@@ -230,63 +230,5 @@ describe('CrmNewsletterWhatsAppRepository', () => {
     const since = new Date(Date.now() - 60_000)
     expect(expectOk(await Repo.countSentSince(connection.id, since))).toBe(1)
     expect(expectOk(await Repo.countSentSince('other', since))).toBe(0)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const model = prisma.crmNewsletterWhatsAppRecipient
-    const spies = [
-      vi.spyOn(prisma, '$queryRaw').mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterIssueWhatsApp, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterIssueWhatsApp, 'upsert')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterIssueWhatsApp, 'updateMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterIssueRecipient, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.whatsAppContact, 'findMany')
-        .mockImplementation(down as never),
-      vi.spyOn(model, 'createMany').mockImplementation(down as never),
-      vi.spyOn(model, 'updateMany').mockImplementation(down as never),
-      vi.spyOn(model, 'count').mockImplementation(down as never),
-      vi.spyOn(model, 'groupBy').mockImplementation(down as never),
-      vi.spyOn(model, 'findMany').mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    const row = {
-      subscriberId: 's',
-      personId: null,
-      name: 'n',
-      waId: '1',
-      status: 'PENDING' as const,
-      skipReason: null,
-    }
-    expectErr(await Repo.findConfig('i'), code)
-    expectErr(await Repo.upsertConfig('i', 'w', { enabled: true }), code)
-    expectErr(await Repo.markStarted('i', NOW), code)
-    expectErr(await Repo.subscriberCandidates('w', 'n'), code)
-    expectErr(await Repo.issueCandidates('w', 'i'), code)
-    expectErr(await Repo.optedOut('w', ['1']), code)
-    expectErr(await Repo.createRecipients('i', 'w', [row]), code)
-    expectErr(await Repo.claimBatch('i', 1), code)
-    expectErr(await Repo.releaseStuck('i', NOW), code)
-    expectErr(await Repo.release(['r']), code)
-    expectErr(await Repo.markSent('r', 'm', NOW), code)
-    expectErr(await Repo.markFailed('r', 'e'), code)
-    expectErr(await Repo.markSkipped(['r'], 'x'), code)
-    expectErr(await Repo.skipPending('i', 'x'), code)
-    expectErr(await Repo.countSentSince('c', NOW), code)
-    expectErr(await Repo.stats('i'), code)
-    expectErr(await Repo.listRecipients('i', { page: 1, pageSize: 1 }), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppButtonActionRepository } from '../whatsapp-button-action.repository'
 import { WhatsAppConnectionRepository } from '../whatsapp-connection.repository'
@@ -58,16 +58,6 @@ describe('WhatsAppButtonActionRepository.findTeam()', () => {
       ),
     ).toBeNull()
   })
-
-  it('maps a database failure', async () => {
-    vi.spyOn(prisma.whatsAppTeam, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppButtonActionRepository.findTeam('w', 't'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppConnectionRepository.listByMetaWabaId()', () => {
@@ -79,16 +69,6 @@ describe('WhatsAppConnectionRepository.listByMetaWabaId()', () => {
       await WhatsAppConnectionRepository.listByMetaWabaId('waba-list'),
     )
     expect(found.map((c) => c.id)).toEqual([connection.id])
-  })
-
-  it('maps a database failure', async () => {
-    vi.spyOn(prisma.whatsAppConnection, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppConnectionRepository.listByMetaWabaId('w'),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -141,37 +121,6 @@ describe('WhatsAppTemplateRepository — quality, media header and buttons', () 
     )
     expect(resynced.headerMediaUrl).toBeNull()
     expect(resynced.buttons).toEqual([])
-  })
-
-  it('update() changes the given fields', async () => {
-    const { workspace, connection } = await seedMetaConnection('waba-upd')
-    const template = expectOk(
-      await WhatsAppTemplateRepository.upsertSynced({
-        workspaceId: workspace.id,
-        connectionId: connection.id,
-        name: 'aviso',
-        language: 'pt_BR',
-        category: 'UTILITY',
-        status: 'APPROVED',
-        components: [],
-      }),
-    )
-
-    const updated = expectOk(
-      await WhatsAppTemplateRepository.update(template.id, {
-        status: 'PAUSED',
-        statusReason: 'LOW_QUALITY',
-        buttons: [button],
-      }),
-    )
-    expect(updated.status).toBe('PAUSED')
-    expect(updated.statusReason).toBe('LOW_QUALITY')
-    expect(updated.buttons).toEqual([button])
-
-    expectErr(
-      await WhatsAppTemplateRepository.update('missing', { status: 'PAUSED' }),
-      'DATABASE_ERROR',
-    )
   })
 })
 

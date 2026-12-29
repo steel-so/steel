@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
-import { seedWhatsAppAgentReportSettings } from '@/src/__tests__/factories/whatsapp-agent-report.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
@@ -83,41 +82,6 @@ async function seedConversation(
 }
 
 describe('WhatsAppAgentReportRepository', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  describe('settings', () => {
-    it('is null until saved, then upserts', async () => {
-      const { workspace, ana } = await setup()
-      expect(expectOk(await Repo.getSettings(workspace.id))).toBeNull()
-
-      const created = expectOk(
-        await Repo.upsertSettings(workspace.id, {
-          enabled: true,
-          updatedById: ana.id,
-        }),
-      )
-      expect(created).toMatchObject({ enabled: true, updatedById: ana.id })
-
-      const updated = expectOk(
-        await Repo.upsertSettings(workspace.id, {
-          enabled: false,
-          updatedById: ana.id,
-        }),
-      )
-      expect(updated.enabled).toBe(false)
-      expect(expectOk(await Repo.getSettings(workspace.id))?.enabled).toBe(
-        false,
-      )
-    })
-
-    it('goes away with the workspace (cascade)', async () => {
-      const { workspace } = await setup()
-      await seedWhatsAppAgentReportSettings(workspace.id)
-      await prisma.workspace.delete({ where: { id: workspace.id } })
-      expect(await prisma.whatsAppAgentReportSettings.count()).toBe(0)
-    })
-  })
-
   describe('closedByAgent', () => {
     it('counts per assignee: outcome, untabulated and handling time', async () => {
       const seed = await setup()

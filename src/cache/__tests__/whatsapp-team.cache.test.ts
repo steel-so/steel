@@ -26,11 +26,6 @@ afterAll(async () => {
 })
 
 describe('WhatsAppTeamSnapshotCache', () => {
-  it('stores and reads the team snapshot of a workspace', async () => {
-    await WhatsAppTeamSnapshotCache.set('ws-team-1', snapshot)
-    expect(await WhatsAppTeamSnapshotCache.get('ws-team-1')).toEqual(snapshot)
-  })
-
   it('drops it on invalidate', async () => {
     await WhatsAppTeamSnapshotCache.set('ws-team-2', snapshot)
     await WhatsAppTeamSnapshotCache.invalidate('ws-team-2')

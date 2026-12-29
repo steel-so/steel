@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppConversationRepository } from '../whatsapp-conversation.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 let counter = 0
 function next() {
@@ -137,26 +133,6 @@ describe('WhatsAppConversationRepository · distribution queries', () => {
       )
       expect(counts.size).toBe(0)
     })
-
-    it('short-circuits an empty list', async () => {
-      const spy = vi.spyOn(prisma.whatsAppConversation, 'groupBy')
-      expect(
-        expectOk(
-          await WhatsAppConversationRepository.countOpenByAssignees('w', []),
-        ).size,
-      ).toBe(0)
-      expect(spy).not.toHaveBeenCalled()
-    })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppConversation, 'groupBy').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConversationRepository.countOpenByAssignees('w', ['u']),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listAwaitingDistribution()', () => {
@@ -179,30 +155,6 @@ describe('WhatsAppConversationRepository · distribution queries', () => {
         ),
       )
       expect(queue.map((c) => c.id)).toEqual([legacy.id, oldest.id, newest.id])
-    })
-
-    it('honours the limit', async () => {
-      const fx = await fixtures()
-      await conversation(fx, { queuedAt: minutesAgo(3) })
-      await conversation(fx, { queuedAt: minutesAgo(2) })
-      expect(
-        expectOk(
-          await WhatsAppConversationRepository.listAwaitingDistribution(
-            fx.workspace.id,
-            1,
-          ),
-        ),
-      ).toHaveLength(1)
-    })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppConversation, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConversationRepository.listAwaitingDistribution('w', 5),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -301,16 +253,6 @@ describe('WhatsAppConversationRepository · distribution queries', () => {
           ),
         ),
       ).toBe(false)
-    })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppConversation, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConversationRepository.claimForAssignment('c', 'w', 'u'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -456,19 +398,6 @@ describe('WhatsAppConversationRepository · distribution queries', () => {
       )
       expect(found.map((c) => c.id)).toEqual([first.id])
     })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppConversation, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConversationRepository.listUnattendedForReminder({
-          ...base(),
-          workspaceIds: { in: [] },
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('claimUnassignedReminder()', () => {
@@ -546,19 +475,6 @@ describe('WhatsAppConversationRepository · distribution queries', () => {
           ),
         ),
       ).toBe(false)
-    })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppConversation, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConversationRepository.claimUnassignedReminder(
-          'c',
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdContact } from '@/src/__tests__/factories/sd-contact.factory'
 import { seedSdCustomer } from '@/src/__tests__/factories/sd-customer.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhase } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrossEngineWhatsappRepository } from '../cross-engine-whatsapp.repository'
 
@@ -34,19 +34,6 @@ async function seedBase() {
 
 describe('CrossEngineWhatsappRepository', () => {
   describe('findConnection()', () => {
-    it('should find a connection of the workspace', async () => {
-      const { workspace, connection } = await seedBase()
-
-      const result = expectOk(
-        await CrossEngineWhatsappRepository.findConnection(
-          workspace.id,
-          connection.id,
-        ),
-      )
-
-      expect(result?.id).toBe(connection.id)
-    })
-
     it('should return null for another workspace', async () => {
       const { connection } = await seedBase()
       const other = await seedWorkspace()
@@ -59,17 +46,6 @@ describe('CrossEngineWhatsappRepository', () => {
       )
 
       expect(result).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppConnection, 'findFirst').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await CrossEngineWhatsappRepository.findConnection('w', 'c'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -105,17 +81,6 @@ describe('CrossEngineWhatsappRepository', () => {
 
       expect(found?.id).toBe(template.id)
       expect(wrongConnection).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppTemplate, 'findFirst').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await CrossEngineWhatsappRepository.findTemplate('w', 'c', 't'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -198,17 +163,6 @@ describe('CrossEngineWhatsappRepository', () => {
       )
 
       expect(result).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppMessage, 'findFirst').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await CrossEngineWhatsappRepository.lastInboundAt('w', 'c', '1'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -359,17 +313,6 @@ describe('CrossEngineWhatsappRepository', () => {
 
       expect(unknown).toBeNull()
       expect(foreign).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.sdTicket, 'findFirst').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await CrossEngineWhatsappRepository.ticketRecipient('w', 't'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

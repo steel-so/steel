@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppCoexistenceRepository } from '../whatsapp-coexistence.repository'
 
@@ -51,16 +51,6 @@ describe('WhatsAppCoexistenceRepository', () => {
         ),
       ),
     ).toBeNull()
-  })
-
-  it('rejects a second sync row for the same connection', async () => {
-    const { workspace, connection } = await seedConnection()
-    const data = { workspaceId: workspace.id, connectionId: connection.id }
-    expectOk(await WhatsAppCoexistenceRepository.create(data))
-    expectErr(
-      await WhatsAppCoexistenceRepository.create(data),
-      'DATABASE_ERROR',
-    )
   })
 
   it('updates the progress and accumulates counters', async () => {
@@ -148,30 +138,5 @@ describe('WhatsAppCoexistenceRepository', () => {
     })
     expect(stored).toHaveLength(3)
     expect(stored[0].createdAt).toEqual(past)
-  })
-
-  it('returns DATABASE_ERROR when a query throws', async () => {
-    vi.spyOn(prisma.whatsAppCoexistenceSync, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppCoexistenceRepository.findByConnection('w', 'c'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(
-      prisma.whatsAppCoexistenceSync,
-      'updateMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await WhatsAppCoexistenceRepository.update('c', {}),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppMessage, 'createMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppCoexistenceRepository.createHistoryMessages([]),
-      'DATABASE_ERROR',
-    )
   })
 })

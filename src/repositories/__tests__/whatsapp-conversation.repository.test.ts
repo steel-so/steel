@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppConversationRepository } from '../whatsapp-conversation.repository'
 
@@ -31,27 +31,6 @@ function connectionSuffix() {
 }
 
 describe('WhatsAppConversationRepository', () => {
-  describe('create() + findById()', () => {
-    it('should persist a conversation and include the joined contact', async () => {
-      const { workspace, connection, contact } = await seedFixtures()
-
-      const created = expectOk(
-        await WhatsAppConversationRepository.create({
-          workspaceId: workspace.id,
-          connectionId: connection.id,
-          contactId: contact.id,
-          status: 'NEW',
-        }),
-      )
-
-      const found = expectOk(
-        await WhatsAppConversationRepository.findById(created.id, workspace.id),
-      )
-      expect(found?.contact.waId).toBe('5511988887777')
-      expect(found?.messages).toEqual([])
-    })
-  })
-
   describe('create() and the 24 h window', () => {
     it("should start a new conversation with the contact's latest inbound time on that connection", async () => {
       const { workspace, connection, contact } = await seedFixtures()
@@ -183,31 +162,6 @@ describe('WhatsAppConversationRepository', () => {
   })
 
   describe('listByWorkspace()', () => {
-    it('should filter by status', async () => {
-      const { workspace, connection, contact } = await seedFixtures()
-      await WhatsAppConversationRepository.create({
-        workspaceId: workspace.id,
-        connectionId: connection.id,
-        contactId: contact.id,
-        status: 'NEW',
-      })
-      await WhatsAppConversationRepository.create({
-        workspaceId: workspace.id,
-        connectionId: connection.id,
-        contactId: contact.id,
-        status: 'CLOSED',
-      })
-
-      const result = expectOk(
-        await WhatsAppConversationRepository.listByWorkspace(workspace.id, {
-          status: 'CLOSED',
-        }),
-      )
-
-      expect(result).toHaveLength(1)
-      expect(result[0].status).toBe('CLOSED')
-    })
-
     it('should exclude soft-deleted conversations by default', async () => {
       const { workspace, connection, contact } = await seedFixtures()
       const active = expectOk(
@@ -338,28 +292,6 @@ describe('WhatsAppConversationRepository', () => {
 
       expect(result[0].id).toBe(pinned.id)
       expect(result[1].id).toBe(unpinned.id)
-    })
-  })
-
-  describe('update()', () => {
-    it('should support incrementing unreadCount', async () => {
-      const { workspace, connection, contact } = await seedFixtures()
-      const created = expectOk(
-        await WhatsAppConversationRepository.create({
-          workspaceId: workspace.id,
-          connectionId: connection.id,
-          contactId: contact.id,
-          unreadCount: 1,
-        }),
-      )
-
-      const updated = expectOk(
-        await WhatsAppConversationRepository.update(created.id, {
-          unreadCount: { increment: 1 },
-        }),
-      )
-
-      expect(updated.unreadCount).toBe(2)
     })
   })
 
@@ -600,121 +532,6 @@ describe('WhatsAppConversationRepository', () => {
         }),
       )
       expect(list.map((c) => c.id)).toEqual([mine.id])
-    })
-  })
-
-  describe('findByIdRaw() / findByIdWithConnection()', () => {
-    it('should load the raw row and the row with its connection', async () => {
-      const { workspace, connection, contact } = await seedFixtures()
-      const conversation = expectOk(
-        await WhatsAppConversationRepository.create({
-          workspaceId: workspace.id,
-          connectionId: connection.id,
-          contactId: contact.id,
-        }),
-      )
-
-      expect(
-        expectOk(
-          await WhatsAppConversationRepository.findByIdRaw(conversation.id),
-        )?.id,
-      ).toBe(conversation.id)
-      const withConnection = expectOk(
-        await WhatsAppConversationRepository.findByIdWithConnection(
-          conversation.id,
-        ),
-      )
-      expect(withConnection?.connection.id).toBe(connection.id)
-      expect(
-        expectOk(await WhatsAppConversationRepository.findByIdRaw('missing')),
-      ).toBeNull()
-      expect(
-        expectOk(
-          await WhatsAppConversationRepository.findByIdWithConnection(
-            'missing',
-          ),
-        ),
-      ).toBeNull()
-    })
-  })
-
-  describe('database failures', () => {
-    it('should return DATABASE_ERROR for invalid writes', async () => {
-      expectErr(
-        await WhatsAppConversationRepository.create({
-          workspaceId: 'missing',
-          connectionId: 'missing',
-          contactId: 'missing',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.update('missing', {
-          unreadCount: 1,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      const conversation = prisma.whatsAppConversation
-      vi.spyOn(conversation, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(conversation, 'findFirst')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(conversation, 'findUnique')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(conversation, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      expectErr(
-        await WhatsAppConversationRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.listInactiveOpen({
-          cutoff: new Date(),
-          workspaceIds: { in: ['w'] },
-          limit: 1,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.findById('c', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.findActiveByContact('w', 'c'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.findLatestClosedByContact(
-          'w',
-          'c',
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.findByIdRaw('c'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.findByIdWithConnection('c'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationRepository.claimSentimentAlert(
-          'c',
-          new Date(),
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

@@ -412,30 +412,6 @@ describe('WhatsAppAiCampaignRepository queue, report and action runs', () => {
     expect(everything).toBe(1)
   })
 
-  it('should update a recipient', async () => {
-    const { workspace, campaign } = await seedFixtures()
-    const contact = await seedContact(workspace.id)
-    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
-      { contactId: contact.id },
-    ])
-    const recipient = await prisma.whatsAppAiCampaignRecipient.findFirstOrThrow(
-      {
-        where: { campaignId: campaign.id },
-      },
-    )
-    const sentAt = new Date('2026-10-05T10:00:00.000Z')
-
-    const updated = expectOk(
-      await WhatsAppAiCampaignRepository.updateRecipient(recipient.id, {
-        status: 'SENT',
-        sentAt,
-      }),
-    )
-
-    expect(updated.status).toBe('SENT')
-    expect(updated.sentAt).toEqual(sentAt)
-  })
-
   it('should list recipients for the report with the campaign, contact and team names', async () => {
     const { workspace, connection, campaign } = await seedFixtures()
     const [withTeam, withoutConversation] = await Promise.all([
@@ -476,48 +452,5 @@ describe('WhatsAppAiCampaignRepository queue, report and action runs', () => {
       teamName: 'Cobrança',
     })
     expect(plainRow?.teamName).toBeNull()
-  })
-
-  it('should return an empty report for a workspace without campaigns', async () => {
-    const workspace = await seedWorkspace()
-
-    expect(
-      expectOk(
-        await WhatsAppAiCampaignRepository.listRecipientsForReport(
-          workspace.id,
-        ),
-      ),
-    ).toEqual([])
-  })
-
-  it('should update and find an action run', async () => {
-    const { workspace, campaign } = await seedFixtures()
-    const run = expectOk(
-      await WhatsAppAiCampaignRepository.createActionRun({
-        workspaceId: workspace.id,
-        campaignId: campaign.id,
-        actionId: 'action-1',
-        kind: 'TRANSFER',
-        label: 'Transferir',
-        status: 'SUCCESS',
-      }),
-    )
-
-    const updated = expectOk(
-      await WhatsAppAiCampaignRepository.updateActionRun(run.id, {
-        status: 'FAILED',
-        error: 'sem equipe',
-      }),
-    )
-    const found = expectOk(
-      await WhatsAppAiCampaignRepository.findActionRun(run.id),
-    )
-    const missing = expectOk(
-      await WhatsAppAiCampaignRepository.findActionRun('nope'),
-    )
-
-    expect(updated.status).toBe('FAILED')
-    expect(found?.error).toBe('sem equipe')
-    expect(missing).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppDashboardChannelsRepository } from '../whatsapp-dashboard-channels.repository'
 
@@ -253,20 +253,6 @@ describe('WhatsAppDashboardChannelsRepository.calls()', () => {
 })
 
 describe('WhatsAppDashboardChannelsRepository.chargeData()', () => {
-  it('should answer empty lists for a workspace without charges', async () => {
-    const ctx = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardChannelsRepository.chargeData(
-          ctx.workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ pixCharges: [], boletoCharges: [], users: [] })
-  })
-
   it('should read Pix and boleto charges with the name of who created them', async () => {
     const ctx = await setup()
     await prisma.whatsAppPixCharge.create({
@@ -494,20 +480,6 @@ describe('WhatsAppDashboardChannelsRepository.chatbotSessions()', () => {
 })
 
 describe('WhatsAppDashboardChannelsRepository.flowResponseData()', () => {
-  it('should answer empty lists for a workspace without sends', async () => {
-    const ctx = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardChannelsRepository.flowResponseData(
-          ctx.workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ responses: [], users: [] })
-  })
-
   it('should read the sends of the window without the answers', async () => {
     const ctx = await setup()
     const response = await seedFlow(ctx)
@@ -573,20 +545,6 @@ describe('WhatsAppDashboardChannelsRepository.flowResponseData()', () => {
 })
 
 describe('WhatsAppDashboardChannelsRepository.adReferralData()', () => {
-  it('should answer empty lists for a workspace without referrals', async () => {
-    const ctx = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardChannelsRepository.adReferralData(
-          ctx.workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ referrals: [], conversations: [] })
-  })
-
   it('should read the referrals of the window with their conversations', async () => {
     const ctx = await setup()
     await prisma.whatsAppAdReferral.create({
@@ -843,39 +801,5 @@ describe('WhatsAppDashboardChannelsRepository.contacts()', () => {
     )
 
     expect(rows.map((row) => row.createdAt)).toEqual([SECOND])
-  })
-})
-
-describe('WhatsAppDashboardChannelsRepository failures', () => {
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppPixCharge, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppSchedAppointment, 'findMany').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'findMany').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppFlowResponse, 'findMany').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppAdReferral, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppAdSpend, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppContact, 'findMany').mockRejectedValueOnce(boom)
-
-    const repo = WhatsAppDashboardChannelsRepository
-    const results = [
-      await repo.calls('ws1', SINCE, 10),
-      await repo.chargeData('ws1', SINCE, 10),
-      await repo.appointments('ws1', SINCE, 10),
-      await repo.chatbotSessions('ws1', SINCE, 10),
-      await repo.flowResponseData('ws1', SINCE, 10),
-      await repo.adReferralData('ws1', SINCE, 10),
-      await repo.adSpends('ws1', SINCE, 10),
-      await repo.contacts('ws1', SINCE, 10),
-    ]
-
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
   })
 })

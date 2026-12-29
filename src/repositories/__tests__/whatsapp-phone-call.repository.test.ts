@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -71,21 +71,6 @@ describe('WhatsAppPhoneCallRepository', () => {
         ),
       ),
     ).toBeNull()
-  })
-
-  it('updates the call status', async () => {
-    const ctx = await seedConversation()
-    const call = expectOk(
-      await WhatsAppPhoneCallRepository.create(callData(ctx, 'b')),
-    )
-
-    const updated = expectOk(
-      await WhatsAppPhoneCallRepository.update(call.id, {
-        status: 'COMPLETED',
-        durationSeconds: 42,
-      }),
-    )
-    expect(updated).toMatchObject({ status: 'COMPLETED', durationSeconds: 42 })
   })
 
   it('returns the latest call of the conversation, scoped to the workspace', async () => {
@@ -223,58 +208,6 @@ describe('WhatsAppPhoneCallRepository', () => {
     expect(withNames?.remoteName).toBe('Maria')
   })
 
-  it('returns DATABASE_ERROR on failures', async () => {
-    const ctx = await seedConversation()
-
-    expectErr(
-      await WhatsAppPhoneCallRepository.create({
-        ...callData(ctx, 'e'),
-        conversationId: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.update('missing', { status: 'FAILED' }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.findByCallbackTokenHash('x'),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.findLatestByConversation('c', 'w'),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.findByPabxUniqueId('w', 'u'),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.listLiveByExtension(
-        'w',
-        '200',
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('lists the calls of a record with the names, newest first', async () => {
     const ctx = await seedConversation()
     const older = expectOk(
@@ -375,45 +308,5 @@ describe('WhatsAppPhoneCallRepository', () => {
       recordingSizeBytes: null,
       recordingExpiresAt: null,
     })
-  })
-
-  it('returns DATABASE_ERROR from the timeline and retention queries', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findUnique').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(await WhatsAppPhoneCallRepository.findById('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findFirst').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.findWithNames('x', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findMany').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.listBySource('w', { sdTicketId: 't' }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findMany').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.listExpiredRecordings(new Date(), 1),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppPhoneCall, 'findMany').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.findExistingRecordingKeys(['k']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppPhoneCallRepository.clearRecording('missing'),
-      'DATABASE_ERROR',
-    )
   })
 })

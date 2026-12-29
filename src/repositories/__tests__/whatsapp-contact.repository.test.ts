@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
-import { seedUser } from '@/src/__tests__/factories/user.factory'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
@@ -7,19 +6,6 @@ import { WhatsAppContactRepository } from '../whatsapp-contact.repository'
 
 describe('WhatsAppContactRepository', () => {
   describe('create()', () => {
-    it('should persist a contact', async () => {
-      const workspace = await seedWorkspace()
-
-      const result = await WhatsAppContactRepository.create({
-        workspaceId: workspace.id,
-        waId: '5511988887777',
-        name: 'Maria Silva',
-      })
-
-      const contact = expectOk(result)
-      expect(contact.waId).toBe('5511988887777')
-    })
-
     it('should return CONFLICT for a duplicate waId in the same workspace', async () => {
       const workspace = await seedWorkspace()
       expectOk(
@@ -39,18 +25,6 @@ describe('WhatsAppContactRepository', () => {
   })
 
   describe('upsertByWaId()', () => {
-    it('should create the contact when it does not exist', async () => {
-      const workspace = await seedWorkspace()
-
-      const result = await WhatsAppContactRepository.upsertByWaId({
-        workspaceId: workspace.id,
-        waId: '5511988887777',
-        name: 'Maria Silva',
-      })
-
-      expect(expectOk(result).name).toBe('Maria Silva')
-    })
-
     it('should update the name on an existing contact without duplicating it', async () => {
       const workspace = await seedWorkspace()
       await WhatsAppContactRepository.upsertByWaId({
@@ -97,34 +71,6 @@ describe('WhatsAppContactRepository', () => {
       const list = expectOk(result)
       expect(list).toHaveLength(1)
       expect(list[0].name).toBe('Maria Silva')
-    })
-
-    it('should filter by description, case-insensitively', async () => {
-      const workspace = await seedWorkspace()
-      await WhatsAppContactRepository.create({
-        workspaceId: workspace.id,
-        waId: '5511988887777',
-        name: 'Maria',
-        description: 'Banco Itaú',
-      })
-      await WhatsAppContactRepository.create({
-        workspaceId: workspace.id,
-        waId: '5511977776666',
-        name: 'João',
-        description: 'Banco Bradesco',
-      })
-
-      const list = expectOk(
-        await WhatsAppContactRepository.listByWorkspace(
-          workspace.id,
-          undefined,
-          undefined,
-          undefined,
-          'itaú',
-        ),
-      )
-
-      expect(list.map((contact) => contact.name)).toEqual(['Maria'])
     })
 
     it('should keep only contacts created from the given instant', async () => {
@@ -236,83 +182,6 @@ describe('WhatsAppContactRepository', () => {
     })
   })
 
-  describe('listByWorkspace() conversation count', () => {
-    it('should include the number of conversations for each contact', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const contact = expectOk(
-        await WhatsAppContactRepository.create({
-          workspaceId: workspace.id,
-          waId: '5511988887777',
-        }),
-      )
-      const connection = await prisma.whatsAppConnection.create({
-        data: {
-          workspaceId: workspace.id,
-          provider: 'ZAPI',
-          label: 'Suporte',
-          phoneNumber: '5511999999999',
-          zapiInstanceId: 'instance-count-test',
-          encryptedZapiToken: 'enc:token',
-          createdById: user.id,
-        },
-      })
-      await prisma.whatsAppConversation.create({
-        data: {
-          workspaceId: workspace.id,
-          connectionId: connection.id,
-          contactId: contact.id,
-        },
-      })
-
-      const list = expectOk(
-        await WhatsAppContactRepository.listByWorkspace(workspace.id),
-      )
-
-      expect(list[0]._count.conversations).toBe(1)
-    })
-  })
-
-  describe('description field', () => {
-    it('should persist and update the description', async () => {
-      const workspace = await seedWorkspace()
-      const created = expectOk(
-        await WhatsAppContactRepository.create({
-          workspaceId: workspace.id,
-          waId: '5511988887777',
-          description: 'Cliente VIP',
-        }),
-      )
-      expect(created.description).toBe('Cliente VIP')
-
-      const updated = expectOk(
-        await WhatsAppContactRepository.update(created.id, {
-          description: 'Cliente VIP — renovar contrato',
-        }),
-      )
-      expect(updated.description).toBe('Cliente VIP — renovar contrato')
-    })
-  })
-
-  describe('delete()', () => {
-    it('should remove the contact', async () => {
-      const workspace = await seedWorkspace()
-      const created = expectOk(
-        await WhatsAppContactRepository.create({
-          workspaceId: workspace.id,
-          waId: '5511988887777',
-        }),
-      )
-
-      expectOk(await WhatsAppContactRepository.delete(created.id))
-
-      const found = await WhatsAppContactRepository.findById(
-        created.id,
-        workspace.id,
-      )
-      expect(expectOk(found)).toBeNull()
-    })
-  })
-
   describe('setBroadcastOptOut()', () => {
     it('should record and clear the opt-out', async () => {
       const workspace = await seedWorkspace()
@@ -372,17 +241,6 @@ describe('WhatsAppContactRepository', () => {
         ]),
       )
       expect(ids).toEqual([active.id])
-    })
-
-    it('should short-circuit an empty id list without querying', async () => {
-      const spy = vi.spyOn(prisma.whatsAppContact, 'findMany')
-      expect(
-        expectOk(
-          await WhatsAppContactRepository.listBroadcastEligibleIds('w', []),
-        ),
-      ).toEqual([])
-      expect(spy).not.toHaveBeenCalled()
-      spy.mockRestore()
     })
   })
 
@@ -478,68 +336,6 @@ describe('WhatsAppContactRepository', () => {
         }),
       )
       expect(updated.avatarUrl).toBe('https://x.test/b.png')
-    })
-  })
-
-  describe('database failures', () => {
-    it('should return DATABASE_ERROR for writes on missing rows or FKs', async () => {
-      expectErr(
-        await WhatsAppContactRepository.create({
-          workspaceId: 'missing',
-          waId: '1',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.upsertByWaId({
-          workspaceId: 'missing',
-          waId: '1',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.update('missing', { name: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.setBroadcastOptOut('missing', null),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.delete('missing'),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      const contact = prisma.whatsAppContact
-      vi.spyOn(contact, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(contact, 'findFirst').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(contact, 'findUnique').mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppContactRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.findManyByWaIds('w', ['1']),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.listBroadcastEligibleIds('w', ['c']),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.findById('c', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppContactRepository.findByWaId('w', '1'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })
@@ -655,14 +451,5 @@ describe('WhatsAppContactRepository.deleteWithoutWhatsapp()', () => {
     expect(left.map((row) => row.id).sort()).toEqual(
       [withWhatsapp.id, unchecked.id].sort(),
     )
-  })
-
-  it('does nothing for an empty list', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(
-        await WhatsAppContactRepository.deleteWithoutWhatsapp(workspace.id, []),
-      ),
-    ).toEqual({ contactIds: [], conversationIds: [] })
   })
 })

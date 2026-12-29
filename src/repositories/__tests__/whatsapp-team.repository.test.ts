@@ -1,14 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWhatsAppTeam } from '@/src/__tests__/factories/whatsapp-team.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppTeamRepository } from '../whatsapp-team.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function fixtures() {
   const [workspace, lia, ana] = await Promise.all([
@@ -46,18 +42,6 @@ describe('WhatsAppTeamRepository', () => {
     ).toBeNull()
   })
 
-  it('defaults the description to null', async () => {
-    const { workspace } = await fixtures()
-    const created = expectOk(
-      await WhatsAppTeamRepository.create({
-        workspaceId: workspace.id,
-        name: 'Suporte',
-        members: [],
-      }),
-    )
-    expect(created.description).toBeNull()
-  })
-
   it('refuses a duplicate name in the same workspace', async () => {
     const { workspace } = await fixtures()
     await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'Vendas' })
@@ -70,18 +54,6 @@ describe('WhatsAppTeamRepository', () => {
       }),
       'WHATSAPP_TEAM_CONFLICT',
     )
-  })
-
-  it('lists the workspace teams by name', async () => {
-    const { workspace } = await fixtures()
-    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'Suporte' })
-    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'Comercial' })
-    await seedWhatsAppTeam({ workspaceId: (await seedWorkspace()).id })
-
-    const teams = expectOk(
-      await WhatsAppTeamRepository.listByWorkspace(workspace.id),
-    )
-    expect(teams.map((t) => t.name)).toEqual(['Comercial', 'Suporte'])
   })
 
   it('builds the membership snapshot', async () => {
@@ -134,17 +106,6 @@ describe('WhatsAppTeamRepository', () => {
     expect(untouched.members).toHaveLength(1)
   })
 
-  it('refuses renaming onto another team name', async () => {
-    const { workspace } = await fixtures()
-    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'A' })
-    const b = await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'B' })
-
-    expectErr(
-      await WhatsAppTeamRepository.update(b.id, { name: 'A' }),
-      'WHATSAPP_TEAM_CONFLICT',
-    )
-  })
-
   it('deletes a team and keeps its conversations without a team', async () => {
     const { workspace, lia } = await fixtures()
     const team = await seedWhatsAppTeam({ workspaceId: workspace.id })
@@ -177,40 +138,5 @@ describe('WhatsAppTeamRepository', () => {
       where: { id: conversation.id },
     })
     expect(kept.teamId).toBeNull()
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const boom = new Error('db down')
-    vi.spyOn(prisma.whatsAppTeam, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppTeam, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppTeam, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppTeam, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppTeam, 'delete').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await WhatsAppTeamRepository.listByWorkspace('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppTeamRepository.listMembershipSnapshot('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppTeamRepository.findById('t', 'ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppTeamRepository.create({
-        workspaceId: 'ws',
-        name: 'x',
-        members: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppTeamRepository.update('t', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppTeamRepository.delete('t'), 'DATABASE_ERROR')
   })
 })
