@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppCoexistenceRepository } from '../whatsapp-coexistence.repository'
 
@@ -51,6 +51,16 @@ describe('WhatsAppCoexistenceRepository', () => {
         ),
       ),
     ).toBeNull()
+  })
+
+  it('rejects a second sync row for the same connection', async () => {
+    const { workspace, connection } = await seedConnection()
+    const data = { workspaceId: workspace.id, connectionId: connection.id }
+    expectOk(await WhatsAppCoexistenceRepository.create(data))
+    expectErr(
+      await WhatsAppCoexistenceRepository.create(data),
+      'DATABASE_ERROR',
+    )
   })
 
   it('updates the progress and accumulates counters', async () => {

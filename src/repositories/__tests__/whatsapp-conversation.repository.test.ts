@@ -162,6 +162,31 @@ describe('WhatsAppConversationRepository', () => {
   })
 
   describe('listByWorkspace()', () => {
+    it('should filter by status', async () => {
+      const { workspace, connection, contact } = await seedFixtures()
+      await WhatsAppConversationRepository.create({
+        workspaceId: workspace.id,
+        connectionId: connection.id,
+        contactId: contact.id,
+        status: 'NEW',
+      })
+      await WhatsAppConversationRepository.create({
+        workspaceId: workspace.id,
+        connectionId: connection.id,
+        contactId: contact.id,
+        status: 'CLOSED',
+      })
+
+      const result = expectOk(
+        await WhatsAppConversationRepository.listByWorkspace(workspace.id, {
+          status: 'CLOSED',
+        }),
+      )
+
+      expect(result).toHaveLength(1)
+      expect(result[0].status).toBe('CLOSED')
+    })
+
     it('should exclude soft-deleted conversations by default', async () => {
       const { workspace, connection, contact } = await seedFixtures()
       const active = expectOk(

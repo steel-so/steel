@@ -96,6 +96,30 @@ describe('WhatsAppMessageRepository', () => {
     })
   })
 
+  describe('findByProviderMessageId()', () => {
+    it('should support dedupe lookups', async () => {
+      const { workspace, conversation } = await seedConversation()
+      await WhatsAppMessageRepository.create({
+        workspaceId: workspace.id,
+        conversationId: conversation.id,
+        direction: 'IN',
+        type: 'TEXT',
+        text: 'Olá',
+        providerMessageId: 'pm-unique-1',
+      })
+
+      const found = expectOk(
+        await WhatsAppMessageRepository.findByProviderMessageId('pm-unique-1'),
+      )
+      const missing = expectOk(
+        await WhatsAppMessageRepository.findByProviderMessageId('unknown'),
+      )
+
+      expect(found?.text).toBe('Olá')
+      expect(missing).toBeNull()
+    })
+  })
+
   describe('updateStatusByProviderMessageId()', () => {
     it('should update the status of the matching message', async () => {
       const { workspace, conversation } = await seedConversation()
@@ -203,6 +227,17 @@ describe('WhatsAppMessageRepository', () => {
       expect(nextPage.map((m) => m.text)).toEqual(['m0', 'm1'])
     })
 
+    it('should return the latest messages newest first', async () => {
+      const { conversation } = await seedTimeline()
+      const latest = expectOk(
+        await WhatsAppMessageRepository.listLatestByConversation(
+          conversation.id,
+          3,
+        ),
+      )
+      expect(latest.map((m) => m.text)).toEqual(['m3', 'm2', 'm1'])
+    })
+
     it('should return only classified sentiment scores, newest first', async () => {
       const { conversation } = await seedTimeline()
       const scores = expectOk(
@@ -244,6 +279,17 @@ describe('WhatsAppMessageRepository', () => {
       )
       expect(cleared?.reactionEmoji).toBeNull()
       expect(cleared?.reactedByContact).toBeNull()
+    })
+
+    it('should return null for an unknown providerMessageId', async () => {
+      expect(
+        expectOk(
+          await WhatsAppMessageRepository.updateReactionByProviderMessageId(
+            'never-existed',
+            { emoji: '👍', reactedByContact: false },
+          ),
+        ),
+      ).toBeNull()
     })
   })
 
