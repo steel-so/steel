@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { DATABASE_URL } from '@/lib/env/server'
+import {
+  ensureAiDatabaseRoles,
+  restoreAiDatabaseGrants,
+} from '@/src/lib/ai/database-access'
 import { prisma } from '@/src/lib/prisma'
 import {
   fetchAndDecryptBackup,
@@ -136,7 +140,9 @@ async function main() {
   await writeFile(dumpPath, buffer)
 
   try {
+    await ensureAiDatabaseRoles(target)
     await runPgRestore(dumpPath, target)
+    await restoreAiDatabaseGrants(target)
     const elapsedMs = Date.now() - startedAt
     console.log(`Restore completo em ${elapsedMs}ms.`)
   } finally {

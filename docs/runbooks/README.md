@@ -9,6 +9,7 @@ confirmar que deu certo.
 | "O sistema está no ar?" / alguém reportou lentidão ou erro | [Verificar se o sistema está no ar](./health-check.md) |
 | Um serviço travou, precisa reiniciar | [Reiniciar um serviço](./restart-service.md) |
 | Perda de dados, banco corrompido, servidor perdido | [Restaurar um backup](./restore-backup.md) |
+| Tabela nova, restore manual ou dúvida sobre o que a IA enxerga no banco | [Acesso da IA ao banco](./acesso-da-ia-ao-banco.md) |
 | Cliente encerrou / pediu exclusão dos dados | [Excluir um workspace](./delete-workspace.md) |
 | CI vermelho, deploy não saiu ou saiu quebrado | [CI vermelho / deploy falhou](./ci-deploy-failure.md) |
 | Wiki não sincroniza / instalar o realtime no nginx | [Servidor realtime da Wiki](./realtime-wiki.md) |

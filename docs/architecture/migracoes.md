@@ -75,3 +75,10 @@ VALUE` de uma pasta não interfere nas irmãs.
 
 Os arquivos de uma pasta antiga nunca mais são editados; uma correção entra
 como migration nova, com prefixo único.
+
+## Toda tabela nova declara o acesso da IA
+
+A migração que cria uma tabela inclui uma linha `SELECT ai_access....`, que diz se
+a IA pode lê-la e como ela é separada por workspace ([ADR 0098](../adr/0098-acesso-da-ia-ao-banco.md)).
+Sem ela, o teste `ai-database-access.test.ts` falha. As opções estão em
+[Acesso da IA ao banco](../runbooks/acesso-da-ia-ao-banco.md).

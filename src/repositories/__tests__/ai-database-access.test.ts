@@ -1,0 +1,171 @@
+import type { PrismaClient } from '@prisma/client'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
+import { seedMembership } from '@/src/__tests__/factories/membership.factory'
+import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
+import { seedUser } from '@/src/__tests__/factories/user.factory'
+import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
+import { createPrismaClient, prisma } from '@/src/lib/prisma'
+
+/*
+ * What the logins of the AI may see (ADR 0098), over the real database and
+ * connected as those logins: the user of the tests is a superuser, which RLS
+ * does not apply to.
+ */
+const ROLES = ['steel_ai_ro', 'steel_ai_rw'] as const
+const PASSWORD = 'test-only'
+const clients = {} as Record<(typeof ROLES)[number], PrismaClient>
+
+beforeAll(async () => {
+  for (const role of ROLES) {
+    await prisma.$executeRawUnsafe(
+      `ALTER ROLE ${role} LOGIN PASSWORD '${PASSWORD}'`,
+    )
+    const url = new URL(process.env.DATABASE_URL as string)
+    url.username = role
+    url.password = PASSWORD
+    // One connection, so the workspace set below stays with the query.
+    clients[role] = createPrismaClient(url.toString(), { max: 1 })
+  }
+})
+
+afterAll(async () => {
+  for (const role of ROLES) await clients[role]?.$disconnect()
+})
+
+async function as<T>(
+  role: (typeof ROLES)[number],
+  workspaceId: string,
+  sql: string,
+): Promise<T[]> {
+  const client = clients[role]
+  await client.$queryRaw`SELECT set_config('app.workspace_id', ${workspaceId}, false)`
+  return client.$queryRawUnsafe<T[]>(sql)
+}
+
+/** Tables nobody classified, or whose policy does not match their class. */
+const CATALOG_PROBLEMS = `
+  WITH found AS (
+    SELECT c.oid, c.oid::regclass::text AS name, c.relrowsecurity,
+      EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid
+              AND a.attname = 'workspace_id' AND NOT a.attisdropped) AS tenant,
+      (SELECT pg_get_expr(p.polqual, p.polrelid) FROM pg_policy p
+       WHERE p.polrelid = c.oid AND p.polname = 'ai_tenant') AS condition,
+      (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 'ai_vector')
+  )
+  SELECT f.name FROM found f LEFT JOIN ai_access.tables t USING (name)
+  WHERE t.rule IS NULL
+    OR (t.rule = 'share' AND f.tenant)
+    OR (t.rule = 'allow' AND (NOT f.relrowsecurity OR f.policies <> 1 OR f.condition IS NULL))
+    OR (t.rule = 'allow' AND f.tenant AND f.condition NOT LIKE '(workspace_id = ( SELECT ai_access.workspace_id()%')
+  ORDER BY 1`
+
+describe('database access of the AI', () => {
+  it('should have a class and a policy for every table', async () => {
+    expect(await prisma.$queryRawUnsafe(CATALOG_PROBLEMS)).toEqual([])
+  })
+
+  it('should notice a new table nobody classified', async () => {
+    const seen = await prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          'CREATE TABLE brand_new (id text PRIMARY KEY, workspace_id text)',
+        )
+        const rows = await tx.$queryRawUnsafe(CATALOG_PROBLEMS)
+        throw Object.assign(new Error('rollback'), { rows })
+      })
+      .catch((error: { rows: unknown }) => error.rows)
+    expect(seen).toEqual([{ name: 'brand_new' }])
+  })
+
+  it('should give the logins no power beyond reading what is allowed', async () => {
+    expect(
+      await prisma.$queryRawUnsafe(
+        `SELECT rolname FROM pg_roles WHERE rolname LIKE 'steel_ai_%'
+         AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)`,
+      ),
+    ).toEqual([])
+    const wrong = await prisma.$queryRawUnsafe(`
+      SELECT t.name, r.role FROM ai_access.tables t
+      CROSS JOIN unnest(ARRAY['steel_ai_ro', 'steel_ai_rw']) AS r(role)
+      WHERE has_table_privilege(r.role, t.name, 'INSERT, UPDATE, DELETE, TRUNCATE')
+        OR has_table_privilege(r.role, t.name, 'SELECT') = (t.rule = 'deny')`)
+    expect(wrong).toEqual([])
+    for (const table of ['accounts', 'sessions', 'api_tokens', 'two_factors']) {
+      await expect(
+        as('steel_ai_rw', 'any', `SELECT 1 FROM ${table}`),
+      ).rejects.toThrow(/permission denied/)
+    }
+  })
+
+  it('should show one workspace only, and nothing without one', async () => {
+    const [ana, bia, left] = await Promise.all([
+      seedUser(),
+      seedUser(),
+      seedUser(),
+    ])
+    const [a, b] = await Promise.all([seedWorkspace(), seedWorkspace()])
+    await seedMembership({ userId: ana.id, workspaceId: a.id })
+    await seedMembership({ userId: bia.id, workspaceId: b.id })
+    const gone = await seedMembership({ userId: left.id, workspaceId: a.id })
+    await prisma.membership.delete({ where: { id: gone.id } })
+    const mine = await seedCrmLead(a.id, left.id)
+    await seedCrmLead(b.id, bia.id)
+    const [agentA, agentB] = await Promise.all([
+      seedSteelAgent({ workspaceId: a.id, ownerId: ana.id }),
+      seedSteelAgent({ workspaceId: b.id, ownerId: bia.id }),
+    ])
+    for (const agent of [agentA, agentB]) {
+      await prisma.steelAgentTool.create({
+        data: { agentId: agent.id, toolName: 't', mode: 'AUTO' },
+      })
+    }
+
+    const ids = async (workspaceId: string, table: string, column = 'id') =>
+      (
+        await as<{ id: string }>(
+          'steel_ai_ro',
+          workspaceId,
+          `SELECT ${column} AS id FROM ${table}`,
+        )
+      )
+        .map((row) => row.id)
+        .sort()
+
+    expect(await ids(a.id, 'crm_leads')).toEqual([mine.id])
+    expect(await ids(a.id, 'workspaces')).toEqual([a.id])
+    // A child table without workspace_id.
+    expect(await ids(a.id, 'steel_agent_tools', 'agent_id')).toEqual([
+      agentA.id,
+    ])
+    // Whoever left still signs what they created.
+    expect(await ids(a.id, 'users')).toEqual([ana.id, left.id].sort())
+    for (const table of ['crm_leads', 'users', 'workspaces', 'steel_agents']) {
+      expect(await ids('', table)).toEqual([])
+    }
+  })
+
+  it('should refuse writes, even from the login that will write one day', async () => {
+    for (const role of ROLES) {
+      await expect(
+        as(role, 'any', "UPDATE crm_leads SET name = 'x'"),
+      ).rejects.toThrow(/permission denied|read-only/)
+    }
+  })
+
+  it('should bring the grants back after a restore dropped them', async () => {
+    await prisma.$executeRawUnsafe(
+      'REVOKE SELECT ON ALL TABLES IN SCHEMA public FROM steel_ai_ro',
+    )
+    await expect(
+      as('steel_ai_ro', '', 'SELECT 1 FROM crm_leads'),
+    ).rejects.toThrow(/permission denied/)
+    await prisma.$executeRawUnsafe('SELECT ai_access.regrant()')
+    expect(await as('steel_ai_ro', '', 'SELECT 1 FROM crm_leads')).toEqual([])
+    await expect(
+      as('steel_ai_ro', '', 'SELECT 1 FROM accounts'),
+    ).rejects.toThrow(/permission denied/)
+  })
+})
