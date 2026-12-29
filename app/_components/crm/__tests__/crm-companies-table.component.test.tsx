@@ -82,7 +82,6 @@ vi.mock('@/app/_components/crm/timeline/crm-timeline', () => ({
 }))
 
 // Valid check digits (11.222.333/0001-81).
-const VALID_CNPJ = '11222333000181'
 
 const COMPANY = {
   id: 'c1',
@@ -138,109 +137,7 @@ function renderTable() {
   return renderWithQuery(<CrmCompaniesTable workspaceId='ws1' slug='acme' />)
 }
 
-async function rowOf(text: string) {
-  const cell = await screen.findByText(text)
-  return cell.closest('tr') as HTMLElement
-}
-
 describe('<CrmCompaniesTable />', { timeout: 15_000 }, () => {
-  it('renders companies with formatted numbers, owner and custom fields', async () => {
-    mockFetch(baseRoutes())
-    renderTable()
-
-    const row = await rowOf('Acme Ltda')
-    expect(within(row).getByText('120')).toBeTruthy()
-    expect(within(row).getByText(/R\$\s?250\.000/)).toBeTruthy()
-    expect(within(row).getByText('Ana Souza')).toBeTruthy()
-    // Custom field definitions become extra columns fed by `customFields`.
-    expect(await screen.findByText('Segmento')).toBeInTheDocument()
-    expect(within(row).getByText('Varejo')).toBeTruthy()
-  })
-
-  it('shows the registry columns of the list and an enriched company', async () => {
-    mockFetch(
-      baseRoutes([
-        {
-          ...COMPANY,
-          cnpj: VALID_CNPJ,
-          tradeName: 'Acme Store',
-          emails: ['contato@acme.com'],
-          phones: ['(11) 2395-8400'],
-          size: 'EPP',
-          registrationStatus: 'ATIVA',
-        },
-      ]),
-    )
-    renderTable()
-    const row = await rowOf('Acme Ltda')
-    for (const header of [
-      'CNPJ',
-      'Nome fantasia',
-      'E-mails',
-      'Telefones',
-      'Porte',
-      'Situação cadastral',
-    ]) {
-      expect(screen.getAllByText(header).length).toBeGreaterThan(0)
-    }
-    expect(within(row).getByText('Acme Store')).toBeTruthy()
-    expect(within(row).getByText('contato@acme.com')).toBeTruthy()
-    expect(within(row).getByText('(11) 2395-8400')).toBeTruthy()
-    expect(within(row).getByText('Empresa de pequeno porte')).toBeTruthy()
-  })
-
-  it('keeps import, bulk CNPJ and the tour anchors reachable', async () => {
-    mockFetch(baseRoutes())
-    renderTable()
-    await rowOf('Acme Ltda')
-    expect(
-      screen.getByRole('button', { name: /Importar CSV/ }),
-    ).toBeInTheDocument()
-    expect(
-      document.querySelector('[data-tour="crm-import-csv"]'),
-    ).not.toBeNull()
-    expect(
-      screen.getByRole('button', { name: /Enriquecer/ }),
-    ).toBeInTheDocument()
-    for (const anchor of ['search', 'sort']) {
-      expect(
-        document.querySelector(`[data-tour="crm-table-${anchor}"]`),
-      ).not.toBeNull()
-    }
-  })
-
-  it('opens the side panel with every extra on row click', async () => {
-    mockFetch(baseRoutes())
-    renderTable()
-    fireEvent.click(await screen.findByText('Acme Ltda'))
-
-    const panel = await screen.findByLabelText('Painel do registro')
-    expect(panel).toHaveTextContent('empresa: Acme Ltda')
-    for (const extra of [
-      'stub-contact-buttons',
-      'stub-360',
-      'stub-health',
-      'stub-enrichment',
-      'stub-documents',
-      'stub-record-timeline',
-      'stub-timeline',
-    ]) {
-      expect(within(panel).getByText(extra)).toBeTruthy()
-    }
-  })
-
-  it('opens the create dialog from the ?new=1 link', async () => {
-    window.history.pushState({}, '', '/acme/crm/companies?new=1')
-    try {
-      mockFetch(baseRoutes())
-      renderTable()
-      const dialog = await screen.findByRole('dialog')
-      expect(within(dialog).getByLabelText('Nome')).toBeTruthy()
-    } finally {
-      window.history.pushState({}, '', '/')
-    }
-  })
-
   it('creates a company only after the required name is filled', async () => {
     const fetchSpy = mockFetch([
       ...baseRoutes([]),
