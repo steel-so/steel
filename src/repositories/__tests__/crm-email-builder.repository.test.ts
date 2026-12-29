@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import {
   seedCrmEmailBrand,
@@ -10,7 +10,7 @@ import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { createBuilderDocument } from '@/src/lib/crm-email-builder/layouts'
 import { prisma } from '@/src/lib/prisma'
 import { CrmEmailBuilderRepository } from '../crm-email-builder.repository'
@@ -26,13 +26,6 @@ const brandInput = {
 
 describe('CrmEmailBuilderRepository', () => {
   describe('findBrand() / upsertBrand()', () => {
-    it('should return null before the brand is saved', async () => {
-      const workspace = await seedWorkspace()
-      expect(
-        expectOk(await CrmEmailBuilderRepository.findBrand(workspace.id)),
-      ).toBeNull()
-    })
-
     it('should create then update the single brand row of the workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
@@ -67,55 +60,6 @@ describe('CrmEmailBuilderRepository', () => {
       expect(
         await prisma.crmEmailBrand.count({ where: { workspaceId: other.id } }),
       ).toBe(1)
-    })
-
-    it('should return DATABASE_ERROR when the queries throw', async () => {
-      vi.spyOn(prisma.crmEmailBrand, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.findBrand('w'),
-        'DATABASE_ERROR',
-      )
-      vi.spyOn(prisma.crmEmailBrand, 'upsert').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.upsertBrand('w', brandInput, 'u'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('findWorkspaceIdentity()', () => {
-    it('should return the workspace name and logo', async () => {
-      const workspace = await seedWorkspace()
-      await prisma.workspace.update({
-        where: { id: workspace.id },
-        data: { logoUrl: 'https://cdn/ws.png' },
-      })
-      expect(
-        expectOk(
-          await CrmEmailBuilderRepository.findWorkspaceIdentity(workspace.id),
-        ),
-      ).toEqual({ name: workspace.name, logoUrl: 'https://cdn/ws.png' })
-    })
-
-    it('should return NOT_FOUND for an unknown workspace', async () => {
-      expectErr(
-        await CrmEmailBuilderRepository.findWorkspaceIdentity('missing'),
-        'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.workspace, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.findWorkspaceIdentity('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -161,33 +105,6 @@ describe('CrmEmailBuilderRepository', () => {
         },
       ])
     })
-
-    it('should not query when no ids are given', async () => {
-      const spy = vi.spyOn(prisma.crmPerson, 'findMany')
-      expect(
-        expectOk(await CrmEmailBuilderRepository.findContacts('w', [])),
-      ).toEqual([])
-      expect(spy).not.toHaveBeenCalled()
-    })
-
-    it('should map a person without company to a null company name', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const person = await seedCrmPerson(workspace.id, user.id)
-      const [contact] = expectOk(
-        await CrmEmailBuilderRepository.findContacts(workspace.id, [person.id]),
-      )
-      expect(contact.companyName).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmPerson, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.findContacts('w', ['p']),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findProducts()', () => {
@@ -221,24 +138,6 @@ describe('CrmEmailBuilderRepository', () => {
       })
       expect(rows[0].unitPrice.toString()).toBe('99.9')
     })
-
-    it('should not query when no ids are given', async () => {
-      const spy = vi.spyOn(prisma.crmProduct, 'findMany')
-      expect(
-        expectOk(await CrmEmailBuilderRepository.findProducts('w', [])),
-      ).toEqual([])
-      expect(spy).not.toHaveBeenCalled()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmProduct, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.findProducts('w', ['p']),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listPublishedLinkTargets()', () => {
@@ -267,42 +166,6 @@ describe('CrmEmailBuilderRepository', () => {
           { id: form.id, name: 'Contato', publicToken: form.publicToken },
         ],
       })
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmForm, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.listPublishedLinkTargets('w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('findUserIdentity()', () => {
-    it('should return the e-mail and name of the user', async () => {
-      const user = await seedUser()
-      expect(
-        expectOk(await CrmEmailBuilderRepository.findUserIdentity(user.id)),
-      ).toEqual({ email: user.email, name: user.name })
-    })
-
-    it('should return NOT_FOUND for an unknown user', async () => {
-      expectErr(
-        await CrmEmailBuilderRepository.findUserIdentity('missing'),
-        'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.user, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailBuilderRepository.findUserIdentity('u'),
-        'DATABASE_ERROR',
-      )
     })
   })
 

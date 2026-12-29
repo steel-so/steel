@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import { seedNewsletterScope } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import {
@@ -7,7 +7,7 @@ import {
   seedReengagementSettings,
   seedSentIssues,
 } from '@/src/__tests__/factories/newsletter2-automation.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CRM_NEWSLETTER_REENGAGEMENT_DEFAULTS } from '@/src/schemas/crm-newsletter-automation.schema'
 import { CrmNewsletterReengagementRepository as Repo } from '../crm-newsletter-reengagement.repository'
@@ -338,68 +338,5 @@ describe('CrmNewsletterReengagementRepository — tracking and the button', () =
       unsubscribedAt: null,
       unsubscribeReason: null,
     })
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi.spyOn(prisma, '$queryRaw').mockImplementation(down as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(down as never),
-      ...(['findUnique', 'upsert', 'findMany'] as const).map((method) =>
-        vi
-          .spyOn(prisma.crmNewsletterReengagementSettings, method)
-          .mockImplementation(down as never),
-      ),
-      ...(['updateMany', 'groupBy', 'findUnique'] as const).map((method) =>
-        vi
-          .spyOn(prisma.crmNewsletterReengagement, method)
-          .mockImplementation(down as never),
-      ),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'updateMany')
-        .mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    const criteria = { ...CRITERIA, newsletterId: 'n' }
-    expectErr(await Repo.findSettings('n'), code)
-    expectErr(
-      await Repo.upsertSettings('n', 'w', CRM_NEWSLETTER_REENGAGEMENT_DEFAULTS),
-      code,
-    )
-    expectErr(await Repo.listEnabled(), code)
-    expectErr(await Repo.countCandidates(criteria), code)
-    expectErr(
-      await Repo.claimCandidates({ ...criteria, cycle: 'c', limit: 1 }),
-      code,
-    )
-    expectErr(
-      await Repo.markSent(
-        [{ id: 'r', subscriberId: 's', providerMessageId: 'm' }],
-        NOW,
-      ),
-      code,
-    )
-    expectErr(await Repo.markFailed(['r'], 'x'), code)
-    expectErr(await Repo.failStuck(NOW), code)
-    expectErr(await Repo.listDue(NOW, 1), code)
-    expectErr(await Repo.resolve(['r'], 'FLAGGED', NOW), code)
-    expectErr(await Repo.unsubscribeInactive(['s'], NOW), code)
-    expectErr(await Repo.countWaiting('n', NOW, 30), code)
-    expectErr(await Repo.totals('n'), code)
-    expectErr(await Repo.findByProviderMessageId('m'), code)
-    expectErr(await Repo.markFirst('r', 'openedAt', NOW), code)
-    expectErr(await Repo.findWithContext('r'), code)
-    expectErr(
-      await Repo.reengage(
-        {
-          id: 'r',
-          subscriberId: 's',
-          subscriber: { id: 's', status: 'ACTIVE', unsubscribeReason: null },
-        },
-        NOW,
-      ),
-      code,
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

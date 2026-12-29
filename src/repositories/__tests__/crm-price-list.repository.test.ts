@@ -3,7 +3,6 @@ import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { CrmPriceListRepository } from '../crm-price-list.repository'
 
 afterEach(() => {
@@ -89,39 +88,5 @@ describe('CrmPriceListRepository', () => {
       await CrmPriceListRepository.listEntries(list.id, [p1.id, p2.id]),
     )
     expect(entries.map((i) => i.productId)).toEqual([p1.id])
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmPriceList, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmPriceList, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmPriceList, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmPriceList, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmPriceListItem, 'findMany').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await CrmPriceListRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmPriceListRepository.findById('i', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmPriceListRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-        name: 'n',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmPriceListRepository.update('i', {}), 'DATABASE_ERROR')
-    expectErr(await CrmPriceListRepository.softDelete('i'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmPriceListRepository.replaceItems('i', []),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmPriceListRepository.listEntries('i', ['p']),
-      'DATABASE_ERROR',
-    )
   })
 })

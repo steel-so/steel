@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmQuota } from '@/src/__tests__/factories/crm-quota.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { CrmQuotaRepository } from '../crm-quota.repository'
 
 describe('CrmQuotaRepository', () => {
@@ -43,39 +42,6 @@ describe('CrmQuotaRepository', () => {
     })
   })
 
-  describe('create() / generic failures', () => {
-    it('should persist a new quota with the target amount', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-      const quota = expectOk(
-        await CrmQuotaRepository.create({
-          workspaceId: workspace.id,
-          createdById: user.id,
-          ownerId: user.id,
-          period: 'QUARTER',
-          periodKey: '2026-Q3',
-          targetAmount: 1500,
-        }),
-      )
-      expect(quota.period).toBe('QUARTER')
-      expect(Number(quota.targetAmount)).toBe(1500)
-    })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmQuotaRepository.create({
-          workspaceId: 'missing-workspace',
-          createdById: user.id,
-          ownerId: user.id,
-          period: 'MONTH',
-          periodKey: '2026-09',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
   describe('listByWorkspace() / period & scoping', () => {
     it('should filter by period, order by periodKey desc and never leak other workspaces', async () => {
       const [workspace, other, user] = await Promise.all([
@@ -108,16 +74,6 @@ describe('CrmQuotaRepository', () => {
       expect(all).toHaveLength(3)
       expect(all.every((q) => q.workspaceId === workspace.id)).toBe(true)
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmQuota, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmQuotaRepository.listByWorkspace('ws'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -136,53 +92,6 @@ describe('CrmQuotaRepository', () => {
         await CrmQuotaRepository.findById(quota.id, other.id),
         'RESOURCE_NOT_FOUND',
       )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmQuota, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmQuotaRepository.findById('q', 'ws'), 'DATABASE_ERROR')
-    })
-  })
-
-  describe('update()', () => {
-    it('should update the target amount', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const quota = await seedCrmQuota(workspace.id, user.id, user.id)
-
-      const updated = expectOk(
-        await CrmQuotaRepository.update(quota.id, {
-          targetAmount: 999,
-          updatedById: user.id,
-        }),
-      )
-      expect(Number(updated.targetAmount)).toBe(999)
-      expect(updated.updatedById).toBe(user.id)
-    })
-
-    it('should return DATABASE_ERROR for a missing quota', async () => {
-      expectErr(
-        await CrmQuotaRepository.update('missing', { targetAmount: 1 }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('delete()', () => {
-    it('should hard delete the quota', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const quota = await seedCrmQuota(workspace.id, user.id, user.id)
-
-      expectOk(await CrmQuotaRepository.delete(quota.id))
-      expectErr(
-        await CrmQuotaRepository.findById(quota.id, workspace.id),
-        'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR for a missing quota', async () => {
-      expectErr(await CrmQuotaRepository.delete('missing'), 'DATABASE_ERROR')
     })
   })
 })

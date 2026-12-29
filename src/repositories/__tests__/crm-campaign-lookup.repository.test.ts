@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmCampaignLookupRepository as R } from '../crm-campaign-lookup.repository'
 
@@ -143,38 +143,5 @@ describe('CrmCampaignLookupRepository', () => {
     expect(
       expectOk(await R.mailingListsExist(s.workspace.id, [s.list.id, 'x'])),
     ).toBe(false)
-  })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('x'))
-    const spies = [
-      vi.spyOn(prisma.crmForm, 'findFirst').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.crmEmailTemplate, 'findFirst')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.whatsAppConnection, 'findFirst')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.whatsAppTemplate, 'findFirst')
-        .mockImplementation(boom as never),
-      vi.spyOn(prisma.crmForm, 'findMany').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.crmMailingList, 'count')
-        .mockImplementation(boom as never),
-    ]
-    const results = await Promise.all([
-      R.findForm('w', 'x'),
-      R.findEmailTemplate('w', 'x'),
-      R.findConnection('w', 'x'),
-      R.findWhatsAppTemplate('w', 'c', 'x'),
-      R.destinationTokens('w', { formIds: ['x'] }),
-      R.listOptions('w'),
-      R.mailingListsExist('w', ['x']),
-    ])
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })

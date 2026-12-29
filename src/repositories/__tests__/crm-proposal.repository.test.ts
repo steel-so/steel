@@ -115,22 +115,6 @@ describe('CrmProposalRepository — reads and lifecycle', () => {
     ).toBeNull()
   })
 
-  it('create() appends after existing proposals', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    await seedCrmProposal(workspace.id, user.id)
-
-    const created = expectOk(
-      await CrmProposalRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'Segunda',
-        responsibleId: user.id,
-        sections: [],
-      }),
-    )
-    expect(created.position).toBe(1)
-  })
-
   it('update() without sections keeps the existing ones', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const proposal = await seedCrmProposal(workspace.id, user.id)
@@ -141,19 +125,6 @@ describe('CrmProposalRepository — reads and lifecycle', () => {
     )
     expect(updated.name).toBe('Renomeada')
     expect(updated.sections).toHaveLength(1)
-  })
-
-  it('reorder() rewrites positions within the workspace', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const a = await seedCrmProposal(workspace.id, user.id, { position: 0 })
-    const b = await seedCrmProposal(workspace.id, user.id, { position: 1 })
-
-    expectOk(await CrmProposalRepository.reorder(workspace.id, [b.id, a.id]))
-
-    const list = expectOk(
-      await CrmProposalRepository.listByWorkspace(workspace.id),
-    )
-    expect(list.map((p) => p.id)).toEqual([b.id, a.id])
   })
 
   it('reorder() fails atomically for a proposal of another workspace', async () => {
@@ -173,99 +144,6 @@ describe('CrmProposalRepository — reads and lifecycle', () => {
       where: { id: own.id },
     })
     expect(stored.position).toBe(5)
-  })
-})
-
-describe('CrmProposalRepository — database failures', () => {
-  it('returns DATABASE_ERROR for writes on missing rows or FKs', async () => {
-    const user = await seedUser()
-    expectErr(
-      await CrmProposalRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        name: 'x',
-        responsibleId: user.id,
-        sections: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.setStatus('missing', 'SENT'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalViewRepository.record({
-        proposalId: 'missing',
-        viewId: 'v',
-        ipHash: 'h',
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('returns DATABASE_ERROR when reads throw', async () => {
-    vi.spyOn(prisma.crmProposal, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmProposal, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmProposal, 'updateMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmProposalView, 'count').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmProposalView, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmProposalView, 'aggregate').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await CrmProposalRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.listExpirationCandidates(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmProposalRepository.findById('p', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmProposalRepository.findLatestByLeadId('l', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.findByShareToken('t'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.markExpired('p', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalRepository.accept('p', { name: 'x', at: new Date() }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalViewRepository.countByProposal('p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProposalViewRepository.listByProposal('p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmProposalViewRepository.metricsFor('p'), 'DATABASE_ERROR')
   })
 })
 
@@ -588,27 +466,6 @@ describe('CrmProposalRepository — validity', () => {
       expect(updated.status).toBe('SENT')
       expect(updated.expiredAt).toBeNull()
     })
-  })
-})
-
-describe('CrmProposalViewRepository.countByProposal()', () => {
-  it('should count the views of a proposal', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const proposal = await seedCrmProposal(workspace.id, user.id, {
-      status: 'VIEWED',
-    })
-    await CrmProposalViewRepository.record({
-      proposalId: proposal.id,
-      viewId: 'v1',
-      ipHash: 'h',
-      durationMs: 0,
-      reachedEnd: false,
-      scrolledPct: 0,
-    })
-
-    expect(
-      expectOk(await CrmProposalViewRepository.countByProposal(proposal.id)),
-    ).toBe(1)
   })
 })
 

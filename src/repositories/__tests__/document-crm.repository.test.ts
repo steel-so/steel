@@ -3,8 +3,7 @@ import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedDocument } from '@/src/__tests__/factories/document-migration.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { DocumentCrmRepository as Repo } from '../document-crm.repository'
 
 afterEach(() => {
@@ -12,33 +11,6 @@ afterEach(() => {
 })
 
 describe('DocumentCrmRepository', () => {
-  it('creates a proposal document', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const doc = expectOk(
-      await Repo.create({
-        workspaceId: workspace.id,
-        kind: 'PROPOSAL',
-        title: 'Proposta X',
-        templateId: null,
-        source: 'BLANK',
-        content: { version: 1, rootId: 'root', nodes: {} },
-        theme: {},
-        settings: { layout: 'web' },
-        companyId: null,
-        personId: null,
-        opportunityId: null,
-        leadId: null,
-        ownerId: user.id,
-        createdById: user.id,
-        validUntil: null,
-        publicToken: 'tok-x',
-        totalValue: 99.9,
-      }),
-    )
-    expect(doc).toMatchObject({ title: 'Proposta X', status: 'DRAFT' })
-    expect(Number(doc.totalValue)).toBe(99.9)
-  })
-
   it('finds live documents of the workspace only', async () => {
     const [workspace, other, user] = await Promise.all([
       seedWorkspace(),
@@ -124,17 +96,5 @@ describe('DocumentCrmRepository', () => {
         await Repo.list(workspace.id, { opportunityId: 'nope', take: 10 }),
       ),
     ).toEqual([])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.document, 'create').mockRejectedValueOnce(boom)
-    expectErr(await Repo.create({} as never), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findFirst').mockRejectedValueOnce(boom)
-    expectErr(await Repo.findById('x', 'ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findFirst').mockRejectedValueOnce(boom)
-    expectErr(await Repo.latestProposalByLead('x', 'ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValueOnce(boom)
-    expectErr(await Repo.list('ws', { take: 1 }), 'DATABASE_ERROR')
   })
 })

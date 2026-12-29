@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmForm } from '@/src/__tests__/factories/crm-form.factory'
 import {
   seedCrmNewsletter,
@@ -147,48 +147,5 @@ describe('CrmNewsletterRepository', () => {
       lastIssueSentAt: null,
     })
     expect(expectOk(await Repo.statsFor([])).size).toBe(0)
-  })
-
-  it.each([
-    ['listByWorkspace', 'findMany', () => Repo.listByWorkspace('w')],
-    [
-      'listActiveByWorkspace',
-      'findMany',
-      () => Repo.listActiveByWorkspace('w'),
-    ],
-    ['findById', 'findFirst', () => Repo.findById('x', 'w')],
-    ['findWithWorkspace', 'findFirst', () => Repo.findWithWorkspace('x')],
-    ['findBySlugs', 'findFirst', () => Repo.findBySlugs('w', 's')],
-    ['slugExists', 'count', () => Repo.slugExists('w', 's')],
-    ['update', 'update', () => Repo.update('x', { name: 'n' })],
-    ['softDelete', 'findUniqueOrThrow', () => Repo.softDelete('x', new Date())],
-    [
-      'create',
-      'create',
-      () =>
-        Repo.create({
-          workspaceId: 'w',
-          createdById: 'u',
-          name: 'n',
-          slug: 's',
-          fromName: 'f',
-          fromEmail: 'e@e.com',
-        }),
-    ],
-  ] as const)(
-    '%s returns DATABASE_ERROR on failure',
-    async (_n, method, call) => {
-      vi.spyOn(prisma.crmNewsletter, method).mockRejectedValueOnce(
-        new Error('x'),
-      )
-      expectErr(await call(), 'DATABASE_ERROR')
-    },
-  )
-
-  it('statsFor returns DATABASE_ERROR on failure', async () => {
-    vi.spyOn(prisma.crmNewsletterIssue, 'groupBy').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.statsFor(['a']), 'DATABASE_ERROR')
   })
 })

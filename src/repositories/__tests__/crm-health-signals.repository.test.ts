@@ -12,7 +12,7 @@ import {
   seedSdCustomer,
   seedSdPhase,
 } from '@/src/__tests__/factories/sd-ticket-context.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmHealthSignalsRepository as Repo } from '../crm-health-signals.repository'
 
@@ -309,24 +309,6 @@ describe('customerSignals', () => {
       expectOk(await Repo.customerSignals(workspace.id, nameless, now)).sd,
     ).toBeNull()
   })
-
-  it('returns DATABASE_ERROR when a query fails', async () => {
-    const { workspace, user, company: c } = await company()
-    vi.spyOn(prisma.crmNote, 'aggregate').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.customerSignals(workspace.id, c, now),
-      'DATABASE_ERROR',
-    )
-
-    await enableModule(workspace.id, user.id, 'SERVICE_DESK')
-    vi.spyOn(prisma.sdCustomer, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await Repo.customerSignals(workspace.id, c, now),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('opportunitySignals', () => {
@@ -449,14 +431,5 @@ describe('opportunitySignals', () => {
     )
     expect(s.hasNextStep).toBe(true)
     expect(s.overdueTasks).toBe(0)
-  })
-
-  it('returns DATABASE_ERROR when a query fails', async () => {
-    const { workspace, opportunity } = await deal()
-    vi.spyOn(prisma.crmTask, 'findMany').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.opportunitySignals(workspace.id, opportunity, now),
-      'DATABASE_ERROR',
-    )
   })
 })

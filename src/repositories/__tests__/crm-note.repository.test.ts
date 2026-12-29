@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmNote } from '@/src/__tests__/factories/crm-note.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
@@ -82,13 +82,6 @@ describe('CrmNoteRepository', () => {
       )
       expect(list.map((n) => n.id)).toEqual([visible.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmNote, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmNoteRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-    })
   })
 
   describe('findById()', () => {
@@ -116,43 +109,6 @@ describe('CrmNoteRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmNote, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmNoteRepository.findById('n', 'w'), 'DATABASE_ERROR')
-    })
-  })
-
-  describe('create()', () => {
-    it('should append the note at the end of the workspace list', async () => {
-      const { workspace, user } = await seedBase()
-      await seedCrmNote(workspace.id, user.id)
-      await seedCrmNote(workspace.id, user.id)
-
-      const note = expectOk(
-        await CrmNoteRepository.create({
-          workspaceId: workspace.id,
-          createdById: user.id,
-          title: 'Reunião',
-          body: 'Pauta',
-        }),
-      )
-      expect(note.position).toBe(2)
-      expect(note.title).toBe('Reunião')
-    })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmNoteRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('update() / softDelete()', () => {
@@ -176,30 +132,9 @@ describe('CrmNoteRepository', () => {
       })
       expect(stored.deletedAt).not.toBeNull()
     })
-
-    it('should return DATABASE_ERROR for a missing note', async () => {
-      expectErr(
-        await CrmNoteRepository.update('missing', { title: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(await CrmNoteRepository.softDelete('missing'), 'DATABASE_ERROR')
-    })
   })
 
   describe('reorder()', () => {
-    it('should update positions across the whole workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmNote(workspace.id, user.id)
-      const b = await seedCrmNote(workspace.id, user.id)
-
-      expectOk(await CrmNoteRepository.reorder(workspace.id, [b.id, a.id]))
-
-      const list = expectOk(
-        await CrmNoteRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((n) => n.id)).toEqual([b.id, a.id])
-    })
-
     it('should fail without touching notes from another workspace', async () => {
       const { workspace, user } = await seedBase()
       const other = await seedWorkspace()

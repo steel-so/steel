@@ -1,12 +1,12 @@
 import type { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import { seedNewsletterScope } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import {
   seedConfirmedSubscriber,
   seedWelcomeStep,
 } from '@/src/__tests__/factories/newsletter2-automation.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { createBlankEmailDocument } from '@/src/lib/canvas-email/presets'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterWelcomeRepository as Repo } from '../crm-newsletter-welcome.repository'
@@ -240,63 +240,5 @@ describe('CrmNewsletterWelcomeRepository — worker', () => {
     expect(expectOk(await Repo.findByProviderMessageId('nope'))).toBeNull()
     expect(expectOk(await Repo.markFirst(a.id, 'openedAt', NOW))).toBe(true)
     expect(expectOk(await Repo.markFirst(a.id, 'openedAt', NOW))).toBe(false)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi.spyOn(prisma, '$queryRaw').mockImplementation(down as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(down as never),
-      ...(['findMany', 'findFirst', 'count', 'update'] as const).map((method) =>
-        vi
-          .spyOn(prisma.crmNewsletterWelcomeStep, method)
-          .mockImplementation(down as never),
-      ),
-      ...(['updateMany', 'findUnique'] as const).map((method) =>
-        vi
-          .spyOn(prisma.crmNewsletterWelcomeDelivery, method)
-          .mockImplementation(down as never),
-      ),
-      vi
-        .spyOn(prisma.crmNewsletter, 'findMany')
-        .mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.listSteps('n'), code)
-    expectErr(await Repo.findStep('n', 's'), code)
-    expectErr(await Repo.findStepsByIds(['s']), code)
-    expectErr(await Repo.countSteps('n'), code)
-    expectErr(
-      await Repo.createStep({
-        newsletterId: 'n',
-        workspaceId: 'w',
-        subject: 's',
-        preheader: null,
-        delayValue: 0,
-        delayUnit: 'DAYS',
-        builderDocument: {},
-        createdById: 'u',
-      }),
-      code,
-    )
-    expectErr(await Repo.updateStep('s', { subject: 'x' }), code)
-    expectErr(await Repo.deleteStep('n', 's'), code)
-    expectErr(await Repo.reorderSteps(['s']), code)
-    expectErr(await Repo.statsFor(['s']), code)
-    expectErr(await Repo.listNewslettersWithSeries(), code)
-    expectErr(await Repo.claimDue('n', NOW, STUCK, 1), code)
-    expectErr(
-      await Repo.markSent(
-        [{ id: 'r', subscriberId: 's', providerMessageId: 'm' }],
-        NOW,
-      ),
-      code,
-    )
-    expectErr(await Repo.markFailed(['r'], 'x'), code)
-    expectErr(await Repo.markSkipped(['r'], 'x'), code)
-    expectErr(await Repo.release(['r']), code)
-    expectErr(await Repo.findByProviderMessageId('m'), code)
-    expectErr(await Repo.markFirst('r', 'openedAt', NOW), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

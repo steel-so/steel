@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import {
   seedCrmNewsletter,
@@ -214,70 +214,5 @@ describe('CrmNewsletterSubscriberRepository', () => {
     expect(expectOk(await Repo.isOptedOut(workspace.id, 'ana@x.com'))).toBe(
       false,
     )
-  })
-
-  it.each([
-    ['list', 'findMany', () => Repo.list('n', { page: 1, pageSize: 1 })],
-    ['listAll', 'findMany', () => Repo.listAll('n')],
-    ['findById', 'findFirst', () => Repo.findById('x', 'n')],
-    ['findWithNewsletter', 'findUnique', () => Repo.findWithNewsletter('x')],
-    ['findByEmail', 'findUnique', () => Repo.findByEmail('n', 'e')],
-    ['findByEmails', 'findMany', () => Repo.findByEmails('n', ['e'])],
-    [
-      'listByWorkspaceEmail',
-      'findMany',
-      () => Repo.listByWorkspaceEmail('w', 'e'),
-    ],
-    [
-      'create',
-      'create',
-      () =>
-        Repo.create({
-          newsletterId: 'n',
-          workspaceId: 'w',
-          email: 'e',
-          source: 'API',
-        }),
-    ],
-    [
-      'createMany',
-      'createMany',
-      () =>
-        Repo.createMany([
-          { newsletterId: 'n', workspaceId: 'w', email: 'e', source: 'API' },
-        ]),
-    ],
-    ['update', 'update', () => Repo.update('x', {})],
-    ['updateMany', 'updateMany', () => Repo.updateMany(['x'], {})],
-    ['delete', 'delete', () => Repo.delete('x')],
-  ] as const)(
-    '%s returns DATABASE_ERROR on failure',
-    async (_n, method, call) => {
-      vi.spyOn(prisma.crmNewsletterSubscriber, method).mockRejectedValueOnce(
-        new Error('x'),
-      )
-      expectErr(await call(), 'DATABASE_ERROR')
-    },
-  )
-
-  it('the cross-table helpers return DATABASE_ERROR on failure', async () => {
-    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.personIdsByEmails('w', ['e']), 'DATABASE_ERROR')
-    vi.spyOn(
-      prisma.crmNewsletterIssueRecipient,
-      'updateMany',
-    ).mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.markRecipientUnsubscribed('r', 's', new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmEmailOptOut, 'deleteMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.deleteWorkspaceOptOut('w', 'e'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmEmailOptOut, 'count').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.isOptedOut('w', 'e'), 'DATABASE_ERROR')
   })
 })

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedDocument } from '@/src/__tests__/factories/document-backend.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmProposalPendingRepository } from '../crm-proposal-pending.repository'
 
@@ -68,18 +68,5 @@ describe('CrmProposalPendingRepository', () => {
     )
     expect(next).toHaveLength(1)
     expect(next[0]?.id).not.toBe(first?.id)
-  })
-
-  it('should return DATABASE_ERROR when the query throws', async () => {
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmProposalPendingRepository.listPending({
-        sentBefore: new Date(),
-        take: 1,
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

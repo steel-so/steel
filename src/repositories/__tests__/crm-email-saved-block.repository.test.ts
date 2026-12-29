@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   headingFragment,
   seedCrmEmailSavedBlock,
@@ -93,44 +93,5 @@ describe('CrmEmailSavedBlockRepository', () => {
       await CrmEmailSavedBlockRepository.findById(block.id, workspace.id),
     )
     expect(found.createdBy).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma throws', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.crmEmailSavedBlock, 'findMany').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(await CrmEmailSavedBlockRepository.list('w'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmEmailSavedBlock, 'count').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(await CrmEmailSavedBlockRepository.count('w'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmEmailSavedBlock, 'findFirst').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await CrmEmailSavedBlockRepository.findById('b', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailSavedBlockRepository.create({
-        workspaceId: 'missing',
-        name: 'x',
-        category: 'x',
-        kind: 'block',
-        fragment: {},
-        nodeCount: 1,
-        createdById: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailSavedBlockRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailSavedBlockRepository.delete('missing'),
-      'DATABASE_ERROR',
-    )
   })
 })

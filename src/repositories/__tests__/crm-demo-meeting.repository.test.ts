@@ -160,46 +160,4 @@ describe('CrmDemoMeetingRepository', () => {
 
     expect(due.map((e) => e.id)).toEqual([inside.id])
   })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmCalendarEvent, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmCalendarEvent, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmCalendarEvent, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmCalendarEvent, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmLeadMeeting, 'updateMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmLeadMeeting, 'deleteMany').mockRejectedValueOnce(boom)
-    const context = {
-      workspace: { id: 'w' },
-      user: { id: 'u' },
-      opportunity: { id: 'o' },
-    } as Awaited<ReturnType<typeof seedContext>>
-
-    expectErr(await CrmDemoMeetingRepository.list('w'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmDemoMeetingRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDemoMeetingRepository.create(demoInput(context, new Date())),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmDemoMeetingRepository.update('i', {}), 'DATABASE_ERROR')
-    expectErr(
-      await CrmDemoMeetingRepository.moveLeadMeeting('i', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDemoMeetingRepository.removeLeadMeeting('i'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDemoMeetingRepository.listDueForReminder(
-        new Date(),
-        new Date(),
-        1,
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })

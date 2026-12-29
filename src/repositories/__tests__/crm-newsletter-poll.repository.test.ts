@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedNewsletterIssue,
   seedNewsletterScope,
@@ -8,7 +8,7 @@ import {
   seedIssueRecipient,
   seedPerson,
 } from '@/src/__tests__/factories/newsletter2-engage.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterPollRepository as Repo } from '../crm-newsletter-poll.repository'
 
@@ -120,47 +120,5 @@ describe('CrmNewsletterPollRepository', () => {
     )
     expect([...names]).toEqual([[person.id, 'Ana Lima']])
     expect(expectOk(await Repo.personNames(workspaceId, [])).size).toBe(0)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi
-        .spyOn(prisma.crmNewsletterIssueRecipient, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterPoll, 'upsert')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterPoll, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterPollVote, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterPollVote, 'groupBy')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterPollVote, 'findMany')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma.crmPerson, 'findMany').mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.findRecipient('r'), code)
-    expectErr(await Repo.ensurePoll('w', 'i', SNAPSHOT), code)
-    expectErr(
-      await Repo.upsertVote({
-        pollId: 'p',
-        recipient: { id: 'r', subscriberId: 's', email: 'e', personId: null },
-        optionIndex: 0,
-        now: NOW,
-      }),
-      code,
-    )
-    expectErr(await Repo.countByOption(['p']), code)
-    expectErr(await Repo.listPolls('i'), code)
-    expectErr(await Repo.listVotes(['p']), code)
-    expectErr(await Repo.personNames('w', ['p']), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

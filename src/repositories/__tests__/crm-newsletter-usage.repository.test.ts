@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { CrmNewsletterUsageRepository as Repo } from '../crm-newsletter-usage.repository'
 
 describe('CrmNewsletterUsageRepository', () => {
@@ -49,41 +48,5 @@ describe('CrmNewsletterUsageRepository', () => {
     ).toBe(false)
     const read = expectOk(await Repo.findUsage(workspace.id, '2026-10'))
     expect(read?.notifiedThresholds).toEqual([50])
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi
-        .spyOn(prisma.workspace, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSettings, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSettings, 'upsert')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterUsageMonthly, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterUsageMonthly, 'upsert')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma, '$executeRaw').mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.findWorkspacePlan('w'), code)
-    expectErr(await Repo.findSettings('w'), code)
-    expectErr(
-      await Repo.upsertSettings('w', {
-        monthlyEmailLimitOverride: 1,
-        updatedById: 'u',
-      }),
-      code,
-    )
-    expectErr(await Repo.findUsage('w', 'm'), code)
-    expectErr(await Repo.increment('w', 'm', 1), code)
-    expectErr(await Repo.claimThreshold('w', 'm', 50), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

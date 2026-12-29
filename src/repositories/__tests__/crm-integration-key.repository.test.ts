@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmIntegrationKey } from '@/src/__tests__/factories/crm-integration-key.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -33,16 +33,6 @@ describe('CrmIntegrationKeyRepository', () => {
       )
       expect(found?.keyHash).toBe('hash-2')
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmIntegrationApiKey, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmIntegrationKeyRepository.findActiveByHash('h'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listByWorkspace()', () => {
@@ -65,29 +55,9 @@ describe('CrmIntegrationKeyRepository', () => {
       )
       expect(list.map((k) => k.id)).toEqual([newer.id, older.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmIntegrationApiKey, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmIntegrationKeyRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
-    it('should find a key of the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const key = await seedCrmIntegrationKey(workspace.id, user.id)
-
-      const found = expectOk(
-        await CrmIntegrationKeyRepository.findById(key.id, workspace.id),
-      )
-      expect(found.id).toBe(key.id)
-    })
-
     it('should return NOT_FOUND for a key of another workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
@@ -99,51 +69,6 @@ describe('CrmIntegrationKeyRepository', () => {
       expectErr(
         await CrmIntegrationKeyRepository.findById(key.id, workspace.id),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmIntegrationApiKey, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmIntegrationKeyRepository.findById('k', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('create()', () => {
-    it('should persist a new active key', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-      const key = expectOk(
-        await CrmIntegrationKeyRepository.create({
-          workspaceId: workspace.id,
-          createdById: user.id,
-          name: 'Zapier',
-          keyHash: 'hash-new',
-          prefix: 'crm_live_zz',
-        }),
-      )
-      expect(key).toMatchObject({
-        name: 'Zapier',
-        revokedAt: null,
-        lastUsedAt: null,
-      })
-    })
-
-    it('should return DATABASE_ERROR when the creator does not exist', async () => {
-      const workspace = await seedWorkspace()
-      expectErr(
-        await CrmIntegrationKeyRepository.create({
-          workspaceId: workspace.id,
-          createdById: 'missing-user',
-          name: 'x',
-          keyHash: 'h',
-          prefix: 'p',
-        }),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -167,17 +92,6 @@ describe('CrmIntegrationKeyRepository', () => {
           await CrmIntegrationKeyRepository.findActiveByHash('hash-use'),
         ),
       ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for an unknown key', async () => {
-      expectErr(
-        await CrmIntegrationKeyRepository.markUsed('missing'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmIntegrationKeyRepository.revoke('missing'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

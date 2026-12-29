@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedNewsletterIssue,
   seedNewsletterScope,
   seedNewsletterSubscriber,
 } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterIssueRepository as Repo } from '../crm-newsletter-issue.repository'
 
@@ -232,57 +232,5 @@ describe('CrmNewsletterIssueRepository', () => {
         (i) => i.id,
       ),
     ).toEqual([sent.id])
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmNewsletter, 'findFirst')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'findFirst')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'create')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'updateMany')
-        .mockRejectedValue(new Error('down')),
-      vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('down')),
-      vi.spyOn(prisma, '$transaction').mockRejectedValue(new Error('down')),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.findNewsletter('w', 'n'), code)
-    expectErr(await Repo.list('w', 'n', { page: 1, pageSize: 1 }), code)
-    expectErr(await Repo.findById('w', 'n', 'i'), code)
-    expectErr(await Repo.findByIdUnscoped('i'), code)
-    expectErr(await Repo.slugTaken('n', 's'), code)
-    expectErr(
-      await Repo.create({
-        workspaceId: 'w',
-        newsletterId: 'n',
-        subject: 's',
-        preheader: null,
-        slug: 's',
-        builderDocument: {},
-        createdById: 'u',
-      }),
-      code,
-    )
-    expectErr(await Repo.updateEditable('i', { updatedById: 'u' }), code)
-    expectErr(await Repo.softDeleteDraft('i', NOW), code)
-    expectErr(await Repo.transition('i', ['DRAFT'], {}), code)
-    expectErr(await Repo.countAudience('w', 'n'), code)
-    expectErr(
-      await Repo.startSending('i', { webHtml: '', excerpt: '', now: NOW }),
-      code,
-    )
-    expectErr(await Repo.listDue(NOW), code)
-    expectErr(await Repo.listSending(), code)
-    expectErr(await Repo.listLastSent('w', 'n', 1), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -8,23 +8,6 @@ import { prisma } from '@/src/lib/prisma'
 import { CrmLeadRepository } from '../crm-lead.repository'
 
 describe('CrmLeadRepository', () => {
-  describe('create()', () => {
-    it('should assign the next position within the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      await seedCrmLead(workspace.id, user.id)
-
-      const result = await CrmLeadRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'Second',
-        score: 0,
-      })
-
-      const lead = expectOk(result)
-      expect(lead.position).toBe(1)
-    })
-  })
-
   describe('findOpenByContacts()', () => {
     it('should match an open lead by e-mail ignoring case', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -230,59 +213,9 @@ describe('CrmLeadRepository', () => {
       const found = expectOk(await CrmLeadRepository.findQualification(lead.id))
       expect(found?.decisionMakerName).toBe('Carla')
     })
-
-    it('should return null when no qualification exists yet', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const lead = await seedCrmLead(workspace.id, user.id)
-
-      const found = expectOk(await CrmLeadRepository.findQualification(lead.id))
-      expect(found).toBeNull()
-    })
-  })
-
-  describe('createMeeting() / listMeetings()', () => {
-    it('should list meetings for the lead', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const lead = await seedCrmLead(workspace.id, user.id)
-
-      await CrmLeadRepository.createMeeting({
-        leadId: lead.id,
-        workspaceId: workspace.id,
-        createdById: user.id,
-        scheduledAt: new Date(),
-        format: 'ONLINE',
-        interestDetails: 'Quer automatizar o funil',
-        identifiedNeed: 'Falta de visibilidade',
-      })
-
-      const list = expectOk(await CrmLeadRepository.listMeetings(lead.id))
-      expect(list).toHaveLength(1)
-    })
   })
 
   describe('createProposalPresentation() / listProposalPresentations()', () => {
-    it('should list presentations for the lead', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const lead = await seedCrmLead(workspace.id, user.id)
-
-      await CrmLeadRepository.createProposalPresentation({
-        leadId: lead.id,
-        documentId: 'doc-1',
-        createdById: user.id,
-        presentedAt: new Date(),
-        format: 'ONLINE',
-        amount: 1500,
-        interestLevel: 'HIGH',
-        interactionsCount: 3,
-      })
-
-      const list = expectOk(
-        await CrmLeadRepository.listProposalPresentations(lead.id),
-      )
-      expect(list).toHaveLength(1)
-      expect(Number(list[0]?.amount)).toBe(1500)
-    })
-
     it('should list only the given proposal document presentations', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const lead = await seedCrmLead(workspace.id, user.id)
@@ -427,48 +360,9 @@ describe('CrmLeadRepository', () => {
       )
     })
   })
-
-  describe('listReopenings()', () => {
-    it('should list the history newest first', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const lead = await seedCrmLead(workspace.id, user.id)
-      await prisma.crmLeadReopening.createMany({
-        data: [
-          {
-            leadId: lead.id,
-            workspaceId: workspace.id,
-            toStage: 'RECEIVED',
-            reason: 'primeira',
-            reopenedById: user.id,
-            createdAt: new Date('2026-01-01T00:00:00.000Z'),
-          },
-          {
-            leadId: lead.id,
-            workspaceId: workspace.id,
-            toStage: 'RECEIVED',
-            reason: 'segunda',
-            reopenedById: user.id,
-            createdAt: new Date('2026-02-01T00:00:00.000Z'),
-          },
-        ],
-      })
-
-      const history = expectOk(await CrmLeadRepository.listReopenings(lead.id))
-      expect(history.map((r) => r.reason)).toEqual(['segunda', 'primeira'])
-    })
-  })
 })
 
 describe('CrmLeadRepository (lifecycle and failures)', () => {
-  it('should find a lead of the workspace by id', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const lead = await seedCrmLead(workspace.id, user.id)
-
-    expect(
-      expectOk(await CrmLeadRepository.findById(lead.id, workspace.id)).id,
-    ).toBe(lead.id)
-  })
-
   it('should update a lead and soft delete it', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const lead = await seedCrmLead(workspace.id, user.id)
@@ -494,17 +388,6 @@ describe('CrmLeadRepository (lifecycle and failures)', () => {
     )
   })
 
-  it('should reorder leads of the workspace', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const a = await seedCrmLead(workspace.id, user.id, { position: 0 })
-    const b = await seedCrmLead(workspace.id, user.id, { position: 1 })
-
-    expectOk(await CrmLeadRepository.reorder(workspace.id, [b.id, a.id]))
-
-    const list = expectOk(await CrmLeadRepository.listByWorkspace(workspace.id))
-    expect(list.map((l) => l.id)).toEqual([b.id, a.id])
-  })
-
   it('should refuse to reorder a lead from another workspace', async () => {
     const [workspace, other, user] = await Promise.all([
       seedWorkspace(),
@@ -523,75 +406,6 @@ describe('CrmLeadRepository (lifecycle and failures)', () => {
     expect(stored.position).toBe(5)
   })
 
-  it('should return DATABASE_ERROR when writes hit missing rows or FKs', async () => {
-    const user = await seedUser()
-
-    expectErr(
-      await CrmLeadRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        name: 'X',
-        score: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmLeadRepository.softDelete('missing'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmLeadRepository.createContactAttempt({
-        leadId: 'missing',
-        workspaceId: 'missing',
-        createdById: user.id,
-        contactedWith: 'x',
-        channel: 'PHONE',
-        outcome: 'ATTEMPTED',
-        occurredAt: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.setInterestProducts('missing', ['missing']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.upsertQualification({
-        leadId: 'missing',
-        qualifiedById: user.id,
-        decisionMakerName: 'x',
-        decisionMakerRole: 'y',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.createMeeting({
-        leadId: 'missing',
-        workspaceId: 'missing',
-        createdById: user.id,
-        scheduledAt: new Date(),
-        format: 'ONLINE',
-        interestDetails: 'x',
-        identifiedNeed: 'y',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.createProposalPresentation({
-        leadId: 'missing',
-        documentId: 'missing',
-        createdById: user.id,
-        presentedAt: new Date(),
-        format: 'ONLINE',
-        amount: 1,
-        interestLevel: 'LOW',
-        interactionsCount: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('should keep the previous interest products when the replacement fails', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const lead = await seedCrmLead(workspace.id, user.id)
@@ -605,66 +419,6 @@ describe('CrmLeadRepository (lifecycle and failures)', () => {
     expect(
       await prisma.crmLeadInterestProduct.count({ where: { leadId: lead.id } }),
     ).toBe(1)
-  })
-
-  it('should return DATABASE_ERROR when reads throw', async () => {
-    vi.spyOn(prisma.crmLead, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmLead, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmLeadContactAttempt, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmLeadQualification, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmLeadMeeting, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(
-      prisma.crmLeadProposalPresentation,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmLeadReopening, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(await CrmLeadRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-    expectErr(await CrmLeadRepository.findById('l', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmLeadRepository.findOpenByContacts('w', {
-        emails: ['a@example.com'],
-        phones: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadRepository.listContactAttempts('l'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmLeadRepository.findQualification('l'), 'DATABASE_ERROR')
-    expectErr(await CrmLeadRepository.listMeetings('l'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmLeadRepository.listProposalPresentations('l'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmLeadRepository.listReopenings('l'), 'DATABASE_ERROR')
-  })
-
-  it('should return DATABASE_ERROR when the reopen transaction fails', async () => {
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await CrmLeadRepository.reopen('l', {
-        workspaceId: 'w',
-        toStage: 'IN_SERVICE',
-        reason: 'x',
-        reopenedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })
 

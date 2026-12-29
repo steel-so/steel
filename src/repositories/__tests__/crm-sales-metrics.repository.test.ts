@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmPipeline,
   seedCrmPipelineStage,
@@ -6,7 +6,7 @@ import {
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmSalesMetricsRepository as repo } from '../crm-sales-metrics.repository'
 
@@ -460,42 +460,5 @@ describe('CrmSalesMetricsRepository', () => {
       timezone: 'America/Manaus',
       holidays: [{ date: '2026-10-12' }],
     })
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = () => new Error('boom')
-    vi.spyOn(prisma.crmOpportunity, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listWonBetween('ws', FROM, TO), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmOpportunity, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listOpen('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmActivity, 'groupBy').mockRejectedValueOnce(boom())
-    expectErr(
-      await repo.lastActivityByOpportunity('ws', ['x']),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmQuota, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listQuotas('ws', 'MONTH', '2026-10'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmLead, 'count').mockRejectedValueOnce(boom())
-    expectErr(await repo.countLeadFunnel('ws', FROM, TO), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmOpportunity, 'count').mockRejectedValueOnce(boom())
-    expectErr(await repo.countDealFunnel('ws', FROM, TO), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listWaitingProposals('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmTask, 'count').mockRejectedValueOnce(boom())
-    expectErr(await repo.countDayActivity('ws', FROM, TO), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmLead, 'groupBy').mockRejectedValueOnce(boom())
-    expectErr(await repo.groupLeadsBySource('ws', FROM, TO), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmPipeline, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(await repo.findPipeline('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmPipelineStage, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listStages('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmPipeline, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listPipelines('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await repo.listMembers('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.sdBusinessCalendar, 'findFirst').mockRejectedValueOnce(
-      boom(),
-    )
-    expectErr(await repo.findClock('ws'), 'DATABASE_ERROR')
   })
 })

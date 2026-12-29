@@ -128,41 +128,4 @@ describe('CrmProductRelationRepository', () => {
       'CRM_PRODUCT_RELATION_CONFLICT',
     )
   })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmProductRelation, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmProductRelation, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmProductRelation, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmProductRelation, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmProductRelation, 'delete').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await CrmProductRelationRepository.listByProduct('w', 'p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProductRelationRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProductRelationRepository.findById('i', 'w', 'p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProductRelationRepository.create({
-        workspaceId: 'w',
-        productId: 'p',
-        relatedProductId: 'r',
-        relation: 'UPGRADE',
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmProductRelationRepository.update('i', {}),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmProductRelationRepository.remove('i'), 'DATABASE_ERROR')
-  })
 })

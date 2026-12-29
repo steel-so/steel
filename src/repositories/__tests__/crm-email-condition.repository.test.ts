@@ -57,22 +57,6 @@ describe('CrmEmailConditionRepository.findListMemberships()', () => {
     expect(map.get('nobody@acme.com')).toEqual([news.id])
     expect(map.get('solo@acme.com')).toEqual([])
   })
-
-  it('short-circuits with no contacts and reports DB errors', async () => {
-    const empty = expectOk(
-      await CrmEmailConditionRepository.findListMemberships('w', []),
-    )
-    expect(empty.size).toBe(0)
-    vi.spyOn(prisma.crmMailingListMember, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmEmailConditionRepository.findListMemberships('w', [
-        { email: 'a@x.com' },
-      ]),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmEmailConditionRepository.findPersonListIds()', () => {

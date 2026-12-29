@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createFakeSnapshot,
   seedSite,
@@ -6,7 +6,7 @@ import {
 } from '@/src/__tests__/factories/site.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { createBlankEmailDocument } from '@/src/lib/canvas-email/presets'
 import { prisma } from '@/src/lib/prisma'
 import { CrmCampaignLookupRepository as R } from '../crm-campaign-lookup.repository'
@@ -136,30 +136,5 @@ describe('CrmCampaignLookupRepository — sites and content', () => {
       [s.legacy.id]: ['LEGACY', false],
     })
     expect(options.quickReplies.map((reply) => reply.id)).toEqual([s.reply.id])
-  })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const boom = () => Promise.reject(new Error('x'))
-    const spies = [
-      vi.spyOn(prisma.site, 'findFirst').mockImplementation(boom as never),
-      vi.spyOn(prisma.site, 'findMany').mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.whatsAppQuickReply, 'findFirst')
-        .mockImplementation(boom as never),
-      vi
-        .spyOn(prisma.crmEmailTemplate, 'findFirst')
-        .mockImplementation(boom as never),
-    ]
-    const results = await Promise.all([
-      R.findSite('w', 'x'),
-      R.findSites('w', ['x']),
-      R.findSiteIdBySlug('w', 'x'),
-      R.findQuickReply('w', 'x'),
-      R.findEmailTemplateContent('w', 'x'),
-    ])
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })

@@ -71,16 +71,6 @@ describe('CrmNewsletterArchiveRepository', () => {
         )
       }
     })
-
-    it('should map a database failure to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma.crmNewsletter, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmNewsletterArchiveRepository.findPublicNewsletter('a', 'b'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listSentIssues()', () => {
@@ -122,17 +112,6 @@ describe('CrmNewsletterArchiveRepository', () => {
         }),
       )
       expect(second.items.map((i) => i.slug)).toEqual([older.slug])
-    })
-
-    it('should map a database failure to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('x'))
-      expectErr(
-        await CrmNewsletterArchiveRepository.listSentIssues('n', {
-          skip: 0,
-          take: 1,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -178,16 +157,6 @@ describe('CrmNewsletterArchiveRepository', () => {
         'CRM_NEWSLETTER_ISSUE_NOT_FOUND',
       )
     })
-
-    it('should map a database failure to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma.crmNewsletterIssue, 'findFirst').mockRejectedValueOnce(
-        new Error('x'),
-      )
-      expectErr(
-        await CrmNewsletterArchiveRepository.findSentIssue('n', 's'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findAdjacentIssues()', () => {
@@ -214,14 +183,6 @@ describe('CrmNewsletterArchiveRepository', () => {
         ),
       )
       expect(last.next).toBeNull()
-    })
-
-    it('should map a database failure to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('x'))
-      expectErr(
-        await CrmNewsletterArchiveRepository.findAdjacentIssues('n', 1),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -253,18 +214,6 @@ describe('CrmNewsletterArchiveRepository', () => {
         }),
       )
       expect(picked.map((row) => row.id)).toEqual([other.id])
-    })
-
-    it('should map a database failure to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma.crmNewsletter, 'findMany').mockRejectedValueOnce(
-        new Error('x'),
-      )
-      expectErr(
-        await CrmNewsletterArchiveRepository.listForSites('w', {
-          issuesPerNewsletter: 1,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

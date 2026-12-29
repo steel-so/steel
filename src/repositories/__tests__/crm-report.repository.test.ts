@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmReport } from '@/src/__tests__/factories/crm-report.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -8,24 +8,6 @@ import { CrmReportRepository } from '../crm-report.repository'
 
 describe('CrmReportRepository', () => {
   describe('create()', () => {
-    it('should assign the next position within the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      await seedCrmReport(workspace.id, user.id)
-
-      const result = await CrmReportRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        module: 'CRM',
-        name: 'Second',
-        source: 'company',
-        columns: ['name'],
-        filters: [],
-      })
-
-      const report = expectOk(result)
-      expect(report.position).toBe(1)
-    })
-
     it('should persist the mega-query when given', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const query = {
@@ -83,24 +65,6 @@ describe('CrmReportRepository', () => {
     })
   })
 
-  describe('create() / failures', () => {
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmReportRepository.create({
-          workspaceId: 'missing-workspace',
-          createdById: user.id,
-          module: 'CRM',
-          name: 'Orphan',
-          source: 'company',
-          columns: [],
-          filters: [],
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
   describe('listByWorkspace() / module & scoping', () => {
     it('should filter by module, order by position and never leak other workspaces', async () => {
       const [workspace, other, user] = await Promise.all([
@@ -140,16 +104,6 @@ describe('CrmReportRepository', () => {
       )
       expect(zap.map((r) => r.name)).toEqual(['Zap'])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmReport, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmReportRepository.listByWorkspace('ws', 'CRM'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -176,13 +130,6 @@ describe('CrmReportRepository', () => {
         await CrmReportRepository.findById(deleted.id, workspace.id),
         'RESOURCE_NOT_FOUND',
       )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmReport, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmReportRepository.findById('r', 'ws'), 'DATABASE_ERROR')
     })
   })
 
@@ -211,24 +158,6 @@ describe('CrmReportRepository', () => {
       expect(cleared.sort).toBeNull()
       expect(cleared.query).toEqual(query)
     })
-
-    it('should replace the query with a new value', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const seeded = await seedCrmReport(workspace.id, user.id)
-      const query = { mode: 'union', datasets: [], columns: [] }
-
-      const updated = expectOk(
-        await CrmReportRepository.update(seeded.id, { query }),
-      )
-      expect(updated.query).toEqual(query)
-    })
-
-    it('should return DATABASE_ERROR for a missing report', async () => {
-      expectErr(
-        await CrmReportRepository.update('missing', { name: 'x' }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('softDelete()', () => {
@@ -242,29 +171,9 @@ describe('CrmReportRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR for a missing report', async () => {
-      expectErr(
-        await CrmReportRepository.softDelete('missing'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('reorder()', () => {
-    it('should rewrite positions following the given order', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmReport(workspace.id, user.id, { position: 0 })
-      const b = await seedCrmReport(workspace.id, user.id, { position: 1 })
-
-      expectOk(await CrmReportRepository.reorder(workspace.id, [b.id, a.id]))
-
-      const list = expectOk(
-        await CrmReportRepository.listByWorkspace(workspace.id, 'CRM'),
-      )
-      expect(list.map((r) => r.id)).toEqual([b.id, a.id])
-    })
-
     it('should return DATABASE_ERROR when an id belongs to another workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),

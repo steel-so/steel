@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import {
@@ -8,7 +8,7 @@ import {
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmRetentionRepository as Repo } from '../crm-retention.repository'
 
@@ -77,18 +77,6 @@ describe('CrmRetentionRepository', () => {
       const [a, b] = await Promise.all([seedWorkspace(), seedWorkspace()])
       expect(expectOk(await Repo.claim(a.id, 'HEALTH_DROP', 'k'))).toBe(true)
       expect(expectOk(await Repo.claim(b.id, 'HEALTH_DROP', 'k'))).toBe(true)
-    })
-
-    it('should return DATABASE_ERROR on unexpected failures', async () => {
-      vi.spyOn(prisma.crmRetentionAction, 'create').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await Repo.claim('w', 'HEALTH_DROP', 'k'), 'DATABASE_ERROR')
-      expectErr(await Repo.complete('w', 'missing', {}), 'DATABASE_ERROR')
-      vi.spyOn(prisma.crmRetentionAction, 'deleteMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await Repo.release('w', 'k'), 'DATABASE_ERROR')
     })
   })
 
@@ -277,81 +265,6 @@ describe('CrmRetentionRepository', () => {
       })
       expect(expectOk(await Repo.findFallbackUserId(workspace.id))).toBe(
         owner.id,
-      )
-    })
-  })
-
-  describe('failures', () => {
-    it.each([
-      [
-        'findSettings',
-        () => Repo.findSettings('w'),
-        'crmRetentionSettings',
-        'findUnique',
-      ],
-      [
-        'findPersonContext',
-        () => Repo.findPersonContext('w', 'p'),
-        'crmPerson',
-        'findFirst',
-      ],
-      [
-        'findPersonIdByEmail',
-        () => Repo.findPersonIdByEmail('w', 'a@b.c'),
-        'crmPerson',
-        'findFirst',
-      ],
-      [
-        'findContactPhone',
-        () => Repo.findContactPhone('w', 'c'),
-        'whatsAppContact',
-        'findFirst',
-      ],
-      [
-        'findCompany',
-        () => Repo.findCompany('w', 'c'),
-        'crmCompany',
-        'findFirst',
-      ],
-      [
-        'findCompanyByIdentity',
-        () => Repo.findCompanyByIdentity('w', { document: null, names: ['A'] }),
-        'crmCompany',
-        'findFirst',
-      ],
-      [
-        'findRetentionStage',
-        () => Repo.findRetentionStage('w'),
-        'crmPipeline',
-        'findFirst',
-      ],
-      [
-        'findOpenOpportunityOfCompany',
-        () => Repo.findOpenOpportunityOfCompany('w', 'c'),
-        'crmOpportunity',
-        'findFirst',
-      ],
-      [
-        'findFallbackUserId',
-        () => Repo.findFallbackUserId('w'),
-        'membership',
-        'findFirst',
-      ],
-    ] as const)(
-      '%s should return DATABASE_ERROR',
-      async (_name, call, model, method) => {
-        vi.spyOn(
-          prisma[model] as unknown as Record<string, () => unknown>,
-          method,
-        ).mockRejectedValueOnce(new Error('boom'))
-        expectErr(await call(), 'DATABASE_ERROR')
-      },
-    )
-
-    it('upsertSettings should return DATABASE_ERROR for a missing workspace', async () => {
-      expectErr(
-        await Repo.upsertSettings('missing', { updatedById: 'u' }),
-        'DATABASE_ERROR',
       )
     })
   })

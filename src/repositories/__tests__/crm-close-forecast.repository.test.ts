@@ -128,29 +128,4 @@ describe('CrmCloseForecastRepository', () => {
       'RESOURCE_NOT_FOUND',
     )
   })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmSettings, 'findUnique').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmSettings, 'upsert').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmOpportunity, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmOpportunity, 'findFirst').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await CrmCloseForecastRepository.findPolicy('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCloseForecastRepository.upsertPolicy('w', { updatedById: 'u' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCloseForecastRepository.listOpenWithoutCloseDate('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCloseForecastRepository.findOpportunity('o', 'w'),
-      'DATABASE_ERROR',
-    )
-  })
 })

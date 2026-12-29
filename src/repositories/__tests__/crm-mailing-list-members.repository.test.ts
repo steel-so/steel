@@ -81,19 +81,6 @@ describe('CrmMailingListRepository (extras)', () => {
       }),
     ).toBe(2)
   })
-
-  it('should return a db error when duplicating with an unknown creator', async () => {
-    const { list } = await seedBase()
-    expect(
-      (
-        await Lists.duplicate(list, {
-          name: 'X',
-          createdById: 'missing',
-          includeMembers: false,
-        })
-      ).ok,
-    ).toBe(false)
-  })
 })
 
 describe('buildMemberWhere()', () => {

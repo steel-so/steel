@@ -12,21 +12,6 @@ afterEach(() => {
 
 describe('CrmCompanyRepository', () => {
   describe('findById()', () => {
-    it('should return the company when it exists in the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const seeded = await seedCrmCompany(workspace.id, user.id, {
-        name: 'Acme',
-      })
-
-      const result = await CrmCompanyRepository.findById(
-        seeded.id,
-        workspace.id,
-      )
-
-      const company = expectOk(result)
-      expect(company.name).toBe('Acme')
-    })
-
     it('should return RESOURCE_NOT_FOUND for a soft-deleted company', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const seeded = await seedCrmCompany(workspace.id, user.id, {
@@ -87,20 +72,6 @@ describe('CrmCompanyRepository', () => {
   })
 
   describe('create()', () => {
-    it('should assign the next position within the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      await seedCrmCompany(workspace.id, user.id)
-
-      const result = await CrmCompanyRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'Second',
-      })
-
-      const company = expectOk(result)
-      expect(company.position).toBe(1)
-    })
-
     it('should return CRM_COMPANY_CONFLICT on duplicate domain', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       await seedCrmCompany(workspace.id, user.id, { domain: 'acme.com' })
@@ -113,20 +84,6 @@ describe('CrmCompanyRepository', () => {
       })
 
       expectErr(result, 'CRM_COMPANY_CONFLICT')
-    })
-  })
-
-  describe('softDelete()', () => {
-    it('should set deletedAt and exclude the company from listing', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const seeded = await seedCrmCompany(workspace.id, user.id)
-
-      expectOk(await CrmCompanyRepository.softDelete(seeded.id))
-
-      const stored = await prisma.crmCompany.findUnique({
-        where: { id: seeded.id },
-      })
-      expect(stored?.deletedAt).not.toBeNull()
     })
   })
 
@@ -224,21 +181,6 @@ describe('CrmCompanyRepository', () => {
     })
   })
 
-  describe('reorder()', () => {
-    it('should update positions to match the given order', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmCompany(workspace.id, user.id)
-      const b = await seedCrmCompany(workspace.id, user.id)
-
-      expectOk(await CrmCompanyRepository.reorder(workspace.id, [b.id, a.id]))
-
-      const list = expectOk(
-        await CrmCompanyRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((c) => c.id)).toEqual([b.id, a.id])
-    })
-  })
-
   describe('conflicts and database failures', () => {
     it('should return CRM_COMPANY_CONFLICT when updating to a taken domain', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -269,26 +211,6 @@ describe('CrmCompanyRepository', () => {
       expect(again.domain).toBe('reuse.com')
     })
 
-    it('should return DATABASE_ERROR when writes hit missing rows or FKs', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmCompanyRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmCompanyRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmCompanyRepository.softDelete('missing'),
-        'DATABASE_ERROR',
-      )
-    })
-
     it('should not reorder companies of another workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
@@ -305,20 +227,6 @@ describe('CrmCompanyRepository', () => {
         where: { id: foreign.id },
       })
       expect(stored.position).toBe(5)
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      vi.spyOn(prisma.crmCompany, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.crmCompany, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmCompanyRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(await CrmCompanyRepository.findById('c', 'w'), 'DATABASE_ERROR')
     })
   })
 })

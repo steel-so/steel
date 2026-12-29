@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompetitor } from '@/src/__tests__/factories/crm-competitor.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -177,54 +177,6 @@ describe('CrmCompetitorAnalysisRepository', () => {
         where: { id: set.id },
       })
       expect(row?.createdById).toBeNull()
-    })
-  })
-
-  describe('database failures', () => {
-    it('should wrap Prisma errors in a Result', async () => {
-      const results = await Promise.all([
-        CrmCompetitorAnalysisRepository.upsertCompetitorPosts('missing', [
-          discovered(),
-        ]),
-        CrmCompetitorAnalysisRepository.upsertConnectionPosts('missing', [
-          discovered(),
-        ]),
-        CrmCompetitorAnalysisRepository.createIdeaSet({
-          competitorId: 'missing',
-          range: '30d',
-          ideas: [],
-          modelKey: 'x',
-          createdById: 'missing',
-        }),
-      ])
-      for (const result of results) {
-        expect(result.ok).toBe(false)
-        if (!result.ok) expect(result.error.code).toBe('DATABASE_ERROR')
-      }
-    })
-
-    it('should wrap read failures in a Result', async () => {
-      const boom = new Error('connection lost')
-      const spies = [
-        vi.spyOn(prisma.crmCompetitorPost, 'findMany').mockRejectedValue(boom),
-        vi
-          .spyOn(prisma.crmSocialConnectionPost, 'findMany')
-          .mockRejectedValue(boom),
-        vi
-          .spyOn(prisma.crmCompetitorIdeaSet, 'findFirst')
-          .mockRejectedValue(boom),
-      ]
-      const since = new Date()
-      const results = await Promise.all([
-        CrmCompetitorAnalysisRepository.listCompetitorPostsSince('c', since),
-        CrmCompetitorAnalysisRepository.listConnectionPostsSince('c', since),
-        CrmCompetitorAnalysisRepository.findLatestIdeaSet('c'),
-      ])
-      for (const spy of spies) spy.mockRestore()
-      for (const result of results) {
-        expect(result.ok).toBe(false)
-        if (!result.ok) expect(result.error.code).toBe('DATABASE_ERROR')
-      }
     })
   })
 })

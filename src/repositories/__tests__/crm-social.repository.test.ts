@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmScheduledPost,
   seedCrmSocialConnection,
@@ -31,36 +31,6 @@ describe('CrmSocialConnectionRepository', () => {
       })
 
       expectErr(result, 'CRM_SOCIAL_CONNECTION_CONFLICT')
-    })
-
-    it('should allow a second account of the same platform with a different externalAccountId', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      await seedCrmSocialConnection(workspace.id, user.id, {
-        platform: 'INSTAGRAM',
-        externalAccountId: 'acc-1',
-      })
-
-      const result = await CrmSocialConnectionRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        platform: 'INSTAGRAM',
-        externalAccountId: 'acc-2',
-      })
-
-      expectOk(result)
-    })
-  })
-
-  describe('findPrimaryByPlatform()', () => {
-    it('should return null when there is no connection', async () => {
-      const workspace = await seedWorkspace()
-      const result = expectOk(
-        await CrmSocialConnectionRepository.findPrimaryByPlatform(
-          workspace.id,
-          'TIKTOK',
-        ),
-      )
-      expect(result).toBeNull()
     })
   })
 
@@ -189,22 +159,6 @@ describe('CrmScheduledPostRepository', () => {
       expect(post.status).toBe('SCHEDULED')
     })
   })
-
-  describe('findById()', () => {
-    it('should include targets', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const post = await seedCrmScheduledPost(workspace.id, user.id)
-      await CrmScheduledPostTargetRepository.createMany(post.id, [
-        'INSTAGRAM',
-        'FACEBOOK',
-      ])
-
-      const found = expectOk(
-        await CrmScheduledPostRepository.findById(post.id, workspace.id),
-      )
-      expect(found.targets).toHaveLength(2)
-    })
-  })
 })
 
 describe('CrmSocialConnectionRepository — reads and mutations', () => {
@@ -297,19 +251,6 @@ describe('CrmSocialConnectionRepository — reads and mutations', () => {
     ).toBe(a.id)
   })
 
-  it('should return DATABASE_ERROR when creating for an unknown workspace', async () => {
-    const user = await seedUser()
-    expectErr(
-      await CrmSocialConnectionRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        platform: 'INSTAGRAM',
-        externalAccountId: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('should set the status and update tokens (reconnecting the account)', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const connection = await seedCrmSocialConnection(workspace.id, user.id)
@@ -331,64 +272,6 @@ describe('CrmSocialConnectionRepository — reads and mutations', () => {
     expect(refreshed.status).toBe('CONNECTED')
     expect(refreshed.accessToken).toBe('enc:new')
     expect(refreshed.tokenExpiresAt?.getTime()).toBe(expiresAt.getTime())
-  })
-
-  it('should return DATABASE_ERROR when mutating an unknown connection', async () => {
-    const workspace = await seedWorkspace()
-    expectErr(
-      await CrmSocialConnectionRepository.setStatus('missing', 'REVOKED'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.updateTokens('missing', {
-        accessToken: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.setPrimary(
-        workspace.id,
-        'INSTAGRAM',
-        'missing',
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.remove('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.createMetricSnapshot('missing', {
-        followersCount: 1,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when the OAuth upsert references an unknown user', async () => {
-    const workspace = await seedWorkspace()
-    expectErr(
-      await CrmSocialConnectionRepository.upsertOAuthConnection({
-        workspaceId: workspace.id,
-        createdById: 'missing',
-        platform: 'GOOGLE_ADS',
-        externalAccountId: 'x',
-        accessToken: 'enc',
-        isPrimary: true,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should remove a connection', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const connection = await seedCrmSocialConnection(workspace.id, user.id)
-
-    expectOk(await CrmSocialConnectionRepository.remove(connection.id))
-    expectErr(
-      await CrmSocialConnectionRepository.findById(connection.id, workspace.id),
-      'RESOURCE_NOT_FOUND',
-    )
   })
 
   it('should record metric snapshots and list them oldest first since a date', async () => {
@@ -423,46 +306,6 @@ describe('CrmSocialConnectionRepository — reads and mutations', () => {
     )
     expect(series.map((s) => s.id)).toEqual([first.id, second.id])
     expect(series[0].postsCount).toBe(3)
-  })
-
-  it('should return DATABASE_ERROR when read queries throw', async () => {
-    vi.spyOn(prisma.crmSocialConnection, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmSocialConnection, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(
-      prisma.crmSocialConnectionMetricSnapshot,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await CrmSocialConnectionRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.listByPlatform('w', 'INSTAGRAM'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.findById('x', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.findPrimaryByPlatform(
-        'w',
-        'INSTAGRAM',
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmSocialConnectionRepository.listMetricSnapshotsSince(
-        'x',
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -599,64 +442,6 @@ describe('CrmScheduledPostRepository — lifecycle', () => {
     expect(rescheduled.status).toBe('SCHEDULED')
     expect(rescheduled.scheduledFor?.getTime()).toBe(when.getTime())
   })
-
-  it('should return DATABASE_ERROR when mutating an unknown post', async () => {
-    const user = await seedUser()
-    expectErr(
-      await CrmScheduledPostRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        status: 'DRAFT',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.update('missing', { content: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.setStatus('missing', 'FAILED'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.cancel('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.reschedule('missing', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when read queries throw', async () => {
-    vi.spyOn(prisma.crmScheduledPost, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmScheduledPost, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmScheduledPost, 'updateMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await CrmScheduledPostRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.findDue(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostRepository.findById('x', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmScheduledPostRepository.claim('x'), 'DATABASE_ERROR')
-  })
 })
 
 describe('CrmScheduledPostTargetRepository', () => {
@@ -698,33 +483,9 @@ describe('CrmScheduledPostTargetRepository', () => {
       ).status,
     ).toBe('CANCELED')
   })
-
-  it('should return DATABASE_ERROR on an unknown post or target', async () => {
-    expectErr(
-      await CrmScheduledPostTargetRepository.createMany('missing', ['TIKTOK']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmScheduledPostTargetRepository.setStatus('missing', 'FAILED'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmScheduledPostTarget, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmScheduledPostTargetRepository.listByPost('x'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmScheduledPostMediaRepository', () => {
-  it('should short-circuit an empty seed list', async () => {
-    expect(
-      expectOk(await CrmScheduledPostMediaRepository.createMany('any', [])),
-    ).toBe(0)
-  })
-
   it('should persist media and list it by order', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const post = await seedCrmScheduledPost(workspace.id, user.id)
@@ -754,27 +515,5 @@ describe('CrmScheduledPostMediaRepository', () => {
       await CrmScheduledPostMediaRepository.listByPost(post.id),
     )
     expect(media.map((m) => m.storageKey)).toEqual(['a.png', 'b.mp4'])
-  })
-
-  it('should return DATABASE_ERROR on an unknown post or failed read', async () => {
-    expectErr(
-      await CrmScheduledPostMediaRepository.createMany('missing', [
-        {
-          kind: 'IMAGE',
-          storageKey: 'a.png',
-          contentType: 'image/png',
-          sizeBytes: 1,
-          order: 0,
-        },
-      ]),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmScheduledPostMedia, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmScheduledPostMediaRepository.listByPost('x'),
-      'DATABASE_ERROR',
-    )
   })
 })

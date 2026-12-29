@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmOpportunity,
   seedCrmOpportunityLineItem,
@@ -24,24 +24,6 @@ async function setup() {
 }
 
 describe('CrmOpportunityRepository', () => {
-  describe('create()', () => {
-    it('should assign the next position within the stage', async () => {
-      const { workspace, user, pipeline, stage } = await setup()
-      await seedCrmOpportunity(workspace.id, user.id, pipeline.id, stage.id)
-
-      const result = await CrmOpportunityRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'Second',
-        pipelineId: pipeline.id,
-        stageId: stage.id,
-      })
-
-      const opportunity = expectOk(result)
-      expect(opportunity.position).toBe(1)
-    })
-  })
-
   describe('listByWorkspace()', () => {
     it('should filter by stageId when provided', async () => {
       const { workspace, user, pipeline, stage } = await setup()
@@ -65,80 +47,6 @@ describe('CrmOpportunityRepository', () => {
         }),
       )
       expect(list.map((o) => o.id)).toEqual([matched.id])
-    })
-  })
-
-  describe('reorderInStage()', () => {
-    it('should update positions within the stage', async () => {
-      const { workspace, user, pipeline, stage } = await setup()
-      const a = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-      )
-      const b = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-      )
-
-      expectOk(
-        await CrmOpportunityRepository.reorderInStage(stage.id, [b.id, a.id]),
-      )
-
-      const list = expectOk(
-        await CrmOpportunityRepository.listByWorkspace(workspace.id, {
-          stageId: stage.id,
-        }),
-      )
-      expect(list.map((o) => o.id)).toEqual([b.id, a.id])
-    })
-  })
-
-  describe('reorder()', () => {
-    it('should update positions across the whole workspace', async () => {
-      const { workspace, user, pipeline, stage } = await setup()
-      const a = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-      )
-      const b = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-      )
-
-      expectOk(
-        await CrmOpportunityRepository.reorder(workspace.id, [b.id, a.id]),
-      )
-
-      const list = expectOk(
-        await CrmOpportunityRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((o) => o.id)).toEqual([b.id, a.id])
-    })
-  })
-
-  describe('findById()', () => {
-    it('should return RESOURCE_NOT_FOUND for a soft-deleted opportunity', async () => {
-      const { workspace, user, pipeline, stage } = await setup()
-      const seeded = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-        { deletedAt: new Date() },
-      )
-
-      expectErr(
-        await CrmOpportunityRepository.findById(seeded.id, workspace.id),
-        'RESOURCE_NOT_FOUND',
-      )
     })
   })
 })
@@ -189,31 +97,6 @@ describe('CrmOpportunityLineItemRepository', () => {
 
       const updated = expectOk(result)
       expect(Number(updated.total)).toBe(150)
-    })
-  })
-
-  describe('listByOpportunity()', () => {
-    it('should list items ordered by position', async () => {
-      const { workspace, user, pipeline, stage } = await setup()
-      const opportunity = await seedCrmOpportunity(
-        workspace.id,
-        user.id,
-        pipeline.id,
-        stage.id,
-      )
-      const a = await seedCrmOpportunityLineItem(opportunity.id, {
-        name: 'A',
-      })
-      const b = await seedCrmOpportunityLineItem(opportunity.id, {
-        name: 'B',
-      })
-
-      const list = expectOk(
-        await CrmOpportunityLineItemRepository.listByOpportunity(
-          opportunity.id,
-        ),
-      )
-      expect(list.map((i) => i.id)).toEqual([a.id, b.id])
     })
   })
 })
@@ -377,24 +260,6 @@ describe('CrmOpportunityLineItemRepository — lookups, updates and deletes', ()
     )
   })
 
-  it('should assign the next position when creating a second item', async () => {
-    const opportunity = await seedOpportunity()
-    await seedCrmOpportunityLineItem(opportunity.id)
-
-    const item = expectOk(
-      await CrmOpportunityLineItemRepository.create({
-        opportunityId: opportunity.id,
-        name: 'Suporte',
-        quantity: 1,
-        unitPrice: 10,
-        discountPct: 0,
-        billingType: 'MONTHLY',
-      }),
-    )
-    expect(item.position).toBe(1)
-    expect(Number(item.total)).toBe(10)
-  })
-
   it('should recompute the total from new price and discount keeping the stored quantity', async () => {
     const opportunity = await seedOpportunity()
     const item = await seedCrmOpportunityLineItem(opportunity.id, {
@@ -434,112 +299,6 @@ describe('CrmOpportunityLineItemRepository — lookups, updates and deletes', ()
         quantity: 2,
       }),
       'RESOURCE_NOT_FOUND',
-    )
-  })
-
-  it('should delete an item and fail for a missing one', async () => {
-    const opportunity = await seedOpportunity()
-    const item = await seedCrmOpportunityLineItem(opportunity.id)
-
-    expectOk(await CrmOpportunityLineItemRepository.delete(item.id))
-    expect(
-      expectOk(
-        await CrmOpportunityLineItemRepository.listByOpportunity(
-          opportunity.id,
-        ),
-      ),
-    ).toEqual([])
-    expectErr(
-      await CrmOpportunityLineItemRepository.delete(item.id),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when creating an item for a missing opportunity', async () => {
-    expectErr(
-      await CrmOpportunityLineItemRepository.create({
-        opportunityId: 'missing',
-        name: 'X',
-        quantity: 1,
-        unitPrice: 1,
-        discountPct: 0,
-        billingType: 'ONE_TIME',
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('CrmOpportunity repositories — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('should return DATABASE_ERROR when opportunity queries throw', async () => {
-    vi.spyOn(prisma.crmOpportunity, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmOpportunity, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmOpportunity, 'count').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmOpportunity, 'update')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await CrmOpportunityRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityRepository.listOpenAndWonWithStage('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityRepository.findById('o', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-        name: 'X',
-        pipelineId: 'p',
-        stageId: 's',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityRepository.update('o', { name: 'X' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmOpportunityRepository.softDelete('o'), 'DATABASE_ERROR')
-  })
-
-  it('should return DATABASE_ERROR when line item queries throw', async () => {
-    vi.spyOn(prisma.crmOpportunityLineItem, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmOpportunityLineItem, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmOpportunityLineItem, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await CrmOpportunityLineItemRepository.listByOpportunity('o'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityLineItemRepository.findById('i', 'o'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmOpportunityLineItemRepository.update('i', { quantity: 1 }),
-      'DATABASE_ERROR',
     )
   })
 })

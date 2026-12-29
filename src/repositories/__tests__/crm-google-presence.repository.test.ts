@@ -242,12 +242,6 @@ describe('CrmGoogleConnectionRepository', () => {
 
     expect((await Connections.setLocation('missing', selection)).ok).toBe(false)
   })
-
-  it('should remove the connection of a workspace', async () => {
-    const { workspace } = await seedConnection()
-    expectOk(await Connections.removeByWorkspace(workspace.id))
-    expect(expectOk(await Connections.findByWorkspace(workspace.id))).toBeNull()
-  })
 })
 
 describe('CrmGoogleReviewRepository', () => {

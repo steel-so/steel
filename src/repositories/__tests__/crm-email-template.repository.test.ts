@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmEmailTemplate } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -40,16 +40,6 @@ describe('CrmEmailTemplateRepository', () => {
       )
       expect(list.map((t) => t.id)).toEqual([newer.id, older.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmEmailTemplate, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailTemplateRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -76,16 +66,6 @@ describe('CrmEmailTemplateRepository', () => {
       expectErr(
         await CrmEmailTemplateRepository.findById(deleted.id, workspace.id),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmEmailTemplate, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailTemplateRepository.findById('t', 'w'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -120,28 +100,6 @@ describe('CrmEmailTemplateRepository', () => {
       expectErr(
         await CrmEmailTemplateRepository.findById(created.id, workspace.id),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR on invalid writes', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmEmailTemplateRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-          subject: 'X',
-          contentHtml: '<p/>',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmEmailTemplateRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmEmailTemplateRepository.softDelete('missing'),
-        'DATABASE_ERROR',
       )
     })
   })

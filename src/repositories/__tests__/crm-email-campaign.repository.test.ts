@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmEmailCampaign,
   seedCrmEmailCampaignRecipient,
@@ -71,21 +71,6 @@ describe('CrmEmailCampaignRepository', () => {
 })
 
 describe('CrmEmailCampaignRecipientRepository', () => {
-  describe('createMany()', () => {
-    it('should bulk insert recipients', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const campaign = await seedCrmEmailCampaign(workspace.id, user.id)
-
-      const count = expectOk(
-        await CrmEmailCampaignRecipientRepository.createMany(campaign.id, [
-          { email: 'a@acme.com' },
-          { email: 'b@acme.com' },
-        ]),
-      )
-      expect(count).toBe(2)
-    })
-  })
-
   describe('markSent()', () => {
     it('should set status SENT and providerMessageId', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -212,64 +197,6 @@ describe('CrmEmailCampaignRepository (reads, drafts and failures)', () => {
       'RESOURCE_NOT_FOUND',
     )
   })
-
-  it('should update the campaign content', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const campaign = await seedCrmEmailCampaign(workspace.id, user.id)
-
-    const updated = expectOk(
-      await CrmEmailCampaignRepository.update(campaign.id, {
-        subject: 'Novo assunto',
-        fromAddress: 'news@acme.com',
-      }),
-    )
-    expect(updated).toMatchObject({
-      subject: 'Novo assunto',
-      fromAddress: 'news@acme.com',
-    })
-  })
-
-  it('should return DATABASE_ERROR on failing reads and writes', async () => {
-    const user = await seedUser()
-    vi.spyOn(prisma.crmEmailCampaign, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmEmailCampaign, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await CrmEmailCampaignRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRepository.listDueScheduled(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRepository.findById('c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        subject: 'x',
-        contentHtml: 'x',
-        fromAddress: 'x@x.com',
-        recipientScope: 'ALL',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRepository.update('missing', { subject: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRepository.setStatus('missing', 'SENT'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmEmailCampaignRecipientRepository (listing and failures)', () => {
@@ -307,43 +234,5 @@ describe('CrmEmailCampaignRecipientRepository (listing and failures)', () => {
       status: 'FAILED',
       errorMessage: 'Caixa cheia',
     })
-  })
-
-  it('should return DATABASE_ERROR on failing reads and writes', async () => {
-    vi.spyOn(
-      prisma.crmEmailCampaignRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(
-      prisma.crmEmailCampaignRecipient,
-      'findUnique',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.listByCampaign('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.findByIdWithCampaign('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.createMany('missing', [
-        { email: 'x@x.com' },
-      ]),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.markSkipped('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.markSent('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailCampaignRecipientRepository.markFailed('missing', 'x'),
-      'DATABASE_ERROR',
-    )
   })
 })

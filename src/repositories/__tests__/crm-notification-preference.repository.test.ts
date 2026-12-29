@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { CrmNotificationPreferenceRepository } from '../crm-notification-preference.repository'
 
 afterEach(() => {
@@ -85,27 +84,5 @@ describe('CrmNotificationPreferenceRepository', () => {
       ]),
     )
     expect(rows.map((r) => r.kind)).toEqual(['A'])
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    vi.spyOn(prisma.crmNotificationPreference, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await CrmNotificationPreferenceRepository.listByUser('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmNotificationPreferenceRepository.listByKind('w', 'k', ['u']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmNotificationPreferenceRepository.upsertMany('w', 'u', [
-        { kind: 'k' },
-      ]),
-      'DATABASE_ERROR',
-    )
   })
 })

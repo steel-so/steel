@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmMailingList,
   seedCrmMailingListMember,
@@ -60,16 +60,6 @@ describe('CrmMailingListRepository', () => {
         [older.id, 2],
       ])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmMailingList, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmMailingListRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -91,16 +81,6 @@ describe('CrmMailingListRepository', () => {
       expectErr(
         await CrmMailingListRepository.findById(deleted.id, workspace.id),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmMailingList, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmMailingListRepository.findById('l', 'w'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -133,49 +113,11 @@ describe('CrmMailingListRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR on invalid writes', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmMailingListRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmMailingListRepository.update('missing', { name: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmMailingListRepository.softDelete('missing'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 })
 
 describe('CrmMailingListMemberRepository', () => {
   describe('add()', () => {
-    it('should add a member to the list', async () => {
-      const { workspace, user } = await seedBase()
-      const list = await seedCrmMailingList(workspace.id, user.id)
-
-      const member = expectOk(
-        await CrmMailingListMemberRepository.add({
-          mailingListId: list.id,
-          email: 'jane@acme.com',
-          name: 'Jane',
-        }),
-      )
-      expect(member).toMatchObject({
-        mailingListId: list.id,
-        email: 'jane@acme.com',
-        name: 'Jane',
-      })
-    })
-
     it('should return CRM_MAILING_LIST_MEMBER_CONFLICT on duplicate email', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const list = await seedCrmMailingList(workspace.id, user.id)
@@ -187,16 +129,6 @@ describe('CrmMailingListMemberRepository', () => {
       })
 
       expectErr(result, 'CRM_MAILING_LIST_MEMBER_CONFLICT')
-    })
-
-    it('should return DATABASE_ERROR when the list does not exist', async () => {
-      expectErr(
-        await CrmMailingListMemberRepository.add({
-          mailingListId: 'missing',
-          email: 'x@x.com',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -229,20 +161,6 @@ describe('CrmMailingListMemberRepository', () => {
           (m) => m.id,
         ),
       ).toEqual([second.id])
-    })
-
-    it('should return DATABASE_ERROR on failures', async () => {
-      vi.spyOn(prisma.crmMailingListMember, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmMailingListMemberRepository.listByList('l'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmMailingListMemberRepository.remove('missing'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

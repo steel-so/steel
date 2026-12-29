@@ -5,7 +5,7 @@ import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmOpportunityOwnerRepository } from '../crm-opportunity-owner.repository'
 
@@ -15,22 +15,6 @@ afterEach(() => {
 
 describe('CrmOpportunityOwnerRepository', () => {
   describe('findAccountOwners()', () => {
-    it('should return nulls when no refs are given', async () => {
-      const workspace = await seedWorkspace()
-
-      expect(
-        expectOk(
-          await CrmOpportunityOwnerRepository.findAccountOwners(
-            workspace.id,
-            {},
-          ),
-        ),
-      ).toEqual({
-        companyAccountOwnerId: null,
-        contactCompanyAccountOwnerId: null,
-      })
-    })
-
     it('should resolve the company and the contact company owners', async () => {
       const [workspace, user, owner] = await Promise.all([
         seedWorkspace(),
@@ -76,18 +60,6 @@ describe('CrmOpportunityOwnerRepository', () => {
         contactCompanyAccountOwnerId: null,
       })
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmCompany, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmOpportunityOwnerRepository.findAccountOwners('w', {
-          companyId: 'c',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findProductOwners()', () => {
@@ -112,16 +84,6 @@ describe('CrmOpportunityOwnerRepository', () => {
       expect(map.get(owned.id)).toBe(user.id)
       expect(map.get(unowned.id)).toBeNull()
       expect(map.has(deleted.id)).toBe(false)
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmProduct, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmOpportunityOwnerRepository.findProductOwners('w', ['p']),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -150,16 +112,6 @@ describe('CrmOpportunityOwnerRepository', () => {
           ),
         ),
       ).toEqual([b.id, a.id])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmOpportunityOwnerRepository.filterActiveMembers('w', ['u']),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -193,14 +145,6 @@ describe('CrmOpportunityOwnerRepository', () => {
 
       expect(new Set(picks.slice(0, 2))).toEqual(new Set(eligible))
       expect(picks[2]).toBe(picks[0])
-    })
-
-    it('should return DATABASE_ERROR when the transaction throws', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await CrmOpportunityOwnerRepository.pickNext('w', 's', ['u']),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

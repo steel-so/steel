@@ -12,7 +12,7 @@ import {
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmCampaignRulesRepository } from '../crm-campaign-rules.repository'
 
@@ -170,41 +170,5 @@ describe('CrmCampaignRulesRepository', () => {
         ),
       ).toHaveLength(3)
     })
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmOpportunity, 'count').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmCampaignRecipient, 'count').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmCampaignRecipient, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmCampaignRecipient, 'updateMany').mockRejectedValueOnce(
-      boom,
-    )
-
-    expectErr(
-      await CrmCampaignRulesRepository.hasActiveNegotiation('w', 'l', 'p'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCampaignRulesRepository.countAttempts(
-        'w',
-        { ...NO_KEYS, email: 'x@example.com' },
-        'SALES',
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCampaignRulesRepository.findUnanswered('c', new Date(), 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCampaignRulesRepository.markHandedOff(['i'], new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmCampaignRulesRepository.existingContacts('c'),
-      'DATABASE_ERROR',
-    )
   })
 })

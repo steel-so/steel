@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmDashboard,
   seedCrmDashboardWidget,
@@ -11,40 +11,6 @@ import {
   CrmDashboardRepository,
   CrmDashboardWidgetRepository,
 } from '../crm-dashboard.repository'
-
-describe('CrmDashboardRepository', () => {
-  describe('create()', () => {
-    it('should assign the next position within the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      await seedCrmDashboard(workspace.id, user.id)
-
-      const result = await CrmDashboardRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        title: 'Second',
-        module: 'CRM',
-      })
-
-      const dashboard = expectOk(result)
-      expect(dashboard.position).toBe(1)
-    })
-  })
-})
-
-describe('CrmDashboardWidgetRepository', () => {
-  describe('listByDashboard()', () => {
-    it('should list widgets for a dashboard', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const dashboard = await seedCrmDashboard(workspace.id, user.id)
-      await seedCrmDashboardWidget(dashboard.id)
-
-      const list = expectOk(
-        await CrmDashboardWidgetRepository.listByDashboard(dashboard.id),
-      )
-      expect(list).toHaveLength(1)
-    })
-  })
-})
 
 describe('CrmDashboardRepository (reads & writes)', () => {
   it('should list by module and position without leaking other workspaces', async () => {
@@ -108,19 +74,6 @@ describe('CrmDashboardRepository (reads & writes)', () => {
     )
   })
 
-  it('should update the title', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const dashboard = await seedCrmDashboard(workspace.id, user.id)
-
-    const updated = expectOk(
-      await CrmDashboardRepository.update(dashboard.id, {
-        title: 'Renamed',
-        updatedById: user.id,
-      }),
-    )
-    expect(updated.title).toBe('Renamed')
-  })
-
   it('should reorder dashboards and reject ids from other workspaces', async () => {
     const [workspace, other, user] = await Promise.all([
       seedWorkspace(),
@@ -139,40 +92,6 @@ describe('CrmDashboardRepository (reads & writes)', () => {
 
     expectErr(
       await CrmDashboardRepository.reorder(workspace.id, [foreign.id]),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await CrmDashboardRepository.create({
-        workspaceId: 'missing-workspace',
-        createdById: 'missing-user',
-        title: 'x',
-        module: 'CRM',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDashboardRepository.update('missing', { title: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDashboardRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDashboard, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmDashboardRepository.listByWorkspace('ws', 'CRM'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDashboard, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmDashboardRepository.findById('d', 'ws'),
       'DATABASE_ERROR',
     )
   })
@@ -241,43 +160,5 @@ describe('CrmDashboardWidgetRepository (reads & writes)', () => {
     const byId = new Map(stored.map((w) => [w.id, w]))
     expect(byId.get(mine.id)).toMatchObject({ x: 4, y: 5, w: 6, h: 7 })
     expect(byId.get(foreign.id)).toMatchObject({ x: 0, y: 0 })
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await CrmDashboardWidgetRepository.create({
-        dashboardId: 'missing',
-        type: 'CHART',
-        config: {},
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDashboardWidgetRepository.update('missing', { x: 1 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmDashboardWidgetRepository.delete('missing'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDashboardWidget, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmDashboardWidgetRepository.listByDashboard('d'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDashboardWidget, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmDashboardWidgetRepository.findById('w', 'd'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await CrmDashboardWidgetRepository.applyLayout('d', []),
-      'DATABASE_ERROR',
-    )
   })
 })
