@@ -8,8 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // else. A new route is picked up automatically, so it cannot ship without
 // authentication.
 
-vi.mock('@/lib/axiom/server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/axiom/server')>()),
+// The real wrapper loads `@axiomhq/nextjs`, which only works inside a Next
+// server.
+vi.mock('@/lib/axiom/server', async () => ({
+  logger: (await import('@/lib/axiom/logger')).logger,
   withAxiom: (handler: unknown) => handler,
 }))
 vi.mock('@/src/lib/auth-session', () => ({ getAuthSession: vi.fn() }))
