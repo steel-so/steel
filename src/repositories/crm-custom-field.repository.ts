@@ -135,10 +135,13 @@ export const CrmCustomFieldDefinitionRepository = {
 }
 
 export const CrmCustomFieldValueRepository = {
-  async listByRecord(recordId: string): Promise<Result<CrmCustomFieldValue[]>> {
+  async listByRecord(
+    workspaceId: string,
+    recordId: string,
+  ): Promise<Result<CrmCustomFieldValue[]>> {
     try {
       const values = await prisma.crmCustomFieldValue.findMany({
-        where: { recordId },
+        where: { recordId, definition: { workspaceId } },
       })
       return ok(values)
     } catch (error) {

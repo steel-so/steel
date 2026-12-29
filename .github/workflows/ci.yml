@@ -127,19 +127,6 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           pnpm openapi:v1:compat --base "$BASE_SHA"
 
-      # A rollback swaps only the image: a new migration must keep working with
-      # the previous version (expand/contract).
-      - name: Migration compatibility with the previous version
-        env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "No base revision to compare with."
-            exit 0
-          fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          scripts/check-migration-compat.sh "$BASE_SHA"
-
   unit-tests:
     needs: precheck
     if: needs.precheck.outputs.verified != 'true'

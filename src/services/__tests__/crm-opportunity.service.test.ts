@@ -997,9 +997,11 @@ describe('CrmOpportunityService — authz, errors and edge branches', () => {
         await CrmOpportunityService.reorderInStage('u1', 'ws1', 's1', ['a']),
       )
       expectOk(await CrmOpportunityService.reorder('u1', 'ws1', ['a', 'b']))
-      expect(mockedOpportunityRepo.reorderInStage).toHaveBeenCalledWith('s1', [
-        'a',
-      ])
+      expect(mockedOpportunityRepo.reorderInStage).toHaveBeenCalledWith(
+        'ws1',
+        's1',
+        ['a'],
+      )
       expect(mockedOpportunityRepo.reorder).toHaveBeenCalledWith('ws1', [
         'a',
         'b',

@@ -212,7 +212,10 @@ export const CrmCustomFieldValueService = {
     })
     if (!membership.ok) return membership
 
-    const result = await CrmCustomFieldValueRepository.listByRecord(recordId)
+    const result = await CrmCustomFieldValueRepository.listByRecord(
+      workspaceId,
+      recordId,
+    )
     if (!result.ok) return result
 
     return ok(result.value.map(toCrmCustomFieldValueDTO))

@@ -303,7 +303,7 @@ describe('CrmCustomFieldValueService — edge cases', () => {
         await CrmCustomFieldValueService.listByRecord('u1', 'ws1', 'rec-1'),
       )
       expect(dtos.map((d) => d.value)).toEqual(['A'])
-      expect(mockedValueRepo.listByRecord).toHaveBeenCalledWith('rec-1')
+      expect(mockedValueRepo.listByRecord).toHaveBeenCalledWith('ws1', 'rec-1')
     })
 
     it('returns FORBIDDEN for a non-member', async () => {

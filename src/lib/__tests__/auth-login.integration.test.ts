@@ -292,6 +292,43 @@ describe('sign-in', () => {
   })
 })
 
+describe('e-mail code on an existing account', () => {
+  it('never sends a sign-in code nor accepts one', async () => {
+    const user = await verifiedUser()
+
+    await post('/email-otp/send-verification-otp', {
+      email: user.email,
+      type: 'sign-in',
+    })
+    const res = await post('/sign-in/email-otp', {
+      email: user.email,
+      otp: '000000',
+    })
+
+    expect(mail.verifyOtp).not.toHaveBeenCalled()
+    expect(res.status).toBe(400)
+    expect(await sessionsOf(user.id)).toBe(0)
+  })
+
+  it('does not open a session by verifying an already verified address', async () => {
+    const user = await verifiedUser()
+    await post('/email-otp/send-verification-otp', {
+      email: user.email,
+      type: 'email-verification',
+    })
+    const otp = mail.verifyOtp.mock.calls[0][0].validationCode as string
+
+    const res = await post('/email-otp/verify-email', {
+      email: user.email,
+      otp,
+    })
+
+    expect(res.status).toBe(400)
+    expect(hasSessionCookie(jarFrom(res))).toBe(false)
+    expect(await sessionsOf(user.id)).toBe(0)
+  })
+})
+
 describe('password reset', () => {
   it('changes the password, revokes every session and burns the link', async () => {
     const user = await verifiedUser()

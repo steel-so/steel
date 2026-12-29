@@ -8,6 +8,9 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
+          // Ships ESM that imports `next/server` without extension: Vite has to
+          // resolve it, Node cannot.
+          server: { deps: { inline: [/@axiomhq\/nextjs/] } },
           environment: 'node',
           globals: true,
           include: [

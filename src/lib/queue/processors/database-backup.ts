@@ -157,6 +157,18 @@ async function runCopyToOffsite(
   }
 }
 
+/** pg_dump errors repeat the command line, password included. */
+function redactConnectionStrings(error: unknown): string {
+  const redact = (text: string) =>
+    text.replace(/(postgres(?:ql)?:\/\/)\S*@/gi, '$1***@')
+  if (!(error instanceof Error)) return redact(String(error))
+  // The same object is rethrown, and BullMQ stores its message and stack.
+  error.message = redact(error.message)
+  if (error.stack) error.stack = redact(error.stack)
+  if ('cmd' in error) delete error.cmd
+  return error.message
+}
+
 async function runFullBackup(
   job: Job<DatabaseBackupJobPayload[typeof DatabaseBackupJob.RunFullBackup]>,
 ): Promise<void> {
@@ -209,7 +221,7 @@ async function runFullBackup(
 
     await enqueueOffsiteCopy(record.id)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = redactConnectionStrings(error)
     await prisma.backup.update({
       where: { id: record.id },
       data: {
