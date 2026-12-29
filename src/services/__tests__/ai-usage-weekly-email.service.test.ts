@@ -70,7 +70,7 @@ beforeEach(() => {
     ok([
       {
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         feature: 'STEEL_ASSISTANT',
         module: null,
         costUsd: 6,

@@ -80,7 +80,12 @@ describe('parseClassifierVerdict()', () => {
     expect(parseClassifierVerdict('{"injection":false,"confidence":1}')).toBe(
       false,
     )
-    expect(parseClassifierVerdict('{"injection":true}')).toBe(false)
-    expect(parseClassifierVerdict('not json')).toBe(false)
   })
+
+  it.each(['', 'not json', '{"injection":tr', '{"injection":true}'])(
+    'should not decide on an unreadable answer: %j',
+    (text) => {
+      expect(parseClassifierVerdict(text)).toBeNull()
+    },
+  )
 })

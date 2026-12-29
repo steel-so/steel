@@ -93,7 +93,7 @@ describe('processWhatsappAiReply', () => {
         reason: 'provider_failed',
         detail: 'boom',
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
       },
     })
 

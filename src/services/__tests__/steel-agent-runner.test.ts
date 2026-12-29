@@ -210,10 +210,10 @@ function prepared(provider: AiProvider): PreparedAiCall {
     feature: 'STEEL_AGENT',
     provider,
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }
@@ -328,7 +328,7 @@ describe('executeSteelAgentRun — tools', () => {
       ['QUEUED'],
       expect.objectContaining({
         status: 'RUNNING',
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
       }),
     )
     expect(fake.requests[0].tools?.map((t) => t.name)).toEqual([
@@ -1089,7 +1089,7 @@ describe('executeSteelAgentRun() — trace (A4: the "why" of a run)', () => {
     expect(models[0].output).toEqual(
       expect.objectContaining({
         round: 1,
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         text: 'Vou consultar.',
         toolCalls: ['sd_list_tickets'],
       }),
@@ -1840,7 +1840,9 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
     expect(fake.requests[0].messages[0]).toEqual(
       expect.objectContaining({
-        content: expect.stringContaining('Tarefa delegada pelo agente "Vendas"'),
+        content: expect.stringContaining(
+          'Tarefa delegada pelo agente "Vendas"',
+        ),
       }),
     )
   })
@@ -2066,7 +2068,9 @@ describe('executeSteelAgentRun — always-confirm tools (ADR 0018/0021/0078)', (
   })
 
   it('should only propose the import in a scheduled run, even configured AUTO', async () => {
-    registry.tools = [stub('crm_apollo_propose_import', 'CREATE', importExecute)]
+    registry.tools = [
+      stub('crm_apollo_propose_import', 'CREATE', importExecute),
+    ]
     setup({
       run: { triggerType: 'SCHEDULE' },
       agent: { mode: 'BOTH', triggerType: 'SCHEDULE', cron: '0 8 * * 1' },

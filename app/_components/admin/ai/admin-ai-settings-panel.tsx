@@ -28,7 +28,7 @@ import {
   AI_TASK_CLASS_LABELS,
   AI_TASK_CLASSES,
   type AiTaskClass,
-  DEFAULT_AI_MODEL_KEY,
+  DEFAULT_AI_TASK_MODELS,
   MAX_AI_COST_MARGIN,
   MIN_AI_COST_MARGIN,
 } from '@/src/lib/ai/models'
@@ -111,8 +111,9 @@ export function AdminAiSettingsPanel({
 
   const defaultLabel = (taskClass: AiTaskClass) => {
     if (taskClass === 'AGENT') return 'Mesmo do assistente'
-    const model = settings.models.find((m) => m.key === DEFAULT_AI_MODEL_KEY)
-    return `Padrão da plataforma (${model?.label ?? DEFAULT_AI_MODEL_KEY})`
+    const key = DEFAULT_AI_TASK_MODELS[taskClass]
+    const model = settings.models.find((m) => m.key === key)
+    return `Padrão da plataforma (${model?.label ?? key})`
   }
 
   function handleSubmit(event: FormEvent) {

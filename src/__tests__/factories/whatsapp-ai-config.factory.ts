@@ -9,7 +9,7 @@ export function createFakeWhatsAppAiConfig(
     id: createId(),
     workspaceId: createId(),
     encryptedOpenaiApiKey: 'enc:sk-test',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     systemPrompt: 'Você é um assistente de atendimento via WhatsApp.',
     active: false,
     readMedia: false,

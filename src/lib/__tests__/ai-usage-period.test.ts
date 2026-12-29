@@ -95,7 +95,7 @@ describe('usage-labels', () => {
   })
 
   it('labels catalog models and keeps unknown model ids', () => {
-    expect(aiUsageModelLabel('openai', 'gpt-4o-mini')).toBe('GPT-4o mini')
+    expect(aiUsageModelLabel('openai', 'gpt-6-luna')).toBe('GPT-6 Luna')
     expect(aiUsageModelLabel('openai', 'gpt-retired')).toBe('gpt-retired')
   })
 })

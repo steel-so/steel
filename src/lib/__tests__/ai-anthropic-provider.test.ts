@@ -209,6 +209,22 @@ describe('createAnthropicProvider() reasoning effort', () => {
     })
   })
 
+  it('turns thinking off on a short call, only where the model thinks', async () => {
+    const thinkingOf = async (model: string) => {
+      const { client, create } = fakeClient(
+        message({ content: [{ type: 'text', text: 'ok' }] }),
+      )
+      await createAnthropicProvider(client).chat({
+        model,
+        messages: [{ role: 'user', content: 'x' }],
+        maxTokens: 60,
+      })
+      return create.mock.calls[0][0].thinking
+    }
+    expect(await thinkingOf('claude-sonnet-5')).toEqual({ type: 'disabled' })
+    expect(await thinkingOf('claude-haiku-4-5')).toBeUndefined()
+  })
+
   it('ignores the effort on a model that does not support it', async () => {
     expect((await send('claude-haiku-4-5')).output_config).toBeUndefined()
   })

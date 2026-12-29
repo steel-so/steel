@@ -187,18 +187,24 @@ export const INJECTION_CLASSIFIER_SCHEMA = {
 /** Confidence from which a classifier "yes" counts as a detection. */
 export const INJECTION_CLASSIFIER_MIN_CONFIDENCE = 0.7
 
-export function parseClassifierVerdict(text: string): boolean {
+/** `null` when the answer is empty, cut or not the JSON asked for. */
+export function parseClassifierVerdict(text: string): boolean | null {
   try {
     const parsed = JSON.parse(text) as {
       injection?: unknown
       confidence?: unknown
     }
+    if (
+      typeof parsed.injection !== 'boolean' ||
+      typeof parsed.confidence !== 'number'
+    ) {
+      return null
+    }
     return (
-      parsed.injection === true &&
-      typeof parsed.confidence === 'number' &&
+      parsed.injection &&
       parsed.confidence >= INJECTION_CLASSIFIER_MIN_CONFIDENCE
     )
   } catch {
-    return false
+    return null
   }
 }

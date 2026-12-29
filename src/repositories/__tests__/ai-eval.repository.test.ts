@@ -123,7 +123,7 @@ describe('AiEvalRepository', () => {
       await AiEvalRepository.createRun({
         workspaceId: workspace.id,
         setId: set.id,
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         skillId: null,
         promptOverride: null,
         reason: 'model_change',
@@ -145,8 +145,8 @@ describe('AiEvalRepository', () => {
     expectOk(
       await AiEvalRepository.finishRun(run.id, {
         status: 'DONE',
-        modelKey: 'openai:gpt-4o-mini',
-        judgeModelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
+        judgeModelKey: 'openai:gpt-6-luna',
         caseCount: 1,
         passedCount: 1,
         failedCount: 0,
@@ -209,9 +209,9 @@ describe('AiEvalRepository', () => {
       data: {
         workspaceId: workspace.id,
         enabledModels: [],
-        crmAssistantModel: 'openai:gpt-4o-mini',
-        whatsappReplyModel: 'openai:gpt-4o-mini',
-        whatsappSentimentModel: 'openai:gpt-4o-mini',
+        crmAssistantModel: 'openai:gpt-6-luna',
+        whatsappReplyModel: 'openai:gpt-6-luna',
+        whatsappSentimentModel: 'openai:gpt-6-luna',
         aiEnabled: false,
       },
     })

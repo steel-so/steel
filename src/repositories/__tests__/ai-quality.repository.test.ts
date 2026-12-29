@@ -42,7 +42,7 @@ async function seedRatings() {
       userId: ana.id,
       targetId: 'm1',
       rating: 'UP',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       createdAt: IN_RANGE,
     }),
     seedAiFeedback({
@@ -51,7 +51,7 @@ async function seedRatings() {
       targetId: 'm2',
       rating: 'DOWN',
       reason: 'incorrect',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       createdAt: new Date('2026-10-06T10:00:00.000Z'),
     }),
     seedAiFeedback({

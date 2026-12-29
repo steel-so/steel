@@ -31,6 +31,7 @@ import {
   aiModelPricing,
 } from '@/src/lib/ai/models'
 import {
+  addAiUsage,
   currentPeriodStart,
   isQuotaExceeded,
   priceAiUsage,
@@ -204,8 +205,9 @@ function auditPiiMasking(
 /**
  * Optional prompt-injection classifier (ADR 0041): asks the cheap
  * classification model whether a suspicious third-party text is an
- * instruction to the AI. Its cost is recorded as AI_GUARDRAIL. Any failure
- * answers "no": the heuristics already ran and the policy stays in force.
+ * instruction to the AI. Its cost is recorded as AI_GUARDRAIL. An answer it
+ * cannot read counts as "yes". A failed call answers "no": the heuristics
+ * already ran and the policy stays in force.
  */
 async function classifyInjection(
   workspaceId: string,
@@ -228,9 +230,18 @@ async function classifyInjection(
       jsonSchema: INJECTION_CLASSIFIER_SCHEMA,
       maxTokens: 60,
     })
-    usage.inputTokens = response.usage.inputTokens
-    usage.outputTokens = response.usage.outputTokens
-    return parseClassifierVerdict(response.text)
+    addAiUsage(usage, response.usage)
+    const verdict = parseClassifierVerdict(response.text)
+    if (verdict === null) {
+      logger.warn(
+        'ai.injection_classifier_unreadable',
+        logFields(
+          { component: 'AiUsageService', workspaceId },
+          { model: call.model.key, stopReason: response.stopReason },
+        ),
+      )
+    }
+    return verdict ?? true
   } catch (error) {
     logger.warn(
       'ai.injection_classifier_failed',

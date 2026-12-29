@@ -58,7 +58,7 @@ beforeEach(() => {
   sd.requireAgent.mockResolvedValue(ok({}) as never)
   zap.get.mockResolvedValue(ok({}) as never)
   usage.resolveModel.mockResolvedValue(
-    ok({ settings: {}, model: { key: 'openai:gpt-4o-mini' } }) as never,
+    ok({ settings: {}, model: { key: 'openai:gpt-6-luna' } }) as never,
   )
   repo.upsert.mockImplementation(async (data) =>
     ok(
@@ -83,7 +83,7 @@ beforeEach(() => {
     ok({ id: 'r1', agentId: 'a1', modelKey: 'openai:gpt-4o' }),
   )
   repo.findTicket.mockResolvedValue(
-    ok({ id: 't1', number: 7, aiTriage: { model: 'openai:gpt-4o-mini' } }),
+    ok({ id: 't1', number: 7, aiTriage: { model: 'openai:gpt-6-luna' } }),
   )
   repo.findKbDraft.mockResolvedValue(ok({ id: 'k1', sourceTicketId: 't1' }))
   repo.findWhatsAppMessage.mockResolvedValue(
@@ -223,7 +223,7 @@ describe('AiFeedbackService.rate', () => {
     expect(repo.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         variant: 'summary',
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         module: 'SERVICE_DESK',
       }),
     )
@@ -265,7 +265,7 @@ describe('AiFeedbackService.rate', () => {
       ),
     )
     expect(repo.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ modelKey: 'openai:gpt-4o-mini' }),
+      expect.objectContaining({ modelKey: 'openai:gpt-6-luna' }),
     )
     repo.findTicket.mockResolvedValueOnce(
       ok({ id: 't1', number: 7, aiTriage: { model: 3 } }),

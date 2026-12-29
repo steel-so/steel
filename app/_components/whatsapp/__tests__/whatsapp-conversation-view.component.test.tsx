@@ -1354,7 +1354,7 @@ describe('<WhatsappConversationView /> · Equipes', () => {
         sentiment: 'POSITIVE',
         sentimentScore: 0.6,
         nextSteps: ['Enviar a segunda via do boleto'],
-        aiModel: 'openai:gpt-4o-mini',
+        aiModel: 'openai:gpt-6-luna',
         aiSkipReason: null,
         aiProcessedAt: null,
         sdTicketId: null,

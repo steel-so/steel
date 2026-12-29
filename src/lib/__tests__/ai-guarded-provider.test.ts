@@ -77,7 +77,7 @@ beforeEach(() => {
 
 describe('createGuardedProvider() — prompt injection', () => {
   it('should pass a plain request through and add no policy', async () => {
-    const primary = target('openai:gpt-4o-mini')
+    const primary = target('openai:gpt-6-luna')
     const { provider, guard } = createGuardedProvider({
       primary,
       fallbacks: [],
@@ -86,12 +86,12 @@ describe('createGuardedProvider() — prompt injection', () => {
     })
     expect(provider.id).toBe('openai')
     await provider.chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       system: 'sys',
       messages: [{ role: 'user', content: 'oi' }],
     })
     expect(primary.provider.chat).toHaveBeenCalledWith({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       system: 'sys',
       messages: [{ role: 'user', content: 'oi' }],
     })
@@ -99,7 +99,7 @@ describe('createGuardedProvider() — prompt injection', () => {
   })
 
   it('should add the policy when tools are declared, even without a system prompt', async () => {
-    const primary = target('openai:gpt-4o-mini')
+    const primary = target('openai:gpt-6-luna')
     const { provider } = createGuardedProvider({
       primary,
       fallbacks: [],
@@ -107,7 +107,7 @@ describe('createGuardedProvider() — prompt injection', () => {
       timeoutMs: 1_000,
     })
     await provider.chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [],
       tools: [{ name: 't', description: 'd', parameters: {} }],
     })
@@ -118,7 +118,7 @@ describe('createGuardedProvider() — prompt injection', () => {
 
   it('should detect an injection in fenced content and tool results, once per text', async () => {
     const onInjection = vi.fn()
-    const primary = target('openai:gpt-4o-mini')
+    const primary = target('openai:gpt-6-luna')
     const { provider, guard } = createGuardedProvider({
       primary,
       fallbacks: [],
@@ -128,7 +128,7 @@ describe('createGuardedProvider() — prompt injection', () => {
       log: { workspaceId: 'ws1', feature: 'WHATSAPP_REPLY' },
     })
     const request: AiChatRequest = {
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       system: `Docs: ${wrapUntrusted('manual comum', 'knowledge_document')}`,
       messages: [
         {
@@ -178,7 +178,7 @@ describe('createGuardedProvider() — prompt injection', () => {
       .mockResolvedValueOnce(false)
       .mockResolvedValueOnce(true)
     const { provider, guard } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini'),
+      primary: target('openai:gpt-6-luna'),
       fallbacks: [],
       maskPii: false,
       timeoutMs: 1_000,
@@ -220,7 +220,7 @@ describe('createGuardedProvider() — personal data', () => {
         },
       })
     })
-    const primary = target('openai:gpt-4o-mini', chat)
+    const primary = target('openai:gpt-6-luna', chat)
     const { provider, guard } = createGuardedProvider({
       primary,
       fallbacks: [],
@@ -271,7 +271,7 @@ describe('createGuardedProvider() — personal data', () => {
       }),
     )
     const { provider } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', chat),
+      primary: target('openai:gpt-6-luna', chat),
       fallbacks: [],
       maskPii: true,
       timeoutMs: 1_000,
@@ -288,7 +288,7 @@ describe('createGuardedProvider() — personal data', () => {
 describe('createGuardedProvider() — failover', () => {
   it('should fail over to the next model, record the breaker and report the switch', async () => {
     const primary = target(
-      'openai:gpt-4o-mini',
+      'openai:gpt-6-luna',
       vi.fn(async () => {
         throw unavailable()
       }),
@@ -304,7 +304,7 @@ describe('createGuardedProvider() — failover', () => {
       timeoutMs: 1_000,
       onModelChange,
     })
-    await provider.chat({ model: 'gpt-4o-mini', messages: [] })
+    await provider.chat({ model: 'gpt-6-luna', messages: [] })
     expect(fallback.provider.chat).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'claude-haiku-4-5' }),
     )
@@ -313,7 +313,7 @@ describe('createGuardedProvider() — failover', () => {
     expect(onModelChange).toHaveBeenCalledWith(fallback.model)
     expect(guard.report.failovers).toEqual([
       {
-        from: 'openai:gpt-4o-mini',
+        from: 'openai:gpt-6-luna',
         to: 'anthropic:claude-haiku-4-5',
         reason: 'status_503',
       },
@@ -321,12 +321,12 @@ describe('createGuardedProvider() — failover', () => {
     expect(provider.id).toBe('anthropic')
 
     // Sticky: the next round starts on the model that answered.
-    await provider.chat({ model: 'gpt-4o-mini', messages: [] })
+    await provider.chat({ model: 'gpt-6-luna', messages: [] })
     expect(primary.provider.chat).toHaveBeenCalledTimes(1)
   })
 
   it('should try a provider with an open breaker last', async () => {
-    const primary = target('openai:gpt-4o-mini')
+    const primary = target('openai:gpt-6-luna')
     const fallback = target('anthropic:claude-haiku-4-5')
     const { provider } = createGuardedProvider({
       primary,
@@ -335,14 +335,14 @@ describe('createGuardedProvider() — failover', () => {
       breaker: breaker(['openai']),
       timeoutMs: 1_000,
     })
-    await provider.chat({ model: 'gpt-4o-mini', messages: [] })
+    await provider.chat({ model: 'gpt-6-luna', messages: [] })
     expect(primary.provider.chat).not.toHaveBeenCalled()
     expect(fallback.provider.chat).toHaveBeenCalled()
   })
 
   it('should fail over on a timeout', async () => {
     const primary = target(
-      'openai:gpt-4o-mini',
+      'openai:gpt-6-luna',
       vi.fn(() => new Promise<AiChatResponse>(() => {})),
     )
     const fallback = target('anthropic:claude-haiku-4-5')
@@ -352,7 +352,7 @@ describe('createGuardedProvider() — failover', () => {
       maskPii: false,
       timeoutMs: 5,
     })
-    const result = await provider.chat({ model: 'gpt-4o-mini', messages: [] })
+    const result = await provider.chat({ model: 'gpt-6-luna', messages: [] })
     expect(result.text).toBe('ok')
     expect(guard.report.failovers[0].reason).toBe('timeout')
   })
@@ -362,7 +362,7 @@ describe('createGuardedProvider() — failover', () => {
     const fallback = target('anthropic:claude-haiku-4-5')
     const { provider } = createGuardedProvider({
       primary: target(
-        'openai:gpt-4o-mini',
+        'openai:gpt-6-luna',
         vi.fn(async () => {
           throw badRequest
         }),
@@ -379,7 +379,7 @@ describe('createGuardedProvider() — failover', () => {
     const last = unavailable()
     const { provider: allDown } = createGuardedProvider({
       primary: target(
-        'openai:gpt-4o-mini',
+        'openai:gpt-6-luna',
         vi.fn(async () => {
           throw unavailable()
         }),
@@ -409,7 +409,7 @@ describe('createGuardedProvider() — streaming', () => {
       ),
     )
     const { provider } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', vi.fn(), stream),
+      primary: target('openai:gpt-6-luna', vi.fn(), stream),
       fallbacks: [],
       maskPii: true,
       timeoutMs: 1_000,
@@ -439,7 +439,7 @@ describe('createGuardedProvider() — streaming', () => {
       ),
     )
     const { provider } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', vi.fn(), stream),
+      primary: target('openai:gpt-6-luna', vi.fn(), stream),
       fallbacks: [],
       maskPii: false,
       timeoutMs: 1_000,
@@ -470,7 +470,7 @@ describe('createGuardedProvider() — streaming', () => {
       ),
     )
     const { provider, guard } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', vi.fn(), () => broken),
+      primary: target('openai:gpt-6-luna', vi.fn(), () => broken),
       fallbacks: [
         target('anthropic:claude-haiku-4-5', vi.fn(), fallbackStream),
       ],
@@ -490,7 +490,7 @@ describe('createGuardedProvider() — streaming', () => {
     }
     const fallback = target('anthropic:claude-haiku-4-5', vi.fn(), vi.fn())
     const { provider: partial } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', vi.fn(), midway),
+      primary: target('openai:gpt-6-luna', vi.fn(), midway),
       fallbacks: [fallback],
       maskPii: false,
       timeoutMs: 1_000,
@@ -505,14 +505,14 @@ describe('createGuardedProvider() — streaming', () => {
     async function* refused(): AsyncGenerator<AiStreamChunk> {
       yield* []
       throw Object.assign(
-        new Error('Your organization must be verified to stream gpt-5'),
+        new Error('Your organization must be verified to stream gpt-6.2-sol'),
         { status: 400 },
       )
     }
     const { provider, guard } = createGuardedProvider({
-      primary: target('openai:gpt-5', vi.fn(), refused),
+      primary: target('openai:gpt-6.2-sol', vi.fn(), refused),
       fallbacks: [
-        target('openai:gpt-4o-mini', vi.fn(), () =>
+        target('openai:gpt-6-luna', vi.fn(), () =>
           chunks({ type: 'done', response: response('oi') }),
         ),
       ],
@@ -523,8 +523,8 @@ describe('createGuardedProvider() — streaming', () => {
     expect(out).toEqual([{ type: 'done', response: response('oi') }])
     expect(guard.report.failovers).toEqual([
       {
-        from: 'openai:gpt-5',
-        to: 'openai:gpt-4o-mini',
+        from: 'openai:gpt-6.2-sol',
+        to: 'openai:gpt-6-luna',
         reason: 'status_400',
       },
     ])
@@ -536,7 +536,7 @@ describe('createGuardedProvider() — streaming', () => {
       throw unavailable()
     }
     const { provider } = createGuardedProvider({
-      primary: target('openai:gpt-4o-mini', vi.fn(), down),
+      primary: target('openai:gpt-6-luna', vi.fn(), down),
       fallbacks: [],
       maskPii: false,
       timeoutMs: 1_000,

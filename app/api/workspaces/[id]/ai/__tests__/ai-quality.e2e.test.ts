@@ -29,7 +29,7 @@ async function seedTurn(workspaceId: string, userId: string) {
       conversationId: conversation.id,
       role: 'ASSISTANT',
       content: 'Quatro horas úteis.',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
     },
   })
 }
@@ -48,7 +48,7 @@ describe('POST/GET/DELETE /ai/feedback', () => {
     const first = (await created.json()).data
     expect(first).toMatchObject({
       rating: 'UP',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
     })
 
     const again = await postJson(

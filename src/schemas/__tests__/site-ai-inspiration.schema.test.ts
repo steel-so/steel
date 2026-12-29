@@ -77,9 +77,9 @@ describe('GenerateSiteSchema — inspiration and model (ADR 0071)', () => {
 
   it('accepts only known model keys', () => {
     expect(
-      GenerateSiteSchema.parse({ ...base, modelKey: 'openai:gpt-5-mini' })
+      GenerateSiteSchema.parse({ ...base, modelKey: 'openai:gpt-6.2-sol' })
         .modelKey,
-    ).toBe('openai:gpt-5-mini')
+    ).toBe('openai:gpt-6.2-sol')
     expect(
       GenerateSiteSchema.safeParse({ ...base, modelKey: 'openai:gpt-99' })
         .success,
@@ -94,10 +94,10 @@ describe('SiteSettingsSchema.aiGeneration', () => {
   it('is absent by default and survives a round trip', () => {
     expect(SiteSettingsSchema.parse({}).aiGeneration).toBeUndefined()
     const parsed = SiteSettingsSchema.parse({
-      aiGeneration: { modelKey: 'openai:gpt-5-mini', inspirationLinks: 2 },
+      aiGeneration: { modelKey: 'openai:gpt-6.2-sol', inspirationLinks: 2 },
     })
     expect(parsed.aiGeneration).toEqual({
-      modelKey: 'openai:gpt-5-mini',
+      modelKey: 'openai:gpt-6.2-sol',
       inspirationLinks: 2,
       inspirationRead: 0,
     })

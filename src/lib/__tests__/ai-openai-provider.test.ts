@@ -1,6 +1,7 @@
 import type OpenAI from 'openai'
 import { describe, expect, it, vi } from 'vitest'
 import { createOpenAiProvider } from '../ai/openai-provider'
+import type { AiChatRequest } from '../ai/types'
 
 function fakeClient(...responses: unknown[]) {
   const create = vi.fn()
@@ -10,6 +11,28 @@ function fakeClient(...responses: unknown[]) {
 }
 
 describe('createOpenAiProvider()', () => {
+  it('should report the cache reads and writes of the call', async () => {
+    const { client } = fakeClient({
+      output: [],
+      output_text: 'ok',
+      usage: {
+        input_tokens: 100,
+        output_tokens: 1,
+        input_tokens_details: { cached_tokens: 20, cache_write_tokens: 70 },
+      },
+    })
+    const { usage } = await createOpenAiProvider(client).chat({
+      model: 'gpt-6-luna',
+      messages: [{ role: 'user', content: 'Oi' }],
+    })
+    expect(usage).toEqual({
+      inputTokens: 100,
+      outputTokens: 1,
+      cachedInputTokens: 20,
+      cacheWriteInputTokens: 70,
+    })
+  })
+
   it('should send system + messages and return text and usage', async () => {
     const { client, create } = fakeClient({
       output: [
@@ -23,14 +46,14 @@ describe('createOpenAiProvider()', () => {
     })
 
     const result = await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       system: 'Seja breve',
       messages: [{ role: 'user', content: 'Oi' }],
     })
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         input: [
           { role: 'system', content: 'Seja breve' },
           { role: 'user', content: 'Oi' },
@@ -59,7 +82,7 @@ describe('createOpenAiProvider()', () => {
     })
 
     const result = await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Liste leads' }],
       webSearch: true,
       tools: [
@@ -100,7 +123,7 @@ describe('createOpenAiProvider()', () => {
     ]
 
     await createOpenAiProvider(client).chat({
-      model: 'gpt-5',
+      model: 'gpt-6.2-sol',
       messages: [
         { role: 'user', content: 'Oi' },
         {
@@ -128,7 +151,7 @@ describe('createOpenAiProvider()', () => {
     })
 
     await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [
         {
           role: 'user',
@@ -164,7 +187,7 @@ describe('createOpenAiProvider()', () => {
     })
 
     const result = await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'x' }],
     })
     expect(result.stopReason).toBe('refusal')
@@ -172,7 +195,7 @@ describe('createOpenAiProvider()', () => {
 })
 
 describe('createOpenAiProvider() reasoning effort', () => {
-  async function send(model: string) {
+  async function send(model: string, request: Partial<AiChatRequest>) {
     const { client, create } = fakeClient({
       output: [],
       output_text: 'ok',
@@ -181,16 +204,23 @@ describe('createOpenAiProvider() reasoning effort', () => {
     await createOpenAiProvider(client).chat({
       model,
       messages: [{ role: 'user', content: 'x' }],
-      reasoningEffort: 'low',
+      ...request,
     })
     return create.mock.calls[0][0]
   }
 
   it('sends the effort to a reasoning model', async () => {
-    expect((await send('gpt-5')).reasoning).toEqual({ effort: 'low' })
+    const params = await send('gpt-6.2-sol', { reasoningEffort: 'low' })
+    expect(params.reasoning).toEqual({ effort: 'low' })
   })
 
-  it('ignores the effort on a model that does not support it', async () => {
-    expect((await send('gpt-4o-mini')).reasoning).toBeUndefined()
+  it('turns reasoning off on a short call', async () => {
+    const params = await send('gpt-6-luna', { maxTokens: 60 })
+    expect(params.reasoning).toEqual({ effort: 'none' })
+    expect(params.max_output_tokens).toBe(60)
+  })
+
+  it('leaves the provider default on an uncapped call', async () => {
+    expect((await send('gpt-6-luna', {})).reasoning).toBeUndefined()
   })
 })

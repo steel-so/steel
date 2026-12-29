@@ -11,7 +11,6 @@ import {
   acceptsPdfInput,
   documentImportFileName,
   documentImportKey,
-  outlineMaxTokens,
 } from '@/src/lib/document-ai/constants'
 import {
   estimateDocumentAi,
@@ -356,15 +355,13 @@ describe('constants', () => {
     expect(documentImportFileName('  ')).toBe('arquivo')
   })
 
-  it('should know which models read PDFs and their output caps', () => {
+  it('should know which models read PDFs', () => {
     const claude = { provider: 'anthropic', model: 'claude-haiku-4-5' } as const
-    const gpt = { provider: 'openai', model: 'gpt-4.1-mini' } as const
+    const gpt = { provider: 'openai', model: 'gpt-6.1-terra' } as const
     const legacy = { provider: 'openai', model: 'o-legacy' } as const
     expect(acceptsPdfInput(claude)).toBe(true)
     expect(acceptsPdfInput(gpt)).toBe(true)
     expect(acceptsPdfInput(legacy)).toBe(false)
-    expect(outlineMaxTokens({ model: 'gpt-4o-mini' })).toBe(16_000)
-    expect(outlineMaxTokens({ model: 'claude-sonnet-5' })).toBe(48_000)
   })
 })
 

@@ -12,10 +12,10 @@ const AiMode = z.enum(['EXPLORE', 'AGENT', 'AUTOPILOT', 'TEST']).meta({
 })
 
 const AiChatModel = z.object({
-  key: z.string().meta({ example: 'openai:gpt-4o-mini' }),
+  key: z.string().meta({ example: 'openai:gpt-6.1-terra' }),
   provider: z.enum(['openai', 'anthropic']),
   providerLabel: z.string().meta({ example: 'OpenAI' }),
-  label: z.string().meta({ example: 'GPT-4o mini' }),
+  label: z.string().meta({ example: 'GPT-6.1 Terra' }),
   inputUsdPer1M: z.number().meta({
     description: 'US$ por 1M tokens de entrada (preço do provedor × margem).',
   }),
@@ -46,7 +46,7 @@ export const AiCapabilitiesDTO = dto(
     modelKey: z.string().nullable().meta({
       description:
         'Modelo padrão de uma conversa nova (`<provider>:<model>`; preferência do usuário → padrão do workspace). `null` sem modelo utilizável.',
-      example: 'openai:gpt-4o-mini',
+      example: 'openai:gpt-6.1-terra',
     }),
     models: z.array(AiChatModel).meta({
       description:

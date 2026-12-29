@@ -29,13 +29,13 @@ describe('toAiConversationDTO()', () => {
     const row = createFakeAiConversation({
       id: 'c1',
       pinnedAt: at(5),
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
     })
     expect(toAiConversationDTO(row)).toEqual({
       id: 'c1',
       title: 'Chamados da semana',
       mode: 'EXPLORE',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       agentId: null,
       pinnedAt: '2026-10-06T12:05:00.000Z',
       archivedAt: null,

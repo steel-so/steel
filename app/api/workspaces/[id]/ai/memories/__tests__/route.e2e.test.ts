@@ -97,10 +97,10 @@ describe('Steel AI memory routes', () => {
     await prisma.workspaceAiSettings.create({
       data: {
         workspaceId: workspace.id,
-        enabledModels: ['openai:gpt-4o-mini'],
-        crmAssistantModel: 'openai:gpt-4o-mini',
-        whatsappReplyModel: 'openai:gpt-4o-mini',
-        whatsappSentimentModel: 'openai:gpt-4o-mini',
+        enabledModels: ['openai:gpt-6-luna'],
+        crmAssistantModel: 'openai:gpt-6-luna',
+        whatsappReplyModel: 'openai:gpt-6-luna',
+        whatsappSentimentModel: 'openai:gpt-6-luna',
         memoryEnabled: false,
       },
     })

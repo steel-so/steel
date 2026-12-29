@@ -11,9 +11,9 @@ describe('toEffectiveAiSettings()', () => {
   it('should fall back to platform defaults when there is no row', () => {
     expect(toEffectiveAiSettings(null)).toEqual({
       enabledModels: AI_MODEL_CATALOG.map((m) => m.key),
-      crmAssistantModel: 'openai:gpt-4o-mini',
-      whatsappReplyModel: 'openai:gpt-4o-mini',
-      whatsappSentimentModel: 'openai:gpt-4o-mini',
+      crmAssistantModel: 'openai:gpt-6.1-terra',
+      whatsappReplyModel: 'openai:gpt-6-luna',
+      whatsappSentimentModel: 'openai:gpt-6-luna',
       monthlyQuotaUsd: 50,
       agentModeEnabled: true,
       aiEnabled: true,
@@ -39,7 +39,7 @@ describe('toEffectiveAiSettings()', () => {
       failoverEnabled: true,
     })
     expect(settings.whatsappSentimentModel).toBe('anthropic:claude-haiku-4-5')
-    expect(settings.whatsappReplyModel).toBe('openai:gpt-4o-mini')
+    expect(settings.whatsappReplyModel).toBe('openai:gpt-6-luna')
     expect(settings.crmAssistantModel).toBe('anthropic:claude-sonnet-5')
     // The agent default is resolved at call time, not frozen here.
     expect(settings.agentModel).toBeNull()
@@ -124,14 +124,14 @@ describe('toEffectiveAiSettings()', () => {
   it('should convert decimals and drop models no longer in the catalog', () => {
     const effective = toEffectiveAiSettings(
       createFakeWorkspaceAiSettings({
-        enabledModels: ['openai:gpt-4o-mini', 'openai:retired-model'],
+        enabledModels: ['openai:gpt-6-luna', 'openai:retired-model'],
         crmAssistantModel: 'openai:retired-model',
         monthlyQuotaUsd: new Prisma.Decimal('120.50'),
         usdPer1kTokens: new Prisma.Decimal('4.0000'),
       }),
     )
-    expect(effective.enabledModels).toEqual(['openai:gpt-4o-mini'])
-    expect(effective.crmAssistantModel).toBe('openai:gpt-4o-mini')
+    expect(effective.enabledModels).toEqual(['openai:gpt-6-luna'])
+    expect(effective.crmAssistantModel).toBe('openai:gpt-6.1-terra')
     expect(effective.monthlyQuotaUsd).toBe(120.5)
     // The legacy fixed rule column is not read anymore (ADR 0019).
     expect(effective).not.toHaveProperty('usdPer1kTokens')
@@ -143,7 +143,7 @@ describe('toWorkspaceAiSettingsDTO()', () => {
     workspaceId: 'ws1',
     settings: toEffectiveAiSettings(
       createFakeWorkspaceAiSettings({
-        enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+        enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
       }),
     ),
     periodStart: new Date('2026-09-01T00:00:00Z'),
@@ -180,8 +180,8 @@ describe('toWorkspaceAiSettingsDTO()', () => {
       usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 },
       costMargin: 1.5,
     })
-    const mini = dto.models.find((m) => m.key === 'openai:gpt-4o-mini')
-    expect(mini).toMatchObject({ inputUsdPer1M: 0.225, outputUsdPer1M: 0.9 })
+    const mini = dto.models.find((m) => m.key === 'openai:gpt-6-luna')
+    expect(mini).toMatchObject({ inputUsdPer1M: 0.15, outputUsdPer1M: 0.75 })
   })
 
   it('should summarize consumption against the quota', () => {

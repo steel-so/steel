@@ -37,7 +37,7 @@ function base(workspaceId: string, userId: string, targetId: string) {
     rating: 'UP' as const,
     reason: null,
     comment: null,
-    modelKey: 'openai:gpt-4o-mini',
+    modelKey: 'openai:gpt-6-luna',
     module: null,
   }
 }
@@ -144,7 +144,7 @@ describe('AiFeedbackRepository', () => {
     const message = await seedAiMessage(conversation.id, {
       role: 'ASSISTANT',
       content: 'Resposta',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
     })
     const found = expectOk(
       await AiFeedbackRepository.findAssistantMessage(message.id),
@@ -152,7 +152,7 @@ describe('AiFeedbackRepository', () => {
     expect(found).toMatchObject({
       id: message.id,
       role: 'ASSISTANT',
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       conversationWorkspaceId: workspace.id,
       conversationUserId: user.id,
     })

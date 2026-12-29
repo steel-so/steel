@@ -128,9 +128,9 @@ describe('toAiUsageOverviewDTO()', () => {
 
 describe('breakdown items', () => {
   it('labels models from the catalog, keeping unknown ids', () => {
-    expect(modelItem({ provider: 'openai', model: 'gpt-4o-mini' })).toEqual({
-      key: 'openai:gpt-4o-mini',
-      label: 'GPT-4o mini',
+    expect(modelItem({ provider: 'openai', model: 'gpt-6-luna' })).toEqual({
+      key: 'openai:gpt-6-luna',
+      label: 'GPT-6 Luna',
       detail: 'openai',
     })
     expect(modelItem({}).detail).toBeNull()
@@ -171,14 +171,14 @@ describe('toAiUsageAnalyticsDTO()', () => {
   const groups = [
     group({
       provider: 'openai',
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       feature: 'WHATSAPP_REPLY',
       module: null,
       costUsd: 1,
     }),
     group({
       provider: 'openai',
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       feature: 'STEEL_ASSISTANT',
       module: 'CRM',
       costUsd: 2,
@@ -217,7 +217,7 @@ describe('toAiUsageAnalyticsDTO()', () => {
     expect(dto.byModel.map((i) => [i.label, i.costUsd, i.calls])).toEqual([
       // Same cost: alphabetical.
       ['Claude Opus 5', 3, 1],
-      ['GPT-4o mini', 3, 2],
+      ['GPT-6 Luna', 3, 2],
     ])
     expect(dto.byModel[0].share).toBe(0.5)
     expect(dto.byFeature.map((i) => i.key)).toEqual([
@@ -266,7 +266,7 @@ describe('toAiUsageAnalyticsDTO()', () => {
       groups: [
         group({
           provider: 'openai',
-          model: 'gpt-5',
+          model: 'gpt-6.2-sol',
           feature: 'STEEL_AGENT',
           module: null,
           costUsd: 0,
@@ -302,14 +302,14 @@ describe('CSV', () => {
       userEmail: 'ana@x.com',
       feature: 'WHATSAPP_REPLY',
       provider: 'openai',
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       module: null,
       inputTokens: 10,
       outputTokens: 5,
       costUsd: 0.000004,
     }
     expect(toAiUsageCsvRow(row)).toBe(
-      '2026-10-02T10:00:00.000Z,Ana,ana@x.com,Resposta automática do WhatsApp,WHATSAPP_REPLY,openai,GPT-4o mini,Comunicação,10,5,0.000004\r\n',
+      '2026-10-02T10:00:00.000Z,Ana,ana@x.com,Resposta automática do WhatsApp,WHATSAPP_REPLY,openai,GPT-6 Luna,Comunicação,10,5,0.000004\r\n',
     )
     expect(
       toAiUsageCsvRow({ ...row, userName: null, userEmail: null }),
@@ -323,7 +323,7 @@ describe('CSV', () => {
         feature: 'ODD' as never,
         module: 'CRM',
       }),
-    ).toContain(',Automações (sem usuário),,ODD,ODD,openai,GPT-4o mini,CRM,')
+    ).toContain(',Automações (sem usuário),,ODD,ODD,openai,GPT-6 Luna,CRM,')
     expect(AI_USAGE_ROWS_CSV_HEADER).toHaveLength(11)
   })
 

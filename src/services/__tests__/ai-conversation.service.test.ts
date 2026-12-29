@@ -168,7 +168,9 @@ describe('AiConversationService', () => {
     conversations.createActive.mockResolvedValue(
       ok({ conversation, created: true }),
     )
-    expectOk(await AiConversationService.create('u1', 'ws1', { startNew: true }))
+    expectOk(
+      await AiConversationService.create('u1', 'ws1', { startNew: true }),
+    )
     expect(conversations.update).not.toHaveBeenCalled()
   })
 
@@ -637,7 +639,10 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
       ok(createFakeWorkspaceAiSettings({ autopilotEnabled: true })),
     )
     conversations.createActive.mockResolvedValue(
-      ok({ conversation: { ...conversation, mode: 'AUTOPILOT' }, created: true }),
+      ok({
+        conversation: { ...conversation, mode: 'AUTOPILOT' },
+        created: true,
+      }),
     )
     expect(
       expectOk(
@@ -649,29 +654,32 @@ describe('AiConversationService — Steel AI 2 switches and model', () => {
   it('create() should keep a usable model pick and refuse others', async () => {
     asMember()
     conversations.createActive.mockResolvedValue(
-      ok({ conversation: { ...conversation, modelKey: 'openai:gpt-5' }, created: true }),
+      ok({
+        conversation: { ...conversation, modelKey: 'openai:gpt-6.2-sol' },
+        created: true,
+      }),
     )
     expectOk(
       await AiConversationService.create('u1', 'ws1', {
         mode: 'EXPLORE',
-        modelKey: 'openai:gpt-5',
+        modelKey: 'openai:gpt-6.2-sol',
       }),
     )
     expect(conversations.createActive).toHaveBeenCalledWith(
-      expect.objectContaining({ modelKey: 'openai:gpt-5' }),
+      expect.objectContaining({ modelKey: 'openai:gpt-6.2-sol' }),
     )
 
     settings.findByWorkspace.mockResolvedValue(
       ok(
         createFakeWorkspaceAiSettings({
-          enabledModels: ['openai:gpt-4o-mini'],
+          enabledModels: ['openai:gpt-6-luna'],
         }),
       ),
     )
     expectErr(
       await AiConversationService.create('u1', 'ws1', {
         mode: 'EXPLORE',
-        modelKey: 'openai:gpt-5',
+        modelKey: 'openai:gpt-6.2-sol',
       }),
       'AI_MODEL_NOT_ENABLED',
     )

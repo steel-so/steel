@@ -62,7 +62,7 @@ const routes: RouteConfig[] = [
         contentType: 'text/csv',
         schema: { type: 'string' },
         example:
-          'data_utc,usuario,email,recurso,codigo_recurso,provedor,modelo,escopo,tokens_entrada,tokens_saida,custo_usd\r\n2026-10-02T10:00:00.000Z,Ana,ana@exemplo.com,Steel AI (assistente),STEEL_ASSISTANT,openai,GPT-4o mini,CRM,3200,450,0.00075\r\n',
+          'data_utc,usuario,email,recurso,codigo_recurso,provedor,modelo,escopo,tokens_entrada,tokens_saida,custo_usd\r\n2026-10-02T10:00:00.000Z,Ana,ana@exemplo.com,Steel AI (assistente),STEEL_ASSISTANT,openai,GPT-6.1 Terra,CRM,3200,450,0.00075\r\n',
         headers: {
           'Content-Disposition': {
             description:

@@ -47,9 +47,9 @@ const NOW = new Date('2026-10-18T11:10:00.000Z')
 const chat = vi.fn()
 const provider = { id: 'openai', chat, chatStream: vi.fn() } as AiProvider
 const model = {
-  key: 'openai:gpt-4o-mini',
+  key: 'openai:gpt-6-luna',
   provider: 'openai',
-  model: 'gpt-4o-mini',
+  model: 'gpt-6-luna',
 } as AiModelDefinition
 const CALL = { feature: 'PROACTIVE_DIGEST' as const, provider, model }
 
@@ -167,7 +167,7 @@ describe('phraseDigestIntro', () => {
     })
     expect(prepare).toHaveBeenCalledWith('ws1', 'PROACTIVE_DIGEST', 'u1')
     expect(chat).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gpt-4o-mini', maxTokens: 200 }),
+      expect.objectContaining({ model: 'gpt-6-luna', maxTokens: 200 }),
     )
     expect(record).toHaveBeenCalledWith(CALL, {
       workspaceId: 'ws1',

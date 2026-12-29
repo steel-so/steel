@@ -21,9 +21,9 @@ const SETTINGS: PlatformAiSettingsDTO = {
   updatedAt: null,
   models: [
     {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      label: 'GPT-4o mini',
+      label: 'GPT-6 Luna',
       inputUsdPer1M: 0.15,
       outputUsdPer1M: 0.6,
       cachedInputUsdPer1M: null,
@@ -52,7 +52,7 @@ describe('<AdminAiSettingsPanel />', () => {
     expect(
       (screen.getByLabelText('Margem (×)') as HTMLInputElement).value,
     ).toBe('1')
-    expect(screen.getByText('GPT-4o mini')).toBeTruthy()
+    expect(screen.getByText('GPT-6 Luna')).toBeTruthy()
     expect(screen.getByText('—')).toBeTruthy()
     expect(screen.getByText(/Usando o padrão da plataforma/)).toBeTruthy()
     expect(

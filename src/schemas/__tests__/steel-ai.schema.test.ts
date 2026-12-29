@@ -52,13 +52,13 @@ describe('steel-ai schemas', () => {
     expect(
       SendAiMessageSchema.parse({
         attachmentIds: ['a1'],
-        modelKey: 'openai:gpt-5',
+        modelKey: 'openai:gpt-6.2-sol',
         mode: 'AUTOPILOT',
       }),
     ).toEqual({
       content: '',
       attachmentIds: ['a1'],
-      modelKey: 'openai:gpt-5',
+      modelKey: 'openai:gpt-6.2-sol',
       mode: 'AUTOPILOT',
     })
     expect(

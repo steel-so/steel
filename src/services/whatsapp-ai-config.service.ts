@@ -7,7 +7,7 @@ import type { SaveWhatsAppAiConfigDTO } from '@/src/schemas/whatsapp-ai-config.s
 import type { WhatsAppAiConfigDTO } from '@/types/whatsapp-ai-config'
 import { assertModulePrivileged } from './authz'
 
-const DEFAULT_MODEL = 'gpt-4o-mini'
+const DEFAULT_MODEL = 'gpt-6-luna'
 const DEFAULT_PROMPT =
   'Você é um assistente de atendimento via WhatsApp. Seja educado, objetivo e ajude o cliente da melhor forma possível.'
 

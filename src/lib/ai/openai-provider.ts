@@ -1,6 +1,6 @@
 import type OpenAI from 'openai'
 import { AiProviderStreamError } from './guardrails/failover'
-import { aiModelSupportsEffort } from './models'
+import { aiReasoningPlan } from './models'
 import {
   type AiChatRequest,
   type AiChatResponse,
@@ -94,6 +94,11 @@ function buildParams(
     ),
   ]
 
+  const { effort, maxTokens } = aiReasoningPlan(
+    `openai:${request.model}`,
+    request,
+  )
+
   return {
     model: request.model,
     input: toInput(request.system, request.messages),
@@ -110,11 +115,10 @@ function buildParams(
         },
       },
     }),
-    ...(request.maxTokens && { max_output_tokens: request.maxTokens }),
-    ...(request.reasoningEffort &&
-      aiModelSupportsEffort(`openai:${request.model}`) && {
-        reasoning: { effort: request.reasoningEffort },
-      }),
+    ...(maxTokens && { max_output_tokens: maxTokens }),
+    ...(effort && {
+      reasoning: { effort: effort === 'off' ? ('none' as const) : effort },
+    }),
   }
 }
 
@@ -145,7 +149,9 @@ function toChatResponse(response: OpenAI.Responses.Response): AiChatResponse {
       item.content.some((part) => part.type === 'refusal'),
   )
   const text = outputText(response)
-  const cachedTokens = response.usage?.input_tokens_details?.cached_tokens ?? 0
+  const inputDetails = response.usage?.input_tokens_details
+  const cachedTokens = inputDetails?.cached_tokens ?? 0
+  const cacheWriteTokens = inputDetails?.cache_write_tokens ?? 0
 
   return {
     text,
@@ -161,6 +167,7 @@ function toChatResponse(response: OpenAI.Responses.Response): AiChatResponse {
       outputTokens: response.usage?.output_tokens ?? 0,
       // Automatic prompt caching: billed at the cached-input price.
       ...(cachedTokens > 0 && { cachedInputTokens: cachedTokens }),
+      ...(cacheWriteTokens > 0 && { cacheWriteInputTokens: cacheWriteTokens }),
     },
     stopReason:
       toolCalls.length > 0

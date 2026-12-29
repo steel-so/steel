@@ -200,10 +200,10 @@ function prepared(provider: AiProvider): PreparedAiCall {
     feature: 'STEEL_AGENT',
     provider,
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }
@@ -364,7 +364,7 @@ describe('executeSteelAgentSimulation — conversation', () => {
       passedCases: 1,
       failedCases: 0,
       avgScore: 92,
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       costUsd: 0.25,
     })
     expect(usage.record).toHaveBeenCalledTimes(1)

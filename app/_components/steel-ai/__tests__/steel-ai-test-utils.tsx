@@ -32,13 +32,13 @@ export function capabilities(
     agentModeEnabled: true,
     autopilotEnabled: false,
     modules: ['SERVICE_DESK', 'CRM', 'COMMUNICATION'],
-    modelKey: 'openai:gpt-4o-mini',
+    modelKey: 'openai:gpt-6-luna',
     models: [
       {
-        key: 'openai:gpt-4o-mini',
+        key: 'openai:gpt-6-luna',
         provider: 'openai',
         providerLabel: 'OpenAI',
-        label: 'GPT-4o mini',
+        label: 'GPT-6 Luna',
         inputUsdPer1M: 0.15,
         outputUsdPer1M: 0.6,
       },

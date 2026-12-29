@@ -44,7 +44,7 @@ function row(over: Partial<AiQualityFeedbackRow> = {}): AiQualityFeedbackRow {
     rating: 'DOWN',
     reason: 'incorrect',
     comment: '=SOMA(1)',
-    modelKey: 'openai:gpt-4o-mini',
+    modelKey: 'openai:gpt-6-luna',
     userId: VIEWER,
     userName: 'Ana',
     userEmail: 'ana@x.com',
@@ -83,7 +83,7 @@ describe('ai-quality mapper', () => {
     expect(approvalRate(0, 0)).toBeNull()
     expect(approvalRate(1, 4)).toBe(0.25)
     expect(modelLabel(null)).toBe(AI_QUALITY_NO_MODEL_LABEL)
-    expect(modelLabel('openai:gpt-4o-mini')).toBe('GPT-4o mini')
+    expect(modelLabel('openai:gpt-6-luna')).toBe('GPT-6 Luna')
     expect(modelLabel('acme:x')).toBe('acme:x')
   })
 
@@ -151,7 +151,7 @@ describe('ai-quality mapper', () => {
     expect(toAiQualityWorstItemDTO(row(), ctx, VIEWER, true)).toMatchObject({
       surfaceLabel: 'Chat do Steel AI',
       reasonLabel: 'Informação errada',
-      modelLabel: 'GPT-4o mini',
+      modelLabel: 'GPT-6 Luna',
       userName: 'Ana',
     })
     const bare = toAiQualityWorstItemDTO(
@@ -181,7 +181,7 @@ describe('ai-quality mapper', () => {
       groups: [
         {
           surface: 'STEEL_AI_MESSAGE',
-          modelKey: 'openai:gpt-4o-mini',
+          modelKey: 'openai:gpt-6-luna',
           rating: 'UP',
           count: 3,
         },
@@ -216,7 +216,7 @@ describe('ai-quality mapper', () => {
     ])
     expect(dto.byModel.map((m) => m.label)).toEqual([
       AI_QUALITY_NO_MODEL_LABEL,
-      'GPT-4o mini',
+      'GPT-6 Luna',
     ])
     expect(dto.daily).toEqual([
       { date: '2026-10-01', up: 0, down: 0, approvalRate: null },
@@ -269,7 +269,7 @@ describe('ai-eval mapper', () => {
         status: 'DONE',
         caseCount: 4,
         passedCount: 3,
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         promptOverride: 'rascunho',
         reason: 'model_change',
         startedAt: new Date('2026-10-18T12:00:00.000Z'),
@@ -278,7 +278,7 @@ describe('ai-eval mapper', () => {
     )
     expect(done).toMatchObject({
       passRate: 0.75,
-      modelLabel: 'GPT-4o mini',
+      modelLabel: 'GPT-6 Luna',
       hasPromptOverride: true,
       reason: 'model_change',
       startedBy: { id: 'user_1', name: 'Ana' },

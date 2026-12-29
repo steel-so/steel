@@ -240,10 +240,10 @@ const CLAUDE_MODEL = {
   outputUsdPer1M: 10,
 }
 const GPT_MODEL = {
-  key: 'openai:gpt-5-mini',
+  key: 'openai:gpt-6.1-terra',
   provider: 'openai' as const,
   providerLabel: 'OpenAI',
-  label: 'GPT-5 mini',
+  label: 'GPT-6.1 Terra',
   inputUsdPer1M: 0.25,
   outputUsdPer1M: 2,
 }
@@ -1076,16 +1076,16 @@ describe('SiteAiService.generateSite — model choice', () => {
     })
 
   it('passes the chosen model to the AI layer and records it', async () => {
-    ai.resolveModel.mockResolvedValue(resolved('openai:gpt-5-mini'))
+    ai.resolveModel.mockResolvedValue(resolved('openai:gpt-6.1-terra'))
     ai.prepare.mockResolvedValue(
       ok({
         feature: 'CRM_ASSISTANT',
         provider: provider as never,
         model: {
-          key: 'openai:gpt-5-mini',
+          key: 'openai:gpt-6.1-terra',
           provider: 'openai',
-          model: 'gpt-5-mini',
-          label: 'GPT-5 mini',
+          model: 'gpt-6.1-terra',
+          label: 'GPT-6.1 Terra',
         } as never,
       }),
     )
@@ -1094,24 +1094,24 @@ describe('SiteAiService.generateSite — model choice', () => {
         await SiteAiService.generateSite(
           ACTOR,
           WS,
-          brief({ modelKey: 'openai:gpt-5-mini' }),
+          brief({ modelKey: 'openai:gpt-6.1-terra' }),
         ),
       ),
     )
     expect(ai.resolveModel).toHaveBeenCalledWith(WS, 'CRM_ASSISTANT', ACTOR, [
-      'openai:gpt-5-mini',
+      'openai:gpt-6.1-terra',
     ])
     expect(ai.prepare).toHaveBeenCalledWith(WS, 'CRM_ASSISTANT', ACTOR, [
-      'openai:gpt-5-mini',
+      'openai:gpt-6.1-terra',
     ])
     expect(events.at(-1)).toMatchObject({
       type: 'done',
-      modelKey: 'openai:gpt-5-mini',
+      modelKey: 'openai:gpt-6.1-terra',
     })
     expect(created().site.settings).toMatchObject({
-      aiGeneration: { modelKey: 'openai:gpt-5-mini' },
+      aiGeneration: { modelKey: 'openai:gpt-6.1-terra' },
     })
-    expect(JSON.stringify(audit.mock.calls)).toContain('openai:gpt-5-mini')
+    expect(JSON.stringify(audit.mock.calls)).toContain('openai:gpt-6.1-terra')
   })
 
   it('uses the workspace default when no model is chosen', async () => {
@@ -1127,7 +1127,7 @@ describe('SiteAiService.generateSite — model choice', () => {
       await SiteAiService.generateSite(
         ACTOR,
         WS,
-        brief({ modelKey: 'openai:gpt-5' }),
+        brief({ modelKey: 'openai:gpt-6.1-terra' }),
       ),
       'AI_PROVIDER_UNAVAILABLE',
     )
@@ -1136,7 +1136,7 @@ describe('SiteAiService.generateSite — model choice', () => {
       await SiteAiService.generateSite(
         ACTOR,
         WS,
-        brief({ modelKey: 'openai:gpt-5' }),
+        brief({ modelKey: 'openai:gpt-6.1-terra' }),
       ),
       'AI_PROVIDER_UNAVAILABLE',
     )
@@ -1145,13 +1145,13 @@ describe('SiteAiService.generateSite — model choice', () => {
   })
 
   it('propagates the quota error of the chosen model', async () => {
-    ai.resolveModel.mockResolvedValue(resolved('openai:gpt-5-mini'))
+    ai.resolveModel.mockResolvedValue(resolved('openai:gpt-6.1-terra'))
     ai.prepare.mockResolvedValueOnce(err(aiQuotaExceeded(10, 10)))
     expectErr(
       await SiteAiService.generateSite(
         ACTOR,
         WS,
-        brief({ modelKey: 'openai:gpt-5-mini' }),
+        brief({ modelKey: 'openai:gpt-6.1-terra' }),
       ),
       'AI_QUOTA_EXCEEDED',
     )
@@ -1163,7 +1163,7 @@ describe('SiteAiService.generateSite — model choice', () => {
       await SiteAiService.generateSite(
         ACTOR,
         WS,
-        brief({ modelKey: 'openai:gpt-5-mini' }),
+        brief({ modelKey: 'openai:gpt-6.1-terra' }),
       ),
       'FEATURE_NOT_ENABLED',
     )
@@ -1176,7 +1176,7 @@ describe('SiteAiService.generateSite — model choice', () => {
       await SiteAiService.generateSite(
         ACTOR,
         WS,
-        brief({ modelKey: 'openai:gpt-5-mini' }),
+        brief({ modelKey: 'openai:gpt-6.1-terra' }),
       ),
     )
   })

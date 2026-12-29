@@ -2511,7 +2511,7 @@ model WhatsAppAiConfig {
   // de WorkspaceAiSettings. `encryptedOpenaiApiKey` e `model` não são mais
   // lidos; ficam só para não descartar dados já salvos.
   encryptedOpenaiApiKey String?  @map("encrypted_openai_api_key")
-  model                 String   @default("gpt-4o-mini")
+  model                 String   @default("gpt-6-luna")
   systemPrompt          String   @map("system_prompt")
   active                Boolean  @default(false)
   // Opt-in: lets the AI look at received images (Vision) and transcribe
@@ -5817,7 +5817,7 @@ model ChangelogRecipient {
 /// Ajustes de IA do workspace: modelos habilitados (chaves
 /// `"<provider>:<model>"` do catálogo em `src/lib/ai/models.ts`), modelo
 /// padrão por funcionalidade e cota mensal de consumo. Sem linha = padrões
-/// da plataforma (tudo habilitado, `openai:gpt-4o-mini`, US$ 50/mês).
+/// da plataforma (tudo habilitado, `DEFAULT_AI_TASK_MODELS`, US$ 50/mês).
 /// `usdPer1kTokens` está DEPRECIADO (ADR 0019): era a regra fixa de custo
 /// (1000 tokens = US$ 4,00) e não é mais lido. O custo agora vem do preço
 /// do modelo (`AI_MODEL_CATALOG`) × a margem da plataforma

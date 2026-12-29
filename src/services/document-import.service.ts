@@ -32,7 +32,7 @@ import {
   DOCUMENT_IMPORT_PDF_TYPE,
   documentImportFileName,
   documentImportKey,
-  outlineMaxTokens,
+  OUTLINE_MAX_TOKENS,
 } from '@/src/lib/document-ai/constants'
 import { estimateDocumentAi } from '@/src/lib/document-ai/estimate'
 import {
@@ -854,7 +854,7 @@ export const DocumentImportService = {
         model: call.value.model.model,
         system: input.value.system,
         content,
-        maxTokens: outlineMaxTokens(call.value.model),
+        maxTokens: OUTLINE_MAX_TOKENS,
         onUsage: meter.onUsage,
         onProgress,
         images: input.value.images.urls,

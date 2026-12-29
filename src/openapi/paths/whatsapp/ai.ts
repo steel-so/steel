@@ -33,7 +33,7 @@ export const aiRoutes: RouteConfig[] = [
     path: '/workspaces/{id}/whatsapp/ai-config',
     tags: [TAG],
     summary: 'Salvar configuração da IA',
-    description: `Upsert parcial: campos omitidos mantêm o valor salvo (na primeira gravação, padrão \`gpt-4o-mini\`, prompt genérico de atendimento, \`active: false\`, \`readMedia: false\`). Com \`active: true\` a IA responde automaticamente as conversas com \`aiActive\` (job \`whatsapp-ai-reply\` no worker), usando os documentos da base de conhecimento. A IA usa as chaves da plataforma e o provedor definido em Ajustes > Steel IA; \`openaiApiKey\` é legado — ainda é guardada cifrada, mas não é obrigatória e nunca é devolvida. Auditado. ${PRIVILEGED}`,
+    description: `Upsert parcial: campos omitidos mantêm o valor salvo (na primeira gravação, padrão \`gpt-6-luna\`, prompt genérico de atendimento, \`active: false\`, \`readMedia: false\`). Com \`active: true\` a IA responde automaticamente as conversas com \`aiActive\` (job \`whatsapp-ai-reply\` no worker), usando os documentos da base de conhecimento. A IA usa as chaves da plataforma e o provedor definido em Ajustes > Steel IA; \`openaiApiKey\` é legado — ainda é guardada cifrada, mas não é obrigatória e nunca é devolvida. Auditado. ${PRIVILEGED}`,
     body: SaveWhatsAppAiConfigSchema,
     responses: {
       200: { description: 'Configuração salva.', schema: WhatsAppAiConfigDTO },

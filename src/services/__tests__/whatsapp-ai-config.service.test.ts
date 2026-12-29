@@ -206,7 +206,7 @@ describe('WhatsAppAiConfigService failure paths and fallbacks', () => {
       'ws1',
       expect.objectContaining({
         encryptedOpenaiApiKey: null,
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         active: false,
         readMedia: false,
       }),

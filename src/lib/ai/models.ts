@@ -32,6 +32,8 @@ export interface AiModelPricing {
   outputUsdPer1M: number
   /** Price of input tokens served from the provider cache, when it reports them. */
   cachedInputUsdPer1M?: number
+  /** Price of input tokens written to the provider cache, when it charges them. */
+  cacheWriteUsdPer1M?: number
 }
 
 export interface AiModelDefinition {
@@ -43,6 +45,8 @@ export interface AiModelDefinition {
   pricing?: AiModelPricing
   /** The model accepts a reasoning effort (low / medium / high). */
   reasoningEffort?: boolean
+  /** The model can answer without reasoning. */
+  reasoningOff?: boolean
 }
 
 /** Closed list of reasoning efforts an agent may ask for. */
@@ -56,9 +60,10 @@ export const AI_REASONING_EFFORT_LABELS: Record<AiReasoningEffort, string> = {
 }
 
 /*
- * Prices (standard tier, text, US$ per 1M tokens), checked on 2026-10-06:
+ * Prices (standard tier, text, US$ per 1M tokens), OpenAI checked on
+ * 2026-12-29 and Anthropic on 2026-10-06:
  * - OpenAI: https://developers.openai.com/api/docs/pricing ("short context"
- *   input / cached input / output).
+ *   input / cached input / cache write / output).
  * - Anthropic: platform.claude.com pricing (model table cached 2026-09-25 in
  *   the official claude-api reference); cache reads cost 0.1x the input.
  * Update this table when a provider changes prices — `AiUsage.costUsd` is
@@ -66,49 +71,44 @@ export const AI_REASONING_EFFORT_LABELS: Record<AiReasoningEffort, string> = {
  */
 export const AI_MODEL_CATALOG = [
   {
-    key: 'openai:gpt-4o-mini',
+    key: 'openai:gpt-6-luna',
     provider: 'openai',
-    model: 'gpt-4o-mini',
-    label: 'GPT-4o mini',
-    pricing: {
-      inputUsdPer1M: 0.15,
-      outputUsdPer1M: 0.6,
-      cachedInputUsdPer1M: 0.075,
-    },
-  },
-  {
-    key: 'openai:gpt-4.1-mini',
-    provider: 'openai',
-    model: 'gpt-4.1-mini',
-    label: 'GPT-4.1 mini',
-    pricing: {
-      inputUsdPer1M: 0.4,
-      outputUsdPer1M: 1.6,
-      cachedInputUsdPer1M: 0.1,
-    },
-  },
-  {
-    key: 'openai:gpt-5-mini',
-    provider: 'openai',
-    model: 'gpt-5-mini',
+    model: 'gpt-6-luna',
     reasoningEffort: true,
-    label: 'GPT-5 mini',
+    reasoningOff: true,
+    label: 'GPT-6 Luna',
     pricing: {
-      inputUsdPer1M: 0.25,
-      outputUsdPer1M: 2,
-      cachedInputUsdPer1M: 0.025,
+      inputUsdPer1M: 0.1,
+      outputUsdPer1M: 0.5,
+      cachedInputUsdPer1M: 0.01,
+      cacheWriteUsdPer1M: 0.125,
     },
   },
   {
-    key: 'openai:gpt-5',
+    key: 'openai:gpt-6.1-terra',
     provider: 'openai',
-    model: 'gpt-5',
+    model: 'gpt-6.1-terra',
     reasoningEffort: true,
-    label: 'GPT-5',
+    reasoningOff: true,
+    label: 'GPT-6.1 Terra',
     pricing: {
-      inputUsdPer1M: 1.25,
+      inputUsdPer1M: 1,
+      outputUsdPer1M: 5,
+      cachedInputUsdPer1M: 0.05,
+      cacheWriteUsdPer1M: 1.25,
+    },
+  },
+  {
+    key: 'openai:gpt-6.2-sol',
+    provider: 'openai',
+    model: 'gpt-6.2-sol',
+    reasoningEffort: true,
+    label: 'GPT-6.2 Sol',
+    pricing: {
+      inputUsdPer1M: 2,
       outputUsdPer1M: 10,
-      cachedInputUsdPer1M: 0.125,
+      cachedInputUsdPer1M: 0.1,
+      cacheWriteUsdPer1M: 2.5,
     },
   },
   {
@@ -123,6 +123,7 @@ export const AI_MODEL_CATALOG = [
     provider: 'anthropic',
     model: 'claude-sonnet-5',
     reasoningEffort: true,
+    reasoningOff: true,
     label: 'Claude Sonnet 5',
     pricing: {
       inputUsdPer1M: 2,
@@ -135,6 +136,7 @@ export const AI_MODEL_CATALOG = [
     provider: 'anthropic',
     model: 'claude-opus-5',
     reasoningEffort: true,
+    reasoningOff: true,
     label: 'Claude Opus 5',
     pricing: {
       inputUsdPer1M: 5,
@@ -150,12 +152,6 @@ export const AI_MODEL_KEYS = AI_MODEL_CATALOG.map((m) => m.key) as [
   AiModelKey,
   ...AiModelKey[],
 ]
-
-/**
- * Padrão da plataforma: mantém o comportamento anterior (tudo em
- * `gpt-4o-mini`) para workspaces que ainda não configuraram a IA.
- */
-export const DEFAULT_AI_MODEL_KEY: AiModelKey = 'openai:gpt-4o-mini'
 
 /**
  * @deprecated Old fixed cost rule (1000 tokens = US$ 4,00), replaced by the
@@ -237,14 +233,21 @@ export const AI_TASK_CLASS_LABELS: Record<AiTaskClass, string> = {
   AGENT: 'Steel Agents',
 }
 
+/** Platform default of each task class, for workspaces that did not choose. */
+export const DEFAULT_AI_TASK_MODELS: Record<AiTaskClass, AiModelKey> = {
+  CLASSIFICATION: 'openai:gpt-6-luna',
+  CONVERSATION: 'openai:gpt-6-luna',
+  ASSISTANT: 'openai:gpt-6.1-terra',
+  AGENT: 'openai:gpt-6.1-terra',
+}
+
 export type AiModelTier = 'fast' | 'strong'
 
 /** Tier of each catalog model: the failover prefers one of the same tier. */
 export const AI_MODEL_TIER: Record<AiModelKey, AiModelTier> = {
-  'openai:gpt-4o-mini': 'fast',
-  'openai:gpt-4.1-mini': 'fast',
-  'openai:gpt-5-mini': 'fast',
-  'openai:gpt-5': 'strong',
+  'openai:gpt-6-luna': 'fast',
+  'openai:gpt-6.1-terra': 'strong',
+  'openai:gpt-6.2-sol': 'strong',
   'anthropic:claude-haiku-4-5': 'fast',
   'anthropic:claude-sonnet-5': 'strong',
   'anthropic:claude-opus-5': 'strong',
@@ -272,6 +275,29 @@ export const AI_TASK_TIMEOUT_MS: Record<AiTaskClass, number> = {
 /** Whether the catalog model `key` ("<provider>:<model>") takes an effort. */
 export function aiModelSupportsEffort(key: string): boolean {
   return CATALOG_BY_KEY.get(key)?.reasoningEffort === true
+}
+
+/** Up to this output cap, a call is sized for the visible answer alone. */
+export const SHORT_OUTPUT_MAX_TOKENS = 4_000
+/** Extra output for a short call to a model that always reasons. */
+export const REASONING_RESERVE_TOKENS = 2_000
+
+/**
+ * How a call to `key` reasons and how much it may write. The provider counts
+ * reasoning inside the output cap, so a short call answers without it: it
+ * could otherwise end before the first visible word.
+ */
+export function aiReasoningPlan(
+  key: string,
+  request: { reasoningEffort?: AiReasoningEffort; maxTokens?: number },
+): { effort?: AiReasoningEffort | 'off'; maxTokens?: number } {
+  const { reasoningEffort: effort, maxTokens } = request
+  if (!aiModelSupportsEffort(key)) return { maxTokens }
+  if (effort) return { effort, maxTokens }
+  if (!maxTokens || maxTokens > SHORT_OUTPUT_MAX_TOKENS) return { maxTokens }
+  return CATALOG_BY_KEY.get(key)?.reasoningOff
+    ? { effort: 'off', maxTokens }
+    : { effort: 'low', maxTokens: maxTokens + REASONING_RESERVE_TOKENS }
 }
 
 /** Efforts the catalog model `key` accepts; empty when it takes none. */

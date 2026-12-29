@@ -496,7 +496,7 @@ describe('runs', () => {
         ACTOR,
         WS,
         SET,
-        runInput({ modelKey: 'openai:gpt-5' }),
+        runInput({ modelKey: 'openai:gpt-6.2-sol' }),
       ),
       'AI_MODEL_NOT_ENABLED',
     )

@@ -72,7 +72,7 @@ export interface AiChatRequest {
   maxTokens?: number
   /**
    * Reasoning effort. Sent only when the provider adapter knows the model
-   * accepts it (see `aiModelSupportsEffort`); ignored otherwise.
+   * accepts it (see `aiReasoningPlan`); ignored otherwise.
    */
   reasoningEffort?: AiReasoningEffort
 }
@@ -83,6 +83,8 @@ export interface AiUsageTokens {
   outputTokens: number
   /** Part of `inputTokens` served from the provider cache, when reported. */
   cachedInputTokens?: number
+  /** Part of `inputTokens` written to the provider cache, when reported. */
+  cacheWriteInputTokens?: number
 }
 
 export type AiStopReason = 'end' | 'tool_use' | 'max_tokens' | 'refusal'

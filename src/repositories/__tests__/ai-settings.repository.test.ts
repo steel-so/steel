@@ -15,10 +15,10 @@ describe('WorkspaceAiSettingsRepository', () => {
 
     const created = expectOk(
       await WorkspaceAiSettingsRepository.upsert(workspace.id, {
-        enabledModels: ['openai:gpt-4o-mini'],
-        crmAssistantModel: 'openai:gpt-4o-mini',
-        whatsappReplyModel: 'openai:gpt-4o-mini',
-        whatsappSentimentModel: 'openai:gpt-4o-mini',
+        enabledModels: ['openai:gpt-6-luna'],
+        crmAssistantModel: 'openai:gpt-6-luna',
+        whatsappReplyModel: 'openai:gpt-6-luna',
+        whatsappSentimentModel: 'openai:gpt-6-luna',
       }),
     )
     expect(created.monthlyQuotaUsd.toNumber()).toBe(50)
@@ -51,7 +51,7 @@ describe('UserAiPreferenceRepository', () => {
       await UserAiPreferenceRepository.upsert(
         workspace.id,
         user.id,
-        'openai:gpt-4o-mini',
+        'openai:gpt-6-luna',
       ),
     )
     expectOk(

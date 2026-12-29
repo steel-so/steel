@@ -179,7 +179,7 @@ describe('createOpenAiProvider().chatStream()', () => {
 
     const chunks = await collect(
       createOpenAiProvider(client).chatStream({
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: 'Oi' }],
         maxTokens: 100,
       }),
@@ -221,7 +221,7 @@ describe('createOpenAiProvider().chatStream()', () => {
 
     const chunks = await collect(
       createOpenAiProvider(client).chatStream({
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         messages: [{ role: 'user', content: 'Oi' }],
       }),
     )
@@ -238,7 +238,7 @@ describe('createOpenAiProvider().chatStream()', () => {
 
   it('should carry the provider error code on stream failures', async () => {
     const request = {
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user' as const, content: 'Oi' }],
     }
     const failed = await collect(
@@ -265,7 +265,7 @@ describe('createOpenAiProvider().chatStream()', () => {
 
   it('should throw on failed responses, error events and a missing end', async () => {
     const request = {
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user' as const, content: 'Oi' }],
     }
     await expect(

@@ -85,10 +85,10 @@ function prepared(chat: AiProvider['chat']): PreparedAiCall {
     feature: 'PHONE_CALL_AI',
     provider: { id: 'openai', chat, chatStream: vi.fn() },
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     costMargin: 2,
   }
@@ -198,7 +198,7 @@ describe('PhoneCallAiService.process()', () => {
         sentiment: 'NEUTRAL',
         sentimentScore: 0.1,
         nextSteps: ['Enviar a segunda via do boleto'],
-        aiModel: 'openai:gpt-4o-mini',
+        aiModel: 'openai:gpt-6-luna',
         sdTicketId: 't1',
         crmPersonId: 'p1',
         crmOpportunityId: 'o1',

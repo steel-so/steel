@@ -204,8 +204,7 @@ describe('StartAiEvalRunSchema', () => {
 
   it('only accepts catalog models', () => {
     expect(
-      StartAiEvalRunSchema.safeParse({ modelKey: 'openai:gpt-4o-mini' })
-        .success,
+      StartAiEvalRunSchema.safeParse({ modelKey: 'openai:gpt-6-luna' }).success,
     ).toBe(true)
     expect(
       StartAiEvalRunSchema.safeParse({ modelKey: 'acme:nope' }).success,

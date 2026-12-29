@@ -113,11 +113,11 @@ describe('PlatformAiSettingsService.get()', () => {
     const dto = expectOk(await PlatformAiSettingsService.get('admin1'))
     expect(dto.costMargin).toBe(2)
     expect(dto.updatedAt).toBe('2026-10-06T12:00:00.000Z')
-    expect(dto.models.find((m) => m.key === 'openai:gpt-4o-mini')).toEqual(
+    expect(dto.models.find((m) => m.key === 'openai:gpt-6-luna')).toEqual(
       expect.objectContaining({
-        inputUsdPer1M: 0.15,
-        chargedInputUsdPer1M: 0.3,
-        chargedOutputUsdPer1M: 1.2,
+        inputUsdPer1M: 0.1,
+        chargedInputUsdPer1M: 0.2,
+        chargedOutputUsdPer1M: 1,
       }),
     )
   })
@@ -368,7 +368,7 @@ describe('PlatformAiSettingsService routing defaults (ADR 0042)', () => {
       await PlatformAiSettingsService.update('admin1', {
         costMargin: 1,
         taskModels: {
-          CLASSIFICATION: 'openai:gpt-4o-mini',
+          CLASSIFICATION: 'openai:gpt-6-luna',
           AGENT: 'anthropic:claude-opus-5',
           ASSISTANT: undefined,
         },
@@ -376,7 +376,7 @@ describe('PlatformAiSettingsService routing defaults (ADR 0042)', () => {
       }),
     )
     expect(dto.taskModels).toEqual({
-      CLASSIFICATION: 'openai:gpt-4o-mini',
+      CLASSIFICATION: 'openai:gpt-6-luna',
       CONVERSATION: null,
       ASSISTANT: null,
       AGENT: 'anthropic:claude-opus-5',

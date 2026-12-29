@@ -11,10 +11,10 @@ describe('UpdateWorkspaceAiSettingsSchema', () => {
 
   it('should accept a full payload', () => {
     const result = UpdateWorkspaceAiSettingsSchema.safeParse({
-      enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+      enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
       crmAssistantModel: 'anthropic:claude-sonnet-5',
-      whatsappReplyModel: 'openai:gpt-4o-mini',
-      whatsappSentimentModel: 'openai:gpt-4o-mini',
+      whatsappReplyModel: 'openai:gpt-6-luna',
+      whatsappSentimentModel: 'openai:gpt-6-luna',
       monthlyQuotaUsd: 120.5,
     })
     expect(result.success).toBe(true)
@@ -48,7 +48,7 @@ describe('UpdateWorkspaceAiSettingsSchema', () => {
   it('should reject duplicated models', () => {
     expect(
       UpdateWorkspaceAiSettingsSchema.safeParse({
-        enabledModels: ['openai:gpt-4o-mini', 'openai:gpt-4o-mini'],
+        enabledModels: ['openai:gpt-6-luna', 'openai:gpt-6-luna'],
       }).success,
     ).toBe(false)
   })

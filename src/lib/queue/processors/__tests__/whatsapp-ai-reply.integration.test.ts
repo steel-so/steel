@@ -220,7 +220,7 @@ describe('processWhatsappAiReply() — provider and quota', () => {
   it('should use the workspace default model and charge the ledger', async () => {
     const { workspace, conversation, message } = await seedFixtures()
     await seedWorkspaceAiSettings(workspace.id, {
-      enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-haiku-4-5'],
+      enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-haiku-4-5'],
       whatsappReplyModel: 'anthropic:claude-haiku-4-5',
     })
 

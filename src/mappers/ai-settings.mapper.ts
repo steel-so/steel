@@ -5,7 +5,8 @@ import {
   AI_PROVIDERS,
   type AiModelKey,
   type AiProviderId,
-  DEFAULT_AI_MODEL_KEY,
+  type AiTaskClass,
+  DEFAULT_AI_TASK_MODELS,
   DEFAULT_MONTHLY_QUOTA_USD,
   isAiModelKey,
 } from '@/src/lib/ai/models'
@@ -44,8 +45,8 @@ export interface EffectiveAiSettings {
   proactiveEnabled: boolean
 }
 
-function modelOrDefault(key: string): AiModelKey {
-  return isAiModelKey(key) ? key : DEFAULT_AI_MODEL_KEY
+function modelOrDefault(key: string, taskClass: AiTaskClass): AiModelKey {
+  return isAiModelKey(key) ? key : DEFAULT_AI_TASK_MODELS[taskClass]
 }
 
 /**
@@ -61,9 +62,11 @@ export function toEffectiveAiSettings(
     const task = defaults?.taskModels
     return {
       enabledModels: AI_MODEL_CATALOG.map((m) => m.key),
-      crmAssistantModel: task?.ASSISTANT ?? DEFAULT_AI_MODEL_KEY,
-      whatsappReplyModel: task?.CONVERSATION ?? DEFAULT_AI_MODEL_KEY,
-      whatsappSentimentModel: task?.CLASSIFICATION ?? DEFAULT_AI_MODEL_KEY,
+      crmAssistantModel: task?.ASSISTANT ?? DEFAULT_AI_TASK_MODELS.ASSISTANT,
+      whatsappReplyModel:
+        task?.CONVERSATION ?? DEFAULT_AI_TASK_MODELS.CONVERSATION,
+      whatsappSentimentModel:
+        task?.CLASSIFICATION ?? DEFAULT_AI_TASK_MODELS.CLASSIFICATION,
       monthlyQuotaUsd: DEFAULT_MONTHLY_QUOTA_USD,
       agentModeEnabled: true,
       aiEnabled: true,
@@ -80,9 +83,12 @@ export function toEffectiveAiSettings(
   return {
     // Descarta chaves que saíram do catálogo (modelo descontinuado).
     enabledModels: row.enabledModels.filter(isAiModelKey),
-    crmAssistantModel: modelOrDefault(row.crmAssistantModel),
-    whatsappReplyModel: modelOrDefault(row.whatsappReplyModel),
-    whatsappSentimentModel: modelOrDefault(row.whatsappSentimentModel),
+    crmAssistantModel: modelOrDefault(row.crmAssistantModel, 'ASSISTANT'),
+    whatsappReplyModel: modelOrDefault(row.whatsappReplyModel, 'CONVERSATION'),
+    whatsappSentimentModel: modelOrDefault(
+      row.whatsappSentimentModel,
+      'CLASSIFICATION',
+    ),
     monthlyQuotaUsd: row.monthlyQuotaUsd.toNumber(),
     agentModeEnabled: row.agentModeEnabled,
     aiEnabled: row.aiEnabled,

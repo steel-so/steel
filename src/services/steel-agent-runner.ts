@@ -7,7 +7,7 @@ import {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { currentPeriodStart } from '@/src/lib/ai/quota'
+import { addAiUsage, currentPeriodStart } from '@/src/lib/ai/quota'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
   type AiToolAccess,
@@ -533,8 +533,7 @@ export async function executeSteelAgentRun(
     await finish(run, from, 'FAILED', checked.error)
     return ok('failed')
   }
-  const { access, call, tools, policy, ownerRole, delegates, mention } =
-    checked
+  const { access, call, tools, policy, ownerRole, delegates, mention } = checked
 
   const claimed = await SteelAgentRunRepository.claim(run.id, from, {
     status: 'RUNNING',
@@ -1099,10 +1098,7 @@ export async function executeSteelAgentRun(
       })
       state.round++
       roundsThisPass++
-      usage.inputTokens += response.usage.inputTokens
-      usage.outputTokens += response.usage.outputTokens
-      usage.cachedInputTokens =
-        (usage.cachedInputTokens ?? 0) + (response.usage.cachedInputTokens ?? 0)
+      addAiUsage(usage, response.usage)
       if (response.text) lastText = response.text
       await recordGuard()
       await step({

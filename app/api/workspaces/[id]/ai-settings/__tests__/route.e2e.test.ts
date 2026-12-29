@@ -8,7 +8,7 @@ import {
 } from '@/src/__tests__/helpers/e2e'
 
 describe('Workspace AI settings', () => {
-  it('should return platform defaults (gpt-4o-mini, US$ 50/month) to a member', async () => {
+  it('should return platform defaults (gpt-6-luna, US$ 50/month) to a member', async () => {
     const { workspace } = await authenticatedOwner()
     const member = await addMember(workspace.id, 'MEMBER')
 
@@ -20,11 +20,11 @@ describe('Workspace AI settings', () => {
     const body = await res.json()
     expect(body.data).toEqual(
       expect.objectContaining({
-        crmAssistantModel: 'openai:gpt-4o-mini',
+        crmAssistantModel: 'openai:gpt-6-luna',
         monthlyQuotaUsd: 50,
         models: expect.arrayContaining([
           expect.objectContaining({
-            key: 'openai:gpt-4o-mini',
+            key: 'openai:gpt-6-luna',
             inputUsdPer1M: expect.any(Number),
           }),
         ]),
@@ -146,13 +146,13 @@ describe('Workspace AI settings', () => {
 
     await patchJson(
       `/api/workspaces/${workspace.id}/ai-settings`,
-      { enabledModels: ['openai:gpt-4o-mini'] },
+      { enabledModels: ['openai:gpt-6-luna'] },
       user.cookie,
     )
 
     const res = await putJson(
       `/api/workspaces/${workspace.id}/ai-settings/preference`,
-      { modelKey: 'openai:gpt-5' },
+      { modelKey: 'openai:gpt-6.2-sol' },
       member.cookie,
     )
     expect(res.status).toBe(422)

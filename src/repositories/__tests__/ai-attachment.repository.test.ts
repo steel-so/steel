@@ -171,7 +171,7 @@ describe('Steel AI 2 — claimed actions and usage scope', () => {
         userId: user.id,
         feature: 'STEEL_ASSISTANT',
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         inputTokens: 10,
         outputTokens: 5,
         costUsd: 0.01,

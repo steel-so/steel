@@ -159,9 +159,9 @@ describe('AiKnowledgeSourceRepository', () => {
       data: {
         workspaceId: off.id,
         enabledModels: [],
-        crmAssistantModel: 'openai:gpt-4o-mini',
-        whatsappReplyModel: 'openai:gpt-4o-mini',
-        whatsappSentimentModel: 'openai:gpt-4o-mini',
+        crmAssistantModel: 'openai:gpt-6-luna',
+        whatsappReplyModel: 'openai:gpt-6-luna',
+        whatsappSentimentModel: 'openai:gpt-6-luna',
         aiEnabled: false,
       },
     })

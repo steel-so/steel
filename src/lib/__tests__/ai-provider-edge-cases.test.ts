@@ -30,8 +30,8 @@ describe('parseToolArguments()', () => {
 
 describe('AI model catalog', () => {
   it('should find catalog models by key', () => {
-    expect(findAiModel('openai:gpt-4o-mini')?.key).toBe('openai:gpt-4o-mini')
-    expect(isAiModelKey('openai:gpt-4o-mini')).toBe(true)
+    expect(findAiModel('openai:gpt-6-luna')?.key).toBe('openai:gpt-6-luna')
+    expect(isAiModelKey('openai:gpt-6-luna')).toBe(true)
   })
 
   it('should reject unknown keys', () => {
@@ -53,7 +53,7 @@ describe('createOpenAiProvider() — edge cases', () => {
     const { client, create } = fakeClient({ output: [], output_text: 'ok' })
 
     await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [
         { role: 'user', content: 'Oi' },
         {
@@ -102,7 +102,7 @@ describe('createOpenAiProvider() — edge cases', () => {
     const { client, create } = fakeClient({ output: [], output_text: '' })
 
     await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Oi' }],
       toolChoice: 'auto',
     })
@@ -117,7 +117,7 @@ describe('createOpenAiProvider() — edge cases', () => {
     })
 
     const result = await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Oi' }],
       maxTokens: 10,
     })
@@ -142,7 +142,7 @@ describe('createOpenAiProvider() — edge cases', () => {
     })
 
     const result = await createOpenAiProvider(client).chat({
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Liste' }],
     })
 

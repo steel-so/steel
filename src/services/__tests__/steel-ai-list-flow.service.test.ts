@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import {
   createFakeAiConversation,
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
-import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -213,10 +213,10 @@ function prepared(provider: AiProvider): PreparedAiCall {
     feature: 'STEEL_ASSISTANT',
     provider,
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }
@@ -327,7 +327,6 @@ const call = (id: string, name: string, args = {}): AiToolCall => ({
   arguments: args,
 })
 
-
 const lists = vi.mocked(CrmMailingListService)
 const crmLeads = vi.mocked(CrmLeadService)
 const launchService = vi.mocked(CrmCampaignLaunchService)
@@ -423,34 +422,34 @@ describe('Steel AI list flow in AGENT mode (fake model)', () => {
     expect(lists.create).not.toHaveBeenCalled()
   })
 
-  it.each([
-    'crie a lista qa-lista-a',
-    'cria uma lista chamada qa-lista-c',
-  ])('offers the list tools and not the lead search for "%s"', async (text) => {
-    const fake = setup({
-      rounds: [
-        {
-          response: {
-            toolCalls: [
-              call('c1', 'crm_create_mailing_list', { name: 'qa-lista-a' }),
-            ],
+  it.each(['crie a lista qa-lista-a', 'cria uma lista chamada qa-lista-c'])(
+    'offers the list tools and not the lead search for "%s"',
+    async (text) => {
+      const fake = setup({
+        rounds: [
+          {
+            response: {
+              toolCalls: [
+                call('c1', 'crm_create_mailing_list', { name: 'qa-lista-a' }),
+              ],
+            },
           },
-        },
-        { response: { text: 'Proposta pronta.' } },
-      ],
-      conversationOverrides: { mode: 'AGENT', title: 'x' },
-    })
+          { response: { text: 'Proposta pronta.' } },
+        ],
+        conversationOverrides: { mode: 'AGENT', title: 'x' },
+      })
 
-    const events = await send({ content: text })
+      const events = await send({ content: text })
 
-    const offered = (fake.requests[0]?.tools ?? []).map((t) => t.name)
-    expect(offered).toContain('crm_create_mailing_list')
-    expect(offered).toContain('crm_add_leads_to_list')
-    expect(offered).not.toContain('crm_list_leads')
-    expect(offered).not.toContain('ws_search')
-    expect(types(events)).toContain('action.pending')
-    expect(lists.create).not.toHaveBeenCalled()
-  })
+      const offered = (fake.requests[0]?.tools ?? []).map((t) => t.name)
+      expect(offered).toContain('crm_create_mailing_list')
+      expect(offered).toContain('crm_add_leads_to_list')
+      expect(offered).not.toContain('crm_list_leads')
+      expect(offered).not.toContain('ws_search')
+      expect(types(events)).toContain('action.pending')
+      expect(lists.create).not.toHaveBeenCalled()
+    },
+  )
 
   it('proposes adding a lead given by phone, with no lead search first', async () => {
     const fake = setup({

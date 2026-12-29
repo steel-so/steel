@@ -202,12 +202,12 @@ describe('AiConversationRepository', () => {
 
     const updated = expectOk(
       await AiConversationRepository.update(created.id, {
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         mode: 'EXPLORE',
       }),
     )
     expect(updated.title).toBe('A')
-    expect(updated.modelKey).toBe('openai:gpt-4o-mini')
+    expect(updated.modelKey).toBe('openai:gpt-6-luna')
   })
 })
 
@@ -230,7 +230,7 @@ describe('AiMessageRepository', () => {
           content: '2',
           toolCalls: [{ id: 'c1', name: 'x', arguments: {} }],
           raw: { provider: 'openai', content: [] },
-          modelKey: 'openai:gpt-4o-mini',
+          modelKey: 'openai:gpt-6-luna',
           inputTokens: 10,
           outputTokens: 5,
         },

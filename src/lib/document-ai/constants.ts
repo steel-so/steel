@@ -49,12 +49,9 @@ export const DOCUMENT_IMPORT_MAX_TEXT_CHARS = 300_000
  * model gets the text of each page instead.
  */
 const OPENAI_PDF_MODELS = new Set([
-  'gpt-4o',
-  'gpt-4o-mini',
-  'gpt-4.1',
-  'gpt-4.1-mini',
-  'gpt-5',
-  'gpt-5-mini',
+  'gpt-6-luna',
+  'gpt-6.1-terra',
+  'gpt-6.2-sol',
 ])
 
 export function acceptsPdfInput(
@@ -65,21 +62,10 @@ export function acceptsPdfInput(
 }
 
 /**
- * Output cap of the outline call. A faithful 60-page document is long, so
- * the cap is the most the model allows (bounded), not the usual 16k.
+ * Output cap of the outline call: a faithful 60-page document is long, so it
+ * is well above the usual 16k. Every catalog model allows it.
  */
-const MAX_OUTPUT_BY_MODEL: Record<string, number> = {
-  'gpt-4o-mini': 16_000,
-  'gpt-4o': 16_000,
-  'gpt-4.1-mini': 32_000,
-  'gpt-4.1': 32_000,
-  'claude-haiku-4-5': 48_000,
-}
-const DEFAULT_MAX_OUTPUT = 48_000
-
-export function outlineMaxTokens(model: Pick<AiModelDefinition, 'model'>) {
-  return MAX_OUTPUT_BY_MODEL[model.model] ?? DEFAULT_MAX_OUTPUT
-}
+export const OUTLINE_MAX_TOKENS = 48_000
 
 /** Model calls per import: the first answer plus one repair turn. */
 export const DOCUMENT_AI_MAX_ATTEMPTS = 2

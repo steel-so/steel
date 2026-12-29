@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import {
   createFakeAiConversation,
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
-import { createFakeSteelAgentWithRelations } from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -195,10 +195,10 @@ function prepared(provider: AiProvider): PreparedAiCall {
     feature: 'STEEL_ASSISTANT',
     provider,
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }
@@ -308,7 +308,6 @@ const call = (id: string, name: string, args = {}): AiToolCall => ({
   name,
   arguments: args,
 })
-
 
 const launchService = vi.mocked(CrmCampaignLaunchService)
 const campaignRepo = vi.mocked(CrmCampaignRepository)
@@ -435,7 +434,9 @@ describe('launch guided by the campaign the chat just created (fake model)', () 
       rounds: [
         {
           response: {
-            toolCalls: [call('c1', 'crm_campaign_propose_launch', { startMode: 'NOW' })],
+            toolCalls: [
+              call('c1', 'crm_campaign_propose_launch', { startMode: 'NOW' }),
+            ],
           },
         },
         { response: { text: 'Confirme na tela.' } },

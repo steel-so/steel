@@ -786,10 +786,9 @@
                           {
                             "type": "string",
                             "enum": [
-                              "openai:gpt-4o-mini",
-                              "openai:gpt-4.1-mini",
-                              "openai:gpt-5-mini",
-                              "openai:gpt-5",
+                              "openai:gpt-6-luna",
+                              "openai:gpt-6.1-terra",
+                              "openai:gpt-6.2-sol",
                               "anthropic:claude-haiku-4-5",
                               "anthropic:claude-sonnet-5",
                               "anthropic:claude-opus-5"
@@ -805,10 +804,9 @@
                           {
                             "type": "string",
                             "enum": [
-                              "openai:gpt-4o-mini",
-                              "openai:gpt-4.1-mini",
-                              "openai:gpt-5-mini",
-                              "openai:gpt-5",
+                              "openai:gpt-6-luna",
+                              "openai:gpt-6.1-terra",
+                              "openai:gpt-6.2-sol",
                               "anthropic:claude-haiku-4-5",
                               "anthropic:claude-sonnet-5",
                               "anthropic:claude-opus-5"
@@ -824,10 +822,9 @@
                           {
                             "type": "string",
                             "enum": [
-                              "openai:gpt-4o-mini",
-                              "openai:gpt-4.1-mini",
-                              "openai:gpt-5-mini",
-                              "openai:gpt-5",
+                              "openai:gpt-6-luna",
+                              "openai:gpt-6.1-terra",
+                              "openai:gpt-6.2-sol",
                               "anthropic:claude-haiku-4-5",
                               "anthropic:claude-sonnet-5",
                               "anthropic:claude-opus-5"
@@ -843,10 +840,9 @@
                           {
                             "type": "string",
                             "enum": [
-                              "openai:gpt-4o-mini",
-                              "openai:gpt-4.1-mini",
-                              "openai:gpt-5-mini",
-                              "openai:gpt-5",
+                              "openai:gpt-6-luna",
+                              "openai:gpt-6.1-terra",
+                              "openai:gpt-6.2-sol",
                               "anthropic:claude-haiku-4-5",
                               "anthropic:claude-sonnet-5",
                               "anthropic:claude-opus-5"
@@ -23827,10 +23823,9 @@
                     "items": {
                       "type": "string",
                       "enum": [
-                        "openai:gpt-4o-mini",
-                        "openai:gpt-4.1-mini",
-                        "openai:gpt-5-mini",
-                        "openai:gpt-5",
+                        "openai:gpt-6-luna",
+                        "openai:gpt-6.1-terra",
+                        "openai:gpt-6.2-sol",
                         "anthropic:claude-haiku-4-5",
                         "anthropic:claude-sonnet-5",
                         "anthropic:claude-opus-5"
@@ -23840,10 +23835,9 @@
                   "crmAssistantModel": {
                     "type": "string",
                     "enum": [
-                      "openai:gpt-4o-mini",
-                      "openai:gpt-4.1-mini",
-                      "openai:gpt-5-mini",
-                      "openai:gpt-5",
+                      "openai:gpt-6-luna",
+                      "openai:gpt-6.1-terra",
+                      "openai:gpt-6.2-sol",
                       "anthropic:claude-haiku-4-5",
                       "anthropic:claude-sonnet-5",
                       "anthropic:claude-opus-5"
@@ -23852,10 +23846,9 @@
                   "whatsappReplyModel": {
                     "type": "string",
                     "enum": [
-                      "openai:gpt-4o-mini",
-                      "openai:gpt-4.1-mini",
-                      "openai:gpt-5-mini",
-                      "openai:gpt-5",
+                      "openai:gpt-6-luna",
+                      "openai:gpt-6.1-terra",
+                      "openai:gpt-6.2-sol",
                       "anthropic:claude-haiku-4-5",
                       "anthropic:claude-sonnet-5",
                       "anthropic:claude-opus-5"
@@ -23864,10 +23857,9 @@
                   "whatsappSentimentModel": {
                     "type": "string",
                     "enum": [
-                      "openai:gpt-4o-mini",
-                      "openai:gpt-4.1-mini",
-                      "openai:gpt-5-mini",
-                      "openai:gpt-5",
+                      "openai:gpt-6-luna",
+                      "openai:gpt-6.1-terra",
+                      "openai:gpt-6.2-sol",
                       "anthropic:claude-haiku-4-5",
                       "anthropic:claude-sonnet-5",
                       "anthropic:claude-opus-5"
@@ -23905,10 +23897,9 @@
                       {
                         "type": "string",
                         "enum": [
-                          "openai:gpt-4o-mini",
-                          "openai:gpt-4.1-mini",
-                          "openai:gpt-5-mini",
-                          "openai:gpt-5",
+                          "openai:gpt-6-luna",
+                          "openai:gpt-6.1-terra",
+                          "openai:gpt-6.2-sol",
                           "anthropic:claude-haiku-4-5",
                           "anthropic:claude-sonnet-5",
                           "anthropic:claude-opus-5"
@@ -23999,10 +23990,9 @@
                       {
                         "type": "string",
                         "enum": [
-                          "openai:gpt-4o-mini",
-                          "openai:gpt-4.1-mini",
-                          "openai:gpt-5-mini",
-                          "openai:gpt-5",
+                          "openai:gpt-6-luna",
+                          "openai:gpt-6.1-terra",
+                          "openai:gpt-6.2-sol",
                           "anthropic:claude-haiku-4-5",
                           "anthropic:claude-sonnet-5",
                           "anthropic:claude-opus-5"
@@ -28743,7 +28733,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "data_utc,usuario,email,recurso,codigo_recurso,provedor,modelo,escopo,tokens_entrada,tokens_saida,custo_usd\r\n2026-10-02T10:00:00.000Z,Ana,ana@exemplo.com,Steel AI (assistente),STEEL_ASSISTANT,openai,GPT-4o mini,CRM,3200,450,0.00075\r\n"
+                "example": "data_utc,usuario,email,recurso,codigo_recurso,provedor,modelo,escopo,tokens_entrada,tokens_saida,custo_usd\r\n2026-10-02T10:00:00.000Z,Ana,ana@exemplo.com,Steel AI (assistente),STEEL_ASSISTANT,openai,GPT-6.1 Terra,CRM,3200,450,0.00075\r\n"
               }
             }
           },
@@ -85901,10 +85891,9 @@
                   "modelKey": {
                     "type": "string",
                     "enum": [
-                      "openai:gpt-4o-mini",
-                      "openai:gpt-4.1-mini",
-                      "openai:gpt-5-mini",
-                      "openai:gpt-5",
+                      "openai:gpt-6-luna",
+                      "openai:gpt-6.1-terra",
+                      "openai:gpt-6.2-sol",
                       "anthropic:claude-haiku-4-5",
                       "anthropic:claude-sonnet-5",
                       "anthropic:claude-opus-5"
@@ -157798,7 +157787,7 @@
         "tags": ["Comunicação · IA"],
         "summary": "Salvar configuração da IA",
         "operationId": "patchWorkspacesByIdWhatsappAiConfig",
-        "description": "Upsert parcial: campos omitidos mantêm o valor salvo (na primeira gravação, padrão `gpt-4o-mini`, prompt genérico de atendimento, `active: false`, `readMedia: false`). Com `active: true` a IA responde automaticamente as conversas com `aiActive` (job `whatsapp-ai-reply` no worker), usando os documentos da base de conhecimento. A IA usa as chaves da plataforma e o provedor definido em Ajustes > Steel IA; `openaiApiKey` é legado — ainda é guardada cifrada, mas não é obrigatória e nunca é devolvida. Auditado. Módulo **Comunicação** habilitado; restrito a OWNER/ADMIN do workspace.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Upsert parcial: campos omitidos mantêm o valor salvo (na primeira gravação, padrão `gpt-6-luna`, prompt genérico de atendimento, `active: false`, `readMedia: false`). Com `active: true` a IA responde automaticamente as conversas com `aiActive` (job `whatsapp-ai-reply` no worker), usando os documentos da base de conhecimento. A IA usa as chaves da plataforma e o provedor definido em Ajustes > Steel IA; `openaiApiKey` é legado — ainda é guardada cifrada, mas não é obrigatória e nunca é devolvida. Auditado. Módulo **Comunicação** habilitado; restrito a OWNER/ADMIN do workspace.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -226374,7 +226363,7 @@
           },
           "modelKey": {
             "description": "Modelo padrão de uma conversa nova (`<provider>:<model>`; preferência do usuário → padrão do workspace). `null` sem modelo utilizável.",
-            "example": "openai:gpt-4o-mini",
+            "example": "openai:gpt-6.1-terra",
             "type": ["string", "null"]
           },
           "models": {
@@ -226384,7 +226373,7 @@
               "properties": {
                 "key": {
                   "type": "string",
-                  "example": "openai:gpt-4o-mini"
+                  "example": "openai:gpt-6.1-terra"
                 },
                 "provider": {
                   "type": "string",
@@ -226396,7 +226385,7 @@
                 },
                 "label": {
                   "type": "string",
-                  "example": "GPT-4o mini"
+                  "example": "GPT-6.1 Terra"
                 },
                 "inputUsdPer1M": {
                   "type": "number",
@@ -290016,7 +290005,7 @@
           },
           "model": {
             "type": "string",
-            "example": "gpt-4o-mini"
+            "example": "gpt-6-luna"
           },
           "systemPrompt": {
             "type": "string"

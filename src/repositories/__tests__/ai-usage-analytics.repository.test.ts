@@ -18,7 +18,7 @@ async function seedLedger() {
     seedUser({ name: 'Bob' }),
   ])
   await Promise.all([
-    // 2026-09-02 (UTC): Ana gpt-4o-mini CRM + background WhatsApp.
+    // 2026-09-02 (UTC): Ana gpt-6-luna CRM + background WhatsApp.
     seedAiUsage(workspace.id, {
       userId: ana.id,
       feature: 'STEEL_ASSISTANT',
@@ -102,7 +102,7 @@ describe('AiUsageAnalyticsRepository', () => {
       expect.arrayContaining([
         {
           provider: 'openai',
-          model: 'gpt-4o-mini',
+          model: 'gpt-6-luna',
           feature: 'STEEL_ASSISTANT',
           module: 'CRM',
           costUsd: 2,

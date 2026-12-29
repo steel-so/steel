@@ -703,7 +703,7 @@ export const WhatsAppAiConfigDTO = dto(
     .object({
       id: z.string(),
       workspaceId: z.string(),
-      model: z.string().meta({ example: 'gpt-4o-mini' }),
+      model: z.string().meta({ example: 'gpt-6-luna' }),
       systemPrompt: z.string(),
       active: z.boolean(),
       readMedia: z.boolean().meta({

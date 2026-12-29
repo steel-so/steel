@@ -109,10 +109,10 @@ function preparedCall(chat: AiProvider['chat']): PreparedAiCall {
     feature: 'WHATSAPP_REPLY',
     provider: { id: 'openai', chat, chatStream: vi.fn() },
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }

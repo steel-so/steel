@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeAiMemory } from '@/src/__tests__/factories/ai-skill-memory.factory'
 import {
+  createFakeSteelAgentTool,
+  createFakeSteelAgentWithRelations,
+} from '@/src/__tests__/factories/steel-agent.factory'
+import {
   createFakeAiConversation,
   createFakeAiMessage,
   createFakeAiPendingAction,
 } from '@/src/__tests__/factories/steel-ai.factory'
-import {
-  createFakeSteelAgentTool,
-  createFakeSteelAgentWithRelations,
-} from '@/src/__tests__/factories/steel-agent.factory'
 import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -136,12 +136,12 @@ import {
 } from '@/src/services/ai-usage.service'
 import { resolveChatAgent } from '../steel-agent-chat'
 import { ensureSystemAgent } from '../steel-agent-system'
-import { SteelAiMentionService } from '../steel-ai-mention.service'
 import {
   dominantModule,
   STEEL_AI_MAX_TOOL_ROUNDS,
   SteelAiChatService,
 } from '../steel-ai-chat.service'
+import { SteelAiMentionService } from '../steel-ai-mention.service'
 
 const attachmentService = vi.mocked(AiAttachmentService)
 const attachmentRepo = vi.mocked(AiAttachmentRepository)
@@ -242,10 +242,10 @@ function prepared(provider: AiProvider): PreparedAiCall {
     feature: 'STEEL_ASSISTANT',
     provider,
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai',
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 4,
   }
@@ -499,7 +499,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
         id: start.messageId,
         role: 'ASSISTANT',
         content: 'Olá, Ana!',
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
       }),
     )
 
@@ -526,7 +526,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
       scope: { module: null, conversationId: 'conv1' },
     })
     expect(conversations.update).toHaveBeenCalledWith('conv1', {
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
     })
   })
 
@@ -1047,7 +1047,9 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     })
     const events = await send({ content: 'Criar campanha' })
     expect(fake.chatStream).toHaveBeenCalledTimes(2)
-    expect(textOf(events)).toBe('Preencha o card abaixo para montar a campanha.')
+    expect(textOf(events)).toBe(
+      'Preencha o card abaixo para montar a campanha.',
+    )
   })
 
   it('should stop at the round limit forcing a text answer', async () => {
@@ -1055,7 +1057,9 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
       { length: STEEL_AI_MAX_TOOL_ROUNDS },
       (_, i) => ({
         // Argumentos distintos por rodada: a mesma chamada repetida é barrada.
-        response: { toolCalls: [call(`c${i}`, 'sd_list_tickets', { page: i })] },
+        response: {
+          toolCalls: [call(`c${i}`, 'sd_list_tickets', { page: i })],
+        },
       }),
     )
     const fake = setup({ rounds, conversationOverrides: { title: 'x' } })
@@ -1201,10 +1205,10 @@ describe('SteelAiChatService.capabilities()', () => {
     aiUsage.resolveModel.mockResolvedValue(
       ok({
         settings: {
-          enabledModels: ['openai:gpt-4o-mini'],
-          crmAssistantModel: 'openai:gpt-4o-mini',
-          whatsappReplyModel: 'openai:gpt-4o-mini',
-          whatsappSentimentModel: 'openai:gpt-4o-mini',
+          enabledModels: ['openai:gpt-6-luna'],
+          crmAssistantModel: 'openai:gpt-6-luna',
+          whatsappReplyModel: 'openai:gpt-6-luna',
+          whatsappSentimentModel: 'openai:gpt-6-luna',
           monthlyQuotaUsd: 50,
           usdPer1kTokens: 4,
           agentModeEnabled: true,
@@ -1219,10 +1223,10 @@ describe('SteelAiChatService.capabilities()', () => {
           proactiveEnabled: true,
         },
         model: {
-          key: 'openai:gpt-4o-mini',
+          key: 'openai:gpt-6-luna',
           provider: 'openai',
-          model: 'gpt-4o-mini',
-          label: 'GPT-4o mini',
+          model: 'gpt-6-luna',
+          label: 'GPT-6 Luna',
         },
       }),
     )
@@ -1240,16 +1244,16 @@ describe('SteelAiChatService.capabilities()', () => {
       agentModeEnabled: true,
       autopilotEnabled: false,
       modules: ['SERVICE_DESK', 'COMMUNICATION'],
-      modelKey: 'openai:gpt-4o-mini',
+      modelKey: 'openai:gpt-6-luna',
       models: [
         {
-          key: 'openai:gpt-4o-mini',
+          key: 'openai:gpt-6-luna',
           provider: 'openai',
           providerLabel: 'OpenAI',
-          label: 'GPT-4o mini',
+          label: 'GPT-6 Luna',
           // Provider price × platform margin (2).
-          inputUsdPer1M: 0.3,
-          outputUsdPer1M: 1.2,
+          inputUsdPer1M: 0.2,
+          outputUsdPer1M: 1,
         },
       ],
       attachments: expect.objectContaining({ maxPerMessage: 5 }),
@@ -1378,7 +1382,10 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
   it('should prefer the saved model of the system agent, still validated by prepare', async () => {
     setup({
       rounds: [{ response: { text: 'Ok.' } }],
-      conversationOverrides: { agentId: 'sys1', modelKey: 'openai:gpt-5' },
+      conversationOverrides: {
+        agentId: 'sys1',
+        modelKey: 'openai:gpt-6.2-sol',
+      },
     })
     vi.mocked(resolveChatAgent).mockResolvedValue(
       ok({ ...SYSTEM_AGENT, modelKey: 'anthropic:claude-sonnet-5' }),
@@ -1390,7 +1397,7 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
       'ws1',
       'STEEL_ASSISTANT',
       'u1',
-      ['anthropic:claude-sonnet-5', undefined, 'openai:gpt-5'],
+      ['anthropic:claude-sonnet-5', undefined, 'openai:gpt-6.2-sol'],
     )
   })
 
@@ -1781,14 +1788,14 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
   it('should use and keep the model picked for the conversation', async () => {
     setup({
       rounds: [{ response: { text: 'ok' } }],
-      conversationOverrides: { title: 'x', modelKey: 'openai:gpt-5' },
+      conversationOverrides: { title: 'x', modelKey: 'openai:gpt-6.2-sol' },
     })
     await send({ content: 'Oi', modelKey: 'anthropic:claude-sonnet-5' })
     expect(aiUsage.prepare).toHaveBeenCalledWith(
       'ws1',
       'STEEL_ASSISTANT',
       'u1',
-      ['anthropic:claude-sonnet-5', 'openai:gpt-5'],
+      ['anthropic:claude-sonnet-5', 'openai:gpt-6.2-sol'],
     )
     expect(conversations.update).toHaveBeenCalledWith('conv1', {
       modelKey: 'anthropic:claude-sonnet-5',
@@ -1799,7 +1806,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
         meta: expect.objectContaining({ fields: ['modelKey'] }),
       }),
     )
-    // The prepared call fell back to gpt-4o-mini; the pick is kept.
+    // The prepared call fell back to gpt-6-luna; the pick is kept.
     expect(conversations.update).toHaveBeenLastCalledWith('conv1', {
       modelKey: 'anthropic:claude-sonnet-5',
     })
@@ -1808,12 +1815,12 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
   it('should ignore a model key outside the catalog and keep the stored pick', async () => {
     setup({
       rounds: [{ response: { text: 'ok' } }],
-      conversationOverrides: { title: 'x', modelKey: 'openai:gpt-5' },
+      conversationOverrides: { title: 'x', modelKey: 'openai:gpt-6.2-sol' },
     })
     await send({ content: 'Oi', modelKey: 'acme:nope' })
     expect(conversations.update).toHaveBeenCalledTimes(1)
     expect(conversations.update).toHaveBeenCalledWith('conv1', {
-      modelKey: 'openai:gpt-5',
+      modelKey: 'openai:gpt-6.2-sol',
     })
   })
 
@@ -1946,10 +1953,10 @@ describe('SteelAiChatService.capabilities() — switches', () => {
     aiUsage.resolveModel.mockResolvedValue(
       ok({
         settings: {
-          enabledModels: ['openai:gpt-4o-mini'],
-          crmAssistantModel: 'openai:gpt-4o-mini',
-          whatsappReplyModel: 'openai:gpt-4o-mini',
-          whatsappSentimentModel: 'openai:gpt-4o-mini',
+          enabledModels: ['openai:gpt-6-luna'],
+          crmAssistantModel: 'openai:gpt-6-luna',
+          whatsappReplyModel: 'openai:gpt-6-luna',
+          whatsappSentimentModel: 'openai:gpt-6-luna',
           monthlyQuotaUsd: 50,
           agentModeEnabled: true,
           aiEnabled: true,
@@ -2359,32 +2366,32 @@ describe('SteelAiChatService.sendMessage() — agent default mode and effort', (
     expect(fake.chatStream.mock.calls[0][0].reasoningEffort).toBeFalsy()
   })
 
-  it.each([
-    'crm_apollo_propose_import',
-    'crm_campaign_propose_launch',
-  ])('should keep %s as a pending action when the agent chatMode is AUTOPILOT', async (name) => {
-    // An agent chat only offers the tools the agent was given.
-    agentWith({
-      chatMode: 'AUTOPILOT',
-      tools: [createFakeSteelAgentTool({ toolName: name, mode: 'AUTO' })],
-    })
-    const execute = vi.fn()
-    tools.list = [readTool, { ...writeTool, name, execute }]
-    setup({
-      rounds: [
-        { response: { toolCalls: [call('c1', name, {})] } },
-        { response: { text: 'Aguardando confirmação.' } },
-      ],
-      conversationOverrides: { agentId: 'a1', title: 'x' },
-    })
-    mockedAccess.mockResolvedValue(ok(AUTOPILOT_ACCESS))
+  it.each(['crm_apollo_propose_import', 'crm_campaign_propose_launch'])(
+    'should keep %s as a pending action when the agent chatMode is AUTOPILOT',
+    async (name) => {
+      // An agent chat only offers the tools the agent was given.
+      agentWith({
+        chatMode: 'AUTOPILOT',
+        tools: [createFakeSteelAgentTool({ toolName: name, mode: 'AUTO' })],
+      })
+      const execute = vi.fn()
+      tools.list = [readTool, { ...writeTool, name, execute }]
+      setup({
+        rounds: [
+          { response: { toolCalls: [call('c1', name, {})] } },
+          { response: { text: 'Aguardando confirmação.' } },
+        ],
+        conversationOverrides: { agentId: 'a1', title: 'x' },
+      })
+      mockedAccess.mockResolvedValue(ok(AUTOPILOT_ACCESS))
 
-    const events = await send({ content: 'Execute' })
+      const events = await send({ content: 'Execute' })
 
-    expect(types(events)).toContain('action.pending')
-    expect(types(events)).not.toContain('action.executed')
-    expect(execute).not.toHaveBeenCalled()
-  })
+      expect(types(events)).toContain('action.pending')
+      expect(types(events)).not.toContain('action.executed')
+      expect(execute).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('SteelAiChatService.sendMessage() — choice cards', () => {

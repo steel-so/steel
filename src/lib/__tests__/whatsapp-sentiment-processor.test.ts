@@ -62,7 +62,7 @@ describe('processWhatsappSentiment', () => {
         reason: 'provider_failed',
         detail: 'x',
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
       },
     })
 

@@ -22,7 +22,7 @@ const MINI = {
 
 describe('priceAiUsage()', () => {
   it('should charge input and output at the model price per 1M tokens', () => {
-    // 12k in + 500 out on gpt-4o-mini: 0.0018 + 0.0003
+    // 12k in + 500 out at the MINI price: 0.0018 + 0.0003
     expect(priceAiUsage(MINI, { inputTokens: 12_000, outputTokens: 500 })).toBe(
       0.0021,
     )
@@ -42,6 +42,20 @@ describe('priceAiUsage()', () => {
         cachedInputTokens: 400_000,
       }),
     ).toBe(0.12) // 600k × 0.15 + 400k × 0.075
+  })
+
+  it('should bill cache writes at their own price, beside the reads', () => {
+    expect(
+      priceAiUsage(
+        { ...MINI, cacheWriteUsdPer1M: 0.2 },
+        {
+          inputTokens: 1_000_000,
+          outputTokens: 0,
+          cachedInputTokens: 400_000,
+          cacheWriteInputTokens: 500_000,
+        },
+      ),
+    ).toBe(0.145) // 100k × 0.15 + 400k × 0.075 + 500k × 0.2
   })
 
   it('should bill cached input as regular input without a cached price', () => {
@@ -76,7 +90,7 @@ describe('priceAiUsage()', () => {
 
   it('should make a typical Steel AI turn cost cents, not dollars', () => {
     // Integrator smoke: 23k input tokens per turn priced at US$ 92 before.
-    const cost = priceAiUsage(aiModelPricing({ key: 'openai:gpt-4o-mini' }), {
+    const cost = priceAiUsage(aiModelPricing({ key: 'openai:gpt-6-luna' }), {
       inputTokens: 23_000,
       outputTokens: 800,
     })
@@ -133,6 +147,12 @@ describe('addAiUsage()', () => {
       outputTokens: 22,
       cachedInputTokens: 5,
     })
+    addAiUsage(total, {
+      inputTokens: 5,
+      outputTokens: 0,
+      cacheWriteInputTokens: 4,
+    })
+    expect(total.cacheWriteInputTokens).toBe(4)
   })
 })
 

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { addAiUsage } from '@/src/lib/ai/quota'
 import {
   type AiToolAccess,
   availableTools,
@@ -83,13 +84,6 @@ interface CaseOutcome {
 
 const errorMessage = (cause: unknown) =>
   cause instanceof Error ? cause.message : String(cause)
-
-function addUsage(total: AiUsageTokens, extra: AiUsageTokens) {
-  total.inputTokens += extra.inputTokens
-  total.outputTokens += extra.outputTokens
-  total.cachedInputTokens =
-    (total.cachedInputTokens ?? 0) + (extra.cachedInputTokens ?? 0)
-}
 
 /** Why the simulation cannot start, or null when it can. */
 async function preflight(
@@ -276,7 +270,7 @@ async function runCase(input: {
           toolChoice: forceText ? ('none' as const) : ('auto' as const),
         }),
       })
-      addUsage(caseUsage, response.usage)
+      addAiUsage(caseUsage, response.usage)
       messages.push(response.message)
       text = response.text
       if (response.toolCalls.length === 0) break
@@ -323,7 +317,7 @@ async function runCase(input: {
           jsonSchema: CUSTOMER_TURN_SCHEMA,
           maxTokens: 500,
         })
-        addUsage(caseUsage, response.usage)
+        addAiUsage(caseUsage, response.usage)
         const next = parseCustomerTurn(response.text)
         if (next.end || !next.message) {
           endReason = next.end
@@ -371,7 +365,7 @@ async function runCase(input: {
       jsonSchema: JUDGE_SCHEMA,
       maxTokens: 1_500,
     })
-    addUsage(caseUsage, judged.usage)
+    addAiUsage(caseUsage, judged.usage)
     const judgement = parseJudgement(judged.text, criteria)
 
     if (!judgement) {
@@ -439,7 +433,7 @@ async function runCase(input: {
     userId: null,
     usage: caseUsage,
   })
-  addUsage(usage, caseUsage)
+  addAiUsage(usage, caseUsage)
   return { ...outcome, costUsd }
 }
 

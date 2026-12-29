@@ -46,7 +46,7 @@ const NOW = new Date('2026-10-18T12:00:00.000Z')
 const clock = () => NOW
 const chat = vi.fn()
 
-function prepared(key = 'openai:gpt-4o-mini') {
+function prepared(key = 'openai:gpt-6-luna') {
   return {
     feature: 'AI_EVAL',
     provider: { id: 'openai', chat, chatStream: vi.fn() },
@@ -133,9 +133,7 @@ describe('executeAiEvalRun', () => {
       async (_ws, _f, userId) =>
         ok(
           prepared(
-            userId === null
-              ? 'openai:gpt-4o-mini'
-              : 'anthropic:claude-sonnet-5',
+            userId === null ? 'openai:gpt-6-luna' : 'anthropic:claude-sonnet-5',
           ),
         ) as never,
     )
@@ -182,7 +180,7 @@ describe('executeAiEvalRun', () => {
     expect(repo.finishRun).toHaveBeenCalledWith('r1', {
       status: 'DONE',
       modelKey: 'anthropic:claude-sonnet-5',
-      judgeModelKey: 'openai:gpt-4o-mini',
+      judgeModelKey: 'openai:gpt-6-luna',
       caseCount: 2,
       passedCount: 1,
       failedCount: 1,
@@ -484,7 +482,7 @@ describe('executeAiEvalRun', () => {
       expect.objectContaining({
         status: 'FAILED',
         passedCount: 1,
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
       }),
     )
   })

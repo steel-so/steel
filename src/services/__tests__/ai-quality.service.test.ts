@@ -45,7 +45,7 @@ function feedback(id: string): AiQualityFeedbackRow {
     rating: 'DOWN',
     reason: 'incorrect',
     comment: null,
-    modelKey: 'openai:gpt-4o-mini',
+    modelKey: 'openai:gpt-6-luna',
     userId: ACTOR,
     userName: 'Ana',
     userEmail: 'ana@x.com',
@@ -74,13 +74,13 @@ beforeEach(() => {
     ok([
       {
         surface: 'STEEL_AI_MESSAGE',
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         rating: 'UP',
         count: 3,
       },
       {
         surface: 'STEEL_AI_MESSAGE',
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
         rating: 'DOWN',
         count: 1,
       },
@@ -269,7 +269,7 @@ describe('AiQualityService.exportCsv', () => {
         view: 'model',
       }),
     )
-    expect(await collect(model.chunks)).toContain('GPT-4o mini')
+    expect(await collect(model.chunks)).toContain('GPT-6 Luna')
     repo.groupRatings.mockResolvedValueOnce(ok([]))
     const empty = expectOk(
       await AiQualityService.exportCsv(ACTOR, WS, {

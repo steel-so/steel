@@ -104,3 +104,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0086 | [Uma engine de busca do Apollo para o modal e a Steel IA](./0086-uma-engine-de-busca-do-apollo.md) | Proposta | 2026-12-19 |
 | 0087 | [Seletor de modo volta ao chat do Steel AI](./0087-seletor-de-modo-no-chat-do-steel-ai.md) | Proposta | 2026-12-19 |
 | 0088 | [Gate em estágios, imagem única e smoke na homologação](./0088-gate-em-estagios-imagem-unica-e-smoke.md) | Proposta | 2026-12-29 |
+| 0089 | [Modelos GPT-6 e raciocínio desligado nas respostas curtas](./0089-modelos-gpt-6-e-raciocinio-por-chamada.md) | Aceita | 2026-12-29 |

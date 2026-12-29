@@ -33,7 +33,7 @@ export function createFakeSdAiTriageRecord(
   return {
     suggestions: createFakeSdAiClassification(),
     applied: ['categoryId'],
-    model: 'openai:gpt-4o-mini',
+    model: 'openai:gpt-6-luna',
     at: FIXED.toISOString(),
     ...overrides,
   }

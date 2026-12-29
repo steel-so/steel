@@ -47,7 +47,7 @@ function row(id: string): AiUsageExportRow {
     userEmail: 'ana@x.com',
     feature: 'STEEL_ASSISTANT',
     provider: 'openai',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     module: 'CRM',
     inputTokens: 10,
     outputTokens: 5,
@@ -72,7 +72,7 @@ beforeEach(() => {
     ok([
       {
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'gpt-6-luna',
         feature: 'STEEL_ASSISTANT',
         module: null,
         costUsd: 1,
@@ -169,7 +169,7 @@ describe('AiUsageAnalyticsService.analytics()', () => {
     expect(usageRepo.groupByUser).not.toHaveBeenCalled()
     expect(usageRepo.findUsers).toHaveBeenCalledWith([])
     expect(dto.byUser).toBeNull()
-    expect(dto.byModel[0].label).toBe('GPT-4o mini')
+    expect(dto.byModel[0].label).toBe('GPT-6 Luna')
     expect(dto.canViewWorkspace).toBe(false)
   })
 
@@ -345,7 +345,7 @@ describe('AiUsageAnalyticsService.exportCsv()', () => {
   })
 
   it.each([
-    ['model', 'openai:gpt-4o-mini,GPT-4o mini,openai,2,100,10,1,100'],
+    ['model', 'openai:gpt-6-luna,GPT-6 Luna,openai,2,100,10,1,100'],
     ['feature', 'STEEL_ASSISTANT,Steel AI (assistente),,2,100,10,1,100'],
     ['module', 'PLATFORM,Plataforma,,2,100,10,1,100'],
   ] as const)('exports the %s aggregate', async (view, line) => {

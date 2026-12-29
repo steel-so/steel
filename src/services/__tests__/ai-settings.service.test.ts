@@ -104,7 +104,7 @@ describe('AiSettingsService', () => {
 
       const dto = expectOk(await AiSettingsService.get('u1', 'ws1'))
       expect(dto.canManage).toBe(false)
-      expect(dto.crmAssistantModel).toBe('openai:gpt-4o-mini')
+      expect(dto.crmAssistantModel).toBe('openai:gpt-6.1-terra')
       expect(dto.monthlyQuotaUsd).toBe(50)
       expect(dto.providers.find((p) => p.id === 'anthropic')?.available).toBe(
         false,
@@ -138,7 +138,7 @@ describe('AiSettingsService', () => {
 
       const dto = expectOk(
         await AiSettingsService.update('u1', 'ws1', {
-          enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+          enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
           crmAssistantModel: 'anthropic:claude-sonnet-5',
           monthlyQuotaUsd: 120,
         }),
@@ -146,9 +146,9 @@ describe('AiSettingsService', () => {
       expect(mockedSettingsRepo.upsert).toHaveBeenCalledWith(
         'ws1',
         expect.objectContaining({
-          enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+          enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
           crmAssistantModel: 'anthropic:claude-sonnet-5',
-          whatsappReplyModel: 'openai:gpt-4o-mini',
+          whatsappReplyModel: 'openai:gpt-6-luna',
           monthlyQuotaUsd: 120,
         }),
       )
@@ -392,13 +392,13 @@ describe('AiSettingsService', () => {
       withState({
         anthropicAvailable: false,
         settings: createFakeWorkspaceAiSettings({
-          enabledModels: ['openai:gpt-4o-mini'],
+          enabledModels: ['openai:gpt-6-luna'],
         }),
       })
 
       expectErr(
         await AiSettingsService.update('u1', 'ws1', {
-          enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-opus-5'],
+          enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-opus-5'],
         }),
         'AI_PROVIDER_UNAVAILABLE',
       )
@@ -410,7 +410,7 @@ describe('AiSettingsService', () => {
       asRole('MEMBER')
       withState({
         settings: createFakeWorkspaceAiSettings({
-          enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+          enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
         }),
       })
 
@@ -430,7 +430,7 @@ describe('AiSettingsService', () => {
       asRole('MEMBER')
       withState({
         settings: createFakeWorkspaceAiSettings({
-          enabledModels: ['openai:gpt-4o-mini'],
+          enabledModels: ['openai:gpt-6-luna'],
         }),
       })
 
@@ -448,7 +448,7 @@ describe('AiSettingsService', () => {
       withState({
         anthropicAvailable: false,
         settings: createFakeWorkspaceAiSettings({
-          enabledModels: ['openai:gpt-4o-mini', 'anthropic:claude-sonnet-5'],
+          enabledModels: ['openai:gpt-6-luna', 'anthropic:claude-sonnet-5'],
         }),
       })
 
@@ -515,12 +515,12 @@ describe('AiSettingsService failure paths', () => {
     asRole('MEMBER')
     withState()
     mockedPreferenceRepo.find.mockResolvedValue(
-      ok(createFakeUserAiPreference({ modelKey: 'openai:gpt-4o-mini' })),
+      ok(createFakeUserAiPreference({ modelKey: 'openai:gpt-6-luna' })),
     )
 
     const dto = expectOk(await AiSettingsService.get('u1', 'ws1'))
 
-    expect(dto.userPreference).toBe('openai:gpt-4o-mini')
+    expect(dto.userPreference).toBe('openai:gpt-6-luna')
   })
 
   it('update() should propagate a settings lookup failure', async () => {
@@ -540,17 +540,17 @@ describe('AiSettingsService failure paths', () => {
 
     expectOk(
       await AiSettingsService.update('u1', 'ws1', {
-        enabledModels: ['openai:gpt-4o-mini', 'openai:gpt-5-mini'],
-        whatsappReplyModel: 'openai:gpt-5-mini',
-        whatsappSentimentModel: 'openai:gpt-5-mini',
+        enabledModels: ['openai:gpt-6.1-terra', 'openai:gpt-6.2-sol'],
+        whatsappReplyModel: 'openai:gpt-6.2-sol',
+        whatsappSentimentModel: 'openai:gpt-6.2-sol',
       }),
     )
 
     expect(mockedSettingsRepo.upsert).toHaveBeenCalledWith(
       'ws1',
       expect.objectContaining({
-        whatsappReplyModel: 'openai:gpt-5-mini',
-        whatsappSentimentModel: 'openai:gpt-5-mini',
+        whatsappReplyModel: 'openai:gpt-6.2-sol',
+        whatsappSentimentModel: 'openai:gpt-6.2-sol',
       }),
     )
   })
@@ -599,7 +599,7 @@ describe('AiSettingsService failure paths', () => {
 
     expectErr(
       await AiSettingsService.setUserPreference('u1', 'ws1', {
-        modelKey: 'openai:gpt-4o-mini',
+        modelKey: 'openai:gpt-6-luna',
       }),
       'DATABASE_ERROR',
     )
@@ -643,7 +643,7 @@ describe('AiSettingsService failure paths', () => {
 
     it('should reject an agent model that is not enabled', async () => {
       asRole('OWNER')
-      // The factory enables gpt-4o-mini and Claude Sonnet 5 only.
+      // The factory enables gpt-6-luna and Claude Sonnet 5 only.
       withState({ settings: createFakeWorkspaceAiSettings() })
       expectErr(
         await AiSettingsService.update('u1', 'ws1', {

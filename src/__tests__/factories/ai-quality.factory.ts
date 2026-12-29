@@ -31,7 +31,7 @@ export function createFakeAiFeedback(
     rating: 'UP',
     reason: null,
     comment: null,
-    modelKey: 'openai:gpt-4o-mini',
+    modelKey: 'openai:gpt-6-luna',
     module: null,
     createdAt: NOW,
     updatedAt: NOW,

@@ -22,7 +22,7 @@ function day(date: string, workspaceUsd: number): AiUsageDailyCost {
 function group(overrides: Partial<AiUsageGroupRow>): AiUsageGroupRow {
   return {
     provider: 'openai',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     feature: 'STEEL_ASSISTANT',
     module: null,
     costUsd: 1,
@@ -130,7 +130,7 @@ describe('toAiUsageWeeklyReport()', () => {
   it('ranks models, features, modules and members (automations left out)', () => {
     const report = build()
     expect(report.topModels.map((item) => item.label)).toEqual([
-      'GPT-4o mini',
+      'GPT-6 Luna',
       'Claude Sonnet 5',
     ])
     expect(report.topModels[0]).toMatchObject({ costUsd: 6, share: 0.6 })

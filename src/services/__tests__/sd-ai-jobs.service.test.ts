@@ -108,10 +108,10 @@ function preparedCall() {
     feature: 'SERVICEDESK_TRIAGE' as const,
     provider: { id: 'openai' as const, chat, chatStream: vi.fn() },
     model: {
-      key: 'openai:gpt-4o-mini',
+      key: 'openai:gpt-6-luna',
       provider: 'openai' as const,
-      model: 'gpt-4o-mini',
-      label: 'GPT-4o mini',
+      model: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
     },
     usdPer1kTokens: 0.01,
   }
@@ -256,7 +256,7 @@ describe('triageTicket', () => {
       expect.objectContaining({
         aiTriage: expect.objectContaining({
           applied: expect.arrayContaining(['categoryId']),
-          model: 'openai:gpt-4o-mini',
+          model: 'openai:gpt-6-luna',
         }),
       }),
     )

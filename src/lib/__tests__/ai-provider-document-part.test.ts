@@ -82,7 +82,7 @@ describe('document content part', () => {
       const { client, create } = fakeClient()
 
       await createOpenAiProvider(client).chat({
-        model: 'gpt-4.1-mini',
+        model: 'gpt-6.1-terra',
         messages: [
           {
             role: 'user',
@@ -105,7 +105,7 @@ describe('document content part', () => {
       const { client, create } = fakeClient()
 
       await createOpenAiProvider(client).chat({
-        model: 'gpt-4.1-mini',
+        model: 'gpt-6.1-terra',
         messages: [{ role: 'user', content: [UNNAMED] }],
       })
 

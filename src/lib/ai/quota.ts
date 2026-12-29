@@ -3,9 +3,10 @@ import type { AiUsageTokens } from './types'
 
 /**
  * Matemática da cota de IA (pura, sem I/O). Regra de custo (ADR 0019):
- * custo = (entrada não cacheada × preço de entrada + entrada cacheada ×
- * preço de cache + saída × preço de saída) / 1.000.000 × margem da
- * plataforma, com o preço oficial do modelo (`AI_MODEL_CATALOG`).
+ * custo = (entrada fora do cache × preço de entrada + entrada lida do cache ×
+ * preço de leitura + entrada gravada no cache × preço de gravação + saída ×
+ * preço de saída) / 1.000.000 × margem da plataforma, com o preço oficial do
+ * modelo (`AI_MODEL_CATALOG`).
  */
 
 /** Arredonda para 6 casas (precisão da coluna `ai_usage.cost_usd`). */
@@ -14,8 +15,8 @@ function roundMicros(value: number): number {
 }
 
 /**
- * Real cost of a call in US$. `cachedInputTokens` is a subset of
- * `inputTokens`; without a cached price it is billed as regular input.
+ * Real cost of a call in US$. Cache reads and writes are disjoint subsets of
+ * `inputTokens`; without their own price they are billed as regular input.
  */
 export function priceAiUsage(
   pricing: AiModelPricing,
@@ -25,10 +26,16 @@ export function priceAiUsage(
   const input = Math.max(0, usage.inputTokens)
   const output = Math.max(0, usage.outputTokens)
   const cached = Math.min(input, Math.max(0, usage.cachedInputTokens ?? 0))
+  const written = Math.min(
+    input - cached,
+    Math.max(0, usage.cacheWriteInputTokens ?? 0),
+  )
+  const writePrice = pricing.cacheWriteUsdPer1M ?? pricing.inputUsdPer1M
   const cachedPrice = pricing.cachedInputUsdPer1M ?? pricing.inputUsdPer1M
   const usd =
-    ((input - cached) * pricing.inputUsdPer1M +
+    ((input - cached - written) * pricing.inputUsdPer1M +
       cached * cachedPrice +
+      written * writePrice +
       output * pricing.outputUsdPer1M) /
     1_000_000
   return roundMicros(usd * Math.max(0, margin))
@@ -41,6 +48,10 @@ export function addAiUsage(total: AiUsageTokens, delta: AiUsageTokens): void {
   if (delta.cachedInputTokens) {
     total.cachedInputTokens =
       (total.cachedInputTokens ?? 0) + delta.cachedInputTokens
+  }
+  if (delta.cacheWriteInputTokens) {
+    total.cacheWriteInputTokens =
+      (total.cacheWriteInputTokens ?? 0) + delta.cacheWriteInputTokens
   }
 }
 
