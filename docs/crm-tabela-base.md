@@ -75,4 +75,4 @@ Painéis secundários que desenham tabela à mão (listas de apoio do CRM) migra
 
 ## Rolagem horizontal pela roda
 
-`useHorizontalWheelScroll(ref)` ouve `wheel` com listener não passivo e converte `deltaY` em `scrollLeft` só enquanto o contêiner ainda pode rolar naquela direção. Nas bordas, sem estouro horizontal, com `deltaX` dominante (trackpad), Shift ou Ctrl (zoom), o evento passa intacto. Teste: `table/__tests__/use-horizontal-wheel-scroll.component.test.tsx`.
+`useHorizontalWheelScroll(ref)` ouve `wheel` com listener não passivo e converte `deltaY` em `scrollLeft` só enquanto o contêiner ainda pode rolar naquela direção. Nas bordas, sem estouro horizontal, com `deltaX` dominante (trackpad), Shift ou Ctrl (zoom), o evento passa intacto.

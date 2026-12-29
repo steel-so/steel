@@ -16,7 +16,53 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A push to main whose tree already passed on a PR has nothing left to prove:
+  # the CI Gate of that PR tagged the image `verified-<tree>`.
+  precheck:
+    name: Check Previous Verification
+    runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      tree: ${{ steps.tree.outputs.sha }}
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve the tree
+        id: tree
+        run: echo "sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Look for a verified image of this tree
+        id: check
+        env:
+          REF: ghcr.io/${{ github.repository }}:verified-${{ steps.tree.outputs.sha }}
+        run: |
+          verified=false
+          if [ "${{ github.event_name }}" = "push" ] && docker buildx imagetools inspect "$REF" >/dev/null 2>&1; then
+            verified=true
+            echo "::notice::Tree already verified on a pull request; skipping the CI jobs."
+          fi
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+
   lint:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Lint & Type Check
     # 16 GB: tsc and next build need ~8 GB of heap, so the 8 GB default size is
     # killed by the OOM killer.
@@ -81,14 +127,29 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           pnpm openapi:v1:compat --base "$BASE_SHA"
 
+      # A rollback swaps only the image: a new migration must keep working with
+      # the previous version (expand/contract).
+      - name: Migration compatibility with the previous version
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base revision to compare with."
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          scripts/check-migration-compat.sh "$BASE_SHA"
+
   unit-tests:
-    name: Unit Tests (${{ matrix.shard }}/2)
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
+    name: Unit Tests (${{ matrix.shard }}/3)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
     steps:
@@ -117,7 +178,7 @@ jobs:
 
       - name: Run unit tests
         run: >-
-          pnpm vitest --run --project unit --shard=${{ matrix.shard }}/2
+          pnpm vitest --run --project unit --shard=${{ matrix.shard }}/3
           --reporter=default --reporter=json --outputFile.json=test-report.json
 
       # Per-file durations and failures, to decide which tests to cut.
@@ -136,6 +197,8 @@ jobs:
   # a mesma imagem, sem push e sem upload de source map do Sentry, para que o
   # gate pegue a falha antes do CD.
   docker-build:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Docker Image Build
     # This runner has ~7 GB of RAM. The image build below is capped to fit it
     # (see build-args): the old 6144 heap + uncapped Turbopack and one page-data
@@ -144,7 +207,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: read
+      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -170,23 +233,57 @@ jobs:
           hash="$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml | sha256sum | cut -c1-16)"
           echo "ref=ghcr.io/${{ github.repository }}:deps-${hash}" >> "$GITHUB_OUTPUT"
 
-      - name: Build image (no push)
+      # Built exactly as the CD would build it for homologação, so the CD can
+      # deploy this image instead of building it again.
+      - name: Build image
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           push: false
+          load: true
           tags: steel-ci:${{ github.sha }}
           cache-from: type=registry,ref=${{ steps.deps.outputs.ref }}
-          # 4096 leaves ~3 GB of the 7 GB runner for Turbopack, the page-data
-          # workers and Docker itself; NEXT_BUILD_LOW_MEMORY=true caps them
-          # (next.config.ts). Slower build, but it fits. The CD keeps 6144/false.
           build-args: |
-            NODE_BUILD_MEMORY=4096
-            NEXT_BUILD_LOW_MEMORY=true
+            NODE_BUILD_MEMORY=6144
+            NEXT_BUILD_LOW_MEMORY=false
+            NEXT_PUBLIC_URL=https://homologacao.stratustelecom.com.br
+            NEXT_PUBLIC_AXIOM_TOKEN=${{ secrets.NEXT_PUBLIC_AXIOM_TOKEN }}
+            NEXT_PUBLIC_AXIOM_DATASET=${{ secrets.NEXT_PUBLIC_AXIOM_DATASET }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
+            NEXT_PUBLIC_META_APP_ID=${{ secrets.NEXT_PUBLIC_META_APP_ID }}
+            NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID=${{ secrets.NEXT_PUBLIC_META_EMBEDDED_SIGNUP_CONFIG_ID }}
+            NEXT_PUBLIC_SENTRY_RELEASE=${{ needs.precheck.outputs.tree }}
+            NEXT_DEPLOYMENT_ID=${{ needs.precheck.outputs.tree }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=production
+            NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
+            SENTRY_ORG=${{ secrets.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ secrets.SENTRY_PROJECT }}
           secrets: |
             hugeicons_token=${{ secrets.HUGEICONS_TOKEN }}
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+            server_actions_encryption_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: steel-ci:${{ github.sha }}
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Publish the image of this tree
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        env:
+          REF: ghcr.io/${{ github.repository }}:tree-${{ needs.precheck.outputs.tree }}
+        run: |
+          docker tag "steel-ci:${GITHUB_SHA}" "$REF"
+          docker push "$REF"
 
   audit:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Dependency Audit
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 10
@@ -219,6 +316,8 @@ jobs:
   # or a high-severity finding doesn't block deploys. Critical dep vulns are
   # still blocked by the audit job.
   snyk:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Snyk Security Scan
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 10
@@ -262,6 +361,8 @@ jobs:
           sarif_file: snyk.sarif
 
   semgrep:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Semgrep SAST
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 15
@@ -287,6 +388,8 @@ jobs:
           sarif_file: semgrep.sarif
 
   redis-tls-smoke:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Redis TLS Smoke
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 10
@@ -353,6 +456,8 @@ jobs:
         run: pnpm vitest --project redis-tls --run
 
   gitleaks:
+    needs: precheck
+    if: needs.precheck.outputs.verified != 'true'
     name: Secret Scan
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 10
@@ -424,14 +529,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   integration-tests:
-    name: Integration Tests (${{ matrix.shard }}/6)
+    name: Integration Tests (${{ matrix.shard }}/8)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 30
-    needs: [lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
+    needs: [precheck, lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
         # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
@@ -499,7 +604,7 @@ jobs:
 
       - name: Run integration tests
         run: >-
-          pnpm vitest --run --project integration --shard=${{ matrix.shard }}/6
+          pnpm vitest --run --project integration --shard=${{ matrix.shard }}/8
           --reporter=default --reporter=json --outputFile.json=test-report.json
 
       # Per-file durations and failures, to decide which tests to cut.
@@ -515,7 +620,7 @@ jobs:
     name: Component Tests (${{ matrix.shard }}/3)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 30
-    needs: [lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
+    needs: [precheck, lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
     strategy:
       fail-fast: false
       matrix:
@@ -563,6 +668,7 @@ jobs:
   gate:
     name: CI Gate
     needs:
+      - precheck
       - lint
       - unit-tests
       - docker-build
@@ -575,6 +681,9 @@ jobs:
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Fail if any required job failed or was cancelled
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -585,6 +694,26 @@ jobs:
 
       - name: All required checks passed
         run: echo "CI gate green."
+
+      # Lets main and the CD reuse this run: same tree, same image.
+      - name: Set up Docker Buildx
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to Container Registry
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mark the image as verified
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          TREE: ${{ needs.precheck.outputs.tree }}
+        run: docker buildx imagetools create -t "$IMAGE:verified-$TREE" "$IMAGE:tree-$TREE"
 
   notify-slack:
     name: Notify Slack on Failure

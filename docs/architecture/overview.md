@@ -538,10 +538,12 @@ produção (e a outro projeto na máquina de desenvolvimento).
 ## Entrega
 
 Trunk-based em `main` ([ADR 0001](../adr/0001-trunk-based-main-ci-gate.md)):
-push → `ci.yml` (lint, typecheck, unit, integration, e2e, build, segurança) →
-se verde, `cd.yml` no runner self-hosted do servidor
-([ADR 0005](../adr/0005-self-hosted-runner-on-prod-server.md)): migrations →
-build + Trivy + push da imagem → `docker compose pull && up -d` em
+PR → `ci.yml` em estágios (imagem, unit, lint e segurança; depois integration
+e component) → merge → se verde, `cd.yml` no runner self-hosted do servidor
+([ADR 0005](../adr/0005-self-hosted-runner-on-prod-server.md)): imagem
+reaproveitada do PR → migrations → `scripts/deploy.sh` → smoke na homologação,
+com rollback se vermelho
+([ADR 0088](../adr/0088-gate-em-estagios-imagem-unica-e-smoke.md)) →
 `/var/www/steel` → tag CalVer + GitHub Release
 ([ADR 0003](../adr/0003-calver-versioning.md)) → aviso no Slack.
 
