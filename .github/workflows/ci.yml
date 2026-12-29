@@ -203,6 +203,9 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        with:
+          # The runner is thrown away; removing the builder costs ~1 min.
+          cleanup: false
 
       # Só leitura do cache de camadas que o CD publica; o CI nunca escreve nele.
       - name: Log in to Container Registry

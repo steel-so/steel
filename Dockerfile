@@ -94,6 +94,8 @@ ENV NODE_OPTIONS="--max-old-space-size=${NODE_BUILD_MEMORY}"
 
 # Caps Turbopack memory and the page-data workers (next.config.ts). On by
 # default for the small self-hosted runner; the 16GB hosted runners turn it off.
+ENV NEXT_BUILD_FS_CACHE=false
+
 ARG NEXT_BUILD_LOW_MEMORY=true
 ENV NEXT_BUILD_LOW_MEMORY=$NEXT_BUILD_LOW_MEMORY
 
