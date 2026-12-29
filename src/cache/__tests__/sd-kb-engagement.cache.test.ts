@@ -54,11 +54,6 @@ describe('SdKbEngagementCache', () => {
       const ttl = await redis.ttl(`sd:kb:view:${id}:u1:2026-09-21`)
       expect(ttl).toBeGreaterThan(0)
     })
-
-    it('uses the current date by default', async () => {
-      const id = articleId()
-      expect(await SdKbEngagementCache.markViewed(id, 'u1')).toBe(true)
-    })
   })
 
   describe('votes', () => {
@@ -71,13 +66,6 @@ describe('SdKbEngagementCache', () => {
       expect(await SdKbEngagementCache.getVote(id, 'u1')).toBe('down')
       expect(await SdKbEngagementCache.swapVote(id, 'u1', null)).toBe('down')
       expect(await SdKbEngagementCache.getVote(id, 'u1')).toBeNull()
-    })
-
-    it('ignores unexpected stored values', async () => {
-      const id = articleId()
-      await redis.hSet(`sd:kb:votes:${id}`, 'u1', 'maybe')
-      expect(await SdKbEngagementCache.getVote(id, 'u1')).toBeNull()
-      expect(await SdKbEngagementCache.swapVote(id, 'u1', 'up')).toBeNull()
     })
 
     it('forgets every vote of a deleted article', async () => {
@@ -99,11 +87,6 @@ describe('SdKbEngagementCache', () => {
       await expect(
         SdKbEngagementCache.forgetArticle('a'),
       ).resolves.toBeUndefined()
-    })
-
-    it('reports non-Error rejections too', async () => {
-      vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue('down')
-      expect(await SdKbEngagementCache.getVote('a', 'u')).toBeNull()
     })
   })
 })

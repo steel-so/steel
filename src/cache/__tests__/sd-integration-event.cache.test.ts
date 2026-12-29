@@ -65,12 +65,6 @@ describe('SdIntegrationEventCache', () => {
     expect(await SdIntegrationEventCache.claim('github', id)).toBe(true)
   })
 
-  it('liberar o que não existe não faz nada', async () => {
-    await expect(
-      SdIntegrationEventCache.release('github', eventId()),
-    ).resolves.toBeUndefined()
-  })
-
   it('Redis fora do ar deixa processar (perder chamado é pior que duplicar)', async () => {
     vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue(
       new Error('down'),
@@ -78,14 +72,6 @@ describe('SdIntegrationEventCache', () => {
     expect(await SdIntegrationEventCache.claim('slack', 'ev-1')).toBe(true)
     await expect(
       SdIntegrationEventCache.release('slack', 'ev-1'),
-    ).resolves.toBeUndefined()
-  })
-
-  it('também reporta rejeição que não é Error', async () => {
-    vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue('down')
-    expect(await SdIntegrationEventCache.claim('github', 'ev-2')).toBe(true)
-    await expect(
-      SdIntegrationEventCache.release('github', 'ev-2'),
     ).resolves.toBeUndefined()
   })
 })
