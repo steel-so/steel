@@ -114,6 +114,7 @@ export function createFakeSteelAgentRun(
     parentRunId: null,
     depth: 0,
     delegatedCostUsd: new Prisma.Decimal(0),
+    externalSources: [],
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,

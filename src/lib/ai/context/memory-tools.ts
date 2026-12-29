@@ -22,7 +22,9 @@ import {
  * `STEEL_AI_TOOLS`: the chat runtime offers them only while
  * `memoryEnabled` is on and runs them straight away, in every mode, without
  * an AiPendingAction — a memory is metadata, not business data, and the
- * transcript always shows a "Memória salva" chip with undo.
+ * transcript always shows a "Memória salva" chip with undo. The exception is
+ * a save in a conversation that read third-party content, which the person
+ * confirms first (ADR 0091).
  */
 
 function parser<T>(schema: z.ZodType<T, unknown>) {
@@ -65,7 +67,6 @@ export const memorySaveTool: SteelAiTool<MemorySaveArgs> = {
     additionalProperties: false,
   },
   parse: parser(MemorySaveArgsSchema),
-  // Only used by Teste mode, which simulates every write (memory included).
   async preview(_ctx, args) {
     return ok({
       title: 'Salvar na memória',

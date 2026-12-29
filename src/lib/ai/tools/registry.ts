@@ -28,6 +28,7 @@ import type { AiToolSpec } from '../types'
 import { AGENT_CHAT_TOOLS } from './agent-self'
 import { CHOICE_AI_TOOLS } from './ask-choice'
 import { STEEL_AI_TOOLS } from './index'
+import { toolOrigin } from './origin'
 import {
   compactToolSpec,
   FIND_TOOLS_LABEL,
@@ -37,6 +38,7 @@ import { simulatedToolResult } from './simulation'
 import {
   serializeToolResult,
   TOOL_OUTPUT_MAX_BYTES,
+  type ToolResultOrigin,
   type ToolResultPayload,
 } from './tool-result'
 import type { AiToolContext, AiToolOutput, AnySteelAiTool } from './types'
@@ -306,12 +308,16 @@ export type AiToolRunResult =
   | { ok: true; output: AiToolOutput; content: string }
   | { ok: false; error: AppError; content: string }
 
-function failure(error: AppError): Extract<AiToolRunResult, { ok: false }> {
+function failure(
+  error: AppError,
+  origin?: ToolResultOrigin,
+): Extract<AiToolRunResult, { ok: false }> {
   return {
     ok: false,
     error,
     content: serializeToolResult({
       status: 'error',
+      ...(origin && { origin }),
       error: { code: error.code, message: error.message },
     }),
   }
@@ -349,9 +355,10 @@ export async function runTool(
 
   try {
     const result = await tool.execute(ctx, parsed.value)
-    if (!result.ok) return failure(result.error)
+    if (!result.ok) return failure(result.error, toolOrigin(tool))
     const payload: ToolResultPayload = {
       status: 'done',
+      origin: toolOrigin(tool),
       summary: result.value.summary,
       data: result.value.data,
       ...(result.value.note && { note: result.value.note }),

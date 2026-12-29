@@ -376,6 +376,8 @@ export const SteelAgentRunRepository = {
     /** A7: run that delegated this one, and how deep the chain is. */
     parentRunId?: string | null
     depth?: number
+    /** Third-party content the caller had already read (ADR 0091). */
+    externalSources?: string[]
   }): Promise<Result<SteelAgentRun>> {
     try {
       const run = await prisma.steelAgentRun.create({ data })

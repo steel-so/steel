@@ -19,12 +19,12 @@ vi.mock('../authz', () => ({ assertMember: vi.fn() }))
 vi.mock('../steel-agent-runner', () => ({ executeSteelAgentRun: vi.fn() }))
 
 import { auditMutation } from '@/lib/axiom/audit'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
   SteelAgentDelegateRepository,
   SteelAgentRepository,
   SteelAgentRunRepository,
 } from '@/src/repositories/steel-agent.repository'
-import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
 import { assertMember } from '../authz'
 import { executeSteelAgentRun } from '../steel-agent-runner'
@@ -211,6 +211,7 @@ describe('SteelAiMentionService.ask()', () => {
     chatMode: 'AGENT' as const,
     asked: [] as string[],
     spentTokens: 0,
+    externalSources: [] as string[],
   }
 
   function child(overrides: Partial<SteelAgentRun> = {}) {
@@ -258,6 +259,24 @@ describe('SteelAiMentionService.ask()', () => {
       }),
     )
     expect(executeSteelAgentRun).toHaveBeenCalledWith('child1')
+  })
+
+  it('hands the child what the chat had read and marks its answer', async () => {
+    const clean = await SteelAiMentionService.ask(base)
+    expect(JSON.parse(clean.content).origin).toBe('internal')
+
+    runs.findForExecution.mockResolvedValue(
+      ok(child({ externalSources: ['tool_result'] })),
+    )
+    const out = await SteelAiMentionService.ask({
+      ...base,
+      externalSources: ['attachment'],
+    })
+
+    expect(runs.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ externalSources: ['attachment'] }),
+    )
+    expect(JSON.parse(out.content).origin).toBe('external')
   })
 
   it('audits ids and numbers only, never the task or the answer', async () => {

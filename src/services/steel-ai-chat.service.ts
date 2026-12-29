@@ -16,12 +16,17 @@ import {
   CAMPAIGN_READ_CARD_TOOLS,
   readCampaignCard,
 } from '@/src/lib/ai/campaign/campaign-card'
+import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
+import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
 import {
   ASK_USER_CHOICE_TOOL_NAME,
   readChoiceCard,
 } from '@/src/lib/ai/choice-card'
 import { memoryForPrompt } from '@/src/lib/ai/context/memory'
-import { readMemoryRef } from '@/src/lib/ai/context/memory-tool-names'
+import {
+  MEMORY_SAVE_TOOL_NAME,
+  readMemoryRef,
+} from '@/src/lib/ai/context/memory-tool-names'
 import { STEEL_AI_MEMORY_TOOLS } from '@/src/lib/ai/context/memory-tools'
 import { getSkillTool } from '@/src/lib/ai/context/skill-tool'
 import {
@@ -37,6 +42,7 @@ import {
   findAiModel,
   isAiReasoningEffort,
 } from '@/src/lib/ai/models'
+import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
 import { addAiUsage, currentPeriodStart } from '@/src/lib/ai/quota'
 import {
   capHistory,
@@ -45,11 +51,8 @@ import {
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
-import { canReadCampaignDraft } from '@/src/lib/ai/campaign/draft-access'
-import { campaignDraftForPrompt } from '@/src/lib/ai/campaign/draft-prompt'
-import { providerFailureMessage } from '@/src/lib/ai/provider-failure'
-import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
+import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import {
   type AiToolAccess,
   availableTools,
@@ -174,6 +177,8 @@ const PERSIST_ERROR =
   'Não foi possível salvar a conversa. Tente novamente em instantes.'
 const PENDING_NOTE =
   'Proposta registrada e aguardando o usuário confirmar ou cancelar na tela. Não chame esta ferramenta de novo; responda em uma ou duas frases o que foi proposto.'
+const EXTERNAL_PENDING_NOTE =
+  'Proposta registrada e aguardando o usuário confirmar ou cancelar na tela: esta conversa leu conteúdo escrito por terceiros, e nesse caso a ação não roda sozinha. Não chame esta ferramenta de novo; diga em uma ou duas frases o que foi proposto e por que precisa de confirmação.'
 const ROUND_LIMIT_NOTE =
   'Limite de etapas desta resposta atingido; a ferramenta não foi executada. Responda com o que já sabe.'
 const TITLE_PROMPT =
@@ -324,8 +329,7 @@ async function* runTurn(
     ...(input.chatAgentId
       ? availableTools(input.access, input.mode, AGENT_CHAT_TOOLS)
       : []),
-    ...(input.chatAgentId &&
-    !(allowlist?.has(getSkillTool.name) ?? false)
+    ...(input.chatAgentId && !(allowlist?.has(getSkillTool.name) ?? false)
       ? availableTools(input.access, input.mode, [getSkillTool])
       : []),
     // Structured questions (ADR 0080): read-only, so offered in every mode
@@ -398,6 +402,8 @@ async function* runTurn(
   const onePerTurn = new Map<string, { content: string; summary?: string }>()
   /** How many times each read call (name + arguments) ran in this request. */
   const readRuns = new Map<string, number>()
+  /** Third-party content the model has read in this conversation (ADR 0091). */
+  const externalSources = () => call.guard?.report.externalSources ?? []
   /** Executes one tool call (or turns a write into a pending action). */
   async function* handleToolCall(
     toolCall: AiToolCall,
@@ -411,10 +417,15 @@ async function* runTurn(
     yield { type: 'tool.start', call: running }
     toolNames.push(toolCall.name)
 
-    const tool: AnySteelAiTool | undefined = tools.find(
-      (t) => t.name === toolCall.name,
-    )
+    const readExternal = externalSources().length > 0
     const memoryTool = memoryTools.find((t) => t.name === toolCall.name)
+    // A fact every later chat will read must not come from third-party text
+    // unseen: it goes through the same confirmation as a write.
+    const memoryNeedsConfirmation =
+      readExternal && memoryTool?.name === MEMORY_SAVE_TOOL_NAME
+    const tool: AnySteelAiTool | undefined =
+      tools.find((t) => t.name === toolCall.name) ??
+      (memoryNeedsConfirmation ? memoryTool : undefined)
     let status: AiToolCallDTO['status'] = 'error'
     let summary: string | undefined
     let content: string
@@ -455,6 +466,7 @@ async function* runTurn(
         chatMode: input.mode,
         asked: [...askedAgents],
         spentTokens: mentionTokens,
+        externalSources: externalSources(),
       })
       content = run.content
       status = run.ok ? 'done' : 'error'
@@ -466,6 +478,7 @@ async function* runTurn(
       activated.unshift(...found.names)
       content = serializeToolResult({
         status: 'done',
+        origin: 'internal',
         summary: found.summary,
         data: found.data,
       })
@@ -485,7 +498,7 @@ async function* runTurn(
       } else {
         summary = toolErrorSummary(run.error)
       }
-    } else if (memoryTool) {
+    } else if (memoryTool && !memoryNeedsConfirmation) {
       const run = await runTool(memoryTool, ctx, toolCall.arguments)
       content = run.content
       status = run.ok ? 'done' : 'error'
@@ -559,12 +572,13 @@ async function* runTurn(
       }
     } else if (
       input.mode === 'AUTOPILOT' &&
+      !readExternal &&
       !call.guard?.tainted() &&
       !isAlwaysConfirmTool(tool)
     ) {
-      // Third-party content tried to instruct the model in this turn (ADR
-      // 0041), or the tool always needs a click (ADR 0078): the write falls
-      // back to a confirmation (branch below).
+      // The conversation read third-party content (ADR 0091), or the tool
+      // always needs a click (ADR 0078): the write falls back to a
+      // confirmation (branch below).
       toolModules.push(tool.module)
       const executed = await executeAutopilotWrite(
         tool,
@@ -608,7 +622,10 @@ async function* runTurn(
           status: 'pending_confirmation',
           actionId: dto.id,
           summary: dto.preview.title,
-          note: PENDING_NOTE,
+          note:
+            readExternal && (input.mode === 'AUTOPILOT' || memoryTool)
+              ? EXTERNAL_PENDING_NOTE
+              : PENDING_NOTE,
         })
         status = 'pending_confirmation'
         summary = dto.preview.title
@@ -981,9 +998,7 @@ export const SteelAiChatService = {
       if (!resolved.ok) return resolved
       mentionTargets = resolved.value
     }
-    const agent: SteelAgentWithRelations | null = isSystemAgent(
-      chatAgent.value,
-    )
+    const agent: SteelAgentWithRelations | null = isSystemAgent(chatAgent.value)
       ? null
       : chatAgent.value
 
@@ -1027,15 +1042,8 @@ export const SteelAiChatService = {
       conversationId,
       ...(agent && { chatAgentId: agent.id }),
     }
-    const [
-      user,
-      workspace,
-      preference,
-      recent,
-      invocation,
-      catalog,
-      memory,
-    ] = await Promise.all([
+    const [user, workspace, preference, recent, invocation, catalog, memory] =
+      await Promise.all([
         UserRepository.findById(actorId),
         WorkspaceRepository.findById(workspaceId),
         UserPreferenceRepository.findByUserId(actorId),

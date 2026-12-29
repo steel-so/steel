@@ -949,6 +949,7 @@ describe('WhatsAppAiReplyService.generateReply() — guardrails (ADR 0041)', () 
         report: {
           piiCounts: { EMAIL: 0, CNPJ: 0, CPF: 0, CARD: 0, PHONE: 0 },
           injection: { detected: tainted, signals: [], sources: [] },
+          externalSources: [],
           failovers: [],
         },
         tainted: () => tainted,

@@ -620,6 +620,15 @@ export async function executeSteelAgentRun(
     }
   }
 
+  /** Inherited from the caller, then whatever this run reads (ADR 0091). */
+  const externalSources = () => [
+    ...new Set([
+      ...run.externalSources,
+      ...(call.guard?.report.externalSources ?? []),
+    ]),
+  ]
+  const readExternal = () => externalSources().length > 0
+
   let guardSeen = snapshotGuard(call.guard?.report)
   /** A guardrail rule that acted in this run becomes a timeline step. */
   const guardrail = (
@@ -722,6 +731,7 @@ export async function executeSteelAgentRun(
       isTest: run.isTest,
       parentRunId: run.id,
       depth: run.depth + 1,
+      externalSources: externalSources(),
     })
     if (!created.ok) return refuse(created.error.message, false)
 
@@ -767,6 +777,7 @@ export async function executeSteelAgentRun(
     }
     return serializeToolResult({
       status: 'done',
+      origin: childRun?.externalSources.length === 0 ? 'internal' : 'external',
       summary: `${target.name} concluiu a tarefa`,
       data: {
         agente: target.name,
@@ -940,17 +951,20 @@ export async function executeSteelAgentRun(
       )
       mode = 'APPROVAL'
     }
-    // Third-party content tried to instruct the model in this run (ADR
-    // 0041): even an AUTO write waits for a human approval in the inbox.
-    if (mode === 'AUTO' && call.guard?.tainted()) {
+    // ADR 0091: what the run read decides, not whether it looked like an
+    // attack (ADR 0041); the detection only makes the reason more specific.
+    if (mode === 'AUTO' && (call.guard?.tainted() || readExternal())) {
       await guardrail(
         'AUTO_NEEDS_APPROVAL',
-        'Esta ferramenta roda sozinha, mas um conteúdo de terceiros tentou instruir o modelo nesta execução; a ação foi para aprovação humana.',
-        undefined,
+        call.guard?.tainted()
+          ? 'Esta ferramenta roda sozinha, mas um conteúdo de terceiros tentou instruir o modelo nesta execução; a ação foi para aprovação humana.'
+          : 'Esta ferramenta roda sozinha, mas esta execução leu conteúdo escrito por terceiros; a ação foi para aprovação humana.',
+        { externalSources: externalSources() },
         tool.name,
       )
+      mode = 'APPROVAL'
     }
-    if (mode === 'AUTO' && !call.guard?.tainted()) {
+    if (mode === 'AUTO') {
       const result = await runInSteelAgentContext(
         { agentId: agent.id, runId: run.id },
         () => runTool(tool, ctx, toolCall.arguments),
@@ -1046,6 +1060,7 @@ export async function executeSteelAgentRun(
   }
 
   const totals = () => ({
+    externalSources: externalSources(),
     rounds: { increment: roundsThisPass },
     inputTokens: { increment: usage.inputTokens },
     outputTokens: { increment: usage.outputTokens },

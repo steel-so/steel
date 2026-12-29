@@ -1,3 +1,4 @@
+import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
 /**
  * Prompts e contexto do agente de IA do ServiceDesk (puro, sem I/O).
  *
@@ -127,7 +128,7 @@ export function formatSdTicketContext(ctx: SdAiTicketContext): string {
   }
   const history =
     lines.length > 0 ? `Histórico:\n${lines.join('\n')}` : 'Histórico: (vazio)'
-  return `${header.join('\n')}\n\n${history}`
+  return wrapUntrusted(`${header.join('\n')}\n\n${history}`, 'ticket')
 }
 
 /* ------------------------------------------------------------------ */

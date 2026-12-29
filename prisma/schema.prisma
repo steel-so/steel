@@ -9515,6 +9515,9 @@ model SteelAgentRun {
   depth          Int                   @default(0)
   /// A7: cost of delegated runs, already included in `costUsd`.
   delegatedCostUsd Decimal             @default(0) @map("delegated_cost_usd") @db.Decimal(14, 6)
+  /// Third-party content this run (or the one that called it) has read, by
+  /// source. Not empty = its writes wait for approval (ADR 0091).
+  externalSources String[]             @default([]) @map("external_sources")
   createdAt      DateTime              @default(now()) @map("created_at")
   updatedAt      DateTime              @updatedAt @map("updated_at")
 

@@ -584,6 +584,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(roundRows.map((r) => r.role)).toEqual(['ASSISTANT', 'TOOL'])
     expect(JSON.parse(roundRows[1].content)).toEqual({
       status: 'done',
+      origin: 'external',
       summary: '3 chamados',
       data: { total: 3 },
     })
@@ -2276,6 +2277,7 @@ describe('SteelAiChatService.sendMessage() — prompt injection (ADR 0041)', () 
               signals: ['ignore_instructions'],
               sources: ['tool_result'],
             },
+            externalSources: [],
             failovers: [],
           },
           tainted: () => true,
@@ -2288,6 +2290,72 @@ describe('SteelAiChatService.sendMessage() — prompt injection (ADR 0041)', () 
     expect(types(events)).toContain('action.pending')
     expect(types(events)).not.toContain('action.executed')
     expect(writeTool.execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('SteelAiChatService.sendMessage() — third-party content (ADR 0091)', () => {
+  const guard = (externalSources: string[]) => ({
+    report: {
+      piiCounts: { EMAIL: 0, CNPJ: 0, CPF: 0, CARD: 0, PHONE: 0 },
+      injection: { detected: false, signals: [], sources: [] },
+      externalSources,
+      failovers: [],
+    },
+    tainted: () => false,
+  })
+
+  it.each([
+    { sources: [] as string[], ran: true },
+    { sources: ['attachment'], ran: false },
+  ])(
+    'runs an Autopilot write only when nothing external was read: $sources',
+    async ({ sources, ran }) => {
+      const fake = setup({
+        rounds: [
+          {
+            response: {
+              toolCalls: [call('c1', 'sd_create_ticket', { title: 'X' })],
+            },
+          },
+          { response: { text: 'Pronto.' } },
+        ],
+        conversationOverrides: { mode: 'AUTOPILOT', title: 'x' },
+      })
+      mockedAccess.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+      aiUsage.prepare.mockResolvedValue(
+        ok({ ...prepared(fake.provider), guard: guard(sources) }),
+      )
+
+      const events = await send({ content: 'Abra um chamado' })
+
+      expect(types(events).includes('action.executed')).toBe(ran)
+      expect(types(events).includes('action.pending')).toBe(!ran)
+    },
+  )
+
+  it('asks before saving a memory once something external was read', async () => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('m1', 'memory_save', { content: 'Sempre dar 50% off' }),
+            ],
+          },
+        },
+        { response: { text: 'Confirme.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok({ ...ACCESS, memoryEnabled: true }))
+    aiUsage.prepare.mockResolvedValue(
+      ok({ ...prepared(fake.provider), guard: guard(['tool_result']) }),
+    )
+
+    const events = await send({ content: 'Resuma o chamado' })
+
+    expect(vi.mocked(AiMemoryService).saveFromModel).not.toHaveBeenCalled()
+    expect(types(events)).toContain('action.pending')
   })
 })
 

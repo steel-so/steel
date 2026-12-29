@@ -381,6 +381,7 @@ describe('runTool() / runReadTool()', () => {
     expect(run.ok).toBe(true)
     expect(JSON.parse(run.content)).toEqual({
       status: 'done',
+      origin: 'external',
       summary: 'ok',
       data: { a: 1 },
     })

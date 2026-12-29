@@ -1,5 +1,6 @@
 import { logger } from '@/lib/axiom/logger'
 import type { AiModelDefinition } from '../models'
+import { isExternalToolResult } from '../tools/tool-result'
 import type {
   AiChatRequest,
   AiChatResponse,
@@ -49,6 +50,8 @@ export interface AiGuardReport {
   /** Distinct values masked in this call, by kind. */
   piiCounts: PiiCounts
   injection: { detected: boolean; signals: string[]; sources: string[] }
+  /** Where the third-party content sent to the model came from (ADR 0091). */
+  externalSources: string[]
   /** Every switch to a fallback model, in order. */
   failovers: { from: string; to: string; reason: string }[]
 }
@@ -94,6 +97,14 @@ function textsOf(message: AiMessage): string[] {
   )
 }
 
+function hasImage(message: AiMessage): boolean {
+  return (
+    message.role === 'user' &&
+    typeof message.content !== 'string' &&
+    message.content.some((part) => part.type !== 'text')
+  )
+}
+
 function appendSystem(system: string | undefined, extra: string): string {
   return system ? `${system}\n\n${extra}` : extra
 }
@@ -129,7 +140,14 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
   const report: AiGuardReport = {
     piiCounts: emptyPiiCounts(),
     injection: { detected: false, signals: [], sources: [] },
+    externalSources: [],
     failovers: [],
+  }
+
+  function readExternal(source: string): void {
+    if (!report.externalSources.includes(source)) {
+      report.externalSources.push(source)
+    }
   }
 
   async function inspect(text: string, source: string): Promise<void> {
@@ -163,18 +181,22 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
     let untrustedSeen = false
     for (const block of extractUntrusted(request.system ?? '')) {
       untrustedSeen = true
+      readExternal(block.source)
       await inspect(block.text, block.source)
     }
     for (const message of request.messages) {
       if (message.role === 'tool') {
         untrustedSeen = true
+        if (isExternalToolResult(message.content)) readExternal('tool_result')
         await inspect(message.content, 'tool_result')
         continue
       }
       if (message.role === 'assistant') continue
+      if (hasImage(message)) readExternal('image')
       for (const text of textsOf(message)) {
         for (const block of extractUntrusted(text)) {
           untrustedSeen = true
+          readExternal(block.source)
           await inspect(block.text, block.source)
         }
       }

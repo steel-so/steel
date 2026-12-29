@@ -20,8 +20,13 @@ export type ToolResultStatus =
   | 'canceled'
   | 'simulated'
 
+/** `external` = written outside the team: customers, web, other systems. */
+export type ToolResultOrigin = 'internal' | 'external'
+
 export interface ToolResultPayload {
   status: ToolResultStatus
+  /** Set by the server from the tool, never by its data (ADR 0091). */
+  origin?: ToolResultOrigin
   summary?: string
   data?: unknown
   error?: { code: string; message: string }
@@ -38,7 +43,8 @@ export const MODEL_NOTE_MARK = '\n\nPara o assistente: '
 
 const REPEATED_SUMMARY = 'Consulta repetida'
 const PREVIEW_LIMIT_SUMMARY = 'Limite de buscas desta resposta'
-const INVALID_ARGS_SUMMARY = 'Não consegui aplicar esse filtro; ajustando a busca'
+const INVALID_ARGS_SUMMARY =
+  'Não consegui aplicar esse filtro; ajustando a busca'
 
 /**
  * One friendly line for the chat chip of a failed tool call. The raw
@@ -101,6 +107,19 @@ export function serializeToolResult(
     if (byteLength(out) <= maxBytes || text.length === 0) return out
     text = text.slice(0, Math.floor(text.length * 0.9))
   }
+}
+
+const STATUS_WITH_DATA: ReadonlySet<ToolResultStatus> = new Set([
+  'done',
+  'executed',
+  'failed',
+])
+
+/** Fails closed: a result that carries data and no origin is external. */
+export function isExternalToolResult(content: string): boolean {
+  const { origin, status } = parseToolResult(content)
+  if (origin !== undefined) return origin !== 'internal'
+  return STATUS_WITH_DATA.has(status)
 }
 
 /** Lenient parse of a TOOL row; unknown content becomes `done`. */

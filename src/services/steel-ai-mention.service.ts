@@ -1,7 +1,11 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { forbidden, steelAgentsPaused, validationError } from '@/src/errors/app-error'
+import {
+  forbidden,
+  steelAgentsPaused,
+  validationError,
+} from '@/src/errors/app-error'
 import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -21,13 +25,13 @@ import {
   mentionTriggerPayload,
   uniqueMentionIds,
 } from '@/src/lib/steel-agents/mention'
+import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
   SteelAgentDelegateRepository,
   SteelAgentRepository,
   SteelAgentRunRepository,
 } from '@/src/repositories/steel-agent.repository'
 import { SteelAgentPolicyRepository } from '@/src/repositories/steel-agent-governance.repository'
-import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { assertMember } from './authz'
 import { canRunSteelAgent } from './steel-agent.service'
 import { executeSteelAgentRun } from './steel-agent-runner'
@@ -60,6 +64,8 @@ export interface AskAgentInput {
   asked: string[]
   /** Tokens spent by the child runs of this turn so far. */
   spentTokens: number
+  /** Third-party content the chat had read when it called (ADR 0091). */
+  externalSources: string[]
 }
 
 export interface AskAgentOutput {
@@ -232,6 +238,7 @@ export const SteelAiMentionService = {
       startedById: input.actorId,
       isTest: input.isTest,
       depth: 1,
+      externalSources: input.externalSources,
     })
     if (!created.ok) {
       audit('failure', {}, created.error.code)
@@ -278,6 +285,7 @@ export const SteelAiMentionService = {
     return {
       content: serializeToolResult({
         status: 'done',
+        origin: run?.externalSources.length === 0 ? 'internal' : 'external',
         summary: `${target.name} concluiu a tarefa`,
         data: {
           agente: target.name,
