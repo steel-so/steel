@@ -424,14 +424,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   integration-tests:
-    name: Integration Tests (${{ matrix.shard }}/3)
+    name: Integration Tests (${{ matrix.shard }}/6)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
     timeout-minutes: 30
     needs: [lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
@@ -499,7 +499,7 @@ jobs:
 
       - name: Run integration tests
         run: >-
-          pnpm vitest --run --project integration --shard=${{ matrix.shard }}/3
+          pnpm vitest --run --project integration --shard=${{ matrix.shard }}/6
           --reporter=default --reporter=json --outputFile.json=test-report.json
 
       # Per-file durations and failures, to decide which tests to cut.
