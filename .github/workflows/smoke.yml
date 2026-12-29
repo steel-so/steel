@@ -44,10 +44,16 @@ jobs:
           npx playwright-core install --only-shell chromium
 
       - name: Browser smoke
-        run: node "$RUNNER_TEMP/smoke/smoke-browser.mjs"
+        # One retry: the runner is far from the server, and a red smoke rolls
+        # the deploy back.
+        run: |
+          node "$RUNNER_TEMP/smoke/smoke-browser.mjs" ||
+            { sleep 30; node "$RUNNER_TEMP/smoke/smoke-browser.mjs"; }
 
       - name: Setup k6
         uses: grafana/setup-k6-action@db07bd9765aac508ef18982e52ab937fe633a065 # v1
 
       - name: API smoke
-        run: k6 run k6/api-smoke-test.js
+        run: |
+          k6 run k6/api-smoke-test.js ||
+            { sleep 30; k6 run k6/api-smoke-test.js; }

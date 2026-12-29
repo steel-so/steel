@@ -2,9 +2,10 @@
 
 **Contexto:** todo commit em `main` roda o **CI** (`.github/workflows/ci.yml`).
 Só um CI **verde** dispara o **CD** (`cd.yml`), que roda no runner
-self-hosted do próprio servidor: migrations → build + scan (Trivy) + push da
-imagem → `docker compose pull && up -d` em `/var/www/steel` → tag CalVer +
-release → aviso no Slack. Ver [ADR 0001](../adr/0001-trunk-based-main-ci-gate.md)
+self-hosted do próprio servidor: imagem (reaproveitada do PR quando a árvore é
+a mesma; senão build + scan) → migrations → `scripts/deploy.sh` → smoke na
+homologação (vermelho = rollback) → tag CalVer + release → aviso no Slack. Os
+e2e e a cobertura rodam à noite (`nightly.yml`) e não bloqueiam a entrega. Ver [ADR 0001](../adr/0001-trunk-based-main-ci-gate.md)
 e [ADR 0005](../adr/0005-self-hosted-runner-on-prod-server.md).
 
 **Regra de ouro:** CI vermelho **não afeta a produção** — o que está no ar é
@@ -20,12 +21,14 @@ Abra a execução com ❌ e veja qual job falhou:
 
 | Job | Significa | O que fazer |
 | --- | --------- | ----------- |
-| Lint & Type Check / Unit / Integration / E2E / Build | problema no código do commit | [passo 2](#2-ci-vermelho-por-código) |
+| Lint & Type Check / Unit / Integration / Component | problema no código do commit | [passo 2](#2-ci-vermelho-por-código) |
 | Docker Image Build | o código builda no CI mas não dentro da imagem (sem `.env`, `SKIP_ENV_VALIDATION=true`): em geral código de topo de módulo que lê env ou rede na importação. É o mesmo build que o CD faz, então corrigir aqui evita deploy quebrado. Se morrer com `cannot allocate memory` (`ResourceExhausted`) no `pnpm build`, é RAM do runner (~7 GB): o job usa `NODE_BUILD_MEMORY=4096` e `NEXT_BUILD_LOW_MEMORY=true` (build-args no `ci.yml`); baixe o heap ou troque `CI_RUNNER_4VCPU` por um runner maior em vez de mexer no código | [passo 2](#2-ci-vermelho-por-código) |
 | Security (audit, Snyk, Semgrep, Gitleaks) | dependência vulnerável ou segredo no código | [passo 2](#2-ci-vermelho-por-código); segredo vazado = **rotacionar o segredo** além de remover |
 | Qualquer job com erro de rede, timeout, `docker pull` falhando, runner sem espaço | falha de infraestrutura, não de código | **Re-run failed jobs** (botão no canto superior direito). Se repetir, abra incidente |
 | CD → Run Database Migrations | migration não aplicou | [passo 3](#3-cd-falhou) |
 | CD → Build & Deploy | build/scan/push/compose falhou | [passo 3](#3-cd-falhou) |
+| CD → Smoke Homologação | o deploy saiu, mas a homologação não respondeu como esperado; a versão anterior volta sozinha (job Roll Back) | leia o log do smoke e siga o [passo 3](#3-cd-falhou) |
+| Nightly Tests | e2e ou cobertura quebrados; **não bloqueia deploy** | [passo 2](#2-ci-vermelho-por-código) no dia seguinte |
 | CD → Tag & Release | só a tag/release falhou; **o deploy já está no ar** | Re-run do job; não é urgente |
 
 ## 2. CI vermelho por código

@@ -165,6 +165,25 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || inputs.sha }}
 
+      # A pull request whose tree matches this commit already built, scanned and
+      # tested this image: tag it with the release instead of building again.
+      - name: Reuse the image verified on the pull request
+        id: reuse
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          verified="${REGISTRY}/${IMAGE_NAME}:verified-$(git rev-parse 'HEAD^{tree}')"
+          if ! docker buildx imagetools inspect "$verified" >/dev/null 2>&1; then
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          args=()
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && args+=(-t "$tag")
+          done <<< "$TAGS"
+          docker buildx imagetools create "${args[@]}" "$verified"
+          echo "hit=true" >> "$GITHUB_OUTPUT"
+
       # Only the dependency layer (pnpm install) is worth caching: every other
       # layer changes with each commit, and exporting them cost ~95 s per run.
       # The cache is keyed by the hash of the manifests, so it is rebuilt (once)
@@ -185,7 +204,7 @@ jobs:
           fi
 
       - name: Build the dependency layer cache
-        if: steps.deps_cache.outputs.hit != 'true'
+        if: steps.reuse.outputs.hit != 'true' && steps.deps_cache.outputs.hit != 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
@@ -196,6 +215,7 @@ jobs:
             hugeicons_token=${{ secrets.HUGEICONS_TOKEN }}
 
       - name: Build image for scanning
+        if: steps.reuse.outputs.hit != 'true'
         uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
@@ -227,6 +247,7 @@ jobs:
             server_actions_encryption_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
 
       - name: Scan image with Trivy
+        if: steps.reuse.outputs.hit != 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.IMAGE_NAME }}:scan
@@ -239,6 +260,7 @@ jobs:
           exit-code: '1'
 
       - name: Push scanned image
+        if: steps.reuse.outputs.hit != 'true'
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |

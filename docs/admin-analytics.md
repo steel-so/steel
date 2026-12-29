@@ -136,7 +136,6 @@ Observações sobre os números:
 - Unitários: `src/lib/__tests__/analytics-*.test.ts` (APL gerado, cliente,
   rotas, UA, geo, contexto), `lib/__tests__/request-log.test.ts`,
   `lib/__tests__/axiom-server.test.ts`, mapper e service.
-- Integração: `src/cache/__tests__/analytics.cache.test.ts`.
 - e2e: `app/api/admin/analytics/__tests__/route.e2e.test.ts` (passa com
   qualquer fonte: Axiom, fixtures ou não configurado).
 - Componentes: `app/_components/admin/__tests__/admin-analytics.component.test.tsx`.
