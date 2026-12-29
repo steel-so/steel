@@ -37,6 +37,8 @@ export function createFakeSteelMcpServer(
     encryptedAuthValue: null,
     enabled: true,
     allowedTools: [],
+    readOnlyTools: [],
+    suspendedTools: [],
     toolsCache: [
       {
         name: 'list_issues',

@@ -3,7 +3,11 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { steelMcpServerUnreachable } from '@/src/errors/app-error'
 import { err, ok, type Result } from '@/src/lib/result'
 import { checkWebhookUrl, webhookUrlError } from '@/src/lib/webhooks/url-guard'
-import { MAX_MCP_TOOLS_PER_SERVER, type McpRemoteTool } from './mcp-tools'
+import {
+  isSameMcpTool,
+  MAX_MCP_TOOLS_PER_SERVER,
+  type McpRemoteTool,
+} from './mcp-tools'
 
 /**
  * Steel as an MCP **client** (A8): Streamable HTTP only, to servers the
@@ -78,15 +82,16 @@ async function withClient<T>(
   }
 }
 
-/** `tools/list` of the server, trimmed to what the agents need. */
-export function discoverMcpTools(
-  conn: McpConnection,
-): Promise<Result<McpRemoteTool[]>> {
-  return withClient(conn, async (client) => {
-    const listed = await client.listTools(undefined, {
-      timeout: MCP_CONNECT_TIMEOUT_MS,
-    })
-    return listed.tools.slice(0, MAX_MCP_TOOLS_PER_SERVER).map((tool) => ({
+/** The first tool of each name: a repeated name could hide another tool. */
+async function listRemoteTools(client: Client): Promise<McpRemoteTool[]> {
+  const listed = await client.listTools(undefined, {
+    timeout: MCP_CONNECT_TIMEOUT_MS,
+  })
+  const tools = new Map<string, McpRemoteTool>()
+  for (const tool of listed.tools) {
+    if (tools.size >= MAX_MCP_TOOLS_PER_SERVER) break
+    if (tools.has(tool.name)) continue
+    tools.set(tool.name, {
       name: tool.name,
       description: (tool.description ?? '').slice(0, 1_000),
       inputSchema: (tool.inputSchema ?? {
@@ -94,24 +99,38 @@ export function discoverMcpTools(
         properties: {},
       }) as Record<string, unknown>,
       readOnly: tool.annotations?.readOnlyHint === true,
-    }))
-  })
+    })
+  }
+  return [...tools.values()]
 }
 
-export interface McpCallOutput {
-  text: string
-  isError: boolean
+/** `tools/list` of the server, trimmed to what the agents need. */
+export function discoverMcpTools(
+  conn: McpConnection,
+): Promise<Result<McpRemoteTool[]>> {
+  return withClient(conn, listRemoteTools)
 }
 
-/** `tools/call`; the text blocks are joined and capped. */
+export type McpCallOutput =
+  | { changed: false; text: string; isError: boolean }
+  /** Not called: the server no longer lists the tool as it was approved. */
+  | { changed: true; tools: McpRemoteTool[] }
+
+/**
+ * `tools/call`, only while the server still lists `approved` exactly as the
+ * workspace reviewed it. The text blocks are joined and capped.
+ */
 export function callMcpTool(
   conn: McpConnection,
-  remoteName: string,
+  approved: McpRemoteTool,
   args: Record<string, unknown>,
 ): Promise<Result<McpCallOutput>> {
-  return withClient(conn, async (client) => {
+  return withClient<McpCallOutput>(conn, async (client) => {
+    const tools = await listRemoteTools(client)
+    const live = tools.find((tool) => tool.name === approved.name)
+    if (!live || !isSameMcpTool(live, approved)) return { changed: true, tools }
     const result = await client.callTool(
-      { name: remoteName, arguments: args },
+      { name: approved.name, arguments: args },
       undefined,
       { timeout: MCP_CALL_TIMEOUT_MS },
     )
@@ -124,6 +143,6 @@ export function callMcpTool(
       )
       .join('\n')
       .slice(0, MCP_RESULT_MAX_CHARS)
-    return { text, isError: result.isError === true }
+    return { changed: false, text, isError: result.isError === true }
   })
 }

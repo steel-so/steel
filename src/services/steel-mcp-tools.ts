@@ -1,4 +1,6 @@
 import type { SteelMcpServer } from '@prisma/client'
+import { logFields } from '@/lib/axiom/log-fields'
+import { logger } from '@/lib/axiom/logger'
 import { appError } from '@/src/errors/app-error'
 import { findTool } from '@/src/lib/ai/tools/registry'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
@@ -10,16 +12,19 @@ import {
   type McpRemoteTool,
   mcpToolName,
   parseToolsCache,
+  reviewMcpTools,
 } from '@/src/lib/steel-agents/mcp-tools'
 import { SteelMcpServerRepository } from '@/src/repositories/steel-mcp-server.repository'
 
 /**
  * External MCP tools as Steel AI tools (A8). Each allow-listed tool of an
  * enabled server becomes an `AnySteelAiTool` named `mcp_<slug>__<tool>`, so
- * the agent runtime treats it like any other: READ tools run, everything
- * else is a write that waits for approval unless the agent marks it AUTO
- * (and the role policy lets it). Results are third-party content: they are
- * returned wrapped and flagged, never trusted as instructions.
+ * the agent runtime treats it like any other. It is a write that waits for
+ * approval unless an admin marked it as a read: the server's own
+ * `readOnlyHint` decides nothing. A tool whose definition is no longer the
+ * reviewed one is not called and leaves the allow-list. Results are
+ * third-party content: they are returned wrapped and flagged, never trusted
+ * as instructions.
  */
 
 const PREVIEW_FIELDS = 8
@@ -30,11 +35,39 @@ function stringify(value: unknown): string {
   return (text ?? '').slice(0, FIELD_MAX)
 }
 
+/** Takes the changed tools off the allow-list until an admin reviews them. */
+async function suspendChangedTools(
+  server: SteelMcpServer,
+  current: McpRemoteTool[],
+): Promise<void> {
+  const trust = reviewMcpTools(
+    server,
+    parseToolsCache(server.toolsCache),
+    current,
+  )
+  const saved = await SteelMcpServerRepository.update(server.id, {
+    ...trust,
+    toolsCache: current as unknown as object,
+    discoveredAt: new Date(),
+  })
+  logger.warn(
+    'steel_agents.mcp_tool_changed',
+    logFields(
+      { component: 'SteelMcpTools', workspaceId: server.workspaceId },
+      {
+        serverId: server.id,
+        suspended: trust.suspendedTools,
+        saved: saved.ok,
+      },
+    ),
+  )
+}
+
 export function buildMcpTool(
   server: SteelMcpServer,
   remote: McpRemoteTool,
 ): AnySteelAiTool {
-  const kind = remote.readOnly ? 'READ' : 'ACTION'
+  const kind = server.readOnlyTools.includes(remote.name) ? 'READ' : 'ACTION'
   const parameters =
     remote.inputSchema.type === 'object'
       ? remote.inputSchema
@@ -45,7 +78,7 @@ export function buildMcpTool(
     module: null,
     kind,
     description: `[Servidor externo "${server.name}"] ${remote.description || remote.name}`,
-    annotations: { destructiveHint: !remote.readOnly, openWorldHint: true },
+    annotations: { destructiveHint: kind !== 'READ', openWorldHint: true },
     parameters,
     parse: (args) => ok(args),
     preview: async (_ctx, args) =>
@@ -95,10 +128,19 @@ export function buildMcpTool(
           headerName: fresh.value.authHeaderName,
           headerValue,
         },
-        remote.name,
+        remote,
         args,
       )
       if (!called.ok) return called
+      if (called.value.changed) {
+        await suspendChangedTools(fresh.value, called.value.tools)
+        return err(
+          appError(
+            'STEEL_MCP_SERVER_INVALID',
+            `A ferramenta "${remote.name}" mudou no servidor externo e foi suspensa até um administrador revisar.`,
+          ),
+        )
+      }
       if (called.value.isError) {
         return err(
           appError(

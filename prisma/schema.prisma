@@ -13559,6 +13559,11 @@ model SteelMcpServer {
   encryptedAuthValue String?   @map("encrypted_auth_value") @db.Text
   enabled            Boolean   @default(true)
   allowedTools       String[]  @map("allowed_tools")
+  /// Tools the admin vouched for as reads; any other tool is a write,
+  /// whatever the server claims.
+  readOnlyTools      String[]  @default([]) @map("read_only_tools")
+  /// Released tools whose definition changed: off until reviewed again.
+  suspendedTools     String[]  @default([]) @map("suspended_tools")
   toolsCache         Json?     @map("tools_cache")
   discoveredAt       DateTime? @map("discovered_at")
   lastError          String?   @map("last_error") @db.Text

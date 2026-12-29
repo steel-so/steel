@@ -154,6 +154,7 @@ beforeEach(() => {
       createFakeSteelMcpServer({
         workspaceId: 'ws1',
         allowedTools: ['list_issues'],
+        readOnlyTools: ['list_issues'],
         slug: 'github',
       }),
     ]),

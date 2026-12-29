@@ -144,7 +144,11 @@ export function useUpdateSteelMcpServer(workspaceId: string) {
     mutationFn: ({
       serverId,
       ...data
-    }: Partial<SteelMcpServerInput> & { serverId: string }) =>
+    }: Partial<SteelMcpServerInput> & {
+      serverId: string
+      readOnlyTools?: string[]
+      reviewedTools?: string[]
+    }) =>
       apiFetch<SteelMcpServerDTO>(
         `${base(workspaceId)}/mcp-servers/${serverId}`,
         { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(data) },
