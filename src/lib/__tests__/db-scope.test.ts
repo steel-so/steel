@@ -11,6 +11,7 @@ import {
   runReadOnly,
 } from '../db-scope'
 
+const SCOPE = { workspaceId: 'ws', userId: 'u', label: 't' }
 const query = vi.fn(async () => 'done')
 const run = async (operation: string, args: unknown = {}) =>
   guardOperation({ model: 'CrmLead', operation, args, query })
@@ -31,7 +32,7 @@ describe('read-only database scope', () => {
     'deleteMany',
     'anOperationPrismaMayAddLater',
   ])('should refuse %s inside a read tool only', async (operation) => {
-    await expect(runReadOnly('t', () => run(operation))).rejects.toThrow(
+    await expect(runReadOnly(SCOPE, () => run(operation))).rejects.toThrow(
       ReadOnlyScopeError,
     )
     expect(query).not.toHaveBeenCalled()
@@ -39,7 +40,7 @@ describe('read-only database scope', () => {
   })
 
   it('should let reads and the bookkeeping of Steel through', async () => {
-    await runReadOnly('t', async () => {
+    await runReadOnly(SCOPE, async () => {
       expect(isReadOnlyScope()).toBe(true)
       await run('findMany')
       await runAsSystem(() => run('create'))
@@ -55,10 +56,10 @@ describe('read-only database scope', () => {
       then: (resolve: (v: unknown) => void, reject: (e: unknown) => void) =>
         run('create').then(resolve, reject),
     } as unknown as Promise<unknown>
-    await expect(runReadOnly('t', () => lazy)).rejects.toThrow(
+    await expect(runReadOnly(SCOPE, () => lazy)).rejects.toThrow(
       ReadOnlyScopeError,
     )
-    await runReadOnly('t', () => runAsSystem(() => lazy))
+    await runReadOnly(SCOPE, () => runAsSystem(() => lazy))
   })
 
   it.each([

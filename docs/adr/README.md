@@ -114,3 +114,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0096 | [Uma execução de agente interrompida é retomada sem repetir escrita](./0096-retomada-de-execucoes-de-agentes.md) | Aceita | 2026-12-29 |
 | 0097 | [Uma ferramenta de leitura da IA não grava no banco](./0097-leitura-da-ia-nao-grava.md) | Aceita | 2026-12-29 |
 | 0098 | [A IA lê o banco com um usuário próprio, isolado por workspace](./0098-acesso-da-ia-ao-banco.md) | Aceita | 2026-12-29 |
+| 0099 | [As leituras da IA usam o usuário restrito do banco](./0099-leituras-da-ia-pelo-usuario-restrito.md) | Aceita | 2026-12-29 |

@@ -7,13 +7,19 @@ import { logger } from '@/lib/axiom/logger'
  * tool runs `read`: the Prisma client refuses its writes, whatever service it
  * goes through. No scope means the application as usual.
  */
-type DbScope = { mode: 'read'; label: string } | { mode: 'system' }
+interface ReadScope {
+  workspaceId: string
+  userId: string
+  /** The tool, for the log. */
+  label: string
+}
+type DbScope = ({ mode: 'read' } & ReadScope) | { mode: 'system' }
 
 const storage = new AsyncLocalStorage<DbScope>()
 
-export function runReadOnly<T>(label: string, fn: () => Promise<T>) {
+export function runReadOnly<T>(scope: ReadScope, fn: () => Promise<T>) {
   // Awaited inside: a Prisma promise only starts when someone awaits it.
-  return storage.run({ mode: 'read', label }, async () => await fn())
+  return storage.run({ mode: 'read', ...scope }, async () => await fn())
 }
 
 /**
@@ -26,6 +32,11 @@ export function runAsSystem<T>(fn: () => Promise<T>) {
 
 export function isReadOnlyScope(): boolean {
   return storage.getStore()?.mode === 'read'
+}
+
+export function readScopeTenant(): ReadScope | null {
+  const scope = storage.getStore()
+  return scope?.mode === 'read' ? scope : null
 }
 
 const READ_OPERATIONS = new Set([

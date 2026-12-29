@@ -14,6 +14,23 @@ SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 
 SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;
 ```
 
+## Ligar as leituras pelo usuário restrito
+
+1. Rode a conferência acima.
+2. Habilite o login com uma senha nova:
+   ```sql
+   ALTER ROLE steel_ai_ro LOGIN PASSWORD '...';
+   ```
+3. Guarde `DATABASE_URL_AI_RO=postgresql://steel_ai_ro:SENHA@steel-db:5432/BANCO`
+   nos segredos do ambiente. A conexão é direta: o PgBouncer do Compose só conhece
+   o usuário do app.
+4. Reinicie o app e o worker. São até 5 conexões por processo, além das atuais:
+   confira `max_connections`.
+5. Peça uma leitura à IA e procure `permission denied` no log. Se aparecer, a
+   tabela está como `deny` e precisa de outra classe.
+
+Para desligar, tire a variável e reinicie.
+
 ## Uma tabela nova
 
 Na migração que cria a tabela, inclua uma linha:

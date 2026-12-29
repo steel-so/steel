@@ -43,15 +43,34 @@ vi.mock('@/src/lib/ai-actions/http-connector', async (original) => ({
     ok({ ok: true, status: 200, body: { situacao: 'ok' } }),
 }))
 
-import { logger } from '@/lib/axiom/logger'
-import { STEEL_AI_TOOLS } from '@/src/lib/ai/tools'
-import { runReadTool } from '@/src/lib/ai/tools/registry'
 import type { AiToolContext } from '@/src/lib/ai/tools/types'
 import { prisma } from '@/src/lib/prisma'
 import { WorkspaceService } from '@/src/services/workspace.service'
 import { WorkspaceModuleAccessService } from '@/src/services/workspace-module-access.service'
 
 const DAY_MS = 24 * 60 * 60_000
+
+/** The tools as a process started with (or without) the login of the AI. */
+async function loadTools(login: 'app' | 'steel_ai_ro') {
+  vi.resetModules()
+  if (login === 'steel_ai_ro') {
+    await prisma.$executeRawUnsafe(
+      "ALTER ROLE steel_ai_ro LOGIN PASSWORD 'test-only'",
+    )
+    const url = new URL(process.env.DATABASE_URL as string)
+    url.username = login
+    url.password = 'test-only'
+    vi.stubEnv('DATABASE_URL_AI_RO', url.toString())
+  }
+  const [{ STEEL_AI_TOOLS }, { runReadTool }, { logger }, client] =
+    await Promise.all([
+      import('@/src/lib/ai/tools'),
+      import('@/src/lib/ai/tools/registry'),
+      import('@/lib/axiom/logger'),
+      import('@/src/lib/prisma'),
+    ])
+  return { STEEL_AI_TOOLS, runReadTool, logger, client: client.prisma }
+}
 
 async function seedEverything() {
   const owner = await seedUser({
@@ -168,43 +187,53 @@ async function seedEverything() {
 }
 
 describe('read tools of the AI', () => {
-  it('should answer without writing anything', async () => {
-    const { ctx, args, approval, apollo } = await seedEverything()
-    // Spied, not mocked: the setup file already loaded the client with it.
-    const errors = vi.spyOn(logger, 'error')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('{}', { status: 401 })),
-    )
-    const failed: Record<string, string> = {}
-    for (const tool of STEEL_AI_TOOLS.filter((t) => t.kind === 'READ')) {
-      const run = await runReadTool(tool, ctx, args[tool.name] ?? {})
-      if (!run.ok) failed[tool.name] = run.error.code
-    }
-    vi.unstubAllGlobals()
+  it.each(['app', 'steel_ai_ro'] as const)(
+    'should answer without writing anything, as %s',
+    async (login) => {
+      const { ctx, args, approval, apollo } = await seedEverything()
+      const { STEEL_AI_TOOLS, runReadTool, logger, client } =
+        await loadTools(login)
+      // Spied, not mocked: the setup file already loaded the client with it.
+      const errors = vi.spyOn(logger, 'error')
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response('{}', { status: 401 })),
+      )
+      const failed: Record<string, string> = {}
+      for (const tool of STEEL_AI_TOOLS.filter((t) => t.kind === 'READ')) {
+        const run = await runReadTool(tool, ctx, args[tool.name] ?? {})
+        if (!run.ok) failed[tool.name] = run.error.code
+      }
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+      await client.$disconnect()
 
-    const refused = errors.mock.calls.filter(
-      ([event]) => event === 'db_scope.write_refused',
-    )
-    expect(refused).toEqual([])
-    expect(failed).toEqual({
-      crm_apollo_preview_campaign: 'CRM_APOLLO_INVALID_KEY',
-      crm_apollo_check_duplicates: 'CRM_APOLLO_INVALID_KEY',
-      crm_apollo_estimate_cost: 'CRM_APOLLO_INVALID_KEY',
-    })
+      const refused = errors.mock.calls.filter(
+        ([event]) => event === 'db_scope.write_refused',
+      )
+      expect(refused).toEqual([])
+      expect(failed).toEqual({
+        crm_apollo_preview_campaign: 'CRM_APOLLO_INVALID_KEY',
+        crm_apollo_check_duplicates: 'CRM_APOLLO_INVALID_KEY',
+        crm_apollo_estimate_cost: 'CRM_APOLLO_INVALID_KEY',
+      })
 
-    const [after, integration, social, usage] = await Promise.all([
-      prisma.sdTicketApproval.findUniqueOrThrow({ where: { id: approval.id } }),
-      prisma.workspaceIntegration.findUniqueOrThrow({
-        where: { id: apollo.id },
-      }),
-      prisma.crmSocialConnection.findFirstOrThrow(),
-      prisma.aiUsage.count(),
-    ])
-    expect(after.status).toBe('PENDING')
-    // The bookkeeping of Steel still happens.
-    expect(integration.status).toBe('ERROR')
-    expect(social.status).toBe('EXPIRED')
-    expect(usage).toBeGreaterThan(0)
-  }, 60_000)
+      const [after, integration, social, usage] = await Promise.all([
+        prisma.sdTicketApproval.findUniqueOrThrow({
+          where: { id: approval.id },
+        }),
+        prisma.workspaceIntegration.findUniqueOrThrow({
+          where: { id: apollo.id },
+        }),
+        prisma.crmSocialConnection.findFirstOrThrow(),
+        prisma.aiUsage.count(),
+      ])
+      expect(after.status).toBe('PENDING')
+      // The bookkeeping of Steel still happens.
+      expect(integration.status).toBe('ERROR')
+      expect(social.status).toBe('EXPIRED')
+      expect(usage).toBeGreaterThan(0)
+    },
+    60_000,
+  )
 })

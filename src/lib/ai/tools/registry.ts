@@ -373,7 +373,14 @@ export async function runTool(
     const execute = () => tool.execute(ctx, parsed.value)
     const result =
       tool.kind === 'READ'
-        ? await runReadOnly(tool.name, execute)
+        ? await runReadOnly(
+            {
+              label: tool.name,
+              workspaceId: ctx.workspaceId,
+              userId: ctx.actorId,
+            },
+            execute,
+          )
         : await execute()
     if (!result.ok) return failure(result.error, toolOrigin(tool))
     const payload: ToolResultPayload = {

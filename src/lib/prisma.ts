@@ -2,9 +2,11 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import {
   DATABASE_URL,
+  DATABASE_URL_AI_RO,
   DATABASE_URL_POOLED,
   DB_POOL_MAX,
 } from '@/lib/env/_server'
+import { createTenantClient, routeByScope } from '@/src/lib/ai/tenant-client'
 import { crmTimelineCapture } from '@/src/lib/crm-timeline/capture'
 import { resolvePoolMax, resolveRuntimeDatabaseUrl } from '@/src/lib/db-pool'
 import { readOnlyGuard } from '@/src/lib/db-scope'
@@ -28,9 +30,15 @@ export function createPrismaClient(
 // PrismaClient so no caller changes. Module databases created by
 // `createPrismaClient` elsewhere (external Postgres) do not carry it.
 // Last, the guard that refuses writes inside an AI read tool (ADR 0097).
-export const prisma = createPrismaClient(
+const main = createPrismaClient(
   resolveRuntimeDatabaseUrl(DATABASE_URL, DATABASE_URL_POOLED),
   { max: resolvePoolMax(DB_POOL_MAX) },
 )
   .$extends(crmTimelineCapture)
   .$extends(readOnlyGuard) as unknown as PrismaClient
+
+// With its own login configured, what the read tools of the AI look up goes
+// through it, isolated by workspace in the database itself (ADR 0099).
+export const prisma = DATABASE_URL_AI_RO
+  ? routeByScope(main, createTenantClient(DATABASE_URL_AI_RO, 5))
+  : main
