@@ -17,9 +17,9 @@ UI em `app/_components/whatsapp/chatbots/*` e `zap/chatbots`.
   uma sessão ativa por conversa; a criação concorrente vira `null` e quem perdeu
   reaproveita a vencedora.
 - O fluxo é um grafo no formato do React Flow: `nodes` (`start`, `message`,
-  `menu`, `question`, `condition`, `set-variable`, `webhook`, `send-form`, `create-lead`, `open-ticket`,
+  `menu`, `question`, `verify-cpf`, `condition`, `set-variable`, `webhook`, `send-form`, `create-lead`, `open-ticket`,
   `handoff-human`, `handoff-ai`, `end`) e `edges` com `sourceHandle` (`next`, id da opção do menu,
-  id do ramo da condição, `else`, `invalid`, `error`). Limites em
+  id do ramo da condição, `else`, `invalid`, `missing`, `error`). Limites em
   `CHATBOT_LIMITS` (100 blocos, 300 ligações, 10 opções por menu).
 
 ## Execução
@@ -61,6 +61,24 @@ preguiçosa, na próxima mensagem.
   bloco. Com a IA desligada no workspace, vai para a fila de atendimento.
 - Falha de envio, laço (limite de 40 blocos por execução), bloco ausente ou
   resposta inválida sem saída desenhada também terminam em fila de atendimento.
+
+## Confirmar CPF (`verify-cpf`)
+
+Compara a resposta com um campo de contato do tipo `CPF` (`fieldId`, tabelas
+`crm_custom_field_*` com entidade `WHATSAPP_CONTACT`). O motor lê o valor por
+`ChatbotContext.readContactField`, ao entrar no bloco e de novo a cada resposta.
+Saídas: `next` (confirmado, obrigatória), `invalid` (tentativas esgotadas) e
+`missing` (contato sem CPF válido). As duas últimas, sem ligação, passam para um
+atendente (`cpf_mismatch`, `cpf_missing`).
+
+- O valor é lido do contato da conversa e, se faltar, do contato com o mesmo
+  número com ou sem o nono dígito (a planilha e a Meta podem divergir).
+- Falha ao ler o campo conta como `missing`: a confirmação nunca passa por erro.
+- O CPF do cadastro não vira variável, e a resposta do contato não entra em
+  `last_message`: o `state` da sessão é legível por todo membro do módulo.
+- Ligar `invalid` a um bloco `end` permite recomeçar por palavra-chave e tentar de
+  novo sem limite. Prefira passar para um atendente.
+- O simulador usa `SIMULATED_CPF`. Publicar exige um campo existente do tipo CPF.
 
 ## Enviar formulário (`send-form`)
 

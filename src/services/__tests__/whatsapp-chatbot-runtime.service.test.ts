@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeCrmCustomFieldValue } from '@/src/__tests__/factories/crm-custom-field.factory'
 import {
   createFakeChatbot,
   createFakeChatbotSession,
@@ -19,6 +20,7 @@ vi.mock('@/lib/axiom/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
+vi.mock('@/src/repositories/crm-custom-field.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot-session.repository')
 vi.mock('@/src/repositories/whatsapp-chatbot-node-stat.repository')
@@ -83,6 +85,7 @@ import {
   getWhatsappChatbotQueue,
 } from '@/src/lib/queue/queues'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { CrmCustomFieldValueRepository } from '@/src/repositories/crm-custom-field.repository'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppChatbotRepository } from '@/src/repositories/whatsapp-chatbot.repository'
@@ -115,6 +118,7 @@ const messageRepo = vi.mocked(WhatsAppMessageRepository)
 const contactRepo = vi.mocked(WhatsAppContactRepository)
 const aiConfigRepo = vi.mocked(WhatsAppAiConfigRepository)
 const teamRepo = vi.mocked(WhatsAppButtonActionRepository)
+const fieldValueRepo = vi.mocked(CrmCustomFieldValueRepository)
 const send = vi.mocked(WhatsAppSend)
 const dispatch = vi.mocked(WhatsAppFlowDispatchService)
 const hours = vi.mocked(WhatsAppBusinessHoursService)
@@ -1048,6 +1052,103 @@ describe('runStep()', () => {
       crossEngine.openTicket.mockResolvedValue(err(databaseError('falhou')))
       expectOk(await WhatsAppChatbotRuntimeService.runStep(step))
       expect(sentTexts()).toEqual(['Falhou'])
+    })
+  })
+
+  describe('verify CPF node', () => {
+    const position = { x: 0, y: 0 }
+    const cpfFlow: ChatbotFlow = {
+      nodes: [
+        { id: 'start', type: 'start', position, data: {} },
+        {
+          id: 'cpf',
+          type: 'verify-cpf',
+          position,
+          data: {
+            text: 'Final do CPF?',
+            fieldId: 'f1',
+            digits: 2,
+            maxAttempts: 2,
+          },
+        },
+        {
+          id: 'ok',
+          type: 'end',
+          position,
+          data: { text: 'Confirmado', closeConversation: false },
+        },
+      ],
+      edges: [
+        { id: 'a', source: 'start', sourceHandle: 'next', target: 'cpf' },
+        { id: 'b', source: 'cpf', sourceHandle: 'next', target: 'ok' },
+      ],
+    }
+    const waiting = {
+      started: true,
+      awaiting: { kind: 'verify-cpf', nodeId: 'cpf', attempts: 0 },
+      variables: {},
+    }
+    const sentTexts = () => send.text.mock.calls.map(([, input]) => input.text)
+    const cpfOf = (recordId: string, value: string) =>
+      createFakeCrmCustomFieldValue({ definitionId: 'f1', recordId, value })
+
+    beforeEach(() => {
+      contactRepo.findManyByWaIds.mockResolvedValue(ok([]))
+    })
+
+    it('checks the answer against the field of this contact', async () => {
+      prepare({ flow: cpfFlow, state: waiting, text: '25' })
+      fieldValueRepo.listByRecords.mockResolvedValue(
+        ok([
+          createFakeCrmCustomFieldValue({
+            definitionId: 'other',
+            recordId: 'ct1',
+            value: 'x',
+          }),
+          cpfOf('ct1', '52998224725'),
+        ]),
+      )
+      expect(
+        expectOk(await WhatsAppChatbotRuntimeService.runStep(step)),
+      ).toMatchObject({ sessionStatus: 'COMPLETED' })
+      expect(fieldValueRepo.listByRecords).toHaveBeenCalledWith(['ct1'])
+      expect(sentTexts()).toEqual(['Confirmado'])
+    })
+
+    it('finds the CPF imported with the ninth digit Meta left out', async () => {
+      prepare({ flow: cpfFlow, state: waiting, text: '25' })
+      contactRepo.findById.mockResolvedValue(
+        ok({ ...contact, waId: '554899976392' }),
+      )
+      contactRepo.findManyByWaIds.mockResolvedValue(
+        ok([
+          createFakeWhatsAppContactWithoutCount({
+            id: 'imported',
+            waId: '5548999976392',
+          }),
+        ]),
+      )
+      fieldValueRepo.listByRecords.mockResolvedValue(
+        ok([cpfOf('imported', '52998224725')]),
+      )
+      expectOk(await WhatsAppChatbotRuntimeService.runStep(step))
+      expect(contactRepo.findManyByWaIds).toHaveBeenCalledWith('ws', [
+        '554899976392',
+        '5548999976392',
+      ])
+      expect(sentTexts()).toEqual(['Confirmado'])
+    })
+
+    it('hands off, never confirms, when the field cannot be read', async () => {
+      prepare({ flow: cpfFlow, state: waiting, text: '25' })
+      distribution.distributeConversation.mockResolvedValue(
+        ok({ assigned: false } as never),
+      )
+      fieldValueRepo.listByRecords.mockResolvedValue(dbErr())
+      expect(
+        expectOk(await WhatsAppChatbotRuntimeService.runStep(step)),
+      ).toMatchObject({ sessionStatus: 'HANDED_OFF_HUMAN' })
+      expect(sentTexts()).not.toContain('Confirmado')
     })
   })
 

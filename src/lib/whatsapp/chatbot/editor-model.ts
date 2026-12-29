@@ -19,6 +19,7 @@ export const NODE_TYPE_LABEL: Record<ChatbotNodeType, string> = {
   message: 'Mensagem',
   menu: 'Menu de opções',
   question: 'Pergunta',
+  'verify-cpf': 'Confirmar CPF',
   condition: 'Condição',
   'set-variable': 'Definir variável',
   webhook: 'Integração (HTTP)',
@@ -35,6 +36,7 @@ export const NODE_TYPE_DESCRIPTION: Record<ChatbotNodeType, string> = {
   message: 'Envia um texto ao contato',
   menu: 'O contato escolhe uma opção',
   question: 'Pergunta e guarda a resposta',
+  'verify-cpf': 'Confere os dígitos do CPF com o cadastro do contato',
   condition: 'Segue um caminho conforme uma variável',
   'set-variable': 'Guarda um valor para usar depois',
   webhook: 'Chama um endereço HTTPS e lê a resposta',
@@ -53,7 +55,7 @@ export const PALETTE_GROUPS: Array<{
   { title: 'Mensagens', types: ['message', 'menu', 'send-form'] },
   {
     title: 'Perguntas e lógica',
-    types: ['question', 'condition', 'set-variable'],
+    types: ['question', 'verify-cpf', 'condition', 'set-variable'],
   },
   { title: 'Integração', types: ['webhook', 'create-lead', 'open-ticket'] },
   { title: 'Encerrar', types: ['handoff-human', 'handoff-ai', 'end'] },
@@ -95,6 +97,8 @@ export const END_REASON_LABEL: Record<string, string> = {
   end_node: 'Chegou ao fim do fluxo',
   flow_ended: 'Chegou ao fim do fluxo',
   invalid_answer: 'Respostas inválidas repetidas',
+  cpf_mismatch: 'CPF não confirmado',
+  cpf_missing: 'Contato sem CPF no cadastro',
   loop_guard: 'Fluxo em ciclo',
   missing_node: 'Bloco ausente no fluxo',
   missing_start: 'Fluxo sem início',
@@ -127,6 +131,17 @@ export const OPERATOR_LABEL = {
   is_not_empty: 'não está vazio',
 } as const
 
+/** Final digits a CPF check can ask for, in the panel's order. */
+export const CPF_DIGITS_OPTIONS = [
+  { value: 2, label: '2 últimos dígitos' },
+  { value: 3, label: '3 últimos dígitos' },
+  { value: 4, label: '4 últimos dígitos' },
+  { value: 11, label: 'CPF completo' },
+] as const
+
+/** CPF every contact has in the simulator, which has no real contact. */
+export const SIMULATED_CPF = '52998224725'
+
 export const OPERATORS_WITHOUT_VALUE = new Set(['is_empty', 'is_not_empty'])
 
 export function randomId(prefix: string): string {
@@ -153,6 +168,13 @@ export function defaultNodeData(type: ChatbotNodeType): ChatbotNode['data'] {
         text: 'Qual é o seu nome?',
         variable: 'resposta',
         validation: 'TEXT',
+        maxAttempts: 2,
+      }
+    case 'verify-cpf':
+      return {
+        text: 'Para sua segurança, informe os dois últimos dígitos do seu CPF.',
+        fieldId: '',
+        digits: 2,
         maxAttempts: 2,
       }
     case 'condition':

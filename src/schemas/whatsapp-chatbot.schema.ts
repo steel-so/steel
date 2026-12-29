@@ -14,6 +14,7 @@ export const CHATBOT_NODE_TYPES = [
   'message',
   'menu',
   'question',
+  'verify-cpf',
   'condition',
   'set-variable',
   'webhook',
@@ -72,6 +73,7 @@ export const CHATBOT_LIMITS = {
   conditionBranches: { min: 1, max: 8 },
   keywords: 20,
   attempts: { min: 1, max: 5 },
+  cpfDigits: { min: 2, max: 11 },
 } as const
 
 /** Names of the variables the engine fills itself. */
@@ -162,6 +164,32 @@ export const ChatbotNodeSchema = z.discriminatedUnion('type', [
       text: MessageTextSchema,
       variable: VariableNameSchema,
       validation: z.enum(CHATBOT_QUESTION_VALIDATIONS).default('TEXT'),
+      errorText: OptionalTextSchema,
+      maxAttempts: z
+        .number()
+        .int()
+        .min(CHATBOT_LIMITS.attempts.min)
+        .max(CHATBOT_LIMITS.attempts.max)
+        .default(2),
+    }),
+  }),
+  z.object({
+    ...nodeBase,
+    type: z.literal('verify-cpf'),
+    data: z.object({
+      text: MessageTextSchema,
+      /**
+       * Id of the CPF contact field the answer is checked against. Empty
+       * while the block is a draft; publishing requires it.
+       */
+      fieldId: z.string().trim().max(40),
+      /** How many final digits are asked for; 11 is the whole CPF. */
+      digits: z
+        .number()
+        .int()
+        .min(CHATBOT_LIMITS.cpfDigits.min)
+        .max(CHATBOT_LIMITS.cpfDigits.max)
+        .default(2),
       errorText: OptionalTextSchema,
       maxAttempts: z
         .number()

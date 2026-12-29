@@ -69,6 +69,7 @@ import {
   useWhatsAppChatbot,
   useWhatsAppChatbotNodeStats,
 } from '@/src/hooks/use-whatsapp-chatbots'
+import { useWhatsAppContactFields } from '@/src/hooks/use-whatsapp-contacts'
 import { useWhatsAppFlows } from '@/src/hooks/use-whatsapp-flows'
 import { useWhatsAppTeams } from '@/src/hooks/use-whatsapp-teams'
 import {
@@ -223,6 +224,7 @@ function EditorInner({
   const teams = useWhatsAppTeams(workspaceId)
   const nodeStats = useWhatsAppChatbotNodeStats(workspaceId, bot.id)
   const forms = useWhatsAppFlows(workspaceId)
+  const contactFields = useWhatsAppContactFields(workspaceId)
 
   const flow = useMemo(() => xyToFlow(nodes, edges), [nodes, edges])
   const serialized = useMemo(() => JSON.stringify(flow), [flow])
@@ -251,6 +253,11 @@ function EditorInner({
         sendable: form.status !== 'DEPRECATED' && Boolean(form.metaFlowId),
       })),
     [forms.data],
+  )
+
+  const cpfFields = useMemo(
+    () => (contactFields.data ?? []).filter((field) => field.type === 'CPF'),
+    [contactFields.data],
   )
 
   const agents = useMemo(() => {
@@ -701,6 +708,7 @@ function EditorInner({
                 teams={teams.data ?? []}
                 agents={agents}
                 flows={flows}
+                cpfFields={cpfFields}
                 readOnly={readOnly}
                 onChange={(data) => updateNodeData(selectedNode.id, data)}
                 onDelete={() => deleteNode(selectedNode.id)}

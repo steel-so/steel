@@ -14,12 +14,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { formatCustomFieldValue } from '@/src/lib/custom-field-value'
 import {
+  CPF_DIGITS_OPTIONS,
   NODE_TYPE_DESCRIPTION,
   NODE_TYPE_LABEL,
   OPERATOR_LABEL,
   OPERATORS_WITHOUT_VALUE,
   randomId,
+  SIMULATED_CPF,
   VALIDATION_LABEL,
 } from '@/src/lib/whatsapp/chatbot/editor-model'
 import {
@@ -49,6 +52,12 @@ export interface PanelFlow {
   sendable: boolean
 }
 
+/** A CPF field of the contacts the "confirm CPF" block can check against. */
+export interface PanelCpfField {
+  id: string
+  label: string
+}
+
 interface PanelProps {
   node: ChatbotNode
   variables: string[]
@@ -56,6 +65,8 @@ interface PanelProps {
   agents: PanelAgent[]
   /** Forms of the workspace; empty while loading or when there are none. */
   flows?: PanelFlow[]
+  /** CPF fields of the contacts; empty while loading or when none exist. */
+  cpfFields?: PanelCpfField[]
   readOnly: boolean
   onChange: (data: ChatbotNode['data']) => void
   onDelete: () => void
@@ -351,6 +362,97 @@ function QuestionForm({
       <Field label='Tentativas' htmlFor='question-attempts'>
         <Input
           id='question-attempts'
+          type='number'
+          min={CHATBOT_LIMITS.attempts.min}
+          max={CHATBOT_LIMITS.attempts.max}
+          value={data.maxAttempts}
+          disabled={readOnly}
+          onChange={(event) =>
+            patch({ maxAttempts: clampAttempts(Number(event.target.value)) })
+          }
+        />
+      </Field>
+    </>
+  )
+}
+
+function VerifyCpfForm({
+  node,
+  variables,
+  cpfFields = [],
+  readOnly,
+  onChange,
+}: PanelProps & { node: ChatbotNodeOf<'verify-cpf'> }) {
+  const { data } = node
+  const patch = (next: Partial<typeof data>) => onChange({ ...data, ...next })
+  return (
+    <>
+      <p className='rounded-lg bg-muted p-3 text-muted-foreground text-xs'>
+        Compara a resposta com o CPF salvo no contato. Sem a saída “Não confere”
+        ou “Sem CPF no cadastro” ligada, a conversa vai para um atendente. Em
+        “Testar”, o CPF do contato é{' '}
+        {formatCustomFieldValue('CPF', SIMULATED_CPF)}.
+      </p>
+      <Field label='Pergunta' htmlFor='cpf-text'>
+        <TextWithVariables
+          id='cpf-text'
+          value={data.text}
+          variables={variables}
+          disabled={readOnly}
+          onChange={(text) => patch({ text })}
+        />
+      </Field>
+      <Field label='Campo do contato com o CPF'>
+        <SimpleSelect
+          ariaLabel='Campo do contato com o CPF'
+          value={data.fieldId}
+          disabled={readOnly}
+          options={[
+            { value: '', label: 'Escolha o campo' },
+            ...cpfFields.map((field) => ({
+              value: field.id,
+              label: field.label,
+            })),
+          ]}
+          onChange={(fieldId) => patch({ fieldId })}
+        />
+        {cpfFields.length === 0 ? (
+          <p className='text-muted-foreground text-xs'>
+            Nenhum campo do tipo CPF. Crie um em Configurações ou importe os
+            contatos com uma coluna CPF.
+          </p>
+        ) : null}
+      </Field>
+      <Field label='O que o contato informa'>
+        <SimpleSelect
+          ariaLabel='O que o contato informa'
+          value={String(data.digits)}
+          disabled={readOnly}
+          options={CPF_DIGITS_OPTIONS.map((option) => ({
+            value: String(option.value),
+            label: option.label,
+          }))}
+          onChange={(value) => patch({ digits: Number(value) })}
+        />
+      </Field>
+      <Field
+        label='Mensagem quando não conferir (opcional)'
+        htmlFor='cpf-error'
+      >
+        <Textarea
+          id='cpf-error'
+          rows={2}
+          maxLength={CHATBOT_LIMITS.text}
+          value={data.errorText ?? ''}
+          disabled={readOnly}
+          onChange={(event) =>
+            patch({ errorText: event.target.value || undefined })
+          }
+        />
+      </Field>
+      <Field label='Tentativas' htmlFor='cpf-attempts'>
+        <Input
+          id='cpf-attempts'
           type='number'
           min={CHATBOT_LIMITS.attempts.min}
           max={CHATBOT_LIMITS.attempts.max}
@@ -890,6 +992,8 @@ function Body(props: PanelProps) {
       return <MenuForm {...props} node={node} />
     case 'question':
       return <QuestionForm {...props} node={node} />
+    case 'verify-cpf':
+      return <VerifyCpfForm {...props} node={node} />
     case 'condition':
       return <ConditionForm {...props} node={node} />
     case 'set-variable':

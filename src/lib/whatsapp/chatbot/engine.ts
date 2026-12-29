@@ -1,3 +1,4 @@
+import { isValidCpf } from '@/src/lib/custom-field-value'
 import {
   CHATBOT_LIMITS,
   type ChatbotFlow,
@@ -9,6 +10,7 @@ import {
   evaluateCondition,
   interpolate,
   interpolateJson,
+  matchesCpfEnding,
   normalizeAnswer,
   readPath,
 } from './text'
@@ -28,6 +30,7 @@ export const MENU_BUTTON_PREFIX = 'bot'
 export type ChatbotAwaiting =
   | { kind: 'menu'; nodeId: string; attempts: number }
   | { kind: 'question'; nodeId: string; attempts: number }
+  | { kind: 'verify-cpf'; nodeId: string; attempts: number }
 
 export interface ChatbotState {
   started: boolean
@@ -46,7 +49,9 @@ export function parseChatbotState(value: unknown): ChatbotState {
   const awaiting = raw.awaiting
   const validAwaiting =
     awaiting &&
-    (awaiting.kind === 'menu' || awaiting.kind === 'question') &&
+    (awaiting.kind === 'menu' ||
+      awaiting.kind === 'question' ||
+      awaiting.kind === 'verify-cpf') &&
     typeof awaiting.nodeId === 'string' &&
     typeof awaiting.attempts === 'number'
       ? awaiting
@@ -176,6 +181,11 @@ export interface ChatbotContext {
    * the block then succeeds with a placeholder value.
    */
   runAction?: (request: ChatbotActionRequest) => Promise<ChatbotActionResponse>
+  /**
+   * Stored value of a contact field, `null` when empty or unreadable. It
+   * never enters the flow variables, which every member can read.
+   */
+  readContactField?: (fieldId: string) => Promise<string | null>
 }
 
 export interface ChatbotInput {
@@ -293,6 +303,27 @@ function pushText(run: Run, text: string | undefined) {
   if (rendered) run.outputs.push({ kind: 'text', text: rendered })
 }
 
+async function contactCpf(
+  run: Run,
+  node: ChatbotNodeOf<'verify-cpf'>,
+): Promise<string | null> {
+  const value = await run.ctx.readContactField?.(node.data.fieldId)
+  return value && isValidCpf(value) ? value.replace(/\D/g, '') : null
+}
+
+/** No CPF on file: the "missing" exit, or a person when it is not drawn. */
+function cpfMissing(run: Run, node: ChatbotNodeOf<'verify-cpf'>): Step {
+  const target = targetOf(run.flow, node.id, 'missing')
+  if (target) return { kind: 'goto', nodeId: target }
+  pushText(run, 'Vou chamar um atendente para continuar com você.')
+  return {
+    kind: 'stop',
+    status: 'HANDED_OFF_HUMAN',
+    handoff: { reason: 'cpf_missing' },
+    endReason: 'cpf_missing',
+  }
+}
+
 async function visit(run: Run, node: ChatbotNode): Promise<Step> {
   const { flow, variables } = run
   switch (node.type) {
@@ -312,6 +343,13 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
       return {
         kind: 'wait',
         awaiting: { kind: 'question', nodeId: node.id, attempts: 0 },
+      }
+    case 'verify-cpf':
+      if (!(await contactCpf(run, node))) return cpfMissing(run, node)
+      pushText(run, node.data.text)
+      return {
+        kind: 'wait',
+        awaiting: { kind: 'verify-cpf', nodeId: node.id, attempts: 0 },
       }
     case 'set-variable':
       variables[node.data.variable] = interpolate(node.data.value, variables)
@@ -550,7 +588,10 @@ export async function startFlow(
 
 function invalidAnswer(
   run: Run,
-  node: ChatbotNodeOf<'menu'> | ChatbotNodeOf<'question'>,
+  node:
+    | ChatbotNodeOf<'menu'>
+    | ChatbotNodeOf<'question'>
+    | ChatbotNodeOf<'verify-cpf'>,
   pending: ChatbotAwaiting,
   retryText: string,
 ): Promise<ChatbotRunResult> | ChatbotRunResult {
@@ -562,27 +603,27 @@ function invalidAnswer(
       return walk(run, target)
     }
     // No "invalid" exit drawn: a person takes over instead of looping.
+    const reason =
+      node.type === 'verify-cpf' ? 'cpf_mismatch' : 'invalid_answer'
     pushText(
       run,
-      'Não consegui entender. Vou chamar um atendente para ajudar você.',
+      node.type === 'verify-cpf'
+        ? 'Não consegui confirmar seus dados. Vou chamar um atendente para ajudar você.'
+        : 'Não consegui entender. Vou chamar um atendente para ajudar você.',
     )
     return {
       state: { started: true, awaiting: null, variables: run.variables },
       outputs: run.outputs,
       status: 'HANDED_OFF_HUMAN',
-      handoff: { reason: 'invalid_answer' },
-      endReason: 'invalid_answer',
+      handoff: { reason },
+      endReason: reason,
       entered: run.entered,
       exited: run.exited,
     }
   }
   pushText(run, retryText)
   if (node.type === 'menu') run.outputs.push(renderMenu(node, run.variables))
-  const awaiting: ChatbotAwaiting = {
-    kind: node.type === 'menu' ? 'menu' : 'question',
-    nodeId: node.id,
-    attempts,
-  }
+  const awaiting: ChatbotAwaiting = { ...pending, attempts }
   return {
     state: { started: true, awaiting, variables: run.variables },
     outputs: run.outputs,
@@ -599,16 +640,22 @@ export async function resumeFlow(
   input: ChatbotInput,
   ctx: ChatbotContext,
 ): Promise<ChatbotRunResult> {
+  const awaiting = state.awaiting
   const run: Run = {
     flow,
     ctx,
-    variables: seedVariables(ctx, state.variables, input),
+    // The digits typed for a CPF check stay out of `last_message`: the
+    // variables are saved in the session and shown to every member.
+    variables: seedVariables(
+      ctx,
+      state.variables,
+      awaiting?.kind === 'verify-cpf' ? undefined : input,
+    ),
     outputs: [],
     steps: 0,
     entered: [],
     exited: [],
   }
-  const awaiting = state.awaiting
   const node = awaiting ? nodeById(flow, awaiting.nodeId) : undefined
   if (!awaiting || !node) {
     return {
@@ -650,6 +697,28 @@ export async function resumeFlow(
       )
     }
     run.variables[node.data.variable] = checked.value
+    const next = targetOf(flow, node.id, 'next')
+    if (next) run.exited.push(node.id)
+    return walk(run, next)
+  }
+
+  if (node.type === 'verify-cpf') {
+    const cpf = await contactCpf(run, node)
+    if (!cpf) {
+      const step = cpfMissing(run, node)
+      if (step.kind !== 'goto') return finish(run, step, null)
+      run.exited.push(node.id)
+      return walk(run, step.nodeId)
+    }
+    if (!matchesCpfEnding(cpf, input.text, node.data.digits)) {
+      return invalidAnswer(
+        run,
+        node,
+        awaiting,
+        node.data.errorText ??
+          'Os números não conferem com o nosso cadastro. Pode enviar de novo?',
+      )
+    }
     const next = targetOf(flow, node.id, 'next')
     if (next) run.exited.push(node.id)
     return walk(run, next)
