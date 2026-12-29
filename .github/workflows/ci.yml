@@ -91,17 +91,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
+      - name: Prisma Client
+        uses: ./.github/actions/prisma-client
 
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.5
+
+      # Same errors as `tsc --noEmit`, on every core. `--no-script` matters:
+      # without it `bun check` runs the `check` script of package.json (Biome).
       - name: Type check
-        # O projeto passou de 4 GB de heap no `tsc` (padrão do Node no
-        # runner) e o job morria com "JavaScript heap out of memory".
-        # 6 GB também estourou com os modelos do blog/coleções dos sites
-        # (S4); o runner padrão tem 16 GB.
-        env:
-          NODE_OPTIONS: --max-old-space-size=12288
-        run: pnpm tsc --noEmit
+        run: bun check --no-script --timing
 
       - name: Lint
         run: pnpm biome lint --error-on-warnings
@@ -160,8 +161,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
+      - name: Prisma Client
+        uses: ./.github/actions/prisma-client
 
       - name: Run unit tests
         run: >-
@@ -576,8 +577,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
+      - name: Prisma Client
+        uses: ./.github/actions/prisma-client
 
       # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
       # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
@@ -638,8 +639,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
+      - name: Prisma Client
+        uses: ./.github/actions/prisma-client
 
       - name: Run component tests
         run: >-
