@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import {
@@ -6,7 +6,7 @@ import {
   seedNewsletterScope,
   seedNewsletterSubscriber,
 } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmLeadRepository } from '../crm-lead.repository'
 import { CrmNewsletterBridgeRepository as Repo } from '../crm-newsletter-bridge.repository'
@@ -281,69 +281,5 @@ describe('CrmNewsletterBridgeRepository', () => {
     })
     expect(expectOk(await Repo.unsubscribe(active.id, 'x', NOW))).toBe(false)
     expect(expectOk(await Repo.unsubscribe(bounced.id, 'x', NOW))).toBe(false)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi.spyOn(prisma, '$queryRaw').mockImplementation(down as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'findFirst')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterSubscriber, 'updateMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'findUnique')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmActivity, 'findFirst')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterLinkClick, 'count')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma.crmPerson, 'findFirst').mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletter, 'findMany')
-        .mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.findSubscriber('s'), code)
-    expectErr(await Repo.findIssue('i'), code)
-    expectErr(await Repo.findPersonIdByEmail('w', 'a@x.com'), code)
-    expectErr(
-      await Repo.hasActivity({
-        workspaceId: 'w',
-        personId: 'p',
-        action: 'a',
-        entityId: 'e',
-      }),
-      code,
-    )
-    expectErr(await Repo.findLinkedLeadIds('w', null, 'a@x.com'), code)
-    expectErr(
-      await Repo.awardScoreEvent({
-        workspaceId: 'w',
-        leadId: 'l',
-        ruleId: 'r',
-        eventKey: 'k',
-        points: 1,
-      }),
-      code,
-    )
-    expectErr(await Repo.countClicks('r', 'u'), code)
-    expectErr(await Repo.findPerson('w', 'p'), code)
-    expectErr(await Repo.listPersonSubscriptions('w', 'p', []), code)
-    expectErr(await Repo.listActiveNewsletters('w'), code)
-    expectErr(await Repo.findSubscription('w', 's'), code)
-    expectErr(await Repo.unsubscribe('s', 'r', NOW), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

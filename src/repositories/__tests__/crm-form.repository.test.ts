@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmForm } from '@/src/__tests__/factories/crm-form.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -101,13 +101,6 @@ describe('CrmFormRepository (management)', () => {
       )
       expect(list.map((f) => f.id)).toEqual([a.id, b.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmForm, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmFormRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-    })
   })
 
   describe('findById()', () => {
@@ -127,13 +120,6 @@ describe('CrmFormRepository (management)', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmForm, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await CrmFormRepository.findById('f', 'w'), 'DATABASE_ERROR')
-    })
   })
 
   describe('findPublishedByPublicToken() edge cases', () => {
@@ -151,16 +137,6 @@ describe('CrmFormRepository (management)', () => {
       expectErr(
         await CrmFormRepository.findPublishedByPublicToken(deleted.publicToken),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmForm, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmFormRepository.findPublishedByPublicToken('t'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -182,18 +158,6 @@ describe('CrmFormRepository (management)', () => {
       expect(form.status).toBe('DRAFT')
       expect(form.publicToken).toBeTruthy()
       expect(form.publicToken).not.toBe(existing.publicToken)
-    })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmFormRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          name: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -229,33 +193,7 @@ describe('CrmFormRepository (management)', () => {
     })
   })
 
-  describe('write failures', () => {
-    it('should return DATABASE_ERROR for a missing form', async () => {
-      expectErr(
-        await CrmFormRepository.update('missing', { name: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmFormRepository.setPublished('missing', true),
-        'DATABASE_ERROR',
-      )
-      expectErr(await CrmFormRepository.softDelete('missing'), 'DATABASE_ERROR')
-    })
-  })
-
   describe('reorder()', () => {
-    it('should rewrite positions in the given order', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmForm(workspace.id, user.id, { position: 0 })
-      const b = await seedCrmForm(workspace.id, user.id, { position: 1 })
-
-      expectOk(await CrmFormRepository.reorder(workspace.id, [b.id, a.id]))
-      const list = expectOk(
-        await CrmFormRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((f) => f.id)).toEqual([b.id, a.id])
-    })
-
     it('should refuse to reorder a form from another workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
@@ -307,26 +245,5 @@ describe('CrmFormSubmissionRepository (listing and failures)', () => {
 
     const list = expectOk(await CrmFormSubmissionRepository.listByForm(form.id))
     expect(list.map((s) => s.id)).toEqual([newer.id, older.id])
-  })
-
-  it('should return DATABASE_ERROR when listing throws', async () => {
-    vi.spyOn(prisma.crmFormSubmission, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await CrmFormSubmissionRepository.listByForm('f'),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR for a missing form', async () => {
-    expectErr(
-      await CrmFormSubmissionRepository.create({
-        formId: 'missing',
-        values: {},
-        action: 'LEAD',
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

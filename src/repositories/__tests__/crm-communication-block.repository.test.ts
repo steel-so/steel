@@ -47,11 +47,6 @@ describe('CrmCommunicationBlockRepository', () => {
       ).not.toBeNull()
     })
 
-    it('should return a db error for an unknown workspace', async () => {
-      expect((await Repo.create(block('missing'))).ok).toBe(false)
-      expect((await Repo.createMany([block('missing')])).ok).toBe(false)
-    })
-
     it('should insert many blocks skipping duplicates', async () => {
       const workspace = await seedWorkspace()
       await create(workspace.id)

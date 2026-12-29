@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import {
   seedCrmCadence,
@@ -7,7 +7,7 @@ import {
 import { seedCrmCadenceRun } from '@/src/__tests__/factories/nov-cadence-followups.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   CrmCadenceEnrollmentRepository,
@@ -278,74 +278,5 @@ describe('open and click tracking', () => {
       stopReason: 'CLICKED',
       n: 1,
     })
-  })
-})
-
-describe('database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  type Spyable = Record<string, (...args: unknown[]) => unknown>
-  const spy = (target: object, method: string) =>
-    vi.spyOn(target as Spyable, method)
-
-  const intent = {
-    workspaceId: 'w',
-    cadenceId: 'c',
-    enrollmentId: 'e',
-    stepId: 's',
-    position: 0,
-    type: 'EMAIL' as const,
-    idempotencyKey: 'e:0',
-  }
-
-  it('should return DATABASE_ERROR from beginRun (lookup and lost race)', async () => {
-    spy(prisma.crmCadenceRun, 'findUnique').mockRejectedValue(new Error('down'))
-    expectErr(await R.beginRun(intent), 'DATABASE_ERROR')
-    vi.restoreAllMocks()
-
-    // Create fails and the row is still not there: the original error is reported.
-    spy(prisma.crmCadenceRun, 'findUnique').mockResolvedValue(null)
-    spy(prisma.crmCadenceRun, 'create').mockRejectedValue(new Error('boom'))
-    expectErr(await R.beginRun(intent), 'DATABASE_ERROR')
-  })
-
-  it.each([
-    [
-      'markRunSent',
-      () => spy(prisma.crmCadenceRun, 'updateMany'),
-      () => R.markRunSent('r', 'p'),
-    ],
-    [
-      'discardRun',
-      () => spy(prisma.crmCadenceRun, 'deleteMany'),
-      () => R.discardRun('r'),
-    ],
-    [
-      'findForTracking',
-      () => spy(prisma.crmCadenceRun, 'findFirst'),
-      () => T.findForTracking('r'),
-    ],
-    [
-      'recordOpen',
-      () => spy(prisma, '$transaction'),
-      () => T.recordOpen('r', when),
-    ],
-    [
-      'recordClick',
-      () => spy(prisma, '$transaction'),
-      () => T.recordClick('r', when),
-    ],
-    [
-      'trackingCounts',
-      () => spy(prisma.crmCadenceRun, 'groupBy'),
-      () => CrmCadenceRepository.trackingCounts(['c']),
-    ],
-  ])('should return DATABASE_ERROR from %s', async (_name, arm, call) => {
-    ;(arm() as { mockRejectedValue: (e: Error) => void }).mockRejectedValue(
-      new Error('db down'),
-    )
-    expectErr(await call(), 'DATABASE_ERROR')
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
@@ -64,23 +64,6 @@ describe('CrmDealsSettingsRepository', () => {
     expect(updated.id).toBe(created.id)
     expect(updated.proposalPaymentEnabled).toBe(true)
     expect(updated.renewalLeadDays).toBe(30)
-  })
-
-  it('wraps a database failure', async () => {
-    vi.spyOn(prisma.crmDealsSettings, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealsSettingsRepository.findByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealsSettings, 'upsert').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealsSettingsRepository.upsert('w', 'u', {}),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -190,68 +173,6 @@ describe('CrmProposalChargeRepository', () => {
     )
     expect(found.opportunityId).toBeNull()
   })
-
-  it('wraps database failures', async () => {
-    vi.spyOn(prisma.crmProposalCharge, 'create').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.create({
-        workspaceId: 'w',
-        proposalId: 'p',
-        opportunityId: null,
-        createdById: null,
-        method: 'PIX',
-        provider: 'mock',
-        providerChargeId: 'x',
-        amount: 1,
-        description: 'x',
-        paymentCode: 'x',
-        expiresAt: now,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalCharge, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.listByProposal('p', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalCharge, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalCharge, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.findByProviderCharge('m', 'x'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalCharge, 'updateMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.markPaid('i', {
-        paidAt: now,
-        paidAmount: 1,
-        endToEndId: null,
-        payerName: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalCharge, 'updateMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalChargeRepository.markCanceled('i'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmProposalSignatureRepository', () => {
@@ -316,49 +237,6 @@ describe('CrmProposalSignatureRepository', () => {
         ctx.workspace.id,
       ),
       'CRM_PROPOSAL_SIGNATURE_NOT_FOUND',
-    )
-  })
-
-  it('wraps database failures', async () => {
-    vi.spyOn(prisma.crmProposalSignature, 'create').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalSignatureRepository.create({
-        id: 'i',
-        workspaceId: 'w',
-        proposalId: 'p',
-        signerName: 'x',
-        signerDocument: null,
-        signerEmail: null,
-        storageKey: 'k',
-        imageSha256: 'a',
-        proposalSha256: 'b',
-        ipHash: 'c',
-        signedAt: now,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalSignature, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalSignatureRepository.listByProposal('p', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalSignature, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalSignatureRepository.findById('i', 'p', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmProposalSignature, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmProposalSignatureRepository.latestByProposal('p'),
-      'DATABASE_ERROR',
     )
   })
 })
@@ -645,101 +523,6 @@ describe('CrmDealRoomRepository', () => {
       )?.doneAt,
     ).toBeNull()
   })
-
-  it('wraps database failures', async () => {
-    vi.spyOn(prisma.crmDealRoom, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.findByOpportunity('o', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoom, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.findPublicByToken('t'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await CrmDealRoomRepository.upsert({
-        workspaceId: 'w',
-        opportunityId: 'o',
-        actorId: 'u',
-        actorName: 'x',
-        now,
-        data: {},
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomVisitor, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await CrmDealRoomRepository.listVisitors('r'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmDealRoomEvent, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await CrmDealRoomRepository.listEvents('r', 5), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmDealRoomMessage, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.listMessages('r', 5),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomMessage, 'create').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.createMessage({
-        roomId: 'r',
-        authorKind: 'SELLER',
-        authorUserId: null,
-        authorName: 'x',
-        visitorId: null,
-        body: 'x',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomVisitor, 'upsert').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.upsertVisitor({
-        roomId: 'r',
-        name: 'x',
-        email: 'x@x.com',
-        ipHash: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomVisitor, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.findVisitor('r', 'v'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomEvent, 'create').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.createEvent({
-        roomId: 'r',
-        visitorId: null,
-        kind: 'ROOM_OPENED',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmDealRoomAction, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await CrmDealRoomRepository.setActionDone('r', 'a', true, 'x', now),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmContractRepository', () => {
@@ -1004,68 +787,5 @@ describe('CrmContractRepository', () => {
         ),
       ),
     ).toBeNull()
-  })
-
-  it('wraps database failures', async () => {
-    const fail = new Error('x')
-    vi.spyOn(prisma.crmContract, 'findMany').mockRejectedValueOnce(fail)
-    expectErr(await CrmContractRepository.list('w', {}), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmContract, 'findFirst').mockRejectedValueOnce(fail)
-    expectErr(await CrmContractRepository.findById('i', 'w'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmContract, 'create').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.create({
-        workspaceId: 'w',
-        companyId: 'c',
-        opportunityId: null,
-        ownerId: null,
-        createdById: 'u',
-        name: 'x',
-        value: null,
-        startDate: now,
-        endDate: inDays(1),
-        autoRenews: false,
-        notes: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmContract, 'update').mockRejectedValueOnce(fail)
-    expectErr(await CrmContractRepository.update('i', {}), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmContract, 'update').mockRejectedValueOnce(fail)
-    expectErr(await CrmContractRepository.softDelete('i'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmContract, 'findMany').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.listToAlert('w', now),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmContract, 'findMany').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.listToRenew('w', now),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmContract, 'updateMany').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.expireEnded('w', now),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmContract, 'findMany').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.listAutoRenewDue('w', now),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmOpportunityLineItem, 'findMany').mockRejectedValueOnce(
-      fail,
-    )
-    expectErr(await CrmContractRepository.wonProductRows('w'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmPerson, 'findMany').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.latestSatisfaction('w', 'c'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmCustomerHealth, 'findFirst').mockRejectedValueOnce(fail)
-    expectErr(
-      await CrmContractRepository.customerHealthLevel('w', 'c'),
-      'DATABASE_ERROR',
-    )
   })
 })

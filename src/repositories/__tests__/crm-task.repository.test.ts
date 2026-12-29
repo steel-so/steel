@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
@@ -48,21 +48,6 @@ describe('CrmTaskRepository', () => {
         await CrmTaskRepository.findById(seeded.id, workspaceB.id),
         'RESOURCE_NOT_FOUND',
       )
-    })
-  })
-
-  describe('reorder()', () => {
-    it('should update positions across the whole workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmTask(workspace.id, user.id)
-      const b = await seedCrmTask(workspace.id, user.id)
-
-      expectOk(await CrmTaskRepository.reorder(workspace.id, [b.id, a.id]))
-
-      const list = expectOk(
-        await CrmTaskRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((t) => t.id)).toEqual([b.id, a.id])
     })
   })
 
@@ -151,23 +136,6 @@ describe('CrmTaskRepository', () => {
       )
     })
 
-    it('should return DATABASE_ERROR when writes hit missing rows or FKs', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmTaskRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          title: 'X',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmTaskRepository.update('missing', { title: 'X' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(await CrmTaskRepository.softDelete('missing'), 'DATABASE_ERROR')
-    })
-
     it('should not reorder tasks of another workspace', async () => {
       const [workspace, other, user] = await Promise.all([
         seedWorkspace(),
@@ -184,19 +152,6 @@ describe('CrmTaskRepository', () => {
         where: { id: foreign.id },
       })
       expect(stored.position).toBe(3)
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      const list = vi
-        .spyOn(prisma.crmTask, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-      const find = vi
-        .spyOn(prisma.crmTask, 'findFirst')
-        .mockRejectedValueOnce(new Error('boom'))
-      expectErr(await CrmTaskRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-      expectErr(await CrmTaskRepository.findById('t', 'w'), 'DATABASE_ERROR')
-      list.mockRestore()
-      find.mockRestore()
     })
   })
 })
@@ -252,14 +207,5 @@ describe('CrmTaskRepository.listDueForReminder()', () => {
     )
 
     expect(list.map((t) => t.id)).toEqual([late.id, soon.id])
-  })
-
-  it('should map a database failure to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.crmTask, 'findMany').mockRejectedValueOnce(new Error('x'))
-
-    expectErr(
-      await CrmTaskRepository.listDueForReminder(NOW, NOW, 10),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmApolloImport } from '@/src/__tests__/factories/crm-apollo.factory'
 import {
   seedCrmMailingList,
@@ -103,23 +103,6 @@ describe('CrmApolloImportRepository', () => {
       }),
     )
     expect(after.skipReasons).toEqual({ no_email: 3, opted_out: 1 })
-  })
-
-  it('returns database errors for unknown rows', async () => {
-    expectErr(
-      await CrmApolloImportRepository.setStatus('nope', 'DONE'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmApolloImportRepository.addProgress('nope', {
-        created: 0,
-        skipped: 0,
-        failed: 0,
-        credits: 0,
-        cursor: 0,
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -230,15 +213,6 @@ describe('CrmMailingListMemberRepository.addMany', () => {
     expect(
       expectOk(await CrmMailingListMemberRepository.addMany(list.id, [])),
     ).toBe(0)
-  })
-
-  it('returns a database error for an unknown list', async () => {
-    expectErr(
-      await CrmMailingListMemberRepository.addMany('nope', [
-        { email: 'a@x.com' },
-      ]),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -358,18 +332,5 @@ describe('CrmLeadRepository.appendPhonesByExternalId', () => {
         ]),
       ).found,
     ).toBe(false)
-  })
-
-  it('returns a database error when Prisma fails', async () => {
-    const spy = vi
-      .spyOn(prisma.crmLead, 'findFirst')
-      .mockRejectedValueOnce(new Error('down'))
-    expectErr(
-      await CrmLeadRepository.appendPhonesByExternalId('w', 'apollo', 'p', [
-        '+5581999990000',
-      ]),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
   })
 })

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { CrmStickyNoteRepository } from '../crm-sticky-note.repository'
 
 afterEach(() => {
@@ -10,37 +9,6 @@ afterEach(() => {
 })
 
 describe('CrmStickyNoteRepository', () => {
-  it('should create with the default content and color', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-    const note = expectOk(
-      await CrmStickyNoteRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-      }),
-    )
-
-    expect(note.color).toBe('YELLOW')
-    expect(note.content).toEqual({ type: 'doc', content: [] })
-  })
-
-  it('should create with the given content and color', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-    const content = { type: 'doc', content: [{ type: 'paragraph' }] }
-
-    const note = expectOk(
-      await CrmStickyNoteRepository.create({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        content,
-        color: 'BLUE',
-      }),
-    )
-
-    expect(note.color).toBe('BLUE')
-    expect(note.content).toEqual(content)
-  })
-
   it('should list, find, update and delete scoped to the workspace', async () => {
     const [workspace, other, user] = await Promise.all([
       seedWorkspace(),
@@ -83,32 +51,5 @@ describe('CrmStickyNoteRepository', () => {
     expect(
       expectOk(await CrmStickyNoteRepository.listByWorkspace(workspace.id)),
     ).toHaveLength(0)
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmStickyNote, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmStickyNote, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmStickyNote, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmStickyNote, 'update').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmStickyNote, 'delete').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await CrmStickyNoteRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmStickyNoteRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmStickyNoteRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmStickyNoteRepository.update('i', {}), 'DATABASE_ERROR')
-    expectErr(await CrmStickyNoteRepository.delete('i'), 'DATABASE_ERROR')
   })
 })

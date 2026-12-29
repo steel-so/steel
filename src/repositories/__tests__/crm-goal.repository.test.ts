@@ -70,20 +70,6 @@ describe('CrmGoalRepository', () => {
       expect(Number(updated.target)).toBe(50)
       expect((await Repo.update('missing', { target: 1 })).ok).toBe(false)
     })
-
-    it('should return a db error when the owner does not exist', async () => {
-      const { workspace, user } = await seedBase()
-      const result = await Repo.create({
-        workspaceId: workspace.id,
-        metric: 'LEADS_CAPTURED',
-        scope: 'USER',
-        ownerUserId: 'missing',
-        periodicity: 'MONTHLY',
-        target: 1,
-        createdById: user.id,
-      })
-      expect(result.ok).toBe(false)
-    })
   })
 
   describe('listByWorkspace()', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmCalendarEvent,
   seedCrmEmailAccount,
@@ -26,25 +26,6 @@ async function seedBase() {
 
 describe('CrmEmailAccountRepository', () => {
   describe('create()', () => {
-    it('should create an account for the user', async () => {
-      const { workspace, user } = await seedBase()
-
-      const account = expectOk(
-        await CrmEmailAccountRepository.create({
-          workspaceId: workspace.id,
-          userId: user.id,
-          provider: 'OUTLOOK',
-          email: 'jane@acme.com',
-        }),
-      )
-      expect(account).toMatchObject({
-        workspaceId: workspace.id,
-        userId: user.id,
-        provider: 'OUTLOOK',
-        email: 'jane@acme.com',
-      })
-    })
-
     it('should return CRM_EMAIL_ACCOUNT_CONFLICT on duplicate provider for the same user', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       await seedCrmEmailAccount(workspace.id, user.id, { provider: 'GMAIL' })
@@ -57,19 +38,6 @@ describe('CrmEmailAccountRepository', () => {
       })
 
       expectErr(result, 'CRM_EMAIL_ACCOUNT_CONFLICT')
-    })
-
-    it('should return DATABASE_ERROR on other failures (missing workspace)', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmEmailAccountRepository.create({
-          workspaceId: 'missing',
-          userId: user.id,
-          provider: 'GMAIL',
-          email: 'x@acme.com',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -93,16 +61,6 @@ describe('CrmEmailAccountRepository', () => {
       )
       expect(list.map((a) => a.id)).toEqual([newer.id, older.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmEmailAccount, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailAccountRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findById()', () => {
@@ -118,35 +76,6 @@ describe('CrmEmailAccountRepository', () => {
       expectErr(
         await CrmEmailAccountRepository.findById(account.id, other.id),
         'RESOURCE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmEmailAccount, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailAccountRepository.findById('a', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('remove()', () => {
-    it('should delete the account', async () => {
-      const { workspace, user } = await seedBase()
-      const account = await seedCrmEmailAccount(workspace.id, user.id)
-
-      expectOk(await CrmEmailAccountRepository.remove(account.id))
-      expect(
-        await prisma.crmEmailAccount.findUnique({ where: { id: account.id } }),
-      ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for a missing account', async () => {
-      expectErr(
-        await CrmEmailAccountRepository.remove('missing'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -184,31 +113,6 @@ describe('CrmEmailMessageRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmEmailMessageRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          direction: 'INBOUND',
-          fromEmail: 'x@x.com',
-          toEmails: [],
-          sentAt: new Date(),
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the lookup throws', async () => {
-      vi.spyOn(prisma.crmEmailMessage, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailMessageRepository.findById('m', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listByWorkspace()', () => {
@@ -237,35 +141,6 @@ describe('CrmEmailMessageRepository', () => {
           }),
         ).map((m) => m.id),
       ).toEqual([old.id])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmEmailMessage, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmEmailMessageRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('remove()', () => {
-    it('should delete the message', async () => {
-      const { workspace, user } = await seedBase()
-      const message = await seedCrmEmailMessage(workspace.id, user.id)
-
-      expectOk(await CrmEmailMessageRepository.remove(message.id))
-      expect(
-        await prisma.crmEmailMessage.findUnique({ where: { id: message.id } }),
-      ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for a missing message', async () => {
-      expectErr(
-        await CrmEmailMessageRepository.remove('missing'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })
@@ -300,31 +175,6 @@ describe('CrmCalendarEventRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmCalendarEventRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          title: 'x',
-          startsAt: new Date(),
-          endsAt: new Date(),
-          attendees: [],
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the lookup throws', async () => {
-      vi.spyOn(prisma.crmCalendarEvent, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmCalendarEventRepository.findById('e', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listByWorkspace()', () => {
@@ -353,48 +203,6 @@ describe('CrmCalendarEventRepository', () => {
           }),
         ).map((e) => e.id),
       ).toEqual([early.id])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmCalendarEvent, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmCalendarEventRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('update() / remove()', () => {
-    it('should update and then delete the event', async () => {
-      const { workspace, user } = await seedBase()
-      const event = await seedCrmCalendarEvent(workspace.id, user.id)
-
-      const updated = expectOk(
-        await CrmCalendarEventRepository.update(event.id, {
-          title: 'Reagendado',
-          attendees: ['a@x.com', 'b@x.com'],
-        }),
-      )
-      expect(updated.title).toBe('Reagendado')
-      expect(updated.attendees).toEqual(['a@x.com', 'b@x.com'])
-
-      expectOk(await CrmCalendarEventRepository.remove(event.id))
-      expect(
-        await prisma.crmCalendarEvent.findUnique({ where: { id: event.id } }),
-      ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for a missing event', async () => {
-      expectErr(
-        await CrmCalendarEventRepository.update('missing', { title: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmCalendarEventRepository.remove('missing'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

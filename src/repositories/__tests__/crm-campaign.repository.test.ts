@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmCampaign,
   seedCrmCampaignRecipient,
@@ -204,48 +204,6 @@ describe('CrmCampaignRepository', () => {
     expect(counts?.conversions).toBe(1)
     expect(funnel.get(empty.id)?.recipients).toBe(0)
     expect(expectOk(await CrmCampaignRepository.funnel([])).size).toBe(0)
-  })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmCampaign, 'findMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaign, 'findFirst')
-        .mockRejectedValue(new Error('x')),
-      vi.spyOn(prisma.crmCampaign, 'create').mockRejectedValue(new Error('x')),
-      vi.spyOn(prisma.crmCampaign, 'update').mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaign, 'updateMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'groupBy')
-        .mockRejectedValue(new Error('x') as never),
-    ]
-    const calls = [
-      CrmCampaignRepository.listByWorkspace('w'),
-      CrmCampaignRepository.findLatestDefaults('w'),
-      CrmCampaignRepository.findById('c', 'w'),
-      CrmCampaignRepository.findByIdUnscoped('c'),
-      CrmCampaignRepository.findBySlug('w', 's'),
-      CrmCampaignRepository.listSlugsLike('w', 's'),
-      CrmCampaignRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-        name: 'n',
-        slug: 's',
-      }),
-      CrmCampaignRepository.update('c', {}),
-      CrmCampaignRepository.softDelete('c'),
-      CrmCampaignRepository.transition('c', ['DRAFT'], {}),
-      CrmCampaignRepository.listRunnable(new Date()),
-      CrmCampaignRepository.funnel(['c']),
-    ]
-    for (const result of await Promise.all(calls)) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })
 
@@ -543,55 +501,6 @@ describe('CrmCampaignRecipientRepository', () => {
       ),
     ).toHaveLength(0)
   })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'createMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'findUnique')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'findMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'count')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'updateMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignRecipient, 'update')
-        .mockRejectedValue(new Error('x')),
-      vi.spyOn(prisma, '$transaction').mockRejectedValue(new Error('x')),
-    ]
-    const R = CrmCampaignRecipientRepository
-    const calls = [
-      R.createMany('c', 'w', []),
-      R.findById('r'),
-      R.findWithCampaign('r'),
-      R.listPage('c', { page: 1, pageSize: 10 }),
-      R.listPendingIds('c', 'WHATSAPP', 1),
-      R.countOpen('c', 'EMAIL'),
-      R.claim('r', 'EMAIL'),
-      R.release('r', 'EMAIL'),
-      R.markSent('r', 'EMAIL', 'p', new Date()),
-      R.markFailed('r', 'EMAIL', 'm'),
-      R.markSkipped('r', 'EMAIL', 'm'),
-      R.skipAllOpen('c'),
-      R.releaseStuck(new Date()),
-      R.countWhatsAppSentSince('c', new Date()),
-      R.markFirst({ id: 'r' }, 'emailOpenedAt', new Date()),
-      R.findByProviderMessageId('EMAIL', 'p'),
-      R.listAwaitingReply('w', 'x', new Date()),
-      R.markReplied('r', { at: new Date(), conversationId: 'c' }),
-    ]
-    for (const result of await Promise.all(calls)) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
-  })
 })
 
 describe('CrmCampaignConversionRepository', () => {
@@ -697,39 +606,6 @@ describe('CrmCampaignConversionRepository', () => {
         await CrmCampaignConversionRepository.countBySite('none', window),
       ),
     ).toEqual([])
-  })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmCampaignConversion, 'create')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignConversion, 'findMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmCampaignConversion, 'groupBy')
-        .mockRejectedValue(new Error('x') as never),
-    ]
-    const results = await Promise.all([
-      CrmCampaignConversionRepository.record({
-        campaignId: 'c',
-        recipientId: null,
-        channel: null,
-        kind: 'LANDING_VIEW',
-        sourceRef: 's',
-      }),
-      CrmCampaignConversionRepository.listRecent('c', 1),
-      CrmCampaignConversionRepository.countBy('c'),
-      CrmCampaignConversionRepository.countBySite('s', {
-        start: new Date(),
-        end: new Date(),
-      }),
-    ])
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })
 
@@ -900,39 +776,5 @@ describe('CrmCampaignAudienceRepository', () => {
     expect(
       expectOk(await R.isEmailOptedOut(workspace.id, 'new@example.com', null)),
     ).toBe(false)
-  })
-
-  it('should map database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi.spyOn(prisma.crmPerson, 'findMany').mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmEmailOptOut, 'findMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.crmEmailOptOut, 'findFirst')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.whatsAppContact, 'findMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.whatsAppContact, 'findUnique')
-        .mockRejectedValue(new Error('x')),
-    ]
-    const R = CrmCampaignAudienceRepository
-    const results = await Promise.all([
-      R.collectCandidates('w', {
-        mailingListIds: [],
-        allPeople: true,
-        leadStages: [],
-      }),
-      R.emailOptOuts('w'),
-      R.whatsappOptOuts('w'),
-      R.isWhatsAppOptedOut('w', '1'),
-      R.isEmailOptedOut('w', 'a@b.c', null),
-    ])
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })

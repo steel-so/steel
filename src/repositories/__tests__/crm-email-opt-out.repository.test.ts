@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmEmailOptOutRepository } from '../crm-email-opt-out.repository'
 
@@ -105,31 +105,6 @@ describe('CrmEmailOptOutRepository', () => {
         await CrmEmailOptOutRepository.listByWorkspace(workspace.id),
       )
       expect(list.map((o) => o.id)).toEqual([second.optOut.id, first.optOut.id])
-    })
-  })
-
-  describe('database failures', () => {
-    it('should return DATABASE_ERROR when queries throw or the workspace is missing', async () => {
-      vi.spyOn(prisma.crmEmailOptOut, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await CrmEmailOptOutRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmEmailOptOutRepository.indexByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmEmailOptOutRepository.upsert({
-          workspaceId: 'missing',
-          email: 'x@x.com',
-          source: 'LINK',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

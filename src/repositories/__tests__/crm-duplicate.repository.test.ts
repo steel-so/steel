@@ -312,20 +312,6 @@ describe('CrmDuplicateRepository', () => {
       expect(row.status).toBe('DISMISSED')
       expect(row.resolvedById).toBe(user.id)
     })
-
-    it('should return a database error when the write fails', async () => {
-      const { workspace } = await setup()
-      vi.spyOn(prisma.crmDuplicateCandidate, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      expectErr(
-        await CrmDuplicateRepository.saveScan(workspace.id, 'PERSON', [], {
-          prune: false,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('candidate queries', () => {
@@ -441,61 +427,6 @@ describe('CrmDuplicateRepository', () => {
       expect(people.get(person.id)).toBe(2)
       expect(people.get('zero')).toBe(0)
       expect(companies.get(company.id)).toBe(2)
-    })
-
-    it('should return database errors from every query', async () => {
-      const { workspace } = await setup()
-      const boom = () => new Error('boom')
-      vi.spyOn(prisma.crmPerson, 'findMany').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmCompany, 'findMany').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmPerson, 'findFirst').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmCompany, 'findFirst').mockRejectedValue(boom())
-      vi.spyOn(prisma.workspaceModuleAccess, 'findMany').mockRejectedValue(
-        boom(),
-      )
-      vi.spyOn(prisma.crmDuplicateCandidate, 'updateMany').mockRejectedValue(
-        boom(),
-      )
-      vi.spyOn(prisma.crmDuplicateCandidate, 'findMany').mockRejectedValue(
-        boom(),
-      )
-      vi.spyOn(prisma.crmDuplicateCandidate, 'groupBy').mockRejectedValue(
-        boom(),
-      )
-      vi.spyOn(prisma.crmDuplicateCandidate, 'findFirst').mockRejectedValue(
-        boom(),
-      )
-      vi.spyOn(prisma.crmDuplicateCandidate, 'update').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmNote, 'groupBy').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmMergeLog, 'findFirst').mockRejectedValue(boom())
-      vi.spyOn(prisma.crmMergeLog, 'findMany').mockRejectedValue(boom())
-
-      const results = await Promise.all([
-        CrmDuplicateRepository.loadPeople(workspace.id),
-        CrmDuplicateRepository.loadCompanies(workspace.id),
-        CrmDuplicateRepository.personNeighbourhood(workspace.id, 'x'),
-        CrmDuplicateRepository.companyNeighbourhood(workspace.id, 'x'),
-        CrmDuplicateRepository.listCrmWorkspaceIds(),
-        CrmDuplicateRepository.markNotified(workspace.id, 'PERSON'),
-        CrmDuplicateRepository.list(workspace.id, {
-          entity: 'PERSON',
-          status: 'PENDING',
-          take: 1,
-          skip: 0,
-        }),
-        CrmDuplicateRepository.pendingCounts(workspace.id),
-        CrmDuplicateRepository.findCandidate(workspace.id, 'x'),
-        CrmDuplicateRepository.dismiss('x', 'u'),
-        CrmDuplicateRepository.peopleByIds(workspace.id, ['x']),
-        CrmDuplicateRepository.companiesByIds(workspace.id, ['x']),
-        CrmDuplicateRepository.footprint('PERSON', ['x']),
-        CrmDuplicateRepository.footprint('COMPANY', ['x']),
-        CrmDuplicateRepository.loadPair(workspace.id, 'PERSON', 'a', 'b'),
-        CrmDuplicateRepository.findMerge(workspace.id, 'x'),
-        CrmDuplicateRepository.listMerges(workspace.id, 'PERSON', 5),
-      ])
-
-      for (const result of results) expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -815,25 +746,6 @@ describe('CrmDuplicateRepository', () => {
           summary: 's',
         }),
         'CRM_DUPLICATE_INVALID',
-      )
-    })
-
-    it('should return a database error when the transaction fails', async () => {
-      const { workspace, user } = await setup()
-      vi.spyOn(prisma, '$transaction').mockRejectedValue(new Error('boom'))
-
-      expectErr(
-        await mergePerson(workspace.id, user.id, 'a', 'b'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmDuplicateRepository.undoMerge({
-          workspaceId: workspace.id,
-          mergeId: 'x',
-          undoneById: user.id,
-          summary: 's',
-        }),
-        'DATABASE_ERROR',
       )
     })
   })

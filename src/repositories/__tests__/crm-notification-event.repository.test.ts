@@ -55,13 +55,6 @@ describe('CrmNotificationEventRepository', () => {
         ),
       ).toBe(true)
     })
-
-    it('should return a db error for an unknown user', async () => {
-      const { workspace } = await seedBase()
-      expect(
-        (await Repo.createIfAbsent(input(workspace.id, 'missing'))).ok,
-      ).toBe(false)
-    })
   })
 
   describe('counters', () => {

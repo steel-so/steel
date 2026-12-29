@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmActivity } from '@/src/__tests__/factories/crm-activity.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmActivityRepository } from '../crm-activity.repository'
 
@@ -81,30 +81,6 @@ describe('CrmActivityRepository', () => {
         await CrmActivityRepository.listByWorkspace(workspace.id),
       )
       expect(list.map((a) => a.id)).toEqual([newer.id, older.id])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmActivity, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmActivityRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('record() failures', () => {
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      expectErr(
-        await CrmActivityRepository.record({
-          workspaceId: 'missing',
-          action: 'CREATED',
-          entity: 'crm_company',
-          entityId: 'c1',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

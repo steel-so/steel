@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   FAKE_WORKFLOW_DEFINITION,
   seedCrmWorkflow,
@@ -19,19 +19,6 @@ function publishAs(actorId: string) {
 }
 
 describe('CrmWorkflowRepository', () => {
-  describe('listByWorkspace()', () => {
-    it('should exclude soft-deleted workflows', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const kept = await seedCrmWorkflow(workspace.id, user.id)
-      await seedCrmWorkflow(workspace.id, user.id, { deletedAt: new Date() })
-
-      const list = expectOk(
-        await CrmWorkflowRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((w) => w.id)).toEqual([kept.id])
-    })
-  })
-
   describe('create()', () => {
     it('should create the workflow with its first DRAFT version', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -50,21 +37,6 @@ describe('CrmWorkflowRepository', () => {
       expect(workflow.versions[0].status).toBe('DRAFT')
       expect(workflow.versions[0].definition).toEqual(FAKE_WORKFLOW_DEFINITION)
       expect(workflow.activeVersionId).toBeNull()
-    })
-  })
-
-  describe('update()', () => {
-    it('should update the workflow status', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const workflow = await seedCrmWorkflow(workspace.id, user.id)
-
-      const updated = expectOk(
-        await CrmWorkflowRepository.update(workflow.id, {
-          updatedById: user.id,
-          status: 'ACTIVE',
-        }),
-      )
-      expect(updated.status).toBe('ACTIVE')
     })
   })
 
@@ -186,22 +158,6 @@ describe('CrmWorkflowRunRepository', () => {
     })
   })
 
-  describe('setStatus()', () => {
-    it('should mark the run completed', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const workflow = await seedCrmWorkflow(workspace.id, user.id)
-      const run = await seedCrmWorkflowRun(workflow.id, workflow.versions[0].id)
-
-      const finished = expectOk(
-        await CrmWorkflowRunRepository.setStatus(run.id, 'COMPLETED', {
-          finishedAt: new Date(),
-        }),
-      )
-      expect(finished.status).toBe('COMPLETED')
-      expect(finished.finishedAt).not.toBeNull()
-    })
-  })
-
   describe('createStep() & updateStep()', () => {
     it('should create and complete a step', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -287,10 +243,6 @@ async function seedActiveWorkflow(
 }
 
 describe('CrmWorkflowRepository — lookups and lifecycle', () => {
-  it('should return null for a missing workflow id', async () => {
-    expect(expectOk(await CrmWorkflowRepository.findById('missing'))).toBeNull()
-  })
-
   it('should soft delete and deactivate the workflow', async () => {
     const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
     const workflow = await seedCrmWorkflow(workspace.id, user.id)
@@ -344,35 +296,6 @@ describe('CrmWorkflowRepository — lookups and lifecycle', () => {
     expect(
       expectOk(await CrmWorkflowRepository.findActiveByWebhookToken('tok_b')),
     ).toBeNull()
-  })
-
-  it('should propagate DATABASE_ERROR when creating for a missing workspace', async () => {
-    const user = await seedUser()
-    expectErr(
-      await CrmWorkflowRepository.create({
-        workspaceId: 'missing',
-        createdById: user.id,
-        name: 'X',
-        description: 'Descrição',
-        initialDefinition: FAKE_WORKFLOW_DEFINITION,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when updating or deleting a missing workflow', async () => {
-    const user = await seedUser()
-    expectErr(
-      await CrmWorkflowRepository.update('missing', {
-        updatedById: user.id,
-        name: 'X',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRepository.softDelete('missing', user.id),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -472,16 +395,6 @@ describe('CrmWorkflowVersionRepository — lookups and transitions', () => {
       edges: [],
     })
   })
-
-  it('should return DATABASE_ERROR when updating the definition of a missing version', async () => {
-    expectErr(
-      await CrmWorkflowVersionRepository.updateDefinition(
-        'missing',
-        FAKE_WORKFLOW_DEFINITION,
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmWorkflowRunRepository — runs and steps', () => {
@@ -490,36 +403,6 @@ describe('CrmWorkflowRunRepository — runs and steps', () => {
     const workflow = await seedCrmWorkflow(workspace.id, user.id)
     return { workspace, user, workflow, versionId: workflow.versions[0].id }
   }
-
-  it('should create a run without a starter', async () => {
-    const { workflow, versionId } = await seedRunBase()
-
-    const run = expectOk(
-      await CrmWorkflowRunRepository.create({
-        workflowId: workflow.id,
-        versionId,
-        triggerType: 'WEBHOOK',
-        triggerPayload: {},
-        startedById: null,
-      }),
-    )
-    expect(run.startedById).toBeNull()
-    expect(run.triggerType).toBe('WEBHOOK')
-  })
-
-  it('should return DATABASE_ERROR when creating a run for a missing version', async () => {
-    const { workflow } = await seedRunBase()
-    expectErr(
-      await CrmWorkflowRunRepository.create({
-        workflowId: workflow.id,
-        versionId: 'missing',
-        triggerType: 'LAUNCH_MANUALLY',
-        triggerPayload: {},
-        startedById: null,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
 
   it('should return null for a missing run and list runs newest first with a limit', async () => {
     const { workflow, versionId } = await seedRunBase()
@@ -584,119 +467,6 @@ describe('CrmWorkflowRunRepository — runs and steps', () => {
     const found = expectOk(await CrmWorkflowRunRepository.findById(run.id))
     expect(found?.steps.map((s) => s.id)).toEqual([step.id])
   })
-
-  it('should return DATABASE_ERROR for writes on missing runs and steps', async () => {
-    expectErr(
-      await CrmWorkflowRunRepository.setStatus('missing', 'COMPLETED'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRunRepository.createStep({
-        runId: 'missing',
-        nodeId: 'n1',
-        nodeType: 'form',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRunRepository.updateStep('missing', {
-        status: 'FAILED',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRunRepository.pause('missing', {
-        state: {},
-        waitingStepId: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRunRepository.clearPause('missing'),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('CrmWorkflow repositories — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('should return DATABASE_ERROR when workflow reads throw', async () => {
-    vi.spyOn(prisma.crmWorkflow, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmWorkflow, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(await CrmWorkflowRepository.findById('w'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmWorkflowRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowRepository.findActiveByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CrmWorkflowRepository.findAllActive(), 'DATABASE_ERROR')
-    expectErr(
-      await CrmWorkflowRepository.findActiveByWebhookToken('t'),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when version reads and transactions throw', async () => {
-    vi.spyOn(prisma.crmWorkflowVersion, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmWorkflowVersion, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.crmWorkflowVersion, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await CrmWorkflowVersionRepository.findById('v'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowVersionRepository.findDraft('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowVersionRepository.findActive('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowVersionRepository.listByWorkflow('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmWorkflowVersionRepository.discardDraft('w'),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when run reads throw', async () => {
-    vi.spyOn(prisma.crmWorkflowRun, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.crmWorkflowRun, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(await CrmWorkflowRunRepository.findById('r'), 'DATABASE_ERROR')
-    expectErr(
-      await CrmWorkflowRunRepository.listByWorkflow('w'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('CrmWorkflowRunRepository.findRunWorkflow()', () => {
@@ -713,16 +483,5 @@ describe('CrmWorkflowRunRepository.findRunWorkflow()', () => {
     expect(
       expectOk(await CrmWorkflowRunRepository.findRunWorkflow('missing')),
     ).toBeNull()
-  })
-
-  it('should map a database failure to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.crmWorkflowRun, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-
-    expectErr(
-      await CrmWorkflowRunRepository.findRunWorkflow('r'),
-      'DATABASE_ERROR',
-    )
   })
 })

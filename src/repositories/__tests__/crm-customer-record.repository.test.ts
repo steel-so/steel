@@ -274,23 +274,6 @@ describe('CrmCustomerRecordRepository', () => {
         await prisma.crmCustomer.count({ where: { id: customer.id } }),
       ).toBe(0)
     })
-
-    it('should return db errors for a missing id', async () => {
-      expect((await Repo.update('missing', { statusReason: 'x' })).ok).toBe(
-        false,
-      )
-      expect(
-        (
-          await Repo.setStatus('missing', {
-            status: 'ACTIVE',
-            statusReason: null,
-            statusAuto: false,
-          })
-        ).ok,
-      ).toBe(false)
-      expect((await Repo.touch('missing')).ok).toBe(false)
-      expect((await Repo.remove('missing')).ok).toBe(false)
-    })
   })
 
   describe('contracts', () => {

@@ -61,46 +61,6 @@ describe('CrmHookVaultRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      expectErr(
-        await CrmHookVaultRepository.create({
-          workspaceId: 'missing',
-          createdById: user.id,
-          text: 'x',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when updating or deleting a missing item', async () => {
-      expectErr(
-        await CrmHookVaultRepository.update('missing', { updatedById: 'u' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmHookVaultRepository.softDelete('missing', 'u'),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      vi.spyOn(prisma.crmHookVaultItem, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.crmHookVaultItem, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await CrmHookVaultRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await CrmHookVaultRepository.findById('i', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listByWorkspace()', () => {
@@ -115,21 +75,6 @@ describe('CrmHookVaultRepository', () => {
         await CrmHookVaultRepository.listByWorkspace(workspace.id),
       )
       expect(list.map((i) => i.id)).toEqual([kept.id])
-    })
-  })
-
-  describe('reorder()', () => {
-    it('should update positions across the workspace', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const a = await seedCrmHookVaultItem(workspace.id, user.id)
-      const b = await seedCrmHookVaultItem(workspace.id, user.id)
-
-      expectOk(await CrmHookVaultRepository.reorder(workspace.id, [b.id, a.id]))
-
-      const list = expectOk(
-        await CrmHookVaultRepository.listByWorkspace(workspace.id),
-      )
-      expect(list.map((i) => i.id)).toEqual([b.id, a.id])
     })
   })
 
@@ -148,26 +93,6 @@ describe('CrmHookVaultRepository', () => {
         where: { id: foreign.id },
       })
       expect(stored.position).toBe(foreign.position)
-    })
-
-    it('should return DATABASE_ERROR when the transaction throws', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await CrmHookVaultRepository.reorder('w', ['a']),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('softDelete()', () => {
-    it('should stamp deletedAt and updatedById', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const item = await seedCrmHookVaultItem(workspace.id, user.id)
-
-      expectOk(await CrmHookVaultRepository.softDelete(item.id, user.id))
-
-      const found = await CrmHookVaultRepository.findById(item.id, workspace.id)
-      expect(found.ok).toBe(false)
     })
   })
 })

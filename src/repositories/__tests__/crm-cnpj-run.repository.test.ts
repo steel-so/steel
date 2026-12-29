@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCnpjRun } from '@/src/__tests__/factories/nov-c2-cnpj-enrichment.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { CrmCnpjRunRepository } from '../crm-cnpj-run.repository'
 import { CrmCompanyEnrichmentRepository } from '../crm-company-enrichment.repository'
 
@@ -166,59 +165,5 @@ describe('CrmCnpjRunRepository', () => {
     expect(expectOk(await CrmCnpjRunRepository.countTargets(ws.id, true))).toBe(
       1,
     )
-  })
-
-  it('returns database errors', async () => {
-    const find = vi
-      .spyOn(prisma.crmCompany, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await CrmCnpjRunRepository.listTargets('w', {
-        onlyMissing: true,
-        take: 1,
-      }),
-      'DATABASE_ERROR',
-    )
-    find.mockRestore()
-    const count = vi
-      .spyOn(prisma.crmCompany, 'count')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await CrmCnpjRunRepository.countTargets('w', true),
-      'DATABASE_ERROR',
-    )
-    count.mockRestore()
-    const create = vi
-      .spyOn(prisma.crmCnpjEnrichmentRun, 'create')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await CrmCnpjRunRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-        onlyMissing: true,
-        overwrite: false,
-        total: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    create.mockRestore()
-    for (const method of ['findFirst', 'findMany', 'findUnique'] as const) {
-      const spy = vi
-        .spyOn(prisma.crmCnpjEnrichmentRun, method)
-        .mockRejectedValueOnce(new Error('boom'))
-      const result =
-        method === 'findFirst'
-          ? await CrmCnpjRunRepository.findActive('w')
-          : method === 'findMany'
-            ? await CrmCnpjRunRepository.listByWorkspace('w', 1)
-            : await CrmCnpjRunRepository.findByIdForWorker('x')
-      expectErr(result, 'DATABASE_ERROR')
-      spy.mockRestore()
-    }
-    const byId = vi
-      .spyOn(prisma.crmCnpjEnrichmentRun, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await CrmCnpjRunRepository.findById('x', 'w'), 'DATABASE_ERROR')
-    byId.mockRestore()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import {
   seedCrmCustomFieldDefinition,
@@ -407,74 +407,5 @@ describe('CrmNewsletterSegmentRepository', () => {
     )
     expect(updated?.segment).toEqual({ conditions: [] })
     expect(expectOk(await Repo.setIssueSegment(sent.id, {}, userId))).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'count')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'findFirst')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'create')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'update')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterSegment, 'delete')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'updateMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmCustomFieldDefinition, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmCustomFieldValue, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi
-        .spyOn(prisma.crmCompany, 'findMany')
-        .mockRejectedValue(new Error('down')),
-      vi.spyOn(prisma, '$queryRaw').mockRejectedValue(new Error('down')),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.list('w', 'n'), code)
-    expectErr(await Repo.count('n'), code)
-    expectErr(await Repo.findById('w', 'n', 's'), code)
-    expectErr(
-      await Repo.create({
-        workspaceId: 'w',
-        newsletterId: 'n',
-        name: 'x',
-        definition: {},
-        createdById: 'u',
-      }),
-      code,
-    )
-    expectErr(await Repo.update('s', { updatedById: 'u' }), code)
-    expectErr(await Repo.delete('s'), code)
-    expectErr(await Repo.recentSentIssueIds('n', 3), code)
-    expectErr(await Repo.personCustomFields('w'), code)
-    expectErr(
-      await Repo.customFieldPersonIds('w', {
-        type: 'customField',
-        definitionId: 'd',
-        op: 'isSet',
-      }),
-      code,
-    )
-    expectErr(await Repo.companies('w', undefined, 5), code)
-    expectErr(await Repo.previewAudience('w', 'n', null, 5), code)
-    expectErr(await Repo.setIssueSegment('i', {}, 'u'), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

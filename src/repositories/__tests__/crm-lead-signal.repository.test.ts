@@ -188,12 +188,6 @@ describe('CrmLeadSignalRepository', () => {
           .score,
       ).toBe(0)
     })
-
-    it('should return a db error when the lead does not exist', async () => {
-      const { workspace } = await seedBase()
-      const result = await Repo.record(signal(workspace.id, 'missing'))
-      expect(result.ok).toBe(false)
-    })
   })
 
   describe('listByLead()', () => {

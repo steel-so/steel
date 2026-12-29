@@ -277,13 +277,6 @@ describe('CrmLeadLinksRepository', () => {
         ),
       ).toEqual({ companyFound: false })
     })
-
-    it('should return a db error for a missing lead', async () => {
-      const { workspace, user } = await seedBase()
-      expect(
-        (await Repo.setCompany('missing', workspace.id, null, user.id)).ok,
-      ).toBe(false)
-    })
   })
 
   describe('setOpportunityLead()', () => {

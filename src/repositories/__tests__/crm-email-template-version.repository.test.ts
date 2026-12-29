@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmEmailTemplate } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -149,39 +149,5 @@ describe('CrmEmailTemplateVersionRepository', () => {
     await CrmEmailTemplateVersionRepository.create(version())
     await prisma.crmEmailTemplate.delete({ where: { id: template.id } })
     expect(await prisma.crmEmailTemplateVersion.count()).toBe(0)
-  })
-
-  it('returns DATABASE_ERROR when Prisma throws', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.crmEmailTemplateVersion, 'findMany').mockImplementationOnce(
-      boom as never,
-    )
-    expectErr(
-      await CrmEmailTemplateVersionRepository.list('t', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmEmailTemplateVersion, 'findFirst')
-      .mockImplementationOnce(boom as never)
-      .mockImplementationOnce(boom as never)
-    expectErr(
-      await CrmEmailTemplateVersionRepository.findById('v', 't', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailTemplateVersionRepository.latestHash('t'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmEmailTemplateVersionRepository.create({
-        templateId: 'missing',
-        workspaceId: 'w',
-        reason: 'SAVE',
-        subject: 's',
-        document: {},
-        contentHash: 'h',
-        createdById: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

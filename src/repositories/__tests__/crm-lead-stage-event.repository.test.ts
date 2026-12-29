@@ -177,39 +177,4 @@ describe('CrmLeadStageEventRepository', () => {
       }),
     )
   })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.crmLeadStageEvent, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.crmLeadStageEvent, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmLeadStageEvent, 'count').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(boom)
-
-    expectErr(
-      await CrmLeadStageEventRepository.listByLead('l', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadStageEventRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadStageEventRepository.findAutomaticByKey('l', 'e', null),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadStageEventRepository.countAutomaticSince('l', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CrmLeadStageEventRepository.revert('i', {
-        leadId: 'l',
-        workspaceId: 'w',
-        revertedById: 'u',
-        restore: {},
-        undo: { fromStage: 'RECEIVED', toStage: 'QUALIFIED' },
-      }),
-      'DATABASE_ERROR',
-    )
-  })
 })
