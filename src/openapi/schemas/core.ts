@@ -266,6 +266,10 @@ export const MemberDTO = dto(
     role: z.enum(ROLES),
     accountStatus: z.enum(['ACTIVE', 'UNVERIFIED', 'PENDING_DELETION']),
     authMethods: z.array(z.enum(['EMAIL_PASSWORD', 'GOOGLE', 'GITHUB'])),
+    aiReadOnly: z.boolean().meta({
+      description:
+        'A IA desta pessoa só consulta. O perfil de acesso também pode ligar a mesma regra.',
+    }),
     twoFactorEnabled: z.boolean(),
     joinedAt: dateTime(),
   }),
@@ -575,6 +579,7 @@ export const NotificationListDTO = dto(
           'WHATSAPP_SURVEY_DETRACTOR',
           'AGENT_APPROVAL_REQUESTED',
           'AGENT_RUN_FAILED',
+          'AGENT_OWNER_CONSENT_REQUESTED',
           'AI_ACTION_EXPIRING',
           'WEBHOOK_ENDPOINT_DISABLED',
           'AI_DAILY_DIGEST',

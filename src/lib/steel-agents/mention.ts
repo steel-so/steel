@@ -254,6 +254,7 @@ export function mentionBlockReason(
     mode: 'CHAT' | 'AUTONOMOUS' | 'BOTH'
     enabled: boolean
     ownerId: string | null
+    ownerAcceptedAt: Date | null
   },
   chatAgentId: string,
 ): string | null {
@@ -266,5 +267,8 @@ export function mentionBlockReason(
   }
   if (!agent.enabled) return `O agente "${agent.name}" está pausado.`
   if (!agent.ownerId) return `O agente "${agent.name}" está sem responsável.`
+  if (!agent.ownerAcceptedAt) {
+    return `O responsável ainda não aceitou o agente "${agent.name}".`
+  }
   return null
 }

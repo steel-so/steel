@@ -599,6 +599,12 @@ const NOTIFICATION_KINDS: Record<string, KindEntry> = {
     icon: 'agent',
     color: 'rose',
   },
+  AGENT_OWNER_CONSENT_REQUESTED: {
+    module: 'OTHER',
+    label: 'Agente esperando o seu aceite',
+    icon: 'agent',
+    color: 'violet',
+  },
   AGENT_VERSION_GATE_FINISHED: {
     module: 'OTHER',
     label: 'Avaliação da versão do agente concluída',

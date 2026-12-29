@@ -74,6 +74,24 @@ export function useUpdateMemberRole(workspaceId: string) {
   })
 }
 
+export function useSetMemberAiReadOnly(workspaceId: string) {
+  const invalidate = useInvalidateMembers(workspaceId)
+
+  return useMutation({
+    mutationFn: ({ userId, readOnly }: { userId: string; readOnly: boolean }) =>
+      apiFetch<{ userId: string; aiReadOnly: boolean }>(
+        `/api/workspaces/${workspaceId}/members/${userId}/ai`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ readOnly }),
+        },
+        'Erro ao mudar a IA do membro',
+      ),
+    onSuccess: invalidate,
+  })
+}
+
 export function useRemoveMember(workspaceId: string) {
   const invalidate = useInvalidateMembers(workspaceId)
 

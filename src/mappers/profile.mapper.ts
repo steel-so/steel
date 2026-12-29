@@ -13,6 +13,7 @@ export function toProfileDTO(profile: Profile): ProfileDTO {
       string,
       string[]
     >,
+    aiReadOnly: profile.aiReadOnly,
     workspaceId: profile.workspaceId,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),

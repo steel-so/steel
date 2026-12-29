@@ -24,6 +24,21 @@ const mockedMembershipRepo = vi.mocked(MembershipRepository)
 const mockedUserRepo = vi.mocked(UserRepository)
 const mockedModuleAccessRepo = vi.mocked(WorkspaceModuleAccessRepository)
 
+describe('assertMember() — read-only AI', () => {
+  it.each([
+    ['the person', { aiReadOnly: true, profile: null }],
+    [
+      'the profile',
+      { aiReadOnly: false, profile: createFakeProfile({ aiReadOnly: true }) },
+    ],
+  ])('should come from %s, for a privileged role too', async (_from, over) => {
+    mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
+      ok({ ...createFakeMembership({ role: 'ADMIN' }), ...over } as never),
+    )
+    expect(expectOk(await assertMember('u1', 'ws1')).aiReadOnly).toBe(true)
+  })
+})
+
 describe('assertMember()', () => {
   it('should return FORBIDDEN for a non-member', async () => {
     mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(ok(null))

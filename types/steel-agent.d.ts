@@ -92,6 +92,10 @@ export interface SteelAgentDTO {
   /** The workspace's "Steel AI" system agent: cannot be deleted. */
   isSystem: boolean
   owner: SteelAgentUserDTO | null
+  /** null = the owner has not accepted yet and the agent does not run. */
+  ownerAcceptedAt: string | null
+  /** The agent only reads. */
+  readOnly: boolean
   createdById: string | null
   /** Whether the caller may edit this agent (same rule as `PATCH`). */
   canEdit?: boolean

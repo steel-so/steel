@@ -35,6 +35,7 @@ async function seedPendingRun(workspaceId: string, ownerId: string) {
       instructions: 'x',
       triggerType: 'MANUAL',
       ownerId,
+      ownerAcceptedAt: new Date(),
       tools: {
         create: [
           { toolName: 'crm_create_task', mode: 'APPROVAL' },

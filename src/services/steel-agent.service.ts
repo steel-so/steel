@@ -9,6 +9,7 @@ import type {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { CUSTOM_AGENT_LIMITS } from '@/src/config/plans'
 import { conflict, forbidden } from '@/src/errors'
 import {
   aiModelNotEnabled,
@@ -22,13 +23,15 @@ import {
   steelAgentInvalidTool,
   steelAgentInvalidTrigger,
   steelAgentLimitReached,
+  steelAgentOwnerPending,
+  steelAgentReadOnly,
   steelAgentRunNotFound,
   steelAgentsPaused,
 } from '@/src/errors/app-error'
-import { CUSTOM_AGENT_LIMITS } from '@/src/config/plans'
 import { STEEL_AI_TOOLS } from '@/src/lib/ai/tools'
 import { findTool } from '@/src/lib/ai/tools/registry'
 import type { AnySteelAiTool } from '@/src/lib/ai/tools/types'
+import { addUtcMonths, startOfUtcMonth } from '@/src/lib/ai/usage-period'
 import { can } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import { parseAgentAvatarConfig } from '@/src/lib/steel-agents/avatar'
@@ -53,16 +56,15 @@ import {
 } from '@/src/lib/steel-agents/system-agent'
 import { effectiveToolMode } from '@/src/lib/steel-agents/tool-mode'
 import { versionContentChanged } from '@/src/lib/steel-agents/versions'
+import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
 import {
   toSteelAgentDTO,
   toSteelAgentRunDetailDTO,
   toSteelAgentRunDTO,
   toSteelAgentVersionRefDTO,
 } from '@/src/mappers/steel-agent.mapper'
-import { addUtcMonths, startOfUtcMonth } from '@/src/lib/ai/usage-period'
-import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
-import { AiUsageAnalyticsRepository } from '@/src/repositories/ai-usage-analytics.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
+import { AiUsageAnalyticsRepository } from '@/src/repositories/ai-usage-analytics.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
   SteelAgentDelegateRepository,
@@ -86,9 +88,10 @@ import type {
   SteelAgentRunDTO,
   SteelAgentUpdateResultDTO,
 } from '@/types/steel-agent'
-import { isModelUsable } from './ai-settings.service'
 import { checkSteelAiMode } from './ai-conversation.service'
+import { isModelUsable } from './ai-settings.service'
 import { assertMember, type MembershipContext } from './authz'
+import { notifyAgentOwnerConsent } from './steel-agent-notifications'
 import { ensureSystemAgent } from './steel-agent-system'
 import { SteelAgentVersionService } from './steel-agent-version.service'
 import { loadMcpAgentTools } from './steel-mcp-tools'
@@ -222,6 +225,20 @@ async function validateTools(
     })
   }
   return ok(out)
+}
+
+/** Label of the first tool that changes something, or null when none does. */
+async function firstWriteTool(
+  workspaceId: string,
+  tools: { toolName: string }[],
+): Promise<string | null> {
+  if (tools.length === 0) return null
+  const { kindOf, labelOf } = await toolLookups(workspaceId)
+  const write = tools.find(({ toolName }) => {
+    const kind = kindOf(toolName)
+    return kind !== undefined && kind !== 'READ'
+  })
+  return write ? (labelOf(write.toolName) ?? write.toolName) : null
 }
 
 /**
@@ -415,6 +432,7 @@ async function startRun(
       conflict('O agente Steel AI é do sistema e não pode ser executado.'),
     )
   }
+  if (!agent.value.ownerAcceptedAt) return err(steelAgentOwnerPending())
   if (!test && !agent.value.enabled) return err(steelAgentDisabled())
   if (!test) {
     const policy = await SteelAgentPolicyRepository.find(workspaceId)
@@ -656,6 +674,9 @@ export const SteelAgentService = {
       new Set(),
     )
     if (!auto.ok) return auto
+    const writeTool = await firstWriteTool(workspaceId, tools.value)
+    const readOnly = dto.readOnly ?? writeTool === null
+    if (readOnly && writeTool) return err(steelAgentReadOnly(writeTool))
     const delegates = await validateDelegates(
       workspaceId,
       null,
@@ -688,6 +709,8 @@ export const SteelAgentService = {
       ...trigger,
       enabled: dto.enabled,
       ownerId: dto.ownerId,
+      ownerAcceptedAt: dto.ownerId === actorId ? new Date() : null,
+      readOnly,
       maxToolRounds: dto.maxToolRounds,
       monthlyRunCap: dto.monthlyRunCap ?? null,
       evalSetId: dto.evalSetId ?? null,
@@ -720,12 +743,22 @@ export const SteelAgentService = {
       meta: {
         workspaceId,
         ownerId: dto.ownerId,
+        readOnly,
         triggerType: dto.triggerType,
         mode: dto.mode,
         tools: tools.value.map((t) => `${t.toolName}:${t.mode}`),
         ...(delegates.value.length > 0 && { delegates: delegates.value }),
       },
     })
+    if (dto.ownerId !== actorId) {
+      await notifyAgentOwnerConsent({
+        workspaceId,
+        agentId: created.value.id,
+        agentName: created.value.name,
+        ownerId: dto.ownerId,
+        changed: false,
+      })
+    }
     const { kindOf } = await toolLookups(workspaceId)
     return ok(
       toSteelAgentDTO(
@@ -797,6 +830,14 @@ export const SteelAgentService = {
         ),
       )
       if (!auto.ok) return auto
+    }
+    const readOnly = dto.readOnly ?? current.value.readOnly
+    if (readOnly && (tools || dto.readOnly)) {
+      const writeTool = await firstWriteTool(
+        workspaceId,
+        tools ?? current.value.tools,
+      )
+      if (writeTool) return err(steelAgentReadOnly(writeTool))
     }
     let delegateIds: string[] | undefined
     if (dto.delegateAgentIds) {
@@ -885,10 +926,30 @@ export const SteelAgentService = {
       version = submitted.value
     }
 
+    // New versioned content asks for consent when it goes live; the rest of
+    // what decides the reach of the agent asks here (ADR 0094).
+    const ownerChanged =
+      dto.ownerId !== undefined && dto.ownerId !== current.value.ownerId
+    const reachChanged =
+      (Object.keys(merged) as (keyof typeof merged)[]).some(
+        (key) => merged[key] !== current.value[key],
+      ) ||
+      (current.value.readOnly && !readOnly) ||
+      delegateIds?.some(
+        (id) => !current.value.delegates.some((d) => d.targetAgentId === id),
+      ) === true
+    const trusted =
+      membership.value.isPrivileged || current.value.ownerId === actorId
+    const consentLost = ownerChanged
+      ? dto.ownerId !== actorId
+      : reachChanged && !trusted
+
     const updated = await SteelAgentRepository.update(
       agentId,
       {
         ...fields,
+        ...(consentLost && { ownerAcceptedAt: null }),
+        ...(ownerChanged && !consentLost && { ownerAcceptedAt: new Date() }),
         ...(avatar.value !== undefined && { avatarConfig: avatar.value }),
         ...(version === null && {
           ...(instructions !== undefined && { instructions }),
@@ -900,6 +961,15 @@ export const SteelAgentService = {
       delegateIds,
     )
     if (!updated.ok) return updated
+    if (consentLost && (ownerChanged || current.value.ownerAcceptedAt)) {
+      await notifyAgentOwnerConsent({
+        workspaceId,
+        agentId,
+        agentName: updated.value.name,
+        ownerId: updated.value.ownerId,
+        changed: !ownerChanged,
+      })
+    }
 
     auditMutation({
       entity: 'steel_agent',
@@ -922,6 +992,58 @@ export const SteelAgentService = {
       ...toSteelAgentDTO(updated.value, kindOf, true),
       version: version ? toSteelAgentVersionRefDTO(version) : null,
     })
+  },
+
+  /**
+   * The owner accepts lending their permissions to the agent as it was at
+   * `seenAt`: if it changed since, they have to look at it again.
+   */
+  async acceptOwnership(
+    actorId: string,
+    workspaceId: string,
+    agentId: string,
+    seenAt: Date,
+  ): Promise<Result<SteelAgentDTO>> {
+    const membership = await assertMember(actorId, workspaceId)
+    if (!membership.ok) return membership
+    const policy = await SteelAgentPolicyRepository.find(workspaceId)
+    if (!policy.ok) return policy
+    const current = await SteelAgentRepository.findById(agentId, workspaceId)
+    if (!current.ok) return current
+    if (current.value.ownerId !== actorId) return err(forbidden())
+
+    if (!current.value.ownerAcceptedAt) {
+      const accepted = await SteelAgentRepository.acceptOwnership(
+        agentId,
+        actorId,
+        seenAt,
+      )
+      if (!accepted.ok) return accepted
+      if (!accepted.value) {
+        return err(
+          conflict(
+            'O agente mudou enquanto você lia. Confira de novo antes de aceitar.',
+          ),
+        )
+      }
+      auditMutation({
+        entity: 'steel_agent',
+        action: 'accept',
+        actorId,
+        targetId: agentId,
+        meta: { workspaceId },
+      })
+    }
+    const agent = await SteelAgentRepository.findById(agentId, workspaceId)
+    if (!agent.ok) return agent
+    const { kindOf } = await toolLookups(workspaceId)
+    return ok(
+      toSteelAgentDTO(
+        agent.value,
+        kindOf,
+        canEditAgent(membership.value, policy.value, agent.value, actorId),
+      ),
+    )
   },
 
   async delete(

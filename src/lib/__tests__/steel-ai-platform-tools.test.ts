@@ -139,6 +139,7 @@ describe('ws_members', () => {
       image: null,
       role: 'OWNER' as const,
       profileId: null,
+      aiReadOnly: false,
     },
     {
       userId: 'b',
@@ -147,6 +148,7 @@ describe('ws_members', () => {
       image: null,
       role: 'MEMBER' as const,
       profileId: null,
+      aiReadOnly: false,
     },
     {
       userId: 'c',
@@ -155,6 +157,7 @@ describe('ws_members', () => {
       image: null,
       role: 'MEMBER' as const,
       profileId: null,
+      aiReadOnly: false,
     },
   ]
 

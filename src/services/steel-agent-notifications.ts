@@ -79,6 +79,28 @@ export function notifyAgentRunFailed(input: {
   })
 }
 
+/** Someone was made the owner, or an agent of theirs changed: they decide. */
+export function notifyAgentOwnerConsent(input: {
+  workspaceId: string
+  agentId: string
+  agentName: string
+  ownerId: string | null
+  /** The agent was already accepted and someone changed it. */
+  changed: boolean
+}): Promise<number> {
+  return emitNotification({
+    workspaceId: input.workspaceId,
+    recipients: [input.ownerId],
+    kind: 'AGENT_OWNER_CONSENT_REQUESTED',
+    title: input.changed
+      ? `${input.agentName} mudou e precisa do seu aceite`
+      : `Você é o responsável por ${input.agentName}`,
+    body: 'O agente age com as suas permissões e só roda depois que você aceitar.',
+    path: `/ai/agents/${input.agentId}`,
+    dedupeKey: `agent-owner-consent:${input.agentId}:${Date.now()}`,
+  })
+}
+
 /** Versions tab of the agent: where the gate outcome is explained. */
 export function steelAgentVersionsPath(agentId: string): string {
   return `/ai/agents/${agentId}?tab=versions`

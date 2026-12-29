@@ -169,7 +169,7 @@ describe('<SteelAiChat /> — Teste', () => {
       },
     ])
     renderSteelAi(<SteelAiChat conversationId='c1' />)
-    expect(await screen.findByText(/O modo Build foi desativado/)).toBeTruthy()
+    expect(await screen.findByText(/O modo Build está desligado/)).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: /Executar de verdade em Build/ }),
     ).toBeNull()

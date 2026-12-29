@@ -40,6 +40,7 @@ export function toMemberDTO(membership: MembershipWithUser): MemberDTO {
     accountStatus: accountStatusOf(membership.user),
     authMethods: authMethodsOf(membership.user.accounts),
     twoFactorEnabled: membership.user.twoFactorEnabled,
+    aiReadOnly: membership.aiReadOnly,
     joinedAt: membership.createdAt.toISOString(),
   }
 }

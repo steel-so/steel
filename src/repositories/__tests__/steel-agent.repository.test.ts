@@ -76,6 +76,36 @@ describe('SteelAgentRepository', () => {
     expect(list.map((a) => a.id)).toEqual([created.id])
   })
 
+  it('should only accept the agent the owner read, and drop pending ones from the triggers', async () => {
+    const { workspace, owner } = await context()
+    const other = await seedUser()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+      triggerType: 'SCHEDULE',
+      cron: '0 9 * * *',
+      ownerAcceptedAt: null,
+    })
+    const scheduled = async () =>
+      expectOk(await SteelAgentRepository.listScheduled()).map((a) => a.id)
+    const accept = async (userId: string, seenAt: Date) =>
+      expectOk(
+        await SteelAgentRepository.acceptOwnership(agent.id, userId, seenAt),
+      )
+
+    expect(await scheduled()).toEqual([])
+    expect(await accept(owner.id, new Date(0))).toBe(false)
+    expect(await accept(other.id, agent.updatedAt)).toBe(false)
+    expect(await accept(owner.id, agent.updatedAt)).toBe(true)
+    expect(await scheduled()).toEqual([agent.id])
+
+    const withdraw = async () =>
+      expectOk(await SteelAgentRepository.withdrawOwnerConsent(agent.id))
+    expect(await withdraw()).toBe(true)
+    expect(await withdraw()).toBe(false)
+    expect(await scheduled()).toEqual([])
+  })
+
   it('should leave the system agent out of the list unless asked', async () => {
     const { workspace, owner } = await context()
     const custom = await seedSteelAgent({

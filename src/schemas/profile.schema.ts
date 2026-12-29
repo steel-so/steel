@@ -21,12 +21,15 @@ export const PermissionsSchema = z.record(
 export const CreateProfileSchema = z.object({
   name: NameSchema,
   permissions: PermissionsSchema,
+  /** A IA de quem tem o perfil só consulta (ADR 0094). */
+  aiReadOnly: z.boolean().optional(),
 })
 
 export const UpdateProfileSchema = z
   .object({
     name: NameSchema,
     permissions: PermissionsSchema,
+    aiReadOnly: z.boolean(),
   })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
@@ -39,6 +42,7 @@ export const ProfileOutputSchema = z.object({
   isSystem: z.boolean(),
   systemKey: z.string().nullable(),
   permissions: z.record(z.string(), z.array(z.string())),
+  aiReadOnly: z.boolean(),
   workspaceId: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

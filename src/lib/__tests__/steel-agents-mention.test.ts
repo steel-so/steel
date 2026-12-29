@@ -7,14 +7,14 @@ import {
   MENTION_MAX_DEPTH,
   MENTION_REFUSAL_MESSAGE,
   mentionBlockReason,
+  mentionForcesApproval,
   mentionPromptSection,
   mentionRefusal,
   mentionRootAgentId,
-  mentionForcesApproval,
   mentionTriggerPayload,
-  readMentionPrincipal,
   readChainDeadline,
   readChainLimits,
+  readMentionPrincipal,
   readMentionsRaw,
   tokensLeftOf,
   uniqueMentionIds,
@@ -141,15 +141,19 @@ describe('mention helpers', () => {
       mode: 'BOTH' as const,
       enabled: true,
       ownerId: 'u1',
+      ownerAcceptedAt: new Date(),
     }
     expect(mentionBlockReason(agent, 'a1')).toBeNull()
+    expect(
+      mentionBlockReason({ ...agent, ownerAcceptedAt: null }, 'a1'),
+    ).toContain('não aceitou')
     expect(mentionBlockReason(agent, 'a2')).toContain('si mesmo')
-    expect(mentionBlockReason({ ...agent, systemKey: 'steel-ai' }, 'a1')).toContain(
-      'Steel AI',
-    )
-    expect(mentionBlockReason({ ...agent, mode: 'AUTONOMOUS' }, 'a1')).toContain(
-      'não aceita conversa',
-    )
+    expect(
+      mentionBlockReason({ ...agent, systemKey: 'steel-ai' }, 'a1'),
+    ).toContain('Steel AI')
+    expect(
+      mentionBlockReason({ ...agent, mode: 'AUTONOMOUS' }, 'a1'),
+    ).toContain('não aceita conversa')
     expect(mentionBlockReason({ ...agent, enabled: false }, 'a1')).toContain(
       'pausado',
     )
@@ -161,9 +165,9 @@ describe('mention helpers', () => {
 
 describe('mention principal (intersection of permissions)', () => {
   it('should read the chat mode the chain carries', () => {
-    expect(readMentionPrincipal({ principal: { chatMode: 'EXPLORE' } })).toEqual(
-      { chatMode: 'EXPLORE' },
-    )
+    expect(
+      readMentionPrincipal({ principal: { chatMode: 'EXPLORE' } }),
+    ).toEqual({ chatMode: 'EXPLORE' })
     expect(readMentionPrincipal({ principal: { chatMode: 'x' } })).toBeNull()
     expect(readMentionPrincipal({})).toBeNull()
     expect(readMentionPrincipal(null)).toBeNull()

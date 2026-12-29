@@ -28,6 +28,9 @@ vi.mock('@/src/lib/steel-agents/enqueue', () => ({
 vi.mock('@/src/services/steel-agent-notifications', () => ({
   notifyAgentVersionGateFinished: vi.fn(async () => 1),
 }))
+vi.mock('@/src/services/steel-agent-consent', () => ({
+  requireConsentForEdit: vi.fn(),
+}))
 vi.mock('@/src/lib/queue/queues', () => ({ getAiEvalQueue: vi.fn() }))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
@@ -42,6 +45,7 @@ import {
 import { SteelAgentSimulationRepository } from '@/src/repositories/steel-agent-simulation.repository'
 import { SteelAgentVersionRepository } from '@/src/repositories/steel-agent-version.repository'
 import { assertMember } from '@/src/services/authz'
+import { requireConsentForEdit } from '@/src/services/steel-agent-consent'
 import { notifyAgentVersionGateFinished } from '@/src/services/steel-agent-notifications'
 import {
   SteelAgentVersionService,
@@ -56,6 +60,7 @@ const settings = vi.mocked(WorkspaceAiSettingsRepository)
 const sims = vi.mocked(SteelAgentSimulationRepository)
 const enqueueSim = vi.mocked(enqueueSteelAgentSimulation)
 const notifyGate = vi.mocked(notifyAgentVersionGateFinished)
+const consent = vi.mocked(requireConsentForEdit)
 const queue = { add: vi.fn() }
 
 const SCENARIOS = {
@@ -115,6 +120,7 @@ const CONTENT = {
 beforeEach(() => {
   vi.resetAllMocks()
   member.mockResolvedValue(ok(ADMIN))
+  consent.mockResolvedValue(ok(true))
   agents.findById.mockResolvedValue(ok(agent()))
   versions.findPending.mockResolvedValue(ok(null))
   versions.create.mockImplementation(async (data) =>
@@ -288,6 +294,22 @@ describe('SteelAgentVersionService.submit', () => {
     expect(created.status).toBe('PUBLISHED')
     expect(evals.createRun).not.toHaveBeenCalled()
     expect(versions.publish).toHaveBeenCalled()
+  })
+
+  it('should ask for the owner consent before the content goes live', async () => {
+    expectOk(await submit({ evalSetId: null }))
+    expect(consent).toHaveBeenCalledWith(
+      expect.objectContaining({ id: AGENT_ID }),
+      versions.create.mock.calls[0][0].createdById,
+    )
+    expect(consent.mock.invocationCallOrder[0]).toBeLessThan(
+      versions.publish.mock.invocationCallOrder[0],
+    )
+
+    versions.publish.mockClear()
+    consent.mockResolvedValue(err(databaseError('x')))
+    expectErr(await submit({ evalSetId: null }), 'DATABASE_ERROR')
+    expect(versions.publish).not.toHaveBeenCalled()
   })
 
   it('should start an A/B challenger at once when a rollout is asked', async () => {

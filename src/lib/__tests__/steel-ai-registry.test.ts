@@ -25,6 +25,7 @@ import {
   findTool,
   hasToolAccess,
   isWriteMode,
+  narrowToAgent,
   PENDING_ACTION_TTL_MS,
   proposeWriteTool,
   resolveToolAccess,
@@ -645,5 +646,43 @@ describe('MCP governance helpers', () => {
         integrationGrantId: 'g1',
       }),
     )
+  })
+})
+
+describe('read-only AI (ADR 0094)', () => {
+  const owner: AiToolAccess = {
+    modules: ['SERVICE_DESK', 'CRM'],
+    isPrivileged: true,
+    permissions: null,
+    agentModeEnabled: true,
+    aiEnabled: true,
+    agentsEnabled: true,
+    autopilotEnabled: true,
+    memoryEnabled: true,
+  } as AiToolAccess
+  const kinds = (access: AiToolAccess, mode: 'AGENT' | 'AUTOPILOT' | 'TEST') =>
+    new Set(availableTools(access, mode).map((t) => t.kind))
+
+  it.each(['AGENT', 'AUTOPILOT', 'TEST'] as const)(
+    'should only offer reads in %s, even to a privileged person',
+    (mode) => {
+      expect(kinds(owner, mode).size).toBeGreaterThan(1)
+      expect(kinds({ ...owner, readOnly: true }, mode)).toEqual(
+        new Set(['READ']),
+      )
+    },
+  )
+
+  it('should refuse a write tool the model calls anyway', () => {
+    expect(hasToolAccess(write, { ...owner, readOnly: true })).toBe(false)
+    expect(hasToolAccess(read, { ...owner, readOnly: true })).toBe(true)
+  })
+
+  it('should narrow with the agent but never widen', () => {
+    expect(narrowToAgent(owner, { readOnly: true }).readOnly).toBe(true)
+    expect(narrowToAgent(owner, null)).toBe(owner)
+    expect(
+      narrowToAgent({ ...owner, readOnly: true }, { readOnly: false }).readOnly,
+    ).toBe(true)
   })
 })

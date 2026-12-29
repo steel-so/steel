@@ -11,6 +11,7 @@ export function createFakeProfile(overrides?: Partial<Profile>): Profile {
     isSystem: false,
     systemKey: null,
     permissions: { companies: ['VIEW', 'CREATE', 'EDIT'] },
+    aiReadOnly: false,
     createdAt: now,
     updatedAt: now,
     ...overrides,

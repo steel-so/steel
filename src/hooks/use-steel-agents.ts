@@ -51,6 +51,8 @@ export interface SteelAgentInput {
   eventKey: string | null
   enabled: boolean
   ownerId: string
+  /** Default on the server: read-only unless a write tool is chosen. */
+  readOnly?: boolean
   maxToolRounds: number
   monthlyRunCap: number | null
   tools: { toolName: string; mode: SteelAgentToolModeDTO }[]
@@ -251,6 +253,28 @@ export function useDeleteSteelAgent(workspaceId: string) {
         'Erro ao excluir o agente',
       ),
     onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: STEEL_AGENTS_KEY(workspaceId),
+      }),
+  })
+}
+
+/** The owner accepts the agent they read (`updatedAt` of that reading). */
+export function useAcceptSteelAgent(workspaceId: string, agentId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (updatedAt: string) =>
+      apiFetch<SteelAgentDTO>(
+        `${base(workspaceId)}/${agentId}/accept`,
+        {
+          method: 'POST',
+          headers: JSON_HEADERS,
+          body: JSON.stringify({ updatedAt }),
+        },
+        'Erro ao aceitar o agente',
+      ),
+    // Also after a refusal: the agent changed, so show it as it is now.
+    onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: STEEL_AGENTS_KEY(workspaceId),
       }),

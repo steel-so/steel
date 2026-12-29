@@ -12,6 +12,7 @@ export type CreateProfileData = {
   workspaceId: string
   name: string
   permissions: Prisma.InputJsonValue
+  aiReadOnly?: boolean
 }
 
 /** Acesso a dados de perfis (RBAC). Sem regra de negócio — só Prisma. */
@@ -63,6 +64,7 @@ export const ProfileRepository = {
           workspaceId: data.workspaceId,
           name: data.name,
           permissions: data.permissions,
+          aiReadOnly: data.aiReadOnly ?? false,
           isSystem: false,
         },
       })
@@ -74,7 +76,7 @@ export const ProfileRepository = {
 
   async update(
     id: string,
-    data: { name?: string; permissions?: Prisma.InputJsonValue },
+    data: Partial<Omit<CreateProfileData, 'workspaceId'>>,
   ): Promise<Result<Profile>> {
     try {
       const profile = await prisma.profile.update({ where: { id }, data })

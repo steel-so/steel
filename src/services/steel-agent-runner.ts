@@ -13,6 +13,7 @@ import {
   availableTools,
   findTool,
   isToolAllowed,
+  narrowToAgent,
   proposeWriteTool,
   resolveToolAccess,
   runReadTool,
@@ -42,6 +43,7 @@ import {
   readMentionPrincipal,
   tokensLeftOf,
 } from '@/src/lib/steel-agents/mention'
+import { OWNER_PENDING_REASON } from '@/src/lib/steel-agents/owner-consent'
 import {
   canRoleRunAuto,
   type SteelAgentPolicyLike,
@@ -202,6 +204,9 @@ async function preflight(
   if (!agent.ownerId) {
     return { kind: 'skip', reason: 'O agente está sem responsável.' }
   }
+  if (!agent.ownerAcceptedAt) {
+    return { kind: 'skip', reason: OWNER_PENDING_REASON }
+  }
 
   // A6: emergency switch. Test runs write nothing, so they may still run.
   const policy = await SteelAgentPolicyRepository.find(run.workspaceId)
@@ -210,7 +215,8 @@ async function preflight(
     return { kind: 'skip', reason: KILL_SWITCH_NOTE }
   }
 
-  const access = await resolveToolAccess(agent.ownerId, run.workspaceId)
+  const owner = await resolveToolAccess(agent.ownerId, run.workspaceId)
+  const access = owner.ok ? ok(narrowToAgent(owner.value, agent)) : owner
   if (!access.ok) {
     if (access.error.code === 'FORBIDDEN') {
       return {
@@ -350,7 +356,12 @@ async function preflight(
     const targets = await SteelAgentDelegateRepository.listTargets(agent.id)
     if (!targets.ok) return { kind: 'fail', error: targets.error.message }
     delegates = targets.value
-      .filter((target) => target.enabled)
+      .filter(
+        (target) =>
+          target.enabled &&
+          // A read-only agent cannot write through another one.
+          (!access.value.readOnly || target.readOnly),
+      )
       .map(({ id, name, description }) => ({ id, name, description }))
   }
   return {
@@ -797,6 +808,7 @@ export async function executeSteelAgentRun(
     channel: 'AGENT',
     agentId: agent.id,
     simulate: run.isTest,
+    readOnly: access.readOnly,
     onEvent: async (event) => {
       await step({
         runId: run.id,

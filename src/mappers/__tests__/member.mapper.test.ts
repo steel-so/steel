@@ -11,6 +11,7 @@ function membership(
     workspaceId: 'ws1',
     role: 'ADMIN',
     profileId: null,
+    aiReadOnly: false,
     createdAt: new Date('2026-09-01T10:00:00.000Z'),
     updatedAt: new Date('2026-09-02T10:00:00.000Z'),
     user: {
@@ -51,6 +52,7 @@ describe('toMemberDTO()', () => {
       accountStatus: 'ACTIVE',
       authMethods: ['EMAIL_PASSWORD', 'GOOGLE', 'GITHUB'],
       twoFactorEnabled: true,
+      aiReadOnly: false,
       joinedAt: '2026-09-01T10:00:00.000Z',
     })
   })

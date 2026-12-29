@@ -21,7 +21,11 @@ export const SteelAgentModeSchema = z.enum(['CHAT', 'AUTONOMOUS', 'BOTH'])
  * Default chat mode of an agent (Ask / Build / Autopilot). "Teste" is a chat
  * shortcut, not a setting. The workspace switches are checked by the service.
  */
-export const SteelAgentChatModeSchema = z.enum(['EXPLORE', 'AGENT', 'AUTOPILOT'])
+export const SteelAgentChatModeSchema = z.enum([
+  'EXPLORE',
+  'AGENT',
+  'AUTOPILOT',
+])
 export const SteelAgentReasoningEffortSchema = z.enum(AI_REASONING_EFFORTS)
 export const SteelAgentToolModeSchema = z.enum(['AUTO', 'APPROVAL'])
 export const SteelAgentRunStatusSchema = z.enum([
@@ -77,6 +81,8 @@ const baseFields = {
   eventKey: z.enum(STEEL_AGENT_EVENT_KEYS).nullable(),
   enabled: z.boolean(),
   ownerId: z.string().trim().min(1).max(64),
+  /** The agent only reads; saving a write tool on it is refused. */
+  readOnly: z.boolean(),
   maxToolRounds: z.number().int().min(1).max(STEEL_AGENT_MAX_TOOL_ROUNDS),
   monthlyRunCap: z.number().int().min(1).max(100_000).nullable(),
   tools: toolsField,
@@ -133,6 +139,8 @@ export const CreateSteelAgentSchema = z
     delegateAgentIds: baseFields.delegateAgentIds.default([]),
     evalSetId: baseFields.evalSetId.optional(),
     evalMinPassRate: baseFields.evalMinPassRate.default(0.8),
+    /** Default: read-only, unless a write tool was chosen. */
+    readOnly: baseFields.readOnly.optional(),
   })
   .superRefine((value, ctx) => {
     if (value.mode === 'CHAT' && value.triggerType !== 'MANUAL') {
@@ -161,6 +169,11 @@ export const UpdateSteelAgentSchema = z
     message: 'Informe ao menos um campo',
   })
 export type UpdateSteelAgentDTO = z.infer<typeof UpdateSteelAgentSchema>
+
+/** The owner accepts the agent as it was in the `updatedAt` they read. */
+export const AcceptSteelAgentOwnershipSchema = z.object({
+  updatedAt: z.iso.datetime(),
+})
 
 /** Approving an agent write; DELETE requires `doubleConfirmed: true`. */
 export const ApproveSteelAgentActionSchema = z.object({

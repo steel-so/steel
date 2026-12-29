@@ -19,6 +19,7 @@ async function seed() {
       instructions: 'Qualifique o lead.',
       triggerType: 'MANUAL',
       ownerId: user.id,
+      ownerAcceptedAt: new Date(),
     },
   })
   const lead = await prisma.crmLead.create({

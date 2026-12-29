@@ -14,6 +14,8 @@ export interface MemberDTO {
   accountStatus: MemberAccountStatus
   authMethods: MemberAuthMethod[]
   twoFactorEnabled: boolean
+  /** The AI of this person only reads (the profile may say so too). */
+  aiReadOnly: boolean
   joinedAt: string
 }
 

@@ -15,6 +15,7 @@ import {
   aiPendingActionExpired,
   aiPendingActionNotFound,
   aiPendingActionNotPending,
+  aiReadOnly,
   aiToolNotAllowed,
   mcpWriteDisabled,
 } from '@/src/errors/app-error'
@@ -557,6 +558,7 @@ function assistantConfirmGate(
     actorId,
     source: 'assistant',
   }
+  if (access.readOnly) return err(aiReadOnly())
   // Memory is not a write of agent mode: its own switch rules it.
   if (action.toolName === memorySaveTool.name) {
     if (!access.memoryEnabled) return err(aiMemoryDisabled())

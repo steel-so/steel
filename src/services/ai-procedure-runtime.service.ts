@@ -74,6 +74,8 @@ export interface ProcedureSubject {
   resolveVariables?: () => Promise<Record<string, string>>
   /** Test runs: reads are real, HTTP POST is not sent. */
   simulate?: boolean
+  /** The agent only reads: a POST of the procedure is refused (ADR 0094). */
+  readOnly?: boolean
   /** Mirrors each step to another trace (the Steel Agent run timeline). */
   onEvent?: (event: ProcedureEvent) => Promise<void>
 }
@@ -137,6 +139,9 @@ function makeExecutors(
 ): ProcedureExecutors {
   return {
     async http(request) {
+      if (subject.readOnly && request.method === 'POST') {
+        return { ok: false, reason: 'O agente é somente leitura' }
+      }
       if (subject.simulate && request.method === 'POST') {
         return { ok: true, json: null }
       }

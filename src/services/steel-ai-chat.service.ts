@@ -56,6 +56,7 @@ import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
 import {
   type AiToolAccess,
   availableTools,
+  narrowToAgent,
   proposeWriteTool,
   resolveToolAccess,
   runReadTool,
@@ -338,7 +339,10 @@ async function* runTurn(
   ]
   // Memory tools run in every mode, without confirmation (metadata); in an
   // agent chat they read and write that agent's own memory.
-  const memoryTools = input.access.memoryEnabled ? STEEL_AI_MEMORY_TOOLS : []
+  const memoryTools =
+    input.access.memoryEnabled && !input.access.readOnly
+      ? STEEL_AI_MEMORY_TOOLS
+      : []
   const memorySpecs = toToolSpecs(memoryTools)
   const activated: string[] = []
   const mentionTargets = input.mentionTargets ?? []
@@ -912,7 +916,8 @@ export const SteelAiChatService = {
     if (!resolved.ok) return resolved
     if (!usage.ok) return usage
 
-    const { aiEnabled, agentModeEnabled, autopilotEnabled } = access.value
+    const { aiEnabled, autopilotEnabled, readOnly } = access.value
+    const agentModeEnabled = access.value.agentModeEnabled && !readOnly
     return ok({
       aiEnabled,
       agentModeEnabled,
@@ -1005,9 +1010,12 @@ export const SteelAiChatService = {
     // Mode: the one asked in this message (Teste, run for real), else the
     // agent's default, else the conversation's own. Always checked against
     // the workspace switches; Autopilot never skips the always-confirm tools.
-    const mode: SteelAiMode =
+    const toolAccess = narrowToAgent(access.value, agent)
+    const asked: SteelAiMode =
       input.mode ?? agent?.chatMode ?? conversation.value.mode
-    const allowed = checkSteelAiMode(access.value, mode)
+    const mode =
+      toolAccess.readOnly && asked !== 'TEST' ? ('EXPLORE' as const) : asked
+    const allowed = checkSteelAiMode(toolAccess, mode)
     if (!allowed.ok) return allowed
 
     const attachments = await AiAttachmentService.loadForSend(
@@ -1060,7 +1068,7 @@ export const SteelAiChatService = {
     if (!recent.ok) return recent
     // The draft in focus: made by THIS chat (its card/save call is in the
     // history), never one that another chat created meanwhile.
-    const campaignDraft = canReadCampaignDraft(access.value)
+    const campaignDraft = canReadCampaignDraft(toolAccess)
       ? await campaignDraftForPrompt(
           workspaceId,
           actorId,
@@ -1148,7 +1156,7 @@ export const SteelAiChatService = {
       workspaceName: workspace.value.name,
       now: new Date(),
       timezone: preference.ok ? preference.value.timezone : DEFAULT_TIMEZONE,
-      modules: access.value.modules,
+      modules: toolAccess.modules,
       mode,
       // Only the system agent's chat has the Ask | Build selector.
       modeSelector: !agent,
@@ -1169,7 +1177,7 @@ export const SteelAiChatService = {
         workspaceId,
         conversation: conversation.value,
         mode,
-        access: access.value,
+        access: toolAccess,
         call: prepared.value,
         system,
         history: toProviderHistory(

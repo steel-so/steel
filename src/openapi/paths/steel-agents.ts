@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  AcceptSteelAgentOwnershipSchema,
   ApproveSteelAgentActionSchema,
   AssignSteelAgentSchema,
   CreateSteelAgentSchema,
@@ -227,7 +228,7 @@ const routes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Executar agora',
     description:
-      'Enfileira uma execução `MANUAL` (o worker a roda). Responsável ou admin. Agente pausado responde `STEEL_AGENT_DISABLED`.',
+      'Enfileira uma execução `MANUAL` (o worker a roda). Responsável ou admin. Agente pausado responde `STEEL_AGENT_DISABLED`; sem o aceite do responsável, `STEEL_AGENT_OWNER_PENDING`.',
     consent: true,
     params: { agentId: AGENT_PARAM },
     responses: {
@@ -238,6 +239,27 @@ const routes: RouteConfig[] = [
       { code: 'FORBIDDEN', when: 'Nem responsável nem admin' },
       AGENT_NOT_FOUND,
       'STEEL_AGENT_DISABLED',
+      'STEEL_AGENT_OWNER_PENDING',
+    ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/agents/{agentId}/accept',
+    tags: [TAG],
+    summary: 'Aceitar ser responsável pelo agente',
+    description:
+      'O agente age com as permissões do responsável e só roda depois deste aceite. Só o responsável chama. `updatedAt` é o do agente que ele leu: se o agente mudou desde então, responde `CONFLICT`. O aceite cai quando o responsável muda, ou quando alguém que não é o responsável nem OWNER/ADMIN muda instruções, ferramentas, gatilho ou delegações.',
+    consent: true,
+    params: { agentId: AGENT_PARAM },
+    body: AcceptSteelAgentOwnershipSchema,
+    responses: {
+      200: { description: 'Agente aceito.', schema: SteelAgentDTO },
+    },
+    errors: [
+      ...WORKSPACE_MEMBER_ERRORS,
+      { code: 'FORBIDDEN', when: 'Quem chama não é o responsável' },
+      AGENT_NOT_FOUND,
+      'CONFLICT',
     ],
   },
   {

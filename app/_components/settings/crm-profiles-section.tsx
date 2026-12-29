@@ -13,8 +13,14 @@ import {
   DialogContent,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { notify } from '@/lib/notify'
 import {
   createProfile,
@@ -143,6 +149,29 @@ function PermissionMatrix({
   )
 }
 
+function AiReadOnlyField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value: boolean
+  onChange: (next: boolean) => void
+}) {
+  return (
+    <Field>
+      <div className='flex items-center gap-2'>
+        <Switch id={id} checked={value} onCheckedChange={onChange} />
+        <FieldLabel htmlFor={id}>IA somente leitura</FieldLabel>
+      </div>
+      <FieldDescription>
+        A IA de quem tem este perfil consulta, mas não cria, altera nem envia
+        nada, mesmo que as permissões acima deixem a pessoa fazer isso.
+      </FieldDescription>
+    </Field>
+  )
+}
+
 function CreateProfileDialog({
   workspaceId,
   basePath,
@@ -155,6 +184,7 @@ function CreateProfileDialog({
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [permissions, setPermissions] = useState<PermissionsDraft>({})
+  const [aiReadOnly, setAiReadOnly] = useState(false)
   const [saving, setSaving] = useState(false)
 
   async function handleCreate() {
@@ -162,7 +192,7 @@ function CreateProfileDialog({
     setSaving(true)
     const result = await createProfile(
       workspaceId,
-      { name: name.trim(), permissions },
+      { name: name.trim(), permissions, aiReadOnly },
       basePath,
     )
     setSaving(false)
@@ -174,6 +204,7 @@ function CreateProfileDialog({
     setOpen(false)
     setName('')
     setPermissions({})
+    setAiReadOnly(false)
     onCreated()
   }
 
@@ -201,6 +232,11 @@ function CreateProfileDialog({
             <FieldLabel>Permissões</FieldLabel>
             <PermissionMatrix value={permissions} onChange={setPermissions} />
           </Field>
+          <AiReadOnlyField
+            id='new-profile-ai-read-only'
+            value={aiReadOnly}
+            onChange={setAiReadOnly}
+          />
         </FieldGroup>
         <div className='mt-4 flex justify-end gap-2'>
           <DialogClose render={<Button variant='ghost'>Cancelar</Button>} />
@@ -228,6 +264,7 @@ function EditProfileDialog({
   const [permissions, setPermissions] = useState<PermissionsDraft>(
     profile.permissions as PermissionsDraft,
   )
+  const [aiReadOnly, setAiReadOnly] = useState(profile.aiReadOnly)
   const [saving, setSaving] = useState(false)
 
   async function handleSave() {
@@ -235,7 +272,7 @@ function EditProfileDialog({
     const result = await updateProfile(
       workspaceId,
       profile.id,
-      { permissions },
+      { permissions, aiReadOnly },
       basePath,
     )
     setSaving(false)
@@ -260,6 +297,13 @@ function EditProfileDialog({
       <DialogContent className='max-w-2xl'>
         <p className='mb-2 font-medium text-sm'>{profile.name}</p>
         <PermissionMatrix value={permissions} onChange={setPermissions} />
+        <div className='mt-4'>
+          <AiReadOnlyField
+            id={`profile-${profile.id}-ai-read-only`}
+            value={aiReadOnly}
+            onChange={setAiReadOnly}
+          />
+        </div>
         <div className='mt-4 flex justify-end gap-2'>
           <DialogClose render={<Button variant='ghost'>Cancelar</Button>} />
           <Button onClick={handleSave} disabled={saving}>

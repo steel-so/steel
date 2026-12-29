@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import type { AiConversationModeDTO } from '@/types/steel-ai'
 
 export const AGENT_MODE_DISABLED_HINT =
-  'O modo Build foi desativado por um administrador em Ajustes > Steel IA.'
+  'O modo Build está desligado: um administrador o desativou em Ajustes > Steel IA ou deixou a sua IA em somente leitura.'
 export const AUTOPILOT_DISABLED_HINT =
   'O Autopilot está desligado neste workspace. Um administrador pode ativá-lo em Ajustes > Steel IA.'
 

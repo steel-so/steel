@@ -1619,6 +1619,7 @@ describe('executeSteelAgentRun — external MCP tools (A8)', () => {
   const server = createFakeSteelMcpServer({
     workspaceId: 'ws1',
     allowedTools: ['list_issues', 'create_issue'],
+    readOnlyTools: ['list_issues'],
   })
 
   it('should offer an allow-listed MCP tool and run a read through the server', async () => {
@@ -1627,7 +1628,7 @@ describe('executeSteelAgentRun — external MCP tools (A8)', () => {
     )
     vi.mocked(SteelMcpServerRepository).findById.mockResolvedValue(ok(server))
     vi.mocked(callMcpTool).mockResolvedValue(
-      ok({ text: '3 issues abertas', isError: false }),
+      ok({ changed: false, text: '3 issues abertas', isError: false }),
     )
     const { fake } = setup({
       tools: [{ toolName: 'mcp_github__list_issues', mode: 'APPROVAL' }],
@@ -1642,7 +1643,7 @@ describe('executeSteelAgentRun — external MCP tools (A8)', () => {
     ])
     expect(callMcpTool).toHaveBeenCalledWith(
       expect.objectContaining({ url: server.url }),
-      'list_issues',
+      expect.objectContaining({ name: 'list_issues' }),
       { repo: 'a/b' },
     )
   })
@@ -1679,6 +1680,7 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     name: 'Especialista CRM',
     description: 'Cuida do funil',
     enabled: true,
+    readOnly: false,
   }
 
   /** Parent run1 (agent1) delegating to child1 (agent2). */
@@ -2078,6 +2080,22 @@ describe('executeSteelAgentRun — delegation (A7)', () => {
     )
   })
 
+  it('should only let a read-only agent delegate to another one', async () => {
+    const offered = async (readOnly: boolean) => {
+      const { fake } = setup({
+        rounds: [{ text: 'ok' }],
+        agent: { readOnly: true },
+      })
+      vi.mocked(SteelAgentDelegateRepository).listTargets.mockResolvedValue(
+        ok([{ ...target, readOnly }]),
+      )
+      await executeSteelAgentRun('run1')
+      return fake.requests[0].tools?.map((t) => t.name) ?? []
+    }
+    expect(await offered(false)).not.toContain('delegate_to_agent')
+    expect(await offered(true)).toContain('delegate_to_agent')
+  })
+
   it('should read the chain failure as a single-agent chain', async () => {
     delegating([
       {
@@ -2367,5 +2385,32 @@ describe('executeSteelAgentRun — mention principal (ADR 0081)', () => {
       userId === 'owner1' ? ok(ACCESS) : err(forbidden()),
     )
     expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
+  })
+})
+
+describe('executeSteelAgentRun — consent and read-only (ADR 0094)', () => {
+  it('should not call the model before the owner accepts', async () => {
+    const { fake } = setup({ agent: { ownerAcceptedAt: null } })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('skipped')
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it.each([
+    ['the agent', { readOnly: true }, ACCESS],
+    ['the owner', {}, { ...ACCESS, readOnly: true }],
+  ])('should drop write tools when %s is read-only', async (_who, agent, a) => {
+    const { fake } = setup({
+      rounds: [{ text: 'ok' }],
+      agent,
+      tools: [
+        { toolName: 'sd_list_tickets', mode: 'AUTO' },
+        { toolName: 'crm_create_task', mode: 'AUTO' },
+      ],
+    })
+    access.mockResolvedValue(ok(a))
+    await executeSteelAgentRun('run1')
+    const names = fake.requests[0].tools?.map((t) => t.name)
+    expect(names).toContain('sd_list_tickets')
+    expect(names).not.toContain('crm_create_task')
   })
 })

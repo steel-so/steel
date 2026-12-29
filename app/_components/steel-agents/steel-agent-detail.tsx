@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/tooltip'
 import { notify } from '@/lib/notify'
 import {
+  useAcceptSteelAgent,
   useDeleteSteelAgent,
   useRunSteelAgent,
   useSteelAgent,
@@ -101,6 +102,7 @@ function SteelAgentDetailView({
   const runNow = useRunSteelAgent(workspaceId, agentId)
   const testRun = useTestSteelAgent(workspaceId, agentId)
   const remove = useDeleteSteelAgent(workspaceId)
+  const accept = useAcceptSteelAgent(workspaceId, agentId)
   const router = useRouter()
   const [deleting, setDeleting] = useState(false)
   const [nudge, setNudge] = useState(fromTemplate)
@@ -140,7 +142,10 @@ function SteelAgentDetailView({
     )
   }
   const data = agent.data
-  const canRun = canManage || data.owner?.id === currentUserId
+  const isOwner = data.owner?.id === currentUserId
+  const canRun = canManage || isOwner
+  const awaitingOwner =
+    !data.isSystem && data.owner !== null && data.ownerAcceptedAt === null
   const canEditAgent =
     canManage ||
     ((catalog.data?.canCreate ?? false) && data.createdById === currentUserId)
@@ -160,6 +165,15 @@ function SteelAgentDetailView({
       const created = await testRun.mutateAsync()
       notify.success('Teste enfileirado. Nada será alterado.')
       router.push(`/${slug}/ai/agentes/${agentId}/runs/${created.id}`)
+    } catch (error) {
+      notify.error(error)
+    }
+  }
+
+  async function acceptOwnership() {
+    try {
+      await accept.mutateAsync(data.updatedAt)
+      notify.success('Aceito. O agente já pode rodar.')
     } catch (error) {
       notify.error(error)
     }
@@ -268,7 +282,7 @@ function SteelAgentDetailView({
                 variant='outline'
                 aria-label='Testar agente'
                 className='max-sm:size-8 max-sm:px-0'
-                disabled={testRun.isPending}
+                disabled={awaitingOwner || testRun.isPending}
                 onClick={test}
               />
             }
@@ -286,7 +300,7 @@ function SteelAgentDetailView({
           size='sm'
           aria-label='Executar agora'
           className='max-sm:size-8 max-sm:px-0'
-          disabled={!data.enabled || runNow.isPending}
+          disabled={!data.enabled || awaitingOwner || runNow.isPending}
           onClick={run}
         >
           <SteelIcon icon={PlayIcon} strokeWidth={2} />
@@ -332,7 +346,37 @@ function SteelAgentDetailView({
         </p>
       </header>
 
-      {nudge && canRun && !data.isSystem ? (
+      {awaitingOwner ? (
+        <div
+          role='note'
+          aria-label='Aceite do responsável'
+          className='flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 sm:flex-row sm:items-center'
+        >
+          <div className='min-w-0 flex-1 space-y-0.5'>
+            <p className='font-medium text-sm'>
+              {isOwner
+                ? 'Este agente vai agir com as suas permissões.'
+                : `Esperando ${data.owner?.name} aceitar.`}
+            </p>
+            <p className='text-muted-foreground text-sm'>
+              {isOwner
+                ? 'Confira as instruções, as ferramentas e o gatilho. Ele só roda depois que você aceitar.'
+                : 'O agente age com as permissões do responsável e só roda depois do aceite.'}
+            </p>
+          </div>
+          {isOwner ? (
+            <Button
+              size='sm'
+              disabled={accept.isPending}
+              onClick={acceptOwnership}
+            >
+              Aceitar
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {nudge && canRun && !awaitingOwner && !data.isSystem ? (
         <div
           role='note'
           aria-label='Teste o agente antes de ativar'
@@ -347,9 +391,7 @@ function SteelAgentDetailView({
             <p className='font-medium text-sm'>
               Agente criado a partir de um modelo. Teste antes de ativar.
             </p>
-            <p className='text-muted-foreground text-sm'>
-              {TEST_AGENT_HINT}
-            </p>
+            <p className='text-muted-foreground text-sm'>{TEST_AGENT_HINT}</p>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
             <Button

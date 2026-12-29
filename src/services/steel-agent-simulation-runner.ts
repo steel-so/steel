@@ -5,6 +5,7 @@ import { addAiUsage } from '@/src/lib/ai/quota'
 import {
   type AiToolAccess,
   availableTools,
+  narrowToAgent,
   resolveToolAccess,
   runReadTool,
   simulateWriteTool,
@@ -14,6 +15,7 @@ import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import type { AiMessage, AiToolCall, AiUsageTokens } from '@/src/lib/ai/types'
 import { ok, type Result } from '@/src/lib/result'
+import { OWNER_PENDING_REASON } from '@/src/lib/steel-agents/owner-consent'
 import { buildSteelAgentSystemPrompt } from '@/src/lib/steel-agents/prompt'
 import { SIMULATION_MAX_TOOL_ROUNDS_PER_TURN } from '@/src/lib/steel-agents/simulation/limits'
 import {
@@ -91,6 +93,7 @@ async function preflight(
 ): Promise<{ skip: string } | { access: AiToolAccess }> {
   const { agent } = simulation
   if (!agent.ownerId) return { skip: 'O agente está sem responsável.' }
+  if (!agent.ownerAcceptedAt) return { skip: OWNER_PENDING_REASON }
 
   const access = await resolveToolAccess(agent.ownerId, simulation.workspaceId)
   if (!access.ok) {
@@ -110,7 +113,7 @@ async function preflight(
   if (!access.value.agentsEnabled) {
     return { skip: 'Os Steel Agents estão desligados no workspace.' }
   }
-  return { access: access.value }
+  return { access: narrowToAgent(access.value, agent) }
 }
 
 async function prepareCall(
