@@ -36,6 +36,8 @@ vi.mock('@/src/services/whatsapp-cost.service', () => ({
 }))
 
 import { whatsappMessageLimitReached } from '@/src/errors'
+import { rateLimited } from '@/src/errors/app-error'
+import { consume } from '@/src/lib/rate-limit'
 import { WhatsAppCostService } from '@/src/services/whatsapp-cost.service'
 import { WhatsAppUsageService } from '@/src/services/whatsapp-usage.service'
 import { WhatsAppSend } from '../whatsapp/send'
@@ -114,6 +116,17 @@ describe('WhatsAppSend — monthly Communication limits', () => {
     expectErr(
       await WhatsAppSend.text(communication, { to: '55', text: 'oi' }),
       'WHATSAPP_MESSAGE_LIMIT_REACHED',
+    )
+    expect(client.sendText).not.toHaveBeenCalled()
+    expect(mockedUsage.record).not.toHaveBeenCalled()
+  })
+
+  it('refuses the send over the per-number rate limit without calling the provider', async () => {
+    vi.mocked(consume).mockResolvedValueOnce(err(rateLimited(30)))
+
+    expectErr(
+      await WhatsAppSend.text(communication, { to: '55', text: 'oi' }),
+      'RATE_LIMITED',
     )
     expect(client.sendText).not.toHaveBeenCalled()
     expect(mockedUsage.record).not.toHaveBeenCalled()
