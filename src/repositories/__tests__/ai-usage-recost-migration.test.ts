@@ -121,6 +121,7 @@ describe('migration ai_usage_recost_current_month', () => {
       costUsd: 0,
     })
     const legacy = await seedAiUsage(workspace.id, {
+      model: 'gpt-4o-mini',
       inputTokens: 2000,
       outputTokens: 0,
       costUsd: 8,
