@@ -757,7 +757,13 @@ export const WhatsAppAiReplyService = {
     const knowledgeBaseSection =
       (await buildKnowledgeBaseSection(workspaceId)) +
       buildReplyKnowledgeSection(sharedKnowledge, 'customer')
-    const zapTools = await loadZapAiTools(workspaceId)
+    const zapTools =
+      listedContact.ok && listedContact.value
+        ? await loadZapAiTools(workspaceId, {
+            waId: listedContact.value.waId,
+            name: listedContact.value.name,
+          })
+        : null
     // Images/videos the workspace uploaded for the AI to send (campaign
     // threads included: the rule of each file says when).
     const mediaRows = await WhatsAppAiMediaRepository.listByWorkspace(
@@ -772,8 +778,6 @@ export const WhatsAppAiReplyService = {
       mediaType: row.mediaType === 'VIDEO' ? 'VIDEO' : 'IMAGE',
     }))
     const mediaToSend: typeof mediaLibrary = []
-    // A tool already sent the customer a message: an empty text is not silence.
-    let toolRan = false
     // A5: mandatory-step procedures (null = nothing to offer this turn).
     const procedureStart = await AiProcedureRuntime.beginTurn({
       workspaceId,
@@ -878,16 +882,6 @@ export const WhatsAppAiReplyService = {
               conversationId,
               tainted: call.guard?.tainted() ?? false,
             })
-            if (
-              zapTools.acted?.(
-                toolCall.name,
-                content,
-                toolCall.arguments,
-                conversationId,
-              )
-            ) {
-              toolRan = true
-            }
           } else {
             const toolResult =
               toolCall.name === CHECK_APPOINTMENT_TOOL_NAME
@@ -982,7 +976,7 @@ export const WhatsAppAiReplyService = {
       const actions = await runCampaignActions()
       // Nothing to say, nothing done and no file to send: the customer would
       // be left in silence with the AI still on, so a person takes over.
-      if (actions === 0 && mediaToSend.length === 0 && !toolRan) {
+      if (actions === 0 && mediaToSend.length === 0) {
         await handOffNoReply({
           workspaceId,
           conversationId,

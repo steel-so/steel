@@ -828,39 +828,6 @@ describe('WhatsAppAiReplyService.generateReply() — AI actions (T3)', () => {
     }
   }
 
-  it('should not hand off when a tool already acted and the AI writes nothing', async () => {
-    arrange()
-    const tools: ZapAiTools = {
-      specs: [
-        { name: 'zap_message_send_text', description: 'd', parameters: {} },
-      ],
-      names: new Set(['zap_message_send_text']),
-      run: vi.fn(async () => '{"status":"done"}'),
-      acted: vi.fn(() => true),
-    }
-    vi.mocked(loadZapAiTools).mockResolvedValueOnce(tools)
-    withChat(
-      vi
-        .fn<AiProvider['chat']>()
-        .mockResolvedValueOnce(toolUse('zap_message_send_text'))
-        .mockResolvedValueOnce(response('')),
-    )
-
-    expect(expectOk(await generate())).toEqual({
-      status: 'skipped',
-      reason: 'empty_completion',
-    })
-    expect(tools.run).toHaveBeenCalledTimes(1)
-    // The tool result is judged against THIS conversation.
-    expect(tools.acted).toHaveBeenCalledWith(
-      'zap_message_send_text',
-      '{"status":"done"}',
-      expect.anything(),
-      expect.any(String),
-    )
-    expectNoHandoff()
-  })
-
   it.each([
     ['a read tool', '{"status":"done"}'],
     ['a write waiting for approval', '{"status":"pending_confirmation"}'],
@@ -874,7 +841,6 @@ describe('WhatsAppAiReplyService.generateReply() — AI actions (T3)', () => {
         specs: [{ name: 'zap_tool', description: 'd', parameters: {} }],
         names: new Set(['zap_tool']),
         run: vi.fn(async () => content),
-        acted: () => false,
       }
       vi.mocked(loadZapAiTools).mockResolvedValueOnce(tools)
       withChat(

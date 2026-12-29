@@ -18,6 +18,7 @@ import {
   deriveIdempotencyKey,
   guardConnectorUrl,
 } from '@/src/lib/ai-actions/http-connector'
+import { isZapToolName } from '@/src/lib/ai-actions/zap-tools'
 import {
   decryptConnectionSecret,
   encryptConnectionSecret,
@@ -263,16 +264,13 @@ export const AiActionService = {
     if (!member.ok) return member
 
     if (dto.zapTools && dto.zapTools.length > 0) {
-      const { findTool } = await import('@/src/lib/ai/tools/registry')
-      for (const entry of dto.zapTools) {
-        const tool = findTool(entry.toolName)
-        if (!tool) {
-          return err(
-            aiActionConnectorInvalid(
-              `Ferramenta desconhecida: ${entry.toolName}`,
-            ),
-          )
-        }
+      const refused = dto.zapTools.find((t) => !isZapToolName(t.toolName))
+      if (refused) {
+        return err(
+          aiActionConnectorInvalid(
+            `Ferramenta não disponível na resposta automática: ${refused.toolName}`,
+          ),
+        )
       }
     }
     if (dto.zapActorId) {

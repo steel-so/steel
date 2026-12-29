@@ -28,7 +28,9 @@ lista.
      que a IA preenche, por exemplo `https://api.suaempresa.com.br/pedidos/{orderId}`.
      Endereços privados, locais ou com usuário e senha na URL são recusados.
    - **Parâmetros**: um por linha, `nome: descrição`. Termine o nome com `?`
-     para opcional.
+     para opcional. No WhatsApp, os parâmetros `contactPhone` (telefone de quem
+     está na conversa) e `conversationId` são preenchidos pelo Steel. Declare
+     `contactPhone` para o seu sistema conferir se o pedido é mesmo dessa pessoa.
    - **Cabeçalhos**: por exemplo `Authorization: Bearer ...`. Ficam cifrados e
      nunca voltam para a tela.
 3. Use o interruptor do conector para pausá-lo sem apagar.
@@ -63,6 +65,8 @@ externa, abrir chamado e criar lead. Para cada uma:
 - Se a mensagem do cliente tentar dar ordens à IA, mesmo as ferramentas que
   rodam sozinhas passam a pedir aprovação. Exclusões sempre pedem.
 - Quem aprova é a identidade escolhida, em **Pendências da IA**.
+- Chamados e leads saem sempre com o contato da conversa. A IA não abre nada em
+  nome de outra pessoa, mesmo que o cliente peça.
 
 <Callout type='aviso'>
   Ações em sistemas externos não podem ser desfeitas pelo Steel. Comece com
