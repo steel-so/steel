@@ -45,6 +45,7 @@ import {
   ZAP_TOOLS_SYSTEM_SECTION,
 } from '@/src/lib/whatsapp/ai-reply-tools'
 import { formatInsightsForNotification } from '@/src/lib/whatsapp/conversation-insights'
+import { readInboundMedia } from '@/src/lib/whatsapp/media'
 import { queueEntry } from '@/src/lib/whatsapp/queue-entry'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import {
@@ -240,13 +241,15 @@ function previewForNonText(type: string): string {
 
 // Transcrição usa o Whisper da OpenAI independentemente do provedor do chat
 // (o Claude não transcreve áudio). Sem chave da OpenAI, cai no placeholder.
-async function transcribeMediaUrl(mediaUrl: string): Promise<string | null> {
+async function transcribeMediaUrl(
+  workspaceId: string,
+  mediaUrl: string,
+): Promise<string | null> {
   const client = getOpenAiClient()
   if (!client) return null
   try {
-    const response = await fetch(mediaUrl)
-    if (!response.ok) return null
-    const buffer = Buffer.from(await response.arrayBuffer())
+    const buffer = await readInboundMedia(workspaceId, mediaUrl)
+    if (!buffer) return null
     const transcription = await transcribeAudio(client, buffer, 'audio.ogg')
     return transcription?.text ?? null
   } catch (error) {
@@ -299,7 +302,10 @@ async function describeMessageContent(
   }
 
   if (message.type === 'AUDIO') {
-    const transcribed = await transcribeMediaUrl(message.mediaUrl)
+    const transcribed = await transcribeMediaUrl(
+      message.workspaceId,
+      message.mediaUrl,
+    )
     return transcribed
       ? `[áudio transcrito] ${transcribed}`
       : previewForNonText(message.type)

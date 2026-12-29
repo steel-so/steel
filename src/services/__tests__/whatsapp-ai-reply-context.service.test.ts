@@ -32,6 +32,7 @@ vi.mock('@/src/services/ai-procedure-runtime.service', () => ({
     beginTurn: vi.fn().mockResolvedValue({ ok: true, value: null }),
   },
 }))
+vi.mock('@/src/lib/whatsapp/media', () => ({ readInboundMedia: vi.fn() }))
 vi.mock('@/src/lib/whatsapp/send', () => ({
   WhatsAppSend: { text: vi.fn() },
 }))
@@ -70,6 +71,7 @@ import {
   loadZapAiTools,
   type ZapAiTools,
 } from '@/src/lib/whatsapp/ai-reply-tools'
+import { readInboundMedia } from '@/src/lib/whatsapp/media'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppAiKnowledgeDocumentRepository } from '@/src/repositories/whatsapp-ai-knowledge-document.repository'
@@ -475,28 +477,27 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
     return withChat(vi.fn(async () => response('Entendi')))
   }
 
-  function stubFetch(okResponse: boolean) {
-    const fetchMock = vi.fn(async () => ({
-      ok: okResponse,
-      arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
-    }))
-    vi.stubGlobal('fetch', fetchMock)
-    return fetchMock
+  function stubMedia(readable: boolean) {
+    return vi
+      .mocked(readInboundMedia)
+      .mockResolvedValue(readable ? Buffer.from([1, 2, 3]) : null)
   }
 
   afterEach(() => {
-    vi.unstubAllGlobals()
     vi.mocked(getOpenAiClient).mockReturnValue(null)
   })
 
   it('should send the Whisper transcription of the triggering audio', async () => {
     const chat = arrangeAudio()
-    const fetchMock = stubFetch(true)
+    const media = stubMedia(true)
     transcriptionsCreate.mockResolvedValue({ text: '  quero remarcar  ' })
 
     expectOk(await generate('aud'))
 
-    expect(fetchMock).toHaveBeenCalledWith('https://cdn.example.com/a.ogg')
+    expect(media).toHaveBeenCalledWith(
+      expect.any(String),
+      'https://cdn.example.com/a.ogg',
+    )
     expect(transcriptionsCreate).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'whisper-1' }),
     )
@@ -507,7 +508,7 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
 
   it('should fall back to the placeholder for an empty transcription', async () => {
     const chat = arrangeAudio()
-    stubFetch(true)
+    stubMedia(true)
     transcriptionsCreate.mockResolvedValue({ text: '   ' })
 
     expectOk(await generate('aud'))
@@ -519,7 +520,7 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
 
   it('should fall back to the placeholder when the media download fails', async () => {
     const chat = arrangeAudio()
-    stubFetch(false)
+    stubMedia(false)
 
     expectOk(await generate('aud'))
 
@@ -536,7 +537,7 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
     'should log and fall back when transcription throws %s',
     async (thrown, logged) => {
       const chat = arrangeAudio()
-      stubFetch(true)
+      stubMedia(true)
       transcriptionsCreate.mockRejectedValue(thrown)
 
       expectOk(await generate('aud'))
@@ -554,11 +555,11 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
   it('should use the placeholder without an OpenAI key', async () => {
     const chat = arrangeAudio()
     vi.mocked(getOpenAiClient).mockReturnValue(null)
-    const fetchMock = stubFetch(true)
+    const media = stubMedia(true)
 
     expectOk(await generate('aud'))
 
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(media).not.toHaveBeenCalled()
     expect(sentMessages(chat)).toEqual([
       { role: 'user', content: fenced('[áudio]') },
     ])

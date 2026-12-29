@@ -5,6 +5,7 @@ import { MINIO_ENDPOINT, MINIO_PUBLIC_URL } from '@/lib/env/_server'
 import { storageError, validationError } from '@/src/errors'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
 import { err, ok, type Result } from '@/src/lib/result'
+import { fetchFile } from '@/src/lib/safe-fetch/fetch-file'
 import { getObjectWithContentType } from '@/src/lib/storage/s3'
 import { persistObject } from '@/src/services/media/_media'
 
@@ -45,21 +46,16 @@ export async function downloadRemoteMediaToStorage(input: {
   url: string
   headers?: Record<string, string>
 }): Promise<Result<{ url: string; contentType: string }>> {
-  let response: Response
-  try {
-    response = await fetch(input.url, { headers: input.headers })
-  } catch {
-    return err(storageError('Falha ao baixar mídia do provedor'))
-  }
-  if (!response.ok) {
+  const file = await fetchFile(input.url, { headers: input.headers })
+  if (!file.ok) {
     return err(
-      storageError(`Falha ao baixar mídia do provedor (${response.status})`),
+      storageError(
+        `Falha ao baixar mídia do provedor (${file.status ?? file.reason})`,
+      ),
     )
   }
 
-  const contentType =
-    response.headers.get('content-type') ?? 'application/octet-stream'
-  const body = Buffer.from(await response.arrayBuffer())
+  const { body, contentType } = file
   const key = `${input.workspaceId}/${randomUUID()}.${extensionFor(contentType)}`
 
   const stored = await persistObject({
@@ -149,4 +145,18 @@ export async function readWorkspaceMedia(
   } catch {
     return err(storageError('Falha ao ler a mídia do cabeçalho'))
   }
+}
+
+/**
+ * Bytes of a received media: from our own storage once the download job has
+ * copied it, from the provider before that. `null` when it cannot be read.
+ */
+export async function readInboundMedia(
+  workspaceId: string,
+  url: string,
+): Promise<Buffer | null> {
+  const stored = await readWorkspaceMedia(workspaceId, url)
+  if (stored.ok) return stored.value.body
+  const file = await fetchFile(url)
+  return file.ok ? file.body : null
 }

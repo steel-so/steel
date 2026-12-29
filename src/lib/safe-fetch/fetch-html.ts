@@ -193,19 +193,21 @@ async function validate(raw: string, resolver: Resolver): Promise<Validated> {
   if (addresses.some((entry) => isBlockedAddress(entry.address))) {
     return { ok: false, reason: 'blocked_host' }
   }
-  const first = addresses[0]
+  // The socket opens to one address only, and containers often lack IPv6.
+  const chosen = addresses.find((entry) => entry.family === 4) ?? addresses[0]
   return {
     ok: true,
     url,
-    address: first.address,
-    family: first.family === 6 ? 6 : 4,
+    address: chosen.address,
+    family: chosen.family === 6 ? 6 : 4,
   }
 }
 
-async function readBody(
+/** Reads at most `max` bytes; `truncated` when the answer was longer. */
+export async function readCappedBody(
   response: TransportResponse,
   max: number,
-): Promise<{ text: string; truncated: boolean }> {
+): Promise<{ bytes: Uint8Array; truncated: boolean }> {
   const chunks: Uint8Array[] = []
   let size = 0
   let truncated = false
@@ -227,7 +229,7 @@ async function readBody(
     bytes.set(chunk, offset)
     offset += chunk.byteLength
   }
-  return { text: new TextDecoder('utf-8').decode(bytes), truncated }
+  return { bytes, truncated }
 }
 
 function isHtmlType(contentType: string | undefined): boolean {
@@ -235,18 +237,28 @@ function isHtmlType(contentType: string | undefined): boolean {
   return type === 'text/html' || type === 'application/xhtml+xml'
 }
 
-export async function fetchHtml(
+export type OpenResult =
+  | { ok: true; url: URL; response: TransportResponse }
+  | { ok: false; reason: SafeFetchFailure; status?: number }
+
+/**
+ * Opens an untrusted URL and returns the first 2xx answer, body unread.
+ * Every hop is validated again, and `authorization` stays on the origin it
+ * was meant for.
+ */
+export async function openUntrustedUrl(
   rawUrl: string,
   options: {
+    signal: AbortSignal
+    headers: Record<string, string>
     transport?: Transport
     resolver?: Resolver
-    timeoutMs?: number
-    maxBytes?: number
-  } = {},
-): Promise<SafeFetchResult> {
+  },
+): Promise<OpenResult> {
+  const { signal } = options
   const transport = options.transport ?? nodeTransport
   const resolver = options.resolver ?? defaultResolver
-  const signal = AbortSignal.timeout(options.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS)
+  let headers = options.headers
   let current = rawUrl
 
   for (let hop = 0; hop <= SAFE_FETCH_MAX_REDIRECTS; hop++) {
@@ -260,15 +272,10 @@ export async function fetchHtml(
         address: checked.address,
         family: checked.family,
         signal,
-        headers: {
-          accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-          'accept-encoding': 'identity',
-          'accept-language': 'pt-BR,pt;q=0.9,en;q=0.5',
-          'user-agent': USER_AGENT,
-        },
+        headers,
       })
     } catch (cause) {
-      return { ok: false, reason: failureOf(cause, signal) }
+      return { ok: false, reason: fetchFailureOf(cause, signal) }
     }
 
     if (response.status >= 300 && response.status < 400) {
@@ -277,41 +284,80 @@ export async function fetchHtml(
       if (!location) {
         return { ok: false, reason: 'http_error', status: response.status }
       }
+      let next: URL
       try {
-        current = new URL(location, checked.url).toString()
+        next = new URL(location, checked.url)
       } catch {
         return { ok: false, reason: 'invalid_url' }
       }
+      if (next.origin !== checked.url.origin) {
+        headers = Object.fromEntries(
+          Object.entries(headers).filter(
+            ([name]) => name.toLowerCase() !== 'authorization',
+          ),
+        )
+      }
+      current = next.toString()
       continue
     }
     if (response.status < 200 || response.status >= 300) {
       response.destroy()
       return { ok: false, reason: 'http_error', status: response.status }
     }
-    if (!isHtmlType(response.headers['content-type'])) {
-      response.destroy()
-      return { ok: false, reason: 'not_html' }
-    }
-
-    try {
-      const body = await readBody(
-        response,
-        options.maxBytes ?? SAFE_FETCH_MAX_BYTES,
-      )
-      return {
-        ok: true,
-        html: body.text,
-        finalUrl: stripUrlForDisplay(checked.url.toString()),
-        truncated: body.truncated,
-      }
-    } catch (cause) {
-      return { ok: false, reason: failureOf(cause, signal) }
-    }
+    return { ok: true, url: checked.url, response }
   }
   return { ok: false, reason: 'too_many_redirects' }
 }
 
-function failureOf(cause: unknown, signal: AbortSignal): SafeFetchFailure {
+export async function fetchHtml(
+  rawUrl: string,
+  options: {
+    transport?: Transport
+    resolver?: Resolver
+    timeoutMs?: number
+    maxBytes?: number
+  } = {},
+): Promise<SafeFetchResult> {
+  const signal = AbortSignal.timeout(options.timeoutMs ?? SAFE_FETCH_TIMEOUT_MS)
+  const opened = await openUntrustedUrl(rawUrl, {
+    signal,
+    transport: options.transport,
+    resolver: options.resolver,
+    headers: {
+      accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+      'accept-encoding': 'identity',
+      'accept-language': 'pt-BR,pt;q=0.9,en;q=0.5',
+      'user-agent': USER_AGENT,
+    },
+  })
+  if (!opened.ok) return opened
+  const { response, url } = opened
+
+  if (!isHtmlType(response.headers['content-type'])) {
+    response.destroy()
+    return { ok: false, reason: 'not_html' }
+  }
+
+  try {
+    const body = await readCappedBody(
+      response,
+      options.maxBytes ?? SAFE_FETCH_MAX_BYTES,
+    )
+    return {
+      ok: true,
+      html: new TextDecoder('utf-8').decode(body.bytes),
+      finalUrl: stripUrlForDisplay(url.toString()),
+      truncated: body.truncated,
+    }
+  } catch (cause) {
+    return { ok: false, reason: fetchFailureOf(cause, signal) }
+  }
+}
+
+export function fetchFailureOf(
+  cause: unknown,
+  signal: AbortSignal,
+): SafeFetchFailure {
   const name = cause instanceof Error ? cause.name : ''
   return signal.aborted || name === 'TimeoutError' || name === 'AbortError'
     ? 'timeout'
