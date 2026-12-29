@@ -383,7 +383,7 @@ export const WorkspaceAiSettingsDTO = dto(
     }),
     autopilotEnabled: z.boolean().meta({
       description:
-        'Modo Autopilot permitido: escritas (inclusive exclusões e mensagens a clientes) executam sem confirmação. Desligado por padrão.',
+        'Modo Autopilot permitido: criar e alterar registros executam sem confirmação; exclusões e ações que chegam ao cliente sempre pedem. Desligado por padrão.',
     }),
     usageWeeklyEmailEnabled: z.boolean().meta({
       description:

@@ -8,7 +8,6 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { addAiUsage, currentPeriodStart } from '@/src/lib/ai/quota'
-import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import {
   type AiToolAccess,
   availableTools,
@@ -912,9 +911,9 @@ export async function executeSteelAgentRun(
     if (configuredMode === 'AUTO' && mode === 'APPROVAL') {
       await guardrail(
         'DELETE_NEEDS_APPROVAL',
-        isAlwaysConfirmTool(tool)
-          ? 'Esta ação sempre exige aprovação humana: foi enviada para aprovação.'
-          : 'Exclusões nunca rodam sozinhas: a ação foi enviada para aprovação humana.',
+        tool.kind === 'DELETE'
+          ? 'Exclusões nunca rodam sozinhas: a ação foi enviada para aprovação humana.'
+          : 'Esta ação sempre exige aprovação humana: foi enviada para aprovação.',
         undefined,
         tool.name,
       )

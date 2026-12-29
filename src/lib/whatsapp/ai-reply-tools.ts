@@ -3,6 +3,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import type { AiToolCall, AiToolSpec } from '@/src/lib/ai'
+import { actRunTool } from '@/src/lib/ai/tools/actions'
 import {
   findTool,
   hasToolAccess,
@@ -141,11 +142,13 @@ export async function loadZapAiTools(
         return (await runReadTool(tool, ctx, toolCall.arguments)).content
       }
 
-      const mode = effectiveToolMode(
-        tool.kind,
-        modeOf.get(tool.name) ?? 'APPROVAL',
-        tool.name,
-      )
+      // The admin frees connector actions one by one for this channel, where
+      // the customer asking is the one affected (ADR 0092).
+      const configured = modeOf.get(tool.name) ?? 'APPROVAL'
+      const mode =
+        tool.name === actRunTool.name
+          ? configured
+          : effectiveToolMode(tool.kind, configured, tool.name)
       if (mode === 'AUTO' && !tainted) {
         const result = await runTool(tool, ctx, toolCall.arguments)
         const target = result.ok ? result.output.target : undefined

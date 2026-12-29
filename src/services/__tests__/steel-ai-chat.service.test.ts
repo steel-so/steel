@@ -1673,7 +1673,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     )
   })
 
-  it('should run deletes in AUTOPILOT too, without a double confirmation', async () => {
+  it('should hold a delete for confirmation in AUTOPILOT (ADR 0092)', async () => {
     const deleteExecute = vi.fn(async () =>
       ok({ data: null, summary: 'Chamado excluído' }),
     )
@@ -1687,7 +1687,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     setup({
       rounds: [
         { response: { toolCalls: [call('c1', 'sd_delete_ticket', {})] } },
-        { response: { text: 'Excluído.' } },
+        { response: { text: 'Aguardando confirmação.' } },
       ],
       conversationOverrides: { title: 'x' },
     })
@@ -1698,11 +1698,12 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
       mode: 'AUTOPILOT',
     })
 
-    expect(deleteExecute).toHaveBeenCalled()
+    expect(deleteExecute).not.toHaveBeenCalled()
     expect(pendingRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'DELETE', autoExecuted: true }),
+      expect.not.objectContaining({ autoExecuted: true }),
     )
-    expect(types(events)).toContain('action.executed')
+    expect(types(events)).toContain('action.pending')
+    expect(types(events)).not.toContain('action.executed')
     expect(conversations.update).toHaveBeenCalledWith('conv1', {
       mode: 'AUTOPILOT',
     })

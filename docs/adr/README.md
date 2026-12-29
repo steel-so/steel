@@ -107,3 +107,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0089 | [Modelos GPT-6 e raciocínio desligado nas respostas curtas](./0089-modelos-gpt-6-e-raciocinio-por-chamada.md) | Aceita | 2026-12-29 |
 | 0090 | [Camada de IA sobre o AI SDK da Vercel](./0090-camada-de-ia-sobre-o-ai-sdk.md) | Aceita | 2026-12-29 |
 | 0091 | [A origem do texto decide se a IA pode agir sozinha](./0091-origem-do-texto-decide-a-aprovacao.md) | Aceita | 2026-12-29 |
+| 0092 | [O que a IA nunca faz sozinha](./0092-o-que-a-ia-nunca-faz-sozinha.md) | Aceita | 2026-12-29 |

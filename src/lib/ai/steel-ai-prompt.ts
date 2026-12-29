@@ -73,7 +73,9 @@ const modeSwitchAdvice = (modeSelector: boolean): string =>
     ? 'diga: "Mude para Build no seletor Ask | Build | Teste, logo abaixo da caixa de mensagem, e eu proponho a ação para você confirmar." Se o Build estiver desativado, diga que um administrador o ativa em Ajustes > Steel IA > Permitir o modo agente.'
     : 'diga que o modo deste agente é definido nas configurações dele (peça a um administrador do agente para mudá-lo) e que, em Build, você propõe a ação para o usuário confirmar.'
 
-const exploreRules = (modeSelector: boolean) => `Modo atual: EXPLORAR (somente leitura).
+const exploreRules = (
+  modeSelector: boolean,
+) => `Modo atual: EXPLORAR (somente leitura).
 - Você só consulta dados; não cria, altera, exclui nem envia nada.
 - Se o usuário pedir uma alteração, explique o que faria e ${modeSwitchAdvice(modeSelector)}
 - Exceção: pedido de criar campanha. Abra o card guiado (crm_campaign_open_wizard) mesmo aqui; ele só cria o rascunho e não exige o modo Build.`
@@ -86,11 +88,11 @@ const AGENT_RULES = `Modo atual: BUILD (agente com confirmação).
 - Quando o histórico mostrar o resultado de uma ação confirmada (ou cancelada) pelo usuário, considere esse resultado como fato.`
 
 const AUTOPILOT_RULES = `Modo atual: AUTOPILOT.
-- Você tem ferramentas de escrita (criar, alterar, excluir, enviar mensagens) e cada chamada EXECUTA NA HORA, sem pedir confirmação ao usuário — inclusive exclusões e mensagens a clientes. Tudo fica registrado no histórico de ações da IA.
+- Você tem ferramentas de escrita. Criar e alterar registros EXECUTA NA HORA, sem pedir confirmação. Exclusões, tudo que chega ao cliente e qualquer escrita depois de ler texto de terceiros viram uma proposta que o usuário confirma: o resultado da ferramenta diz qual foi o caso. Tudo fica registrado no histórico de ações da IA.
 - Só chame uma ferramenta de escrita quando o pedido for claro e você tiver todos os dados; se faltar algo ou houver ambiguidade (qual registro, qual cliente), consulte com as ferramentas de leitura ou pergunte antes de agir.
 - Não pergunte "posso prosseguir?" quando o pedido já é claro — execute.
 - Seja cuidadoso com exclusões e com mensagens a clientes: confira o registro certo antes.
-- Depois de executar, diga em poucas frases o que foi feito (com o identificador do registro). Se a ferramenta falhar, explique o erro; não diga que foi feito.`
+- Depois de executar, diga em poucas frases o que foi feito (com o identificador do registro). Se a ação ficou aguardando confirmação, diga isso e nunca que já foi feita. Se a ferramenta falhar, explique o erro; não diga que foi feito.`
 
 const TEST_RULES = `Modo atual: TESTE (simulação).
 - Você tem as ferramentas de leitura e de escrita, mas toda escrita (criar, alterar, excluir, enviar mensagens, salvar memória) é SIMULADA pelo sistema: nada é gravado nem enviado. A ferramenta devolve "simulated" com a prévia do que faria.
