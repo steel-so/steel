@@ -481,3 +481,31 @@ describe('CrmLeadRepository.findMatchingContactKeys()', () => {
     expect(found.emails.size + found.phones.size + found.domains.size).toBe(0)
   })
 })
+
+describe('CrmLeadRepository positions', () => {
+  it('should assign the next position within the workspace', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    await seedCrmLead(workspace.id, user.id)
+
+    const result = await CrmLeadRepository.create({
+      workspaceId: workspace.id,
+      createdById: user.id,
+      name: 'Second',
+      score: 0,
+    })
+
+    const lead = expectOk(result)
+    expect(lead.position).toBe(1)
+  })
+
+  it('should reorder leads of the workspace', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const a = await seedCrmLead(workspace.id, user.id, { position: 0 })
+    const b = await seedCrmLead(workspace.id, user.id, { position: 1 })
+
+    expectOk(await CrmLeadRepository.reorder(workspace.id, [b.id, a.id]))
+
+    const list = expectOk(await CrmLeadRepository.listByWorkspace(workspace.id))
+    expect(list.map((l) => l.id)).toEqual([b.id, a.id])
+  })
+})

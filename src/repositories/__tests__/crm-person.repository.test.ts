@@ -146,3 +146,19 @@ describe('CrmPersonRepository', () => {
     })
   })
 })
+
+describe('CrmPersonRepository positions', () => {
+  it('should assign the next position within the workspace', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    await seedCrmPerson(workspace.id, user.id)
+
+    const result = await CrmPersonRepository.create({
+      workspaceId: workspace.id,
+      createdById: user.id,
+      name: 'Second',
+    })
+
+    const person = expectOk(result)
+    expect(person.position).toBe(1)
+  })
+})

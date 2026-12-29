@@ -96,3 +96,18 @@ describe('CrmHookVaultRepository', () => {
     })
   })
 })
+
+describe('CrmHookVaultRepository positions', () => {
+  it('should update positions across the workspace', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const a = await seedCrmHookVaultItem(workspace.id, user.id)
+    const b = await seedCrmHookVaultItem(workspace.id, user.id)
+
+    expectOk(await CrmHookVaultRepository.reorder(workspace.id, [b.id, a.id]))
+
+    const list = expectOk(
+      await CrmHookVaultRepository.listByWorkspace(workspace.id),
+    )
+    expect(list.map((i) => i.id)).toEqual([b.id, a.id])
+  })
+})

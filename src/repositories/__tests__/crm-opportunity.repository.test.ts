@@ -302,3 +302,71 @@ describe('CrmOpportunityLineItemRepository — lookups, updates and deletes', ()
     )
   })
 })
+
+describe('CrmOpportunityRepository positions', () => {
+  it('should assign the next position within the stage', async () => {
+    const { workspace, user, pipeline, stage } = await setup()
+    await seedCrmOpportunity(workspace.id, user.id, pipeline.id, stage.id)
+
+    const result = await CrmOpportunityRepository.create({
+      workspaceId: workspace.id,
+      createdById: user.id,
+      name: 'Second',
+      pipelineId: pipeline.id,
+      stageId: stage.id,
+    })
+
+    const opportunity = expectOk(result)
+    expect(opportunity.position).toBe(1)
+  })
+
+  it('should update positions within the stage', async () => {
+    const { workspace, user, pipeline, stage } = await setup()
+    const a = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      stage.id,
+    )
+    const b = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      stage.id,
+    )
+
+    expectOk(
+      await CrmOpportunityRepository.reorderInStage(stage.id, [b.id, a.id]),
+    )
+
+    const list = expectOk(
+      await CrmOpportunityRepository.listByWorkspace(workspace.id, {
+        stageId: stage.id,
+      }),
+    )
+    expect(list.map((o) => o.id)).toEqual([b.id, a.id])
+  })
+
+  it('should update positions across the whole workspace', async () => {
+    const { workspace, user, pipeline, stage } = await setup()
+    const a = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      stage.id,
+    )
+    const b = await seedCrmOpportunity(
+      workspace.id,
+      user.id,
+      pipeline.id,
+      stage.id,
+    )
+
+    expectOk(await CrmOpportunityRepository.reorder(workspace.id, [b.id, a.id]))
+
+    const list = expectOk(
+      await CrmOpportunityRepository.listByWorkspace(workspace.id),
+    )
+    expect(list.map((o) => o.id)).toEqual([b.id, a.id])
+  })
+})

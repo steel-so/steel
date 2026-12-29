@@ -151,3 +151,22 @@ describe('CrmNoteRepository', () => {
     })
   })
 })
+
+describe('CrmNoteRepository positions', () => {
+  it('should append the note at the end of the workspace list', async () => {
+    const { workspace, user } = await seedBase()
+    await seedCrmNote(workspace.id, user.id)
+    await seedCrmNote(workspace.id, user.id)
+
+    const note = expectOk(
+      await CrmNoteRepository.create({
+        workspaceId: workspace.id,
+        createdById: user.id,
+        title: 'Reunião',
+        body: 'Pauta',
+      }),
+    )
+    expect(note.position).toBe(2)
+    expect(note.title).toBe('Reunião')
+  })
+})
