@@ -229,7 +229,9 @@ describe('CrmOpportunityRepository — scoping and lifecycle', () => {
     const other = await seedWorkspace()
 
     expectErr(
-      await CrmOpportunityRepository.reorderInStage(stage.id, [a.id]),
+      await CrmOpportunityRepository.reorderInStage(workspace.id, stage.id, [
+        a.id,
+      ]),
       'DATABASE_ERROR',
     )
     expectErr(
@@ -336,7 +338,10 @@ describe('CrmOpportunityRepository positions', () => {
     )
 
     expectOk(
-      await CrmOpportunityRepository.reorderInStage(stage.id, [b.id, a.id]),
+      await CrmOpportunityRepository.reorderInStage(workspace.id, stage.id, [
+        b.id,
+        a.id,
+      ]),
     )
 
     const list = expectOk(

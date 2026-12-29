@@ -126,9 +126,22 @@ describe('CrmCustomFieldValueRepository', () => {
       )
 
       const list = expectOk(
-        await CrmCustomFieldValueRepository.listByRecord('record-1'),
+        await CrmCustomFieldValueRepository.listByRecord(
+          workspace.id,
+          'record-1',
+        ),
       )
       expect(list).toHaveLength(2)
+
+      const other = await seedWorkspace()
+      expect(
+        expectOk(
+          await CrmCustomFieldValueRepository.listByRecord(
+            other.id,
+            'record-1',
+          ),
+        ),
+      ).toEqual([])
     })
   })
 })
@@ -250,7 +263,10 @@ describe('CrmCustomFieldValueRepository (edge cases)', () => {
       ]),
     )
     const [value] = expectOk(
-      await CrmCustomFieldValueRepository.listByRecord('record-2'),
+      await CrmCustomFieldValueRepository.listByRecord(
+        workspace.id,
+        'record-2',
+      ),
     )
     expect(value.value).toBeNull()
   })

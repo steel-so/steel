@@ -16,6 +16,7 @@ import {
   GOOGLE_CLIENT_SECRET,
 } from '@/lib/env/server'
 import { PRIVACY_VERSION, TERMS_VERSION } from '@/lib/legal/versions'
+import { emailOtpSessionGuard } from '@/src/lib/auth-otp-guard'
 import { sendResetPasswordEmail } from '@/src/lib/mail/user/send-reset-password'
 import { sendVerify2faAccessOtp } from '@/src/lib/mail/user/send-verify-2fa-access-otp'
 import { sendVerifyEmailWithOtp } from '@/src/lib/mail/user/send-verify-email-with-otp'
@@ -51,6 +52,7 @@ export const auth = betterAuth({
   baseURL: BETTER_AUTH_URL,
   trustedOrigins: [BETTER_AUTH_URL],
   secret: BETTER_AUTH_SECRET,
+  hooks: { before: emailOtpSessionGuard },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
@@ -379,8 +381,9 @@ export const auth = betterAuth({
     }),
     emailOTP({
       overrideDefaultEmailVerification: true,
+      storeOTP: 'hashed',
       async sendVerificationOTP({ email, otp, type }) {
-        if (type !== 'email-verification' && type !== 'sign-in') return
+        if (type !== 'email-verification') return
         auditAuth({
           event: 'auth.email_otp.requested',
           meta: { otpType: type },

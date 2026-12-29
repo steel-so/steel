@@ -316,12 +316,13 @@ describe('InvitationService', () => {
   describe('seat limit', () => {
     it('should not count pending invites against the cap on accept', async () => {
       mockedInvite.findByToken.mockResolvedValue(
-        ok(
-          createFakeInvitation({
+        ok({
+          ...createFakeInvitation({
             workspaceId: 'ws1',
             email: 'invitee@example.com',
           }),
-        ),
+          workspace: createFakeWorkspace({ id: 'ws1', slug: 'acme' }),
+        }),
       )
       mockedMembership.countByWorkspace.mockResolvedValue(ok(11))
       mockedInvite.countPendingByWorkspace.mockResolvedValue(ok(5))

@@ -299,6 +299,7 @@ export const CrmOpportunityRepository = {
   },
 
   async reorderInStage(
+    workspaceId: string,
     stageId: string,
     orderedIds: string[],
   ): Promise<Result<void>> {
@@ -306,7 +307,7 @@ export const CrmOpportunityRepository = {
       await prisma.$transaction(
         orderedIds.map((id, position) =>
           prisma.crmOpportunity.update({
-            where: { id, stageId },
+            where: { id, stageId, workspaceId },
             data: { position },
           }),
         ),

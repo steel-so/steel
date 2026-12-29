@@ -949,7 +949,11 @@ export const CrmOpportunityService = {
     })
     if (!membership.ok) return membership
 
-    return CrmOpportunityRepository.reorderInStage(stageId, orderedIds)
+    return CrmOpportunityRepository.reorderInStage(
+      workspaceId,
+      stageId,
+      orderedIds,
+    )
   },
 
   async reorder(
