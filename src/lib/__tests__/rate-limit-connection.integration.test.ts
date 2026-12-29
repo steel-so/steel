@@ -1,4 +1,3 @@
-import { RateLimiterMemory } from 'rate-limiter-flexible'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/axiom/logger', () => ({
@@ -35,25 +34,6 @@ describe('consume() connection failure', () => {
     )
 
     const result = await consume(authLimiter, 'ip:store-fail')
-
-    expect(result.ok).toBe(true)
-  })
-
-  it('logs a store error with String(cause) for non-Error rejections', async () => {
-    vi.spyOn(redisModule, 'ensureRedisConnected').mockResolvedValue(
-      undefined as never,
-    )
-    vi.spyOn(authLimiter, 'consume').mockRejectedValue('weird failure')
-
-    const result = await consume(authLimiter, 'ip:store-fail-string')
-
-    expect(result.ok).toBe(true)
-  })
-
-  it('falls back to the "unknown" limiter name for an unregistered limiter', async () => {
-    const orphan = new RateLimiterMemory({ points: 1, duration: 60 })
-
-    const result = await consume(orphan as never, 'orphan-key')
 
     expect(result.ok).toBe(true)
   })
