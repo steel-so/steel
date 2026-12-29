@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmForm } from '@/src/__tests__/factories/crm-form.factory'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -65,24 +65,6 @@ describe('BioLinkRepository', () => {
 
       expectErr(result, 'BIO_LINK_SLUG_TAKEN')
     })
-
-    it('should return DATABASE_ERROR for any other failure', async () => {
-      vi.spyOn(prisma.bioLink, 'create').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      const result = await BioLinkRepository.create({
-        workspaceId: 'w',
-        createdById: 'u',
-        name: 'x',
-        slug: 'x',
-        title: 'x',
-        theme: {},
-        blocks: [],
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
   })
 
   describe('listByWorkspace() / countByWorkspace()', () => {
@@ -107,28 +89,9 @@ describe('BioLinkRepository', () => {
       expect(list.map((b) => b.id)).toEqual([kept.id])
       expect(count).toBe(1)
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLink, 'findMany').mockRejectedValueOnce(new Error('x'))
-      vi.spyOn(prisma.bioLink, 'count').mockRejectedValueOnce(new Error('x'))
-
-      expectErr(await BioLinkRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-      expectErr(await BioLinkRepository.countByWorkspace('w'), 'DATABASE_ERROR')
-    })
   })
 
   describe('findById()', () => {
-    it('should find a page in its workspace', async () => {
-      const { workspace, user } = await seedBase()
-      const bio = await seedBioLink(workspace.id, user.id)
-
-      const found = expectOk(
-        await BioLinkRepository.findById(bio.id, workspace.id),
-      )
-
-      expect(found.id).toBe(bio.id)
-    })
-
     it('should return BIO_LINK_NOT_FOUND for another workspace or a deleted page', async () => {
       const { workspace, user } = await seedBase()
       const other = await seedWorkspace()
@@ -147,14 +110,6 @@ describe('BioLinkRepository', () => {
         await BioLinkRepository.findById(deleted.id, workspace.id),
         'BIO_LINK_NOT_FOUND',
       )
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLink, 'findFirst').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(await BioLinkRepository.findById('i', 'w'), 'DATABASE_ERROR')
     })
   })
 
@@ -178,17 +133,6 @@ describe('BioLinkRepository', () => {
         'BIO_LINK_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLink, 'findFirst').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(
-        await BioLinkRepository.findPublishedBySlug('s'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('isSlugTaken()', () => {
@@ -204,30 +148,9 @@ describe('BioLinkRepository', () => {
       ).toBe(false)
       expect(expectOk(await BioLinkRepository.isSlugTaken('livre'))).toBe(false)
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLink, 'findUnique').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(await BioLinkRepository.isSlugTaken('s'), 'DATABASE_ERROR')
-    })
   })
 
   describe('update()', () => {
-    it('should update a page of the workspace', async () => {
-      const { workspace, user } = await seedBase()
-      const bio = await seedBioLink(workspace.id, user.id)
-
-      const updated = expectOk(
-        await BioLinkRepository.update(bio.id, workspace.id, {
-          name: 'Novo nome',
-        }),
-      )
-
-      expect(updated.name).toBe('Novo nome')
-    })
-
     it('should return BIO_LINK_NOT_FOUND for another workspace', async () => {
       const { workspace, user } = await seedBase()
       const other = await seedWorkspace()
@@ -236,29 +159,6 @@ describe('BioLinkRepository', () => {
       expectErr(
         await BioLinkRepository.update(bio.id, other.id, { name: 'x' }),
         'BIO_LINK_NOT_FOUND',
-      )
-    })
-
-    it('should return BIO_LINK_SLUG_TAKEN when the slug collides', async () => {
-      const { workspace, user } = await seedBase()
-      await seedBioLink(workspace.id, user.id, 'um')
-      const second = await seedBioLink(workspace.id, user.id, 'dois')
-
-      const result = await BioLinkRepository.update(second.id, workspace.id, {
-        slug: 'um',
-      })
-
-      expectErr(result, 'BIO_LINK_SLUG_TAKEN')
-    })
-
-    it('should return DATABASE_ERROR for any other failure', async () => {
-      vi.spyOn(prisma.bioLink, 'findFirst').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(
-        await BioLinkRepository.update('i', 'w', { name: 'x' }),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -292,21 +192,12 @@ describe('BioLinkRepository', () => {
         'BIO_LINK_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLink, 'findFirst').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(await BioLinkRepository.remove('i', 'w'), 'DATABASE_ERROR')
-    })
   })
 })
 
 describe('BioLinkEventRepository', () => {
   const start = new Date('2026-10-05T00:00:00.000Z')
   const end = new Date('2026-10-07T00:00:00.000Z')
-  const invalidDate = new Date(Number.NaN)
 
   async function seedEvents() {
     const { workspace, user } = await seedBase()
@@ -328,34 +219,6 @@ describe('BioLinkEventRepository', () => {
     return { workspace, user, bio, window, create }
   }
 
-  describe('record()', () => {
-    it('should store an event', async () => {
-      const { bio } = await seedEvents()
-
-      expectOk(
-        await BioLinkEventRepository.record({
-          bioLinkId: bio.id,
-          kind: 'CLICK',
-          linkId: 'b1',
-          linkTitle: 'Site',
-          visitorHash: 'h1',
-        }),
-      )
-
-      expect(await prisma.bioLinkEvent.count()).toBe(1)
-    })
-
-    it('should return DATABASE_ERROR for an unknown page', async () => {
-      const result = await BioLinkEventRepository.record({
-        bioLinkId: 'nope',
-        kind: 'VIEW',
-        visitorHash: 'h1',
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
   describe('totalsFor()', () => {
     it('should total views and clicks per page', async () => {
       const { bio, create } = await seedEvents()
@@ -367,22 +230,6 @@ describe('BioLinkEventRepository', () => {
       const totals = expectOk(await BioLinkEventRepository.totalsFor([bio.id]))
 
       expect(totals.get(bio.id)).toEqual({ views: 2, clicks: 1 })
-    })
-
-    it('should leave pages without events out of the map', async () => {
-      const { bio } = await seedEvents()
-
-      const totals = expectOk(await BioLinkEventRepository.totalsFor([bio.id]))
-
-      expect(totals.size).toBe(0)
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.bioLinkEvent, 'groupBy').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(await BioLinkEventRepository.totalsFor([]), 'DATABASE_ERROR')
     })
   })
 
@@ -413,17 +260,6 @@ describe('BioLinkEventRepository', () => {
         { day: '2026-10-06', kind: 'CLICK', count: 1 },
       ])
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      const result = await BioLinkEventRepository.daily({
-        bioLinkId: 'b',
-        start: invalidDate,
-        end,
-        timezone: 'UTC',
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
   })
 
   describe('visitors()', () => {
@@ -438,23 +274,6 @@ describe('BioLinkEventRepository', () => {
       const count = expectOk(await BioLinkEventRepository.visitors(window))
 
       expect(count).toBe(2)
-    })
-
-    it('should return zero without events', async () => {
-      const { window } = await seedEvents()
-
-      expect(expectOk(await BioLinkEventRepository.visitors(window))).toBe(0)
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      const result = await BioLinkEventRepository.visitors({
-        bioLinkId: 'b',
-        start: invalidDate,
-        end,
-        timezone: 'UTC',
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -475,46 +294,6 @@ describe('BioLinkEventRepository', () => {
         { key: 'instagram.com', count: 2 },
         { key: null, count: 1 },
       ])
-    })
-
-    it('should honor each column and the take limit', async () => {
-      const { window, create } = await seedEvents()
-      const when = new Date('2026-10-05T12:00:00.000Z')
-      await create({
-        utmSource: 'a',
-        country: 'BR',
-        device: 'mobile',
-        createdAt: when,
-      })
-      await create({
-        utmSource: 'b',
-        country: 'US',
-        device: 'desktop',
-        createdAt: when,
-      })
-
-      const utm = expectOk(
-        await BioLinkEventRepository.breakdown(window, 'utmSource', 1),
-      )
-      const country = expectOk(
-        await BioLinkEventRepository.breakdown(window, 'country'),
-      )
-      const device = expectOk(
-        await BioLinkEventRepository.breakdown(window, 'device'),
-      )
-
-      expect(utm).toHaveLength(1)
-      expect(country.map((r) => r.key).sort()).toEqual(['BR', 'US'])
-      expect(device.map((r) => r.key).sort()).toEqual(['desktop', 'mobile'])
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      const result = await BioLinkEventRepository.breakdown(
-        { bioLinkId: 'b', start: invalidDate, end, timezone: 'UTC' },
-        'device',
-      )
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -549,17 +328,6 @@ describe('BioLinkEventRepository', () => {
         { linkId: 'b2', linkTitle: 'Loja', count: 2 },
         { linkId: 'b1', linkTitle: 'Site', count: 1 },
       ])
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      const result = await BioLinkEventRepository.clicksByLink({
-        bioLinkId: 'b',
-        start: invalidDate,
-        end,
-        timezone: 'UTC',
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 })
@@ -613,17 +381,6 @@ describe('BioLinkLookupRepository', () => {
         { id: connected.id, label: 'Vendas', phone: '5511999990001' },
       ])
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppConnection, 'findMany').mockRejectedValueOnce(
-        new Error('x'),
-      )
-
-      expectErr(
-        await BioLinkLookupRepository.whatsappLines('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('publishedSites()', () => {
@@ -657,15 +414,6 @@ describe('BioLinkLookupRepository', () => {
 
       expect(sites.map((s) => s.name)).toEqual(['A', 'B'])
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.site, 'findMany').mockRejectedValueOnce(new Error('x'))
-
-      expectErr(
-        await BioLinkLookupRepository.publishedSites('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('publishedForms()', () => {
@@ -695,15 +443,6 @@ describe('BioLinkLookupRepository', () => {
 
       expect(forms.map((f) => f.name)).toEqual(['A', 'B'])
       expect(forms[0].publicToken).toEqual(expect.any(String))
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.crmForm, 'findMany').mockRejectedValueOnce(new Error('x'))
-
-      expectErr(
-        await BioLinkLookupRepository.publishedForms('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

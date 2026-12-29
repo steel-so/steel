@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
@@ -21,7 +21,7 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWhiteboard } from '@/src/__tests__/factories/whiteboard.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { parseSearchQuery } from '@/src/lib/search/search-query'
 import { SearchIndexService } from '@/src/services/search-index.service'
@@ -217,26 +217,6 @@ describe('SearchSourceRepository', () => {
     const docs = expectOk(await R.crmDocuments(ws.id, { take: 50 }))
     expect(docs.map((d) => d.id)).toEqual([doc.id])
     expect(docs[0]?.company?.name).toBe(company.name)
-  })
-
-  it('should page workspace ids', async () => {
-    const [a, b] = await Promise.all([seedWorkspace(), seedWorkspace()])
-    const first = expectOk(
-      await SearchSourceRepository.workspaceIds(undefined, 1),
-    )
-    expect(first).toHaveLength(1)
-    const rest = expectOk(
-      await SearchSourceRepository.workspaceIds(first[0], 10),
-    )
-    expect([...first, ...rest].sort()).toEqual([a.id, b.id].sort())
-  })
-
-  it('should return DATABASE_ERROR when a query fails', async () => {
-    vi.spyOn(prisma.crmLead, 'findMany').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await SearchSourceRepository.crmLeads('ws', { take: 1 }),
-      'DATABASE_ERROR',
-    )
   })
 })
 

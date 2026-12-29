@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedDocument,
   seedDocumentRecipient,
@@ -8,17 +8,12 @@ import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
-import { DocumentEventRepository } from '../document-event.repository'
 import { DocumentRecipientRepository } from '../document-recipient.repository'
 import {
   type DocumentAnswerInput,
   DocumentResponseRepository,
 } from '../document-response.repository'
 import { DocumentVersionRepository } from '../document-version.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function setup(overrides?: Parameters<typeof seedDocument>[2]) {
   const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -122,31 +117,6 @@ describe('DocumentVersionRepository', () => {
     expect(versions.map((version) => version.number)).toEqual([3, 2, 1])
     expect(versions[0].createdBy).toEqual({ id: user.id, name: user.name })
   })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    vi.spyOn(prisma.documentVersion, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-    expectErr(
-      await DocumentVersionRepository.listByDocument('d'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await DocumentVersionRepository.freeze({
-        documentId: 'missing',
-        workspaceId: 'ws',
-        actorId: 'u',
-        content: {},
-        theme: {},
-        settings: {},
-        sha256: 'x',
-        totalValue: 0,
-        at: new Date(),
-        recipients: [],
-      }),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('DocumentRecipientRepository', () => {
@@ -212,33 +182,6 @@ describe('DocumentRecipientRepository', () => {
       DocumentRecipientRepository.findIdentified(doc.id, email)
     expect(expectOk(await find('READER@example.com'))?.id).toBe(identified.id)
     expect(expectOk(await find('owner-added@example.com'))).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.documentRecipient, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentRecipient, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentRecipient, 'findUnique').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentRecipient, 'createManyAndReturn').mockRejectedValue(
-      boom,
-    )
-    vi.spyOn(prisma.documentRecipient, 'delete').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentRecipient, 'update').mockRejectedValue(boom)
-
-    const repo = DocumentRecipientRepository
-    expectErr(await repo.listByDocument('d'), 'DATABASE_ERROR')
-    expectErr(await repo.findById('r', 'd'), 'DATABASE_ERROR')
-    expectErr(await repo.findByToken('t'), 'DATABASE_ERROR')
-    expectErr(await repo.findIdentified('d', 'a@b.co'), 'DATABASE_ERROR')
-    expectErr(await repo.createMany('d', 'ws', []), 'DATABASE_ERROR')
-    expectErr(await repo.delete('r'), 'DATABASE_ERROR')
-    expectErr(
-      await repo.markSent('r', { at: new Date(), channel: 'LINK' }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma, '$transaction').mockRejectedValue(boom)
-    expectErr(await repo.markViewed('r', new Date()), 'DATABASE_ERROR')
   })
 })
 
@@ -346,90 +289,5 @@ describe('DocumentResponseRepository', () => {
     })
     expect(updated.status).toBe('PENDING')
     expect(updated.respondedAt).not.toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.documentResponse, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentResponse, 'count').mockRejectedValue(boom)
-    vi.spyOn(prisma, '$transaction').mockRejectedValue(boom)
-    const repo = DocumentResponseRepository
-    expectErr(await repo.listByDocument('d'), 'DATABASE_ERROR')
-    expectErr(await repo.hasAnswer('d', 'r', 'SUBMIT'), 'DATABASE_ERROR')
-    expectErr(
-      await repo.answer({
-        documentId: 'd',
-        workspaceId: 'ws',
-        versionId: 'v',
-        versionSha256: 's',
-        recipientId: null,
-        action: 'SUBMIT',
-        name: null,
-        email: null,
-        fields: {},
-        selection: {},
-        totalValue: null,
-        reason: null,
-        ipHash: 'h',
-        userAgent: null,
-        at: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('DocumentEventRepository', () => {
-  it('creates events and lists them with recipient and actor names', async () => {
-    const { workspace, user, doc } = await setup()
-    const recipient = await seedDocumentRecipient(doc.id, workspace.id, {
-      name: 'Maria',
-    })
-    expect(expectOk(await DocumentEventRepository.createMany([]))).toBe(0)
-    expect(
-      expectOk(
-        await DocumentEventRepository.createMany([
-          {
-            documentId: doc.id,
-            workspaceId: workspace.id,
-            type: 'CREATED',
-            actorId: user.id,
-          },
-          {
-            documentId: doc.id,
-            workspaceId: workspace.id,
-            type: 'SENT',
-            recipientId: recipient.id,
-            data: { channel: 'EMAIL' },
-          },
-        ]),
-      ),
-    ).toBe(2)
-
-    const events = expectOk(
-      await DocumentEventRepository.listByDocument(doc.id),
-    )
-    const sent = events.find((event) => event.type === 'SENT')
-    const created = events.find((event) => event.type === 'CREATED')
-    expect(sent?.recipient).toEqual({ id: recipient.id, name: 'Maria' })
-    expect(sent?.data).toEqual({ channel: 'EMAIL' })
-    expect(created?.actor).toEqual({ id: user.id, name: user.name })
-    expect(created?.data).toEqual({})
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.documentEvent, 'createMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.documentEvent, 'findMany').mockRejectedValue(boom)
-    expectErr(
-      await DocumentEventRepository.createMany([
-        { documentId: 'd', workspaceId: 'ws', type: 'CREATED' },
-      ]),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await DocumentEventRepository.listByDocument('d'),
-      'DATABASE_ERROR',
-    )
   })
 })

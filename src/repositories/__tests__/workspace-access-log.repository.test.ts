@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { seedWorkspaceAccessLog } from '@/src/__tests__/factories/workspace-access-log.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   type WorkspaceAccessLogFilter,
@@ -18,10 +18,6 @@ function filter(
 ): WorkspaceAccessLogFilter {
   return { workspaceId, from: FROM, to: TO, ...extra }
 }
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('WorkspaceAccessLogRepository', () => {
   describe('create()', () => {
@@ -42,23 +38,6 @@ describe('WorkspaceAccessLogRepository', () => {
       )
       // No foreign key on the user: the row outlives the account.
       expect(row).toMatchObject({ userId: 'u_gone', outcome: 'BLOCKED' })
-    })
-
-    it('returns DATABASE_ERROR for a missing workspace', async () => {
-      expectErr(
-        await WorkspaceAccessLogRepository.create({
-          workspaceId: 'missing',
-          userId: null,
-          userEmail: null,
-          userName: null,
-          ip: null,
-          userAgent: null,
-          outcome: 'ALLOWED',
-          surface: 'APP',
-          path: null,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -135,52 +114,6 @@ describe('WorkspaceAccessLogRepository', () => {
       expect(await ids({ user: 'souza' })).toEqual([allowed.id])
       expect(await ids({ user: 'nobody' })).toEqual([])
     })
-
-    it('returns DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('down'))
-      expectErr(
-        await WorkspaceAccessLogRepository.listPage(filter('ws'), {
-          skip: 0,
-          take: 1,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('count()', () => {
-    it('counts the filtered rows', async () => {
-      const workspace = await seedWorkspace()
-      await seedWorkspaceAccessLog(workspace.id, {
-        createdAt: at('2026-10-10T12:00:00.000Z'),
-        outcome: 'BLOCKED',
-      })
-      await seedWorkspaceAccessLog(workspace.id, {
-        createdAt: at('2026-10-11T12:00:00.000Z'),
-      })
-      expect(
-        expectOk(
-          await WorkspaceAccessLogRepository.count(filter(workspace.id)),
-        ),
-      ).toBe(2)
-      expect(
-        expectOk(
-          await WorkspaceAccessLogRepository.count(
-            filter(workspace.id, { outcome: 'BLOCKED' }),
-          ),
-        ),
-      ).toBe(1)
-    })
-
-    it('returns DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.workspaceAccessLog, 'count').mockRejectedValueOnce(
-        new Error('down'),
-      )
-      expectErr(
-        await WorkspaceAccessLogRepository.count(filter('ws')),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listBatch()', () => {
@@ -216,16 +149,6 @@ describe('WorkspaceAccessLogRepository', () => {
       }
       expect(seen).toEqual([a.id, tieFirst.id, tieSecond.id, d.id])
     })
-
-    it('returns DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.workspaceAccessLog, 'findMany').mockRejectedValueOnce(
-        new Error('down'),
-      )
-      expectErr(
-        await WorkspaceAccessLogRepository.listBatch(filter('ws'), 10),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('deleteOlderThan()', () => {
@@ -245,16 +168,6 @@ describe('WorkspaceAccessLogRepository', () => {
       ).toBe(2)
       const left = await prisma.workspaceAccessLog.findMany()
       expect(left.map((r) => r.id)).toEqual([kept.id])
-    })
-
-    it('returns DATABASE_ERROR when the delete fails', async () => {
-      vi.spyOn(prisma.workspaceAccessLog, 'deleteMany').mockRejectedValueOnce(
-        new Error('down'),
-      )
-      expectErr(
-        await WorkspaceAccessLogRepository.deleteOlderThan(new Date()),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

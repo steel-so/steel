@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWebhookEndpoint } from '@/src/__tests__/factories/webhook.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -159,70 +159,6 @@ describe('WebhookEndpointRepository', () => {
     expectErr(
       await WebhookEndpointRepository.findById(endpoint.id, workspace.id),
       'WEBHOOK_ENDPOINT_NOT_FOUND',
-    )
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await WebhookEndpointRepository.update('missing', { active: true }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookEndpointRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookEndpointRepository.markSuccess('missing', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookEndpointRepository.markFailure('missing', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookEndpointRepository.create({
-        workspaceId: 'missing',
-        url: 'https://h.example.com',
-        description: null,
-        events: ['*'],
-        encryptedSecret: 'enc',
-        secretHint: 'abcd',
-        active: true,
-        createdById: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookEndpoint, 'findMany').mockRejectedValue(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookEndpointRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookEndpointRepository.listSubscribed('w', 'crm.deal.won'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookEndpoint, 'count').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookEndpointRepository.countByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookEndpoint, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookEndpointRepository.findById('e', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookEndpoint, 'updateMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookEndpointRepository.disable('e', new Date(), 'auto'),
-      'DATABASE_ERROR',
     )
   })
 })

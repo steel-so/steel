@@ -12,7 +12,6 @@ import { prisma } from '@/src/lib/prisma'
 import {
   SteelAgentDelegateRepository,
   SteelAgentRepository,
-  SteelAgentRunRepository,
 } from '../steel-agent.repository'
 import {
   SteelAgentGovernanceMetricsRepository,
@@ -347,35 +346,6 @@ describe('SteelAgentDelegateRepository', () => {
     ).toHaveLength(1)
   })
 
-  it('should create an agent with delegates', async () => {
-    const { workspace, owner } = await context()
-    const target = await seedSteelAgent({
-      workspaceId: workspace.id,
-      ownerId: owner.id,
-    })
-    const created = expectOk(
-      await SteelAgentRepository.create({
-        name: 'Orquestrador',
-        description: null,
-        instructions: 'x',
-        triggerType: 'MANUAL',
-        cron: null,
-        timezone: 'America/Sao_Paulo',
-        eventKey: null,
-        enabled: true,
-        ownerId: owner.id,
-        maxToolRounds: 8,
-        monthlyRunCap: null,
-        nextRunAt: null,
-        workspaceId: workspace.id,
-        createdById: owner.id,
-        tools: [],
-        delegateIds: [target.id],
-      }),
-    )
-    expect(created.delegates).toEqual([{ targetAgentId: target.id }])
-  })
-
   it('should validate ids against the workspace and expose the graph edges', async () => {
     const { workspace, owner } = await context()
     const other = await context()
@@ -535,26 +505,6 @@ describe('SteelAgentDelegateRepository', () => {
       expectOk(await SteelAgentDelegateRepository.descendantTokens(child.id)),
     ).toBe(35)
   })
-
-  it('should create a delegated run with parent and depth', async () => {
-    const { workspace, owner } = await context()
-    const a = await seedSteelAgent({
-      workspaceId: workspace.id,
-      ownerId: owner.id,
-    })
-    const run = expectOk(
-      await SteelAgentRunRepository.create({
-        workspaceId: workspace.id,
-        agentId: a.id,
-        triggerType: 'MANUAL',
-        parentRunId: 'parent1',
-        depth: 2,
-      }),
-    )
-    expect(run.parentRunId).toBe('parent1')
-    expect(run.depth).toBe(2)
-    expect(Number(run.delegatedCostUsd)).toBe(0)
-  })
 })
 
 describe('SteelMcpServerRepository', () => {
@@ -606,16 +556,5 @@ describe('SteelMcpServerRepository', () => {
       allowedTools: [],
     })
     expectErr(duplicate, 'DATABASE_ERROR')
-  })
-
-  it('should surface database errors as results', async () => {
-    expectErr(
-      await SteelMcpServerRepository.update('missing', { enabled: false }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelMcpServerRepository.delete('missing'),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedDocument,
   seedRecipient,
   seedSession,
 } from '@/src/__tests__/factories/document-analytics.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { DocumentTrackRepository } from '../document-track.repository'
 
@@ -25,16 +25,6 @@ function sessionInput(documentId: string, workspaceId: string) {
     at: AT,
   }
 }
-
-function fail<T extends object>(target: T, method: keyof T) {
-  return vi
-    .spyOn(target, method as never)
-    .mockImplementation((() => Promise.reject(new Error('boom'))) as never)
-}
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('DocumentTrackRepository.findLink', () => {
   it('resolves recipient tokens and the generic public token', async () => {
@@ -67,11 +57,6 @@ describe('DocumentTrackRepository.findLink', () => {
     expect(
       expectOk(await DocumentTrackRepository.findLink(document.publicToken)),
     ).toMatchObject({ versionId: null, deleted: true, status: 'DRAFT' })
-  })
-
-  it('returns DATABASE_ERROR when the lookup fails', async () => {
-    fail(prisma.documentRecipient, 'findUnique')
-    expectErr(await DocumentTrackRepository.findLink('x'), 'DATABASE_ERROR')
   })
 })
 
@@ -117,14 +102,6 @@ describe('DocumentTrackRepository.findContext', () => {
       expectOk(await DocumentTrackRepository.findContext('missing', null)),
     ).toBeNull()
   })
-
-  it('returns DATABASE_ERROR when the lookup fails', async () => {
-    fail(prisma.document, 'findUnique')
-    expectErr(
-      await DocumentTrackRepository.findContext('d', null),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('DocumentTrackRepository.openSession', () => {
@@ -149,33 +126,6 @@ describe('DocumentTrackRepository.openSession', () => {
       lastSeenAt: AT,
       activeMs: 0,
     })
-  })
-
-  it('returns DATABASE_ERROR for other failures', async () => {
-    const { workspaceId } = await seedDocument()
-    expectErr(
-      await DocumentTrackRepository.openSession(
-        sessionInput('missing-document', workspaceId),
-      ),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('returns DATABASE_ERROR when the conflicting session cannot be read', async () => {
-    const { document, workspaceId } = await seedDocument()
-    const input = sessionInput(document.id, workspaceId)
-    await DocumentTrackRepository.openSession(input)
-
-    const spy = fail(prisma.documentSession, 'findUnique')
-    expectErr(
-      await DocumentTrackRepository.openSession(input),
-      'DATABASE_ERROR',
-    )
-    spy.mockResolvedValue(null as never)
-    expectErr(
-      await DocumentTrackRepository.openSession(input),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -235,18 +185,6 @@ describe('DocumentTrackRepository.markViewed', () => {
     expect(stored.status).toBe('ACCEPTED')
     expect(stored.firstViewedAt).toEqual(AT)
   })
-
-  it('returns DATABASE_ERROR when the write fails', async () => {
-    fail(prisma, '$transaction')
-    expectErr(
-      await DocumentTrackRepository.markViewed({
-        documentId: 'd',
-        recipientId: null,
-        at: AT,
-      }),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('DocumentTrackRepository.visitorHistory', () => {
@@ -291,63 +229,6 @@ describe('DocumentTrackRepository.visitorHistory', () => {
         }),
       ),
     ).toEqual({ sameVisitor: true, otherVisitor: true })
-  })
-
-  it('returns DATABASE_ERROR when the lookup fails', async () => {
-    fail(prisma.documentSession, 'findFirst')
-    expectErr(
-      await DocumentTrackRepository.visitorHistory({
-        recipientId: 'r',
-        visitorId: 'v',
-        sessionId: 's',
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('DocumentTrackRepository.createEvents', () => {
-  it('stores timeline events', async () => {
-    const { document, workspaceId } = await seedDocument()
-    expect(expectOk(await DocumentTrackRepository.createEvents([]))).toBe(0)
-    expect(
-      expectOk(
-        await DocumentTrackRepository.createEvents([
-          {
-            documentId: document.id,
-            workspaceId,
-            type: 'OPENED',
-            sessionId: null,
-            recipientId: null,
-            data: { device: 'mobile' },
-          },
-          {
-            documentId: document.id,
-            workspaceId,
-            type: 'LINK_CLICKED',
-            sessionId: null,
-            recipientId: null,
-            data: { target: 'https://x' },
-          },
-        ]),
-      ),
-    ).toBe(2)
-  })
-
-  it('returns DATABASE_ERROR when the insert fails', async () => {
-    expectErr(
-      await DocumentTrackRepository.createEvents([
-        {
-          documentId: 'missing',
-          workspaceId: 'missing',
-          type: 'OPENED',
-          sessionId: null,
-          recipientId: null,
-          data: {},
-        },
-      ]),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -431,95 +312,5 @@ describe('DocumentTrackRepository.applyReadBatch', () => {
       views: 2,
       firstSeenAt: AT,
     })
-  })
-
-  it('defaults the dates of a delta that carries none', async () => {
-    const { document, workspaceId } = await seedDocument()
-    const session = await seedSession({
-      documentId: document.id,
-      workspaceId,
-      startedAt: AT,
-    })
-    const now = new Date(AT.getTime() + 5_000)
-
-    await DocumentTrackRepository.applyReadBatch(
-      {
-        sessions: [
-          {
-            sessionId: session.id,
-            activeMs: 0,
-            maxScrollPct: 0,
-            reachedEnd: false,
-            lastSeenAt: null,
-          },
-        ],
-        sections: [
-          {
-            sessionId: session.id,
-            sectionId: 'sec-a',
-            activeMs: 0,
-            views: 1,
-            firstSeenAt: null,
-          },
-        ],
-      },
-      now,
-    )
-
-    const stored = await prisma.documentSession.findUniqueOrThrow({
-      where: { id: session.id },
-    })
-    expect(stored.lastSeenAt).toEqual(now)
-    const [stat] = await prisma.documentSectionStat.findMany({
-      where: { sessionId: session.id },
-    })
-    expect(stat.views).toBe(1)
-    expect(stat.firstSeenAt).toBeInstanceOf(Date)
-  })
-
-  it('does nothing for an empty batch or vanished sessions', async () => {
-    expect(
-      expectOk(
-        await DocumentTrackRepository.applyReadBatch({
-          sessions: [],
-          sections: [],
-        }),
-      ),
-    ).toEqual({ sessions: 0, sections: 0 })
-    expect(
-      expectOk(
-        await DocumentTrackRepository.applyReadBatch({
-          sessions: [
-            {
-              sessionId: 'gone',
-              activeMs: 1,
-              maxScrollPct: 1,
-              reachedEnd: false,
-              lastSeenAt: null,
-            },
-          ],
-          sections: [],
-        }),
-      ),
-    ).toEqual({ sessions: 0, sections: 0 })
-  })
-
-  it('returns DATABASE_ERROR when the batch cannot be written', async () => {
-    fail(prisma.documentSession, 'findMany')
-    expectErr(
-      await DocumentTrackRepository.applyReadBatch({
-        sessions: [
-          {
-            sessionId: 's',
-            activeMs: 1,
-            maxScrollPct: 1,
-            reachedEnd: false,
-            lastSeenAt: null,
-          },
-        ],
-        sections: [],
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

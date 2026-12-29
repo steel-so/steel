@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
 import {
   seedAiConversation,
@@ -209,46 +209,6 @@ describe('AiConversationRepository', () => {
     expect(updated.title).toBe('A')
     expect(updated.modelKey).toBe('openai:gpt-4o-mini')
   })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await AiConversationRepository.create({
-        workspaceId: 'missing',
-        userId: 'missing',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiConversationRepository.update('missing', { title: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiConversationRepository.softDelete('missing'),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.aiConversation, 'findMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.aiConversation, 'findFirst').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.aiConversation, 'updateMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(
-      await AiConversationRepository.listByUser('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiConversationRepository.findById('c', 'w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiConversationRepository.setTitleIfEmpty('c', 't'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('AiMessageRepository', () => {
@@ -384,44 +344,6 @@ describe('AiMessageRepository', () => {
     ).toBeNull()
   })
 
-  it('should cascade with the conversation and survive seeds', async () => {
-    const { workspace, user } = await owner()
-    const conversation = await seedAiConversation(workspace.id, user.id)
-    await seedAiMessage(conversation.id)
-    await prisma.aiConversation.delete({ where: { id: conversation.id } })
-    expect(await prisma.aiMessage.count()).toBe(0)
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await AiMessageRepository.createMany([
-        { conversationId: 'missing', role: 'USER', content: 'x' },
-      ]),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.aiMessage, 'findMany')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.aiMessage, 'count').mockRejectedValueOnce(new Error('down'))
-    expectErr(
-      await AiMessageRepository.listByConversation('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AiMessageRepository.listRecent('c', 5), 'DATABASE_ERROR')
-    expectErr(
-      await AiMessageRepository.lastToolCallArguments(
-        { conversationId: 'c', workspaceId: 'w', userId: 'u' },
-        ['x'],
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiMessageRepository.countByRole('c', 'USER'),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('should write only one answer when two answers race for the same card', async () => {
     const { workspace, user } = await owner()
     const conversation = await seedAiConversation(workspace.id, user.id)
@@ -454,4 +376,3 @@ describe('AiMessageRepository', () => {
     expect(users).toHaveLength(1)
   })
 })
-

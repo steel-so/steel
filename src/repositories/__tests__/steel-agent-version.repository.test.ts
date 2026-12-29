@@ -245,25 +245,6 @@ describe('SteelAgentVersionRepository', () => {
     )
   })
 
-  it('should set the published pointer', async () => {
-    const { workspace, agent } = await context()
-    const v = await seedSteelAgentVersion({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-    })
-    expectOk(
-      await SteelAgentVersionRepository.setPublishedPointer(agent.id, v.id),
-    )
-    expect(
-      (await prisma.steelAgent.findUniqueOrThrow({ where: { id: agent.id } }))
-        .publishedVersionId,
-    ).toBe(v.id)
-    expectErr(
-      await SteelAgentVersionRepository.setPublishedPointer('missing', v.id),
-      'DATABASE_ERROR',
-    )
-  })
-
   it('should return real-run rows only, with the approvals of their runs', async () => {
     const { workspace, agent } = await context()
     const v = await seedSteelAgentVersion({

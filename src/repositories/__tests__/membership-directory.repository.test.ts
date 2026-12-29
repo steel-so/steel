@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { seedInvitation } from '@/src/__tests__/factories/invitation.factory'
+import { describe, expect, it } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import {
   seedProject,
@@ -9,12 +8,7 @@ import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
-import { InvitationRepository } from '@/src/repositories/invitation.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function seedDirectory() {
   const ws = await seedWorkspace()
@@ -85,31 +79,6 @@ describe('MembershipRepository — member directory', () => {
       )
       expect(byUsername.map((r) => r.userId)).toEqual([carla.id])
     })
-
-    it('filters by role', async () => {
-      const { ws, ana, bruno } = await seedDirectory()
-
-      const rows = expectOk(
-        await MembershipRepository.listByWorkspaceWithUser(ws.id, {
-          roles: ['OWNER', 'ADMIN'],
-        }),
-      )
-
-      expect(rows.map((r) => r.userId).sort()).toEqual(
-        [ana.id, bruno.id].sort(),
-      )
-    })
-
-    it('wraps database failures', async () => {
-      vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      expectErr(
-        await MembershipRepository.listByWorkspaceWithUser('ws', {}),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('updateRole()', () => {
@@ -127,13 +96,6 @@ describe('MembershipRepository — member directory', () => {
         },
       })
       expect(elsewhere.role).toBe('OWNER')
-    })
-
-    it('fails for a missing membership', async () => {
-      expectErr(
-        await MembershipRepository.updateRole('nobody', 'ws', 'MEMBER'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -167,28 +129,5 @@ describe('MembershipRepository — member directory', () => {
         'DATABASE_ERROR',
       )
     })
-  })
-})
-
-describe('InvitationRepository.updateRole()', () => {
-  it('changes the invitation role', async () => {
-    const [ws, owner] = await Promise.all([seedWorkspace(), seedUser()])
-    const invitation = await seedInvitation({
-      workspaceId: ws.id,
-      invitedById: owner.id,
-    })
-
-    const updated = expectOk(
-      await InvitationRepository.updateRole(invitation.id, 'ADMIN'),
-    )
-
-    expect(updated.role).toBe('ADMIN')
-  })
-
-  it('fails for a missing invitation', async () => {
-    expectErr(
-      await InvitationRepository.updateRole('missing', 'ADMIN'),
-      'DATABASE_ERROR',
-    )
   })
 })

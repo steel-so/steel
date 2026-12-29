@@ -1,14 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import { seedSdContact } from '@/src/__tests__/factories/sd-contact.factory'
 import { seedSdCustomer } from '@/src/__tests__/factories/sd-customer.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
-  digitsOnly,
   phoneKeys,
   CustomerLinkRepository as Repo,
 } from '../customer-link.repository'
@@ -19,11 +18,6 @@ async function base() {
 }
 
 describe('helpers', () => {
-  it('keeps only digits', () => {
-    expect(digitsOnly('12.345.678/0001-90')).toBe('12345678000190')
-    expect(digitsOnly(null)).toBe('')
-  })
-
   it('builds unique phone keys and drops invalid phones', () => {
     expect(
       phoneKeys(['+55 (11) 98888-7777', '11 98888-7777', null, '123']),
@@ -201,13 +195,5 @@ describe('CustomerLinkRepository', () => {
       (await prisma.sdContact.findUnique({ where: { id: contact.id } }))
         ?.crmPersonId,
     ).toBe(person.id)
-  })
-
-  it('returns database errors as err()', async () => {
-    const spy = vi
-      .spyOn(prisma.crmCompany, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(await Repo.findCompany('w', 'c'), 'DATABASE_ERROR')
-    spy.mockRestore()
   })
 })

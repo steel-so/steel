@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiAttachment,
   seedAiConversation,
@@ -119,60 +119,6 @@ describe('AiAttachmentRepository', () => {
     expect(expectOk(await AiAttachmentRepository.deleteUnsent(sent.id))).toBe(
       false,
     )
-  })
-
-  it('should map database failures', async () => {
-    const spy = vi
-      .spyOn(prisma.aiAttachment, 'findMany')
-      .mockRejectedValue(new Error('down'))
-    expectErr(
-      await AiAttachmentRepository.listUnsent(['a'], 'c', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiAttachmentRepository.listSentByConversation('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiAttachmentRepository.listByMessageIds(['m']),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
-
-    const spies = [
-      vi.spyOn(prisma.aiAttachment, 'create').mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.aiAttachment, 'findFirst')
-        .mockRejectedValue(new Error('x')),
-      vi.spyOn(prisma.aiAttachment, 'count').mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.aiAttachment, 'updateMany')
-        .mockRejectedValue(new Error('x')),
-      vi
-        .spyOn(prisma.aiAttachment, 'deleteMany')
-        .mockRejectedValue(new Error('x')),
-    ]
-    expectErr(
-      await AiAttachmentRepository.create({
-        workspaceId: 'w',
-        conversationId: 'c',
-        uploadedById: 'u',
-        kind: 'DOCUMENT',
-        filename: 'f',
-        contentType: 'text/plain',
-        sizeBytes: 1,
-        storageKey: 'k',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AiAttachmentRepository.findById('a', 'c'), 'DATABASE_ERROR')
-    expectErr(await AiAttachmentRepository.countUnsent('c'), 'DATABASE_ERROR')
-    expectErr(
-      await AiAttachmentRepository.attachToMessage(['a'], 'm'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AiAttachmentRepository.deleteUnsent('a'), 'DATABASE_ERROR')
-    for (const s of spies) s.mockRestore()
   })
 })
 

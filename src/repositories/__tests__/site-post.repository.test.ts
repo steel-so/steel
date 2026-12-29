@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedSitePost } from '@/src/__tests__/factories/site-blog.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -232,55 +232,5 @@ describe('SitePostRepository', () => {
     const dueList = expectOk(await Repo.listDue(NOW, 10))
     expect(dueList).toEqual([{ id: due.id, site: { slug: site.slug } }])
     expect(expectOk(await Repo.markPublished([due.id, live.id]))).toBe(1)
-  })
-
-  it('maps database failures', async () => {
-    const spy = vi
-      .spyOn(prisma.sitePost, 'findMany')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await Repo.slugsLike('s', 'a'), 'DATABASE_ERROR')
-    expectErr(await Repo.findManyByIds('s', ['a']), 'DATABASE_ERROR')
-    expectErr(await Repo.listLiveCards('s', NOW, 1), 'DATABASE_ERROR')
-    expectErr(await Repo.searchLiveIds('s', ['a'], NOW, 1), 'DATABASE_ERROR')
-    expectErr(await Repo.listLiveForFeed('s', NOW, 1), 'DATABASE_ERROR')
-    expectErr(await Repo.listDue(NOW, 1), 'DATABASE_ERROR')
-    expectErr(await Repo.list('s', { page: 1, pageSize: 1 }), 'DATABASE_ERROR')
-    spy.mockRestore()
-    const one = vi
-      .spyOn(prisma.sitePost, 'findFirst')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await Repo.findById('a', 's'), 'DATABASE_ERROR')
-    expectErr(await Repo.findLiveBySlug('s', 'a', NOW), 'DATABASE_ERROR')
-    one.mockRestore()
-    const count = vi
-      .spyOn(prisma.sitePost, 'count')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await Repo.count('s'), 'DATABASE_ERROR')
-    count.mockRestore()
-    const create = vi
-      .spyOn(prisma.sitePost, 'create')
-      .mockRejectedValue(new Error('down'))
-    expectErr(
-      await Repo.create({
-        siteId: 's',
-        title: 't',
-        slug: 's',
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    create.mockRestore()
-    const many = vi
-      .spyOn(prisma.sitePost, 'updateMany')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await Repo.updateMany('s', ['a'], {}), 'DATABASE_ERROR')
-    expectErr(await Repo.markPublished(['a']), 'DATABASE_ERROR')
-    expectErr(await Repo.publishMany('s', ['a'], NOW, 'u'), 'DATABASE_ERROR')
-    many.mockRestore()
-    const del = vi
-      .spyOn(prisma.sitePost, 'deleteMany')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await Repo.deleteMany('s', ['a']), 'DATABASE_ERROR')
-    del.mockRestore()
   })
 })

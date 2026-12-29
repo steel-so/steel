@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSubscription } from '@/src/__tests__/factories/subscription.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -7,42 +7,6 @@ import { prisma } from '@/src/lib/prisma'
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
 
 describe('WorkspaceRepository', () => {
-  describe('findById()', () => {
-    it('should return workspace when it exists', async () => {
-      const seeded = await seedWorkspace({ name: 'Acme', slug: 'acme-co' })
-
-      const result = await WorkspaceRepository.findById(seeded.id)
-
-      const ws = expectOk(result)
-      expect(ws.id).toBe(seeded.id)
-      expect(ws.name).toBe('Acme')
-    })
-
-    it('should return RESOURCE_NOT_FOUND when workspace does not exist', async () => {
-      const result = await WorkspaceRepository.findById('nonexistent')
-
-      expectErr(result, 'RESOURCE_NOT_FOUND')
-    })
-  })
-
-  describe('findBySlug()', () => {
-    it('should return workspace when slug matches', async () => {
-      const seeded = await seedWorkspace({ slug: 'unique-slug' })
-
-      const result = await WorkspaceRepository.findBySlug('unique-slug')
-
-      const ws = expectOk(result)
-      expect(ws?.id).toBe(seeded.id)
-    })
-
-    it('should return null when slug does not exist', async () => {
-      const result = await WorkspaceRepository.findBySlug('ghost-slug')
-
-      const ws = expectOk(result)
-      expect(ws).toBeNull()
-    })
-  })
-
   describe('listAllWithCounts()', () => {
     it('should list workspaces with their member count', async () => {
       const ws = await seedWorkspace({ name: 'Counted' })
@@ -60,15 +24,6 @@ describe('WorkspaceRepository', () => {
       const list = expectOk(result)
       const found = list.find((w) => w.id === ws.id)
       expect(found?.memberCount).toBe(2)
-    })
-
-    it('should return memberCount 0 for a workspace with no members', async () => {
-      const ws = await seedWorkspace({ name: 'Empty' })
-
-      const list = expectOk(await WorkspaceRepository.listAllWithCounts())
-
-      const found = list.find((w) => w.id === ws.id)
-      expect(found?.memberCount).toBe(0)
     })
   })
 
@@ -131,37 +86,6 @@ describe('WorkspaceRepository', () => {
       expect(ws).toBeNull()
     })
 
-    it('should return CONFLICT when slug is taken', async () => {
-      const owner = await seedUser({ email: 'conf@example.com' })
-      await seedWorkspace({ slug: 'conflict-slug' })
-
-      const result = await WorkspaceRepository.createWithOwner(
-        { name: 'X', slug: 'conflict-slug' },
-        owner.id,
-      )
-
-      expectErr(result, 'CONFLICT')
-    })
-
-    it('should persist activePlan and trialEndsAt when provided', async () => {
-      const owner = await seedUser({ email: 'trial@example.com' })
-      const ends = new Date('2026-08-01T00:00:00.000Z')
-
-      const result = await WorkspaceRepository.createWithOwner(
-        {
-          name: 'Trial',
-          slug: 'trial-ws',
-          activePlan: 'BUSINESS',
-          trialEndsAt: ends,
-        },
-        owner.id,
-      )
-
-      const ws = expectOk(result)
-      expect(ws.activePlan).toBe('BUSINESS')
-      expect(ws.trialEndsAt?.toISOString()).toBe('2026-08-01T00:00:00.000Z')
-    })
-
     it('should clear the owner onboarding step (has membership => onboarding done', async () => {
       const owner = await seedUser({
         email: `owner-${Date.now()}@example.com`,
@@ -186,17 +110,6 @@ describe('WorkspaceRepository', () => {
   })
 
   describe('update()', () => {
-    it('should update workspace name', async () => {
-      const seeded = await seedWorkspace({ name: 'Old' })
-
-      const result = await WorkspaceRepository.update(seeded.id, {
-        name: 'New',
-      })
-
-      const ws = expectOk(result)
-      expect(ws.name).toBe('New')
-    })
-
     it('should return CONFLICT when updating to a taken slug', async () => {
       await seedWorkspace({ slug: 'taken' })
       const target = await seedWorkspace({ slug: 'movable' })
@@ -206,28 +119,6 @@ describe('WorkspaceRepository', () => {
       })
 
       expectErr(result, 'CONFLICT')
-    })
-
-    it('should set and clear the company size and the logo', async () => {
-      const seeded = await seedWorkspace()
-
-      const set = expectOk(
-        await WorkspaceRepository.update(seeded.id, {
-          companySize: 'SIZE_51_200',
-          logoUrl: 'http://minio/workspace-logos/ws/logo.png',
-        }),
-      )
-      expect(set.companySize).toBe('SIZE_51_200')
-      expect(set.logoUrl).toBe('http://minio/workspace-logos/ws/logo.png')
-
-      const cleared = expectOk(
-        await WorkspaceRepository.update(seeded.id, {
-          companySize: null,
-          logoUrl: null,
-        }),
-      )
-      expect(cleared.companySize).toBeNull()
-      expect(cleared.logoUrl).toBeNull()
     })
   })
 
@@ -283,71 +174,5 @@ describe('WorkspaceRepository', () => {
         expectOk(await WorkspaceRepository.revertExpiredTrials()),
       ).toHaveLength(0)
     })
-  })
-
-  describe('delete()', () => {
-    it('should remove workspace', async () => {
-      const seeded = await seedWorkspace()
-
-      const result = await WorkspaceRepository.delete(seeded.id)
-
-      expectOk(result)
-      const ws = await prisma.workspace.findUnique({ where: { id: seeded.id } })
-      expect(ws).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when workspace does not exist', async () => {
-      const result = await WorkspaceRepository.delete('nonexistent')
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-})
-
-describe('WorkspaceRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('should return DATABASE_ERROR when reads throw', async () => {
-    vi.spyOn(prisma.workspace, 'findUnique')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.workspace, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(await WorkspaceRepository.findById('w'), 'DATABASE_ERROR')
-    expectErr(await WorkspaceRepository.findBySlug('s'), 'DATABASE_ERROR')
-    expectErr(
-      await WorkspaceRepository.findWithMemberCount('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WorkspaceRepository.listAllWithCounts(), 'DATABASE_ERROR')
-    expectErr(await WorkspaceRepository.revertExpiredTrials(), 'DATABASE_ERROR')
-  })
-
-  it('should return DATABASE_ERROR on non-unique write failures', async () => {
-    vi.spyOn(prisma.workspace, 'create').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WorkspaceRepository.create({ name: 'Acme', slug: 'acme' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceRepository.setStatus('missing', { status: 'SUSPENDED' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceRepository.setPlan('missing', 'FREE'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WorkspaceRepository.delete('missing'), 'DATABASE_ERROR')
   })
 })

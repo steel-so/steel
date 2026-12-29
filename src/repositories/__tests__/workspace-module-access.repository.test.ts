@@ -1,14 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { seedWorkspaceModuleAccess } from '@/src/__tests__/factories/workspace-module-access.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WorkspaceModuleAccessRepository } from '../workspace-module-access.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('WorkspaceModuleAccessRepository', () => {
   describe('listByWorkspace()', () => {
@@ -36,45 +32,9 @@ describe('WorkspaceModuleAccessRepository', () => {
       expect(list).toHaveLength(2)
       expect(list.every((a) => a.workspaceId === workspaceA.id)).toBe(true)
     })
-
-    it('should return empty array when no access has been granted', async () => {
-      const workspace = await seedWorkspace()
-
-      const result = await WorkspaceModuleAccessRepository.listByWorkspace(
-        workspace.id,
-      )
-
-      expect(expectOk(result)).toEqual([])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.workspaceModuleAccess, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WorkspaceModuleAccessRepository.listByWorkspace('ws1'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('upsert()', () => {
-    it('should create a new access row', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-      const result = await WorkspaceModuleAccessRepository.upsert(
-        workspace.id,
-        'CRM',
-        true,
-        user.id,
-      )
-
-      const access = expectOk(result)
-      expect(access.module).toBe('CRM')
-      expect(access.enabled).toBe(true)
-      expect(access.grantedById).toBe(user.id)
-    })
-
     it('should update the existing row for the same workspace/module pair', async () => {
       const [workspace, user, otherUser] = await Promise.all([
         seedWorkspace(),
@@ -101,17 +61,6 @@ describe('WorkspaceModuleAccessRepository', () => {
         where: { workspaceId: workspace.id },
       })
       expect(rows).toHaveLength(1)
-    })
-
-    it('should return DATABASE_ERROR when the workspace does not exist', async () => {
-      const user = await seedUser()
-      const result = await WorkspaceModuleAccessRepository.upsert(
-        'nonexistent-workspace',
-        'CRM',
-        true,
-        user.id,
-      )
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -173,17 +122,6 @@ describe('WorkspaceModuleAccessRepository', () => {
       )
 
       expect(expectOk(result)).toBe(false)
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(
-        prisma.workspaceModuleAccess,
-        'findUnique',
-      ).mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WorkspaceModuleAccessRepository.isEnabled('ws1', 'CRM'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

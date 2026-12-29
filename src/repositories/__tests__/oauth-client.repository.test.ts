@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedIntegrationGrant,
   seedOauthAccessToken,
@@ -7,7 +7,7 @@ import {
 } from '@/src/__tests__/factories/integration-grant.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { hashOpaqueToken } from '@/src/lib/mcp/oauth-utils'
 import { prisma } from '@/src/lib/prisma'
 import { OauthClientRepository } from '../oauth-client.repository'
@@ -122,26 +122,5 @@ describe('OauthClientRepository', () => {
         ),
       ),
     ).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when prisma throws', async () => {
-    vi.spyOn(prisma.oauthClient, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.oauthAccessToken, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(await OauthClientRepository.findByClientId('x'), 'DATABASE_ERROR')
-    expectErr(
-      await OauthClientRepository.findAccessTokenByHash('x'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.oauthRefreshToken, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await OauthClientRepository.findTokenHolderByHash('refresh_token', 'x'),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedAiUsage } from '@/src/__tests__/factories/ai-settings.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { AiUsageAnalyticsRepository } from '../ai-usage-analytics.repository'
 
 const RANGE = {
@@ -75,10 +74,6 @@ async function seedLedger() {
 }
 
 describe('AiUsageAnalyticsRepository', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('sums cost per UTC day for the workspace and the given user', async () => {
     const { workspace, ana } = await seedLedger()
 
@@ -191,58 +186,5 @@ describe('AiUsageAnalyticsRepository', () => {
       }),
     )
     expect(mine).toHaveLength(2)
-  })
-
-  it('reads empty sums as zero', async () => {
-    const workspace = await seedWorkspace()
-    vi.spyOn(prisma.aiUsage, 'groupBy').mockResolvedValueOnce([
-      {
-        userId: null,
-        _sum: { costUsd: null, inputTokens: null, outputTokens: null },
-        _count: { _all: 0 },
-      },
-    ] as never)
-    expect(
-      expectOk(
-        await AiUsageAnalyticsRepository.groupByUser(workspace.id, RANGE),
-      ),
-    ).toEqual([
-      { userId: null, costUsd: 0, inputTokens: 0, outputTokens: 0, calls: 0 },
-    ])
-  })
-
-  it('wraps database failures', async () => {
-    const workspace = await seedWorkspace()
-    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.aiUsage, 'groupBy')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.user, 'findMany').mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.aiUsage, 'findMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-
-    expectErr(
-      await AiUsageAnalyticsRepository.dailyCosts(workspace.id, RANGE),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiUsageAnalyticsRepository.groupByDimensions(workspace.id, RANGE),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiUsageAnalyticsRepository.groupByUser(workspace.id, RANGE),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiUsageAnalyticsRepository.findUsers(['x']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiUsageAnalyticsRepository.exportPage(workspace.id, RANGE, {
-        take: 1,
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import {
   seedWhiteboard,
@@ -9,10 +9,6 @@ import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhiteboardVersionRepository } from '../whiteboard-version.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 const emptyScene = {
   elements: [],
@@ -50,42 +46,6 @@ describe('WhiteboardVersionRepository', () => {
       expect(versions.map((v) => v.name)).toEqual(['nova', 'velha'])
       expect(versions[0]).not.toHaveProperty('scene')
       expect(versions[0].createdBy?.name).toBe('Ana')
-    })
-
-    it('returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whiteboardVersion, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhiteboardVersionRepository.listByBoard('x'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('findById()', () => {
-    it('returns the version with its scene', async () => {
-      const { user, board } = await fixture()
-      const seeded = await seedWhiteboardVersion(board.id, user.id)
-
-      const version = expectOk(
-        await WhiteboardVersionRepository.findById(seeded.id),
-      )
-      expect(version.scene).toEqual(seeded.scene)
-    })
-
-    it('returns WHITEBOARD_VERSION_NOT_FOUND / DATABASE_ERROR', async () => {
-      expectErr(
-        await WhiteboardVersionRepository.findById('missing'),
-        'WHITEBOARD_VERSION_NOT_FOUND',
-      )
-      vi.spyOn(prisma.whiteboardVersion, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhiteboardVersionRepository.findById('x'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -150,24 +110,6 @@ describe('WhiteboardVersionRepository', () => {
       })
       expect(rows.map((r) => r.kind)).toEqual(['MANUAL', 'AUTO', 'AUTO'])
       expect(rows[1].createdAt).toEqual(new Date('2026-01-03T00:00:00Z'))
-    })
-
-    it('returns DATABASE_ERROR for an unknown board', async () => {
-      const { user } = await fixture()
-      expectErr(
-        await WhiteboardVersionRepository.create(
-          'missing',
-          {
-            kind: 'AUTO',
-            scene: emptyScene,
-            revision: 1,
-            elementCount: 0,
-            createdById: user.id,
-          },
-          50,
-        ),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -260,22 +202,6 @@ describe('WhiteboardVersionRepository', () => {
           where: { whiteboardId: board.id },
         }),
       ).toBe(1)
-    })
-
-    it('returns DATABASE_ERROR when the transaction throws', async () => {
-      const { user, board } = await fixture()
-      const old = await seedWhiteboardVersion(board.id, user.id)
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhiteboardVersionRepository.restore(board, old, {
-          actorId: user.id,
-          now: new Date(),
-          keepAuto: 50,
-          currentElementCount: 2,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

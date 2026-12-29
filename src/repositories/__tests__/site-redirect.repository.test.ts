@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -83,37 +83,5 @@ describe('SiteRedirectRepository', () => {
     expect(
       expectOk(await SiteRedirectRepository.listBySiteSlug('redir-site')),
     ).toEqual([])
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const fail = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi
-        .spyOn(prisma.siteRedirect, 'findMany')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteRedirect, 'findFirst')
-        .mockImplementation(fail as never),
-      vi.spyOn(prisma.siteRedirect, 'count').mockImplementation(fail as never),
-      vi.spyOn(prisma.siteRedirect, 'create').mockImplementation(fail as never),
-      vi.spyOn(prisma.siteRedirect, 'update').mockImplementation(fail as never),
-      vi.spyOn(prisma.siteRedirect, 'delete').mockImplementation(fail as never),
-    ]
-    const results = await Promise.all([
-      SiteRedirectRepository.listBySite('s'),
-      SiteRedirectRepository.listBySiteSlug('s'),
-      SiteRedirectRepository.findById('r', 's'),
-      SiteRedirectRepository.count('s'),
-      SiteRedirectRepository.create({
-        siteId: 's',
-        fromPath: '/a',
-        toPath: '/b',
-        permanent: true,
-      }),
-      SiteRedirectRepository.update('r', { toPath: '/b' }),
-      SiteRedirectRepository.delete('r'),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

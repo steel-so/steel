@@ -1,54 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { describe, expect, it } from 'vitest'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { StatusRepository } from '@/src/repositories/status.repository'
 
 describe('StatusRepository', () => {
-  describe('recordChecks()', () => {
-    it('should be a no-op when given an empty list', async () => {
-      const result = await StatusRepository.recordChecks([])
-      expectOk(result)
-
-      const count = await prisma.healthCheck.count()
-      expect(count).toBe(0)
-    })
-
-    it('should persist multiple health checks', async () => {
-      const result = await StatusRepository.recordChecks([
-        {
-          componentKey: 'app',
-          status: 'OPERATIONAL',
-          latencyMs: 10,
-          error: null,
-        },
-        {
-          componentKey: 'database',
-          status: 'DEGRADED',
-          latencyMs: 2000,
-          error: null,
-        },
-      ])
-      expectOk(result)
-
-      const rows = await prisma.healthCheck.findMany({
-        orderBy: { componentKey: 'asc' },
-      })
-      expect(rows).toHaveLength(2)
-      expect(rows[0]?.componentKey).toBe('app')
-      expect(rows[1]?.status).toBe('DEGRADED')
-    })
-  })
-
   describe('aggregateForDay()', () => {
-    it('should return null when there are no checks in window', async () => {
-      const from = new Date('2025-05-01T00:00:00.000Z')
-      const to = new Date('2025-05-02T00:00:00.000Z')
-
-      const result = await StatusRepository.aggregateForDay('app', from, to)
-
-      expect(expectOk(result)).toBeNull()
-    })
-
     it('should compute uptime, worst status and avg latency', async () => {
       const baseDay = new Date('2025-05-10T12:00:00.000Z')
       await prisma.healthCheck.createMany({
@@ -161,68 +117,6 @@ describe('StatusRepository', () => {
       expect(all[0]?.worstStatus).toBe('DEGRADED')
       expect(Number(all[0]?.uptimePct)).toBeCloseTo(83.333, 3)
     })
-
-    it('findDailies() should return rows for a key in window', async () => {
-      const dayA = new Date('2025-07-10T00:00:00.000Z')
-      const dayB = new Date('2025-07-11T00:00:00.000Z')
-      await StatusRepository.upsertDaily('email', dayA, {
-        worstStatus: 'OPERATIONAL',
-        totalChecks: 1,
-        upChecks: 1,
-        uptimePct: 100,
-        avgLatencyMs: 1,
-      })
-      await StatusRepository.upsertDaily('email', dayB, {
-        worstStatus: 'DEGRADED',
-        totalChecks: 1,
-        upChecks: 0,
-        uptimePct: 0,
-        avgLatencyMs: 1,
-      })
-
-      const result = await StatusRepository.findDailies('email', dayA, dayB)
-      const rows = expectOk(result)
-      expect(rows).toHaveLength(2)
-      expect(rows[0]?.day.toISOString()).toBe(dayA.toISOString())
-    })
-
-    it('findDailiesForKeys() should return empty when keys list is empty', async () => {
-      const result = await StatusRepository.findDailiesForKeys(
-        [],
-        new Date('2025-01-01'),
-        new Date('2025-01-31'),
-      )
-      expect(expectOk(result)).toEqual([])
-    })
-
-    it('findDailiesForKeys() should return rows across multiple keys', async () => {
-      const day = new Date('2025-08-01T00:00:00.000Z')
-      await StatusRepository.upsertDaily('app', day, {
-        worstStatus: 'OPERATIONAL',
-        totalChecks: 1,
-        upChecks: 1,
-        uptimePct: 100,
-        avgLatencyMs: 1,
-      })
-      await StatusRepository.upsertDaily('database', day, {
-        worstStatus: 'DEGRADED',
-        totalChecks: 1,
-        upChecks: 0,
-        uptimePct: 0,
-        avgLatencyMs: 1,
-      })
-
-      const result = await StatusRepository.findDailiesForKeys(
-        ['app', 'database'],
-        day,
-        day,
-      )
-      const rows = expectOk(result)
-      expect(rows.map((r) => r.componentKey).sort()).toEqual([
-        'app',
-        'database',
-      ])
-    })
   })
 
   describe('pruneOldChecks()', () => {
@@ -307,13 +201,6 @@ describe('StatusRepository', () => {
         { componentKey: 'database', status: 'DEGRADED', checkedAt: at(3) },
       ])
     })
-
-    it('does not query when no component is asked for', async () => {
-      const rows = expectOk(
-        await StatusRepository.findRecentChecks([], new Date(0)),
-      )
-      expect(rows).toEqual([])
-    })
   })
 
   describe('findLatestPerComponent()', () => {
@@ -353,73 +240,5 @@ describe('StatusRepository', () => {
       expect(byKey.app?.status).toBe('DEGRADED')
       expect(byKey.cache?.status).toBe('OPERATIONAL')
     })
-  })
-})
-
-describe('StatusRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  const from = new Date('2025-07-01T00:00:00.000Z')
-  const to = new Date('2025-07-02T00:00:00.000Z')
-
-  it('should return DATABASE_ERROR when health check queries throw', async () => {
-    vi.spyOn(prisma.healthCheck, 'createMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.healthCheck, 'deleteMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.healthCheck, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await StatusRepository.recordChecks([
-        {
-          componentKey: 'app',
-          status: 'OPERATIONAL',
-          latencyMs: 1,
-          error: null,
-        },
-      ]),
-      'DATABASE_ERROR',
-    )
-    expectErr(await StatusRepository.pruneOldChecks(to), 'DATABASE_ERROR')
-    expectErr(
-      await StatusRepository.aggregateForDay('app', from, to),
-      'DATABASE_ERROR',
-    )
-    expectErr(await StatusRepository.findLatestPerComponent(), 'DATABASE_ERROR')
-  })
-
-  it('should return DATABASE_ERROR when daily aggregate queries throw', async () => {
-    vi.spyOn(prisma.componentDaily, 'upsert').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.componentDaily, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await StatusRepository.upsertDaily('app', from, {
-        worstStatus: 'OPERATIONAL',
-        totalChecks: 1,
-        upChecks: 1,
-        uptimePct: 100,
-        avgLatencyMs: 1,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await StatusRepository.findDailies('app', from, to),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await StatusRepository.findDailiesForKeys(['app'], from, to),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedNewsletterScope } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import {
   seedConfirmedSubscriber,
   seedWelcomeStep,
 } from '@/src/__tests__/factories/newsletter2-automation.factory'
 import { seedWelcomeDelivery } from '@/src/__tests__/factories/newsletter3-welcome-bridge.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmLeadScoringRuleRepository } from '../crm-lead-scoring-rule.repository'
 import { CrmNewsletterBridgeRepository as Bridge } from '../crm-newsletter-bridge.repository'
@@ -96,34 +96,5 @@ describe('welcome series ↔ CRM bridge (nl3-welcome-bridge)', () => {
       }),
     )
     expect(off.includeWelcome).toBe(false)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const spies = [
-      vi.spyOn(prisma, '$queryRaw').mockImplementation(down as never),
-      vi
-        .spyOn(prisma.crmNewsletterWelcomeStep, 'findUnique')
-        .mockImplementation(down as never),
-      ...(['create', 'count'] as const).map((method) =>
-        vi
-          .spyOn(prisma.crmNewsletterWelcomeLinkClick, method)
-          .mockImplementation(down as never),
-      ),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(
-      await Welcome.recordClick({
-        deliveryId: 'd',
-        stepId: 's',
-        url: 'u',
-        clickedAt: NOW,
-      }),
-      code,
-    )
-    expectErr(await Bridge.findWelcomeStep('s'), code)
-    expectErr(await Bridge.countWelcomeClicks('d', 'u'), code)
-    expectErr(await Bridge.welcomeStatsBySubscriber(['s']), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

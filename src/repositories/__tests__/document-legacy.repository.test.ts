@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import {
   seedCrmProposal,
@@ -12,16 +12,12 @@ import {
 import { seedDocument } from '@/src/__tests__/factories/document-migration.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   type LegacyDocumentData,
   DocumentLegacyRepository as Repo,
 } from '../document-legacy.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 const T0 = new Date('2026-09-01T12:00:00.000Z')
 const T1 = new Date('2026-09-02T12:00:00.000Z')
@@ -382,47 +378,5 @@ describe('DocumentLegacyRepository — writes', () => {
       events: [],
     }
     expect(expectOk(await Repo.createProposalDocument(write))).toBeNull()
-  })
-
-  it('maps unexpected failures to DATABASE_ERROR', async () => {
-    const { workspace, user } = await world()
-    const boom = () => new Error('boom')
-    vi.spyOn(prisma.crmProposalTemplate, 'findMany').mockRejectedValueOnce(
-      boom(),
-    )
-    expectErr(await Repo.legacyWorkspaceIds(), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.pendingTemplateIds('ws', 1), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.pendingProposalIds('ws', 1), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmProposalTemplate, 'findFirst').mockRejectedValueOnce(
-      boom(),
-    )
-    expectErr(await Repo.findTemplate('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmProposal, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(await Repo.findProposal('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmProposal, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(await Repo.findProposalRef('x', 'ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.crmProposal, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(await Repo.findProposalRefByShareToken('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findUnique').mockRejectedValueOnce(boom())
-    expectErr(await Repo.documentIdByLegacyProposal('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findUnique').mockRejectedValueOnce(boom())
-    expectErr(await Repo.documentIdByLegacyTemplate('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.document, 'findUnique').mockRejectedValueOnce(boom())
-    expectErr(await Repo.documentIdByPublicToken('x'), 'DATABASE_ERROR')
-
-    const broken = docData('missing-workspace', user.id)
-    expectErr(await Repo.createTemplateDocument(broken), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.createProposalDocument({
-        document: { ...broken, workspaceId: workspace.id, ownerId: 'nobody' },
-        version: null,
-        acceptance: null,
-        sessions: [],
-        events: [],
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

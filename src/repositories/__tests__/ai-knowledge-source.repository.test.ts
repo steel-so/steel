@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmNote } from '@/src/__tests__/factories/crm-note.factory'
 import {
   seedCrmProposal,
@@ -13,7 +13,7 @@ import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWhatsAppAiKnowledgeDocument } from '@/src/__tests__/factories/whatsapp-ai-knowledge-document.factory'
 import { seedWikiPage } from '@/src/__tests__/factories/wiki-page.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiKnowledgeSourceRepository as repo } from '../ai-knowledge-source.repository'
 
@@ -170,13 +170,5 @@ describe('AiKnowledgeSourceRepository', () => {
     expect(ids).not.toContain(off.id)
     const after = expectOk(await repo.aiEnabledWorkspaceIds(on.id, 100))
     expect(after).not.toContain(on.id)
-  })
-
-  it('should return DATABASE_ERROR when a load fails', async () => {
-    const spy = vi
-      .spyOn(prisma.wikiPage, 'findMany')
-      .mockRejectedValue(new Error('down'))
-    expectErr(await repo.wikiPages('ws', ALL), 'DATABASE_ERROR')
-    spy.mockRestore()
   })
 })

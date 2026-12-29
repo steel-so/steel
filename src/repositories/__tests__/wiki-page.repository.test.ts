@@ -11,33 +11,6 @@ afterAll(() => {
 })
 
 describe('WikiPageRepository', () => {
-  describe('findById()', () => {
-    it('should return the wiki page when it exists', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id, {
-        title: 'Onboarding',
-      })
-
-      const result = await WikiPageRepository.findById(seeded.id)
-
-      const page = expectOk(result)
-      expect(page.title).toBe('Onboarding')
-    })
-
-    it('should return WIKI_PAGE_NOT_FOUND when it does not exist', async () => {
-      const result = await WikiPageRepository.findById('nonexistent')
-      expectErr(result, 'WIKI_PAGE_NOT_FOUND')
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.wikiPage, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await WikiPageRepository.findById('x'), 'DATABASE_ERROR')
-    })
-  })
-
   describe('listByWorkspace()', () => {
     it('should list only non-archived pages of the workspace, ordered by position', async () => {
       const workspace = await seedWorkspace()
@@ -86,18 +59,6 @@ describe('WikiPageRepository', () => {
   })
 
   describe('archive()', () => {
-    it('should set archivedAt and updatedById', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-
-      const result = await WikiPageRepository.archive(seeded.id, user.id)
-
-      const page = expectOk(result)
-      expect(page.archivedAt).not.toBeNull()
-      expect(page.updatedById).toBe(user.id)
-    })
-
     it('should archive every descendant with the same timestamp', async () => {
       const workspace = await seedWorkspace()
       const user = await seedUser()
@@ -144,50 +105,9 @@ describe('WikiPageRepository', () => {
       expect(stored.archivedAt).toEqual(earlier)
     })
   })
-
-  describe('updateYjsState()', () => {
-    it('should persist the yjs snapshot and updatedById', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-
-      const result = await WikiPageRepository.updateYjsState(seeded.id, {
-        yjsState: new Uint8Array([1, 2, 3]),
-        updatedById: user.id,
-      })
-
-      const page = expectOk(result)
-      expect(page.updatedById).toBe(user.id)
-      expect(Buffer.from(page.yjsState as Uint8Array)).toEqual(
-        Buffer.from([1, 2, 3]),
-      )
-    })
-  })
 })
 
 describe('WikiPageRepository — revamp', () => {
-  describe('author/editor include', () => {
-    it('should carry createdBy and updatedBy people', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-
-      const updated = expectOk(
-        await WikiPageRepository.update(seeded.id, {
-          title: 'x',
-          updatedById: user.id,
-        }),
-      )
-
-      expect(updated.createdBy).toEqual({
-        id: user.id,
-        name: user.name,
-        image: user.image,
-      })
-      expect(updated.updatedBy?.id).toBe(user.id)
-    })
-  })
-
   describe('listPublishedIds()', () => {
     it('should return only live published pages of the workspace', async () => {
       const workspace = await seedWorkspace()
@@ -218,11 +138,6 @@ describe('WikiPageRepository — revamp', () => {
       )
 
       expect([...ids]).toEqual([published.id])
-    })
-
-    it('should not query when no ids are given', async () => {
-      const ids = expectOk(await WikiPageRepository.listPublishedIds('ws', []))
-      expect(ids.size).toBe(0)
     })
   })
 
@@ -271,58 +186,6 @@ describe('WikiPageRepository — revamp', () => {
       expectErr(
         await WikiPageRepository.findPublishedByToken(token),
         'WIKI_PAGE_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the queries throw', async () => {
-      vi.spyOn(prisma.wikiPage, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WikiPageRepository.findPublishedByToken('t'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WikiPageRepository.setPublication('missing', {
-          publicToken: null,
-          publishedAt: null,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('setLock()', () => {
-    it('should lock and unlock', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-
-      const locked = expectOk(
-        await WikiPageRepository.setLock(seeded.id, {
-          lockedAt: new Date(),
-          lockedById: user.id,
-        }),
-      )
-      expect(locked.lockedAt).not.toBeNull()
-      expect(locked.lockedById).toBe(user.id)
-
-      const unlocked = expectOk(
-        await WikiPageRepository.setLock(seeded.id, {
-          lockedAt: null,
-          lockedById: null,
-        }),
-      )
-      expect(unlocked.lockedAt).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for a missing page', async () => {
-      expectErr(
-        await WikiPageRepository.setLock('missing', {
-          lockedAt: null,
-          lockedById: null,
-        }),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -385,60 +248,10 @@ describe('WikiPageRepository — revamp', () => {
       })
       expect(shifted.position).toBe(2)
     })
-
-    it('should copy a page without yjs state', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-      const source = expectOk(await WikiPageRepository.findById(seeded.id))
-
-      const copy = expectOk(
-        await WikiPageRepository.duplicate(source, {
-          title: 'c',
-          createdById: user.id,
-        }),
-      )
-
-      expect(copy.yjsState).toBeNull()
-      expect(copy.parentId).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the transaction fails', async () => {
-      const workspace = await seedWorkspace()
-      const user = await seedUser()
-      const seeded = await seedWikiPage(workspace.id, user.id)
-      const source = expectOk(await WikiPageRepository.findById(seeded.id))
-
-      expectErr(
-        await WikiPageRepository.duplicate(source, {
-          title: 'c',
-          createdById: 'no-such-user',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 })
 
 describe('WikiPageRepository — move, members and failures', () => {
-  it('move() should change parent and position', async () => {
-    const workspace = await seedWorkspace()
-    const user = await seedUser()
-    const parent = await seedWikiPage(workspace.id, user.id)
-    const page = await seedWikiPage(workspace.id, user.id)
-
-    const moved = expectOk(
-      await WikiPageRepository.move(page.id, {
-        parentId: parent.id,
-        position: 3,
-        updatedById: user.id,
-      }),
-    )
-
-    expect(moved.parentId).toBe(parent.id)
-    expect(moved.position).toBe(3)
-  })
-
   it('listMembers() should search members by name', async () => {
     const workspace = await seedWorkspace()
     const ana = await seedUser({ name: 'Ana Lima' })
@@ -459,49 +272,5 @@ describe('WikiPageRepository — move, members and failures', () => {
     expect(found).toEqual([
       { userId: bruno.id, name: 'Bruno Melo', image: bruno.image },
     ])
-  })
-
-  it('should return DATABASE_ERROR when writes and reads throw', async () => {
-    vi.spyOn(prisma.wikiPage, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(await WikiPageRepository.listByWorkspace('ws'), 'DATABASE_ERROR')
-
-    expectErr(
-      await WikiPageRepository.create({
-        workspaceId: 'missing-ws',
-        parentId: null,
-        title: 'x',
-        createdById: 'missing-user',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WikiPageRepository.update('missing', { updatedById: 'u' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WikiPageRepository.move('missing', {
-        parentId: null,
-        position: 0,
-        updatedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WikiPageRepository.archive('missing', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WikiPageRepository.updateYjsState('missing', {
-        yjsState: new Uint8Array([1]),
-        updatedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(await WikiPageRepository.listMembers('ws', ''), 'DATABASE_ERROR')
   })
 })

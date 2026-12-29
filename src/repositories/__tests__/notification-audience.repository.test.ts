@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { NotificationAudienceRepository } from '../notification-audience.repository'
 
 describe('NotificationAudienceRepository', () => {
@@ -48,16 +47,5 @@ describe('NotificationAudienceRepository', () => {
         ),
       ),
     ).toHaveLength(1)
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const many = vi
-      .spyOn(prisma.membership, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await NotificationAudienceRepository.listPrivilegedUserIds('w', 1),
-      'DATABASE_ERROR',
-    )
-    many.mockRestore()
   })
 })

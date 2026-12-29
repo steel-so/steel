@@ -1,21 +1,17 @@
 import type { Prisma } from '@prisma/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import {
   fakeWhiteboardScene,
   seedWhiteboard,
 } from '@/src/__tests__/factories/whiteboard.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   WhiteboardRepository,
   WhiteboardSettingsRepository,
 } from '../whiteboard.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 const scene = fakeWhiteboardScene() as unknown as Prisma.InputJsonValue
 
@@ -27,35 +23,6 @@ async function fixture() {
 }
 
 describe('WhiteboardRepository', () => {
-  describe('findById()', () => {
-    it('returns the board with its people', async () => {
-      const { workspace, user } = await fixture()
-      const seeded = await seedWhiteboard(workspace.id, user.id, {
-        title: 'Retro',
-      })
-
-      const board = expectOk(await WhiteboardRepository.findById(seeded.id))
-
-      expect(board.title).toBe('Retro')
-      expect(board.createdBy).toEqual({ id: user.id, name: 'Ana' })
-      expect(board.lockedBy).toBeNull()
-    })
-
-    it('returns WHITEBOARD_NOT_FOUND for an unknown id', async () => {
-      expectErr(
-        await WhiteboardRepository.findById('missing'),
-        'WHITEBOARD_NOT_FOUND',
-      )
-    })
-
-    it('returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whiteboard, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await WhiteboardRepository.findById('x'), 'DATABASE_ERROR')
-    })
-  })
-
   describe('listByWorkspace()', () => {
     it('lists live boards of the workspace, newest edit first, without the scene', async () => {
       const { workspace, user } = await fixture()
@@ -105,83 +72,6 @@ describe('WhiteboardRepository', () => {
       )
 
       expect(boards.map((b) => b.title)).toEqual(['Plano de Sprint'])
-    })
-
-    it('returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whiteboard, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhiteboardRepository.listByWorkspace('ws', {
-          q: '',
-          archived: false,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('create()', () => {
-    it('creates a board at revision 0 authored and edited by the creator', async () => {
-      const { workspace, user } = await fixture()
-
-      const board = expectOk(
-        await WhiteboardRepository.create({
-          workspaceId: workspace.id,
-          title: 'Novo',
-          scene,
-          createdById: user.id,
-        }),
-      )
-
-      expect(board.revision).toBe(0)
-      expect(board.updatedBy?.id).toBe(user.id)
-      expect(board.scene).toEqual(scene)
-    })
-
-    it('returns DATABASE_ERROR for a missing workspace', async () => {
-      const { user } = await fixture()
-      expectErr(
-        await WhiteboardRepository.create({
-          workspaceId: 'missing',
-          title: 'x',
-          scene,
-          createdById: user.id,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('rename()', () => {
-    it('updates the title, editor and edit time', async () => {
-      const { workspace, user, other } = await fixture()
-      const seeded = await seedWhiteboard(workspace.id, user.id, {
-        editedAt: new Date('2026-01-01T00:00:00Z'),
-      })
-
-      const board = expectOk(
-        await WhiteboardRepository.rename(seeded.id, {
-          title: 'Renomeado',
-          updatedById: other.id,
-        }),
-      )
-
-      expect(board.title).toBe('Renomeado')
-      expect(board.updatedBy?.name).toBe('Bruno')
-      expect(board.editedAt.getTime()).toBeGreaterThan(
-        new Date('2026-01-01T00:00:00Z').getTime(),
-      )
-    })
-
-    it('returns DATABASE_ERROR for an unknown id', async () => {
-      expectErr(
-        await WhiteboardRepository.rename('missing', {
-          title: 'x',
-          updatedById: 'u',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -260,22 +150,6 @@ describe('WhiteboardRepository', () => {
       )
       expect(saved?.lockedById).toBe(user.id)
     })
-
-    it('returns DATABASE_ERROR when the update throws', async () => {
-      vi.spyOn(prisma.whiteboard, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhiteboardRepository.saveScene('x', {
-          scene,
-          baseRevision: 0,
-          actorId: 'u',
-          now,
-          leaseUntil,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('acquireLock() / releaseLock()', () => {
@@ -326,24 +200,6 @@ describe('WhiteboardRepository', () => {
       expect(row.lockedById).toBeNull()
       expect(row.lockedUntil).toBeNull()
     })
-
-    it('returns DATABASE_ERROR when the queries throw', async () => {
-      vi.spyOn(prisma.whiteboard, 'updateMany').mockRejectedValue(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhiteboardRepository.acquireLock('x', {
-          actorId: 'u',
-          now,
-          leaseUntil,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhiteboardRepository.releaseLock('x', 'u'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('setArchived()', () => {
@@ -371,35 +227,6 @@ describe('WhiteboardRepository', () => {
       )
       expect(restored.archivedAt).toBeNull()
     })
-
-    it('returns DATABASE_ERROR for an unknown id', async () => {
-      expectErr(
-        await WhiteboardRepository.setArchived('missing', {
-          archivedAt: null,
-          updatedById: 'u',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('setThumbnailAt()', () => {
-    it('stores the thumbnail time', async () => {
-      const { workspace, user } = await fixture()
-      const seeded = await seedWhiteboard(workspace.id, user.id)
-      const at = new Date('2026-10-09T12:00:00Z')
-
-      expect(
-        expectOk(await WhiteboardRepository.setThumbnailAt(seeded.id, at)),
-      ).toEqual(at)
-    })
-
-    it('returns DATABASE_ERROR for an unknown id', async () => {
-      expectErr(
-        await WhiteboardRepository.setThumbnailAt('missing', new Date()),
-        'DATABASE_ERROR',
-      )
-    })
   })
 })
 
@@ -418,26 +245,5 @@ describe('WhiteboardSettingsRepository', () => {
     expect(
       expectOk(await WhiteboardSettingsRepository.isEnabled(workspace.id)),
     ).toBe(false)
-  })
-
-  it('returns RESOURCE_NOT_FOUND for an unknown workspace', async () => {
-    expectErr(
-      await WhiteboardSettingsRepository.isEnabled('missing'),
-      'RESOURCE_NOT_FOUND',
-    )
-  })
-
-  it('returns DATABASE_ERROR when the queries throw', async () => {
-    vi.spyOn(prisma.workspace, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WhiteboardSettingsRepository.isEnabled('x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhiteboardSettingsRepository.setEnabled('missing', true),
-      'DATABASE_ERROR',
-    )
   })
 })

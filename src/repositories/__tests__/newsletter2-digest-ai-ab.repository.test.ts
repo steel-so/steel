@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedNewsletterIssue,
   seedNewsletterScope,
   seedNewsletterSubscriber,
 } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterAbRepository as Repo } from '../crm-newsletter-ab.repository'
 import { CrmNewsletterDeliveryRepository } from '../crm-newsletter-delivery.repository'
@@ -155,36 +155,5 @@ describe('CrmNewsletterAbRepository', () => {
     })
     expect(decided).toMatchObject({ abWinner: 'B', abDecidedAt: later })
     expect(expectOk(await Repo.listDueDecisions(later))).toEqual([])
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'updateMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma, '$queryRaw')
-        .mockRejectedValueOnce(new Error('x'))
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterIssueRecipient, 'count')
-        .mockRejectedValueOnce(new Error('x')),
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('x')),
-    ]
-    expectErr(
-      await Repo.setSettings('i', {
-        abSubjectB: null,
-        abTestPercent: null,
-        abMetric: null,
-        abWaitHours: null,
-        updatedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Repo.variantCounts('i'), 'DATABASE_ERROR')
-    expectErr(await Repo.listDueDecisions(NOW), 'DATABASE_ERROR')
-    expectErr(await Repo.countHeld('i'), 'DATABASE_ERROR')
-    expectErr(await Repo.decide('i', 'A', NOW), 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

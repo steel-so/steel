@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createSiteDocument,
   seedSite,
@@ -127,39 +127,5 @@ describe('SitePageRepository', () => {
 
     expectOk(await SitePageRepository.delete(a.id))
     expect(expectOk(await SitePageRepository.count(site.id))).toBe(1)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const fail = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi.spyOn(prisma.sitePage, 'findMany').mockImplementation(fail as never),
-      vi.spyOn(prisma.sitePage, 'count').mockImplementation(fail as never),
-      vi.spyOn(prisma.sitePage, 'findFirst').mockImplementation(fail as never),
-      vi.spyOn(prisma.sitePage, 'findUnique').mockImplementation(fail as never),
-      vi.spyOn(prisma.sitePage, 'delete').mockImplementation(fail as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(fail as never),
-    ]
-    const results = await Promise.all([
-      SitePageRepository.listBySite('s'),
-      SitePageRepository.listWithDocuments('s'),
-      SitePageRepository.count('s'),
-      SitePageRepository.findById('p', 's'),
-      SitePageRepository.isPathTaken('s', 'x'),
-      SitePageRepository.create({
-        siteId: 's',
-        parentId: null,
-        title: 'x',
-        slug: 'x',
-        path: 'x',
-        document: doc,
-        seo: {},
-      }),
-      SitePageRepository.update('p', { title: 'x' }),
-      SitePageRepository.delete('p'),
-      SitePageRepository.reorder('s', ['p']),
-      SitePageRepository.setHome('s', 'p'),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

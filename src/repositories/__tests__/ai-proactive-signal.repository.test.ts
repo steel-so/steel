@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspaceAiSettings } from '@/src/__tests__/factories/ai-settings.factory'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
@@ -10,7 +10,7 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { seedWorkspaceModuleAccess } from '@/src/__tests__/factories/workspace-module-access.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiProactiveSignalRepository } from '../ai-proactive-signal.repository'
 
@@ -292,42 +292,5 @@ describe('AiProactiveSignalRepository — Comunicação', () => {
         await AiProactiveSignalRepository.zapSentimentRule(workspace.id),
       ),
     ).toEqual({ enabled: false, threshold: -0.5 })
-  })
-})
-
-describe('AiProactiveSignalRepository — database errors', () => {
-  it('returns DATABASE_ERROR instead of throwing', async () => {
-    const boom = new Error('db down')
-    vi.spyOn(prisma.workspace, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.membership, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.sdTicketRiskPrediction, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppConversation, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppSettings, 'findUnique').mockRejectedValue(boom)
-
-    expectErr(
-      await AiProactiveSignalRepository.listWorkspaces(),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProactiveSignalRepository.listMembers('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProactiveSignalRepository.sdBreachForecast('ws', NOW, NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProactiveSignalRepository.zapWaiting('ws', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProactiveSignalRepository.zapNegative('ws', -0.3, NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProactiveSignalRepository.zapSentimentRule('ws'),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
   })
 })

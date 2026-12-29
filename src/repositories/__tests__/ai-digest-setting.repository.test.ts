@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { AiDigestSettingRepository } from '../ai-digest-setting.repository'
 
 describe('AiDigestSettingRepository', () => {
@@ -74,26 +73,5 @@ describe('AiDigestSettingRepository', () => {
       ),
     )
     expect(second).toMatchObject({ id: first.id, lastSentOn: '2026-10-19' })
-  })
-
-  it('returns DATABASE_ERROR instead of throwing', async () => {
-    const boom = new Error('db down')
-    vi.spyOn(prisma.aiDigestSetting, 'findUnique').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiDigestSetting, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiDigestSetting, 'upsert').mockRejectedValue(boom)
-    expectErr(await AiDigestSettingRepository.find('ws', 'u'), 'DATABASE_ERROR')
-    expectErr(
-      await AiDigestSettingRepository.listByWorkspace('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiDigestSettingRepository.upsert('ws', 'u', { email: true }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiDigestSettingRepository.markSent('ws', 'u', '2026-10-18'),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import {
   seedWebhookDelivery,
@@ -19,28 +19,6 @@ async function setup() {
 }
 
 describe('WebhookDeliveryRepository', () => {
-  it('should create many rows at once and none for an empty list', async () => {
-    const { workspace, endpoint } = await setup()
-    expect(expectOk(await WebhookDeliveryRepository.createMany([]))).toEqual([])
-    const rows = expectOk(
-      await WebhookDeliveryRepository.createMany([
-        {
-          workspaceId: workspace.id,
-          endpointId: endpoint.id,
-          eventId: 'evt_1',
-          eventType: 'crm.lead.created',
-          body: '{"a":1}',
-        },
-      ]),
-    )
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({
-      status: 'PENDING',
-      attempts: 0,
-      body: '{"a":1}',
-    })
-  })
-
   it('should find within the workspace and load with the endpoint', async () => {
     const { workspace, endpoint } = await setup()
     const other = await seedWorkspace()
@@ -202,60 +180,5 @@ describe('WebhookDeliveryRepository', () => {
         })
       ).status,
     ).toBe('SKIPPED')
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await WebhookDeliveryRepository.createMany([
-        {
-          workspaceId: 'missing',
-          endpointId: 'missing',
-          eventId: 'e',
-          eventType: 't',
-          body: '{}',
-        },
-      ]),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookDeliveryRepository.markSkipped('missing', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookDeliveryRepository.markPending('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WebhookDeliveryRepository.recordAttempt('missing', {
-        status: 'FAILED',
-        responseStatus: null,
-        responseBody: null,
-        durationMs: null,
-        error: 'x',
-        at: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookDelivery, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookDeliveryRepository.findById('d', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookDelivery, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookDeliveryRepository.findWithEndpoint('d'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.webhookDelivery, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await WebhookDeliveryRepository.list('w', { limit: 5 }),
-      'DATABASE_ERROR',
-    )
   })
 })

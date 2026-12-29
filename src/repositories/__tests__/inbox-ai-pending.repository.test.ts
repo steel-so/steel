@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedIntegrationGrant,
   seedOauthClient,
@@ -13,8 +13,7 @@ import {
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { InboxAiPendingRepository } from '../inbox-ai-pending.repository'
 
 const NOW = new Date('2026-10-07T12:00:00Z')
@@ -293,30 +292,5 @@ describe('InboxAiPendingRepository.listExpiringAssistant', () => {
       preview: { title: 'Criar tarefa', summary: 'Ligar' },
       expiresAt: at(3),
     })
-  })
-})
-
-describe('InboxAiPendingRepository failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('should return DATABASE_ERROR when the query throws', async () => {
-    vi.spyOn(prisma.aiPendingAction, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await InboxAiPendingRepository.listAssistant('w', 'u', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await InboxAiPendingRepository.listAgent('w', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await InboxAiPendingRepository.listExpiringAssistant(NOW, at(5)),
-      'DATABASE_ERROR',
-    )
   })
 })

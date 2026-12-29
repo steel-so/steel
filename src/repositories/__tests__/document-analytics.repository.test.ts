@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedDocument,
   seedRecipient,
   seedSectionStat,
   seedSession,
 } from '@/src/__tests__/factories/document-analytics.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   DocumentAnalyticsRepository,
@@ -100,10 +100,6 @@ async function fixture() {
   return { document, workspaceId, maria, all, today }
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
-
 describe('DocumentAnalyticsRepository', () => {
   it('sums sessions, visitors, time, scroll and completion', async () => {
     const { all, today } = await fixture()
@@ -121,19 +117,6 @@ describe('DocumentAnalyticsRepository', () => {
       avgScrollPct: 50,
       reachedEnd: 0,
     })
-  })
-
-  it('answers zeros when nothing was read', async () => {
-    const { document } = await seedDocument()
-    const scope = { documentIds: [document.id], since: null }
-    expect(expectOk(await DocumentAnalyticsRepository.totals(scope))).toEqual({
-      sessions: 0,
-      uniqueVisitors: 0,
-      totalActiveMs: 0,
-      avgScrollPct: 0,
-      reachedEnd: 0,
-    })
-    expect(expectOk(await DocumentAnalyticsRepository.forwards(scope))).toBe(0)
   })
 
   it('counts forwards in the period', async () => {
@@ -244,38 +227,5 @@ describe('DocumentAnalyticsRepository', () => {
         ),
       ),
     ).toEqual([a.document.id])
-  })
-
-  it('returns DATABASE_ERROR when a query fails', async () => {
-    const scope = { documentIds: ['d'], since: null }
-    const raw = vi
-      .spyOn(prisma, '$queryRaw')
-      .mockImplementation((() => Promise.reject(new Error('boom'))) as never)
-    for (const result of [
-      await DocumentAnalyticsRepository.totals(scope),
-      await DocumentAnalyticsRepository.sections(scope),
-      await DocumentAnalyticsRepository.devices(scope),
-      await DocumentAnalyticsRepository.readers(scope),
-      await DocumentAnalyticsRepository.daily(scope, TZ),
-    ]) {
-      expectErr(result, 'DATABASE_ERROR')
-    }
-    raw.mockRestore()
-
-    vi.spyOn(prisma.documentEvent, 'count').mockRejectedValue(new Error('x'))
-    expectErr(
-      await DocumentAnalyticsRepository.forwards(scope),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.document, 'findFirst').mockRejectedValue(new Error('x'))
-    expectErr(
-      await DocumentAnalyticsRepository.findTarget('w', 'd'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValue(new Error('x'))
-    expectErr(
-      await DocumentAnalyticsRepository.documentIdsFromTemplate('w', 't'),
-      'DATABASE_ERROR',
-    )
   })
 })

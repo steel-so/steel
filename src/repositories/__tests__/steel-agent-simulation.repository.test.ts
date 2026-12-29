@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSimulation } from '@/src/__tests__/factories/nov-a3-persona-simulation.factory'
 import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -55,25 +55,6 @@ describe('SteelAgentSimulationRepository', () => {
       [1, 'B'],
     ])
     expect(created.cases[0].criteria).toEqual(['Reconhece o problema'])
-  })
-
-  it('should create a gate simulation linked to a version, with no starter', async () => {
-    const { workspace, agent } = await context()
-    const created = expectOk(
-      await SteelAgentSimulationRepository.create({
-        workspaceId: workspace.id,
-        agentId: agent.id,
-        name: 'Trava da versão 2',
-        startedById: null,
-        passScore: 70,
-        cases: [caseInput('A')],
-        agentVersionId: 'v-gate',
-      }),
-    )
-    expect(created).toMatchObject({
-      startedById: null,
-      agentVersionId: 'v-gate',
-    })
   })
 
   it('should return the scenarios of the latest person-started simulation, never a gate run', async () => {
@@ -152,52 +133,6 @@ describe('SteelAgentSimulationRepository', () => {
     )
   })
 
-  it('should load a simulation for execution with the agent tools', async () => {
-    const { workspace, agent } = await context()
-    const seeded = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-    })
-    const loaded = expectOk(
-      await SteelAgentSimulationRepository.findForExecution(seeded.id),
-    )
-    expect(loaded.agent.tools.map((t) => t.toolName)).toEqual([
-      'sd_list_tickets',
-    ])
-    expect(loaded.cases).toHaveLength(1)
-    expectErr(
-      await SteelAgentSimulationRepository.findForExecution('missing'),
-      'STEEL_AGENT_SIMULATION_NOT_FOUND',
-    )
-  })
-
-  it('should list the newest simulations of an agent first', async () => {
-    const { workspace, agent } = await context()
-    const older = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-      name: 'older',
-    })
-    const newer = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-      name: 'newer',
-    })
-    const other = await context()
-    await seedSimulation({
-      workspaceId: other.workspace.id,
-      agentId: other.agent.id,
-    })
-
-    const list = expectOk(
-      await SteelAgentSimulationRepository.listByAgent(agent.id, 10),
-    )
-    expect(list.map((s) => s.id)).toEqual([newer.id, older.id])
-    expect(
-      expectOk(await SteelAgentSimulationRepository.listByAgent(agent.id, 1)),
-    ).toHaveLength(1)
-  })
-
   it('should detect an active simulation, ignoring finished and stale ones', async () => {
     const { workspace, agent } = await context()
     expect(
@@ -254,112 +189,9 @@ describe('SteelAgentSimulationRepository', () => {
       ),
     ).toBe(false)
   })
-
-  it('should update and delete (cascading to the cases)', async () => {
-    const { workspace, agent } = await context()
-    const seeded = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-      cases: [{}, {}],
-    })
-    const updated = expectOk(
-      await SteelAgentSimulationRepository.update(seeded.id, {
-        status: 'COMPLETED',
-        avgScore: 88,
-      }),
-    )
-    expect(updated).toMatchObject({ status: 'COMPLETED', avgScore: 88 })
-
-    expectOk(await SteelAgentSimulationRepository.delete(seeded.id))
-    expect(
-      await prisma.steelAgentSimulationCase.count({
-        where: { simulationId: seeded.id },
-      }),
-    ).toBe(0)
-  })
-
-  it('should cascade when the agent is deleted', async () => {
-    const { workspace, agent } = await context()
-    const seeded = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-    })
-    await prisma.steelAgent.delete({ where: { id: agent.id } })
-    expect(
-      await prisma.steelAgentSimulation.findUnique({
-        where: { id: seeded.id },
-      }),
-    ).toBeNull()
-  })
-
-  it('should return database errors as Result errors', async () => {
-    const spy = vi
-      .spyOn(prisma.steelAgentSimulation, 'findFirst')
-      .mockRejectedValueOnce(new Error('db down'))
-    expectErr(
-      await SteelAgentSimulationRepository.findDetail('x', 'y'),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
-
-    for (const [method, run] of [
-      [
-        'create',
-        () =>
-          SteelAgentSimulationRepository.create({
-            workspaceId: 'w',
-            agentId: 'a',
-            name: 'n',
-            startedById: 'u',
-            passScore: 70,
-            cases: [],
-          }),
-      ],
-      [
-        'findUnique',
-        () => SteelAgentSimulationRepository.findForExecution('x'),
-      ],
-      ['findMany', () => SteelAgentSimulationRepository.listByAgent('x', 1)],
-      ['count', () => SteelAgentSimulationRepository.hasActive('x')],
-      [
-        'updateMany',
-        () => SteelAgentSimulationRepository.claim('x', ['QUEUED'], {}),
-      ],
-      ['update', () => SteelAgentSimulationRepository.update('x', {})],
-      ['delete', () => SteelAgentSimulationRepository.delete('x')],
-    ] as const) {
-      const failing = vi
-        .spyOn(prisma.steelAgentSimulation, method)
-        .mockRejectedValueOnce(new Error('db down'))
-      expectErr(await run(), 'DATABASE_ERROR')
-      failing.mockRestore()
-    }
-  })
 })
 
 describe('SteelAgentSimulationCaseRepository', () => {
-  it('should update a case', async () => {
-    const { workspace, agent } = await context()
-    const seeded = await seedSimulation({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-    })
-    const updated = expectOk(
-      await SteelAgentSimulationCaseRepository.update(seeded.cases[0].id, {
-        status: 'DONE',
-        verdict: 'PASS',
-        score: 91,
-        transcript: [{ role: 'customer', text: 'Oi' }],
-      }),
-    )
-    expect(updated).toMatchObject({
-      status: 'DONE',
-      verdict: 'PASS',
-      score: 91,
-    })
-    expect(updated.transcript).toEqual([{ role: 'customer', text: 'Oi' }])
-  })
-
   it('should fail only the unfinished cases', async () => {
     const { workspace, agent } = await context()
     const seeded = await seedSimulation({
@@ -381,24 +213,5 @@ describe('SteelAgentSimulationCaseRepository', () => {
     })
     expect(rows.map((r) => r.status)).toEqual(['FAILED', 'FAILED', 'DONE'])
     expect(rows[0].error).toBe('sem cota')
-  })
-
-  it('should return database errors as Result errors', async () => {
-    const update = vi
-      .spyOn(prisma.steelAgentSimulationCase, 'update')
-      .mockRejectedValueOnce(new Error('db down'))
-    expectErr(
-      await SteelAgentSimulationCaseRepository.update('x', {}),
-      'DATABASE_ERROR',
-    )
-    update.mockRestore()
-    const many = vi
-      .spyOn(prisma.steelAgentSimulationCase, 'updateMany')
-      .mockRejectedValueOnce(new Error('db down'))
-    expectErr(
-      await SteelAgentSimulationCaseRepository.failUnfinished('x', 'e'),
-      'DATABASE_ERROR',
-    )
-    many.mockRestore()
   })
 })

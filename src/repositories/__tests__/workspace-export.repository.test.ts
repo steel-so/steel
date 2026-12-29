@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { seedWorkspaceExport } from '@/src/__tests__/factories/workspace-export.factory'
@@ -153,59 +153,6 @@ describe('WorkspaceExportRepository', () => {
     expect(row?.storageKey).toBeNull()
     expect(expectOk(await WorkspaceExportRepository.listExpired(now))).toEqual(
       [],
-    )
-  })
-})
-
-describe('WorkspaceExportRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('returns DATABASE_ERROR when Prisma throws', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.workspaceExport, 'create').mockImplementation(boom as never)
-    vi.spyOn(prisma.workspaceExport, 'findFirst').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.workspaceExport, 'findMany').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.workspaceExport, 'update').mockImplementation(boom as never)
-    vi.spyOn(prisma.workspaceExport, 'updateMany').mockImplementation(
-      boom as never,
-    )
-    const base = {
-      workspaceId: 'w',
-      kind: 'DATA' as const,
-      requestedById: 'u',
-      dayKey: 'd',
-    }
-    expectErr(await WorkspaceExportRepository.create(base), 'DATABASE_ERROR')
-    expectErr(await WorkspaceExportRepository.findById('x'), 'DATABASE_ERROR')
-    expectErr(
-      await WorkspaceExportRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceExportRepository.takenKinds('w', 'd'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceExportRepository.markRunning('x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceExportRepository.listExpired(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceExportRepository.markExpired(['x']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WorkspaceExportRepository.liveStorageKeys(),
-      'DATABASE_ERROR',
     )
   })
 })

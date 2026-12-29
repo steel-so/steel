@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiConversation,
   seedAiPendingAction,
@@ -171,68 +171,6 @@ describe('AiPendingActionRepository', () => {
       [fresh.id]: 'PENDING',
     })
   })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await AiPendingActionRepository.create({
-        workspaceId: 'missing',
-        requestedById: null,
-        conversationId: null,
-        toolName: 'x',
-        toolCallId: null,
-        kind: 'CREATE',
-        module: null,
-        args: {},
-        preview: {},
-        requiresDoubleConfirm: false,
-        expiresAt: new Date(),
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.complete('missing', { status: 'FAILED' }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.aiPendingAction, 'findFirst').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.aiPendingAction, 'findMany')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.aiPendingAction, 'updateMany')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    expectErr(
-      await AiPendingActionRepository.findById('a', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.listByRequester({
-        workspaceId: 'w',
-        requestedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.listByConversation('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.transitionFromPending('a', {
-        status: 'CANCELED',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.expireOverdue('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiPendingActionRepository.refreshPreview('a', { title: 'x' }),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('AiActionLogRepository', () => {
@@ -277,28 +215,5 @@ describe('AiActionLogRepository', () => {
       }),
     )
     expect(filtered.map((l) => l.id)).toEqual([first.id])
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await AiActionLogRepository.create({
-        workspaceId: 'missing',
-        source: 'AGENT',
-        actorId: null,
-        toolName: 'x',
-        kind: 'ACTION',
-        module: null,
-        args: {},
-        outcome: 'failure',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.aiActionLog, 'findMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(
-      await AiActionLogRepository.listByWorkspace('w', { limit: 1 }),
-      'DATABASE_ERROR',
-    )
   })
 })

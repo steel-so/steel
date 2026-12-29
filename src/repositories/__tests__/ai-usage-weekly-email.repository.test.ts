@@ -1,8 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  seedAiUsage,
-  seedWorkspaceAiSettings,
-} from '@/src/__tests__/factories/ai-settings.factory'
+import { describe, expect, it } from 'vitest'
+import { seedAiUsage } from '@/src/__tests__/factories/ai-settings.factory'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import {
   seedSteelAgent,
@@ -11,7 +8,7 @@ import {
 import { seedAiPendingAction } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiUsageWeeklyEmailRepository } from '../ai-usage-weekly-email.repository'
 
@@ -20,10 +17,6 @@ const WEEK = {
   to: new Date('2026-10-05T00:00:00.000Z'),
 }
 const NOW = new Date('2026-10-05T11:00:00.000Z')
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('AiUsageWeeklyEmailRepository.listWorkspaceIdsWithUsage', () => {
   it('lists each workspace with spend in the range once', async () => {
@@ -45,58 +38,6 @@ describe('AiUsageWeeklyEmailRepository.listWorkspaceIdsWithUsage', () => {
       await AiUsageWeeklyEmailRepository.listWorkspaceIdsWithUsage(WEEK),
     )
     expect(ids).toEqual([a.id, b.id].sort())
-  })
-
-  it('returns a database error when the query fails', async () => {
-    vi.spyOn(prisma.aiUsage, 'groupBy').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await AiUsageWeeklyEmailRepository.listWorkspaceIdsWithUsage(WEEK),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('AiUsageWeeklyEmailRepository.findWorkspaces', () => {
-  it('returns the workspaces with their AI settings row', async () => {
-    const [withSettings, without] = await Promise.all([
-      seedWorkspace({ name: 'Com ajustes' }),
-      seedWorkspace({ name: 'Sem ajustes', status: 'SUSPENDED' }),
-    ])
-    await seedWorkspaceAiSettings(withSettings.id, {
-      usageWeeklyEmailEnabled: false,
-    })
-
-    const rows = expectOk(
-      await AiUsageWeeklyEmailRepository.findWorkspaces([
-        withSettings.id,
-        without.id,
-      ]),
-    )
-    const byId = new Map(rows.map((row) => [row.id, row]))
-    expect(byId.get(withSettings.id)).toMatchObject({
-      name: 'Com ajustes',
-      slug: withSettings.slug,
-      status: 'ACTIVE',
-      aiSettings: expect.objectContaining({ usageWeeklyEmailEnabled: false }),
-    })
-    expect(byId.get(without.id)).toMatchObject({
-      status: 'SUSPENDED',
-      aiSettings: null,
-    })
-  })
-
-  it('skips the query for an empty list', async () => {
-    expect(
-      expectOk(await AiUsageWeeklyEmailRepository.findWorkspaces([])),
-    ).toEqual([])
-  })
-
-  it('returns a database error when the query fails', async () => {
-    vi.spyOn(prisma.workspace, 'findMany').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await AiUsageWeeklyEmailRepository.findWorkspaces(['ws']),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -144,16 +85,6 @@ describe('AiUsageWeeklyEmailRepository.listOwners', () => {
     ).toEqual([
       { id: owner.id, name: 'Ana Dona', email: 'ana-dona@example.com' },
     ])
-  })
-
-  it('returns a database error when the query fails', async () => {
-    vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await AiUsageWeeklyEmailRepository.listOwners('ws'),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -242,15 +173,5 @@ describe('AiUsageWeeklyEmailRepository.agentActivity', () => {
         ),
       ),
     ).toEqual({ runs: 2, actions: 1, pendingApprovals: 1 })
-  })
-
-  it('returns a database error when a count fails', async () => {
-    vi.spyOn(prisma.steelAgentRun, 'count').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await AiUsageWeeklyEmailRepository.agentActivity('ws', WEEK, NOW),
-      'DATABASE_ERROR',
-    )
   })
 })

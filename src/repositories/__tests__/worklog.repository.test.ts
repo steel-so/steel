@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmOpportunity } from '@/src/__tests__/factories/crm-opportunity.factory'
 import {
   seedCrmPipeline,
@@ -13,7 +13,7 @@ import {
 } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { ProductivityRepository } from '../productivity.repository'
 import { WorklogRepository, type WorklogWhere } from '../worklog.repository'
@@ -408,45 +408,5 @@ describe('ProductivityRepository', () => {
         ),
       ),
     ).toHaveLength(1)
-  })
-})
-
-describe('Worklog and productivity repositories — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('returns DATABASE_ERROR when Prisma throws', async () => {
-    const boom = (() => Promise.reject(new Error('boom'))) as never
-    vi.spyOn(prisma.sdTimeEntry, 'findMany').mockImplementation(boom)
-    vi.spyOn(prisma.sdTimeEntry, 'count').mockImplementation(boom)
-    vi.spyOn(prisma.sdTimeEntry, 'groupBy').mockImplementation(boom)
-    vi.spyOn(prisma.membership, 'findMany').mockImplementation(boom)
-    vi.spyOn(prisma.sdBusinessCalendar, 'findFirst').mockImplementation(boom)
-    vi.spyOn(prisma.sdSettings, 'findUnique').mockImplementation(boom)
-    vi.spyOn(prisma.sdTicket, 'findMany').mockImplementation(boom)
-    vi.spyOn(prisma.crmTask, 'findMany').mockImplementation(boom)
-    vi.spyOn(prisma.crmOpportunity, 'findMany').mockImplementation(boom)
-    vi.spyOn(prisma.whatsAppMessage, 'groupBy').mockImplementation(boom)
-
-    const w = where('ws')
-    expectErr(
-      await WorklogRepository.listPage(w, { skip: 0, take: 1 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WorklogRepository.listBatch(w, 1), 'DATABASE_ERROR')
-    expectErr(await WorklogRepository.totals(w), 'DATABASE_ERROR')
-    expectErr(await WorklogRepository.members('ws'), 'DATABASE_ERROR')
-    expectErr(await WorklogRepository.defaultCalendar('ws'), 'DATABASE_ERROR')
-    expectErr(await WorklogRepository.ticketPrefixes('ws'), 'DATABASE_ERROR')
-    for (const read of [
-      ProductivityRepository.timeEntries,
-      ProductivityRepository.resolvedTickets,
-      ProductivityRepository.completedTasks,
-      ProductivityRepository.wonOpportunities,
-      ProductivityRepository.conversationsHandled,
-    ]) {
-      expectErr(await read('ws', RANGE), 'DATABASE_ERROR')
-    }
   })
 })

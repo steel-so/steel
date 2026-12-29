@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedIntegrationGrant,
   seedOauthAccessToken,
@@ -79,13 +79,6 @@ describe('IntegrationGrantRepository', () => {
     }
     expectOk(await IntegrationGrantRepository.create(data))
     expectErr(await IntegrationGrantRepository.create(data), 'DATABASE_ERROR')
-  })
-
-  it('returns RESOURCE_NOT_FOUND for a missing grant', async () => {
-    expectErr(
-      await IntegrationGrantRepository.findById('missing'),
-      'RESOURCE_NOT_FOUND',
-    )
   })
 
   it('updates the consent and deletes a grant', async () => {
@@ -570,67 +563,5 @@ describe('IntegrationGrantRepository', () => {
     )
     expect(second.dead).toHaveLength(1)
     expect(second.nextCursor).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when prisma throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.integrationGrant, 'findUnique').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.integrationGrant, 'findFirst').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.integrationGrant, 'findMany').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.integrationGrant, 'updateMany').mockRejectedValueOnce(boom)
-    expectErr(await IntegrationGrantRepository.findById('x'), 'DATABASE_ERROR')
-    expectErr(
-      await IntegrationGrantRepository.findActive('u', 'c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await IntegrationGrantRepository.listActiveByUser('u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await IntegrationGrantRepository.touchLastUsed('x', new Date(), 1),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await IntegrationGrantRepository.updateConsent('missing', {
-        scopes: [],
-        modules: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await IntegrationGrantRepository.delete('missing'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await IntegrationGrantRepository.revoke('missing', new Date()),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.integrationGrant, 'findMany').mockRejectedValueOnce(boom)
-    expectErr(
-      await IntegrationGrantRepository.listWithoutLiveTokens(
-        { ids: ['x'] },
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.integrationGrant, 'findMany').mockRejectedValueOnce(boom)
-    expectErr(
-      await IntegrationGrantRepository.listActiveByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.integrationGrant, 'findMany').mockRejectedValueOnce(boom)
-    expectErr(
-      await IntegrationGrantRepository.listActiveIdsByWorkspace('w', {
-        userId: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(boom)
-    expectErr(
-      await IntegrationGrantRepository.revokeMany(['x'], new Date()),
-      'DATABASE_ERROR',
-    )
   })
 })

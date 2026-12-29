@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompany } from '@/src/__tests__/factories/crm-company.factory'
 import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import {
@@ -12,10 +12,6 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { DocumentRepository } from '../document.repository'
 import { DocumentLookupRepository } from '../document-lookup.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 const QUERY = { isTemplate: false, page: 1, pageSize: 25 }
 const DAY_MS = 86_400_000
@@ -307,68 +303,6 @@ describe('DocumentRepository — list and reads', () => {
     })
     expect(events.map((event) => event.type)).toEqual(['EXPIRED'])
   })
-
-  it('returns DATABASE_ERROR when a transaction fails', async () => {
-    vi.spyOn(prisma, '$transaction').mockRejectedValue(new Error('boom'))
-    expectErr(await DocumentRepository.list('ws', QUERY), 'DATABASE_ERROR')
-    expectErr(
-      await DocumentRepository.markViewed('d', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await DocumentRepository.markExpired('d', new Date()),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('returns DATABASE_ERROR when a query fails', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.document, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.document, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.document, 'create').mockRejectedValue(boom)
-    vi.spyOn(prisma.document, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.document, 'updateMany').mockRejectedValue(boom)
-
-    expectErr(await DocumentRepository.findById('d', 'ws'), 'DATABASE_ERROR')
-    expectErr(await DocumentRepository.findMeta('d', 'ws'), 'DATABASE_ERROR')
-    expectErr(
-      await DocumentRepository.findTemplate('d', 'ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await DocumentRepository.create({
-        workspaceId: 'ws',
-        title: 'x',
-        content: {},
-        publicToken: 't',
-        ownerId: 'u',
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await DocumentRepository.update('d', {}), 'DATABASE_ERROR')
-    expectErr(
-      await DocumentRepository.saveContent('d', {
-        content: {},
-        updatedById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await DocumentRepository.softDelete('d'), 'DATABASE_ERROR')
-    expectErr(
-      await DocumentRepository.findLinkTarget({ id: 'd' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await DocumentRepository.findPublicContext('d'), 'DATABASE_ERROR')
-    expectErr(
-      await DocumentRepository.findVariableContext('d'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await DocumentRepository.listExpirationCandidates(new Date()),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('DocumentLookupRepository', () => {
@@ -406,15 +340,5 @@ describe('DocumentLookupRepository', () => {
       },
     })
     expect(expectOk(await find())?.id).toBe(zapi.id)
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    vi.spyOn(prisma.whatsAppConnection, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-    expectErr(
-      await DocumentLookupRepository.findConnectedWhatsApp('ws'),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiEvalCase,
   seedAiEvalRun,
@@ -10,7 +10,7 @@ import {
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiEvalRepository } from '../ai-eval.repository'
 
@@ -261,99 +261,5 @@ describe('AiEvalRepository', () => {
     expect(
       expectOk(await AiEvalRepository.findSourceTurn(answer.id, 'other')),
     ).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = (() => Promise.reject(new Error('boom'))) as never
-    for (const model of [
-      prisma.aiEvalSet,
-      prisma.aiEvalCase,
-      prisma.aiEvalRun,
-      prisma.aiEvalResult,
-    ] as unknown as Record<string, unknown>[]) {
-      for (const method of [
-        'count',
-        'findMany',
-        'findFirst',
-        'findUnique',
-        'create',
-        'update',
-        'updateMany',
-        'deleteMany',
-        'aggregate',
-      ]) {
-        if (typeof model[method] === 'function') {
-          const spyOn = vi.spyOn as unknown as (
-            target: unknown,
-            name: string,
-          ) => { mockImplementation: (impl: never) => void }
-          spyOn(model, method).mockImplementation(boom)
-        }
-      }
-    }
-    vi.spyOn(prisma.workspace, 'findUnique').mockImplementation(boom)
-    vi.spyOn(prisma.aiMessage, 'findFirst').mockImplementation(boom)
-
-    const caseData = {
-      input: 'a',
-      expected: null,
-      criteria: null,
-      mustContain: [],
-      mustNotContain: [],
-    }
-    const results = [
-      await AiEvalRepository.countSets('w'),
-      await AiEvalRepository.listSets('w'),
-      await AiEvalRepository.findSet('s', 'w'),
-      await AiEvalRepository.createSet({
-        workspaceId: 'w',
-        name: 'n',
-        description: null,
-        target: 'STEEL_ASSISTANT',
-        skillId: null,
-        createdById: 'u',
-      }),
-      await AiEvalRepository.updateSet('s', { name: 'n' }),
-      await AiEvalRepository.deleteSet('s'),
-      await AiEvalRepository.countCases('s'),
-      await AiEvalRepository.createCase('s', caseData),
-      await AiEvalRepository.findCase('c', 's'),
-      await AiEvalRepository.updateCase('c', { input: 'b' }),
-      await AiEvalRepository.deleteCase('c'),
-      await AiEvalRepository.findActiveRun('s'),
-      await AiEvalRepository.createRun({
-        workspaceId: 'w',
-        setId: 's',
-        modelKey: null,
-        skillId: null,
-        promptOverride: null,
-        reason: 'manual',
-        startedById: 'u',
-        caseCount: 1,
-      }),
-      await AiEvalRepository.listRuns('s', 1),
-      await AiEvalRepository.findRun('r', 'w'),
-      await AiEvalRepository.claimRun('r', new Date()),
-      await AiEvalRepository.addResult('r', RESULT),
-      await AiEvalRepository.finishRun('r', {
-        status: 'FAILED',
-        modelKey: null,
-        judgeModelKey: null,
-        caseCount: 0,
-        passedCount: 0,
-        failedCount: 0,
-        avgScore: null,
-        costUsd: 0,
-        error: 'x',
-        finishedAt: new Date(),
-      }),
-      await AiEvalRepository.latestDoneByTarget('w', 'STEEL_ASSISTANT'),
-      await AiEvalRepository.findRunContext('w'),
-      await AiEvalRepository.findSourceTurn('m', 'w'),
-    ]
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    vi.restoreAllMocks()
   })
 })

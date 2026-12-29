@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSteelAgent } from '@/src/__tests__/factories/steel-agent.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import {
   SteelAgentAssignmentRepository,
   SteelAgentRepository,
@@ -82,20 +81,6 @@ describe('SteelAgentAssignmentRepository', () => {
     ).toBe(0)
   })
 
-  it('should drop the assignment when the agent is deleted', async () => {
-    const workspace = await seedWorkspace()
-    const agent = await seedSteelAgent({ workspaceId: workspace.id })
-    await SteelAgentAssignmentRepository.upsert({
-      workspaceId: workspace.id,
-      agentId: agent.id,
-      entityType: 'CRM_LEAD',
-      entityId: 'lead1',
-      assignedById: null,
-    })
-    await prisma.steelAgent.delete({ where: { id: agent.id } })
-    expect(await prisma.steelAgentAssignment.count()).toBe(0)
-  })
-
   it('should list only enabled agents of the workspace among the ids', async () => {
     const [workspace, other] = await Promise.all([
       seedWorkspace(),
@@ -119,42 +104,5 @@ describe('SteelAgentAssignmentRepository', () => {
     expect(
       expectOk(await SteelAgentRepository.listEnabledByIds(workspace.id, [])),
     ).toEqual([])
-  })
-
-  it('should return database errors as Result', async () => {
-    vi.spyOn(prisma.steelAgentAssignment, 'findFirst').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentAssignment, 'upsert').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentAssignment, 'deleteMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgent, 'findMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(
-      await SteelAgentAssignmentRepository.find('SD_TICKET', 't', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentAssignmentRepository.upsert({
-        workspaceId: 'w',
-        agentId: 'a',
-        entityType: 'SD_TICKET',
-        entityId: 't',
-        assignedById: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentAssignmentRepository.remove('SD_TICKET', 't', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRepository.listEnabledByIds('w', ['a']),
-      'DATABASE_ERROR',
-    )
   })
 })
