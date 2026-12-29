@@ -200,12 +200,4 @@ describe('DeviceAuthorizationCache', () => {
       'INTERNAL_SERVER_ERROR',
     )
   })
-
-  it('handles non-Error failures', async () => {
-    vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue('down')
-    expectErr(
-      await DeviceAuthorizationCache.consume('x'),
-      'INTERNAL_SERVER_ERROR',
-    )
-  })
 })

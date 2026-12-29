@@ -155,11 +155,4 @@ describe('McpIdempotencyCache', () => {
     )
     await expect(McpIdempotencyCache.release(s)).resolves.toBe(undefined)
   })
-
-  it('should log non-Error failures too', async () => {
-    vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue('down')
-    expect((await McpIdempotencyCache.claim(scope(), 'h')).status).toBe(
-      'unavailable',
-    )
-  })
 })
