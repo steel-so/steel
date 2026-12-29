@@ -68,6 +68,20 @@ Use `{{nome_da_variavel}}` em qualquer texto para inserir o que o cliente
 respondeu. Já existem `{{contact_name}}` (nome do contato), `{{contact_phone}}`
 e `{{last_message}}` (a última mensagem).
 
+### Campos do contato
+
+Os campos dos contatos também entram nas mensagens, como `{{campo_valor}}` para
+o campo **Valor** e `{{campo_link_do_boleto}}` para **Link do boleto**. Clique
+no nome da variável, embaixo do texto, para inserir. Para preencher em massa,
+importe os contatos com uma coluna para cada campo.
+
+- Num bloco **Condição**, use **está vazia** para desviar quem não tem o dado.
+  Sem isso, a mensagem sai com o espaço em branco.
+- O bot mostra o valor salvo no contato. Reimporte a planilha para atualizar:
+  uma célula vazia não apaga o valor antigo.
+- Campos do tipo CPF e CNPJ não aparecem em mensagens. Para dados pessoais ou de
+  cobrança, coloque antes o bloco **Confirmar CPF**.
+
 <Callout type='nota'>
   Se o cliente responder o que o menu ou a pergunta não entende mais vezes do
   que o limite do bloco, o fluxo segue pela saída **resposta inválida** se você

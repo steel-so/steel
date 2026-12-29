@@ -73,6 +73,10 @@ import { useWhatsAppContactFields } from '@/src/hooks/use-whatsapp-contacts'
 import { useWhatsAppFlows } from '@/src/hooks/use-whatsapp-flows'
 import { useWhatsAppTeams } from '@/src/hooks/use-whatsapp-teams'
 import {
+  contactFieldVariable,
+  isReadableContactField,
+} from '@/src/lib/whatsapp/chatbot/contact-fields'
+import {
   collectVariables,
   edgeId,
   firstSchemaProblem,
@@ -232,7 +236,17 @@ function EditorInner({
     JSON.stringify(xyToFlow(toXyNodes(bot.flow), toXyEdges(bot.flow))),
   )
   const dirty = serialized !== savedRef.current
-  const variables = useMemo(() => collectVariables(flow), [flow])
+  const variables = useMemo(
+    () => [
+      ...new Set([
+        ...collectVariables(flow),
+        ...(contactFields.data ?? [])
+          .filter(isReadableContactField)
+          .map((field) => contactFieldVariable(field.key)),
+      ]),
+    ],
+    [flow, contactFields.data],
+  )
 
   const traffic = useMemo(
     () =>

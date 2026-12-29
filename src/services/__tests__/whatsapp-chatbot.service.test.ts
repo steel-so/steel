@@ -577,6 +577,75 @@ describe('WhatsAppChatbotService', () => {
       })
     })
 
+    describe('contact fields in texts', () => {
+      const draftWith = (text: string) =>
+        ok(
+          createFakeChatbot({
+            draft: {
+              nodes: [
+                {
+                  id: 'start',
+                  type: 'start',
+                  position: { x: 0, y: 0 },
+                  data: {},
+                },
+                {
+                  id: 'end',
+                  type: 'end',
+                  position: { x: 0, y: 0 },
+                  data: { text },
+                },
+              ],
+              edges: [{ id: 'a', source: 'start', target: 'end' }],
+            } as never,
+          }),
+        )
+
+      beforeEach(() => {
+        fieldRepo.listByWorkspace.mockResolvedValue(
+          ok([
+            createFakeCrmCustomFieldDefinition({
+              entity: 'WHATSAPP_CONTACT',
+              key: 'valor',
+              label: 'Valor',
+              type: 'TEXT',
+            }),
+            createFakeCrmCustomFieldDefinition({
+              entity: 'WHATSAPP_CONTACT',
+              key: 'cpf',
+              label: 'CPF',
+              type: 'CPF',
+            }),
+          ]),
+        )
+      })
+
+      it('publishes a text that names an existing field', async () => {
+        botRepo.findById.mockResolvedValue(draftWith('R$ {{campo_valor}}'))
+        expectOk(await WhatsAppChatbotService.publish('u', 'ws', 'b'))
+        expect(fieldRepo.listByWorkspace).toHaveBeenCalledWith('ws', {
+          entity: 'WHATSAPP_CONTACT',
+        })
+      })
+
+      it.each(['campo_sumiu', 'campo_cpf'])('refuses {{%s}}', async (name) => {
+        botRepo.findById.mockResolvedValue(draftWith(`{{${name}}}`))
+        const error = expectErr(
+          await WhatsAppChatbotService.publish('u', 'ws', 'b'),
+          'WHATSAPP_CHATBOT_INVALID_FLOW',
+        )
+        expect(error.message).toContain(name)
+      })
+
+      it('shows the field name in the simulator', async () => {
+        botRepo.findById.mockResolvedValue(draftWith('R$ {{campo_valor}}'))
+        const run = expectOk(
+          await WhatsAppChatbotService.simulate('u', 'ws', 'b', {}),
+        )
+        expect(run.outputs).toEqual([{ kind: 'text', text: 'R$ [Valor]' }])
+      })
+    })
+
     describe('cross-engine blocks', () => {
       const bridgeDraft = (type: 'create-lead' | 'open-ticket') =>
         ({
