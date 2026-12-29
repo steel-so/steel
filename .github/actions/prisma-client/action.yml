@@ -1,0 +1,19 @@
+name: Prisma Client
+description: >-
+  Restores the generated Prisma Client and generates it only when the schema, the
+  config or a dependency changed. Generating it takes up to two minutes.
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the generated client
+      id: cache
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: node_modules/.pnpm/@prisma+client*/node_modules/.prisma
+        key: prisma-client-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'prisma/schema.prisma', 'prisma.config.ts') }}
+
+    - name: Generate Prisma Client
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm prisma:generate
