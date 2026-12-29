@@ -156,3 +156,18 @@ describe('CrmCompetitorRepository', () => {
     })
   })
 })
+
+describe('CrmCompetitorRepository positions', () => {
+  it('should update positions across the workspace', async () => {
+    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+    const a = await seedCrmCompetitor(workspace.id, user.id)
+    const b = await seedCrmCompetitor(workspace.id, user.id)
+
+    expectOk(await CrmCompetitorRepository.reorder(workspace.id, [b.id, a.id]))
+
+    const list = expectOk(
+      await CrmCompetitorRepository.listByWorkspace(workspace.id),
+    )
+    expect(list.map((c) => c.id)).toEqual([b.id, a.id])
+  })
+})
