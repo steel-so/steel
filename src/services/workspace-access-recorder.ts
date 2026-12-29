@@ -3,6 +3,7 @@ import type {
   WorkspaceAccessSurface,
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { WorkspaceAccessLogRepository } from '@/src/repositories/workspace-access-log.repository'
 
@@ -63,17 +64,19 @@ export async function recordWorkspaceAccess(
     // Snapshot of who it was: the row must still say it after the user is
     // deleted. A failed lookup keeps the id and records the attempt anyway.
     const user = await UserRepository.findById(attempt.userId)
-    const created = await WorkspaceAccessLogRepository.create({
-      workspaceId: attempt.workspaceId,
-      userId: attempt.userId,
-      userEmail: user.ok ? user.value.email : null,
-      userName: user.ok ? user.value.name : null,
-      ip: attempt.ip,
-      userAgent: clip(attempt.userAgent),
-      outcome: attempt.outcome,
-      surface: attempt.surface,
-      path: clip(attempt.path),
-    })
+    const created = await runAsSystem(() =>
+      WorkspaceAccessLogRepository.create({
+        workspaceId: attempt.workspaceId,
+        userId: attempt.userId,
+        userEmail: user.ok ? user.value.email : null,
+        userName: user.ok ? user.value.name : null,
+        ip: attempt.ip,
+        userAgent: clip(attempt.userAgent),
+        outcome: attempt.outcome,
+        surface: attempt.surface,
+        path: clip(attempt.path),
+      }),
+    )
     if (!created.ok) {
       await WorkspaceAccessLogCache.release(key)
       warn('workspace.access_log.write_failed', attempt, created.error.message)

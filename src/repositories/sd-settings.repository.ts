@@ -1,4 +1,5 @@
 import type { Prisma, SdSettings } from '@prisma/client'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { prisma } from '@/src/lib/prisma'
 import type { Result } from '@/src/lib/result'
 import { SD_DEFAULT_TICKET_PREFIXES } from '@/src/schemas/sd-settings.schema'
@@ -24,10 +25,12 @@ export async function ensureSdSettings(
     where: { workspaceId },
   })
   if (existing) return existing
-  await client.sdSettings.createMany({
-    data: [{ workspaceId, ticketPrefixes: SD_DEFAULT_TICKET_PREFIXES }],
-    skipDuplicates: true,
-  })
+  await runAsSystem(() =>
+    client.sdSettings.createMany({
+      data: [{ workspaceId, ticketPrefixes: SD_DEFAULT_TICKET_PREFIXES }],
+      skipDuplicates: true,
+    }),
+  )
   return client.sdSettings.findUniqueOrThrow({ where: { workspaceId } })
 }
 

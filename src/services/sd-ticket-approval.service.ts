@@ -7,6 +7,7 @@ import {
   sdApprovalNotPending,
   validationError,
 } from '@/src/errors'
+import { isReadOnlyScope } from '@/src/lib/db-scope'
 import { sendSdApprovalRequestEmail } from '@/src/lib/mail/servicedesk/send-sd-approval-request'
 import { err, ok, type Result } from '@/src/lib/result'
 import { sdNotifyTicketOf } from '@/src/lib/servicedesk/notify'
@@ -192,6 +193,8 @@ async function mailContext(
 async function lazyExpire(
   scope: { ticketId: string } | { id: string },
 ): Promise<void> {
+  // Expiring notifies people, which a read by the AI must not cause.
+  if (isReadOnlyScope()) return
   const expired = await SdTicketApprovalRepository.expireOverdue(
     scope,
     new Date(),
@@ -277,7 +280,16 @@ export const SdTicketApprovalService = {
     await lazyExpire({ ticketId: scope.value.ticket.id })
     const rows = await SdTicketApprovalRepository.list(scope.value.ticket.id)
     if (!rows.ok) return rows
-    return ok(rows.value.map(toSdTicketApprovalDTO))
+    const now = new Date()
+    return ok(
+      rows.value.map((row) =>
+        toSdTicketApprovalDTO(
+          row.status === 'PENDING' && row.expiresAt <= now
+            ? { ...row, status: 'EXPIRED' }
+            : row,
+        ),
+      ),
+    )
   },
 
   async request(

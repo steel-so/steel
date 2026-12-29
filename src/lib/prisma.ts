@@ -7,6 +7,7 @@ import {
 } from '@/lib/env/_server'
 import { crmTimelineCapture } from '@/src/lib/crm-timeline/capture'
 import { resolvePoolMax, resolveRuntimeDatabaseUrl } from '@/src/lib/db-pool'
+import { readOnlyGuard } from '@/src/lib/db-scope'
 
 export function createPrismaClient(
   connectionString: string,
@@ -26,7 +27,10 @@ export function createPrismaClient(
 // before/after, list and opt-out removals) through a query extension; typed as
 // PrismaClient so no caller changes. Module databases created by
 // `createPrismaClient` elsewhere (external Postgres) do not carry it.
+// Last, the guard that refuses writes inside an AI read tool (ADR 0097).
 export const prisma = createPrismaClient(
   resolveRuntimeDatabaseUrl(DATABASE_URL, DATABASE_URL_POOLED),
   { max: resolvePoolMax(DB_POOL_MAX) },
-).$extends(crmTimelineCapture) as unknown as PrismaClient
+)
+  .$extends(crmTimelineCapture)
+  .$extends(readOnlyGuard) as unknown as PrismaClient

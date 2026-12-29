@@ -11,6 +11,7 @@ import {
   aiToolNotAllowed,
   appError,
 } from '@/src/errors/app-error'
+import { runReadOnly } from '@/src/lib/db-scope'
 import { can, type PermissionMap } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -369,7 +370,11 @@ export async function runTool(
   if (!parsed.ok) return failure(parsed.error)
 
   try {
-    const result = await tool.execute(ctx, parsed.value)
+    const execute = () => tool.execute(ctx, parsed.value)
+    const result =
+      tool.kind === 'READ'
+        ? await runReadOnly(tool.name, execute)
+        : await execute()
     if (!result.ok) return failure(result.error, toolOrigin(tool))
     const payload: ToolResultPayload = {
       status: 'done',
