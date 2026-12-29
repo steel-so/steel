@@ -9529,6 +9529,10 @@ model SteelAgentRun {
   /// Third-party content this run (or the one that called it) has read, by
   /// source. Not empty = its writes wait for approval (ADR 0091).
   externalSources String[]             @default([]) @map("external_sources")
+  /// Who is executing the run and until when (ADR 0096): an expired lease
+  /// means the worker died, and the run is recovered from `state`.
+  leaseToken     String?               @map("lease_token")
+  leaseUntil     DateTime?             @map("lease_until")
   createdAt      DateTime              @default(now()) @map("created_at")
   updatedAt      DateTime              @updatedAt @map("updated_at")
 
@@ -9540,6 +9544,7 @@ model SteelAgentRun {
 
   @@index([agentId, createdAt])
   @@index([workspaceId, status])
+  @@index([status, updatedAt])
   @@index([agentId, versionId])
   @@index([parentRunId])
   @@map("steel_agent_runs")

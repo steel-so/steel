@@ -25,6 +25,8 @@ export interface SteelAgentTickResult {
   considered: number
   dispatched: number
   expired: number
+  /** Stuck runs handed back to the queue (ADR 0096). */
+  recovered: number
   errors: number
 }
 
@@ -67,12 +69,21 @@ export async function runSteelAgentTick(
     considered: 0,
     dispatched: 0,
     expired: 0,
+    recovered: 0,
     errors: 0,
   }
 
   const approvals = await expireOverdueApprovals(now)
   result.expired = approvals.expired
   result.errors += approvals.errors
+
+  const stuck = await SteelAgentRunRepository.listStuck(now)
+  if (!stuck.ok) result.errors++
+  for (const runId of stuck.ok ? stuck.value : []) {
+    const queued = await enqueueSteelAgentRun(runId, { recovery: true })
+    if (queued.ok) result.recovered++
+    else result.errors++
+  }
 
   const agents = await SteelAgentRepository.listScheduled()
   if (!agents.ok) {

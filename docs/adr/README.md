@@ -111,3 +111,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0093 | [Na resposta automática do WhatsApp, o servidor diz quem é o cliente](./0093-ferramentas-da-resposta-automatica-do-whatsapp.md) | Aceita | 2026-12-29 |
 | 0094 | [O responsável aceita o agente, e a IA pode ser somente leitura](./0094-aceite-do-responsavel-e-ia-somente-leitura.md) | Aceita | 2026-12-29 |
 | 0095 | [O admin diz o que uma ferramenta MCP externa faz](./0095-o-admin-diz-o-que-uma-ferramenta-mcp-faz.md) | Aceita | 2026-12-29 |
+| 0096 | [Uma execução de agente interrompida é retomada sem repetir escrita](./0096-retomada-de-execucoes-de-agentes.md) | Aceita | 2026-12-29 |

@@ -82,7 +82,14 @@ export function buildSteelAgentTriggerMessage(input: {
 
 export interface SteelAgentDecision {
   title: string
-  status: 'EXECUTED' | 'FAILED' | 'CANCELED' | 'EXPIRED' | 'PENDING'
+  status:
+    | 'EXECUTED'
+    | 'FAILED'
+    | 'CANCELED'
+    | 'EXPIRED'
+    | 'PENDING'
+    /** Approved, but the execution never reported back. */
+    | 'UNKNOWN'
   resultSummary: string | null
   error: string | null
 }
@@ -97,6 +104,8 @@ export function buildSteelAgentDecisionMessage(
         return `- ${d.title}: aprovada e executada.${d.resultSummary ? ` Resultado: ${d.resultSummary}` : ''}`
       case 'FAILED':
         return `- ${d.title}: aprovada, mas a execução falhou${d.error ? `: ${d.error}` : '.'}`
+      case 'UNKNOWN':
+        return `- ${d.title}: aprovada, mas não dá para saber se foi concluída. Não repita; diga no resumo que uma pessoa precisa conferir.`
       case 'CANCELED':
         return `- ${d.title}: rejeitada; nada foi alterado.`
       case 'EXPIRED':

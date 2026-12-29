@@ -110,6 +110,11 @@ Cada execução fica no histórico do agente, com a linha do tempo de cada passo
 **Executando**, **Concluída**, **Falhou**, **Não executada** e **Aguardando
 aprovação**. Se uma execução falha, o responsável é avisado.
 
+Se o Steel for reiniciado no meio de uma execução, ela continua de onde parou. A
+exceção é quando a interrupção acontece durante uma ação: como não dá para saber
+se ela foi concluída, a execução termina como **Falhou** e o responsável é
+avisado para conferir. O agente nunca repete a ação sozinho.
+
 Um agente **não executa** quando está pausado, quando o responsável ainda não
 aceitou ou saiu do workspace, quando a cota de IA acabou, quando o limite mensal foi atingido ou
 quando os agentes estão desligados nos ajustes.

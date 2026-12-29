@@ -245,6 +245,8 @@ function setup(
   )
   runs.findForExecution.mockResolvedValue(ok(run))
   runs.claim.mockResolvedValue(ok(true))
+  runs.takeOver.mockResolvedValue(ok(true))
+  runs.keepLease.mockResolvedValue(ok(true))
   runs.update.mockImplementation(async (id) => ok({ ...run, id } as never))
   runs.listActions.mockResolvedValue(ok([]))
   runs.countSince.mockResolvedValue(ok(1))
@@ -828,6 +830,7 @@ describe('executeSteelAgentRun — lifecycle', () => {
       id: 'a1',
       agentRunId: 'run1',
       status: 'EXECUTED',
+      executedAt: new Date(),
       preview: { title: 'Criar tarefa “Ligar”', summary: '' },
       result: { summary: 'Tarefa criada' },
     })
@@ -2412,5 +2415,184 @@ describe('executeSteelAgentRun — consent and read-only (ADR 0094)', () => {
     const names = fake.requests[0].tools?.map((t) => t.name)
     expect(names).toContain('sd_list_tickets')
     expect(names).not.toContain('crm_create_task')
+  })
+})
+
+describe('executeSteelAgentRun — recovery (ADR 0096)', () => {
+  const EXPIRED = new Date(Date.now() - 60_000)
+  const id = (name: string, toolCallId: string, title: string): AiToolCall => ({
+    ...call(name, { title }),
+    id: toolCallId,
+  })
+  const AUTO_TOOLS = [
+    { toolName: 'crm_create_task', mode: 'AUTO' as const },
+    { toolName: 'crm_delete_task', mode: 'APPROVAL' as const },
+  ]
+  const rounds = (): Partial<AiChatResponse>[] => [
+    {
+      toolCalls: [
+        id('crm_create_task', 'w1', 'um'),
+        id('crm_create_task', 'w2', 'dois'),
+      ],
+    },
+    { toolCalls: [id('crm_delete_task', 'p1', 'apagar')] },
+    { text: 'Pronto.' },
+  ]
+  type Saved = { state: unknown; externalSources?: string[] }
+
+  /** Titles of the writes that ran so far. */
+  const written = () =>
+    createExecute.mock.calls.map(
+      ([, args]) => (args as { title: string }).title,
+    )
+
+  function recovering(saved: Saved, over: Record<string, unknown> = {}) {
+    createExecute.mockClear()
+    pending.create.mockClear()
+    const round = (saved.state as { round?: number } | null)?.round ?? 0
+    return setup({
+      rounds: rounds().slice(round),
+      tools: AUTO_TOOLS,
+      run: {
+        status: 'RUNNING',
+        leaseUntil: EXPIRED,
+        ...(saved as object),
+        ...over,
+      } as never,
+    })
+  }
+
+  it('should never repeat a write, wherever the worker died', async () => {
+    createExecute.mockClear()
+    const { fake } = setup({ rounds: rounds(), tools: AUTO_TOOLS })
+    const points: { saved: Saved; before: string[] }[] = []
+    runs.keepLease.mockImplementation(async (_id, _token, data) => {
+      if (data.state) {
+        points.push({
+          saved: structuredClone({
+            state: data.state,
+            externalSources: data.externalSources,
+          }),
+          before: written(),
+        })
+      }
+      return ok(true)
+    })
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(fake.requests).toHaveLength(2)
+    expect(written()).toEqual(['um', 'dois'])
+    // Round answer, before and after each write, second round answer.
+    expect(points).toHaveLength(6)
+
+    for (const [index, { saved }] of points.entries()) {
+      // The worst case: it died just before the next save.
+      const ran = points[index + 1]?.before ?? ['um', 'dois']
+      recovering(saved)
+      const outcome = expectOk(await executeSteelAgentRun('run1'))
+      const all = [...ran, ...written()]
+      expect(new Set(all).size, `point ${index}: ${all}`).toBe(all.length)
+      const open = (saved.state as { open: unknown }).open
+      expect(outcome, `point ${index}`).toBe(open ? 'failed' : 'waiting')
+      if (!open) expect(all).toEqual(['um', 'dois'])
+    }
+  })
+
+  it('should not run the write when the save before it fails', async () => {
+    createExecute.mockClear()
+    setup({ rounds: rounds(), tools: AUTO_TOOLS })
+    runs.keepLease.mockResolvedValueOnce(ok(true))
+    runs.keepLease.mockResolvedValue(err(databaseError('x')))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('failed')
+    expect(createExecute).not.toHaveBeenCalled()
+  })
+
+  it('should stop without touching a run another worker took', async () => {
+    createExecute.mockClear()
+    runs.update.mockClear()
+    setup({ rounds: rounds(), tools: AUTO_TOOLS })
+    runs.keepLease.mockResolvedValue(ok(false))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('noop')
+    expect(createExecute).not.toHaveBeenCalled()
+    expect(runs.update).not.toHaveBeenCalled()
+  })
+
+  it('should reuse the proposal the dead worker already made', async () => {
+    const saved = {
+      state: {
+        v: 1,
+        round: 2,
+        messages: [
+          { role: 'user', content: 'início' },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [id('crm_delete_task', 'p1', 'apagar')],
+          },
+        ],
+        pendingActionIds: [],
+        paused: false,
+      },
+    }
+    recovering(saved)
+    runs.listActions.mockResolvedValue(
+      ok([createFakeAiPendingAction({ id: 'known', toolCallId: 'p1' })]),
+    )
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+    expect(pending.create).not.toHaveBeenCalled()
+    expect(lastUpdate().state).toMatchObject({
+      paused: true,
+      pendingActionIds: ['known'],
+    })
+  })
+
+  it('should leave a run alone while its worker is alive', async () => {
+    const { fake } = recovering(
+      { state: null },
+      { leaseUntil: new Date(Date.now() + 60_000) },
+    )
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('noop')
+    recovering({ state: null })
+    runs.takeOver.mockResolvedValue(ok(false))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('noop')
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it.each([
+    ['it keeps dying', { state: { v: 1, recoveries: 3 } }, {}],
+    [
+      'it started in a release without a lease',
+      { state: null },
+      { leaseUntil: null, updatedAt: new Date(0) },
+    ],
+    ['a newer release saved it', { state: { v: 99 } }, {}],
+  ])('should give the run up when %s', async (_why, saved, over) => {
+    const { fake } = recovering(saved, over)
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('failed')
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it('should wait for an approved action that is still running', async () => {
+    const approved = (decidedAt: Date) =>
+      createFakeAiPendingAction({
+        id: 'a1',
+        agentRunId: 'run1',
+        status: 'EXECUTED',
+        decidedAt,
+        preview: { title: 'Criar tarefa', summary: '' },
+      })
+    const waiting = {
+      status: 'WAITING_APPROVAL' as const,
+      state: { messages: [], round: 1, pendingActionIds: ['a1'] },
+    }
+    setup({ run: waiting })
+    runs.listActions.mockResolvedValue(ok([approved(new Date())]))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('waiting')
+
+    const { fake } = setup({ run: waiting, rounds: [{ text: 'ok' }] })
+    runs.listActions.mockResolvedValue(ok([approved(new Date(0))]))
+    expect(expectOk(await executeSteelAgentRun('run1'))).toBe('succeeded')
+    expect(JSON.stringify(fake.requests[0].messages)).toContain(
+      'não dá para saber se foi concluída',
+    )
   })
 })

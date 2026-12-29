@@ -21,6 +21,7 @@ import {
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { mentionRootAgentId } from '@/src/lib/steel-agents/mention'
+import { RUN_WITHOUT_LEASE_MS } from '@/src/lib/steel-agents/run-state'
 import { dbError } from './db-error'
 
 const AGENT_INCLUDE = {
@@ -41,6 +42,8 @@ const AGENT_INCLUDE = {
     },
   },
 } satisfies Prisma.SteelAgentInclude
+
+const MINUTE_MS = 60_000
 
 export type SteelAgentWithRelations = Prisma.SteelAgentGetPayload<{
   include: typeof AGENT_INCLUDE
@@ -520,6 +523,104 @@ export const SteelAgentRunRepository = {
       return ok(run)
     } catch (error) {
       return err(dbError('Failed to update steel agent run', error))
+    }
+  },
+
+  /** Takes a RUNNING run whose worker died (ADR 0096); one caller wins. */
+  async takeOver(
+    id: string,
+    now: Date,
+    lease: { leaseToken: string; leaseUntil: Date },
+  ): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgentRun.updateMany({
+        where: {
+          id,
+          status: 'RUNNING',
+          OR: [
+            { leaseUntil: { lt: now } },
+            {
+              leaseUntil: null,
+              updatedAt: { lt: new Date(now.getTime() - RUN_WITHOUT_LEASE_MS) },
+            },
+          ],
+        },
+        data: lease,
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to take over steel agent run', error))
+    }
+  },
+
+  /** Saves the progress and/or renews the lease; false = no longer ours. */
+  async keepLease(
+    id: string,
+    leaseToken: string,
+    data: {
+      leaseUntil: Date
+      state?: Prisma.InputJsonValue
+      externalSources?: string[]
+    },
+  ): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgentRun.updateMany({
+        where: { id, status: 'RUNNING', leaseToken },
+        data,
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to save steel agent run progress', error))
+    }
+  },
+
+  /**
+   * Runs nobody is moving (worker tick): the worker died, every action was
+   * decided but the run was not resumed, or the job never reached the queue.
+   * Old QUEUED and WAITING runs stay as they are, so nothing from long ago
+   * starts by surprise.
+   */
+  async listStuck(now: Date): Promise<Result<string[]>> {
+    const ago = (ms: number) => new Date(now.getTime() - ms)
+    try {
+      const runs = await prisma.steelAgentRun.findMany({
+        where: {
+          OR: [
+            // A delegated run is resumed by the one that called it; on its
+            // own only when that did not happen.
+            {
+              status: 'RUNNING',
+              parentRunId: null,
+              leaseUntil: { lt: ago(MINUTE_MS) },
+            },
+            { status: 'RUNNING', leaseUntil: { lt: ago(10 * MINUTE_MS) } },
+            {
+              status: 'RUNNING',
+              leaseUntil: null,
+              updatedAt: { lt: ago(RUN_WITHOUT_LEASE_MS) },
+            },
+            {
+              status: 'QUEUED',
+              parentRunId: null,
+              createdAt: { lt: ago(5 * MINUTE_MS), gt: ago(60 * MINUTE_MS) },
+            },
+            {
+              status: 'WAITING_APPROVAL',
+              updatedAt: {
+                lt: ago(2 * MINUTE_MS),
+                gt: ago(7 * 24 * 60 * MINUTE_MS),
+              },
+              pendingActions: { some: {}, none: { status: 'PENDING' } },
+            },
+          ],
+        },
+        select: { id: true },
+        orderBy: { updatedAt: 'asc' },
+        take: 100,
+      })
+      return ok(runs.map((run) => run.id))
+    } catch (error) {
+      return err(dbError('Failed to list stuck steel agent runs', error))
     }
   },
 

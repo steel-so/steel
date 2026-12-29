@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   type AiPendingAction,
   Prisma,
@@ -23,7 +24,7 @@ import {
 } from '@/src/lib/ai/tools/registry'
 import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
-import type { AiMessage, AiToolCall, AiUsageTokens } from '@/src/lib/ai/types'
+import type { AiToolCall, AiUsageTokens } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   buildDelegationTriggerMessage,
@@ -54,6 +55,17 @@ import {
   buildSteelAgentTriggerMessage,
 } from '@/src/lib/steel-agents/prompt'
 import { runInSteelAgentContext } from '@/src/lib/steel-agents/run-context'
+import {
+  isAbandoned,
+  lastAssistantText,
+  MAX_RUN_RECOVERIES,
+  newRunState,
+  parseRunState,
+  RUN_LEASE_MS,
+  RUN_LEASE_RENEW_MS,
+  serializeRunState,
+  unansweredCalls,
+} from '@/src/lib/steel-agents/run-state'
 import {
   effectiveToolMode,
   isToolBlockedInRun,
@@ -136,6 +148,13 @@ const ROUND_LIMIT_NOTE =
   'Limite de etapas desta execução atingido; a ferramenta não foi executada. Encerre com um resumo do que já fez.'
 const EMPTY_SUMMARY = 'Execução concluída sem resposta do modelo.'
 const PROVIDER_ERROR = 'Falha ao falar com o provedor de IA'
+const SAVE_ERROR = 'Não foi possível salvar o andamento da execução.'
+const INTERRUPTED_NOTE =
+  'A execução foi interrompida e não pôde ser retomada. Confira o que ela já fez antes de executar de novo.'
+const NEWER_STATE_NOTE =
+  'A execução foi pausada por uma versão mais nova do Steel e não pode ser retomada por esta.'
+/** An approved action still without a result after this never reports back. */
+const APPROVED_ACTION_MS = 10 * 60_000
 const KILL_SWITCH_NOTE =
   'Os agentes do workspace estão pausados por emergência.'
 
@@ -146,22 +165,36 @@ export type SteelAgentRunOutcome =
   | 'waiting'
   | 'noop'
 
-/** What a paused run needs to resume exactly. */
-export interface SteelAgentRunState {
-  messages: AiMessage[]
-  round: number
-  /** Actions proposed in the round that paused the run. */
-  pendingActionIds: string[]
-}
+/** The run was taken over: this pass must not touch it anymore. */
+class LeaseLostError extends Error {}
+/** Its message is for people, unlike a provider failure. */
+class RunStoppedError extends Error {}
 
-function parseState(value: unknown): SteelAgentRunState {
-  const state = (value ?? {}) as Partial<SteelAgentRunState>
-  return {
-    messages: Array.isArray(state.messages) ? state.messages : [],
-    round: typeof state.round === 'number' ? state.round : 0,
-    pendingActionIds: Array.isArray(state.pendingActionIds)
-      ? state.pendingActionIds
-      : [],
+/** Holds the run while this process executes it (ADR 0096). */
+class RunLease {
+  readonly token = randomUUID()
+  private timer: ReturnType<typeof setInterval> | null = null
+
+  constructor(private readonly runId: string) {}
+
+  fields() {
+    return {
+      leaseToken: this.token,
+      leaseUntil: new Date(Date.now() + RUN_LEASE_MS),
+    }
+  }
+
+  start(): void {
+    this.timer = setInterval(() => {
+      void SteelAgentRunRepository.keepLease(this.runId, this.token, {
+        leaseUntil: this.fields().leaseUntil,
+      })
+    }, RUN_LEASE_RENEW_MS)
+    this.timer.unref()
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer)
   }
 }
 
@@ -422,7 +455,10 @@ function decisionsOf(actions: AiPendingAction[], ids: string[]) {
       const result = action.result as { summary?: unknown } | null
       return {
         title: preview?.title ?? action.toolName,
-        status: action.status,
+        status:
+          action.status === 'EXECUTED' && !action.executedAt
+            ? ('UNKNOWN' as const)
+            : action.status,
         resultSummary:
           typeof result?.summary === 'string' ? result.summary : null,
         error: action.error,
@@ -514,25 +550,73 @@ async function withVersion(
 export async function executeSteelAgentRun(
   runId: string,
 ): Promise<Result<SteelAgentRunOutcome>> {
+  const lease = new RunLease(runId)
+  try {
+    return await executeWithLease(runId, lease)
+  } finally {
+    lease.stop()
+  }
+}
+
+async function executeWithLease(
+  runId: string,
+  lease: RunLease,
+): Promise<Result<SteelAgentRunOutcome>> {
   const loaded = await SteelAgentRunRepository.findForExecution(runId)
   if (!loaded.ok) return loaded
   const run = await withVersion(loaded.value, loaded.value.status === 'QUEUED')
   const { agent } = run
 
-  let starting: boolean
-  if (run.status === 'QUEUED') {
-    starting = true
-  } else if (run.status === 'WAITING_APPROVAL') {
-    starting = false
+  const now = new Date()
+  const starting = run.status === 'QUEUED'
+  const recovering = run.status === 'RUNNING'
+  if (run.status === 'WAITING_APPROVAL') {
     const actions = await SteelAgentRunRepository.listActions(run.id)
     if (!actions.ok) return actions
-    if (actions.value.some((action) => action.status === 'PENDING')) {
-      return ok('waiting')
-    }
-  } else {
+    // Approving resumes the run again once the action has a result.
+    const undecided = actions.value.some(
+      (action) =>
+        action.status === 'PENDING' ||
+        (action.status === 'EXECUTED' &&
+          !action.executedAt &&
+          action.decidedAt !== null &&
+          now.getTime() - action.decidedAt.getTime() < APPROVED_ACTION_MS),
+    )
+    if (undecided) return ok('waiting')
+  } else if (recovering) {
+    if (!isAbandoned(run, now)) return ok('noop')
+    const taken = await SteelAgentRunRepository.takeOver(
+      run.id,
+      now,
+      lease.fields(),
+    )
+    if (!taken.ok) return taken
+    if (!taken.value) return ok('noop')
+    logger.warn(
+      'steel_agents.run_recovering',
+      logFields(
+        { component: 'SteelAgentRunner', workspaceId: run.workspaceId },
+        { agentId: agent.id, runId: run.id },
+      ),
+    )
+  } else if (!starting) {
     return ok('noop')
   }
   const from: SteelAgentRunStatus[] = [run.status]
+
+  const saved = parseRunState(run.state)
+  if (!saved) {
+    await finish(run, from, 'FAILED', NEWER_STATE_NOTE)
+    return ok('failed')
+  }
+  // Without a lease the run never said what it had started to write.
+  if (
+    recovering &&
+    (!run.leaseUntil || saved.recoveries >= MAX_RUN_RECOVERIES)
+  ) {
+    await finish(run, from, 'FAILED', INTERRUPTED_NOTE)
+    return ok('failed')
+  }
 
   const checked = await preflight(run, starting)
   if (checked.kind === 'skip') {
@@ -548,15 +632,18 @@ export async function executeSteelAgentRun(
   const claimed = await SteelAgentRunRepository.claim(run.id, from, {
     status: 'RUNNING',
     modelKey: call.model.key,
-    ...(starting && { startedAt: new Date() }),
+    ...lease.fields(),
+    ...(starting && { startedAt: now }),
   })
   if (!claimed.ok) return claimed
   if (!claimed.value) return ok('noop')
+  lease.start()
 
   const delegated = delegatedTask(run)
-  const state = starting
-    ? {
-        messages: [
+  // A run that died before its first save has nothing to go back to.
+  const state =
+    starting || (recovering && run.state === null)
+      ? newRunState([
           {
             role: 'user',
             content: delegated
@@ -567,13 +654,10 @@ export async function executeSteelAgentRun(
                   eventKey: agent.eventKey,
                 }),
           },
-        ] as AiMessage[],
-        round: 0,
-        pendingActionIds: [] as string[],
-      }
-    : parseState(run.state)
+        ])
+      : saved
 
-  if (!starting) {
+  if (state.paused) {
     const actions = await SteelAgentRunRepository.listActions(run.id)
     if (!actions.ok) return actions
     state.messages.push({
@@ -583,6 +667,7 @@ export async function executeSteelAgentRun(
       ),
     })
     state.pendingActionIds = []
+    state.paused = false
   }
 
   const system = await promptContext(run, access)
@@ -597,15 +682,15 @@ export async function executeSteelAgentRun(
     source: 'agent',
     agentId: agent.id,
   }
-  const usage: AiUsageTokens = {
+  const usage: AiUsageTokens = state.pass?.usage ?? {
     inputTokens: 0,
     outputTokens: 0,
     cachedInputTokens: 0,
   }
-  let roundsThisPass = 0
-  let lastText = ''
+  let roundsThisPass = state.pass?.rounds ?? 0
+  let lastText = recovering ? lastAssistantText(state.messages) : ''
   /** A7: cost of the child runs started in this pass (billed to this run). */
-  let delegatedCost = 0
+  let delegatedCost = state.pass?.delegatedCost ?? 0
   /** Tokens spent by the child runs (and theirs), against the chain budget. */
   let delegatedTokens = 0
   let delegationsStarted = 0
@@ -638,6 +723,27 @@ export async function executeSteelAgentRun(
     ]),
   ]
   const readExternal = () => externalSources().length > 0
+
+  /** Saves where the run is; stops this pass when the run is not ours. */
+  const checkpoint = async () => {
+    state.pass = { usage, rounds: roundsThisPass, delegatedCost }
+    const kept = await SteelAgentRunRepository.keepLease(run.id, lease.token, {
+      leaseUntil: lease.fields().leaseUntil,
+      state: serializeRunState(state),
+      externalSources: externalSources(),
+    })
+    if (!kept.ok) throw new RunStoppedError(SAVE_ERROR)
+    if (!kept.value) throw new LeaseLostError()
+  }
+  /** Before anything that must not happen twice. */
+  const opening = async (toolCall: AiToolCall, childRunId?: string) => {
+    state.open = {
+      toolCallId: toolCall.id,
+      toolName: toolCall.name,
+      ...(childRunId && { childRunId }),
+    }
+    await checkpoint()
+  }
 
   let guardSeen = snapshotGuard(call.guard?.report)
   /** A guardrail rule that acted in this run becomes a timeline step. */
@@ -715,47 +821,50 @@ export async function executeSteelAgentRun(
     if (refusal) return refuse(DELEGATION_REFUSAL_MESSAGE[refusal])
     delegationsStarted++
 
-    const created = await SteelAgentRunRepository.create({
-      workspaceId: run.workspaceId,
-      agentId: target.id,
-      triggerType: 'MANUAL',
-      triggerPayload: {
-        task: parsed.task,
-        delegatedBy: {
-          agentId: agent.id,
-          agentName: agent.name,
-          runId: run.id,
+    // Recovering: the child exists and knows its own progress.
+    let childId =
+      state.open?.toolCallId === toolCall.id ? state.open.childRunId : undefined
+    if (!childId) {
+      const created = await SteelAgentRunRepository.create({
+        workspaceId: run.workspaceId,
+        agentId: target.id,
+        triggerType: 'MANUAL',
+        triggerPayload: {
+          task: parsed.task,
+          delegatedBy: {
+            agentId: agent.id,
+            agentName: agent.name,
+            runId: run.id,
+          },
+          // The chain keeps its depth cap and what is left of its budget.
+          maxDepth: limits.maxDepth,
+          ...(chainDeadline !== null && { deadlineAt: chainDeadline }),
+          // ... and the intersection of permissions of whoever mentioned.
+          ...(readMentionPrincipal(run.triggerPayload) && {
+            principal: readMentionPrincipal(run.triggerPayload),
+          }),
+          ...(limits.tokenBudget !== null && {
+            tokenBudget: tokensLeftOf(limits.tokenBudget, tokensSpent()),
+          }),
         },
-        // The chain keeps its depth cap and what is left of its budget.
-        maxDepth: limits.maxDepth,
-        ...(chainDeadline !== null && { deadlineAt: chainDeadline }),
-        // ... and the intersection of permissions of whoever mentioned.
-        ...(readMentionPrincipal(run.triggerPayload) && {
-          principal: readMentionPrincipal(run.triggerPayload),
-        }),
-        ...(limits.tokenBudget !== null && {
-          tokenBudget: tokensLeftOf(limits.tokenBudget, tokensSpent()),
-        }),
-      },
-      startedById: run.startedById,
-      isTest: run.isTest,
-      parentRunId: run.id,
-      depth: run.depth + 1,
-      externalSources: externalSources(),
-    })
-    if (!created.ok) return refuse(created.error.message, false)
+        startedById: run.startedById,
+        isTest: run.isTest,
+        parentRunId: run.id,
+        depth: run.depth + 1,
+        externalSources: externalSources(),
+      })
+      if (!created.ok) return refuse(created.error.message, false)
+      childId = created.value.id
+      await opening(toolCall, childId)
+    }
 
-    const outcome = await executeSteelAgentRun(created.value.id)
-    const child = await SteelAgentRunRepository.findForExecution(
-      created.value.id,
-    )
+    const outcome = await executeSteelAgentRun(childId)
+    const child = await SteelAgentRunRepository.findForExecution(childId)
     const childRun = child.ok ? child.value : null
     delegatedCost += Number(childRun?.costUsd ?? 0)
     delegatedTokens +=
       (childRun?.inputTokens ?? 0) + (childRun?.outputTokens ?? 0)
-    const below = await SteelAgentDelegateRepository.descendantTokens(
-      created.value.id,
-    )
+    const below = await SteelAgentDelegateRepository.descendantTokens(childId)
     if (below.ok) delegatedTokens += below.value
     const status = childRun?.status ?? 'FAILED'
     const text = (
@@ -771,7 +880,7 @@ export async function executeSteelAgentRun(
       ...(succeeded ? {} : { error: text || 'A delegação não foi concluída.' }),
       output: {
         title: `Delegou a “${target.name}”`,
-        childRunId: created.value.id,
+        childRunId: childId,
         childAgentId: target.id,
         childAgentName: target.name,
         childStatus: status,
@@ -833,6 +942,16 @@ export async function executeSteelAgentRun(
   })
   const procedureTurn = procedureStart.ok ? procedureStart.value : null
 
+  /** Recovering: proposals of the interrupted round, by tool call. */
+  const alreadyProposed = new Map<string, AiPendingAction>()
+  const proposedContent = (action: AiPendingAction) =>
+    serializeToolResult({
+      status: 'pending_confirmation',
+      actionId: action.id,
+      summary: (action.preview as unknown as AiToolPreviewDTO).title,
+      note: PENDING_NOTE,
+    })
+
   /** Runs one tool call; returns the content for the model. */
   const handleCall = async (
     toolCall: AiToolCall,
@@ -864,6 +983,8 @@ export async function executeSteelAgentRun(
       return handleDelegation(toolCall)
     }
     if (procedureTurn?.owns(toolCall.name)) {
+      // A step may call the customer's own system.
+      if (!run.isTest) await opening(toolCall)
       return procedureTurn.handle(toolCall)
     }
     const tool = tools.find((t) => t.name === toolCall.name)
@@ -916,6 +1037,14 @@ export async function executeSteelAgentRun(
           : { error: simulated.error.message }),
       })
       return simulated.content
+    }
+
+    const known = alreadyProposed.get(toolCall.id)
+    if (known) {
+      if (!state.pendingActionIds.includes(known.id)) {
+        state.pendingActionIds.push(known.id)
+      }
+      return proposedContent(known)
     }
 
     const configuredMode = modeOf.get(tool.name) ?? 'APPROVAL'
@@ -976,6 +1105,7 @@ export async function executeSteelAgentRun(
       mode = 'APPROVAL'
     }
     if (mode === 'AUTO') {
+      await opening(toolCall)
       const result = await runInSteelAgentContext(
         { agentId: agent.id, runId: run.id },
         () => runTool(tool, ctx, toolCall.arguments),
@@ -1062,12 +1192,23 @@ export async function executeSteelAgentRun(
       pendingActionId: proposed.value.id,
       output: { title: preview.title },
     })
-    return serializeToolResult({
-      status: 'pending_confirmation',
-      actionId: proposed.value.id,
-      summary: preview.title,
-      note: PENDING_NOTE,
-    })
+    return proposedContent(proposed.value)
+  }
+
+  const answerCalls = async (calls: AiToolCall[], forceText: boolean) => {
+    for (const toolCall of calls) {
+      const content = await handleCall(toolCall, forceText)
+      state.messages.push({
+        role: 'tool',
+        toolCallId: toolCall.id,
+        name: toolCall.name,
+        content,
+      })
+      if (state.open) {
+        state.open = null
+        await checkpoint()
+      }
+    }
   }
 
   const totals = () => ({
@@ -1087,8 +1228,77 @@ export async function executeSteelAgentRun(
       usage,
     })
 
+  const pause = async (): Promise<Result<SteelAgentRunOutcome>> => {
+    await SteelAgentRunRepository.update(run.id, {
+      status: 'WAITING_APPROVAL',
+      state: serializeRunState({ ...state, paused: true, pass: null }),
+      ...(lastText && { summary: lastText }),
+      ...totals(),
+    })
+    await record()
+    await notifyAgentApprovalRequested({
+      workspaceId: run.workspaceId,
+      agentId: agent.id,
+      agentName: agent.name,
+      ownerId: agent.ownerId,
+      ...(readMentionPrincipal(run.triggerPayload) && {
+        mentionedById: run.startedById,
+      }),
+      runId: run.id,
+      round: state.round,
+      count: state.pendingActionIds.length,
+    })
+    logger.info(
+      'steel_agents.run_waiting',
+      logFields(
+        { component: 'SteelAgentRunner', workspaceId: run.workspaceId },
+        {
+          agentId: agent.id,
+          runId: run.id,
+          pendingActions: state.pendingActionIds.length,
+        },
+      ),
+    )
+    return ok('waiting')
+  }
+
+  /** Picks up the round the dead worker left; true = nothing left to ask. */
+  const recover = async (): Promise<boolean> => {
+    state.recoveries++
+    if (state.open && !state.open.childRunId) {
+      const { toolCallId, toolName } = state.open
+      const label = tools.find((t) => t.name === toolName)?.label ?? toolName
+      const error = `A execução foi interrompida durante "${label}" e não dá para saber se a ação foi feita. Confira antes de executar de novo.`
+      await step({
+        runId: run.id,
+        kind: 'TOOL',
+        status: 'FAILED',
+        toolName,
+        toolCallId,
+        error,
+      })
+      throw new RunStoppedError(error)
+    }
+    await checkpoint()
+    const actions = await SteelAgentRunRepository.listActions(run.id)
+    if (!actions.ok) throw new RunStoppedError(SAVE_ERROR)
+    for (const action of actions.value) {
+      if (action.toolCallId) alreadyProposed.set(action.toolCallId, action)
+    }
+    const last = state.messages.at(-1)
+    if (last?.role === 'assistant' && !last.toolCalls?.length) return true
+    await answerCalls(
+      unansweredCalls(state.messages),
+      state.round >= agent.maxToolRounds,
+    )
+    alreadyProposed.clear()
+    return false
+  }
+
   try {
-    while (state.round < agent.maxToolRounds) {
+    const answered = recovering && (await recover())
+    if (state.pendingActionIds.length > 0) return await pause()
+    while (!answered && state.round < agent.maxToolRounds) {
       if (!run.isTest && state.round > 0) {
         const live = await SteelAgentPolicyRepository.find(run.workspaceId)
         if (live.ok && live.value?.killedAt) {
@@ -1142,55 +1352,26 @@ export async function executeSteelAgentRun(
       })
 
       state.messages.push(response.message)
-      for (const toolCall of response.toolCalls) {
-        const content = await handleCall(toolCall, forceText)
-        state.messages.push({
-          role: 'tool',
-          toolCallId: toolCall.id,
-          name: toolCall.name,
-          content,
-        })
-      }
-
-      if (state.pendingActionIds.length > 0) {
-        await SteelAgentRunRepository.update(run.id, {
-          status: 'WAITING_APPROVAL',
-          state: state as unknown as Prisma.InputJsonValue,
-          ...(lastText && { summary: lastText }),
-          ...totals(),
-        })
-        await record()
-        await notifyAgentApprovalRequested({
-          workspaceId: run.workspaceId,
-          agentId: agent.id,
-          agentName: agent.name,
-          ownerId: agent.ownerId,
-          ...(readMentionPrincipal(run.triggerPayload) && {
-            mentionedById: run.startedById,
-          }),
-          runId: run.id,
-          round: state.round,
-          count: state.pendingActionIds.length,
-        })
-        logger.info(
-          'steel_agents.run_waiting',
-          logFields(
-            { component: 'SteelAgentRunner', workspaceId: run.workspaceId },
-            {
-              agentId: agent.id,
-              runId: run.id,
-              pendingActions: state.pendingActionIds.length,
-            },
-          ),
-        )
-        return ok('waiting')
-      }
+      await checkpoint()
+      await answerCalls(response.toolCalls, forceText)
+      if (state.pendingActionIds.length > 0) return await pause()
       if (response.toolCalls.length === 0 || forceText) break
     }
   } catch (cause) {
+    if (cause instanceof LeaseLostError) {
+      logger.warn(
+        'steel_agents.lease_lost',
+        logFields(
+          { component: 'SteelAgentRunner', workspaceId: run.workspaceId },
+          { agentId: agent.id, runId: run.id },
+        ),
+      )
+      return ok('noop')
+    }
     const message = cause instanceof Error ? cause.message : String(cause)
+    const stopped = cause instanceof RunStoppedError
     logger.error(
-      'steel_agents.provider_failed',
+      stopped ? 'steel_agents.run_stopped' : 'steel_agents.provider_failed',
       logFields(
         {
           component: 'SteelAgentRunner',
@@ -1202,7 +1383,10 @@ export async function executeSteelAgentRun(
     )
     await SteelAgentRunRepository.update(run.id, {
       status: 'FAILED',
-      error: `${PROVIDER_ERROR}: ${message}`.slice(0, 2_000),
+      error: (stopped ? message : `${PROVIDER_ERROR}: ${message}`).slice(
+        0,
+        2_000,
+      ),
       finishedAt: new Date(),
       state: Prisma.DbNull,
       ...totals(),
@@ -1216,14 +1400,14 @@ export async function executeSteelAgentRun(
         ownerId: agent.ownerId,
         createdById: agent.createdById,
         runId: run.id,
-        error: PROVIDER_ERROR,
+        error: stopped ? message : PROVIDER_ERROR,
       })
     }
     return ok('failed')
   }
 
   await procedureTurn?.close('A execução terminou antes do fim do procedimento')
-  const saved = await SteelAgentRunRepository.update(run.id, {
+  const done = await SteelAgentRunRepository.update(run.id, {
     status: 'SUCCEEDED',
     summary: lastText || EMPTY_SUMMARY,
     finishedAt: new Date(),
@@ -1231,7 +1415,7 @@ export async function executeSteelAgentRun(
     ...totals(),
   })
   await record()
-  if (!saved.ok) return err(saved.error)
+  if (!done.ok) return err(done.error)
 
   logger.info(
     'steel_agents.run_succeeded',
