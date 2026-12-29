@@ -236,4 +236,28 @@ describe('<CrmMailingListsTable /> detail', () => {
     await waitFor(() => expect(importCalls(spy)).toHaveLength(1))
     expect(fetchBody(spy, /l1\/import$/).members).toHaveLength(3)
   })
+
+  it('changes a member status', async () => {
+    const spy = setup([
+      {
+        method: 'PATCH',
+        match: /mailing-lists\/l1\/members\/m1$/,
+        handler: (_u, init) => ({
+          ...MEMBERS[0],
+          ...JSON.parse(String(init?.body)),
+        }),
+      },
+    ])
+    await openDetail()
+    const user = userEvent.setup()
+    await user.click(
+      screen.getByRole('combobox', { name: 'Status de ana@acme.com' }),
+    )
+    await user.click(await screen.findByRole('option', { name: /Bloqueado/ }))
+    await waitFor(() =>
+      expect(fetchBody(spy, /members\/m1$/, 'PATCH')).toEqual({
+        status: 'BLOCKED',
+      }),
+    )
+  })
 })
