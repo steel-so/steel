@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-kb.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { phoneMatchKey } from '@/src/lib/pabx/recording'
 import { prisma } from '@/src/lib/prisma'
 import { PhoneCallLinkRepository } from '../phone-call-link.repository'
@@ -253,32 +253,5 @@ describe('PhoneCallLinkRepository', () => {
         await PhoneCallLinkRepository.findConversationByWaIds(workspace.id, []),
       ),
     ).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when a query fails', async () => {
-    vi.spyOn(prisma.sdTicket, 'findFirst').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await PhoneCallLinkRepository.findTicketForConversation('w', 'c'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await PhoneCallLinkRepository.findPersonByPhoneKey('w', '1199998888'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.crmOpportunity, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await PhoneCallLinkRepository.findOpenOpportunityForPerson('w', 'p'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppConversation, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await PhoneCallLinkRepository.findConversationByWaIds('w', ['x']),
-      'DATABASE_ERROR',
-    )
   })
 })

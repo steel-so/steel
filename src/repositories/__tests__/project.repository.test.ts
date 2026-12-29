@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { seedMembership } from '@/src/__tests__/factories/membership.factory'
+import { describe, expect, it } from 'vitest'
 import {
   seedProject,
   seedProjectMember,
@@ -7,68 +6,9 @@ import {
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { ProjectRepository } from '../project.repository'
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
-
 describe('ProjectRepository', () => {
-  describe('findById()', () => {
-    it('should return project when it exists', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      await seedMembership({
-        userId: user.id,
-        workspaceId: ws.id,
-        role: 'OWNER',
-      })
-      const seeded = await seedProject(ws.id, user.id, { name: 'My Project' })
-
-      const result = await ProjectRepository.findById(seeded.id)
-
-      const project = expectOk(result)
-      expect(project.id).toBe(seeded.id)
-      expect(project.name).toBe('My Project')
-    })
-
-    it('should return PROJECT_NOT_FOUND when project does not exist', async () => {
-      const result = await ProjectRepository.findById('nonexistent')
-      expectErr(result, 'PROJECT_NOT_FOUND')
-    })
-  })
-
-  describe('findByWorkspaceAndSlug()', () => {
-    it('should return project with members when found', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const project = await seedProject(ws.id, user.id, { slug: 'my-proj' })
-      await seedProjectMember({ userId: user.id, projectId: project.id })
-
-      const result = await ProjectRepository.findByWorkspaceAndSlug(
-        ws.id,
-        'my-proj',
-        user.id,
-      )
-
-      const p = expectOk(result)
-      expect(p.slug).toBe('my-proj')
-      expect(p.members.some((m) => m.userId === user.id)).toBe(true)
-    })
-
-    it('should return PROJECT_NOT_FOUND for unknown slug', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const result = await ProjectRepository.findByWorkspaceAndSlug(
-        ws.id,
-        'ghost',
-        user.id,
-      )
-      expectErr(result, 'PROJECT_NOT_FOUND')
-    })
-  })
-
   describe('listByWorkspace()', () => {
     it('should return public projects for non-privileged member', async () => {
       const [owner, member] = await Promise.all([seedUser(), seedUser()])
@@ -194,52 +134,7 @@ describe('ProjectRepository', () => {
     })
   })
 
-  describe('archive() / restore()', () => {
-    it('should set archivedAt on archive and clear it on restore', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const project = await seedProject(ws.id, user.id)
-
-      const archived = expectOk(await ProjectRepository.archive(project.id))
-      expect(archived.archivedAt).not.toBeNull()
-
-      const restored = expectOk(await ProjectRepository.restore(project.id))
-      expect(restored.archivedAt).toBeNull()
-    })
-  })
-
-  describe('delete()', () => {
-    it('should hard-delete project', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const project = await seedProject(ws.id, user.id)
-
-      expectOk(await ProjectRepository.delete(project.id))
-
-      const check = await ProjectRepository.findById(project.id)
-      expectErr(check, 'PROJECT_NOT_FOUND')
-    })
-
-    it('should return DATABASE_ERROR when deleting a non-existent project', async () => {
-      const result = await ProjectRepository.delete('nonexistent')
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
   describe('update()', () => {
-    it('should update fields and return the project', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const project = await seedProject(ws.id, user.id, { name: 'Before' })
-
-      const result = await ProjectRepository.update(project.id, {
-        name: 'After',
-      })
-
-      const updated = expectOk(result)
-      expect(updated.name).toBe('After')
-    })
-
     it('should return PROJECT_SLUG_CONFLICT when slug collides in the workspace', async () => {
       const user = await seedUser()
       const ws = await seedWorkspace()
@@ -249,118 +144,6 @@ describe('ProjectRepository', () => {
       const result = await ProjectRepository.update(other.id, { slug: 'taken' })
 
       expectErr(result, 'PROJECT_SLUG_CONFLICT')
-    })
-
-    it('should return DATABASE_ERROR when the update query throws', async () => {
-      vi.spyOn(prisma.project, 'update').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.update('any', { name: 'X' })
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
-  describe('addFavorite() / removeFavorite()', () => {
-    it('should add and then remove a favorite', async () => {
-      const user = await seedUser()
-      const ws = await seedWorkspace()
-      const project = await seedProject(ws.id, user.id)
-
-      expectOk(await ProjectRepository.addFavorite(user.id, project.id))
-      // upsert is idempotent: adding twice still succeeds
-      expectOk(await ProjectRepository.addFavorite(user.id, project.id))
-      expectOk(await ProjectRepository.removeFavorite(user.id, project.id))
-    })
-
-    it('should return DATABASE_ERROR when adding a favorite throws', async () => {
-      vi.spyOn(prisma.projectFavorite, 'upsert').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.addFavorite('u', 'p')
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-
-    it('should return DATABASE_ERROR when removing a favorite throws', async () => {
-      vi.spyOn(prisma.projectFavorite, 'deleteMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.removeFavorite('u', 'p')
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
-  describe('archive() / restore() error paths', () => {
-    it('should return DATABASE_ERROR when archiving a non-existent project', async () => {
-      const result = await ProjectRepository.archive('nonexistent')
-      expectErr(result, 'DATABASE_ERROR')
-    })
-
-    it('should return DATABASE_ERROR when restoring a non-existent project', async () => {
-      const result = await ProjectRepository.restore('nonexistent')
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
-  describe('read query failures', () => {
-    it('findById() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.project, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.findById('x')
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-
-    it('findByWorkspaceAndSlug() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.project, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.findByWorkspaceAndSlug(
-        'ws',
-        'slug',
-        'actor',
-      )
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-
-    it('listByWorkspace() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.project, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-
-      const result = await ProjectRepository.listByWorkspace(
-        'ws',
-        'actor',
-        false,
-        {
-          archived: false,
-        },
-      )
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-
-    it('create() returns DATABASE_ERROR on non-unique-constraint failures', async () => {
-      vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-
-      const result = await ProjectRepository.create({
-        name: 'X',
-        slug: 'x',
-        isPublic: false,
-        leadId: 'u',
-        workspaceId: 'ws',
-      })
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 })

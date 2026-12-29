@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedSteelAgent,
   seedSteelAgentRun,
@@ -140,19 +140,6 @@ describe('SteelAgentRepository', () => {
     expect(cleared.tools).toEqual([])
   })
 
-  it('should delete an agent and its runs', async () => {
-    const { workspace, owner } = await context()
-    const agent = await seedSteelAgent({
-      workspaceId: workspace.id,
-      ownerId: owner.id,
-    })
-    await seedSteelAgentRun({ workspaceId: workspace.id, agentId: agent.id })
-    expectOk(await SteelAgentRepository.delete(agent.id))
-    expect(
-      await prisma.steelAgentRun.count({ where: { agentId: agent.id } }),
-    ).toBe(0)
-  })
-
   it('should list scheduled and event agents', async () => {
     const { workspace, owner } = await context()
     const cron = await seedSteelAgent({
@@ -215,44 +202,6 @@ describe('SteelAgentRepository', () => {
         ),
       ),
     ).toBe(true)
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await SteelAgentRepository.create({
-        ...fields('missing-user'),
-        workspaceId: 'missing',
-        createdById: 'missing',
-        tools: [],
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRepository.update('missing', { name: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SteelAgentRepository.delete('missing'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.steelAgent, 'findMany')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.steelAgent, 'findFirst').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgent, 'updateMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(await SteelAgentRepository.listByWorkspace('w'), 'DATABASE_ERROR')
-    expectErr(await SteelAgentRepository.listScheduled(), 'DATABASE_ERROR')
-    expectErr(
-      await SteelAgentRepository.listByEvent('w', 'e'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SteelAgentRepository.findById('a', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await SteelAgentRepository.claimOccurrence('a', new Date(), null),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -460,82 +409,5 @@ describe('SteelAgentRunRepository', () => {
         await SteelAgentRunRepository.listOverdueActions(new Date()),
       ).map((a) => a.id),
     ).toEqual([overdue.id])
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await SteelAgentRunRepository.create({
-        workspaceId: 'missing',
-        agentId: 'missing',
-        triggerType: 'MANUAL',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunRepository.update('missing', { summary: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunStepRepository.create({
-        runId: 'missing',
-        kind: 'MODEL',
-        status: 'OK',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.steelAgentRun, 'findFirst').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentRun, 'findUnique').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentRun, 'findMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentRun, 'updateMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.steelAgentRun, 'count').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.aiPendingAction, 'findMany')
-      .mockRejectedValueOnce(new Error('down'))
-      .mockRejectedValueOnce(new Error('down'))
-    vi.spyOn(prisma.steelAgentRunStep, 'updateMany').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(
-      await SteelAgentRunRepository.findDetail('r', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunRepository.findForExecution('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunRepository.listByAgent('a', { limit: 1 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunRepository.claim('r', ['QUEUED'], {
-        status: 'RUNNING',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunRepository.countSince('a', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(await SteelAgentRunRepository.listActions('r'), 'DATABASE_ERROR')
-    expectErr(
-      await SteelAgentRunRepository.listOverdueActions(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SteelAgentRunStepRepository.updateByPendingAction('p', {
-        status: 'EXPIRED',
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

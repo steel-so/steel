@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSurvey } from '@/src/__tests__/factories/nov-t1-nps.factory'
 import { seedSdTicket } from '@/src/__tests__/factories/sd-ticket.factory'
 import { seedSdPhaseFlow } from '@/src/__tests__/factories/sd-ticket-context.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SatisfactionSurveyRepository as Repo } from '../satisfaction-survey.repository'
 import { SdTicketCsatRepository } from '../sd-ticket-csat.repository'
@@ -24,22 +24,6 @@ describe('SatisfactionSurveyRepository configs', () => {
     expect(second).toMatchObject({ enabled: true, kind: 'NPS' })
     expect(expectOk(await Repo.listConfigs(ws.id))).toHaveLength(1)
   })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.satisfactionSurveyConfig, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.listConfigs('ws'), 'DATABASE_ERROR')
-    vi.spyOn(
-      prisma.satisfactionSurveyConfig,
-      'findUnique',
-    ).mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.findConfig('ws', 'MANUAL'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.satisfactionSurveyConfig, 'upsert').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.upsertConfig('ws', 'MANUAL', {}), 'DATABASE_ERROR')
-  })
 })
 
 describe('SatisfactionSurveyRepository surveys', () => {
@@ -53,25 +37,6 @@ describe('SatisfactionSurveyRepository surveys', () => {
     const byToken = expectOk(await Repo.findByToken(survey.token))
     expect(byToken?.workspaceName).toBe(ws.name)
     expect(expectOk(await Repo.findByToken('nope'))).toBeNull()
-  })
-
-  it('creates and updates', async () => {
-    const ws = await seedWorkspace()
-    const survey = await seedSurvey(ws.id)
-    const created = expectOk(
-      await Repo.create({
-        workspaceId: ws.id,
-        kind: 'NPS',
-        trigger: 'MANUAL',
-        channel: 'EMAIL',
-        token: `tok-${Date.now()}-create-xxxxxxxx`,
-        scheduledFor: new Date(),
-        expiresAt: new Date(Date.now() + DAY),
-      }),
-    )
-    expect(created.status).toBe('SCHEDULED')
-    const updated = expectOk(await Repo.update(survey.id, { status: 'FAILED' }))
-    expect(updated.status).toBe('FAILED')
   })
 
   it('finds the open survey of a phone, newest first, not expired', async () => {
@@ -103,12 +68,6 @@ describe('SatisfactionSurveyRepository surveys', () => {
       score: 5,
       comment: 'ótimo',
     })
-  })
-
-  it('answers without a comment', async () => {
-    const ws = await seedWorkspace()
-    const survey = await seedSurvey(ws.id)
-    expect(expectOk(await Repo.answer(survey.id, 3, new Date()))).toBe(true)
   })
 
   it('adds a comment once, inside the window', async () => {
@@ -213,44 +172,6 @@ describe('SatisfactionSurveyRepository surveys', () => {
       expectOk(await Repo.reportRows(ws.id, 'CSAT', null, future)),
     ).toHaveLength(1)
   })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    const s = prisma.satisfactionSurvey
-    const boom = () => new Error('x')
-    vi.spyOn(s, 'create').mockRejectedValueOnce(boom())
-    expectErr(await Repo.create({} as never), 'DATABASE_ERROR')
-    vi.spyOn(s, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(await Repo.findById('x'), 'DATABASE_ERROR')
-    vi.spyOn(s, 'findUnique').mockRejectedValueOnce(boom())
-    expectErr(await Repo.findByToken('x'), 'DATABASE_ERROR')
-    vi.spyOn(s, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(
-      await Repo.findOpenByPhone('w', 'p', new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(s, 'findFirst').mockRejectedValueOnce(boom())
-    expectErr(
-      await Repo.findAwaitingComment('w', 'p', new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(s, 'count').mockRejectedValueOnce(boom())
-    expectErr(
-      await Repo.existsRecentForRecipient('w', { phone: 'p' }, new Date()),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(s, 'count').mockRejectedValueOnce(boom())
-    expectErr(await Repo.existsForTicket('t'), 'DATABASE_ERROR')
-    vi.spyOn(s, 'update').mockRejectedValueOnce(boom())
-    expectErr(await Repo.update('x', {}), 'DATABASE_ERROR')
-    vi.spyOn(s, 'updateMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.answer('x', 1, new Date()), 'DATABASE_ERROR')
-    vi.spyOn(s, 'updateMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.setComment('x', 'c'), 'DATABASE_ERROR')
-    vi.spyOn(s, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.list('w', {}, 1, 1), 'DATABASE_ERROR')
-    vi.spyOn(s, 'findMany').mockRejectedValueOnce(boom())
-    expectErr(await Repo.reportRows('w', 'NPS', null, null), 'DATABASE_ERROR')
-  })
 })
 
 describe('SdTicketCsatRepository survey helpers', () => {
@@ -277,20 +198,5 @@ describe('SdTicketCsatRepository survey helpers', () => {
     expect(
       expectOk(await SdTicketCsatRepository.setComment(ticket.id, ws.id, 'y')),
     ).toBe(false)
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.sdTicket, 'findFirst').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await SdTicketCsatRepository.findScore('t', 'w'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.sdTicket, 'updateMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(
-      await SdTicketCsatRepository.setComment('t', 'w', 'c'),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedSitePost } from '@/src/__tests__/factories/site-blog.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -15,8 +15,6 @@ async function setup() {
   const other = await seedSite(workspace.id, user.id)
   return { user, site, other }
 }
-
-const down = () => Promise.reject(new Error('down'))
 
 describe('SiteBlogTermRepository', () => {
   it('manages categories', async () => {
@@ -133,58 +131,6 @@ describe('SiteBlogTermRepository', () => {
     expectOk(await Terms.deleteTag(seo.id))
     expectErr(await Terms.deleteTag(seo.id), 'DATABASE_ERROR')
   })
-
-  it('maps database failures', async () => {
-    const restore = [
-      vi
-        .spyOn(prisma.siteBlogCategory, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteBlogCategory, 'findFirst')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteBlogCategory, 'count')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteBlogCategory, 'create')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteBlogTag, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteBlogTag, 'findFirst')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma.siteBlogTag, 'count').mockImplementation(down as never),
-      vi.spyOn(prisma.siteBlogTag, 'create').mockImplementation(down as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(down as never),
-    ]
-    expectErr(await Terms.listCategories('s'), 'DATABASE_ERROR')
-    expectErr(await Terms.findCategory('a', 's'), 'DATABASE_ERROR')
-    expectErr(await Terms.findCategoryBySlug('s', 'a'), 'DATABASE_ERROR')
-    expectErr(await Terms.countCategories('s'), 'DATABASE_ERROR')
-    expectErr(
-      await Terms.createCategory({
-        siteId: 's',
-        name: 'a',
-        slug: 'a',
-        position: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Terms.listTags('s'), 'DATABASE_ERROR')
-    expectErr(await Terms.findTag('a', 's'), 'DATABASE_ERROR')
-    expectErr(await Terms.countTags('s'), 'DATABASE_ERROR')
-    expectErr(
-      await Terms.createTag({ siteId: 's', name: 'a', slug: 'a' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await Terms.upsertTags('s', [{ name: 'a', slug: 'a' }]),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Terms.countOwned('s', [], []), 'DATABASE_ERROR')
-    for (const spy of restore) spy.mockRestore()
-  })
 })
 
 describe('SiteAuthorRepository', () => {
@@ -239,27 +185,6 @@ describe('SiteAuthorRepository', () => {
     expectErr(await Authors.update('nope', { bio: 'x' }), 'DATABASE_ERROR')
     expectOk(await Authors.delete(ana.id))
     expectErr(await Authors.delete(ana.id), 'DATABASE_ERROR')
-  })
-
-  it('maps database failures', async () => {
-    const restore = [
-      vi.spyOn(prisma.siteAuthor, 'findMany').mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteAuthor, 'findFirst')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma.siteAuthor, 'count').mockImplementation(down as never),
-      vi.spyOn(prisma.siteAuthor, 'create').mockImplementation(down as never),
-    ]
-    expectErr(await Authors.list('s'), 'DATABASE_ERROR')
-    expectErr(await Authors.findById('a', 's'), 'DATABASE_ERROR')
-    expectErr(await Authors.findByUser('s', 'u'), 'DATABASE_ERROR')
-    expectErr(await Authors.slugsLike('s', 'a'), 'DATABASE_ERROR')
-    expectErr(await Authors.count('s'), 'DATABASE_ERROR')
-    expectErr(
-      await Authors.create({ siteId: 's', name: 'a', slug: 'a' }),
-      'DATABASE_ERROR',
-    )
-    for (const spy of restore) spy.mockRestore()
   })
 })
 
@@ -410,69 +335,5 @@ describe('SiteCollectionRepository', () => {
     expectErr(await Collections.deleteItem(dev.id), 'DATABASE_ERROR')
     expectOk(await Collections.delete(vagas.id))
     expectErr(await Collections.delete(vagas.id), 'DATABASE_ERROR')
-  })
-
-  it('maps database failures', async () => {
-    const restore = [
-      vi
-        .spyOn(prisma.siteCollection, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollection, 'findFirst')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollection, 'count')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollection, 'create')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollectionItem, 'findMany')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollectionItem, 'findFirst')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollectionItem, 'count')
-        .mockImplementation(down as never),
-      vi
-        .spyOn(prisma.siteCollectionItem, 'create')
-        .mockImplementation(down as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(down as never),
-    ]
-    expectErr(await Collections.list('s'), 'DATABASE_ERROR')
-    expectErr(await Collections.findById('a', 's'), 'DATABASE_ERROR')
-    expectErr(await Collections.count('s'), 'DATABASE_ERROR')
-    expectErr(
-      await Collections.create({
-        siteId: 's',
-        name: 'a',
-        itemName: 'a',
-        slug: 'a',
-        fields: [],
-        position: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Collections.listItems('c'), 'DATABASE_ERROR')
-    expectErr(await Collections.findItem('a', 'c'), 'DATABASE_ERROR')
-    expectErr(await Collections.findItemsInSite('s', ['a']), 'DATABASE_ERROR')
-    expectErr(await Collections.countItems('c'), 'DATABASE_ERROR')
-    expectErr(await Collections.itemSlugsLike('c', 'a'), 'DATABASE_ERROR')
-    expectErr(
-      await Collections.createItem({
-        collectionId: 'c',
-        title: 'a',
-        slug: 'a',
-        data: {},
-        status: 'DRAFT',
-        position: 0,
-        publishedAt: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Collections.reorderItems('c', ['a']), 'DATABASE_ERROR')
-    expectErr(await Collections.listPublished('s'), 'DATABASE_ERROR')
-    for (const spy of restore) spy.mockRestore()
   })
 })

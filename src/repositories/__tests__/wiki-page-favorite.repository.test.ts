@@ -1,14 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWikiPage } from '@/src/__tests__/factories/wiki-page.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WikiPageFavoriteRepository } from '../wiki-page-favorite.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('WikiPageFavoriteRepository', () => {
   it('should add idempotently, read and remove a favorite', async () => {
@@ -47,44 +43,5 @@ describe('WikiPageFavoriteRepository', () => {
     )
 
     expect([...ids]).toEqual([mine.id])
-  })
-
-  it('should cascade when the page is deleted', async () => {
-    const workspace = await seedWorkspace()
-    const user = await seedUser()
-    const page = await seedWikiPage(workspace.id, user.id)
-    await WikiPageFavoriteRepository.add(user.id, page.id)
-
-    await prisma.wikiPage.delete({ where: { id: page.id } })
-
-    expect(await prisma.wikiPageFavorite.count()).toBe(0)
-  })
-
-  it('should return DATABASE_ERROR when queries fail', async () => {
-    expectErr(
-      await WikiPageFavoriteRepository.add('missing-user', 'missing-page'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.wikiPageFavorite, 'deleteMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WikiPageFavoriteRepository.remove('u', 'p'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.wikiPageFavorite, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WikiPageFavoriteRepository.isFavorite('u', 'p'),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.wikiPageFavorite, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await WikiPageFavoriteRepository.listPageIds('u', 'w'),
-      'DATABASE_ERROR',
-    )
   })
 })

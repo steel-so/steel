@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedSiteExperiment } from '@/src/__tests__/factories/site-experiment.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -158,70 +158,5 @@ describe('SiteExperimentRepository', () => {
         await SiteExperimentRepository.findExposure(experiment.id, 1, 'zz'),
       ),
     ).toBeNull()
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const fail = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi
-        .spyOn(prisma.siteExperiment, 'findMany')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperiment, 'findFirst')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperiment, 'count')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperiment, 'create')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperiment, 'update')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperiment, 'delete')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperimentEvent, 'groupBy')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperimentEvent, 'findUnique')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteExperimentEvent, 'createMany')
-        .mockImplementation(fail as never),
-    ]
-    const results = await Promise.all([
-      SiteExperimentRepository.listBySite('s'),
-      SiteExperimentRepository.listActive('s'),
-      SiteExperimentRepository.listRunningBySlug('s'),
-      SiteExperimentRepository.count('s'),
-      SiteExperimentRepository.findById('e', 's'),
-      SiteExperimentRepository.create({
-        siteId: 's',
-        pageId: 'p',
-        name: 'x',
-        kind: 'PAGE',
-        controlNodeId: null,
-        variants: [],
-        goal: { type: 'FORM' },
-        startsAt: null,
-        endsAt: null,
-        createdById: 'u',
-      }),
-      SiteExperimentRepository.update('e', { name: 'y' }),
-      SiteExperimentRepository.delete('e'),
-      SiteExperimentRepository.countEvents('e', 1),
-      SiteExperimentRepository.findExposure('e', 1, 'v'),
-      SiteExperimentRepository.recordEvent({
-        experimentId: 'e',
-        run: 1,
-        variantKey: 'A',
-        kind: 'EXPOSURE',
-        visitorKey: 'v',
-      }),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

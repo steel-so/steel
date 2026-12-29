@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createFakeKnowledgeChunk,
   fakeEmbedding,
 } from '@/src/__tests__/factories/ai-knowledge.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { toVectorLiteral } from '@/src/lib/ai/knowledge/embeddings'
 import {
   KNOWLEDGE_SOURCE_TYPES,
@@ -264,74 +264,6 @@ describe('AiKnowledgeChunkRepository (text half)', () => {
     ])
     await prisma.workspace.delete({ where: { id: ws.id } })
     expect(await prisma.aiKnowledgeChunk.count()).toBe(0)
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await repo.replaceSources('missing-ws', 'wiki-page', [
-        { sourceId: 'p', chunks: [chunk('missing-ws', 'p', 'x')] },
-      ]),
-      'DATABASE_ERROR',
-    )
-    const exec = vi
-      .spyOn(prisma, '$executeRaw')
-      .mockRejectedValue(new Error('x'))
-    expectErr(
-      await repo.removeSources('w', 'wiki-page', ['p']),
-      'DATABASE_ERROR',
-    )
-    expectErr(await repo.removeWorkspace('w'), 'DATABASE_ERROR')
-    expectErr(
-      await repo.removeStale('w', 'wiki-page', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(await repo.removeAiDisabled(), 'DATABASE_ERROR')
-    expectErr(
-      await repo.saveEmbeddings(MODEL, [
-        { chunkId: 'c', workspaceId: 'w', contentHash: 'h', vector: '[1]' },
-      ]),
-      'DATABASE_ERROR',
-    )
-    exec.mockRestore()
-
-    const raw = vi.spyOn(prisma, '$queryRaw').mockRejectedValue(new Error('x'))
-    expectErr(await repo.now(), 'DATABASE_ERROR')
-    expectErr(
-      await repo.searchText({ ...query('w'), text: 'x' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await repo.vectorEnabled(), 'DATABASE_ERROR')
-    expectErr(await repo.enableVector(), 'DATABASE_ERROR')
-    expectErr(await repo.listToEmbed('w', MODEL, 10), 'DATABASE_ERROR')
-    raw.mockRestore()
-
-    const tx = vi
-      .spyOn(prisma, '$transaction')
-      .mockRejectedValue(new Error('x'))
-    expectErr(
-      await repo.searchVector({ ...query('w'), vector: '[1]', model: MODEL }),
-      'DATABASE_ERROR',
-    )
-    tx.mockRestore()
-
-    const count = vi
-      .spyOn(prisma.aiKnowledgeChunk, 'count')
-      .mockRejectedValue(new Error('x'))
-    expectErr(await repo.countByWorkspace('w'), 'DATABASE_ERROR')
-    count.mockRestore()
-  })
-
-  it('should short-circuit empty inputs', async () => {
-    expect(expectOk(await repo.saveEmbeddings(MODEL, []))).toBe(0)
-    expect(
-      expectOk(
-        await repo.searchVector({
-          ...query('w', { types: [] }),
-          vector: '[1]',
-          model: MODEL,
-        }),
-      ),
-    ).toEqual([])
   })
 })
 

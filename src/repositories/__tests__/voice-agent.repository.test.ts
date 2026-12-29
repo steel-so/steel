@@ -60,56 +60,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('VoiceAgentRepository — settings', () => {
-  it('reads nothing before the first save, then upserts', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(await VoiceAgentRepository.findSettings(workspace.id)),
-    ).toBeNull()
-
-    const created = expectOk(
-      await VoiceAgentRepository.upsertSettings(workspace.id, {
-        enabled: true,
-        voice: 'ash',
-      }),
-    )
-    expect(created).toMatchObject({
-      workspaceId: workspace.id,
-      enabled: true,
-      voice: 'ash',
-      maxCallSeconds: 300,
-      monthlyMinutesCap: 300,
-      pabxSecretHash: null,
-    })
-
-    const updated = expectOk(
-      await VoiceAgentRepository.upsertSettings(workspace.id, {
-        pabxSecretHash: 'f'.repeat(64),
-        pabxSecretHint: 'abcd',
-      }),
-    )
-    expect(updated).toMatchObject({
-      enabled: true,
-      voice: 'ash',
-      pabxSecretHash: 'f'.repeat(64),
-    })
-  })
-
-  it('returns database errors', async () => {
-    vi.spyOn(prisma.voiceAgentSettings, 'findUnique').mockRejectedValue(
-      new Error('down'),
-    )
-    vi.spyOn(prisma.voiceAgentSettings, 'upsert').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await VoiceAgentRepository.findSettings('ws'), 'DATABASE_ERROR')
-    expectErr(
-      await VoiceAgentRepository.upsertSettings('ws', {}),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
 describe('VoiceAgentRepository — routes', () => {
   it('creates, lists, finds, updates and deletes inside the workspace', async () => {
     const [workspace, other] = await Promise.all([

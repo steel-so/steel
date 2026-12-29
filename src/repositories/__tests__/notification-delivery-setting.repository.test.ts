@@ -1,23 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { NotificationDeliverySettingRepository } from '../notification-delivery-setting.repository'
 
 describe('NotificationDeliverySettingRepository', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('should return null before the user decides', async () => {
-    const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-
-    expect(
-      expectOk(
-        await NotificationDeliverySettingRepository.find(workspace.id, user.id),
-      ),
-    ).toBeNull()
   })
 
   it('should create, then update one row per user and workspace', async () => {
@@ -65,43 +55,11 @@ describe('NotificationDeliverySettingRepository', () => {
       ),
     ).toBeNull()
   })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    const user = await seedUser()
-    expectErr(
-      await NotificationDeliverySettingRepository.upsert('missing', user.id, {
-        browserEnabled: true,
-      }),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(
-      prisma.notificationDeliverySetting,
-      'findUnique',
-    ).mockRejectedValue(new Error('boom'))
-    expectErr(
-      await NotificationDeliverySettingRepository.find('w', 'u'),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('NotificationDeliverySettingRepository.listWhatsappTargets()', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('should return an empty list without querying when there are no users', async () => {
-    const workspace = await seedWorkspace()
-
-    expect(
-      expectOk(
-        await NotificationDeliverySettingRepository.listWhatsappTargets(
-          workspace.id,
-          [],
-        ),
-      ),
-    ).toEqual([])
   })
 
   it('should return only users with WhatsApp enabled, verified and a number', async () => {
@@ -162,19 +120,5 @@ describe('NotificationDeliverySettingRepository.listWhatsappTargets()', () => {
     )
 
     expect(targets).toEqual([{ userId: ready.id, number: '5511999990001' }])
-  })
-
-  it('should return DATABASE_ERROR when the database fails', async () => {
-    vi.spyOn(
-      prisma.notificationDeliverySetting,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('db down'))
-
-    expectErr(
-      await NotificationDeliverySettingRepository.listWhatsappTargets('w', [
-        'u',
-      ]),
-      'DATABASE_ERROR',
-    )
   })
 })

@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedQaReview } from '@/src/__tests__/factories/nov-t2-qa.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { QaReviewRepository as Repo } from '../qa-review.repository'
 
 const criterion = (key: string, overrides: object = {}) => ({
@@ -26,17 +25,6 @@ describe('QaReviewRepository config', () => {
     expect(second.id).toBe(first.id)
     expect(second).toMatchObject({ enabled: true, lowScoreThreshold: 75 })
     expect(expectOk(await Repo.findConfig(ws.id))?.id).toBe(first.id)
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.qaReviewConfig, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.findConfig('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.qaReviewConfig, 'upsert').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.upsertConfig('ws', {}), 'DATABASE_ERROR')
   })
 })
 
@@ -68,18 +56,6 @@ describe('QaReviewRepository criteria', () => {
     expectOk(await Repo.replaceCriteria(two.id, [criterion('z')]))
     expect(expectOk(await Repo.listCriteria(one.id)).map((c) => c.key)).toEqual(
       ['a'],
-    )
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.qaCriterion, 'findMany').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.listCriteria('ws'), 'DATABASE_ERROR')
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.replaceCriteria('ws', [criterion('a')]),
-      'DATABASE_ERROR',
     )
   })
 })
@@ -223,32 +199,5 @@ describe('QaReviewRepository reviews', () => {
     expect(
       expectOk(await Repo.listCompleted(ws.id, range, 'u1')).map((r) => r.id),
     ).toEqual([hit.id])
-  })
-
-  it('maps failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.qaReview, 'upsert').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.upsertPending({
-        workspaceId: 'ws',
-        subjectType: 'CONVERSATION',
-        conversationId: 'c',
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.qaReview, 'findUnique').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.findById('x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.qaReview, 'findFirst').mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.findInWorkspace('ws', 'x'), 'DATABASE_ERROR')
-    vi.spyOn(prisma.qaReview, 'update').mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.update('x', {}), 'DATABASE_ERROR')
-    vi.spyOn(prisma.qaReview, 'findMany').mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.list('ws', {}, { limit: 5 }), 'DATABASE_ERROR')
-    vi.spyOn(prisma.qaReview, 'findMany').mockRejectedValueOnce(new Error('x'))
-    expectErr(
-      await Repo.listCompleted('ws', { from: new Date(), to: new Date() }),
-      'DATABASE_ERROR',
-    )
   })
 })

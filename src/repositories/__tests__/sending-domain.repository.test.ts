@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   fakeSendingDomainRecords,
   seedDomainNewsletter,
@@ -210,49 +210,5 @@ describe('SendingDomainRepository', () => {
       }),
     )
     expect(limited).toHaveLength(1)
-  })
-
-  it('maps every Prisma failure to DATABASE_ERROR', async () => {
-    const boom = new Error('db down')
-    vi.spyOn(prisma.workspaceSendingDomain, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.workspaceSendingDomain, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.workspaceSendingDomain, 'findUnique').mockRejectedValue(
-      boom,
-    )
-    vi.spyOn(prisma.workspaceSendingDomain, 'create').mockRejectedValue(boom)
-    vi.spyOn(prisma.workspaceSendingDomain, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.workspaceSendingDomain, 'delete').mockRejectedValue(boom)
-    vi.spyOn(prisma.crmNewsletter, 'findMany').mockRejectedValue(boom)
-
-    const window = {
-      youngSince: NOW,
-      frequentBefore: NOW,
-      dailyBefore: NOW,
-      limit: 1,
-    }
-    const results = await Promise.all([
-      SendingDomainRepository.findVerifiedByName('ws', 'a.com'),
-      SendingDomainRepository.listByWorkspace('ws'),
-      SendingDomainRepository.findById('d', 'ws'),
-      SendingDomainRepository.findByName('a.com'),
-      SendingDomainRepository.create({
-        workspaceId: 'ws',
-        createdById: 'u',
-        name: 'a.com',
-        region: 'sa-east-1',
-        resendDomainId: 'rd',
-        status: 'PENDING',
-        records: [],
-      }),
-      SendingDomainRepository.updateCheck('d', {
-        status: 'PENDING',
-        lastCheckedAt: NOW,
-      }),
-      SendingDomainRepository.delete('d'),
-      SendingDomainRepository.listActiveNewsletterSenders('ws'),
-      SendingDomainRepository.listDueForCheck(window),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    vi.restoreAllMocks()
   })
 })

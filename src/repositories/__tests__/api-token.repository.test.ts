@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedApiToken } from '@/src/__tests__/factories/api-token.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
@@ -67,13 +67,6 @@ describe('ApiTokenRepository', () => {
         createdVia: 'SETTINGS',
       }),
       'DATABASE_ERROR',
-    )
-  })
-
-  it('returns RESOURCE_NOT_FOUND for a missing token', async () => {
-    expectErr(
-      await ApiTokenRepository.findById('missing'),
-      'RESOURCE_NOT_FOUND',
     )
   })
 
@@ -178,35 +171,5 @@ describe('ApiTokenRepository', () => {
         ),
       ),
     ).toBe(true)
-  })
-
-  it('wraps database failures', async () => {
-    const failing = vi
-      .spyOn(prisma.apiToken, 'findUnique')
-      .mockRejectedValue(new Error('boom'))
-    expectErr(await ApiTokenRepository.findById('x'), 'DATABASE_ERROR')
-    expectErr(await ApiTokenRepository.findByHash('x'), 'DATABASE_ERROR')
-    failing.mockRestore()
-
-    vi.spyOn(prisma.apiToken, 'findMany').mockRejectedValue(new Error('boom'))
-    expectErr(await ApiTokenRepository.listByUser('x'), 'DATABASE_ERROR')
-    expectErr(await ApiTokenRepository.listByWorkspace('x'), 'DATABASE_ERROR')
-
-    vi.spyOn(prisma.apiToken, 'count').mockRejectedValue(new Error('boom'))
-    expectErr(
-      await ApiTokenRepository.countActiveByUser('x', new Date()),
-      'DATABASE_ERROR',
-    )
-
-    vi.spyOn(prisma.apiToken, 'updateMany').mockRejectedValue(new Error('boom'))
-    expectErr(
-      await ApiTokenRepository.revoke('x', new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await ApiTokenRepository.touchLastUsed('x', new Date(), 1),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
   })
 })

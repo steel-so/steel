@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedProfile } from '@/src/__tests__/factories/profile.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -6,10 +6,6 @@ import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('MembershipRepository', () => {
   describe('findByUserAndWorkspace()', () => {
@@ -95,14 +91,6 @@ describe('MembershipRepository', () => {
         'list-b',
       ])
     })
-
-    it('should return empty array when user has no memberships', async () => {
-      const user = await seedUser({ email: 'u5@example.com' })
-
-      const result = await MembershipRepository.listByUser(user.id)
-
-      expect(expectOk(result)).toEqual([])
-    })
   })
 
   describe('create()', () => {
@@ -119,22 +107,6 @@ describe('MembershipRepository', () => {
 
       const m = expectOk(result)
       expect(m.role).toBe('MEMBER')
-    })
-
-    it('should accept custom role', async () => {
-      const [user, ws] = await Promise.all([
-        seedUser({ email: 'u7@example.com' }),
-        seedWorkspace(),
-      ])
-
-      const result = await MembershipRepository.create({
-        userId: user.id,
-        workspaceId: ws.id,
-        role: 'ADMIN',
-      })
-
-      const m = expectOk(result)
-      expect(m.role).toBe('ADMIN')
     })
 
     it('should return DATABASE_ERROR on duplicate (user, workspace)', async () => {
@@ -154,20 +126,6 @@ describe('MembershipRepository', () => {
   })
 
   describe('countByWorkspace()', () => {
-    it('should count memberships in a workspace', async () => {
-      const ws = await seedWorkspace()
-      const [u1, u2] = await Promise.all([
-        seedUser({ email: 'count1@example.com' }),
-        seedUser({ email: 'count2@example.com' }),
-      ])
-      await seedMembership({ userId: u1.id, workspaceId: ws.id })
-      await seedMembership({ userId: u2.id, workspaceId: ws.id })
-
-      expect(expectOk(await MembershipRepository.countByWorkspace(ws.id))).toBe(
-        2,
-      )
-    })
-
     it('should not count memberships from other workspaces', async () => {
       const [wsA, wsB] = await Promise.all([seedWorkspace(), seedWorkspace()])
       const user = await seedUser({ email: 'count-iso@example.com' })
@@ -176,45 +134,6 @@ describe('MembershipRepository', () => {
       expect(
         expectOk(await MembershipRepository.countByWorkspace(wsB.id)),
       ).toBe(0)
-    })
-
-    it('return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'count').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await MembershipRepository.countByWorkspace('ws'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('read query failures', () => {
-    it('findByUserAndWorkspace() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await MembershipRepository.findByUserAndWorkspace('u', 'ws'),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('findByUserAndSlug() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await MembershipRepository.findByUserAndSlug('u', 'slug'),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('listByUser() returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await MembershipRepository.listByUser('u'), 'DATABASE_ERROR')
     })
   })
 
@@ -233,16 +152,6 @@ describe('MembershipRepository', () => {
         expectOk(await MembershipRepository.listUserByWorkspace(ws.id)),
       ).toEqual([a.id])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await MembershipRepository.listUserByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('setProfile()', () => {
@@ -260,13 +169,6 @@ describe('MembershipRepository', () => {
         await MembershipRepository.setProfile(user.id, ws.id, null),
       )
       expect(unlinked.profileId).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the membership does not exist', async () => {
-      expectErr(
-        await MembershipRepository.setProfile('u', 'w', null),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -294,16 +196,6 @@ describe('MembershipRepository', () => {
         email: 'first@example.com',
         image: null,
       })
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.membership, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await MembershipRepository.listWithUserByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

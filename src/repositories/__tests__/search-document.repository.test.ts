@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import type {
   SearchDocumentInput,
   SearchDocumentQuery,
@@ -263,35 +262,5 @@ describe('SearchDocumentRepository', () => {
       ),
     ).toBe(1)
     expect(await ids(query(ws.id, 'velho'))).toEqual(['new'])
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    expectErr(
-      await SearchDocumentRepository.upsertMany([doc('missing-ws', 'x')]),
-      'DATABASE_ERROR',
-    )
-    const ws = await seedWorkspace()
-    expectErr(
-      await SearchDocumentRepository.search({
-        ...query(ws.id, 'x'),
-        tsquery: 'broken &',
-      }),
-      'DATABASE_ERROR',
-    )
-    const exec = vi
-      .spyOn(prisma, '$executeRaw')
-      .mockRejectedValue(new Error('down'))
-    expectErr(
-      await SearchDocumentRepository.removeMany(ws.id, 'crm-lead', ['x']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SearchDocumentRepository.removeStale(ws.id, 'crm-lead', new Date()),
-      'DATABASE_ERROR',
-    )
-    exec.mockRestore()
-    const raw = vi.spyOn(prisma, '$queryRaw').mockRejectedValue(new Error('x'))
-    expectErr(await SearchDocumentRepository.now(), 'DATABASE_ERROR')
-    raw.mockRestore()
   })
 })

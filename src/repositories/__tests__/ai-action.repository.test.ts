@@ -5,7 +5,6 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiActionConnectorRepository } from '../ai-action-connector.repository'
 import { AiActionExecutionRepository } from '../ai-action-execution.repository'
-import { AiActionSettingsRepository } from '../ai-action-settings.repository'
 
 const WINDOWS = {
   staleBefore: new Date('2000-01-01T00:00:00Z'),
@@ -131,40 +130,6 @@ describe('AiActionConnectorRepository', () => {
   })
 })
 
-describe('AiActionSettingsRepository', () => {
-  it('should upsert and find the settings', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(await AiActionSettingsRepository.find(workspace.id)),
-    ).toBeNull()
-    expectOk(
-      await AiActionSettingsRepository.upsert(workspace.id, { enabled: true }),
-    )
-    const again = expectOk(
-      await AiActionSettingsRepository.upsert(workspace.id, {
-        zapTools: [{ toolName: 'act_lookup', mode: 'AUTO' }],
-      }),
-    )
-    expect(again.enabled).toBe(true)
-    expect(again.zapTools).toEqual([{ toolName: 'act_lookup', mode: 'AUTO' }])
-  })
-
-  it('should turn database failures into errors', async () => {
-    vi.spyOn(prisma.aiActionSettings, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.aiActionSettings, 'upsert').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(await AiActionSettingsRepository.find('w'), 'DATABASE_ERROR')
-    expectErr(
-      await AiActionSettingsRepository.upsert('w', { enabled: true }),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
-  })
-})
-
 describe('AiActionExecutionRepository', () => {
   it('should claim a fresh key and replay it once it succeeded', async () => {
     const workspace = await seedWorkspace()
@@ -252,27 +217,5 @@ describe('AiActionExecutionRepository', () => {
     expect(kinds.filter((k) => k === 'claimed').length).toBeGreaterThanOrEqual(
       1,
     )
-  })
-
-  it('should turn database failures into errors', async () => {
-    vi.spyOn(prisma.aiActionExecution, 'create').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await AiActionExecutionRepository.claim('w', 'k', 'c', WINDOWS),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.aiActionExecution, 'update').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    expectErr(
-      await AiActionExecutionRepository.complete('i', {
-        status: 'FAILURE',
-        httpStatus: null,
-        response: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
   })
 })

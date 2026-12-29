@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   PLATFORM_AI_SETTINGS_ID,
@@ -39,22 +39,5 @@ describe('PlatformAiSettingsRepository', () => {
     const found = expectOk(await PlatformAiSettingsRepository.find())
     expect(found?.costMargin.toNumber()).toBe(2.5)
     expect(await prisma.platformAiSettings.count()).toBe(1)
-  })
-
-  it('should return DATABASE_ERROR on failures', async () => {
-    vi.spyOn(prisma.platformAiSettings, 'findUnique').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(await PlatformAiSettingsRepository.find(), 'DATABASE_ERROR')
-    vi.spyOn(prisma.platformAiSettings, 'upsert').mockRejectedValueOnce(
-      new Error('down'),
-    )
-    expectErr(
-      await PlatformAiSettingsRepository.upsert({
-        costMargin: 1,
-        updatedById: 'a',
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

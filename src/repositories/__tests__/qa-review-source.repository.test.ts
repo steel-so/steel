@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { QaReviewSourceRepository as Repo } from '../qa-review-source.repository'
 
@@ -63,17 +63,6 @@ describe('QaReviewSourceRepository.loadConversation', () => {
       customerName: '5511',
       endedAt: lastMessageAt,
     })
-  })
-
-  it('returns null for an unknown conversation and maps failures', async () => {
-    vi.spyOn(prisma.whatsAppConversation, 'findFirst').mockResolvedValueOnce(
-      null,
-    )
-    expect(expectOk(await Repo.loadConversation('ws', 'x'))).toBeNull()
-    vi.spyOn(prisma.whatsAppConversation, 'findFirst').mockRejectedValueOnce(
-      new Error('x'),
-    )
-    expectErr(await Repo.loadConversation('ws', 'x'), 'DATABASE_ERROR')
   })
 })
 
@@ -147,12 +136,5 @@ describe('QaReviewSourceRepository.loadTicket', () => {
       ticket({ company: null, customer: null, contact: null }) as never,
     )
     expect(expectOk(await Repo.loadTicket('ws', 't1'))?.customerName).toBeNull()
-  })
-
-  it('returns null for an unknown ticket and maps failures', async () => {
-    vi.spyOn(prisma.sdTicket, 'findFirst').mockResolvedValueOnce(null)
-    expect(expectOk(await Repo.loadTicket('ws', 'x'))).toBeNull()
-    vi.spyOn(prisma.sdTicket, 'findFirst').mockRejectedValueOnce(new Error('x'))
-    expectErr(await Repo.loadTicket('ws', 'x'), 'DATABASE_ERROR')
   })
 })

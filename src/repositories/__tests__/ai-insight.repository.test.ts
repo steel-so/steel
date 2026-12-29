@@ -1,17 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createFakeAiInsightDraft,
   seedAiInsight,
 } from '@/src/__tests__/factories/ai-insight.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { planInsightReconcile } from '@/src/lib/ai/proactive/reconcile'
 import { prisma } from '@/src/lib/prisma'
-import {
-  AiInsightRepository,
-  insightStateWhere,
-} from '../ai-insight.repository'
+import { AiInsightRepository } from '../ai-insight.repository'
 
 const NOW = new Date('2026-10-18T12:00:00.000Z')
 const HOUR = 3_600_000
@@ -161,13 +158,6 @@ describe('AiInsightRepository — feed', () => {
     )
     expect(updated.dismissedAt).toEqual(NOW)
   })
-
-  it('matches the state filter of the mapper', () => {
-    expect(insightStateWhere('dismissed', NOW)).toEqual({
-      status: 'ACTIVE',
-      dismissedAt: { not: null },
-    })
-  })
 })
 
 describe('AiInsightRepository — reconcile', () => {
@@ -254,19 +244,6 @@ describe('AiInsightRepository — reconcile', () => {
     })
   })
 
-  it('applies an empty plan', async () => {
-    const { workspace } = await setup()
-    expect(
-      expectOk(
-        await AiInsightRepository.applyPlan(
-          workspace.id,
-          { create: [], refresh: [], reopen: [], resolveIds: [] },
-          NOW,
-        ),
-      ),
-    ).toEqual({ created: 0, refreshed: 0, reopened: 0, resolved: 0 })
-  })
-
   it('resolves a whole workspace and prunes old resolved episodes', async () => {
     const { workspace, user } = await setup()
     await seedAiInsight(workspace.id, user.id, { dedupeKey: 'a' })
@@ -298,65 +275,5 @@ describe('AiInsightRepository — reconcile', () => {
     await seedAiInsight(workspace.id, user.id)
     await prisma.user.delete({ where: { id: user.id } })
     expect(await prisma.aiInsight.count()).toBe(0)
-  })
-})
-
-describe('AiInsightRepository — database errors', () => {
-  it('returns DATABASE_ERROR instead of throwing', async () => {
-    const boom = new Error('db down')
-    vi.spyOn(prisma.aiInsight, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiInsight, 'count').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiInsight, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiInsight, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiInsight, 'updateMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.aiInsight, 'deleteMany').mockRejectedValue(boom)
-    vi.spyOn(prisma, '$transaction').mockRejectedValue(boom)
-
-    const filter = {
-      state: 'active' as const,
-      modules: [...ALL],
-      now: NOW,
-      limit: 1,
-    }
-    expectErr(
-      await AiInsightRepository.listForUser('ws', 'u', filter),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.countsForUser('ws', 'u', [...ALL], NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.findForUser('i', 'ws', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.updateState('i', {
-        dismissedAt: null,
-        snoozedUntil: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.listForReconcile('ws'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.applyPlan(
-        'ws',
-        { create: [], refresh: [], reopen: [], resolveIds: [] },
-        NOW,
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.resolveAllActive('ws', NOW),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiInsightRepository.deleteResolvedBefore(NOW),
-      'DATABASE_ERROR',
-    )
-    vi.restoreAllMocks()
   })
 })

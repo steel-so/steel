@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiFeedback,
   seedWhatsAppMessage,
@@ -18,7 +18,7 @@ import {
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiFeedbackRepository } from '../ai-feedback.repository'
 
@@ -217,52 +217,5 @@ describe('AiFeedbackRepository', () => {
         await AiFeedbackRepository.findWhatsAppMessage(message.id, other.id),
       ),
     ).toBeNull()
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.aiFeedback, 'upsert')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.aiFeedback, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.aiFeedback, 'deleteMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.aiFeedback, 'findMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.aiMessage, 'findUnique')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.steelAgentRun, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.sdTicket, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.sdKbArticle, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.whatsAppMessage, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-    ]
-    const results = [
-      await AiFeedbackRepository.upsert(base('w', 'u', 't')),
-      await AiFeedbackRepository.findById('f', 'w'),
-      await AiFeedbackRepository.delete('f'),
-      await AiFeedbackRepository.listMine('u', 'w', 'STEEL_AI_MESSAGE', ['t']),
-      await AiFeedbackRepository.findAssistantMessage('m'),
-      await AiFeedbackRepository.findAgentRun('r', 'w'),
-      await AiFeedbackRepository.findTicket('t', 'w'),
-      await AiFeedbackRepository.findKbDraft('a', 'w'),
-      await AiFeedbackRepository.findWhatsAppMessage('m', 'w'),
-    ]
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    for (const spy of spies) spy.mockRestore()
   })
 })

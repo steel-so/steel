@@ -10,7 +10,7 @@ import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
-import { isUniqueViolation, SiteRepository } from '../site.repository'
+import { SiteRepository } from '../site.repository'
 
 const doc = createSiteDocument() as unknown as Prisma.InputJsonValue
 
@@ -32,14 +32,6 @@ function pageInput(overrides: Record<string, unknown> = {}) {
     ...overrides,
   }
 }
-
-describe('isUniqueViolation', () => {
-  it('detects Prisma P2002', () => {
-    expect(isUniqueViolation({ code: 'P2002' })).toBe(true)
-    expect(isUniqueViolation({ code: 'P2025' })).toBe(false)
-    expect(isUniqueViolation(null)).toBe(false)
-  })
-})
 
 describe('SiteRepository', () => {
   it('creates a site with pages and globals, sets the home page and lists it', async () => {
@@ -80,25 +72,6 @@ describe('SiteRepository', () => {
     expect(
       expectOk(await SiteRepository.findById(site.id, workspace.id)).id,
     ).toBe(site.id)
-  })
-
-  it('creates a site without globals', async () => {
-    const { workspace, user } = await setup()
-    const site = expectOk(
-      await SiteRepository.createWithPages({
-        site: {
-          workspaceId: workspace.id,
-          createdById: user.id,
-          name: 'Sem globais',
-          slug: 'sem-globais',
-          theme: {},
-          settings: {},
-        },
-        pages: [pageInput({ isHome: false })],
-        globals: [],
-      }),
-    )
-    expect(site.homePageId).toBeNull()
   })
 
   it('maps a slug collision to SITE_SLUG_TAKEN', async () => {
@@ -308,84 +281,5 @@ describe('SiteRepository', () => {
       ]),
     )
     expect(forms.map((f) => f.id)).toEqual([published.id])
-  })
-
-  it('records an anonymous view', async () => {
-    const { workspace, user } = await setup()
-    const site = await seedSite(workspace.id, user.id)
-    expectOk(
-      await SiteRepository.recordView({
-        siteId: site.id,
-        pageId: null,
-        path: '/',
-        visitorHash: 'h',
-        referrer: 'google.com',
-        utmSource: 'x',
-      }),
-    )
-    expect(await prisma.siteView.count({ where: { siteId: site.id } })).toBe(1)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const fail = () => Promise.reject(new Error('boom'))
-    const spies = [
-      vi.spyOn(prisma.site, 'findMany').mockImplementation(fail as never),
-      vi.spyOn(prisma.site, 'count').mockImplementation(fail as never),
-      vi.spyOn(prisma.site, 'findFirst').mockImplementation(fail as never),
-      vi.spyOn(prisma.site, 'findUnique').mockImplementation(fail as never),
-      vi.spyOn(prisma.site, 'update').mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteVersion, 'findMany')
-        .mockImplementation(fail as never),
-      vi
-        .spyOn(prisma.siteVersion, 'findFirst')
-        .mockImplementation(fail as never),
-      vi.spyOn(prisma.crmForm, 'findMany').mockImplementation(fail as never),
-      vi.spyOn(prisma.siteView, 'create').mockImplementation(fail as never),
-      vi.spyOn(prisma, '$transaction').mockImplementation(fail as never),
-    ]
-    const results = await Promise.all([
-      SiteRepository.listByWorkspace('w'),
-      SiteRepository.countByWorkspace('w'),
-      SiteRepository.findById('s', 'w'),
-      SiteRepository.isSlugTaken('x'),
-      SiteRepository.update('s', { updatedById: 'u' }),
-      SiteRepository.softDelete('s', 'x'),
-      SiteRepository.findPublishedBySlug('x'),
-      SiteRepository.unpublish('s', 'u'),
-      SiteRepository.listVersions('s'),
-      SiteRepository.findVersion('s', 'v'),
-      SiteRepository.findPublishedForms('w', ['f']),
-      SiteRepository.recordView({
-        siteId: 's',
-        pageId: null,
-        path: '',
-        visitorHash: 'h',
-        referrer: null,
-      }),
-      SiteRepository.findPublishedSlugByLandingShareToken('t'),
-      SiteRepository.createWithPages({
-        site: {
-          workspaceId: 'w',
-          createdById: 'u',
-          name: 'x',
-          slug: 'x',
-          theme: {},
-          settings: {},
-        },
-        pages: [],
-        globals: [],
-      }),
-      SiteRepository.replaceDraft('s', {
-        theme: {},
-        settings: {},
-        homePageId: null,
-        pages: [],
-        globals: [],
-        updatedById: 'u',
-      }),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

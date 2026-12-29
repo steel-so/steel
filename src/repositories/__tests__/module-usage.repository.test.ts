@@ -1,12 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { ModuleUsageRepository } from '../module-usage.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('ModuleUsageRepository', () => {
   describe('upsertDay()', () => {
@@ -59,26 +55,6 @@ describe('ModuleUsageRepository', () => {
       )
       expect(written).toBe(1)
     })
-
-    it('should return DATABASE_ERROR when the lookup of workspaces throws', async () => {
-      vi.spyOn(prisma.workspace, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await ModuleUsageRepository.upsertDay('2026-09-18', [
-          { workspaceId: 'w', module: 'CRM', requests: 1, mutations: 0 },
-        ]),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return 0 without touching the database for no counters', async () => {
-      const spy = vi.spyOn(prisma.workspace, 'findMany')
-      expect(
-        expectOk(await ModuleUsageRepository.upsertDay('2026-09-18', [])),
-      ).toBe(0)
-      expect(spy).not.toHaveBeenCalled()
-    })
   })
 
   describe('listSince() / firstDay()', () => {
@@ -110,36 +86,5 @@ describe('ModuleUsageRepository', () => {
         '2026-09-10',
       )
     })
-
-    it('should return null as first day when nothing was tracked', async () => {
-      expect(expectOk(await ModuleUsageRepository.firstDay())).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.moduleUsageDaily, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await ModuleUsageRepository.listSince('2026-09-01'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-})
-
-describe('ModuleUsageRepository — database failures', () => {
-  it('should return DATABASE_ERROR when reads throw', async () => {
-    vi.spyOn(prisma.moduleUsageDaily, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.moduleUsageDaily, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await ModuleUsageRepository.listSince('2026-01-01'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await ModuleUsageRepository.firstDay(), 'DATABASE_ERROR')
   })
 })

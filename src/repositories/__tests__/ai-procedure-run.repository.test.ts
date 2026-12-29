@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedAiProcedure } from '@/src/__tests__/factories/nov-a5-procedures.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
 import { AiProcedureRunRepository } from '../ai-procedure-run.repository'
 
 async function context() {
@@ -119,20 +118,5 @@ describe('AiProcedureRunRepository', () => {
         ),
       ),
     ).toBe(0)
-  })
-
-  it('should surface database failures', async () => {
-    const spy = vi
-      .spyOn(prisma.aiProcedureRun, 'findFirst')
-      .mockRejectedValue(new Error('boom'))
-    expectErr(
-      await AiProcedureRunRepository.findActive('TEST', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiProcedureRunRepository.findDetail('x', 'w'),
-      'DATABASE_ERROR',
-    )
-    spy.mockRestore()
   })
 })

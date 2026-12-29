@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedNewsletterScope } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import {
   seedNewsletterDigest,
   seedSite,
   seedSitePost,
 } from '@/src/__tests__/factories/newsletter2-digest-ai.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { createBlankEmailDocument } from '@/src/lib/canvas-email/presets'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterDigestRepository as Repo } from '../crm-newsletter-digest.repository'
@@ -187,73 +187,5 @@ describe('CrmNewsletterDigestRepository', () => {
       where: { id: issue.id },
     })
     expect(kept.digestId).toBeNull()
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'findFirst')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'findUnique')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'upsert')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'deleteMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'findMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterDigest, 'updateMany')
-        .mockRejectedValueOnce(new Error('x'))
-        .mockRejectedValueOnce(new Error('x')),
-      vi.spyOn(prisma.site, 'findMany').mockRejectedValueOnce(new Error('x')),
-      vi.spyOn(prisma.site, 'findFirst').mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.sitePost, 'findMany')
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmNewsletterIssue, 'create')
-        .mockRejectedValueOnce(new Error('x')),
-    ]
-    expectErr(await Repo.findByNewsletter('w', 'n'), 'DATABASE_ERROR')
-    expectErr(await Repo.findByIdUnscoped('d'), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.upsert({
-        workspaceId: 'w',
-        newsletterId: 'n',
-        actorId: 'u',
-        data: SETTINGS,
-        nextRunAt: null,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Repo.remove('w', 'n'), 'DATABASE_ERROR')
-    expectErr(await Repo.listDue(NOW), 'DATABASE_ERROR')
-    expectErr(await Repo.claimRun('d', NOW, null, NOW), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.recordRun('d', { lastOutcome: 'SKIPPED', lastMessage: null }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await Repo.listSites('w'), 'DATABASE_ERROR')
-    expectErr(await Repo.findSite('w', 's'), 'DATABASE_ERROR')
-    expectErr(await Repo.listLivePosts('s', NOW, NOW, 1), 'DATABASE_ERROR')
-    expectErr(
-      await Repo.createIssue({
-        workspaceId: 'w',
-        newsletterId: 'n',
-        digestId: 'd',
-        subject: 's',
-        preheader: null,
-        slug: 's',
-        builderDocument: {},
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

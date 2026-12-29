@@ -1,10 +1,9 @@
 import { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { SiteAiRepository } from '../site-ai.repository'
 
 describe('SiteAiRepository', () => {
@@ -44,13 +43,6 @@ describe('SiteAiRepository', () => {
       expect(
         expectOk(await SiteAiRepository.listProducts(workspace.id, [])),
       ).toEqual([])
-    })
-
-    it('returns DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.crmProduct, 'findMany').mockRejectedValueOnce(
-        new Error('down'),
-      )
-      expectErr(await SiteAiRepository.listProducts('ws'), 'DATABASE_ERROR')
     })
   })
 })

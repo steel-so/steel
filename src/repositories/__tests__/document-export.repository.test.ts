@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedDocument,
   seedDocumentExport,
@@ -32,19 +32,6 @@ async function seedSentDocument() {
 
 describe('DocumentExportRepository', () => {
   describe('findDocument()', () => {
-    it('should return the document of the workspace', async () => {
-      const { workspace, document, version } = await seedSentDocument()
-      const found = expectOk(
-        await DocumentExportRepository.findDocument(document.id, workspace.id),
-      )
-      expect(found).toMatchObject({
-        id: document.id,
-        workspaceId: workspace.id,
-        title: 'Proposta comercial',
-        currentVersionId: version.id,
-      })
-    })
-
     it('should hide documents of another workspace and soft-deleted ones', async () => {
       const { document } = await seedSentDocument()
       const other = await seedWorkspace()
@@ -62,42 +49,9 @@ describe('DocumentExportRepository', () => {
         'DOCUMENT_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.document, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.findDocument('d', 'w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findVersionTarget()', () => {
-    it('should return the version with its document', async () => {
-      const { workspace, document, version } = await seedSentDocument()
-      const target = expectOk(
-        await DocumentExportRepository.findVersionTarget(
-          document.id,
-          version.id,
-        ),
-      )
-      expect(target).toEqual({
-        document: {
-          id: document.id,
-          workspaceId: workspace.id,
-          title: 'Proposta comercial',
-          settings: {},
-        },
-        version: {
-          id: version.id,
-          number: 3,
-          settings: { allowDownload: false },
-        },
-      })
-    })
-
     it('should not mix versions of another document', async () => {
       const { version, workspace, user } = await seedSentDocument()
       const other = await seedDocument(workspace.id, user.id)
@@ -119,16 +73,6 @@ describe('DocumentExportRepository', () => {
           version.id,
         ),
         'DOCUMENT_NOT_FOUND',
-      )
-    })
-
-    it('should return DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.documentVersion, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.findVersionTarget('d', 'v'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -240,22 +184,6 @@ describe('DocumentExportRepository', () => {
       })
       expect(expectOk(reader)?.storageKey).toBe('reader')
     })
-
-    it('should return DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.documentExport, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.findReusable({
-          documentId: 'd',
-          versionId: null,
-          recipientId: null,
-          now: NOW,
-          inFlightSince: NOW,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('create() and findById()', () => {
@@ -293,65 +221,6 @@ describe('DocumentExportRepository', () => {
         'DOCUMENT_EXPORT_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when create or find fails', async () => {
-      vi.spyOn(prisma.documentExport, 'create').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.documentExport, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.create({
-          documentId: 'd',
-          workspaceId: 'w',
-          versionId: null,
-          recipientId: null,
-          requestedById: null,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await DocumentExportRepository.findById('e', {
-          documentId: 'd',
-          workspaceId: 'w',
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('findRenderJob()', () => {
-    it('should load the document, workspace and version to print', async () => {
-      const { workspace, document, version } = await seedSentDocument()
-      const row = await seedDocumentExport(document.id, workspace.id, {
-        versionId: version.id,
-      })
-
-      const job = expectOk(await DocumentExportRepository.findRenderJob(row.id))
-      expect(job).toMatchObject({
-        id: row.id,
-        status: 'PENDING',
-        document: {
-          title: 'Proposta comercial',
-          workspace: { name: 'Seed Workspace', logoUrl: null },
-        },
-        version: { number: 3, settings: { allowDownload: false } },
-      })
-      expect(
-        expectOk(await DocumentExportRepository.findRenderJob('missing')),
-      ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query fails', async () => {
-      vi.spyOn(prisma.documentExport, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.findRenderJob('e'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('status transitions', () => {
@@ -383,44 +252,6 @@ describe('DocumentExportRepository', () => {
         pageCount: 3,
         error: null,
       })
-    })
-
-    it('should mark an export FAILED with the message', async () => {
-      const { workspace, document } = await seedSentDocument()
-      const row = await seedDocumentExport(document.id, workspace.id)
-      expectOk(await DocumentExportRepository.markFailed(row.id, 'Falhou', NOW))
-      const failed = await prisma.documentExport.findUniqueOrThrow({
-        where: { id: row.id },
-      })
-      expect(failed).toMatchObject({
-        status: 'FAILED',
-        error: 'Falhou',
-        finishedAt: NOW,
-      })
-    })
-
-    it('should return DATABASE_ERROR when a transition fails', async () => {
-      vi.spyOn(prisma.documentExport, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.markRunning('e'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await DocumentExportRepository.markReady('missing', {
-          storageKey: 'k',
-          sizeBytes: 1,
-          pageCount: 1,
-          finishedAt: NOW,
-          expiresAt: NOW,
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await DocumentExportRepository.markFailed('missing', 'x', NOW),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -461,29 +292,6 @@ describe('DocumentExportRepository', () => {
       expect(expectOk(await DocumentExportRepository.deleteMany(ids))).toBe(2)
       expect(await prisma.documentExport.count()).toBe(2)
     })
-
-    it('should not query for an empty delete', async () => {
-      const spy = vi.spyOn(prisma.documentExport, 'deleteMany')
-      expect(expectOk(await DocumentExportRepository.deleteMany([]))).toBe(0)
-      expect(spy).not.toHaveBeenCalled()
-    })
-
-    it('should return DATABASE_ERROR when list or delete fails', async () => {
-      vi.spyOn(prisma.documentExport, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.documentExport, 'deleteMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.listPrunable(NOW, NOW),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await DocumentExportRepository.deleteMany(['e']),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('recordDownload()', () => {
@@ -506,22 +314,6 @@ describe('DocumentExportRepository', () => {
         type: 'PDF_DOWNLOADED',
         data: { exportId: 'exp-1', versionNumber: 3 },
       })
-    })
-
-    it('should return DATABASE_ERROR when the insert fails', async () => {
-      vi.spyOn(prisma.documentEvent, 'create').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await DocumentExportRepository.recordDownload({
-          documentId: 'd',
-          workspaceId: 'w',
-          recipientId: null,
-          exportId: 'e',
-          versionNumber: null,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

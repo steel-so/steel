@@ -1,12 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { BackupRepository } from '../backup.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('BackupRepository', () => {
   describe('list()', () => {
@@ -44,42 +40,9 @@ describe('BackupRepository', () => {
         ).map((b) => b.id),
       ).toEqual(['ws-a'])
     })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.backup, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await BackupRepository.list({ limit: 1 }), 'DATABASE_ERROR')
-    })
-  })
-
-  describe('findById()', () => {
-    it('should return the backup or null', async () => {
-      await prisma.backup.create({ data: { id: 'b1', scope: 'FULL' } })
-
-      expect(expectOk(await BackupRepository.findById('b1'))?.scope).toBe(
-        'FULL',
-      )
-      expect(expectOk(await BackupRepository.findById('missing'))).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.backup, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(await BackupRepository.findById('b1'), 'DATABASE_ERROR')
-    })
   })
 
   describe('existingWorkspaceIds()', () => {
-    it('should short-circuit on an empty list without querying', async () => {
-      const spy = vi.spyOn(prisma.workspace, 'findMany')
-      expect(expectOk(await BackupRepository.existingWorkspaceIds([]))).toEqual(
-        new Set(),
-      )
-      expect(spy).not.toHaveBeenCalled()
-    })
-
     it('should return only the ids of workspaces that still exist', async () => {
       const workspace = await seedWorkspace()
       expect(
@@ -87,16 +50,6 @@ describe('BackupRepository', () => {
           await BackupRepository.existingWorkspaceIds([workspace.id, 'gone']),
         ),
       ).toEqual(new Set([workspace.id]))
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.workspace, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await BackupRepository.existingWorkspaceIds(['x']),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

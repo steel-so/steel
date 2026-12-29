@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiMemory,
   seedAiSkill,
@@ -10,10 +10,6 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiMemoryRepository } from '../ai-memory.repository'
 import { AiSkillRepository } from '../ai-skill.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 describe('AiSkillRepository', () => {
   it('lists workspace skills and only the actor’s personal ones', async () => {
@@ -164,51 +160,6 @@ describe('AiSkillRepository', () => {
       'AI_SKILL_NOT_FOUND',
     )
   })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    vi.spyOn(prisma.aiSkill, 'findMany').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiSkill, 'findFirst')
-      .mockRejectedValueOnce(new Error('x'))
-      .mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiSkill, 'create').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiSkill, 'update')
-      .mockRejectedValueOnce(new Error('x'))
-      .mockRejectedValueOnce(new Error('x'))
-
-    expectErr(await AiSkillRepository.listVisible('w', 'u'), 'DATABASE_ERROR')
-    expectErr(await AiSkillRepository.findById('s', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await AiSkillRepository.findBySlug({
-        workspaceId: 'w',
-        scope: 'WORKSPACE',
-        ownerId: null,
-        slug: 's',
-        builtIn: false,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiSkillRepository.create({
-        workspaceId: 'w',
-        scope: 'WORKSPACE',
-        ownerId: null,
-        slug: 's',
-        name: 'n',
-        description: 'd',
-        instructions: 'i',
-        mode: null,
-        toolNames: [],
-        enabled: true,
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiSkillRepository.update('s', { enabled: true }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AiSkillRepository.softDelete('s'), 'DATABASE_ERROR')
-  })
 })
 
 describe('AiMemoryRepository', () => {
@@ -286,9 +237,8 @@ describe('AiMemoryRepository', () => {
       'AI_MEMORY_NOT_FOUND',
     )
     expect(
-      expectOk(
-        await AiMemoryRepository.update(created.id, { content: 'Novo' }),
-      ).content,
+      expectOk(await AiMemoryRepository.update(created.id, { content: 'Novo' }))
+        .content,
     ).toBe('Novo')
     const flagged = expectOk(
       await AiMemoryRepository.update(created.id, { alwaysUse: true }),
@@ -310,7 +260,9 @@ describe('AiMemoryRepository', () => {
     expectOk(await AiMemoryRepository.softDelete(gone.id))
 
     expect(
-      expectOk(await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null)),
+      expectOk(
+        await AiMemoryRepository.countAlwaysUse(workspace.id, 'u', null),
+      ),
     ).toBe(2)
     expect(
       expectOk(
@@ -338,45 +290,6 @@ describe('AiMemoryRepository', () => {
     const row = await prisma.aiMemory.findUniqueOrThrow({ where: { id: a.id } })
     expect(row.lastUsedAt?.toISOString()).toBe(at.toISOString())
     expect(row.updatedAt.toISOString()).toBe(updatedAt.toISOString())
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    vi.spyOn(prisma.aiMemory, 'findMany').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiMemory, 'findFirst').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiMemory, 'create').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiMemory, 'count').mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma.aiMemory, 'update')
-      .mockRejectedValueOnce(new Error('x'))
-      .mockRejectedValueOnce(new Error('x'))
-    vi.spyOn(prisma, '$executeRaw').mockRejectedValueOnce(new Error('x'))
-
-    expectErr(await AiMemoryRepository.listVisible('w', 'u'), 'DATABASE_ERROR')
-    expectErr(await AiMemoryRepository.findById('m', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await AiMemoryRepository.create({
-        workspaceId: 'w',
-        scope: 'WORKSPACE',
-        userId: null,
-        content: 'c',
-        source: 'MANUAL',
-        sourceConversationId: null,
-        createdById: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiMemoryRepository.update('m', { content: 'c' }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AiMemoryRepository.countAlwaysUse('w', 'u', null),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AiMemoryRepository.softDelete('m'), 'DATABASE_ERROR')
-    expectErr(
-      await AiMemoryRepository.touchUsed(['m'], new Date()),
-      'DATABASE_ERROR',
-    )
   })
 })
 

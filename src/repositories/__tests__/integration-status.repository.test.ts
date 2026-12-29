@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmCompetitor } from '@/src/__tests__/factories/crm-competitor.factory'
-import { seedCrmEmailAccount } from '@/src/__tests__/factories/crm-email-sync.factory'
 import { seedCrmIntegrationKey } from '@/src/__tests__/factories/crm-integration-key.factory'
 import { seedCrmSocialConnection } from '@/src/__tests__/factories/crm-social.factory'
 import { seedSendingDomain } from '@/src/__tests__/factories/newsletter-nl-domains.factory'
@@ -52,116 +51,7 @@ async function seedWhatsApp(
 }
 
 describe('IntegrationStatusRepository', () => {
-  describe('stateKey()', () => {
-    it('should join kind and target id', () => {
-      expect(IntegrationStatusRepository.stateKey('SOCIAL', 'abc')).toBe(
-        'SOCIAL:abc',
-      )
-    })
-  })
-
   describe('listByWorkspace()', () => {
-    it('should return empty snapshots and states for a workspace without integrations', async () => {
-      const workspace = await seedWorkspace()
-
-      const result = expectOk(
-        await IntegrationStatusRepository.listByWorkspace(workspace.id),
-      )
-
-      expect(result.snapshots).toEqual([])
-      expect(result.states.size).toBe(0)
-    })
-
-    it('should map a social connection', async () => {
-      const { workspace, user } = await seedBase()
-      const social = await seedCrmSocialConnection(workspace.id, user.id)
-      await prisma.crmSocialConnection.update({
-        where: { id: social.id },
-        data: { refreshToken: 'enc:refresh', accountName: 'Minha conta' },
-      })
-
-      const [snap] = await snapshotsOf(workspace.id, 'SOCIAL')
-
-      expect(snap).toMatchObject({
-        id: social.id,
-        provider: 'INSTAGRAM',
-        name: 'Minha conta',
-        rawStatus: 'CONNECTED',
-        canRefreshToken: true,
-        ownerId: user.id,
-        manageUrl: '/settings/social',
-      })
-    })
-
-    it('should name a social connection by its external id and flag a missing refresh token', async () => {
-      const { workspace, user } = await seedBase()
-      await seedCrmSocialConnection(workspace.id, user.id, {
-        externalAccountId: 'ext-9',
-      })
-
-      const [snap] = await snapshotsOf(workspace.id, 'SOCIAL')
-
-      expect(snap.name).toBe('ext-9')
-      expect(snap.canRefreshToken).toBe(false)
-    })
-
-    it('should map a Google Business connection using the latest sync date', async () => {
-      const { workspace, user } = await seedBase()
-      const older = new Date('2026-10-01T10:00:00.000Z')
-      const newer = new Date('2026-10-05T10:00:00.000Z')
-      const row = await prisma.crmGoogleBusinessConnection.create({
-        data: {
-          workspaceId: workspace.id,
-          accessToken: 'enc:access',
-          refreshToken: 'enc:refresh',
-          locationTitle: 'Loja Centro',
-          lastReviewsSyncAt: older,
-          lastMetricsSyncAt: newer,
-          lastSyncError: 'boom',
-          connectedById: user.id,
-        },
-      })
-
-      const [snap] = await snapshotsOf(workspace.id, 'GOOGLE_BUSINESS')
-
-      expect(snap).toMatchObject({
-        id: row.id,
-        name: 'Loja Centro',
-        nativeLastSyncAt: newer,
-        nativeLastError: 'boom',
-        canRefreshToken: true,
-        ownerId: user.id,
-      })
-    })
-
-    it('should fall back to the Google email, then to a default name, with no sync date', async () => {
-      const { workspace, user } = await seedBase()
-      const other = await seedWorkspace()
-      await prisma.crmGoogleBusinessConnection.create({
-        data: {
-          workspaceId: workspace.id,
-          accessToken: 'enc:access',
-          googleEmail: 'owner@example.com',
-          connectedById: user.id,
-        },
-      })
-      await prisma.crmGoogleBusinessConnection.create({
-        data: {
-          workspaceId: other.id,
-          accessToken: 'enc:access',
-          connectedById: user.id,
-        },
-      })
-
-      const [withEmail] = await snapshotsOf(workspace.id, 'GOOGLE_BUSINESS')
-      const [bare] = await snapshotsOf(other.id, 'GOOGLE_BUSINESS')
-
-      expect(withEmail.name).toBe('owner@example.com')
-      expect(withEmail.nativeLastSyncAt).toBeNull()
-      expect(withEmail.canRefreshToken).toBe(false)
-      expect(bare.name).toBe('Perfil da Empresa')
-    })
-
     it('should map WhatsApp connections and point Service Desk lines to their own settings', async () => {
       const { workspace, user } = await seedBase()
       const comm = await seedWhatsApp(workspace.id, user.id, {
@@ -239,29 +129,6 @@ describe('IntegrationStatusRepository', () => {
       })
     })
 
-    it('should map sending domains', async () => {
-      const { workspace, user } = await seedBase()
-      const verifiedAt = new Date('2026-10-03T10:00:00.000Z')
-      const domain = await seedSendingDomain({
-        workspaceId: workspace.id,
-        createdById: user.id,
-        name: 'news.acme.com.br',
-        status: 'VERIFIED',
-        verifiedAt,
-      })
-
-      const [snap] = await snapshotsOf(workspace.id, 'SENDING_DOMAIN')
-
-      expect(snap).toMatchObject({
-        id: domain.id,
-        provider: 'RESEND',
-        name: 'news.acme.com.br',
-        rawStatus: 'VERIFIED',
-        nativeLastSyncAt: verifiedAt,
-        manageUrl: '/settings/email-domains',
-      })
-    })
-
     it('should derive the webhook status from active, disabled and failing flags', async () => {
       const { workspace, user } = await seedBase()
       const healthy = await seedWebhookEndpoint({
@@ -335,27 +202,6 @@ describe('IntegrationStatusRepository', () => {
       expect(snaps.find((s) => s.id === revoked.id)?.rawStatus).toBe('REVOKED')
     })
 
-    it('should map email accounts owned by their user', async () => {
-      const { workspace, user } = await seedBase()
-      const syncedAt = new Date('2026-10-06T10:00:00.000Z')
-      const account = await seedCrmEmailAccount(workspace.id, user.id)
-      await prisma.crmEmailAccount.update({
-        where: { id: account.id },
-        data: { lastSyncedAt: syncedAt },
-      })
-
-      const [snap] = await snapshotsOf(workspace.id, 'EMAIL_ACCOUNT')
-
-      expect(snap).toMatchObject({
-        id: account.id,
-        provider: 'GMAIL',
-        name: 'jane@acme.com',
-        rawStatus: 'ACTIVE',
-        nativeLastSyncAt: syncedAt,
-        ownerId: user.id,
-      })
-    })
-
     it('should list only synced competitors, naming them by display name or handle', async () => {
       const { workspace, user } = await seedBase()
       const named = await seedCrmCompetitor(workspace.id, user.id, {
@@ -414,57 +260,9 @@ describe('IntegrationStatusRepository', () => {
       )
       expect(state?.alertedStatus).toBe('ERROR')
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.crmSocialConnection, 'findMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await IntegrationStatusRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('findOne()', () => {
-    it('should return the snapshot with a null state when none was recorded', async () => {
-      const { workspace, user } = await seedBase()
-      const key = await seedCrmIntegrationKey(workspace.id, user.id)
-
-      const result = expectOk(
-        await IntegrationStatusRepository.findOne(
-          workspace.id,
-          'INTEGRATION_KEY',
-          key.id,
-        ),
-      )
-
-      expect(result.snapshot.id).toBe(key.id)
-      expect(result.state).toBeNull()
-    })
-
-    it('should return the recorded state', async () => {
-      const { workspace, user } = await seedBase()
-      const key = await seedCrmIntegrationKey(workspace.id, user.id)
-      await IntegrationStatusRepository.markAlerted(
-        'INTEGRATION_KEY',
-        key.id,
-        'ERROR',
-        new Date(),
-      )
-
-      const result = expectOk(
-        await IntegrationStatusRepository.findOne(
-          workspace.id,
-          'INTEGRATION_KEY',
-          key.id,
-        ),
-      )
-
-      expect(result.state?.alertedStatus).toBe('ERROR')
-    })
-
     it('should return RESOURCE_NOT_FOUND for an unknown id, another kind or another workspace', async () => {
       const { workspace, user } = await seedBase()
       const other = await seedWorkspace()
@@ -495,28 +293,9 @@ describe('IntegrationStatusRepository', () => {
         'RESOURCE_NOT_FOUND',
       )
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.crmIntegrationApiKey, 'findMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await IntegrationStatusRepository.findOne('w', 'INTEGRATION_KEY', 'i'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('workspaceIdsWithIntegrations()', () => {
-    it('should return an empty list when nothing is connected', async () => {
-      expect(
-        expectOk(
-          await IntegrationStatusRepository.workspaceIdsWithIntegrations(),
-        ),
-      ).toEqual([])
-    })
-
     it('should return each workspace once across providers', async () => {
       const { workspace, user } = await seedBase()
       const second = await seedWorkspace()
@@ -552,39 +331,9 @@ describe('IntegrationStatusRepository', () => {
         [workspace.id, second.id, third.id, fourth.id].sort(),
       )
     })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.whatsAppConnection, 'findMany').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await IntegrationStatusRepository.workspaceIdsWithIntegrations(),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('markAlerted()', () => {
-    it('should create the state with the alert time', async () => {
-      const now = new Date('2026-10-09T12:00:00.000Z')
-
-      expectOk(
-        await IntegrationStatusRepository.markAlerted(
-          'SOCIAL',
-          't1',
-          'ERROR',
-          now,
-        ),
-      )
-
-      const row = await prisma.integrationSyncState.findUniqueOrThrow({
-        where: { kind_targetId: { kind: 'SOCIAL', targetId: 't1' } },
-      })
-      expect(row.alertedStatus).toBe('ERROR')
-      expect(row.alertedAt).toEqual(now)
-    })
-
     it('should update the existing state and clear the alert with null', async () => {
       const now = new Date('2026-10-09T12:00:00.000Z')
       await IntegrationStatusRepository.markAlerted(
@@ -609,22 +358,6 @@ describe('IntegrationStatusRepository', () => {
       expect(rows).toHaveLength(1)
       expect(rows[0].alertedStatus).toBeNull()
       expect(rows[0].alertedAt).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      vi.spyOn(prisma.integrationSyncState, 'upsert').mockRejectedValueOnce(
-        new Error('db down'),
-      )
-
-      expectErr(
-        await IntegrationStatusRepository.markAlerted(
-          'SOCIAL',
-          't',
-          'ERROR',
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

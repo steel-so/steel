@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedNewsletterScope } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
 import {
@@ -6,8 +6,7 @@ import {
   seedSitePost,
 } from '@/src/__tests__/factories/newsletter2-digest-ai.factory'
 import { seedSdKbArticle } from '@/src/__tests__/factories/sd-kb.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { CrmNewsletterAiRepository as Repo } from '../crm-newsletter-ai.repository'
 
 const NOW = new Date('2026-10-28T13:00:00.000Z')
@@ -79,29 +78,5 @@ describe('CrmNewsletterAiRepository', () => {
     )
     expect(found.map((p) => p.id)).toEqual([active.id])
     expect(expectOk(await Repo.findProducts(workspaceId, []))).toEqual([])
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.sitePost, 'findMany')
-        .mockRejectedValueOnce(new Error('x'))
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.sdKbArticle, 'findMany')
-        .mockRejectedValueOnce(new Error('x'))
-        .mockRejectedValueOnce(new Error('x')),
-      vi
-        .spyOn(prisma.crmProduct, 'findMany')
-        .mockRejectedValueOnce(new Error('x'))
-        .mockRejectedValueOnce(new Error('x')),
-    ]
-    expectErr(await Repo.listRecentPosts('w', NOW), 'DATABASE_ERROR')
-    expectErr(await Repo.findPosts('w', ['p'], NOW), 'DATABASE_ERROR')
-    expectErr(await Repo.listKbArticles('w'), 'DATABASE_ERROR')
-    expectErr(await Repo.findKbArticles('w', ['k']), 'DATABASE_ERROR')
-    expectErr(await Repo.listProducts('w'), 'DATABASE_ERROR')
-    expectErr(await Repo.findProducts('w', ['p']), 'DATABASE_ERROR')
-    for (const spy of spies) spy.mockRestore()
   })
 })

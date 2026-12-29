@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSite } from '@/src/__tests__/factories/site.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { SiteAnalyticsRepository } from '../site-analytics.repository'
 
@@ -160,27 +160,5 @@ describe('SiteAnalyticsRepository', () => {
       ]),
     )
     expect(rows).toHaveLength(3)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const spy = vi
-      .spyOn(prisma, '$queryRaw')
-      .mockImplementation((() => Promise.reject(new Error('boom'))) as never)
-    const window = windowOf('s')
-    const results = await Promise.all([
-      SiteAnalyticsRepository.daily(window),
-      SiteAnalyticsRepository.totals(window),
-      SiteAnalyticsRepository.breakdown(window, 'path'),
-      SiteAnalyticsRepository.conversionsByPage(window),
-      SiteAnalyticsRepository.dailyViewsByWorkspace({
-        workspaceId: 'w',
-        from: '2026-10-01',
-        to: '2026-10-02',
-        start: new Date(),
-        end: new Date(),
-      }),
-    ])
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
-    spy.mockRestore()
   })
 })

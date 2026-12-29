@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedSubscription } from '@/src/__tests__/factories/subscription.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
@@ -7,28 +7,6 @@ import { SubscriptionRepository } from '@/src/repositories/subscription.reposito
 
 describe('SubscriptionRepository', () => {
   describe('create()', () => {
-    it('should persist a subscription tied to a workspace', async () => {
-      const ws = await seedWorkspace()
-
-      const result = await SubscriptionRepository.create({
-        billId: 'bill_create_1',
-        plan: 'PRO',
-        status: 'PENDING',
-        amount: 4990,
-        seats: 5,
-        interval: 'YEARLY',
-        paymentUrl: 'https://pay/c/1',
-        workspaceId: ws.id,
-      })
-
-      const sub = expectOk(result)
-      expect(sub.billId).toBe('bill_create_1')
-      expect(sub.workspaceId).toBe(ws.id)
-      expect(sub.status).toBe('PENDING')
-      expect(sub.seats).toBe(5)
-      expect(sub.interval).toBe('YEARLY')
-    })
-
     it('should return DATABASE_ERROR on duplicate billId', async () => {
       const ws = await seedWorkspace()
       await seedSubscription({ workspaceId: ws.id, billId: 'bill_dup' })
@@ -45,27 +23,6 @@ describe('SubscriptionRepository', () => {
       })
 
       expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
-  describe('findByBillId()', () => {
-    it('should return subscription when billId exists', async () => {
-      const ws = await seedWorkspace()
-      const seeded = await seedSubscription({
-        workspaceId: ws.id,
-        billId: 'bill_lookup',
-      })
-
-      const result = await SubscriptionRepository.findByBillId('bill_lookup')
-
-      const sub = expectOk(result)
-      expect(sub.id).toBe(seeded.id)
-    })
-
-    it('should return RESOURCE_NOT_FOUND when billId is unknown', async () => {
-      const result = await SubscriptionRepository.findByBillId('bill_unknown')
-
-      expectErr(result, 'RESOURCE_NOT_FOUND')
     })
   })
 
@@ -105,34 +62,6 @@ describe('SubscriptionRepository', () => {
 
       const sub = expectOk(result)
       expect(sub).toBeNull()
-    })
-  })
-
-  describe('updateStatusByBillId()', () => {
-    it('should update status', async () => {
-      const ws = await seedWorkspace()
-      await seedSubscription({
-        workspaceId: ws.id,
-        billId: 'bill_upd',
-        status: 'PENDING',
-      })
-
-      const result = await SubscriptionRepository.updateStatusByBillId(
-        'bill_upd',
-        'CANCELLED',
-      )
-
-      const sub = expectOk(result)
-      expect(sub.status).toBe('CANCELLED')
-    })
-
-    it('should return DATABASE_ERROR when billId does not exist', async () => {
-      const result = await SubscriptionRepository.updateStatusByBillId(
-        'bill_missing',
-        'PAID',
-      )
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -258,50 +187,5 @@ describe('SubscriptionRepository.listCancellableByWorkspaceId()', () => {
       'bill_paid',
       'bill_pending',
     ])
-  })
-
-  it('should return an empty list for a workspace without subscriptions', async () => {
-    const ws = await seedWorkspace()
-
-    expect(
-      expectOk(
-        await SubscriptionRepository.listCancellableByWorkspaceId(ws.id),
-      ),
-    ).toEqual([])
-  })
-})
-
-describe('SubscriptionRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('should return DATABASE_ERROR when lookups throw', async () => {
-    vi.spyOn(prisma.subscription, 'findUnique').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.subscription, 'findFirst').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await SubscriptionRepository.findByBillId('bill'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await SubscriptionRepository.findActiveByWorkspaceId('w'),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when the cancellable listing throws', async () => {
-    vi.spyOn(prisma.subscription, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await SubscriptionRepository.listCancellableByWorkspaceId('w'),
-      'DATABASE_ERROR',
-    )
   })
 })

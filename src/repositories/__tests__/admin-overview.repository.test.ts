@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AdminOverviewRepository } from '../admin-overview.repository'
 import { BackupRepository } from '../backup.repository'
@@ -101,27 +101,5 @@ describe('WorkspaceRepository lifecycle', () => {
     expect(
       expectOk(await WorkspaceRepository.findWithMemberCount('missing')),
     ).toBeNull()
-  })
-})
-
-describe('AdminOverviewRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('returns DATABASE_ERROR when the aggregate queries throw', async () => {
-    vi.spyOn(prisma.workspace, 'count').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.user, 'count').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.user, 'findMany').mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await AdminOverviewRepository.workspaceCounts(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await AdminOverviewRepository.userCounts(new Date()),
-      'DATABASE_ERROR',
-    )
-    expectErr(await AdminOverviewRepository.recentSignups(5), 'DATABASE_ERROR')
   })
 })

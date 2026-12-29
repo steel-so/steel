@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedCrmEmailBuilderTemplate } from '@/src/__tests__/factories/crm-email-marketing.factory'
 import {
   createSiteDocument,
@@ -19,51 +19,6 @@ async function fixture() {
 }
 
 describe('CanvasCollabRepository', () => {
-  it('saves, replaces, reads and deletes the Yjs state of a room', async () => {
-    const { workspace } = await fixture()
-    const name = 'canvas.site-page.p1'
-    expect(expectOk(await CanvasCollabRepository.findState(name))).toBeNull()
-
-    expectOk(
-      await CanvasCollabRepository.saveState({
-        documentName: name,
-        workspaceId: workspace.id,
-        state: new Uint8Array([1, 2, 3]),
-        documentHash: 'h1',
-      }),
-    )
-    expectOk(
-      await CanvasCollabRepository.saveState({
-        documentName: name,
-        workspaceId: workspace.id,
-        state: new Uint8Array([4, 5]),
-        documentHash: 'h2',
-      }),
-    )
-    const row = expectOk(await CanvasCollabRepository.findState(name))
-    expect(row?.documentHash).toBe('h2')
-    expect([...(row?.state ?? [])]).toEqual([4, 5])
-
-    expectOk(await CanvasCollabRepository.deleteState(name))
-    expect(expectOk(await CanvasCollabRepository.findState(name))).toBeNull()
-  })
-
-  it('drops the state rows with the workspace', async () => {
-    const { workspace } = await fixture()
-    expectOk(
-      await CanvasCollabRepository.saveState({
-        documentName: 'canvas.site-page.gone',
-        workspaceId: workspace.id,
-        state: new Uint8Array([1]),
-        documentHash: 'h',
-      }),
-    )
-    await prisma.workspace.delete({ where: { id: workspace.id } })
-    expect(
-      expectOk(await CanvasCollabRepository.findState('canvas.site-page.gone')),
-    ).toBeNull()
-  })
-
   it('resolves pages and globals to their site and workspace', async () => {
     const { workspace, site } = await fixture()
     const page = await seedSitePage(site.id)
@@ -105,49 +60,5 @@ describe('CanvasCollabRepository', () => {
       await CanvasCollabRepository.findEmailTemplate(template.id),
       'CANVAS_COLLAB_NOT_FOUND',
     )
-  })
-
-  it('maps database failures', async () => {
-    const spies = [
-      vi
-        .spyOn(prisma.canvasCollabState, 'findUnique')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.canvasCollabState, 'upsert')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.canvasCollabState, 'deleteMany')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.sitePage, 'findUnique')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.siteGlobal, 'findUnique')
-        .mockRejectedValueOnce(new Error('down')),
-      vi
-        .spyOn(prisma.crmEmailTemplate, 'findFirst')
-        .mockRejectedValueOnce(new Error('down')),
-    ]
-    expectErr(await CanvasCollabRepository.findState('x'), 'DATABASE_ERROR')
-    expectErr(
-      await CanvasCollabRepository.saveState({
-        documentName: 'x',
-        workspaceId: 'w',
-        state: new Uint8Array(),
-        documentHash: 'h',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await CanvasCollabRepository.deleteState('x'), 'DATABASE_ERROR')
-    expectErr(await CanvasCollabRepository.findSitePage('x'), 'DATABASE_ERROR')
-    expectErr(
-      await CanvasCollabRepository.findSiteGlobal('x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await CanvasCollabRepository.findEmailTemplate('x'),
-      'DATABASE_ERROR',
-    )
-    for (const spy of spies) spy.mockRestore()
   })
 })

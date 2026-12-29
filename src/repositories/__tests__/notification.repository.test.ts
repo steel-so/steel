@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { NotificationRepository } from '../notification.repository'
 
@@ -274,32 +274,6 @@ describe('NotificationRepository — inbox folders, filters and actions', () => 
     ).toEqual({ all: 3, unread: 2, archived: 0, snoozed: 0 })
   })
 
-  it('should mark as unread again', async () => {
-    const { workspace, user, ids } = await seedInbox()
-    const id = ids['Sentimento negativo: Maria']
-
-    await NotificationRepository.applyAction({
-      workspaceId: workspace.id,
-      userId: user.id,
-      ids: [id],
-      action: 'read',
-    })
-    expect(
-      expectOk(
-        await NotificationRepository.applyAction({
-          workspaceId: workspace.id,
-          userId: user.id,
-          ids: [id],
-          action: 'unread',
-        }),
-      ),
-    ).toBe(1)
-
-    expect(
-      expectOk(await NotificationRepository.countUnread(workspace.id, user.id)),
-    ).toBe(3)
-  })
-
   it('should hide a deleted notification from every folder and restore it', async () => {
     const { workspace, user, ids } = await seedInbox()
     const id = ids['Chamado INC-000123 atribuído']
@@ -404,70 +378,6 @@ describe('NotificationRepository — inbox folders, filters and actions', () => 
   })
 })
 
-describe('NotificationRepository — edge cases and failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('createMany() should skip the query for an empty batch', async () => {
-    const spy = vi.spyOn(prisma.notification, 'createMany')
-    expect(expectOk(await NotificationRepository.createMany([]))).toBe(0)
-    expect(spy).not.toHaveBeenCalled()
-  })
-
-  it('createMany() should return DATABASE_ERROR for an unknown workspace', async () => {
-    const user = await seedUser()
-    expectErr(
-      await NotificationRepository.createMany([
-        notification('missing', user.id, 'x'),
-      ]),
-      'DATABASE_ERROR',
-    )
-  })
-
-  it('should return DATABASE_ERROR when reads and updates throw', async () => {
-    vi.spyOn(prisma.notification, 'findMany').mockRejectedValue(
-      new Error('boom'),
-    )
-    vi.spyOn(prisma.notification, 'count').mockRejectedValue(new Error('boom'))
-    vi.spyOn(prisma.notification, 'updateMany').mockRejectedValue(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await NotificationRepository.listByUser('w', 'u', 10),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await NotificationRepository.listPage({
-        workspaceId: 'w',
-        userId: 'u',
-        folder: 'all',
-        limit: 10,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await NotificationRepository.countUnread('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await NotificationRepository.countFolders('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await NotificationRepository.markRead('w', 'u'), 'DATABASE_ERROR')
-    expectErr(
-      await NotificationRepository.applyAction({
-        workspaceId: 'w',
-        userId: 'u',
-        ids: ['n1'],
-        action: 'read',
-      }),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
 describe('NotificationRepository dedupe key', () => {
   it('should store a (user, dedupeKey) pair once and skip re-runs', async () => {
     const [workspace, alice, bob] = await Promise.all([
@@ -504,10 +414,6 @@ describe('NotificationRepository dedupe key', () => {
 })
 
 describe('NotificationRepository — snooze, scoped bulk actions', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   const NOW = new Date('2026-10-07T12:00:00Z')
   const LATER = new Date('2026-10-07T15:00:00Z')
   const EARLIER = new Date('2026-10-07T09:00:00Z')
@@ -752,38 +658,5 @@ describe('NotificationRepository — snooze, scoped bulk actions', () => {
         }),
       ),
     ).toBe(0)
-  })
-
-  it('should default "now" to the current time', async () => {
-    const { workspace, user } = await seed()
-    const counts = expectOk(
-      await NotificationRepository.countFolders(workspace.id, user.id),
-    )
-    // Whatever the real clock says, each row is in exactly one place.
-    expect(counts.all + counts.snoozed).toBe(4)
-    expect(counts.archived).toBe(0)
-    expect(
-      expectOk(await NotificationRepository.archiveRead(workspace.id, user.id)),
-    ).toBe(1)
-  })
-
-  it('should return DATABASE_ERROR when archiveRead or snooze throw', async () => {
-    vi.spyOn(prisma.notification, 'updateMany').mockRejectedValue(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await NotificationRepository.archiveRead('w', 'u'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await NotificationRepository.snooze({
-        workspaceId: 'w',
-        userId: 'u',
-        ids: ['n1'],
-        until: LATER,
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

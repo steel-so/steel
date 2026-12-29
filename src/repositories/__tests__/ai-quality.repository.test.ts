@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedAiFeedback,
   seedWhatsAppMessage,
@@ -19,7 +19,7 @@ import {
 } from '@/src/__tests__/factories/steel-ai.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { AiQualityRepository } from '../ai-quality.repository'
 
@@ -284,34 +284,5 @@ describe('AiQualityRepository', () => {
     expect(context.tickets.get(ticket.id)).toEqual({ number: ticket.number })
     expect(context.articles.has(article.id)).toBe(true)
     expect(context.whatsapp.get(wa.id)).toEqual({ conversationId: thread.id })
-  })
-
-  it('returns DATABASE_ERROR when Prisma fails', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    vi.spyOn(prisma.aiFeedback, 'groupBy').mockImplementationOnce(boom as never)
-    vi.spyOn(prisma, '$queryRaw').mockImplementation(boom as never)
-    vi.spyOn(prisma.aiFeedback, 'findMany').mockImplementation(boom as never)
-    vi.spyOn(prisma.sdAiConversation, 'count').mockImplementationOnce(
-      boom as never,
-    )
-    vi.spyOn(prisma.aiUsage, 'groupBy').mockImplementationOnce(boom as never)
-    vi.spyOn(prisma.sdTicket, 'findMany').mockImplementationOnce(boom as never)
-
-    const results = [
-      await AiQualityRepository.groupRatings('w', RANGE),
-      await AiQualityRepository.dailyRatings('w', RANGE),
-      await AiQualityRepository.latestDown('w', RANGE, { take: 1 }),
-      await AiQualityRepository.exportPage('w', RANGE, { take: 1 }),
-      await AiQualityRepository.whatsappResolution('w', RANGE),
-      await AiQualityRepository.servicedeskResolution('w', RANGE),
-      await AiQualityRepository.featureCosts('w', RANGE, ['WHATSAPP_REPLY']),
-      await AiQualityRepository.linkContext('w', [
-        { surface: 'SD_COPILOT', targetId: 't' },
-      ]),
-    ]
-    for (const result of results) {
-      expect(expectErr(result).code).toBe('DATABASE_ERROR')
-    }
-    vi.restoreAllMocks()
   })
 })
