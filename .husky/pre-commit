@@ -4,14 +4,22 @@
 pnpm check:staged
 git update-index --again
 
-# The default V8 heap (~4 GB) is too small for this project's type graph and
-# the check dies with "JavaScript heap out of memory"; CI uses 8 GB.
-# When several worktrees commit at once on the same machine, each 8 GB check
-# would run in parallel and exhaust RAM, so serialize them through the shared
-# lock file when it exists (no-op elsewhere).
+# `bun check` reports the same errors as tsc on every core. An older Bun has no
+# such command and would run the `check` script of package.json instead, passing
+# without checking a type, hence the probe and the tsc fallback (8 GB heap: the
+# default ~4 GB is too small for this project's type graph).
+if bun check --help 2>/dev/null | grep -q 'Type check'; then
+  TYPECHECK='bun check --no-script'
+else
+  TYPECHECK='pnpm tsc --noEmit'
+  export NODE_OPTIONS=--max-old-space-size=8192
+fi
+
+# Commits from several worktrees on one machine would type check in parallel and
+# exhaust RAM, so serialize them through the shared lock file when it exists.
 LOCK="$HOME/.cache/steel-agents/heavy.lock"
 if command -v flock >/dev/null 2>&1 && [ -f "$LOCK" ]; then
-  NODE_OPTIONS=--max-old-space-size=8192 flock "$LOCK" pnpm tsc --noEmit
+  flock "$LOCK" $TYPECHECK
 else
-  NODE_OPTIONS=--max-old-space-size=8192 pnpm tsc --noEmit
+  $TYPECHECK
 fi
