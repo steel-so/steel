@@ -34,6 +34,7 @@ mudança futura num serviço fizesse uma leitura da IA gravar outra coisa.
 - Uma leitura nova que grave falha para a IA em vez de gravar em silêncio.
 - Um teste roda todas as ferramentas de leitura num Postgres real e falha quando
   uma delas tenta gravar.
-- As prévias das ferramentas de escrita ainda não usam o escopo.
+- As prévias das ferramentas de escrita usam o mesmo escopo, e outro teste roda
+  todas elas.
 - A trava é da aplicação: `$queryRaw` é avaliado pelo texto do SQL. Uma função do
   banco que grave só é barrada pelo usuário sem escrita.

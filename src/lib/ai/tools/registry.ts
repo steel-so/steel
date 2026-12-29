@@ -30,6 +30,7 @@ import { AGENT_CHAT_TOOLS } from './agent-self'
 import { CHOICE_AI_TOOLS } from './ask-choice'
 import { STEEL_AI_TOOLS } from './index'
 import { toolOrigin } from './origin'
+import { previewTool } from './preview'
 import {
   compactToolSpec,
   FIND_TOOLS_LABEL,
@@ -457,7 +458,7 @@ export async function proposeWriteTool(
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    preview = await tool.preview(ctx, parsed.value)
+    preview = await previewTool(tool, ctx, parsed.value)
   } catch (cause) {
     return err(unexpected(tool, cause))
   }
@@ -521,7 +522,7 @@ export async function simulateWriteTool(
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    preview = await tool.preview(ctx, parsed.value)
+    preview = await previewTool(tool, ctx, parsed.value)
   } catch (cause) {
     return failure(unexpected(tool, cause))
   }

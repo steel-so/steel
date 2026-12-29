@@ -21,6 +21,7 @@ import {
 } from '@/src/errors/app-error'
 import { memorySaveTool } from '@/src/lib/ai/context/memory-tools'
 import { toolOrigin } from '@/src/lib/ai/tools/origin'
+import { previewTool } from '@/src/lib/ai/tools/preview'
 import { samePreview } from '@/src/lib/ai/tools/preview-fingerprint'
 import {
   type AiToolAccess,
@@ -222,7 +223,7 @@ export async function assertPreviewUnchanged(
 
   let fresh: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    fresh = await tool.preview(ctx, parsed.value)
+    fresh = await previewTool(tool, ctx, parsed.value)
   } catch {
     return ok('unchanged')
   }
