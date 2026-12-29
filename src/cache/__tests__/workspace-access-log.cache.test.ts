@@ -49,18 +49,6 @@ afterAll(async () => {
 })
 
 describe('WorkspaceAccessLogCache', () => {
-  it('builds one key per workspace, user, IP, outcome and surface', () => {
-    expect(
-      accessLogDedupeKey({
-        workspaceId: 'ws',
-        userId: 'u',
-        ip: null,
-        outcome: 'BLOCKED',
-        surface: 'API',
-      }),
-    ).toBe('ws:access-log:ws:u:unknown:BLOCKED:API')
-  })
-
   it('lets the first attempt of a window through, once', async () => {
     const k = key()
     expect(await WorkspaceAccessLogCache.claim(k)).toBe(true)

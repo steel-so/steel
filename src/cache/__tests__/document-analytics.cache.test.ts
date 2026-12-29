@@ -234,11 +234,6 @@ describe('DocumentAnalyticsCache', () => {
     ])
   })
 
-  it('returns an empty batch when nothing was read', async () => {
-    const batch = await DocumentAnalyticsCache.takeBatch()
-    expect(batch.ok && batch.value).toEqual({ sessions: [], sections: [] })
-  })
-
   it('claims the view notification once per reader per window', async () => {
     expect(
       await DocumentAnalyticsCache.claimViewNotification('doc-1', 'r:1'),

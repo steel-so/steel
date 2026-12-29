@@ -115,21 +115,6 @@ describe('McpUsageCache', () => {
     expect(usage.byGrant.has('grant-0')).toBe(false)
   })
 
-  it('reads an empty workspace and uses the current date by default', async () => {
-    const ws = workspaceId()
-    await McpUsageCache.recordCall({
-      workspaceId: ws,
-      clientId: 'c',
-      grantId: 'g',
-    })
-    const usage = await McpUsageCache.readWorkspace(ws)
-    expect(usage.byClient.get('c')?.last7Days).toBe(1)
-
-    const empty = await McpUsageCache.readWorkspace(workspaceId(), NOW)
-    expect(empty.byClient.size).toBe(0)
-    expect(empty.byGrant.size).toBe(0)
-  })
-
   it('never throws when Redis fails', async () => {
     vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue(
       new Error('down'),

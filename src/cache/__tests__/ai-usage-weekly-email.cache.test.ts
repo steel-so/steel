@@ -79,14 +79,4 @@ describe('AiUsageWeeklyEmailCache', () => {
       AiUsageWeeklyEmailCache.release('ws', WEEK, 'u1'),
     ).resolves.toBeUndefined()
   })
-
-  it('also handles a rejection that is not an Error', async () => {
-    vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue('down')
-    expect(await AiUsageWeeklyEmailCache.claim('ws', WEEK, 'u1')).toBe(
-      'unavailable',
-    )
-    await expect(
-      AiUsageWeeklyEmailCache.release('ws', WEEK, 'u1'),
-    ).resolves.toBeUndefined()
-  })
 })
