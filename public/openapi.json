@@ -1559,7 +1559,7 @@
             "$ref": "#/components/responses/404_RESOURCE_NOT_FOUND"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_6"
+            "$ref": "#/components/responses/409_CONFLICT_7"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -14523,7 +14523,7 @@
             "$ref": "#/components/responses/401_UNAUTHORIZED"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_12"
+            "$ref": "#/components/responses/409_CONFLICT_13"
           }
         },
         "security": [
@@ -25809,6 +25809,9 @@
           "404": {
             "$ref": "#/components/responses/404_AI_CONVERSATION_NOT_FOUND_AI_ATTACHMENT_NOT_FOUND"
           },
+          "409": {
+            "$ref": "#/components/responses/409_CONFLICT_3"
+          },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
           },
@@ -25817,6 +25820,76 @@
           },
           "503": {
             "$ref": "#/components/responses/503_AI_PROVIDER_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/ai/conversations/{conversationId}/stop": {
+      "post": {
+        "tags": ["Steel AI"],
+        "summary": "Parar a resposta",
+        "operationId": "postWorkspacesByIdAiConversationsByConversationIdStop",
+        "description": "Interrompe a resposta em andamento na conversa e só responde quando ela termina (até 10 s). `stopped: true` garante que nada mais será gravado por ela; uma ferramenta que já estava rodando termina antes. O texto escrito até ali fica na conversa. Sem resposta em andamento, devolve `true`. Conversas e ações são pessoais: outro membro recebe `404`, nunca `403`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "description": "ID da conversa com o Steel AI.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ckw1aicv0000ab7d3k1e5xyz"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resposta interrompida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "stopped": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": ["stopped"]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_WORKSPACE_SUSPENDED_WORKSPACE_IP_NOT_ALLOWED_AI_DISABLED"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_AI_CONVERSATION_NOT_FOUND"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
           }
         },
         "security": [
@@ -27829,7 +27902,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_WORKSPACE_SUSPENDED_WORKSPACE_IP_NOT_ALLOWED_AI_MEMORY_DISABLED"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_5"
+            "$ref": "#/components/responses/409_CONFLICT_6"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -47083,7 +47156,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_FEATURE_NOT_ENABLED_2"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_9"
+            "$ref": "#/components/responses/409_CONFLICT_10"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_DOCUMENT_IMPORT_UNSUPPORTED"
@@ -79586,7 +79659,7 @@
             "$ref": "#/components/responses/404_CRM_PROPOSAL_NOT_FOUND"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_11"
+            "$ref": "#/components/responses/409_CONFLICT_12"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_39"
@@ -94229,7 +94302,7 @@
             "$ref": "#/components/responses/404_SITE_NOT_FOUND"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_10"
+            "$ref": "#/components/responses/409_CONFLICT_11"
           },
           "422": {
             "$ref": "#/components/responses/422_SITE_DOCUMENT_INVALID"
@@ -158384,7 +158457,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_15"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_4"
+            "$ref": "#/components/responses/409_CONFLICT_5"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_50"
@@ -163011,7 +163084,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_37"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_3"
+            "$ref": "#/components/responses/409_CONFLICT_4"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -172066,7 +172139,7 @@
             "$ref": "#/components/responses/404_WHATSAPP_AI_CAMPAIGN_NOT_FOUND_WHATSAPP_BROADCAST_NOT_FOUND"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_7"
+            "$ref": "#/components/responses/409_CONFLICT_8"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR_WHATSAPP_VALIDATION_UNAVAILABLE"
@@ -176264,7 +176337,7 @@
             "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_4"
           },
           "409": {
-            "$ref": "#/components/responses/409_CONFLICT_8"
+            "$ref": "#/components/responses/409_CONFLICT_9"
           },
           "422": {
             "$ref": "#/components/responses/422_VALIDATION_ERROR"
@@ -207843,6 +207916,28 @@
             },
             "examples": {
               "CONFLICT": {
+                "summary": "CONFLICT — A resposta anterior desta conversa ainda está em andamento",
+                "value": {
+                  "success": false,
+                  "statusCode": 409,
+                  "error": {
+                    "code": "CONFLICT"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "409_CONFLICT_4": {
+        "description": "Conflito com o estado atual: `CONFLICT`",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "CONFLICT": {
                 "summary": "CONFLICT — Já existe contato com este número no workspace",
                 "value": {
                   "success": false,
@@ -207857,7 +207952,7 @@
           }
         }
       },
-      "409_CONFLICT_4": {
+      "409_CONFLICT_5": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207879,7 +207974,7 @@
           }
         }
       },
-      "409_CONFLICT_5": {
+      "409_CONFLICT_6": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207901,7 +207996,7 @@
           }
         }
       },
-      "409_CONFLICT_6": {
+      "409_CONFLICT_7": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207923,7 +208018,7 @@
           }
         }
       },
-      "409_CONFLICT_7": {
+      "409_CONFLICT_8": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207945,7 +208040,7 @@
           }
         }
       },
-      "409_CONFLICT_8": {
+      "409_CONFLICT_9": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207967,7 +208062,7 @@
           }
         }
       },
-      "409_CONFLICT_9": {
+      "409_CONFLICT_10": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -207989,7 +208084,7 @@
           }
         }
       },
-      "409_CONFLICT_10": {
+      "409_CONFLICT_11": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -208011,7 +208106,7 @@
           }
         }
       },
-      "409_CONFLICT_11": {
+      "409_CONFLICT_12": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {
@@ -208034,7 +208129,7 @@
           }
         }
       },
-      "409_CONFLICT_12": {
+      "409_CONFLICT_13": {
         "description": "Conflito com o estado atual: `CONFLICT`",
         "content": {
           "application/json": {

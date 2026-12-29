@@ -258,7 +258,7 @@ describe('SteelAiMentionService.ask()', () => {
         }),
       }),
     )
-    expect(executeSteelAgentRun).toHaveBeenCalledWith('child1')
+    expect(executeSteelAgentRun).toHaveBeenCalledWith('child1', undefined)
   })
 
   it('hands the child what the chat had read and marks its answer', async () => {

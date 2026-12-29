@@ -50,6 +50,7 @@ import {
   toProviderHistory,
 } from '@/src/lib/ai/steel-ai-history'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
+import { toolLoop } from '@/src/lib/ai/tool-loop'
 import { AGENT_CHAT_TOOLS } from '@/src/lib/ai/tools/agent-self'
 import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import { CHOICE_AI_TOOLS } from '@/src/lib/ai/tools/ask-choice'
@@ -67,6 +68,7 @@ import {
   toToolSpecs,
 } from '@/src/lib/ai/tools/registry'
 import {
+  estimateTokens,
   FIND_TOOLS_TOOL_NAME,
   findTools,
   pinnedToolsFromHistory,
@@ -79,6 +81,7 @@ import {
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import type {
+  AiChatRequest,
   AiChatResponse,
   AiMessage,
   AiToolCall,
@@ -124,6 +127,7 @@ import { executeAutopilotWrite } from './ai-pending-action.service'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
 import { resolveChatAgent } from './steel-agent-chat'
 import { ensureSystemAgent } from './steel-agent-system'
+import { SteelAiChatTurn, stopSteelAiChatTurn } from './steel-ai-chat-turn'
 import {
   type ResolvedChoiceAnswer,
   resolveChoiceAnswer,
@@ -157,6 +161,11 @@ const MODULE_ORDER: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 const REFUSAL_REPLY =
   'Não posso ajudar com esse pedido. Tente reformular a pergunta.'
 const EMPTY_REPLY = 'Não consegui gerar uma resposta agora.'
+const STOPPED_REPLY = 'Resposta interrompida.'
+const STOPPED_NOTE =
+  'A pessoa parou a resposta antes desta ferramenta; ela não foi executada.'
+const STILL_ANSWERING =
+  'O Steel AI ainda está terminando a resposta anterior desta conversa. Tente de novo em instantes.'
 /** Identical read calls allowed in one request before the model is stopped. */
 const MAX_IDENTICAL_READS = 2
 const REPEATED_CALL_NOTE =
@@ -233,6 +242,30 @@ function fallbackTitle(content: string): string {
   return oneLine.length > 60 ? `${oneLine.slice(0, 57)}…` : oneLine
 }
 
+/**
+ * What is kept of an answer cut by the person. The provider bills it but does
+ * not say how much, so the tokens are estimated.
+ */
+function stoppedAnswer(request: AiChatRequest, text: string): AiChatResponse {
+  const sent = request.messages.flatMap(({ content }) =>
+    typeof content === 'string'
+      ? [content]
+      : content.flatMap((part) => (part.type === 'text' ? [part.text] : [])),
+  )
+  return {
+    text,
+    toolCalls: [],
+    message: { role: 'assistant', content: text },
+    usage: {
+      inputTokens: estimateTokens(
+        [request.system, JSON.stringify(request.tools), ...sent].join(''),
+      ),
+      outputTokens: estimateTokens(text),
+    },
+    stopReason: 'end',
+  }
+}
+
 function cleanTitle(text: string): string {
   return text
     .replace(/^["'“”«»\s#*]+|["'“”«»\s.*]+$/g, '')
@@ -242,6 +275,7 @@ function cleanTitle(text: string): string {
 }
 
 interface TurnInput {
+  turn: SteelAiChatTurn
   actorId: string
   workspaceId: string
   conversation: AiConversation
@@ -315,7 +349,7 @@ async function generateTitle(
 async function* runTurn(
   input: TurnInput,
 ): AsyncGenerator<SteelAiStreamEvent, void, undefined> {
-  const { conversation, call } = input
+  const { conversation, call, turn } = input
   const messageId = createId()
   const startedAt = new Date()
   // Everything the caller may run; each round only *shows* a selection.
@@ -448,7 +482,13 @@ async function* runTurn(
         ? (memoryTool ?? (tool && tool.kind !== 'READ' ? tool : undefined))
         : undefined
 
-    if (forceText) {
+    if (await turn.stopped()) {
+      content = serializeToolResult({
+        status: 'error',
+        error: { code: 'STOPPED', message: STOPPED_NOTE },
+      })
+      summary = 'Não executada'
+    } else if (forceText) {
       content = serializeToolResult({
         status: 'error',
         error: { code: 'ROUND_LIMIT', message: ROUND_LIMIT_NOTE },
@@ -471,6 +511,7 @@ async function* runTurn(
         asked: [...askedAgents],
         spentTokens: mentionTokens,
         externalSources: externalSources(),
+        signal: turn.signal,
       })
       content = run.content
       status = run.ok ? 'done' : 'error'
@@ -661,87 +702,81 @@ async function* runTurn(
   try {
     let stopAfterNextRound = false
     let nudged = false
-    for (let round = 0; round < STEEL_AI_MAX_TOOL_ROUNDS; round++) {
-      const forceText =
-        stopAfterNextRound || round === STEEL_AI_MAX_TOOL_ROUNDS - 1
-      let response: AiChatResponse | null = null
-      let roundHasText = false
-      const specs = roundSpecs()
-      maxSpecChars = Math.max(maxSpecChars, JSON.stringify(specs).length)
+    let roundText = ''
+    let toolRows: CreateAiMessageInput[] = []
 
-      for await (const chunk of call.provider.chatStream({
-        model: call.model.model,
-        system: input.system,
-        messages,
-        ...(input.reasoningEffort && {
-          reasoningEffort: input.reasoningEffort,
-        }),
-        ...(specs.length > 0 && {
-          tools: specs,
-          toolChoice: forceText ? ('none' as const) : ('auto' as const),
-        }),
-      })) {
-        if (chunk.type === 'done') {
-          response = chunk.response
-          continue
+    /** Streams one answer; a stopped one ends with what was written so far. */
+    async function* ask(
+      request: AiChatRequest,
+    ): AsyncGenerator<SteelAiStreamEvent, AiChatResponse, undefined> {
+      let response: AiChatResponse | null = null
+      let written = ''
+      toolRows = []
+      try {
+        for await (const chunk of call.provider.chatStream(request)) {
+          if (chunk.type === 'done') {
+            response = chunk.response
+            continue
+          }
+          if (!written && texts.length > 0) {
+            yield { type: 'text.delta', delta: '\n\n' }
+          }
+          written += chunk.delta
+          yield { type: 'text.delta', delta: chunk.delta }
         }
-        if (!roundHasText && texts.length > 0) {
-          yield { type: 'text.delta', delta: '\n\n' }
-        }
-        roundHasText = true
-        yield { type: 'text.delta', delta: chunk.delta }
+      } catch (cause) {
+        if (!turn.signal.aborted) throw cause
+        response = stoppedAnswer(request, written)
       }
       if (!response) throw new Error('Provider stream ended without a response')
 
-      addAiUsage(usage, response.usage)
-
-      let text = response.text
-      if (!text && response.stopReason === 'refusal') {
-        text = REFUSAL_REPLY
+      roundText = response.text
+      if (!roundText && response.stopReason === 'refusal') {
+        roundText = REFUSAL_REPLY
         yield {
           type: 'text.delta',
-          delta: texts.length > 0 ? `\n\n${text}` : text,
+          delta: texts.length > 0 ? `\n\n${roundText}` : roundText,
         }
       }
-      if (text) texts.push(text)
+      if (roundText) texts.push(roundText)
+      return response
+    }
 
+    yield* toolLoop<SteelAiStreamEvent>({
+      call,
+      messages,
+      usage,
+      maxRounds: STEEL_AI_MAX_TOOL_ROUNDS,
+      signal: turn.signal,
+      prepare: () => {
+        const specs = roundSpecs()
+        maxSpecChars = Math.max(maxSpecChars, JSON.stringify(specs).length)
+        return {
+          system: input.system,
+          tools: specs,
+          forceText: stopAfterNextRound,
+          ...(input.reasoningEffort && {
+            reasoningEffort: input.reasoningEffort,
+          }),
+        }
+      },
+      ask,
       // Silent model right after a tool (e.g. the draft was saved): one nudge
       // to continue instead of ending the turn with an error message.
-      if (
-        !text &&
-        !nudged &&
-        !forceText &&
-        response.toolCalls.length === 0 &&
-        texts.length === 0 &&
-        toolCalls.length > 0 &&
-        !toolCalls.some((done) => done.choiceCard || done.campaignCard)
-      ) {
+      insist: (response, { forceText }) => {
+        const silent =
+          texts.length === 0 &&
+          response.toolCalls.length === 0 &&
+          toolCalls.length > 0 &&
+          !toolCalls.some((done) => done.choiceCard || done.campaignCard)
+        if (!silent || nudged || forceText || turn.signal.aborted) return null
         nudged = true
-        messages.push({ role: 'user', content: CONTINUE_NUDGE })
-        continue
-      }
-
-      const rows: CreateAiMessageInput[] = [
-        {
-          conversationId: conversation.id,
-          role: 'ASSISTANT',
-          content: text,
-          ...(response.toolCalls.length > 0 && {
-            toolCalls: response.toolCalls as unknown as Prisma.InputJsonValue,
-          }),
-          ...(response.message.raw && {
-            raw: response.message.raw as unknown as Prisma.InputJsonValue,
-          }),
-          modelKey: call.model.key,
-          inputTokens: response.usage.inputTokens,
-          outputTokens: response.usage.outputTokens,
-        },
-      ]
-      const toolMessages: AiMessage[] = []
-      for (const toolCall of response.toolCalls) {
+        return CONTINUE_NUDGE
+      },
+      execute: async function* (toolCall, { forceText }) {
         const handled = yield* handleToolCall(toolCall, forceText)
         if (handled.proposed) stopAfterNextRound = true
-        rows.push({
+        toolRows.push({
           conversationId: conversation.id,
           role: 'TOOL',
           toolCallId: toolCall.id,
@@ -749,25 +784,40 @@ async function* runTurn(
           content: handled.content,
           ...(handled.raw && { raw: handled.raw }),
         })
-        toolMessages.push({
-          role: 'tool',
-          toolCallId: toolCall.id,
-          name: toolCall.name,
-          content: handled.content,
-        })
-      }
-      await persist(rows)
-      messages.push(response.message, ...toolMessages)
-
-      if (response.toolCalls.length === 0 || forceText) break
-    }
+        return handled.content
+      },
+      onRoundEnd: async (response) => {
+        if (!roundText && turn.signal.aborted && toolRows.length === 0) return
+        await persist([
+          {
+            conversationId: conversation.id,
+            role: 'ASSISTANT',
+            content: roundText,
+            ...(response.toolCalls.length > 0 && {
+              toolCalls: response.toolCalls as unknown as Prisma.InputJsonValue,
+            }),
+            ...(response.message.raw && {
+              raw: response.message.raw as unknown as Prisma.InputJsonValue,
+            }),
+            modelKey: call.model.key,
+            inputTokens: response.usage.inputTokens,
+            outputTokens: response.usage.outputTokens,
+          },
+          ...toolRows,
+        ])
+      },
+    })
 
     if (texts.length === 0) {
       // A card is the answer (the wizard speaks for itself): no error text.
       const wizardShown = toolCalls.some(
         (done) => done.campaignCard?.kind === 'campaign_wizard',
       )
-      const reply = wizardShown ? WIZARD_REPLY : EMPTY_REPLY
+      const reply = turn.signal.aborted
+        ? STOPPED_REPLY
+        : wizardShown
+          ? WIZARD_REPLY
+          : EMPTY_REPLY
       texts.push(reply)
       yield { type: 'text.delta', delta: reply }
       await persist([
@@ -828,7 +878,9 @@ async function* runTurn(
   const reply = texts.join('\n\n')
 
   if (input.isFirstExchange && !conversation.title) {
-    const title = await generateTitle(input, reply, usage)
+    const title = turn.signal.aborted
+      ? fallbackTitle(input.titleSource)
+      : await generateTitle(input, reply, usage)
     const won = await AiConversationRepository.setTitleIfEmpty(
       conversation.id,
       title,
@@ -1118,6 +1170,8 @@ export const SteelAiChatService = {
           },
         }),
     }
+    const turn = await SteelAiChatTurn.claim(conversationId)
+    if (!turn) return err(conflict(STILL_ANSWERING))
     // A choice answer is written under a lock on the question's TOOL row, so
     // two concurrent answers cannot both land (the second gets a CONFLICT).
     const saved = choice
@@ -1126,7 +1180,10 @@ export const SteelAiChatService = {
           userRow,
         )
       : await AiMessageRepository.createMany([userRow])
-    if (!saved.ok) return saved
+    if (!saved.ok) {
+      await turn.release()
+      return saved
+    }
     const userMessage = Array.isArray(saved.value)
       ? saved.value[0]
       : saved.value
@@ -1135,7 +1192,10 @@ export const SteelAiChatService = {
         attachments.value.map((a) => a.id),
         userMessage.id,
       )
-      if (!bound.ok) return bound
+      if (!bound.ok) {
+        await turn.release()
+        return bound
+      }
     }
 
     const capped = capHistory(recent.value)
@@ -1172,38 +1232,60 @@ export const SteelAiChatService = {
 
     const effort = agent?.reasoningEffort
     return ok(
-      runTurn({
-        actorId,
-        workspaceId,
-        conversation: conversation.value,
-        mode,
-        access: toolAccess,
-        call: prepared.value,
-        system,
-        history: toProviderHistory(
-          capped,
-          buildUserContent(modelText, attachments.value),
-          notes,
-        ),
-        content: modelText,
-        titleSource:
-          content || attachments.value.map((a) => a.filename).join(', '),
-        storedModelKey: agent
-          ? null
-          : (changed.modelKey ?? conversation.value.modelKey ?? null),
-        isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
-        pinnedTools: pinnedToolsFromHistory(capped),
-        campaignFocus: campaignDraft !== '',
-        previousMessages: capped
-          .filter((row) => row.role === 'USER')
-          .map((row) => row.content)
-          .reverse(),
-        toolAllowlist: agent ? agentToolAllowlist(agent) : null,
-        chatAgentId: agent?.id ?? null,
-        reasoningEffort: isAiReasoningEffort(effort) ? effort : null,
-        mentionTargets,
-        caller: { id: chatAgent.value.id, name: chatAgent.value.name },
-      }),
+      turn.hold(
+        runTurn({
+          turn,
+          actorId,
+          workspaceId,
+          conversation: conversation.value,
+          mode,
+          access: toolAccess,
+          call: prepared.value,
+          system,
+          history: toProviderHistory(
+            capped,
+            buildUserContent(modelText, attachments.value),
+            notes,
+          ),
+          content: modelText,
+          titleSource:
+            content || attachments.value.map((a) => a.filename).join(', '),
+          storedModelKey: agent
+            ? null
+            : (changed.modelKey ?? conversation.value.modelKey ?? null),
+          isFirstExchange: !recent.value.some((row) => row.role === 'USER'),
+          pinnedTools: pinnedToolsFromHistory(capped),
+          campaignFocus: campaignDraft !== '',
+          previousMessages: capped
+            .filter((row) => row.role === 'USER')
+            .map((row) => row.content)
+            .reverse(),
+          toolAllowlist: agent ? agentToolAllowlist(agent) : null,
+          chatAgentId: agent?.id ?? null,
+          reasoningEffort: isAiReasoningEffort(effort) ? effort : null,
+          mentionTargets,
+          caller: { id: chatAgent.value.id, name: chatAgent.value.name },
+        }),
+      ),
     )
+  },
+
+  /**
+   * Stops the answer being written in a conversation. `stopped: true` means
+   * it ended and nothing else will be written; a tool that was already
+   * running is allowed to finish first.
+   */
+  async stop(
+    actorId: string,
+    workspaceId: string,
+    conversationId: string,
+  ): Promise<Result<{ stopped: boolean }>> {
+    const conversation = await AiConversationRepository.findById(
+      conversationId,
+      workspaceId,
+      actorId,
+    )
+    if (!conversation.ok) return conversation
+    return ok({ stopped: await stopSteelAiChatTurn(conversationId) })
   },
 }

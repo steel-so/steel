@@ -13,6 +13,7 @@ import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { AiChatTurnCache } from '@/src/cache/ai-chat-turn.cache'
 import {
   aiQuotaExceeded,
   conflict,
@@ -41,6 +42,15 @@ const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
 vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
 vi.mock('../steel-ai-mention.service')
+vi.mock('@/src/cache/ai-chat-turn.cache', () => ({
+  AiChatTurnCache: {
+    claim: vi.fn(async () => true),
+    renew: vi.fn(async () => true),
+    release: vi.fn(async () => {}),
+    requestStop: vi.fn(async () => {}),
+    isRunning: vi.fn(async () => false),
+  },
+}))
 vi.mock('@/src/lib/ai/campaign/draft-prompt', () => ({
   campaignDraftForPrompt: async () => '',
 }))
@@ -196,6 +206,8 @@ const writeTool: AnySteelAiTool = {
 }
 
 interface Round {
+  /** Runs after the deltas, before the answer ends. */
+  during?: () => Promise<void>
   deltas?: string[]
   response?: Partial<AiChatResponse>
   throws?: Error
@@ -222,11 +234,14 @@ function response(overrides: Partial<AiChatResponse> = {}): AiChatResponse {
 function fakeProvider(rounds: Round[], title: Partial<AiChatResponse> = {}) {
   const requests: AiChatRequest[] = []
   const chatStream = vi.fn((request: AiChatRequest) => {
-    requests.push(structuredClone(request))
+    const { signal, ...data } = request
+    requests.push({ ...structuredClone(data), signal })
     const round = rounds.shift() ?? { response: { text: 'fim' } }
     return (async function* (): AsyncGenerator<AiStreamChunk> {
       if (round.throws) throw round.throws
       for (const delta of round.deltas ?? []) yield { type: 'text', delta }
+      await round.during?.()
+      request.signal?.throwIfAborted()
       if (round.response) {
         yield { type: 'done', response: response(round.response) }
       }
@@ -2751,5 +2766,132 @@ describe('SteelAiChatService.sendMessage — agent mentions (ADR 0081)', () => {
     expectErr(result, 'VALIDATION_ERROR')
     expect(messages.createMany).not.toHaveBeenCalled()
     expect(fake.chatStream).not.toHaveBeenCalled()
+  })
+})
+
+describe('SteelAiChatService — one answer at a time and stop (ADR 0101)', () => {
+  const turns = vi.mocked(AiChatTurnCache)
+  const rowsOf = () => messages.createMany.mock.calls.flatMap(([rows]) => rows)
+  /** What the server sees after somebody clicked stop. */
+  const stop = () => turns.renew.mockResolvedValue(false)
+
+  beforeEach(() => {
+    turns.claim.mockResolvedValue(true)
+    turns.renew.mockResolvedValue(true)
+    turns.release.mockClear()
+  })
+
+  it('should refuse a message while the previous answer is running', async () => {
+    const fake = setup()
+    turns.claim.mockResolvedValue(false)
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'Oi',
+      }),
+      'CONFLICT',
+    )
+    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(fake.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('should free the conversation when the answer ends or never starts', async () => {
+    setup({ rounds: [{ response: { text: 'oi' } }] })
+    await send({ content: 'Oi' })
+    expect(turns.release).toHaveBeenCalledOnce()
+
+    setup({ rounds: [{ throws: new Error('down') }] })
+    await send({ content: 'Oi' })
+    expect(turns.release).toHaveBeenCalledTimes(2)
+
+    setup()
+    messages.createMany.mockResolvedValue(err(databaseError()))
+    await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'Oi',
+    })
+    expect(turns.release).toHaveBeenCalledTimes(3)
+  })
+
+  it('should cancel the model call and keep what was written', async () => {
+    vi.useFakeTimers()
+    try {
+      const fake = setup({
+        rounds: [
+          {
+            deltas: ['Analisando'],
+            during: async () => {
+              stop()
+              await vi.advanceTimersByTimeAsync(1_000)
+            },
+            response: { text: 'Analisando tudo' },
+          },
+        ],
+      })
+      const events = await send({ content: 'Analise tudo' })
+
+      expect(fake.requests[0].signal?.aborted).toBe(true)
+      expect(types(events)).not.toContain('error')
+      expect(rowsOf().at(-1)).toMatchObject({
+        role: 'ASSISTANT',
+        content: 'Analisando',
+      })
+      const usage = aiUsage.record.mock.calls.at(-1)?.[1].usage
+      expect(usage?.inputTokens).toBeGreaterThan(0)
+      expect(fake.chat).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('should not start another Autopilot write once stop was clicked', async () => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'sd_create_ticket', { title: 'Impressora' }),
+              call('c2', 'sd_create_ticket', { title: 'Monitor' }),
+            ],
+          },
+        },
+      ],
+      conversationOverrides: { mode: 'AUTOPILOT', title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+    const execute = vi.mocked(writeTool.execute)
+    execute.mockClear()
+    execute.mockImplementation(async () => {
+      stop()
+      return ok({ data: { id: 't1' }, summary: 'Chamado criado' })
+    })
+
+    const events = await send({ content: 'Crie o chamado', mode: 'AUTOPILOT' })
+
+    expect(execute).toHaveBeenCalledOnce()
+    expect(fake.chatStream).toHaveBeenCalledOnce()
+    // Every call has its result, so the conversation can go on later.
+    expect(rowsOf().filter((row) => row.role === 'TOOL')).toEqual([
+      expect.objectContaining({ toolCallId: 'c1' }),
+      expect.objectContaining({
+        toolCallId: 'c2',
+        content: expect.stringContaining('STOPPED'),
+      }),
+    ])
+    expect(endOf(events).message.content).toBe('Resposta interrompida.')
+  })
+
+  it('should stop only a conversation of the person', async () => {
+    setup()
+    expect(
+      expectOk(await SteelAiChatService.stop('u1', 'ws1', 'conv1')),
+    ).toEqual({ stopped: true })
+    expect(turns.requestStop).toHaveBeenCalledWith('conv1')
+
+    turns.requestStop.mockClear()
+    conversations.findById.mockResolvedValue(err(aiConversationNotFound()))
+    expectErr(
+      await SteelAiChatService.stop('u2', 'ws1', 'conv1'),
+      'AI_CONVERSATION_NOT_FOUND',
+    )
+    expect(turns.requestStop).not.toHaveBeenCalled()
   })
 })

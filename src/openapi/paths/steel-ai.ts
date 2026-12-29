@@ -293,10 +293,29 @@ const routes: RouteConfig[] = [
         when: 'Cota mensal de IA do workspace esgotada',
       },
       {
+        code: 'CONFLICT',
+        when: 'A resposta anterior desta conversa ainda está em andamento',
+      },
+      {
         code: 'AI_PROVIDER_UNAVAILABLE',
         when: 'Nenhum modelo habilitado com provedor configurado',
       },
     ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/ai/conversations/{conversationId}/stop',
+    tags: [TAG],
+    summary: 'Parar a resposta',
+    description: `Interrompe a resposta em andamento na conversa e só responde quando ela termina (até 10 s). \`stopped: true\` garante que nada mais será gravado por ela; uma ferramenta que já estava rodando termina antes. O texto escrito até ali fica na conversa. Sem resposta em andamento, devolve \`true\`. ${PRIVATE}`,
+    params: { conversationId: CONVERSATION_PARAM },
+    responses: {
+      200: {
+        description: 'Resposta interrompida.',
+        schema: z.object({ stopped: z.boolean() }),
+      },
+    },
+    errors: [...MEMBER, CONVERSATION_NOT_FOUND],
   },
   {
     method: 'get',

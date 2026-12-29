@@ -665,3 +665,31 @@ describe('createGuardedProvider() — third-party content (ADR 0091)', () => {
     ).toEqual(['ticket'])
   })
 })
+
+describe('createGuardedProvider() — cancelled by the caller', () => {
+  it('should not ask another model nor blame the provider', async () => {
+    const stopper = new AbortController()
+    const second = vi.fn(async () => response('outro'))
+    const recordFailure = vi.fn()
+    const { provider } = createGuardedProvider({
+      primary: target('openai:gpt-6-luna', async () => {
+        stopper.abort()
+        throw new DOMException('cancelled', 'AbortError')
+      }),
+      fallbacks: [target('openai:gpt-6.1-terra', second)],
+      maskPii: false,
+      timeoutMs: 1_000,
+      breaker: {
+        isOpen: async () => false,
+        recordFailure,
+        recordSuccess: vi.fn(),
+      } as unknown as AiCircuitBreaker,
+    })
+
+    await expect(
+      provider.chat({ model: 'x', messages: [], signal: stopper.signal }),
+    ).rejects.toThrow('cancelled')
+    expect(second).not.toHaveBeenCalled()
+    expect(recordFailure).not.toHaveBeenCalled()
+  })
+})

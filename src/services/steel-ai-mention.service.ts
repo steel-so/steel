@@ -48,6 +48,8 @@ export interface MentionTarget extends DelegateTarget {
 }
 
 export interface AskAgentInput {
+  /** Aborted when the person stops the answer. */
+  signal?: AbortSignal
   actorId: string
   workspaceId: string
   conversationId: string
@@ -248,7 +250,7 @@ export const SteelAiMentionService = {
     }
     const runId = created.value.id
 
-    const outcome = await executeSteelAgentRun(runId)
+    const outcome = await executeSteelAgentRun(runId, input.signal)
     const child = await SteelAgentRunRepository.findForExecution(runId)
     const below = await SteelAgentDelegateRepository.descendantTokens(runId)
     const run = child.ok ? child.value : null

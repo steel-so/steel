@@ -31,12 +31,19 @@ export interface ToolLoopOptions<E = never> {
   /** Model calls allowed; the last one can only answer in text. */
   maxRounds: number
   firstRound?: number
+  /** Cancels the model call; no other round starts once it is aborted. */
+  signal?: AbortSignal
   /** What this round sends. `null` ends the loop before the model is called. */
   prepare: (
     round: number,
   ) => ToolLoopRequest | null | Promise<ToolLoopRequest | null>
   /** Calls the model; the default waits for the whole answer. */
   ask?: (request: AiChatRequest) => Step<E, AiChatResponse>
+  /**
+   * For an answer that is of no use: what to say as the user before asking
+   * again. The useless answer is dropped.
+   */
+  insist?: (response: AiChatResponse, round: ToolLoopRound) => string | null
   /**
    * The answer arrived and no tool ran yet. It is already in `messages`, so
    * this is where a run that can be resumed saves itself.
@@ -46,6 +53,8 @@ export interface ToolLoopOptions<E = never> {
   execute: (toolCall: AiToolCall, round: ToolLoopRound) => Step<E, string>
   /** The result of a call is in `messages`. */
   onToolResult?: (toolCall: AiToolCall) => Promise<void>
+  /** The answer and all its tool results are in `messages`. */
+  onRoundEnd?: (response: AiChatResponse) => Promise<void>
   /** Asked after the tools of a round, e.g. when a person has to decide. */
   shouldStop?: () => boolean
 }
@@ -92,6 +101,7 @@ export async function* toolLoop<E = never>(
   let text = ''
 
   for (let round = options.firstRound ?? 0; round < maxRounds; round++) {
+    if (options.signal?.aborted) return { end: 'stopped', text }
     const prepared = await options.prepare(round)
     if (!prepared) return { end: 'stopped', text }
 
@@ -106,14 +116,21 @@ export async function* toolLoop<E = never>(
           tools,
           toolChoice: current.forceText ? 'none' : 'auto',
         }),
+        ...(options.signal && { signal: options.signal }),
       }),
     )
     addAiUsage(options.usage, response.usage)
+    const insistence = options.insist?.(response, current)
+    if (insistence) {
+      messages.push({ role: 'user', content: insistence })
+      continue
+    }
     text = response.text
     messages.push(response.message)
     await options.onAnswer?.(response, current)
 
     yield* answerToolCalls(options, response.toolCalls, current)
+    await options.onRoundEnd?.(response)
     if (options.shouldStop?.()) return { end: 'stopped', text }
     if (response.toolCalls.length === 0) return { end: 'answered', text }
     if (current.forceText) break

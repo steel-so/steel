@@ -290,10 +290,13 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
   }
 
   async function onFailure(
+    request: AiChatRequest,
     target: AiCallTarget,
     error: unknown,
     isLast: boolean,
   ): Promise<string> {
+    // Cancelled by the caller: not an outage, and no other model should answer.
+    if (request.signal?.aborted) throw error
     if (isLast || !isFailoverError(error)) throw error
     const reason = failoverReason(error)
     await options.breaker?.recordFailure(target.model.provider)
@@ -334,7 +337,12 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
           return unmaskResponse(response)
         } catch (error) {
           attempt.abort()
-          reason = await onFailure(target, error, index === list.length - 1)
+          reason = await onFailure(
+            prepared,
+            target,
+            error,
+            index === list.length - 1,
+          )
         }
       }
     },
@@ -359,7 +367,12 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
         } catch (error) {
           attempt.abort()
           void iterator.return?.()
-          reason = await onFailure(target, error, index === list.length - 1)
+          reason = await onFailure(
+            prepared,
+            target,
+            error,
+            index === list.length - 1,
+          )
           continue
         }
         if (list.length > 1) {

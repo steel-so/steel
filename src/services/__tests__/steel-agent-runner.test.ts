@@ -2637,3 +2637,39 @@ describe('executeSteelAgentRun — recovery (ADR 0096)', () => {
     )
   })
 })
+
+describe('executeSteelAgentRun() — stopped by the person in the chat (ADR 0101)', () => {
+  it('should not run the write the model asked for before the stop', async () => {
+    const stopper = new AbortController()
+    readExecute.mockImplementation(async () => {
+      stopper.abort()
+      return ok({ data: [], summary: 'ok' })
+    })
+    const { fake } = setup({
+      tools: [
+        { toolName: 'sd_list_tickets', mode: 'AUTO' },
+        { toolName: 'crm_create_task', mode: 'AUTO' },
+      ],
+      rounds: [
+        {
+          toolCalls: [
+            call('sd_list_tickets'),
+            call('crm_create_task', { title: 'Reembolso' }),
+          ],
+        },
+      ],
+    })
+    createExecute.mockClear()
+
+    expect(expectOk(await executeSteelAgentRun('run1', stopper.signal))).toBe(
+      'skipped',
+    )
+    expect(createExecute).not.toHaveBeenCalled()
+    expect(pending.create).not.toHaveBeenCalled()
+    expect(fake.requests).toHaveLength(1)
+    expect(lastUpdate()).toMatchObject({
+      status: 'SKIPPED',
+      summary: expect.stringContaining('parou a resposta'),
+    })
+  })
+})

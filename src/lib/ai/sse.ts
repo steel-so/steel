@@ -1,5 +1,9 @@
 import type { SteelAiStreamEvent } from '@/types/steel-ai'
 
+/** Keeps proxies from closing the stream while a tool takes its time. */
+const PING_EVERY_MS = 15_000
+const PING = ': ping\n\n'
+
 /** One SSE frame: `event: <type>\ndata: <json>\n\n`. */
 export function encodeSseEvent(event: SteelAiStreamEvent): string {
   return `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
@@ -20,14 +24,16 @@ export function steelAiSseResponse(
 
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: SteelAiStreamEvent) => {
+      const write = (frame: string) => {
         if (!open) return
         try {
-          controller.enqueue(encoder.encode(encodeSseEvent(event)))
+          controller.enqueue(encoder.encode(frame))
         } catch {
           open = false
         }
       }
+      const send = (event: SteelAiStreamEvent) => write(encodeSseEvent(event))
+      const ping = setInterval(() => write(PING), PING_EVERY_MS)
       try {
         for await (const event of events) send(event)
       } catch (cause) {
@@ -38,6 +44,7 @@ export function steelAiSseResponse(
           message: 'Não foi possível concluir a resposta. Tente novamente.',
         })
       }
+      clearInterval(ping)
       if (open) {
         open = false
         controller.close()

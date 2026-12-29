@@ -160,6 +160,7 @@ const NEWER_STATE_NOTE =
   'A execução foi pausada por uma versão mais nova do Steel e não pode ser retomada por esta.'
 /** An approved action still without a result after this never reports back. */
 const APPROVED_ACTION_MS = 10 * 60_000
+const STOPPED_NOTE = 'Interrompida: a pessoa parou a resposta no chat.'
 const KILL_SWITCH_NOTE =
   'Os agentes do workspace estão pausados por emergência.'
 
@@ -552,12 +553,14 @@ async function withVersion(
   }
 }
 
+/** `signal`: the person who is waiting for this run stopped it. */
 export async function executeSteelAgentRun(
   runId: string,
+  signal?: AbortSignal,
 ): Promise<Result<SteelAgentRunOutcome>> {
   const lease = new RunLease(runId)
   try {
-    return await executeWithLease(runId, lease)
+    return await executeWithLease(runId, lease, signal)
   } finally {
     lease.stop()
   }
@@ -566,6 +569,7 @@ export async function executeSteelAgentRun(
 async function executeWithLease(
   runId: string,
   lease: RunLease,
+  signal?: AbortSignal,
 ): Promise<Result<SteelAgentRunOutcome>> {
   const loaded = await SteelAgentRunRepository.findForExecution(runId)
   if (!loaded.ok) return loaded
@@ -863,7 +867,7 @@ async function executeWithLease(
       await opening(toolCall, childId)
     }
 
-    const outcome = await executeSteelAgentRun(childId)
+    const outcome = await executeSteelAgentRun(childId, signal)
     const child = await SteelAgentRunRepository.findForExecution(childId)
     const childRun = child.ok ? child.value : null
     delegatedCost += Number(childRun?.costUsd ?? 0)
@@ -1202,8 +1206,10 @@ async function executeWithLease(
 
   const answering = {
     messages: state.messages,
-    execute: (toolCall: AiToolCall, { forceText }: ToolLoopRound) =>
-      handleCall(toolCall, forceText),
+    execute: async (toolCall: AiToolCall, { forceText }: ToolLoopRound) =>
+      signal?.aborted
+        ? errorContent('STOPPED', STOPPED_NOTE)
+        : handleCall(toolCall, forceText),
     onToolResult: async () => {
       if (!state.open) return
       state.open = null
@@ -1295,6 +1301,20 @@ async function executeWithLease(
     return false
   }
 
+  const skip = async (
+    summary: string,
+  ): Promise<Result<SteelAgentRunOutcome>> => {
+    await SteelAgentRunRepository.update(run.id, {
+      status: 'SKIPPED',
+      summary,
+      finishedAt: new Date(),
+      state: Prisma.DbNull,
+      ...totals(),
+    })
+    await record()
+    return ok('skipped')
+  }
+
   const killed = async (): Promise<boolean> => {
     if (run.isTest || state.round === 0) return false
     const live = await SteelAgentPolicyRepository.find(run.workspaceId)
@@ -1315,6 +1335,7 @@ async function executeWithLease(
         ...answering,
         call,
         usage,
+        signal,
         firstRound: state.round,
         maxRounds: agent.maxToolRounds,
         prepare: async () =>
@@ -1349,16 +1370,9 @@ async function executeWithLease(
       })
       if (state.pendingActionIds.length > 0) return await pause()
       if (end === 'stopped') {
+        if (signal?.aborted) return await skip(STOPPED_NOTE)
         await guardrail('KILL_SWITCH', KILL_SWITCH_NOTE)
-        await SteelAgentRunRepository.update(run.id, {
-          status: 'SKIPPED',
-          summary: KILL_SWITCH_NOTE,
-          finishedAt: new Date(),
-          state: Prisma.DbNull,
-          ...totals(),
-        })
-        await record()
-        return ok('skipped')
+        return await skip(KILL_SWITCH_NOTE)
       }
     }
   } catch (cause) {
@@ -1371,6 +1385,9 @@ async function executeWithLease(
         ),
       )
       return ok('noop')
+    }
+    if (signal?.aborted && !(cause instanceof RunStoppedError)) {
+      return await skip(STOPPED_NOTE)
     }
     const message = cause instanceof Error ? cause.message : String(cause)
     const stopped = cause instanceof RunStoppedError
