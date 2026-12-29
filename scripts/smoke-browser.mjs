@@ -2,7 +2,8 @@ import { chromium } from 'playwright-core'
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3001'
 const PAGES = [
-  { path: '/', selector: 'h1' },
+  // The root has no page of its own: signed out, it redirects to /sign-in.
+  { path: '/', selector: 'input[type="password"]' },
   { path: '/sign-in', selector: 'input[type="password"]' },
   { path: '/sign-up', selector: 'input[type="password"]' },
   { path: '/talk-to-sales', selector: 'form' },
@@ -30,7 +31,7 @@ for (const { path, selector } of PAGES) {
       waitUntil: 'load',
       timeout: 30000,
     })
-    if (!response || response.status() !== 200)
+    if (response?.status() !== 200)
       problems.push(`status ${response?.status()}`)
     await page.locator(selector).first().waitFor({ timeout: 15000 })
   } catch (error) {
