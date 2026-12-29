@@ -191,6 +191,31 @@ describe('WhatsAppDashboardMessagingRepository.messages()', () => {
       conversation: { team: null, aiCampaign: null },
     })
   })
+
+  it('should respect the row limit, newest first', async () => {
+    const { workspace, connection } = await setup()
+    const conversation = await seedConversation(workspace.id, connection.id)
+    await prisma.whatsAppMessage.createMany({
+      data: [EARLY, LATE].map((createdAt) => ({
+        workspaceId: workspace.id,
+        conversationId: conversation.id,
+        direction: 'IN' as const,
+        type: 'TEXT' as const,
+        createdAt,
+      })),
+    })
+
+    const messages = expectOk(
+      await WhatsAppDashboardMessagingRepository.messages(
+        workspace.id,
+        SINCE,
+        1,
+      ),
+    )
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0].createdAt).toEqual(LATE)
+  })
 })
 
 describe('WhatsAppDashboardMessagingRepository.broadcastRecipientData()', () => {
@@ -313,6 +338,33 @@ describe('WhatsAppDashboardMessagingRepository.broadcastRecipientData()', () => 
     expect(data.deliveries).toEqual([
       { providerMessageId: 'wamid.broadcast-read', status: 'READ' },
     ])
+  })
+
+  it('should respect the row limit, newest first', async () => {
+    const { workspace, user, connection } = await setup()
+    const list = await seedBroadcastList(workspace.id, connection.id, user.id)
+    for (const createdAt of [EARLY, LATE]) {
+      const contact = await seedContact(workspace.id)
+      await prisma.whatsAppBroadcastRecipient.create({
+        data: { broadcastListId: list.id, contactId: contact.id, createdAt },
+      })
+    }
+
+    const data = expectOk(
+      await WhatsAppDashboardMessagingRepository.broadcastRecipientData(
+        workspace.id,
+        SINCE,
+        1,
+      ),
+    )
+
+    expect(data.recipients).toHaveLength(1)
+    expect(data.recipients[0]).toMatchObject({
+      status: 'PENDING',
+      createdAt: LATE,
+      broadcastList: { template: null },
+    })
+    expect(data.deliveries).toEqual([])
   })
 })
 
@@ -437,6 +489,34 @@ describe('WhatsAppDashboardMessagingRepository.costData()', () => {
     expect(Number(data.entries[1].estimatedCost)).toBe(0)
     expect(data.broadcasts).toEqual([{ id: list.id, name: 'Black Friday' }])
     expect(data.aiCampaigns).toEqual([{ id: campaign.id, name: 'Santander' }])
+  })
+
+  it('should respect the row limit, newest first', async () => {
+    const { workspace, connection } = await setup()
+    await prisma.whatsAppCostEntry.createMany({
+      data: [EARLY, LATE].map((occurredAt) => ({
+        workspaceId: workspace.id,
+        connectionId: connection.id,
+        provider: 'META' as const,
+        category: 'SERVICE' as const,
+        kind: 'SERVICE' as const,
+        source: 'AGENT' as const,
+        unitPrice: '0',
+        estimatedCost: '0',
+        occurredAt,
+      })),
+    })
+
+    const data = expectOk(
+      await WhatsAppDashboardMessagingRepository.costData(
+        workspace.id,
+        SINCE,
+        1,
+      ),
+    )
+
+    expect(data.entries).toHaveLength(1)
+    expect(data.entries[0].occurredAt).toEqual(LATE)
   })
 })
 

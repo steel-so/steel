@@ -43,6 +43,21 @@ describe('WhatsAppMetaSpendCache', () => {
     expect(await WhatsAppMetaSpendCache.claim(connectionId())).toBe(true)
   })
 
+  it('expires the marker after 60 s', async () => {
+    const id = connectionId()
+    await WhatsAppMetaSpendCache.claim(id)
+    const ttl = await redis.ttl(`whatsapp:meta-spend:fresh:${id}`)
+    expect(ttl).toBeGreaterThan(0)
+    expect(ttl).toBeLessThanOrEqual(60)
+  })
+
+  it('release makes the next read go to Meta again', async () => {
+    const id = connectionId()
+    await WhatsAppMetaSpendCache.claim(id)
+    await WhatsAppMetaSpendCache.release(id)
+    expect(await WhatsAppMetaSpendCache.claim(id)).toBe(true)
+  })
+
   it('reads Meta anyway when Redis is down', async () => {
     vi.spyOn(redisModule, 'ensureRedisConnected').mockRejectedValue(
       new Error('down'),

@@ -34,6 +34,19 @@ async function seedBase() {
 
 describe('CrossEngineWhatsappRepository', () => {
   describe('findConnection()', () => {
+    it('should find a connection of the workspace', async () => {
+      const { workspace, connection } = await seedBase()
+
+      const result = expectOk(
+        await CrossEngineWhatsappRepository.findConnection(
+          workspace.id,
+          connection.id,
+        ),
+      )
+
+      expect(result?.id).toBe(connection.id)
+    })
+
     it('should return null for another workspace', async () => {
       const { connection } = await seedBase()
       const other = await seedWorkspace()

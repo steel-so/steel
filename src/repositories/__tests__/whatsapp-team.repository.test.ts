@@ -56,6 +56,18 @@ describe('WhatsAppTeamRepository', () => {
     )
   })
 
+  it('lists the workspace teams by name', async () => {
+    const { workspace } = await fixtures()
+    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'Suporte' })
+    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'Comercial' })
+    await seedWhatsAppTeam({ workspaceId: (await seedWorkspace()).id })
+
+    const teams = expectOk(
+      await WhatsAppTeamRepository.listByWorkspace(workspace.id),
+    )
+    expect(teams.map((t) => t.name)).toEqual(['Comercial', 'Suporte'])
+  })
+
   it('builds the membership snapshot', async () => {
     const { workspace, lia, ana } = await fixtures()
     const team = await seedWhatsAppTeam({
@@ -104,6 +116,17 @@ describe('WhatsAppTeamRepository', () => {
     )
     expect(untouched.description).toBeNull()
     expect(untouched.members).toHaveLength(1)
+  })
+
+  it('refuses renaming onto another team name', async () => {
+    const { workspace } = await fixtures()
+    await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'A' })
+    const b = await seedWhatsAppTeam({ workspaceId: workspace.id, name: 'B' })
+
+    expectErr(
+      await WhatsAppTeamRepository.update(b.id, { name: 'A' }),
+      'WHATSAPP_TEAM_CONFLICT',
+    )
   })
 
   it('deletes a team and keeps its conversations without a team', async () => {

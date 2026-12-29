@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   WhatsAppWidgetSettingsRepository,
@@ -161,6 +161,24 @@ describe('WhatsAppWidgetVisitorRepository', () => {
       }),
     )
     expect(touched.name).toBe('Ana Souza')
+  })
+
+  it('should refuse a duplicated token hash', async () => {
+    const ctx = await seedWidgetChat()
+    const data = {
+      workspaceId: ctx.workspace.id,
+      contactId: ctx.contact.id,
+      tokenHash: `dup-${counter}`,
+      name: null,
+      email: null,
+      phone: null,
+      origin: null,
+    }
+    expectOk(await WhatsAppWidgetVisitorRepository.create(data))
+    expectErr(
+      await WhatsAppWidgetVisitorRepository.create(data),
+      'DATABASE_ERROR',
+    )
   })
 
   it('should find the latest conversation and list its messages', async () => {

@@ -65,6 +65,32 @@ describe('WhatsAppGroupMessageRepository', () => {
     })
   })
 
+  describe('findByProviderMessageId()', () => {
+    it('should support dedupe lookups', async () => {
+      const { workspace, group } = await seedGroup()
+      await WhatsAppGroupMessageRepository.create({
+        workspaceId: workspace.id,
+        groupId: group.id,
+        direction: 'IN',
+        type: 'TEXT',
+        text: 'Olá',
+        providerMessageId: 'pm-group-unique-1',
+      })
+
+      const found = expectOk(
+        await WhatsAppGroupMessageRepository.findByProviderMessageId(
+          'pm-group-unique-1',
+        ),
+      )
+      const missing = expectOk(
+        await WhatsAppGroupMessageRepository.findByProviderMessageId('unknown'),
+      )
+
+      expect(found?.text).toBe('Olá')
+      expect(missing).toBeNull()
+    })
+  })
+
   describe('updateStatusByProviderMessageId()', () => {
     it('should update the status of the matching message', async () => {
       const { workspace, group } = await seedGroup()

@@ -210,6 +210,24 @@ describe('WhatsAppDashboardAttendanceRepository.attendances()', () => {
       lastMessageAt: null,
     })
   })
+
+  it('should respect the row limit', async () => {
+    const { workspace, connection } = await setup()
+    await seedConversation(workspace.id, connection.id, { lastMessageAt: T1 })
+    const newest = await seedConversation(workspace.id, connection.id, {
+      lastMessageAt: T3,
+    })
+
+    const rows = expectOk(
+      await WhatsAppDashboardAttendanceRepository.attendances(
+        workspace.id,
+        SINCE,
+        1,
+      ),
+    )
+
+    expect(rows.map((row) => row.id)).toEqual([newest.id])
+  })
 })
 
 describe('WhatsAppDashboardAttendanceRepository.conversationEvents()', () => {
