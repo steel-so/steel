@@ -1,16 +1,20 @@
 import { type OpenAI, toFile } from 'openai'
 
 /**
- * Speech-to-text with OpenAI Whisper, whatever the chat provider of the
+ * Speech-to-text with OpenAI, whatever the chat provider of the
  * workspace (Claude does not transcribe audio). Shared by the WhatsApp
  * auto-reply (audio messages) and the call recordings (ADR 0043). The caller
  * resolves the client (`getOpenAiClient()`), so a missing key stays its
  * decision.
  */
-export const TRANSCRIPTION_MODEL = 'whisper-1'
+export const TRANSCRIPTION_MODEL = 'gpt-transcribe'
 
-/** OpenAI list price of `whisper-1`, per minute of audio (US$). */
-export const TRANSCRIPTION_USD_PER_MINUTE = 0.006
+/** OpenAI list price of `gpt-transcribe`, per minute of audio (US$). */
+export const TRANSCRIPTION_USD_PER_MINUTE = 0.0045
+
+/** Without it the model usually spells phone numbers, dates and times out. */
+const NUMBERS_AS_DIGITS_PROMPT =
+  'Escreva números, datas, horários e telefones com algarismos.'
 
 export interface AudioTranscription {
   text: string
@@ -26,22 +30,18 @@ export async function transcribeAudio(
   client: OpenAI,
   audio: Buffer,
   filename: string,
-  options: { language?: string; withDuration?: boolean } = {},
+  options: { language?: string } = {},
 ): Promise<AudioTranscription | null> {
   const file = await toFile(audio, filename)
   const response = (await client.audio.transcriptions.create({
     file,
     model: TRANSCRIPTION_MODEL,
+    prompt: NUMBERS_AS_DIGITS_PROMPT,
     ...(options.language && { language: options.language }),
-    ...(options.withDuration && { response_format: 'verbose_json' as const }),
-  })) as { text?: string; duration?: number }
+  })) as { text?: string; usage?: { seconds?: number } }
   const text = response.text?.trim()
   if (!text) return null
-  return {
-    text,
-    durationSeconds:
-      typeof response.duration === 'number' ? response.duration : null,
-  }
+  return { text, durationSeconds: response.usage?.seconds ?? null }
 }
 
 /** Cost (US$) of transcribing `seconds` of audio under the platform margin. */

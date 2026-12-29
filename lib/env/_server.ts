@@ -309,7 +309,7 @@ export const serverEnvSchema = z.object({
   // Interface the AudioSocket server binds to; restrict the port to the
   // PABX address in the firewall (docs/runbooks/pabx-voice-agent.md).
   VOICE_AGENT_AUDIOSOCKET_HOST: z.string().min(1).default('0.0.0.0'),
-  // Realtime model of the voice attendant (default: gpt-realtime).
+  // Realtime model of the voice attendant (default: gpt-realtime-2.1).
   VOICE_AGENT_REALTIME_MODEL: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.string().min(1).optional(),

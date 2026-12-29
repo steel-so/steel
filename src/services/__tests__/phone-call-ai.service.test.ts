@@ -160,17 +160,17 @@ describe('PhoneCallAiService.process()', () => {
       { audio: {} },
       Buffer.from('audio'),
       'call.mp3',
-      { language: 'pt', withDuration: true },
+      { language: 'pt' },
     )
-    // Whisper is priced per minute: 2 min × US$ 0.006 × margin 2.
+    // Priced per minute: 2 min × US$ 0.0045 × margin 2.
     expect(usageRepo.record).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: 'ws1',
         userId: 'u1',
         feature: 'PHONE_CALL_AI',
         provider: 'openai',
-        model: 'whisper-1',
-        costUsd: 0.024,
+        model: 'gpt-transcribe',
+        costUsd: 0.018,
         module: 'COMMUNICATION',
       }),
     )
@@ -227,9 +227,9 @@ describe('PhoneCallAiService.process()', () => {
     )
     expect(request.system).toContain('untrusted_content')
     expect(request.jsonSchema.name).toBe('call_summary')
-    // No duration from Whisper: the PABX talk time prices the minute.
+    // No duration from the provider: the PABX talk time prices the minute.
     expect(usageRepo.record).toHaveBeenCalledWith(
-      expect.objectContaining({ costUsd: 0.018 }),
+      expect.objectContaining({ costUsd: 0.0135 }),
     )
   })
 
@@ -251,7 +251,7 @@ describe('PhoneCallAiService.process()', () => {
     mocks.transcribe.mockResolvedValue({ text: 'oi', durationSeconds: 60 })
     expectOk(await PhoneCallAiService.process('call1'))
     expect(usageRepo.record).toHaveBeenCalledWith(
-      expect.objectContaining({ costUsd: 0.006 }),
+      expect.objectContaining({ costUsd: 0.0045 }),
     )
   })
 
@@ -573,7 +573,7 @@ describe('PhoneCallAiService.process() — voice attendant calls (ADR 0046)', ()
     )
   }
 
-  it('summarizes the transcript that came with the call, with no audio and no Whisper', async () => {
+  it('summarizes the transcript that came with the call, with no audio and no transcription call', async () => {
     usingCall(voiceCall())
     mocks.getOpenAiClient.mockReturnValue(null)
     zapSettingsRepo.findByWorkspace.mockResolvedValue(

@@ -79,7 +79,7 @@ export const AI_TASK_CLASS_BY_FEATURE: Record<AiUsageFeature, AiTaskClass> = {
   AI_EVAL: 'ASSISTANT',
   AI_GUARDRAIL: 'CLASSIFICATION',
   // Call summaries (ADR 0043) read a customer conversation like the
-  // WhatsApp auto-reply; the transcription itself is Whisper.
+  // WhatsApp auto-reply; the transcription itself is OpenAI's.
   PHONE_CALL_AI: 'CONVERSATION',
   // Daily digest intro (ADR 0040): short phrasing, the cheap model.
   PROACTIVE_DIGEST: 'CLASSIFICATION',

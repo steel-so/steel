@@ -1,4 +1,5 @@
 import { mulawToPcm16, pcm16ToMulaw } from './codec'
+import { EMPTY_VOICE_USAGE } from './pricing'
 import type {
   RealtimeVoiceProvider,
   VoiceProviderEvents,
@@ -7,10 +8,10 @@ import type {
   VoiceUsage,
 } from './provider'
 
-export const DEFAULT_REALTIME_MODEL = 'gpt-realtime'
+export const DEFAULT_REALTIME_MODEL = 'gpt-realtime-2.1'
 const REALTIME_URL = 'wss://api.openai.com/v1/realtime'
 /** Model that transcribes the caller side (the Realtime model does not). */
-const CALLER_TRANSCRIPTION_MODEL = 'gpt-4o-mini-transcribe'
+const CALLER_TRANSCRIPTION_MODEL = 'gpt-live-transcribe'
 const READY_TIMEOUT_MS = 8_000
 
 /** The slice of the WebSocket API the provider uses (Node's global one fits). */
@@ -49,6 +50,8 @@ interface RealtimeEvent {
   arguments?: string
   error?: { message?: string; code?: string }
   response?: { usage?: RealtimeUsage }
+  /** Of a caller transcription. */
+  usage?: { seconds?: number }
 }
 
 interface RealtimeUsage {
@@ -58,6 +61,7 @@ interface RealtimeUsage {
     text_tokens?: number
     audio_tokens?: number
     cached_tokens?: number
+    cached_tokens_details?: { audio_tokens?: number }
   }
   output_token_details?: { text_tokens?: number; audio_tokens?: number }
 }
@@ -69,8 +73,10 @@ export function toVoiceUsage(usage: RealtimeUsage | undefined): VoiceUsage {
     inputAudioTokens: input?.audio_tokens ?? 0,
     inputTextTokens: input?.text_tokens ?? 0,
     cachedInputTokens: input?.cached_tokens ?? 0,
+    cachedAudioTokens: input?.cached_tokens_details?.audio_tokens ?? 0,
     outputAudioTokens: output?.audio_tokens ?? 0,
     outputTextTokens: output?.text_tokens ?? 0,
+    transcribedSeconds: 0,
   }
 }
 
@@ -241,6 +247,12 @@ export class OpenAiRealtimeProvider implements RealtimeVoiceProvider {
             events.onSpeechStopped()
             return
           case 'conversation.item.input_audio_transcription.completed':
+            if (event.usage?.seconds) {
+              events.onUsage({
+                ...EMPTY_VOICE_USAGE,
+                transcribedSeconds: event.usage.seconds,
+              })
+            }
             if (event.transcript?.trim())
               events.onCallerTranscript(event.transcript)
             return

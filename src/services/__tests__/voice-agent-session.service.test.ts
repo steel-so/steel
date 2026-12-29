@@ -228,7 +228,9 @@ describe('VoiceAgentSessionService.handle()', () => {
     )
     env.model = undefined
     await VoiceAgentSessionService.handle(SESSION, channel())
-    expect((mocks.bridgeOptions[1] as any).provider.model).toBe('gpt-realtime')
+    expect((mocks.bridgeOptions[1] as any).provider.model).toBe(
+      'gpt-realtime-2.1',
+    )
   })
 
   it('closes the call and hangs up when the session crashes', async () => {

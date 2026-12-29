@@ -130,7 +130,7 @@ async function finish(
 /**
  * Why the AI step cannot run for this workspace, or `null` when it can.
  * `voice` = a call of the IVR attendant (ADR 0046): the transcript already
- * exists, so the recorded-call transcription switch and the Whisper key do
+ * exists, so the recorded-call transcription switch and the OpenAI key do
  * not apply.
  */
 async function blocker(
@@ -248,7 +248,7 @@ async function summarize(
 }
 
 /**
- * Turns an uploaded call recording into information (ADR 0043): Whisper
+ * Turns an uploaded call recording into information (ADR 0043): OpenAI
  * transcript, then summary, sentiment and next steps by the workspace model,
  * and the records the call belongs to. System flow (worker, no user):
  * respects the transcription switch, the Steel AI switch and the monthly
@@ -304,7 +304,7 @@ export const PhoneCallAiService = {
           client as NonNullable<typeof client>,
           audio,
           `call.${ext}`,
-          { language: 'pt', withDuration: true },
+          { language: 'pt' },
         )
       } catch (error) {
         const detail = errorMessage(error)

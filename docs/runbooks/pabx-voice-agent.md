@@ -35,7 +35,7 @@ para uma pessoa com o contexto. Decisão: [ADR 0046](../adr/0046-pabx-voice-agen
    OPENAI_API_KEY=...                      # já existe (transcrição)
    VOICE_AGENT_AUDIOSOCKET_PORT=8090       # liga o servidor AudioSocket do worker
    VOICE_AGENT_AUDIOSOCKET_BIND=10.10.100.31   # IP privado que o PABX alcança
-   # VOICE_AGENT_REALTIME_MODEL=gpt-realtime   # opcional
+   # VOICE_AGENT_REALTIME_MODEL=gpt-realtime-2.1   # opcional
    ```
 
    `VOICE_AGENT_AUDIOSOCKET_BIND` é lido pelo `docker-compose.yml` (padrão

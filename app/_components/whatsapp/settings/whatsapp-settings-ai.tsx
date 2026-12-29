@@ -157,10 +157,9 @@ export function WhatsappSettingsAi({ workspaceId }: { workspaceId: string }) {
         <div>
           <p className='font-medium text-sm'>Ler imagens e áudios</p>
           <p className='text-muted-foreground text-xs'>
-            A IA passa a enxergar fotos e transcrever áudios (Whisper, requer a
-            OpenAI habilitada na plataforma) recebidos do cliente antes de
-            responder. Aumenta o custo e o tempo de resposta por mensagem de
-            mídia.
+            A IA passa a enxergar fotos e transcrever áudios (requer a OpenAI
+            habilitada na plataforma) recebidos do cliente antes de responder.
+            Aumenta o custo e o tempo de resposta por mensagem de mídia.
           </p>
         </div>
         <Switch checked={readMedia} onCheckedChange={setReadMedia} />

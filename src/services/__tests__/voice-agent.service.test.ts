@@ -942,7 +942,7 @@ describe('VoiceAgentService.complete()', () => {
         context,
         result,
         state,
-        'gpt-realtime',
+        'gpt-realtime-2.1',
         NOW,
       ),
     )
@@ -964,7 +964,7 @@ describe('VoiceAgentService.complete()', () => {
       userId: null,
       feature: 'VOICE_AGENT',
       provider: 'openai',
-      model: 'gpt-realtime',
+      model: 'gpt-realtime-2.1',
       inputTokens: 1_000,
       outputTokens: 500,
       costUsd: expect.any(Number),
@@ -999,7 +999,7 @@ describe('VoiceAgentService.complete()', () => {
       context,
       { ...result, endReason: 'caller_hangup', transfer: null },
       { ...state, ticket: null, handoffSummary: null },
-      'gpt-realtime',
+      'gpt-realtime-2.1',
       NOW,
     )
     expect(callRepo.update).toHaveBeenCalledWith(

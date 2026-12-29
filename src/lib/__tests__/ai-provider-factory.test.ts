@@ -23,7 +23,7 @@ describe('AI provider factory', () => {
     expect(getAiProvider('openai')).toBe(provider)
   })
 
-  it('should expose a raw OpenAI client (Whisper) when its key exists', () => {
+  it('should expose a raw OpenAI client (transcription) when its key exists', () => {
     const client = getOpenAiClient()
     expect(client).not.toBeNull()
     expect(client?.apiKey).toBe('sk-test')

@@ -38,7 +38,7 @@ export function getAiProvider(provider: AiProviderId): AiProvider | null {
 
 /**
  * Client OpenAI cru, só para o que não tem equivalente no Claude
- * (transcrição de áudio com Whisper na resposta automática do WhatsApp).
+ * (transcrição de áudio na resposta automática do WhatsApp).
  */
 export function getOpenAiClient(): OpenAI | null {
   return OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null

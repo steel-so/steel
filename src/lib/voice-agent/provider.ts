@@ -26,8 +26,12 @@ export interface VoiceUsage {
   inputAudioTokens: number
   inputTextTokens: number
   cachedInputTokens: number
+  /** Part of `cachedInputTokens` that is audio. */
+  cachedAudioTokens: number
   outputAudioTokens: number
   outputTextTokens: number
+  /** Caller speech transcribed by the separate transcription model. */
+  transcribedSeconds: number
 }
 
 export interface VoiceToolCall {

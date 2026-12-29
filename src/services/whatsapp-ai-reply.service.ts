@@ -239,7 +239,7 @@ function previewForNonText(type: string): string {
   }
 }
 
-// Transcrição usa o Whisper da OpenAI independentemente do provedor do chat
+// Transcrição usa a OpenAI independentemente do provedor do chat
 // (o Claude não transcreve áudio). Sem chave da OpenAI, cai no placeholder.
 async function transcribeMediaUrl(
   workspaceId: string,

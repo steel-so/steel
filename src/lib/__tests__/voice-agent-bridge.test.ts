@@ -221,15 +221,19 @@ describe('VoiceCallBridge — conversation', () => {
       inputAudioTokens: 10,
       inputTextTokens: 1,
       cachedInputTokens: 0,
+      cachedAudioTokens: 0,
       outputAudioTokens: 5,
       outputTextTokens: 1,
+      transcribedSeconds: 0,
     })
     events.onUsage({
       inputAudioTokens: 10,
       inputTextTokens: 1,
       cachedInputTokens: 0,
+      cachedAudioTokens: 0,
       outputAudioTokens: 5,
       outputTextTokens: 1,
+      transcribedSeconds: 0,
     })
     events.onResponseDone()
     vi.advanceTimersByTime(3_000)

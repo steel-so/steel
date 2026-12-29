@@ -273,6 +273,7 @@ describe('OpenAiRealtimeProvider events', () => {
             text_tokens: 10,
             audio_tokens: 20,
             cached_tokens: 5,
+            cached_tokens_details: { audio_tokens: 4 },
           },
           output_token_details: { text_tokens: 3, audio_tokens: 7 },
         },
@@ -297,10 +298,24 @@ describe('OpenAiRealtimeProvider events', () => {
       inputAudioTokens: 20,
       inputTextTokens: 10,
       cachedInputTokens: 5,
+      cachedAudioTokens: 4,
       outputAudioTokens: 7,
       outputTextTokens: 3,
+      transcribedSeconds: 0,
     })
     expect(handlers.onResponseDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the seconds of caller speech it transcribed', async () => {
+    const { handlers } = await ready()
+    socket.receive({
+      type: 'conversation.item.input_audio_transcription.completed',
+      transcript: 'oi',
+      usage: { type: 'duration', seconds: 4 },
+    })
+    expect(handlers.onUsage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ transcribedSeconds: 4, inputAudioTokens: 0 }),
+    )
   })
 
   it('reports provider errors after ready, except a harmless cancel', async () => {
@@ -389,8 +404,10 @@ describe('toVoiceUsage()', () => {
       inputAudioTokens: 0,
       inputTextTokens: 0,
       cachedInputTokens: 0,
+      cachedAudioTokens: 0,
       outputAudioTokens: 0,
       outputTextTokens: 0,
+      transcribedSeconds: 0,
     })
   })
 })

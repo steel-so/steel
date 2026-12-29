@@ -148,7 +148,7 @@ resumidas pelo Steel AI ([ADR 0043](./adr/0043-pabx-call-recording-transcription
 - **Quem ouve.** Quem vê o registro onde a ligação aparece: a conversa
   (equipes e responsável), o chamado vinculado (só agentes; o solicitante não
   ouve) ou a pessoa/oportunidade do CRM (permissão de leitura do recurso).
-- **Provedor.** A transcrição usa o Whisper da OpenAI e o resumo o modelo do
+- **Provedor.** A transcrição usa o `gpt-transcribe` da OpenAI e o resumo o modelo do
   workspace; nada sai com a transcrição desligada ou o Steel AI desligado. O
   mascaramento de dados pessoais antes do provedor entra com a frente de
   proteções (ADR 0041).

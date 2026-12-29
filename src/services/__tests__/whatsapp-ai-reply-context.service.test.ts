@@ -487,7 +487,7 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
     vi.mocked(getOpenAiClient).mockReturnValue(null)
   })
 
-  it('should send the Whisper transcription of the triggering audio', async () => {
+  it('should send the transcription of the triggering audio', async () => {
     const chat = arrangeAudio()
     const media = stubMedia(true)
     transcriptionsCreate.mockResolvedValue({ text: '  quero remarcar  ' })
@@ -499,7 +499,7 @@ describe('WhatsAppAiReplyService.generateReply() — audio transcription', () =>
       'https://cdn.example.com/a.ogg',
     )
     expect(transcriptionsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'whisper-1' }),
+      expect.objectContaining({ model: 'gpt-transcribe' }),
     )
     expect(sentMessages(chat)).toEqual([
       { role: 'user', content: fenced('[áudio transcrito] quero remarcar') },

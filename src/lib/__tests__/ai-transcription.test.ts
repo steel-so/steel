@@ -15,20 +15,22 @@ function client(response: unknown) {
 }
 
 describe('transcribeAudio()', () => {
-  it('sends the audio to Whisper and trims the text', async () => {
-    const fake = client({ text: '  olá  ', duration: 61.5 })
+  it('sends the audio asking for digits and trims the text', async () => {
+    const fake = client({
+      text: '  olá  ',
+      usage: { type: 'duration', seconds: 62 },
+    })
 
     expect(
       await transcribeAudio(fake.client, Buffer.from('a'), 'call.wav', {
         language: 'pt',
-        withDuration: true,
       }),
-    ).toEqual({ text: 'olá', durationSeconds: 61.5 })
+    ).toEqual({ text: 'olá', durationSeconds: 62 })
     expect(fake.create).toHaveBeenCalledWith(
       expect.objectContaining({
         model: TRANSCRIPTION_MODEL,
         language: 'pt',
-        response_format: 'verbose_json',
+        prompt: expect.stringContaining('algarismos'),
       }),
     )
   })
@@ -63,8 +65,8 @@ describe('transcribeAudio()', () => {
 
 describe('priceTranscription()', () => {
   it('prices per minute with the platform margin', () => {
-    expect(priceTranscription(60)).toBe(0.006)
-    expect(priceTranscription(90, 2)).toBe(0.018)
+    expect(priceTranscription(60)).toBe(0.0045)
+    expect(priceTranscription(90, 2)).toBe(0.0135)
     expect(priceTranscription(-5)).toBe(0)
   })
 })

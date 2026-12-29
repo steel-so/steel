@@ -14,6 +14,7 @@ import {
 describe('priceVoiceUsage()', () => {
   it('prices audio and text tokens, with the cached share at its own rate', () => {
     const cost = priceVoiceUsage({
+      ...EMPTY_VOICE_USAGE,
       inputAudioTokens: 1000,
       inputTextTokens: 1000,
       cachedInputTokens: 400,
@@ -51,6 +52,28 @@ describe('priceVoiceUsage()', () => {
   })
 })
 
+describe('priceVoiceUsage() — cached audio and caller transcription', () => {
+  it('bills cached audio at the cached price', () => {
+    const cost = priceVoiceUsage({
+      ...EMPTY_VOICE_USAGE,
+      inputAudioTokens: 1000,
+      inputTextTokens: 1000,
+      cachedInputTokens: 900,
+      cachedAudioTokens: 600,
+    })
+    const p = VOICE_PRICING_USD_PER_1M
+    expect(cost).toBeCloseTo(
+      (400 * p.inputAudio + 700 * p.inputText + 900 * p.cachedInput) / 1e6,
+      6,
+    )
+  })
+
+  it('bills the transcribed caller speech per minute, with the margin', () => {
+    const usage = { ...EMPTY_VOICE_USAGE, transcribedSeconds: 90 }
+    expect(priceVoiceUsage(usage, 2)).toBeCloseTo(0.051, 6)
+  })
+})
+
 describe('voice usage helpers', () => {
   it('adds up responses and reports ledger totals', () => {
     const total = { ...EMPTY_VOICE_USAGE }
@@ -58,16 +81,20 @@ describe('voice usage helpers', () => {
       inputAudioTokens: 1,
       inputTextTokens: 2,
       cachedInputTokens: 3,
+      cachedAudioTokens: 1,
       outputAudioTokens: 4,
       outputTextTokens: 5,
+      transcribedSeconds: 6,
     })
     addVoiceUsage(total, { ...EMPTY_VOICE_USAGE, outputTextTokens: 5 })
     expect(total).toEqual({
       inputAudioTokens: 1,
       inputTextTokens: 2,
       cachedInputTokens: 3,
+      cachedAudioTokens: 1,
       outputAudioTokens: 4,
       outputTextTokens: 10,
+      transcribedSeconds: 6,
     })
     expect(voiceTokenTotals(total)).toEqual({
       inputTokens: 3,
