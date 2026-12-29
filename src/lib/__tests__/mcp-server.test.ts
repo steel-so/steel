@@ -98,6 +98,7 @@ describe('handleMcpRequest()', () => {
     const { body } = await rpc('tools/call', { name: 'sd_list', arguments: {} })
     expect(body.result.structuredContent).toEqual({
       summary: '3 chamados',
+      contentNotice: expect.stringContaining('escrito por terceiros'),
       data: { total: 3 },
     })
     expect(body.result.content[0]).toEqual({ type: 'text', text: '3 chamados' })
