@@ -82,5 +82,33 @@ describe('PlatformFlagRepository', () => {
       expect(nonBeta).toEqual(['a-global', 'b-granted'])
       expect(beta).toEqual(['a-global', 'b-granted', 'c-beta'])
     })
+
+    it('should return an empty list for an unknown workspace', async () => {
+      await createFlag({ enabled: true })
+
+      expect(
+        expectOk(await PlatformFlagRepository.listActiveKeys('nope')),
+      ).toEqual([])
+    })
+  })
+
+  describe('setWorkspaceBeta() / listWorkspaces()', () => {
+    it('should list beta workspaces first and filter by name or slug', async () => {
+      const plain = await seedWorkspace({ name: 'Zz Plain' })
+      const beta = await seedWorkspace({ name: 'Aa Beta' })
+      await PlatformFlagRepository.setWorkspaceBeta(beta.id, true)
+
+      const all = expectOk(await PlatformFlagRepository.listWorkspaces())
+      const byName = expectOk(
+        await PlatformFlagRepository.listWorkspaces('zz pla'),
+      )
+      const bySlug = expectOk(
+        await PlatformFlagRepository.listWorkspaces(beta.slug.toUpperCase()),
+      )
+
+      expect(all.map((w) => w.id)).toEqual([beta.id, plain.id])
+      expect(byName.map((w) => w.id)).toEqual([plain.id])
+      expect(bySlug.map((w) => w.id)).toEqual([beta.id])
+    })
   })
 })

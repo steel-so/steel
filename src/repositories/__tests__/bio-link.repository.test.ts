@@ -161,6 +161,18 @@ describe('BioLinkRepository', () => {
         'BIO_LINK_NOT_FOUND',
       )
     })
+
+    it('should return BIO_LINK_SLUG_TAKEN when the slug collides', async () => {
+      const { workspace, user } = await seedBase()
+      await seedBioLink(workspace.id, user.id, 'um')
+      const second = await seedBioLink(workspace.id, user.id, 'dois')
+
+      const result = await BioLinkRepository.update(second.id, workspace.id, {
+        slug: 'um',
+      })
+
+      expectErr(result, 'BIO_LINK_SLUG_TAKEN')
+    })
   })
 
   describe('remove()', () => {
@@ -294,6 +306,37 @@ describe('BioLinkEventRepository', () => {
         { key: 'instagram.com', count: 2 },
         { key: null, count: 1 },
       ])
+    })
+
+    it('should honor each column and the take limit', async () => {
+      const { window, create } = await seedEvents()
+      const when = new Date('2026-10-05T12:00:00.000Z')
+      await create({
+        utmSource: 'a',
+        country: 'BR',
+        device: 'mobile',
+        createdAt: when,
+      })
+      await create({
+        utmSource: 'b',
+        country: 'US',
+        device: 'desktop',
+        createdAt: when,
+      })
+
+      const utm = expectOk(
+        await BioLinkEventRepository.breakdown(window, 'utmSource', 1),
+      )
+      const country = expectOk(
+        await BioLinkEventRepository.breakdown(window, 'country'),
+      )
+      const device = expectOk(
+        await BioLinkEventRepository.breakdown(window, 'device'),
+      )
+
+      expect(utm).toHaveLength(1)
+      expect(country.map((r) => r.key).sort()).toEqual(['BR', 'US'])
+      expect(device.map((r) => r.key).sort()).toEqual(['desktop', 'mobile'])
     })
   })
 

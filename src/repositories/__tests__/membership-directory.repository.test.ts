@@ -79,6 +79,20 @@ describe('MembershipRepository — member directory', () => {
       )
       expect(byUsername.map((r) => r.userId)).toEqual([carla.id])
     })
+
+    it('filters by role', async () => {
+      const { ws, ana, bruno } = await seedDirectory()
+
+      const rows = expectOk(
+        await MembershipRepository.listByWorkspaceWithUser(ws.id, {
+          roles: ['OWNER', 'ADMIN'],
+        }),
+      )
+
+      expect(rows.map((r) => r.userId).sort()).toEqual(
+        [ana.id, bruno.id].sort(),
+      )
+    })
   })
 
   describe('updateRole()', () => {

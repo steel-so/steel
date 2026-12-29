@@ -313,4 +313,75 @@ describe('DocumentTrackRepository.applyReadBatch', () => {
       firstSeenAt: AT,
     })
   })
+
+  it('defaults the dates of a delta that carries none', async () => {
+    const { document, workspaceId } = await seedDocument()
+    const session = await seedSession({
+      documentId: document.id,
+      workspaceId,
+      startedAt: AT,
+    })
+    const now = new Date(AT.getTime() + 5_000)
+
+    await DocumentTrackRepository.applyReadBatch(
+      {
+        sessions: [
+          {
+            sessionId: session.id,
+            activeMs: 0,
+            maxScrollPct: 0,
+            reachedEnd: false,
+            lastSeenAt: null,
+          },
+        ],
+        sections: [
+          {
+            sessionId: session.id,
+            sectionId: 'sec-a',
+            activeMs: 0,
+            views: 1,
+            firstSeenAt: null,
+          },
+        ],
+      },
+      now,
+    )
+
+    const stored = await prisma.documentSession.findUniqueOrThrow({
+      where: { id: session.id },
+    })
+    expect(stored.lastSeenAt).toEqual(now)
+    const [stat] = await prisma.documentSectionStat.findMany({
+      where: { sessionId: session.id },
+    })
+    expect(stat.views).toBe(1)
+    expect(stat.firstSeenAt).toBeInstanceOf(Date)
+  })
+
+  it('does nothing for an empty batch or vanished sessions', async () => {
+    expect(
+      expectOk(
+        await DocumentTrackRepository.applyReadBatch({
+          sessions: [],
+          sections: [],
+        }),
+      ),
+    ).toEqual({ sessions: 0, sections: 0 })
+    expect(
+      expectOk(
+        await DocumentTrackRepository.applyReadBatch({
+          sessions: [
+            {
+              sessionId: 'gone',
+              activeMs: 1,
+              maxScrollPct: 1,
+              reachedEnd: false,
+              lastSeenAt: null,
+            },
+          ],
+          sections: [],
+        }),
+      ),
+    ).toEqual({ sessions: 0, sections: 0 })
+  })
 })

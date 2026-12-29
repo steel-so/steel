@@ -87,6 +87,15 @@ describe('StatusRepository', () => {
       expect(agg?.totalChecks).toBe(1)
       expect(agg?.worstStatus).toBe('OPERATIONAL')
     })
+
+    it('should return null when there are no checks in window', async () => {
+      const from = new Date('2025-05-01T00:00:00.000Z')
+      const to = new Date('2025-05-02T00:00:00.000Z')
+
+      const result = await StatusRepository.aggregateForDay('app', from, to)
+
+      expect(expectOk(result)).toBeNull()
+    })
   })
 
   describe('upsertDaily() + findDailies() + findDailiesForKeys()', () => {

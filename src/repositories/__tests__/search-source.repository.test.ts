@@ -218,6 +218,18 @@ describe('SearchSourceRepository', () => {
     expect(docs.map((d) => d.id)).toEqual([doc.id])
     expect(docs[0]?.company?.name).toBe(company.name)
   })
+
+  it('should page workspace ids', async () => {
+    const [a, b] = await Promise.all([seedWorkspace(), seedWorkspace()])
+    const first = expectOk(
+      await SearchSourceRepository.workspaceIds(undefined, 1),
+    )
+    expect(first).toHaveLength(1)
+    const rest = expectOk(
+      await SearchSourceRepository.workspaceIds(first[0], 10),
+    )
+    expect([...first, ...rest].sort()).toEqual([a.id, b.id].sort())
+  })
 })
 
 describe('SearchSourceRepository.whiteboards()', () => {

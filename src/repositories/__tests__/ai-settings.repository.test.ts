@@ -123,4 +123,11 @@ describe('AiUsageRepository', () => {
       costUsd: 5,
     })
   })
+
+  it('should return zeros when there is no usage', async () => {
+    const workspace = await seedWorkspace()
+    expect(
+      expectOk(await AiUsageRepository.sumSince(workspace.id, new Date(0))),
+    ).toEqual({ inputTokens: 0, outputTokens: 0, costUsd: 0 })
+  })
 })

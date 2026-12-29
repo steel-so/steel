@@ -228,4 +228,17 @@ describe('DocumentAnalyticsRepository', () => {
       ),
     ).toEqual([a.document.id])
   })
+
+  it('answers zeros when nothing was read', async () => {
+    const { document } = await seedDocument()
+    const scope = { documentIds: [document.id], since: null }
+    expect(expectOk(await DocumentAnalyticsRepository.totals(scope))).toEqual({
+      sessions: 0,
+      uniqueVisitors: 0,
+      totalActiveMs: 0,
+      avgScrollPct: 0,
+      reachedEnd: 0,
+    })
+    expect(expectOk(await DocumentAnalyticsRepository.forwards(scope))).toBe(0)
+  })
 })
