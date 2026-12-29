@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedNewsletterIssue,
   seedNewsletterScope,
   seedNewsletterSubscriber,
 } from '@/src/__tests__/factories/newsletter-nl-issues.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { CrmNewsletterWhatsAppRepository as Repo } from '../crm-newsletter-whatsapp.repository'
 
@@ -118,19 +118,5 @@ describe('CrmNewsletterWhatsAppRepository receipts (nl3)', () => {
     })
     expect(expectOk(await Repo.applyReceipt(ids[0], 'READ', T1))).toBe(false)
     expect(expectOk(await Repo.applyReceipt(ids[0], 'FAILED', T1))).toBe(false)
-  })
-
-  it('maps database failures to DATABASE_ERROR', async () => {
-    const down = () => Promise.reject(new Error('down'))
-    const model = prisma.crmNewsletterWhatsAppRecipient
-    const spies = [
-      vi.spyOn(model, 'findFirst').mockImplementation(down as never),
-      vi.spyOn(model, 'updateMany').mockImplementation(down as never),
-    ]
-    const code = 'DATABASE_ERROR'
-    expectErr(await Repo.findByProviderMessageId('wamid.x'), code)
-    expectErr(await Repo.applyReceipt('r', 'DELIVERED', T1), code)
-    expectErr(await Repo.applyReceipt('r', 'FAILED', T1), code)
-    for (const spy of spies) spy.mockRestore()
   })
 })

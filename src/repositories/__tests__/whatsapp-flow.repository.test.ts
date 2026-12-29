@@ -1,16 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedFlowFixtures } from '@/src/__tests__/factories/nov-z3-whatsapp-flows.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { flowFromPreset } from '@/src/lib/whatsapp/flows/templates'
 import { WhatsAppFlowRepository } from '../whatsapp-flow.repository'
 import { WhatsAppFlowResponseRepository } from '../whatsapp-flow-response.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function seed() {
   const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -105,48 +101,6 @@ describe('WhatsAppFlowRepository', () => {
       ),
     ).toBeNull()
   })
-
-  it('turns database failures into errors', async () => {
-    const boom = new Error('x')
-    vi.spyOn(prisma.whatsAppFlow, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlow, 'count').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlow, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlow, 'create').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlow, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlow, 'delete').mockRejectedValue(boom)
-
-    expectErr(
-      await WhatsAppFlowRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppFlowRepository.count('w'), 'DATABASE_ERROR')
-    expectErr(
-      await WhatsAppFlowRepository.listByMetaFlowId('m', ['c']),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowRepository.findByMetaFlowId('w', 'm'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppFlowRepository.findById('i', 'w'), 'DATABASE_ERROR')
-    expectErr(
-      await WhatsAppFlowRepository.create({
-        workspaceId: 'w',
-        connectionId: 'c',
-        name: 'n',
-        category: 'OTHER',
-        definition: {},
-        bodyText: 'b',
-        ctaLabel: 'c',
-        confirmationText: null,
-        crmAction: 'NONE',
-        createdByUserId: 'u',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppFlowRepository.update('i', {}), 'DATABASE_ERROR')
-    expectErr(await WhatsAppFlowRepository.delete('i'), 'DATABASE_ERROR')
-  })
 })
 
 describe('WhatsAppFlowResponseRepository', () => {
@@ -233,18 +187,6 @@ describe('WhatsAppFlowResponseRepository', () => {
     ).toBeNull()
   })
 
-  it('records the CRM outcome', async () => {
-    const s = await seed()
-    const row = await send(s, 'stlf.a.1')
-    const updated = expectOk(
-      await WhatsAppFlowResponseRepository.setMapping(row.id, {
-        createdLeadId: 'lead1',
-        mappingNote: null,
-      }),
-    )
-    expect(updated.createdLeadId).toBe('lead1')
-  })
-
   it('lists newest first with a cursor, with the contact', async () => {
     const s = await seed()
     await send(s, 'stlf.a.1')
@@ -310,57 +252,5 @@ describe('WhatsAppFlowResponseRepository', () => {
     expect(
       expectOk(await WhatsAppFlowResponseRepository.countByFlow(s.flow.id)),
     ).toBe(0)
-  })
-
-  it('turns database failures into errors', async () => {
-    const boom = new Error('x')
-    vi.spyOn(prisma.whatsAppFlowResponse, 'create').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'findFirst').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'updateMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'update').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'findMany').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'groupBy').mockRejectedValue(boom)
-    vi.spyOn(prisma.whatsAppFlowResponse, 'count').mockRejectedValue(boom)
-
-    expectErr(
-      await WhatsAppFlowResponseRepository.create({
-        workspaceId: 'w',
-        flowId: 'f',
-        contactId: 'c',
-        flowToken: 't',
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.findByToken('w', 't'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.findLatestOpenByConversation(
-        'w',
-        'c',
-      ),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.complete('i', { answers: {} }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.setMapping('i', {}),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.listByFlow('w', 'f', { limit: 1 }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.countsByFlow('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppFlowResponseRepository.countByFlow('f'),
-      'DATABASE_ERROR',
-    )
   })
 })

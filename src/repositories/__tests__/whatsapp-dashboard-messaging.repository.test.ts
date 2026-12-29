@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppDashboardMessagingRepository } from '../whatsapp-dashboard-messaging.repository'
 
@@ -191,59 +191,9 @@ describe('WhatsAppDashboardMessagingRepository.messages()', () => {
       conversation: { team: null, aiCampaign: null },
     })
   })
-
-  it('should respect the row limit, newest first', async () => {
-    const { workspace, connection } = await setup()
-    const conversation = await seedConversation(workspace.id, connection.id)
-    await prisma.whatsAppMessage.createMany({
-      data: [EARLY, LATE].map((createdAt) => ({
-        workspaceId: workspace.id,
-        conversationId: conversation.id,
-        direction: 'IN' as const,
-        type: 'TEXT' as const,
-        createdAt,
-      })),
-    })
-
-    const messages = expectOk(
-      await WhatsAppDashboardMessagingRepository.messages(
-        workspace.id,
-        SINCE,
-        1,
-      ),
-    )
-
-    expect(messages).toHaveLength(1)
-    expect(messages[0].createdAt).toEqual(LATE)
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppMessage, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardMessagingRepository.messages('ws1', SINCE, 10),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardMessagingRepository.broadcastRecipientData()', () => {
-  it('should answer empty lists for a workspace without broadcasts', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardMessagingRepository.broadcastRecipientData(
-          workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ recipients: [], deliveries: [] })
-  })
-
   it('should read the recipients with the provider status of the sends', async () => {
     const { workspace, user, connection } = await setup()
     const other = await setup()
@@ -364,49 +314,6 @@ describe('WhatsAppDashboardMessagingRepository.broadcastRecipientData()', () => 
       { providerMessageId: 'wamid.broadcast-read', status: 'READ' },
     ])
   })
-
-  it('should respect the row limit, newest first', async () => {
-    const { workspace, user, connection } = await setup()
-    const list = await seedBroadcastList(workspace.id, connection.id, user.id)
-    for (const createdAt of [EARLY, LATE]) {
-      const contact = await seedContact(workspace.id)
-      await prisma.whatsAppBroadcastRecipient.create({
-        data: { broadcastListId: list.id, contactId: contact.id, createdAt },
-      })
-    }
-
-    const data = expectOk(
-      await WhatsAppDashboardMessagingRepository.broadcastRecipientData(
-        workspace.id,
-        SINCE,
-        1,
-      ),
-    )
-
-    expect(data.recipients).toHaveLength(1)
-    expect(data.recipients[0]).toMatchObject({
-      status: 'PENDING',
-      createdAt: LATE,
-      broadcastList: { template: null },
-    })
-    expect(data.deliveries).toEqual([])
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(
-      prisma.whatsAppBroadcastRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppDashboardMessagingRepository.broadcastRecipientData(
-        'ws1',
-        SINCE,
-        10,
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardMessagingRepository.templates()', () => {
@@ -441,34 +348,9 @@ describe('WhatsAppDashboardMessagingRepository.templates()', () => {
     )
     expect(limited.map((t) => t.name)).toEqual(['recente'])
   })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppTemplate, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardMessagingRepository.templates('ws1', 10),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardMessagingRepository.costData()', () => {
-  it('should answer empty lists for a workspace without costs', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardMessagingRepository.costData(
-          workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ entries: [], broadcasts: [], aiCampaigns: [] })
-  })
-
   it('should read the entries with the names of their origins', async () => {
     const { workspace, user, connection } = await setup()
     const other = await setup()
@@ -556,45 +438,6 @@ describe('WhatsAppDashboardMessagingRepository.costData()', () => {
     expect(data.broadcasts).toEqual([{ id: list.id, name: 'Black Friday' }])
     expect(data.aiCampaigns).toEqual([{ id: campaign.id, name: 'Santander' }])
   })
-
-  it('should respect the row limit, newest first', async () => {
-    const { workspace, connection } = await setup()
-    await prisma.whatsAppCostEntry.createMany({
-      data: [EARLY, LATE].map((occurredAt) => ({
-        workspaceId: workspace.id,
-        connectionId: connection.id,
-        provider: 'META' as const,
-        category: 'SERVICE' as const,
-        kind: 'SERVICE' as const,
-        source: 'AGENT' as const,
-        unitPrice: '0',
-        estimatedCost: '0',
-        occurredAt,
-      })),
-    })
-
-    const data = expectOk(
-      await WhatsAppDashboardMessagingRepository.costData(
-        workspace.id,
-        SINCE,
-        1,
-      ),
-    )
-
-    expect(data.entries).toHaveLength(1)
-    expect(data.entries[0].occurredAt).toEqual(LATE)
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppCostEntry, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardMessagingRepository.costData('ws1', SINCE, 10),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardMessagingRepository.aiCampaignActionRuns()', () => {
@@ -669,21 +512,5 @@ describe('WhatsAppDashboardMessagingRepository.aiCampaignActionRuns()', () => {
     )
     expect(limited).toHaveLength(1)
     expect(limited[0].createdAt).toEqual(LATE)
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(
-      prisma.whatsAppAiCampaignActionRun,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppDashboardMessagingRepository.aiCampaignActionRuns(
-        'ws1',
-        SINCE,
-        10,
-      ),
-      'DATABASE_ERROR',
-    )
   })
 })

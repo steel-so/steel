@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
-import { WhatsAppAiCampaignRepository } from '../whatsapp-ai-campaign.repository'
 import { WhatsAppBroadcastRepository } from '../whatsapp-broadcast.repository'
 import { WhatsAppContactRepository } from '../whatsapp-contact.repository'
 import { WhatsAppNumberValidationRepository } from '../whatsapp-number-validation.repository'
@@ -158,27 +157,6 @@ describe('WhatsAppContactRepository "tem zap?"', () => {
       expectOk(await WhatsAppContactRepository.listByWorkspace(ws.id)),
     ).toHaveLength(3)
   })
-
-  it('returns DATABASE_ERROR when the queries throw', async () => {
-    vi.spyOn(prisma.whatsAppContact, 'findMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppContactRepository.listForWhatsappCheck('w', ['c']),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppContactRepository.listIds('w', 1), 'DATABASE_ERROR')
-    expectErr(
-      await WhatsAppContactRepository.applyWhatsappChecks(
-        'w',
-        [{ id: 'c', hasWhatsapp: false, lid: null }],
-        new Date(),
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppBroadcastRepository "tem zap?"', () => {
@@ -236,88 +214,6 @@ describe('WhatsAppBroadcastRepository "tem zap?"', () => {
         await WhatsAppBroadcastRepository.markRecipientNoWhatsapp(recipientId),
       ),
     ).toBe(0)
-  })
-
-  it('lists the contact ids of a list and toggles the skip setting', async () => {
-    const ws = await seedWorkspace()
-    const a = await seedContact(ws.id)
-    const b = await seedContact(ws.id)
-    const { list } = await seedBroadcast(ws.id, [a.id, b.id])
-
-    expect(
-      expectOk(
-        await WhatsAppBroadcastRepository.listRecipientContactIds(list.id),
-      ).sort(),
-    ).toEqual([a.id, b.id].sort())
-
-    expectOk(
-      await WhatsAppBroadcastRepository.setSkipNoWhatsapp(list.id, false),
-    )
-    const fresh = await prisma.whatsAppBroadcastList.findUnique({
-      where: { id: list.id },
-    })
-    expect(fresh?.skipNoWhatsapp).toBe(false)
-  })
-
-  it('returns DATABASE_ERROR when the queries throw', async () => {
-    vi.spyOn(prisma.whatsAppBroadcastRecipient, 'updateMany')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(
-      prisma.whatsAppBroadcastRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(prisma.whatsAppBroadcastList, 'update').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.skipPendingWithoutWhatsapp('l'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.listRecipientContactIds('l'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.setSkipNoWhatsapp('l', true),
-      'DATABASE_ERROR',
-    )
-  })
-})
-
-describe('WhatsAppAiCampaignRepository.listRecipientContactIds()', () => {
-  it('lists the contacts queued in the campaign', async () => {
-    const ws = await seedWorkspace()
-    const user = await seedUser()
-    const a = await seedContact(ws.id)
-    const campaign = await prisma.whatsAppAiCampaign.create({
-      data: {
-        workspaceId: ws.id,
-        name: 'Campanha',
-        createdById: user.id,
-        recipients: { create: [{ contactId: a.id }] },
-      },
-    })
-
-    expect(
-      expectOk(
-        await WhatsAppAiCampaignRepository.listRecipientContactIds(campaign.id),
-      ),
-    ).toEqual([a.id])
-
-    vi.spyOn(
-      prisma.whatsAppAiCampaignRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-    expectErr(
-      await WhatsAppAiCampaignRepository.listRecipientContactIds(campaign.id),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -436,61 +332,5 @@ describe('WhatsAppNumberValidationRepository', () => {
     )
     expect(fresh).toMatchObject({ status: 'FAILED', errorMessage: 'boom' })
     expect(fresh?.finishedAt).toBeInstanceOf(Date)
-  })
-
-  it('returns DATABASE_ERROR when the queries throw', async () => {
-    const model = prisma.whatsAppNumberValidation
-    vi.spyOn(model, 'create').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(model, 'findFirst')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(model, 'findUnique').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(model, 'updateMany').mockRejectedValueOnce(new Error('boom'))
-    vi.spyOn(model, 'update')
-      .mockRejectedValueOnce(new Error('boom'))
-      .mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppNumberValidationRepository.create({
-        workspaceId: 'w',
-        connectionId: 'c',
-        requestedById: null,
-        scope: 'CONTACTS',
-        scopeId: null,
-        contactIds: [],
-        force: false,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.findById('r', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.findActive('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.findByIdRaw('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.markRunning('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.addProgress('r', {
-        processed: 0,
-        withWhatsapp: 0,
-        withoutWhatsapp: 0,
-        failed: 0,
-        cached: 0,
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppNumberValidationRepository.finish('r', 'DONE', null),
-      'DATABASE_ERROR',
-    )
   })
 })

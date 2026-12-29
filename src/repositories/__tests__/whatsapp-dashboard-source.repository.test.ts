@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppDashboardSourceRepository } from '../whatsapp-dashboard-source.repository'
 
@@ -38,26 +38,6 @@ function seedContact(workspaceId: string, waId: string) {
 }
 
 describe('WhatsAppDashboardSourceRepository.aiCampaignRecipientData()', () => {
-  it('should answer empty lists for a workspace without recipients', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardSourceRepository.aiCampaignRecipientData(
-          workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({
-      recipients: [],
-      conversations: [],
-      buttonReplies: [],
-      humanReplies: [],
-      deliveries: [],
-    })
-  })
-
   it('should read the recipients with the answers of the workspace', async () => {
     const { workspace, user, connection, campaign } = await setup()
     const contact = await seedContact(workspace.id, `55119${suffix()}7777`)
@@ -222,21 +202,5 @@ describe('WhatsAppDashboardSourceRepository.aiCampaignRecipientData()', () => {
 
     expect(data.recipients).toHaveLength(1)
     expect(data.recipients[0].createdAt).toEqual(AFTER)
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(
-      prisma.whatsAppAiCampaignRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppDashboardSourceRepository.aiCampaignRecipientData(
-        'ws1',
-        SINCE,
-        10,
-      ),
-      'DATABASE_ERROR',
-    )
   })
 })

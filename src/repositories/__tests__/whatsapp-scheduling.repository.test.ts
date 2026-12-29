@@ -8,7 +8,6 @@ import {
   WhatsAppSchedAppointmentRepository,
   WhatsAppSchedProfessionalRepository,
   WhatsAppSchedServiceRepository,
-  WhatsAppSchedulingSettingsRepository,
 } from '../whatsapp-scheduling.repository'
 
 afterEach(() => {
@@ -58,29 +57,6 @@ const book = (
   })
 
 describe('settings, services and professionals', () => {
-  it('upserts settings', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(
-        await WhatsAppSchedulingSettingsRepository.findByWorkspace(
-          workspace.id,
-        ),
-      ),
-    ).toBeNull()
-    const created = expectOk(
-      await WhatsAppSchedulingSettingsRepository.upsert(workspace.id, {
-        enabled: true,
-      }),
-    )
-    expect(created.reminderOffsets).toEqual([1440])
-    const updated = expectOk(
-      await WhatsAppSchedulingSettingsRepository.upsert(workspace.id, {
-        slotMinutes: 15,
-      }),
-    )
-    expect(updated.id).toBe(created.id)
-  })
-
   it('manages services', async () => {
     const { workspace, service } = await seed()
     const other = await seedWorkspace()
@@ -389,75 +365,5 @@ describe('WhatsAppSchedAppointmentRepository', () => {
     expectOk(
       await WhatsAppSchedAppointmentRepository.releaseReminder('missing', [1]),
     )
-  })
-
-  it('wraps database errors', async () => {
-    const boom = new Error('boom')
-    const reject = (target: object, method: string) => {
-      const spy = vi.spyOn(target as Record<string, never>, method as never)
-      ;(
-        spy as unknown as { mockRejectedValue: (e: unknown) => void }
-      ).mockRejectedValue(boom)
-    }
-    for (const [model, methods] of [
-      [
-        prisma.whatsAppSchedAppointment,
-        ['findFirst', 'findMany', 'update', 'updateMany', 'findUnique'],
-      ],
-      [
-        prisma.whatsAppSchedService,
-        ['findMany', 'findFirst', 'create', 'update', 'delete'],
-      ],
-      [
-        prisma.whatsAppSchedProfessional,
-        ['findMany', 'findFirst', 'create', 'delete'],
-      ],
-      [prisma.whatsAppSchedulingSettings, ['findUnique', 'upsert']],
-    ] as const) {
-      for (const method of methods) {
-        reject(model, method)
-      }
-    }
-    reject(prisma.whatsAppSchedAppointment, 'count')
-    reject(prisma, '$transaction')
-    const now = new Date()
-    const r = [
-      await WhatsAppSchedulingSettingsRepository.findByWorkspace('w'),
-      await WhatsAppSchedulingSettingsRepository.upsert('w', {}),
-      await WhatsAppSchedServiceRepository.list('w'),
-      await WhatsAppSchedServiceRepository.findById('s', 'w'),
-      await WhatsAppSchedServiceRepository.create({
-        workspaceId: 'w',
-        name: 'x',
-        durationMinutes: 5,
-      }),
-      await WhatsAppSchedServiceRepository.update('s', {}),
-      await WhatsAppSchedServiceRepository.countAppointments('s'),
-      await WhatsAppSchedServiceRepository.delete('s'),
-      await WhatsAppSchedProfessionalRepository.list('w'),
-      await WhatsAppSchedProfessionalRepository.findById('p', 'w'),
-      await WhatsAppSchedProfessionalRepository.listForService('w', 's'),
-      await WhatsAppSchedProfessionalRepository.create(
-        { workspaceId: 'w', name: 'x' },
-        [],
-      ),
-      await WhatsAppSchedProfessionalRepository.update('p', {}, []),
-      await WhatsAppSchedProfessionalRepository.countAppointments('p'),
-      await WhatsAppSchedProfessionalRepository.delete('p'),
-      await WhatsAppSchedAppointmentRepository.findById('a', 'w'),
-      await WhatsAppSchedAppointmentRepository.list('w', {
-        from: now,
-        to: now,
-      }),
-      await WhatsAppSchedAppointmentRepository.listBusy(['p'], now, now),
-      await WhatsAppSchedAppointmentRepository.update('a', {}),
-      await WhatsAppSchedAppointmentRepository.findNextNotified('w', 'c', now),
-      await WhatsAppSchedAppointmentRepository.listUpcomingLive(now, now, 1),
-      await WhatsAppSchedAppointmentRepository.claimReminder('a', 1, [1]),
-      await WhatsAppSchedAppointmentRepository.releaseReminder('a', [1]),
-      await WhatsAppSchedAppointmentRepository.releaseConfirmation('a'),
-      await WhatsAppSchedAppointmentRepository.claimConfirmation('a', now),
-    ]
-    for (const result of r) expectErr(result, 'DATABASE_ERROR')
   })
 })

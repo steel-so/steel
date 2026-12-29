@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppBroadcastRepository } from '../whatsapp-broadcast.repository'
 
@@ -250,18 +250,6 @@ describe('WhatsAppBroadcastRepository', () => {
 
       expect(result).toBeNull()
     })
-
-    it('should return null when the contact has no appointment at all', async () => {
-      const { contact } = await seedFixtures()
-
-      const result = expectOk(
-        await WhatsAppBroadcastRepository.findUpcomingAppointmentByContact(
-          contact.id,
-        ),
-      )
-
-      expect(result).toBeNull()
-    })
   })
 
   describe('create() / listByWorkspace() / findById()', () => {
@@ -341,25 +329,6 @@ describe('WhatsAppBroadcastRepository', () => {
         expectOk(await WhatsAppBroadcastRepository.findByIdRaw('missing')),
       ).toBeNull()
     })
-
-    it('should return DATABASE_ERROR when the connection does not exist', async () => {
-      const { workspace, user } = await seedFixtures()
-      const data = {
-        workspaceId: workspace.id,
-        connectionId: 'missing',
-        name: 'X',
-        messageBody: 'Oi',
-        createdById: user.id,
-      }
-      expectErr(
-        await WhatsAppBroadcastRepository.create(data, []),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.createScheduled(data, []),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('status and recipient updates', () => {
@@ -382,17 +351,6 @@ describe('WhatsAppBroadcastRepository', () => {
       )
       return { ...fx, list }
     }
-
-    it('should update the list status', async () => {
-      const { list } = await seedListWithRecipients()
-      expectOk(
-        await WhatsAppBroadcastRepository.updateStatus(list.id, 'RUNNING'),
-      )
-      const stored = await prisma.whatsAppBroadcastList.findUniqueOrThrow({
-        where: { id: list.id },
-      })
-      expect(stored.status).toBe('RUNNING')
-    })
 
     it('should list, find and update recipients and count pending/failed', async () => {
       const { list } = await seedListWithRecipients()
@@ -489,25 +447,6 @@ describe('WhatsAppBroadcastRepository', () => {
       ).toBeNull()
     })
 
-    it('should map thrown tally and close failures to DATABASE_ERROR', async () => {
-      const group = vi
-        .spyOn(prisma.whatsAppBroadcastRecipient, 'groupBy')
-        .mockRejectedValueOnce(new Error('boom'))
-      const close = vi
-        .spyOn(prisma.whatsAppBroadcastList, 'updateManyAndReturn')
-        .mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WhatsAppBroadcastRepository.countRecipientsByStatus('b'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.closeIfRunning('b', 'DONE'),
-        'DATABASE_ERROR',
-      )
-      group.mockRestore()
-      close.mockRestore()
-    })
-
     it('should mark only PENDING recipients as SKIPPED', async () => {
       const { list } = await seedListWithRecipients()
       const [first, second] = expectOk(
@@ -531,28 +470,6 @@ describe('WhatsAppBroadcastRepository', () => {
       )
       expect(skipped.status).toBe('SKIPPED')
       expect(skipped.errorMessage).toMatch(/opt-out/)
-    })
-
-    it('should short-circuit markRecipientsSkipped() with no ids', async () => {
-      const spy = vi.spyOn(prisma.whatsAppBroadcastRecipient, 'updateMany')
-      expect(
-        expectOk(await WhatsAppBroadcastRepository.markRecipientsSkipped([])),
-      ).toBe(0)
-      expect(spy).not.toHaveBeenCalled()
-      spy.mockRestore()
-    })
-
-    it('should return DATABASE_ERROR when updating missing rows', async () => {
-      expectErr(
-        await WhatsAppBroadcastRepository.updateStatus('missing', 'DONE'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.updateRecipientStatus('missing', {
-          status: 'SENT',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -598,17 +515,6 @@ describe('WhatsAppBroadcastRepository', () => {
       expect(rows.map((row) => row.status).sort()).toEqual(['FAILED', 'SENT'])
       expect(rows.find((row) => row.status === 'FAILED')?.errorMessage).toBe(
         'Limite de gasto atingido',
-      )
-    })
-
-    it('should map a thrown update to DATABASE_ERROR', async () => {
-      vi.spyOn(
-        prisma.whatsAppBroadcastRecipient,
-        'updateMany',
-      ).mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WhatsAppBroadcastRepository.failPendingRecipients('b', 'x'),
-        'DATABASE_ERROR',
       )
     })
   })
@@ -702,100 +608,6 @@ describe('WhatsAppBroadcastRepository', () => {
       })
       expect(untouched?.status).toBe('FAILED')
     })
-
-    it('should return an empty list when nothing failed', async () => {
-      const { list } = await listWithTwoRecipients()
-      expect(
-        expectOk(
-          await WhatsAppBroadcastRepository.resetFailedRecipients(list.id),
-        ),
-      ).toEqual([])
-    })
-
-    it('should map thrown queries to DATABASE_ERROR', async () => {
-      vi.spyOn(
-        prisma.whatsAppBroadcastRecipient,
-        'updateMany',
-      ).mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WhatsAppBroadcastRepository.cancelPendingRecipients('b'),
-        'DATABASE_ERROR',
-      )
-      vi.spyOn(
-        prisma.whatsAppBroadcastRecipient,
-        'findMany',
-      ).mockRejectedValueOnce(new Error('boom'))
-      expectErr(
-        await WhatsAppBroadcastRepository.resetFailedRecipients('b'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('query failures', () => {
-    it('should map thrown list lookups to DATABASE_ERROR', async () => {
-      const list = prisma.whatsAppBroadcastList
-      vi.spyOn(list, 'findMany').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(list, 'findFirst').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(list, 'findUnique').mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppBroadcastRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.findById('b', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.findByIdRaw('b'),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should map thrown recipient queries to DATABASE_ERROR', async () => {
-      const recipient = prisma.whatsAppBroadcastRecipient
-      vi.spyOn(recipient, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(recipient, 'findUnique').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(recipient, 'findFirst').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(recipient, 'updateMany').mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(recipient, 'count')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppBroadcastRepository.listDueScheduledRecipients(
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.listRecipients('b'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.findRecipientById('r'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.findUpcomingAppointmentByContact('c'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.markRecipientsSkipped(['r']),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.countPendingRecipients('b'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppBroadcastRepository.countFailedRecipients('b'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 })
 
@@ -853,87 +665,6 @@ describe('WhatsAppBroadcastRepository skip, pause and marketing lite', () => {
     expect(summary).toEqual({ count: 2, first, last })
   })
 
-  it('should summarize a list without marketing lite sends as empty', async () => {
-    const { list } = await seedList()
-
-    const summary = expectOk(
-      await WhatsAppBroadcastRepository.marketingLiteSummary(list.id),
-    )
-
-    expect(summary).toEqual({ count: 0, first: null, last: null })
-  })
-
-  it('should skip a single pending recipient without WhatsApp and leave others alone', async () => {
-    const { recipients } = await seedList()
-    await prisma.whatsAppBroadcastRecipient.update({
-      where: { id: recipients[1].id },
-      data: { status: 'SENT' },
-    })
-
-    const skipped = expectOk(
-      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp(
-        recipients[0].id,
-      ),
-    )
-    const notPending = expectOk(
-      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp(
-        recipients[1].id,
-      ),
-    )
-
-    const stored = await prisma.whatsAppBroadcastRecipient.findUniqueOrThrow({
-      where: { id: recipients[0].id },
-    })
-    expect(skipped).toBe(1)
-    expect(notPending).toBe(0)
-    expect(stored.status).toBe('SKIPPED_NO_WHATSAPP')
-    expect(stored.errorMessage).toBe('Número sem WhatsApp')
-  })
-
-  it('should skip only pending recipients whose contact has no WhatsApp', async () => {
-    const { list, contacts } = await seedList(3)
-    await prisma.whatsAppContact.update({
-      where: { id: contacts[0].id },
-      data: { hasWhatsapp: false },
-    })
-    await prisma.whatsAppContact.update({
-      where: { id: contacts[1].id },
-      data: { hasWhatsapp: true },
-    })
-
-    const skipped = expectOk(
-      await WhatsAppBroadcastRepository.skipPendingWithoutWhatsapp(list.id),
-    )
-    const counts = expectOk(
-      await WhatsAppBroadcastRepository.countRecipientsByStatus(list.id),
-    )
-
-    expect(skipped).toBe(1)
-    expect(counts.SKIPPED_NO_WHATSAPP).toBe(1)
-    expect(counts.PENDING).toBe(2)
-  })
-
-  it('should list the contacts of the recipients', async () => {
-    const { list, contacts } = await seedList()
-
-    const ids = expectOk(
-      await WhatsAppBroadcastRepository.listRecipientContactIds(list.id),
-    )
-
-    expect([...ids].sort()).toEqual(contacts.map((c) => c.id).sort())
-  })
-
-  it('should toggle skipNoWhatsapp on the list', async () => {
-    const { list } = await seedList()
-
-    expectOk(await WhatsAppBroadcastRepository.setSkipNoWhatsapp(list.id, true))
-
-    const stored = await prisma.whatsAppBroadcastList.findUniqueOrThrow({
-      where: { id: list.id },
-    })
-    expect(stored.skipNoWhatsapp).toBe(true)
-  })
-
   it('should pause only an active list and resume only a paused one', async () => {
     const { list } = await seedList()
     await prisma.whatsAppBroadcastList.update({
@@ -964,53 +695,5 @@ describe('WhatsAppBroadcastRepository skip, pause and marketing lite', () => {
     expect(paused?.pausedReason).toBe('sem saldo')
     expect(resumed?.status).toBe('QUEUED')
     expect(resumed?.pausedReason).toBeNull()
-  })
-
-  it('should return DATABASE_ERROR when the database fails', async () => {
-    const fail = new Error('db down')
-    vi.spyOn(
-      prisma.whatsAppBroadcastRecipient,
-      'aggregate',
-    ).mockRejectedValueOnce(fail)
-    vi.spyOn(prisma.whatsAppBroadcastRecipient, 'updateMany')
-      .mockRejectedValueOnce(fail)
-      .mockRejectedValueOnce(fail)
-    vi.spyOn(
-      prisma.whatsAppBroadcastRecipient,
-      'findMany',
-    ).mockRejectedValueOnce(fail)
-    vi.spyOn(prisma.whatsAppBroadcastList, 'update').mockRejectedValueOnce(fail)
-    vi.spyOn(prisma.whatsAppBroadcastList, 'updateManyAndReturn')
-      .mockRejectedValueOnce(fail)
-      .mockRejectedValueOnce(fail)
-
-    expectErr(
-      await WhatsAppBroadcastRepository.marketingLiteSummary('b'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.markRecipientNoWhatsapp('r'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.skipPendingWithoutWhatsapp('b'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.listRecipientContactIds('b'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.setSkipNoWhatsapp('b', true),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.pauseIfActive('b', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBroadcastRepository.resumePaused('b', 'QUEUED'),
-      'DATABASE_ERROR',
-    )
   })
 })

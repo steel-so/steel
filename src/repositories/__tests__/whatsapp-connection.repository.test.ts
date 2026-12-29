@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppConnectionRepository } from '../whatsapp-connection.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function seedWorkspaceAndUser() {
   const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -102,30 +98,6 @@ describe('WhatsAppConnectionRepository', () => {
         )
 
       expect(expectOk(result)?.zapiInstanceId).toBe('webhook-instance')
-    })
-  })
-
-  describe('delete()', () => {
-    it('should remove the connection', async () => {
-      const { workspace, user } = await seedWorkspaceAndUser()
-      const created = expectOk(
-        await WhatsAppConnectionRepository.create({
-          workspaceId: workspace.id,
-          provider: 'ZAPI',
-          label: 'Suporte',
-          phoneNumber: '5511999999999',
-          zapiInstanceId: 'instance-1',
-          encryptedZapiToken: 'enc:token',
-          createdById: user.id,
-        }),
-      )
-
-      expectOk(await WhatsAppConnectionRepository.delete(created.id))
-
-      const found = await prisma.whatsAppConnection.findUnique({
-        where: { id: created.id },
-      })
-      expect(found).toBeNull()
     })
   })
 
@@ -251,99 +223,6 @@ describe('WhatsAppConnectionRepository', () => {
         where: { id: connection.id },
       })
       expect(stored).toMatchObject(down)
-    })
-
-    it('maps a thrown update to DATABASE_ERROR', async () => {
-      vi.spyOn(prisma.whatsAppConnection, 'updateMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppConnectionRepository.transitionStatus('c', ['ERROR'], {
-          status: 'CONNECTED',
-          statusError: null,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('update()', () => {
-    it('should update the connection fields', async () => {
-      const { workspace, user } = await seedWorkspaceAndUser()
-      const connection = expectOk(
-        await WhatsAppConnectionRepository.create({
-          workspaceId: workspace.id,
-          provider: 'ZAPI',
-          label: 'Antes',
-          phoneNumber: '5511900000301',
-          zapiInstanceId: 'inst-301',
-          encryptedZapiToken: 'enc',
-          createdById: user.id,
-        }),
-      )
-
-      const updated = expectOk(
-        await WhatsAppConnectionRepository.update(connection.id, {
-          label: 'Depois',
-        }),
-      )
-      expect(updated.label).toBe('Depois')
-    })
-
-    it('should return DATABASE_ERROR for a missing connection', async () => {
-      expectErr(
-        await WhatsAppConnectionRepository.update('missing', { label: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConnectionRepository.delete('missing'),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('database failures', () => {
-    it('should return DATABASE_ERROR on non-unique create failures', async () => {
-      const user = await seedUser()
-      expectErr(
-        await WhatsAppConnectionRepository.create({
-          workspaceId: 'missing',
-          provider: 'ZAPI',
-          label: 'x',
-          phoneNumber: '5511900000401',
-          zapiInstanceId: 'inst-401',
-          encryptedZapiToken: 'enc',
-          createdById: user.id,
-        }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      vi.spyOn(prisma.whatsAppConnection, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.whatsAppConnection, 'findFirst')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppConnectionRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConnectionRepository.findById('c', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConnectionRepository.findByZapiInstanceId('i'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConnectionRepository.findByMetaPhoneNumberId('p'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

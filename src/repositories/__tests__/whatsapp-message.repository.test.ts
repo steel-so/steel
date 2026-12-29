@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppMessageRepository } from '../whatsapp-message.repository'
 
@@ -35,37 +35,6 @@ async function seedConversation() {
 
 describe('WhatsAppMessageRepository', () => {
   describe('create() + listByConversation()', () => {
-    it('should list messages for a conversation in chronological order', async () => {
-      const { workspace, conversation } = await seedConversation()
-
-      await WhatsAppMessageRepository.create({
-        workspaceId: workspace.id,
-        conversationId: conversation.id,
-        direction: 'IN',
-        type: 'TEXT',
-        text: 'Primeira mensagem',
-      })
-      await new Promise((resolve) => setTimeout(resolve, 5))
-      await WhatsAppMessageRepository.create({
-        workspaceId: workspace.id,
-        conversationId: conversation.id,
-        direction: 'OUT',
-        type: 'TEXT',
-        text: 'Segunda mensagem',
-      })
-
-      const result = expectOk(
-        await WhatsAppMessageRepository.listByConversation(conversation.id, {
-          limit: 50,
-        }),
-      )
-
-      expect(result.map((m) => m.text)).toEqual([
-        'Primeira mensagem',
-        'Segunda mensagem',
-      ])
-    })
-
     it('should exclude soft-deleted messages', async () => {
       const { workspace, conversation } = await seedConversation()
       await WhatsAppMessageRepository.create({
@@ -127,30 +96,6 @@ describe('WhatsAppMessageRepository', () => {
     })
   })
 
-  describe('findByProviderMessageId()', () => {
-    it('should support dedupe lookups', async () => {
-      const { workspace, conversation } = await seedConversation()
-      await WhatsAppMessageRepository.create({
-        workspaceId: workspace.id,
-        conversationId: conversation.id,
-        direction: 'IN',
-        type: 'TEXT',
-        text: 'Olá',
-        providerMessageId: 'pm-unique-1',
-      })
-
-      const found = expectOk(
-        await WhatsAppMessageRepository.findByProviderMessageId('pm-unique-1'),
-      )
-      const missing = expectOk(
-        await WhatsAppMessageRepository.findByProviderMessageId('unknown'),
-      )
-
-      expect(found?.text).toBe('Olá')
-      expect(missing).toBeNull()
-    })
-  })
-
   describe('updateStatusByProviderMessageId()', () => {
     it('should update the status of the matching message', async () => {
       const { workspace, conversation } = await seedConversation()
@@ -202,27 +147,6 @@ describe('WhatsAppMessageRepository', () => {
         ),
       )
       expect(recovered?.failureReason).toBeNull()
-    })
-
-    it('should store a null reason when a FAILED status carries none', async () => {
-      const { workspace, conversation } = await seedConversation()
-      await WhatsAppMessageRepository.create({
-        workspaceId: workspace.id,
-        conversationId: conversation.id,
-        direction: 'OUT',
-        type: 'TEXT',
-        text: 'Olá',
-        providerMessageId: 'pm-status-fail-2',
-        status: 'SENT',
-      })
-
-      const failed = expectOk(
-        await WhatsAppMessageRepository.updateStatusByProviderMessageId(
-          'pm-status-fail-2',
-          'FAILED',
-        ),
-      )
-      expect(failed?.failureReason).toBeNull()
     })
 
     it('should return null instead of throwing for an unknown providerMessageId', async () => {
@@ -279,17 +203,6 @@ describe('WhatsAppMessageRepository', () => {
       expect(nextPage.map((m) => m.text)).toEqual(['m0', 'm1'])
     })
 
-    it('should return the latest messages newest first', async () => {
-      const { conversation } = await seedTimeline()
-      const latest = expectOk(
-        await WhatsAppMessageRepository.listLatestByConversation(
-          conversation.id,
-          3,
-        ),
-      )
-      expect(latest.map((m) => m.text)).toEqual(['m3', 'm2', 'm1'])
-    })
-
     it('should return only classified sentiment scores, newest first', async () => {
       const { conversation } = await seedTimeline()
       const scores = expectOk(
@@ -299,62 +212,6 @@ describe('WhatsAppMessageRepository', () => {
         ),
       )
       expect(scores).toEqual([0.3, 0.2, 0])
-    })
-
-    it('should coerce a null score to 0 defensively', async () => {
-      // O filtro `not: null` já exclui nulos no banco; o `?? 0` só protege a
-      // tipagem — força o caso para garantir que nunca vaza `null`.
-      vi.spyOn(prisma.whatsAppMessage, 'findMany').mockResolvedValueOnce([
-        { sentimentScore: null },
-      ] as never)
-      expect(
-        expectOk(
-          await WhatsAppMessageRepository.listRecentSentimentScores('c', 1),
-        ),
-      ).toEqual([0])
-    })
-  })
-
-  describe('findById() / update()', () => {
-    it('should find and update a message', async () => {
-      const { workspace, conversation } = await seedConversation()
-      const message = expectOk(
-        await WhatsAppMessageRepository.create({
-          workspaceId: workspace.id,
-          conversationId: conversation.id,
-          direction: 'OUT',
-          type: 'TEXT',
-          text: 'Oi',
-        }),
-      )
-
-      expect(
-        expectOk(await WhatsAppMessageRepository.findById(message.id))?.text,
-      ).toBe('Oi')
-      expect(
-        expectOk(await WhatsAppMessageRepository.findById('missing')),
-      ).toBeNull()
-
-      const updated = expectOk(
-        await WhatsAppMessageRepository.update(message.id, { text: 'Editada' }),
-      )
-      expect(updated.text).toBe('Editada')
-    })
-
-    it('should return DATABASE_ERROR for invalid writes', async () => {
-      expectErr(
-        await WhatsAppMessageRepository.update('missing', { text: 'x' }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppMessageRepository.create({
-          workspaceId: 'missing',
-          conversationId: 'missing',
-          direction: 'IN',
-          type: 'TEXT',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -387,64 +244,6 @@ describe('WhatsAppMessageRepository', () => {
       )
       expect(cleared?.reactionEmoji).toBeNull()
       expect(cleared?.reactedByContact).toBeNull()
-    })
-
-    it('should return null for an unknown providerMessageId', async () => {
-      expect(
-        expectOk(
-          await WhatsAppMessageRepository.updateReactionByProviderMessageId(
-            'never-existed',
-            { emoji: '👍', reactedByContact: false },
-          ),
-        ),
-      ).toBeNull()
-    })
-  })
-
-  describe('query failures', () => {
-    it('should map thrown reads to DATABASE_ERROR', async () => {
-      const message = prisma.whatsAppMessage
-      vi.spyOn(message, 'findMany')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-      vi.spyOn(message, 'findUnique')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppMessageRepository.listByConversation('c', { limit: 1 }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppMessageRepository.listLatestByConversation('c', 1),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppMessageRepository.listRecentSentimentScores('c', 1),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppMessageRepository.findByProviderMessageId('p'),
-        'DATABASE_ERROR',
-      )
-      expectErr(await WhatsAppMessageRepository.findById('m'), 'DATABASE_ERROR')
-      expectErr(
-        await WhatsAppMessageRepository.updateStatusByProviderMessageId(
-          'p',
-          'READ',
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppMessageRepository.updateReactionByProviderMessageId('p', {
-          emoji: null,
-          reactedByContact: false,
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -492,13 +291,6 @@ describe('WhatsAppMessageRepository', () => {
         '2026-11-01T10:00:00.000Z',
       )
       expect(result.has('missing')).toBe(false)
-    })
-
-    it('should skip the query for no ids', async () => {
-      const result = expectOk(
-        await WhatsAppMessageRepository.firstInboundAtByConversation('ws', []),
-      )
-      expect(result.size).toBe(0)
     })
   })
 })

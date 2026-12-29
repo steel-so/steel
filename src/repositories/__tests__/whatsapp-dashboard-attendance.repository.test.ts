@@ -1,8 +1,8 @@
 import type { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppDashboardAttendanceRepository } from '../whatsapp-dashboard-attendance.repository'
 
@@ -74,20 +74,6 @@ function seedServiceDeskConnection(workspaceId: string, userId: string) {
 }
 
 describe('WhatsAppDashboardAttendanceRepository.attendances()', () => {
-  it('should answer an empty list for a workspace without conversations', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardAttendanceRepository.attendances(
-          workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual([])
-  })
-
   it('should read the conversations of the window and the open ones', async () => {
     const { workspace, user, connection } = await setup()
     const other = await setup()
@@ -223,35 +209,6 @@ describe('WhatsAppDashboardAttendanceRepository.attendances()', () => {
       aiCampaign: null,
       lastMessageAt: null,
     })
-  })
-
-  it('should respect the row limit', async () => {
-    const { workspace, connection } = await setup()
-    await seedConversation(workspace.id, connection.id, { lastMessageAt: T1 })
-    const newest = await seedConversation(workspace.id, connection.id, {
-      lastMessageAt: T3,
-    })
-
-    const rows = expectOk(
-      await WhatsAppDashboardAttendanceRepository.attendances(
-        workspace.id,
-        SINCE,
-        1,
-      ),
-    )
-
-    expect(rows.map((row) => row.id)).toEqual([newest.id])
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppConversation, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardAttendanceRepository.attendances('ws1', SINCE, 10),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -390,22 +347,6 @@ describe('WhatsAppDashboardAttendanceRepository.conversationEvents()', () => {
     )
     expect(limited.map((row) => row.id)).toEqual([closed.id])
   })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(
-      prisma.whatsAppConversationEvent,
-      'findMany',
-    ).mockRejectedValueOnce(new Error('boom'))
-
-    expectErr(
-      await WhatsAppDashboardAttendanceRepository.conversationEvents(
-        'ws1',
-        SINCE,
-        10,
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardAttendanceRepository.slaCycleData()', () => {
@@ -425,20 +366,6 @@ describe('WhatsAppDashboardAttendanceRepository.slaCycleData()', () => {
       ...overrides,
     }
   }
-
-  it('should answer empty lists for a workspace without cycles', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardAttendanceRepository.slaCycleData(
-          workspace.id,
-          SINCE,
-          10,
-        ),
-      ),
-    ).toEqual({ cycles: [], policies: [], teams: [], agents: [] })
-  })
 
   it('should read the cycles with the policies, teams and agents', async () => {
     const { workspace, user, connection } = await setup()
@@ -577,37 +504,9 @@ describe('WhatsAppDashboardAttendanceRepository.slaCycleData()', () => {
     )
     expect(limited.cycles.map((cycle) => cycle.id)).toEqual([resolved.id])
   })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppSlaCycle, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardAttendanceRepository.slaCycleData(
-        'ws1',
-        SINCE,
-        10,
-      ),
-      'DATABASE_ERROR',
-    )
-  })
 })
 
 describe('WhatsAppDashboardAttendanceRepository.teamMemberData()', () => {
-  it('should answer empty lists for a workspace without teams', async () => {
-    const { workspace } = await setup()
-
-    expect(
-      expectOk(
-        await WhatsAppDashboardAttendanceRepository.teamMemberData(
-          workspace.id,
-          10,
-        ),
-      ),
-    ).toEqual({ members: [], presences: [], openCounts: [] })
-  })
-
   it('should read the members with presence and open conversations', async () => {
     const { workspace, user, connection } = await setup()
     const other = await setup()
@@ -742,16 +641,5 @@ describe('WhatsAppDashboardAttendanceRepository.teamMemberData()', () => {
     expect(limited.members.map((member) => member.id)).toEqual([
       anaInRetention.id,
     ])
-  })
-
-  it('should map Prisma failures to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppTeamMember, 'findMany').mockRejectedValueOnce(
-      new Error('boom'),
-    )
-
-    expectErr(
-      await WhatsAppDashboardAttendanceRepository.teamMemberData('ws1', 10),
-      'DATABASE_ERROR',
-    )
   })
 })

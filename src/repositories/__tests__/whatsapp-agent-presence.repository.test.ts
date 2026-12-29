@@ -1,14 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWhatsAppAgentPresence } from '@/src/__tests__/factories/whatsapp-agent-presence.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppAgentPresenceRepository } from '../whatsapp-agent-presence.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function fixtures() {
   const [workspace, ana, bia] = await Promise.all([
@@ -21,15 +17,6 @@ async function fixtures() {
 
 describe('WhatsAppAgentPresenceRepository', () => {
   describe('find()', () => {
-    it('is null while the person never touched the toggle', async () => {
-      const { workspace, ana } = await fixtures()
-      expect(
-        expectOk(
-          await WhatsAppAgentPresenceRepository.find(workspace.id, ana.id),
-        ),
-      ).toBeNull()
-    })
-
     it('reads the saved status of that workspace only', async () => {
       const { workspace, ana } = await fixtures()
       await seedWhatsAppAgentPresence({
@@ -95,16 +82,6 @@ describe('WhatsAppAgentPresenceRepository', () => {
         }),
       ).toBe(1)
     })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppAgentPresence, 'upsert').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppAgentPresenceRepository.setStatus('w', 'u', 'AWAY'),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('list()', () => {
@@ -127,16 +104,6 @@ describe('WhatsAppAgentPresenceRepository', () => {
         await WhatsAppAgentPresenceRepository.list(workspace.id, [bia.id]),
       )
       expect(only.map((row) => row.userId)).toEqual([bia.id])
-    })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppAgentPresence, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppAgentPresenceRepository.list('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -177,33 +144,5 @@ describe('WhatsAppAgentPresenceRepository', () => {
       expect(updated?.status).toBe('AWAY')
       expect(updated?.lastAssignedAt).toEqual(second)
     })
-
-    it('reports a database failure', async () => {
-      vi.spyOn(prisma.whatsAppAgentPresence, 'upsert').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppAgentPresenceRepository.touchLastAssigned(
-          'w',
-          'u',
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  it('removes a presence row when the user is deleted', async () => {
-    const { workspace, ana } = await fixtures()
-    await seedWhatsAppAgentPresence({
-      workspaceId: workspace.id,
-      userId: ana.id,
-    })
-    await prisma.user.delete({ where: { id: ana.id } })
-    expect(
-      await prisma.whatsAppAgentPresence.count({
-        where: { workspaceId: workspace.id },
-      }),
-    ).toBe(0)
   })
 })

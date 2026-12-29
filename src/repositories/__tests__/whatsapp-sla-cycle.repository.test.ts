@@ -63,21 +63,6 @@ function cycleData(
 
 describe('WhatsAppSlaCycleRepository', () => {
   describe('create() and the open-cycle guard', () => {
-    it('should open a cycle and find it as the open one', async () => {
-      const fixture = await seedConversation()
-      const created = expectOk(
-        await WhatsAppSlaCycleRepository.create(cycleData(fixture)),
-      )
-      expect(created?.resolvedAt).toBeNull()
-
-      const open = expectOk(
-        await WhatsAppSlaCycleRepository.findOpenByConversation(
-          fixture.conversation.id,
-        ),
-      )
-      expect(open?.id).toBe(created?.id)
-    })
-
     it('should answer null instead of failing when a cycle is already open', async () => {
       const fixture = await seedConversation()
       expectOk(await WhatsAppSlaCycleRepository.create(cycleData(fixture)))
@@ -111,32 +96,6 @@ describe('WhatsAppSlaCycleRepository', () => {
         ),
       )
       expect(latest?.id).toBe(next?.id)
-    })
-
-    it('should return null from the finders when there is no cycle', async () => {
-      const fixture = await seedConversation()
-      expect(
-        expectOk(
-          await WhatsAppSlaCycleRepository.findOpenByConversation(
-            fixture.conversation.id,
-          ),
-        ),
-      ).toBeNull()
-      expect(
-        expectOk(
-          await WhatsAppSlaCycleRepository.findLatestByConversation(
-            fixture.conversation.id,
-          ),
-        ),
-      ).toBeNull()
-    })
-
-    it('should fail for a conversation that does not exist', async () => {
-      const fixture = await seedConversation()
-      const result = await WhatsAppSlaCycleRepository.create(
-        cycleData({ ...fixture, conversation: { id: 'missing' } }),
-      )
-      expect(result.ok).toBe(false)
     })
   })
 

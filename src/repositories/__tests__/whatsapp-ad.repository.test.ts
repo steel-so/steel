@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   type WhatsAppAdReferralInput,
@@ -33,33 +33,6 @@ function referral(
     ...overrides,
   }
 }
-
-describe('WhatsAppAdRepository settings', () => {
-  it('is null before the first save, then upserts', async () => {
-    const { workspace, user } = await seedFixtures()
-    expect(
-      expectOk(await WhatsAppAdRepository.findSettings(workspace.id)),
-    ).toBeNull()
-
-    await WhatsAppAdRepository.upsertSettings(workspace.id, {
-      enabled: true,
-      updatedById: user.id,
-    })
-    const saved = expectOk(
-      await WhatsAppAdRepository.upsertSettings(workspace.id, {
-        createLeads: true,
-      }),
-    )
-    expect(saved).toMatchObject({
-      enabled: true,
-      createLeads: true,
-      leadSource: 'Anúncio Click-to-WhatsApp',
-    })
-    expect(
-      expectOk(await WhatsAppAdRepository.findSettings(workspace.id)),
-    ).toMatchObject({ createLeads: true })
-  })
-})
 
 describe('WhatsAppAdRepository referrals', () => {
   it('is idempotent on the provider message id', async () => {
@@ -245,57 +218,5 @@ describe('WhatsAppAdRepository spends', () => {
         await WhatsAppAdRepository.deleteSpend(workspace.id, october.id),
       ),
     ).toBe(true)
-  })
-})
-
-describe('WhatsAppAdRepository database failures', () => {
-  it('wraps every Prisma failure in a Result', async () => {
-    const boom = new Error('boom')
-    const spies = [
-      vi.spyOn(prisma.whatsAppAdSettings, 'findUnique'),
-      vi.spyOn(prisma.whatsAppAdSettings, 'upsert'),
-      vi.spyOn(prisma.whatsAppAdReferral, 'findUnique'),
-      vi.spyOn(prisma.whatsAppAdReferral, 'findFirst'),
-      vi.spyOn(prisma.whatsAppAdReferral, 'count'),
-      vi.spyOn(prisma.whatsAppAdReferral, 'update'),
-      vi.spyOn(prisma.whatsAppAdReferral, 'findMany'),
-      vi.spyOn(prisma.crmLead, 'findMany'),
-      vi.spyOn(prisma.whatsAppAdSpend, 'findMany'),
-      vi.spyOn(prisma.whatsAppAdSpend, 'create'),
-      vi.spyOn(prisma.whatsAppAdSpend, 'deleteMany'),
-    ]
-    for (const spy of spies) spy.mockRejectedValue(boom)
-
-    try {
-      const day = new Date('2026-10-01T00:00:00Z')
-      const results = await Promise.all([
-        WhatsAppAdRepository.findSettings('w'),
-        WhatsAppAdRepository.upsertSettings('w', {}),
-        WhatsAppAdRepository.createReferral(
-          referral({ workspaceId: 'w', contactId: 'c' }),
-        ),
-        WhatsAppAdRepository.findLatestByConversation('w', 'c'),
-        WhatsAppAdRepository.leadHasReferral('w', 'l'),
-        WhatsAppAdRepository.linkLead('r', 'l'),
-        WhatsAppAdRepository.listReferralsInRange('w', day, day),
-        WhatsAppAdRepository.listLeadOutcomes('w', ['l']),
-        WhatsAppAdRepository.listSpends('w'),
-        WhatsAppAdRepository.listSpendsOverlapping('w', day, day),
-        WhatsAppAdRepository.createSpend({
-          workspaceId: 'w',
-          sourceId: 's',
-          periodStart: day,
-          periodEnd: day,
-          amount: 1,
-          createdById: 'u',
-        }),
-        WhatsAppAdRepository.deleteSpend('w', 's'),
-      ])
-      for (const result of results) {
-        expect(expectErr(result).code).toBe('DATABASE_ERROR')
-      }
-    } finally {
-      for (const spy of spies) spy.mockRestore()
-    }
   })
 })

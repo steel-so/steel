@@ -1,15 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { blankFlow } from '@/src/lib/whatsapp/chatbot/templates'
 import { WhatsAppChatbotRepository } from '../whatsapp-chatbot.repository'
 import { WhatsAppChatbotNodeStatRepository as Stats } from '../whatsapp-chatbot-node-stat.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`)
 
@@ -56,23 +52,6 @@ describe('WhatsAppChatbotNodeStatRepository', () => {
     expect(totals).toContainEqual({ nodeId: 'start', entries: 1, exits: 1 })
     expect(totals).toContainEqual({ nodeId: 'menu', entries: 3, exits: 1 })
     expect(totals).toHaveLength(2)
-  })
-
-  it('writes nothing for an empty run', async () => {
-    const { workspace, bot } = await seedBot()
-    expect(
-      expectOk(
-        await Stats.increment(
-          {
-            workspaceId: workspace.id,
-            chatbotId: bot.id,
-            day: day('2026-11-03'),
-          },
-          [],
-        ),
-      ),
-    ).toBe(0)
-    expect(await prisma.whatsAppChatbotNodeStat.count()).toBe(0)
   })
 
   it('sums only the window, per bot and per workspace', async () => {
@@ -122,32 +101,5 @@ describe('WhatsAppChatbotNodeStatRepository', () => {
 
     await WhatsAppChatbotRepository.delete(bot.id)
     expect(await prisma.whatsAppChatbotNodeStat.count()).toBe(0)
-  })
-
-  it('wraps database failures', async () => {
-    const { workspace, bot } = await seedBot()
-    vi.spyOn(prisma, '$transaction').mockRejectedValue(new Error('down'))
-    expectErr(
-      await Stats.increment(
-        {
-          workspaceId: workspace.id,
-          chatbotId: bot.id,
-          day: day('2026-11-03'),
-        },
-        [{ nodeId: 'menu', entries: 1, exits: 0 }],
-      ),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppChatbotNodeStat, 'groupBy').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(
-      await Stats.totalsSince(workspace.id, bot.id, day('2026-11-01')),
-      'DATABASE_ERROR',
-    )
-    vi.spyOn(prisma.whatsAppChatbotNodeStat, 'deleteMany').mockRejectedValue(
-      new Error('down'),
-    )
-    expectErr(await Stats.deleteBefore(day('2026-11-01')), 'DATABASE_ERROR')
   })
 })

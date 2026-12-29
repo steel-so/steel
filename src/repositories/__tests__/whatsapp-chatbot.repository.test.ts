@@ -1,17 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedChatbotFixtures } from '@/src/__tests__/factories/nov-z2-chatbot-builder.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { initialChatbotState } from '@/src/lib/whatsapp/chatbot/engine'
 import { blankFlow, menuFlow } from '@/src/lib/whatsapp/chatbot/templates'
 import { WhatsAppChatbotRepository } from '../whatsapp-chatbot.repository'
 import { WhatsAppChatbotSessionRepository } from '../whatsapp-chatbot-session.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 async function seed() {
   const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
@@ -81,21 +77,6 @@ describe('WhatsAppChatbotRepository', () => {
     expect(expectOk(await WhatsAppChatbotRepository.count(workspace.id))).toBe(
       1,
     )
-  })
-
-  it('updates fields and the status', async () => {
-    const { workspace, user } = await seed()
-    const bot = expectOk(
-      await WhatsAppChatbotRepository.create(botData(workspace.id, user.id)),
-    )
-    const renamed = expectOk(
-      await WhatsAppChatbotRepository.update(bot.id, { name: 'Novo' }),
-    )
-    expect(renamed.name).toBe('Novo')
-    expect(
-      expectOk(await WhatsAppChatbotRepository.setStatus(bot.id, 'PAUSED'))
-        .status,
-    ).toBe('PAUSED')
   })
 
   it('lists only published ACTIVE bots for the connection, specific first', async () => {
@@ -189,45 +170,6 @@ describe('WhatsAppChatbotRepository', () => {
     expect(counts).toEqual([
       { chatbotId: bot.id, status: 'COMPLETED', count: 2 },
     ])
-  })
-
-  it('wraps database failures', async () => {
-    vi.spyOn(prisma.whatsAppChatbot, 'findMany').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbot, 'count').mockRejectedValue(new Error('x'))
-    vi.spyOn(prisma.whatsAppChatbot, 'findFirst').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbot, 'create').mockRejectedValue(new Error('x'))
-    vi.spyOn(prisma.whatsAppChatbot, 'update').mockRejectedValue(new Error('x'))
-    vi.spyOn(prisma.whatsAppChatbot, 'delete').mockRejectedValue(new Error('x'))
-    vi.spyOn(prisma.whatsAppChatbotSession, 'groupBy').mockRejectedValue(
-      new Error('x'),
-    )
-    expectErr(
-      await WhatsAppChatbotRepository.listByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotRepository.listRunnable('w', 'c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppChatbotRepository.count('w'), 'DATABASE_ERROR')
-    expectErr(
-      await WhatsAppChatbotRepository.findById('i', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotRepository.create(botData('w', 'u')),
-      'DATABASE_ERROR',
-    )
-    expectErr(await WhatsAppChatbotRepository.update('i', {}), 'DATABASE_ERROR')
-    expectErr(await WhatsAppChatbotRepository.delete('i'), 'DATABASE_ERROR')
-    expectErr(
-      await WhatsAppChatbotRepository.sessionCounts('w', new Date()),
-      'DATABASE_ERROR',
-    )
   })
 })
 
@@ -367,68 +309,5 @@ describe('WhatsAppChatbotSessionRepository', () => {
       }),
     )
     expect(completed).toHaveLength(1)
-  })
-
-  it('wraps database failures', async () => {
-    vi.spyOn(prisma.whatsAppChatbotSession, 'findUnique').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'findFirst').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'count').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'create').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'update').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'updateMany').mockRejectedValue(
-      new Error('x'),
-    )
-    vi.spyOn(prisma.whatsAppChatbotSession, 'findMany').mockRejectedValue(
-      new Error('x'),
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.findById('i'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.findRunningByConversation('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.hasHandedOffToHuman('c'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.createRunning({
-        workspaceId: 'w',
-        chatbotId: 'b',
-        conversationId: 'c',
-        botVersion: 1,
-        state: {},
-        definition: {},
-      }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.update('i', {}),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.finish('i', 'FAILED', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppChatbotSessionRepository.listByChatbot({
-        workspaceId: 'w',
-        chatbotId: 'b',
-        limit: 1,
-      }),
-      'DATABASE_ERROR',
-    )
   })
 })

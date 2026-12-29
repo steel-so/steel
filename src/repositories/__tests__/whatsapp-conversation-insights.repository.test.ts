@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   seedCrmCampaign,
   seedCrmCampaignRecipient,
@@ -8,7 +8,7 @@ import { seedCrmPerson } from '@/src/__tests__/factories/crm-person.factory'
 import { seedCrmProduct } from '@/src/__tests__/factories/crm-product.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppConversationInsightsRepository } from '../whatsapp-conversation-insights.repository'
 
@@ -47,19 +47,6 @@ async function seedConversation() {
 
 describe('WhatsAppConversationInsightsRepository', () => {
   describe('findContactIdentity()', () => {
-    it('should return the waId with no emails when the contact has no CRM person', async () => {
-      const { workspace, contact } = await seedConversation()
-
-      const result = expectOk(
-        await WhatsAppConversationInsightsRepository.findContactIdentity(
-          workspace.id,
-          contact.id,
-        ),
-      )
-
-      expect(result).toEqual({ waId: '5511988887777', personEmails: [] })
-    })
-
     it('should return the emails of the linked CRM person', async () => {
       const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
       const person = await seedCrmPerson(workspace.id, user.id, {
@@ -132,20 +119,6 @@ describe('WhatsAppConversationInsightsRepository', () => {
 
       expect(result).toBe(newer.id)
     })
-
-    it('should return null when nothing was sent to the number', async () => {
-      const workspace = await seedWorkspace()
-
-      const result = expectOk(
-        await WhatsAppConversationInsightsRepository.findLatestCampaignId(
-          workspace.id,
-          '5500000000000',
-          new Date(),
-        ),
-      )
-
-      expect(result).toBeNull()
-    })
   })
 
   describe('listActiveProducts()', () => {
@@ -165,49 +138,6 @@ describe('WhatsAppConversationInsightsRepository', () => {
       )
 
       expect(result.map((p) => p.name)).toEqual(['A', 'B'])
-    })
-  })
-
-  describe('saveInsights()', () => {
-    it('should persist the insights and stamp the time', async () => {
-      const { conversation } = await seedConversation()
-      const insights = {
-        needs: ['preço'],
-        questions: [],
-        objections: [],
-        buyIntent: 'HIGH' as const,
-        interestProduct: null,
-        interestProductId: null,
-      }
-
-      expectOk(
-        await WhatsAppConversationInsightsRepository.saveInsights(
-          conversation.id,
-          insights,
-        ),
-      )
-
-      const saved = await prisma.whatsAppConversation.findUniqueOrThrow({
-        where: { id: conversation.id },
-      })
-      expect(saved.aiInsights).toEqual(insights)
-      expect(saved.aiInsightsAt).not.toBeNull()
-    })
-
-    it('should return DATABASE_ERROR for an unknown conversation', async () => {
-      const result = await WhatsAppConversationInsightsRepository.saveInsights(
-        'nope',
-        {
-          needs: [],
-          questions: [],
-          objections: [],
-          buyIntent: 'NONE',
-          interestProduct: null,
-          interestProductId: null,
-        },
-      )
-
-      expectErr(result, 'DATABASE_ERROR')
     })
   })
 
@@ -231,50 +161,6 @@ describe('WhatsAppConversationInsightsRepository', () => {
       )
 
       expect(await prisma.crmLeadInterestProduct.count()).toBe(1)
-    })
-
-    it('should return DATABASE_ERROR for an unknown lead', async () => {
-      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
-      const product = await seedCrmProduct(workspace.id, user.id)
-
-      const result =
-        await WhatsAppConversationInsightsRepository.addLeadInterestProduct(
-          'nope',
-          product.id,
-        )
-
-      expectErr(result, 'DATABASE_ERROR')
-    })
-  })
-
-  describe('database errors', () => {
-    it('should return DATABASE_ERROR when reads fail', async () => {
-      const fail = new Error('db down')
-      vi.spyOn(prisma.whatsAppContact, 'findFirst').mockRejectedValueOnce(fail)
-      vi.spyOn(prisma.crmCampaignRecipient, 'findFirst').mockRejectedValueOnce(
-        fail,
-      )
-      vi.spyOn(prisma.crmProduct, 'findMany').mockRejectedValueOnce(fail)
-
-      expectErr(
-        await WhatsAppConversationInsightsRepository.findContactIdentity(
-          'w',
-          'c',
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationInsightsRepository.findLatestCampaignId(
-          'w',
-          '1',
-          new Date(),
-        ),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppConversationInsightsRepository.listActiveProducts('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

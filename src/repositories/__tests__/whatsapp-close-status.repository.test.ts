@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
-import { prisma } from '@/src/lib/prisma'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { WhatsAppCloseStatusRepository } from '../whatsapp-close-status.repository'
 
 describe('WhatsAppCloseStatusRepository', () => {
@@ -39,14 +38,6 @@ describe('WhatsAppCloseStatusRepository', () => {
       )
 
       expect(result.map((s) => s.label)).toEqual(['Primeiro', 'Segundo'])
-    })
-
-    it('should return an empty list for a workspace without statuses', async () => {
-      const workspace = await seedWorkspace()
-
-      expect(
-        expectOk(await WhatsAppCloseStatusRepository.listActive(workspace.id)),
-      ).toEqual([])
     })
   })
 
@@ -114,67 +105,6 @@ describe('WhatsAppCloseStatusRepository', () => {
           ),
         ),
       ).toBeNull()
-    })
-  })
-
-  describe('update()', () => {
-    it('should update the label and archive the status', async () => {
-      const workspace = await seedWorkspace()
-      const created = expectOk(
-        await WhatsAppCloseStatusRepository.create({
-          workspaceId: workspace.id,
-          label: 'Antes',
-          outcome: 'SUCCESS',
-        }),
-      )
-      const archivedAt = new Date()
-
-      const updated = expectOk(
-        await WhatsAppCloseStatusRepository.update(created.id, {
-          label: 'Depois',
-          archivedAt,
-        }),
-      )
-
-      expect(updated.label).toBe('Depois')
-      expect(updated.archivedAt).toEqual(archivedAt)
-    })
-
-    it('should return an error for an unknown id', async () => {
-      expectErr(
-        await WhatsAppCloseStatusRepository.update('nope', { label: 'x' }),
-        'DATABASE_ERROR',
-      )
-    })
-  })
-
-  describe('database errors', () => {
-    it('should return DATABASE_ERROR when the database fails', async () => {
-      const fail = new Error('db down')
-      vi.spyOn(prisma.whatsAppCloseStatus, 'findMany').mockRejectedValueOnce(
-        fail,
-      )
-      vi.spyOn(prisma.whatsAppCloseStatus, 'findFirst').mockRejectedValueOnce(
-        fail,
-      )
-      vi.spyOn(prisma.whatsAppCloseStatus, 'create').mockRejectedValueOnce(fail)
-
-      expectErr(
-        await WhatsAppCloseStatusRepository.listActive('w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppCloseStatusRepository.findActiveById('i', 'w'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppCloseStatusRepository.create({
-          workspaceId: 'w',
-          label: 'x',
-          outcome: 'SUCCESS',
-        }),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

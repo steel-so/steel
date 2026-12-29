@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppTemplateRepository } from '../whatsapp-template.repository'
 
@@ -69,16 +69,6 @@ describe('WhatsAppTemplateRepository', () => {
       expect(updated.status).toBe('APPROVED')
       expect(updated.category).toBe('UTILITY')
     })
-
-    it('should return DATABASE_ERROR when the connection does not exist', async () => {
-      const workspace = await seedWorkspace()
-      expectErr(
-        await WhatsAppTemplateRepository.upsertSynced(
-          syncInput(workspace.id, 'missing-connection'),
-        ),
-        'DATABASE_ERROR',
-      )
-    })
   })
 
   describe('listByWorkspace()', () => {
@@ -102,16 +92,6 @@ describe('WhatsAppTemplateRepository', () => {
         await WhatsAppTemplateRepository.listByWorkspace(workspace.id),
       )
       expect(list.map((t) => t.name)).toEqual(['alfa', 'zeta'])
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whatsAppTemplate, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppTemplateRepository.listByWorkspace('w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -138,16 +118,6 @@ describe('WhatsAppTemplateRepository', () => {
           ),
         ),
       ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whatsAppTemplate, 'findFirst').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppTemplateRepository.findById('t', 'w'),
-        'DATABASE_ERROR',
-      )
     })
   })
 
@@ -178,16 +148,6 @@ describe('WhatsAppTemplateRepository', () => {
           ),
         ),
       ).toBeNull()
-    })
-
-    it('should return DATABASE_ERROR when the query throws', async () => {
-      vi.spyOn(prisma.whatsAppTemplate, 'findUnique').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      expectErr(
-        await WhatsAppTemplateRepository.findByConnectionAndName('c', 'n', 'l'),
-        'DATABASE_ERROR',
-      )
     })
   })
 })

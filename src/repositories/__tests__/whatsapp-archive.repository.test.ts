@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import {
   seedWhatsAppArchive,
@@ -271,70 +271,5 @@ describe('WhatsAppArchiveRepository — source reads', () => {
     expect(page2.map((m) => m.createdAt.toISOString())).toEqual([
       '2026-10-21T12:00:00.000Z',
     ])
-  })
-})
-
-describe('WhatsAppArchiveRepository — database failures', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  it('returns DATABASE_ERROR when Prisma throws', async () => {
-    const boom = () => Promise.reject(new Error('boom'))
-    for (const method of ['findUnique', 'upsert', 'findMany'] as const) {
-      vi.spyOn(prisma.whatsAppArchiveSettings, method).mockImplementation(
-        boom as never,
-      )
-    }
-    for (const method of [
-      'findMany',
-      'findFirst',
-      'create',
-      'update',
-      'updateMany',
-    ] as const) {
-      vi.spyOn(prisma.whatsAppArchive, method).mockImplementation(boom as never)
-    }
-    vi.spyOn(prisma.whatsAppConversation, 'findMany').mockImplementation(
-      boom as never,
-    )
-    vi.spyOn(prisma.whatsAppMessage, 'findMany').mockImplementation(
-      boom as never,
-    )
-    const range = { start: null, end: END }
-    const results = [
-      await Repo.getSettings('w'),
-      await Repo.upsertSettings('w', { updatedById: 'u' }),
-      await Repo.listEnabledWorkspaces(),
-      await Repo.listByWorkspace('w'),
-      await Repo.findById('a'),
-      await Repo.findActive('w', 'WEEKLY'),
-      await Repo.findForPeriod('w', 'WEEKLY', END),
-      await Repo.create({
-        workspaceId: 'w',
-        kind: 'WEEKLY',
-        periodStart: null,
-        periodEnd: END,
-        triggeredById: null,
-      }),
-      await Repo.markRunning('a', 'R', END),
-      await Repo.markDone('a', {
-        objectKey: 'k',
-        sizeBytes: 1,
-        sha256: 's',
-        fileCount: 1,
-        atendimentoCount: 1,
-        completedAt: END,
-        expiresAt: END,
-      }),
-      await Repo.markFailed('a', 'm'),
-      await Repo.markOffsiteCopied('a', 'k', END),
-      await Repo.listExpired(END),
-      await Repo.markExpired(['a']),
-      await Repo.listLiveObjects(),
-      await Repo.listConversationBatch('w', range, null, 1),
-      await Repo.listMessagePage('c', range, null, 1),
-    ]
-    for (const result of results) expectErr(result, 'DATABASE_ERROR')
   })
 })

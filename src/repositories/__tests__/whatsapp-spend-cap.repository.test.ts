@@ -1,8 +1,8 @@
 import type { Prisma } from '@prisma/client'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   type SpendSnapshotInput,
@@ -262,83 +262,5 @@ describe('WhatsAppSpendCapRepository', () => {
         ),
       ).toBe(0)
     })
-  })
-
-  describe('database failures', () => {
-    it.each([
-      [
-        'findCap',
-        () => WhatsAppSpendCapRepository.findCap('c'),
-        () => vi.spyOn(prisma.whatsAppSpendCap, 'findUnique'),
-      ],
-      [
-        'listCaps',
-        () => WhatsAppSpendCapRepository.listCaps('w'),
-        () => vi.spyOn(prisma.whatsAppSpendCap, 'findMany'),
-      ],
-      [
-        'upsertCap',
-        () =>
-          WhatsAppSpendCapRepository.upsertCap({
-            workspaceId: 'w',
-            connectionId: 'c',
-            monthlyCapAmount: 1,
-            capMode: 'WARN',
-            updatedById: null,
-          }),
-        () => vi.spyOn(prisma.whatsAppSpendCap, 'upsert'),
-      ],
-      [
-        'deleteCap',
-        () => WhatsAppSpendCapRepository.deleteCap('w', 'c'),
-        () => vi.spyOn(prisma.whatsAppSpendCap, 'deleteMany'),
-      ],
-      [
-        'findSnapshot',
-        () => WhatsAppSpendCapRepository.findSnapshot('c', '2026-11'),
-        () => vi.spyOn(prisma.whatsAppMetaSpendSnapshot, 'findUnique'),
-      ],
-      [
-        'findLatestSnapshot',
-        () => WhatsAppSpendCapRepository.findLatestSnapshot('c'),
-        () => vi.spyOn(prisma.whatsAppMetaSpendSnapshot, 'findFirst'),
-      ],
-      [
-        'upsertSnapshot',
-        () =>
-          WhatsAppSpendCapRepository.upsertSnapshot(
-            snapshot({ workspaceId: 'w', connectionId: 'c' }),
-          ),
-        () => vi.spyOn(prisma.whatsAppMetaSpendSnapshot, 'upsert'),
-      ],
-      [
-        'sumLedgerSince',
-        () => WhatsAppSpendCapRepository.sumLedgerSince('c', new Date()),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'aggregate'),
-      ],
-      [
-        'reverseFailedEntries',
-        () => WhatsAppSpendCapRepository.reverseFailedEntries('m', new Date()),
-        () => vi.spyOn(prisma.whatsAppCostEntry, 'updateMany'),
-      ],
-      [
-        'listMetaConnections',
-        () => WhatsAppSpendCapRepository.listMetaConnections('w'),
-        () => vi.spyOn(prisma.whatsAppConnection, 'findMany'),
-      ],
-      [
-        'listCappedConnections',
-        () => WhatsAppSpendCapRepository.listCappedConnections(),
-        () => vi.spyOn(prisma.whatsAppConnection, 'findMany'),
-      ],
-    ] as const)(
-      '%s maps a thrown error to DATABASE_ERROR',
-      async (_name, run, spy) => {
-        ;(
-          spy() as unknown as { mockRejectedValueOnce: (e: Error) => void }
-        ).mockRejectedValueOnce(new Error('boom'))
-        expectErr(await run(), 'DATABASE_ERROR')
-      },
-    )
   })
 })

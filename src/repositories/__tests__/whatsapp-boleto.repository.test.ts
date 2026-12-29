@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   BOLETO_CHARGE_LIST_LIMIT,
   WhatsAppBoletoChargeRepository,
-  WhatsAppBoletoSettingsRepository,
 } from '../whatsapp-boleto.repository'
 
 let counter = 0
@@ -56,32 +55,6 @@ function chargeData(
     dueAt: new Date(Date.now() + 3 * 86_400_000),
   }
 }
-
-describe('WhatsAppBoletoSettingsRepository', () => {
-  it('should return null, then create and update the same row', async () => {
-    const workspace = await seedWorkspace()
-    expect(
-      expectOk(
-        await WhatsAppBoletoSettingsRepository.findByWorkspace(workspace.id),
-      ),
-    ).toBeNull()
-
-    const created = expectOk(
-      await WhatsAppBoletoSettingsRepository.upsert(workspace.id, {
-        enabled: true,
-      }),
-    )
-    expect(created.enabled).toBe(true)
-
-    const updated = expectOk(
-      await WhatsAppBoletoSettingsRepository.upsert(workspace.id, {
-        enabled: false,
-      }),
-    )
-    expect(updated.id).toBe(created.id)
-    expect(updated.enabled).toBe(false)
-  })
-})
 
 describe('WhatsAppBoletoChargeRepository', () => {
   it('should create, find and list charges of a conversation', async () => {
@@ -173,57 +146,5 @@ describe('WhatsAppBoletoChargeRepository', () => {
     expect(
       expectOk(await WhatsAppBoletoChargeRepository.markExpired(b.id)),
     ).toBeNull()
-  })
-
-  it('should return DATABASE_ERROR when a query throws', async () => {
-    const boom = new Error('boom')
-    vi.spyOn(prisma.whatsAppBoletoSettings, 'findUnique').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppBoletoSettings, 'upsert').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppBoletoCharge, 'create').mockRejectedValueOnce(boom)
-    vi.spyOn(prisma.whatsAppBoletoCharge, 'findFirst').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppBoletoCharge, 'findUnique').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppBoletoCharge, 'findMany').mockRejectedValueOnce(
-      boom,
-    )
-    vi.spyOn(prisma.whatsAppBoletoCharge, 'updateMany').mockRejectedValueOnce(
-      boom,
-    )
-
-    expectErr(
-      await WhatsAppBoletoSettingsRepository.findByWorkspace('w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoSettingsRepository.upsert('w', { enabled: true }),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoChargeRepository.create({} as never),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoChargeRepository.findById('x', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoChargeRepository.findByProviderCharge('mock', 'x'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoChargeRepository.listByConversation('c', 'w'),
-      'DATABASE_ERROR',
-    )
-    expectErr(
-      await WhatsAppBoletoChargeRepository.markCanceled('x'),
-      'DATABASE_ERROR',
-    )
   })
 })

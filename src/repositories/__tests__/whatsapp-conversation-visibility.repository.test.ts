@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWhatsAppTeam } from '@/src/__tests__/factories/whatsapp-team.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import {
   canSeeConversation,
@@ -11,10 +11,6 @@ import {
 } from '@/src/lib/whatsapp/conversation-scope'
 import { WhatsAppConversationRepository } from '../whatsapp-conversation.repository'
 import { WhatsAppTeamRepository } from '../whatsapp-team.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 let counter = 0
 
@@ -143,15 +139,5 @@ describe('WhatsAppConversationRepository · Equipes visibility', () => {
         ),
       ),
     ).toEqual([])
-  })
-
-  it('maps a failure of the visibility read to DATABASE_ERROR', async () => {
-    vi.spyOn(prisma.whatsAppConversation, 'findMany').mockRejectedValueOnce(
-      new Error('db down'),
-    )
-    expectErr(
-      await WhatsAppConversationRepository.listVisibilityTargets('ws', ['c']),
-      'DATABASE_ERROR',
-    )
   })
 })

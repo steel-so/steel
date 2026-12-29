@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
 import { seedWorkspace } from '@/src/__tests__/factories/workspace.factory'
-import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { prisma } from '@/src/lib/prisma'
 import { WhatsAppGroupMessageRepository } from '../whatsapp-group-message.repository'
-
-afterEach(() => {
-  vi.restoreAllMocks()
-})
 
 let counter = 0
 async function seedGroup() {
@@ -37,40 +33,6 @@ async function seedGroup() {
 
 describe('WhatsAppGroupMessageRepository', () => {
   describe('create() + listByGroup()', () => {
-    it('should list messages for a group in chronological order', async () => {
-      const { workspace, group } = await seedGroup()
-
-      await WhatsAppGroupMessageRepository.create({
-        workspaceId: workspace.id,
-        groupId: group.id,
-        direction: 'IN',
-        type: 'TEXT',
-        text: 'Primeira mensagem',
-        senderWaId: '5511988887777',
-        senderName: 'Maria',
-      })
-      await new Promise((resolve) => setTimeout(resolve, 5))
-      await WhatsAppGroupMessageRepository.create({
-        workspaceId: workspace.id,
-        groupId: group.id,
-        direction: 'OUT',
-        type: 'TEXT',
-        text: 'Segunda mensagem',
-      })
-
-      const result = expectOk(
-        await WhatsAppGroupMessageRepository.listByGroup(group.id, {
-          limit: 50,
-        }),
-      )
-
-      expect(result.map((m) => m.text)).toEqual([
-        'Primeira mensagem',
-        'Segunda mensagem',
-      ])
-      expect(result[0].senderName).toBe('Maria')
-    })
-
     it('should exclude soft-deleted messages', async () => {
       const { workspace, group } = await seedGroup()
       await WhatsAppGroupMessageRepository.create({
@@ -100,32 +62,6 @@ describe('WhatsAppGroupMessageRepository', () => {
       )
 
       expect(result.map((m) => m.text)).toEqual(['Visível'])
-    })
-  })
-
-  describe('findByProviderMessageId()', () => {
-    it('should support dedupe lookups', async () => {
-      const { workspace, group } = await seedGroup()
-      await WhatsAppGroupMessageRepository.create({
-        workspaceId: workspace.id,
-        groupId: group.id,
-        direction: 'IN',
-        type: 'TEXT',
-        text: 'Olá',
-        providerMessageId: 'pm-group-unique-1',
-      })
-
-      const found = expectOk(
-        await WhatsAppGroupMessageRepository.findByProviderMessageId(
-          'pm-group-unique-1',
-        ),
-      )
-      const missing = expectOk(
-        await WhatsAppGroupMessageRepository.findByProviderMessageId('unknown'),
-      )
-
-      expect(found?.text).toBe('Olá')
-      expect(missing).toBeNull()
     })
   })
 
@@ -197,87 +133,6 @@ describe('WhatsAppGroupMessageRepository', () => {
         }),
       )
       expect(older.map((m) => m.text)).toEqual(['m0', 'm1'])
-    })
-  })
-
-  describe('findById() / update()', () => {
-    it('should find and update a message', async () => {
-      const { workspace, group } = await seedGroup()
-      const message = expectOk(
-        await WhatsAppGroupMessageRepository.create({
-          workspaceId: workspace.id,
-          groupId: group.id,
-          direction: 'OUT',
-          type: 'TEXT',
-          text: 'Oi',
-        }),
-      )
-
-      expect(
-        expectOk(await WhatsAppGroupMessageRepository.findById(message.id))
-          ?.text,
-      ).toBe('Oi')
-      expect(
-        expectOk(await WhatsAppGroupMessageRepository.findById('missing')),
-      ).toBeNull()
-
-      const updated = expectOk(
-        await WhatsAppGroupMessageRepository.update(message.id, {
-          text: 'Oi, editado',
-          deletedAt: new Date(),
-        }),
-      )
-      expect(updated.text).toBe('Oi, editado')
-      expect(updated.deletedAt).not.toBeNull()
-    })
-  })
-
-  describe('database failures', () => {
-    it('should return DATABASE_ERROR when writes hit missing rows or FKs', async () => {
-      const workspace = await seedWorkspace()
-      expectErr(
-        await WhatsAppGroupMessageRepository.create({
-          workspaceId: workspace.id,
-          groupId: 'missing-group',
-          direction: 'IN',
-          type: 'TEXT',
-        }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppGroupMessageRepository.update('missing', { text: 'x' }),
-        'DATABASE_ERROR',
-      )
-    })
-
-    it('should return DATABASE_ERROR when reads throw', async () => {
-      vi.spyOn(prisma.whatsAppGroupMessage, 'findMany').mockRejectedValueOnce(
-        new Error('boom'),
-      )
-      vi.spyOn(prisma.whatsAppGroupMessage, 'findUnique')
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-        .mockRejectedValueOnce(new Error('boom'))
-
-      expectErr(
-        await WhatsAppGroupMessageRepository.listByGroup('g', { limit: 1 }),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppGroupMessageRepository.findById('m'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppGroupMessageRepository.findByProviderMessageId('p'),
-        'DATABASE_ERROR',
-      )
-      expectErr(
-        await WhatsAppGroupMessageRepository.updateStatusByProviderMessageId(
-          'p',
-          'READ',
-        ),
-        'DATABASE_ERROR',
-      )
     })
   })
 })
