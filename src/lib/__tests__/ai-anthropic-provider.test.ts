@@ -64,7 +64,7 @@ describe('createAnthropicProvider()', () => {
     })
   })
 
-  it('should map tools + web search and return tool calls', async () => {
+  it('should map tools and return tool calls', async () => {
     const content = [
       { type: 'thinking', thinking: '', signature: 'sig' },
       { type: 'tool_use', id: 'tu_1', name: 'list_leads', input: { limit: 5 } },
@@ -76,7 +76,6 @@ describe('createAnthropicProvider()', () => {
     const result = await createAnthropicProvider(client).chat({
       model: 'claude-sonnet-5',
       messages: [{ role: 'user', content: 'Liste' }],
-      webSearch: true,
       tools: [
         {
           name: 'list_leads',
@@ -87,7 +86,6 @@ describe('createAnthropicProvider()', () => {
     })
 
     expect(create.mock.calls[0][0].tools).toEqual([
-      { type: 'web_search_20260209', name: 'web_search' },
       {
         name: 'list_leads',
         description: 'Lista leads',
@@ -99,20 +97,6 @@ describe('createAnthropicProvider()', () => {
       { id: 'tu_1', name: 'list_leads', arguments: { limit: 5 } },
     ])
     expect(result.message.raw).toEqual({ provider: 'anthropic', content })
-  })
-
-  it('should use the basic web search tool on Haiku 4.5', async () => {
-    const { client, create } = fakeClient(
-      message({ content: [{ type: 'text', text: 'ok' }] }),
-    )
-    await createAnthropicProvider(client).chat({
-      model: 'claude-haiku-4-5',
-      messages: [{ role: 'user', content: 'x' }],
-      webSearch: true,
-    })
-    expect(create.mock.calls[0][0].tools).toEqual([
-      { type: 'web_search_20250305', name: 'web_search' },
-    ])
   })
 
   it('should not enable any refusal fallback on Claude Opus 5', async () => {
@@ -127,28 +111,6 @@ describe('createAnthropicProvider()', () => {
     expect(args).not.toHaveProperty('betas')
     expect(args).not.toHaveProperty('fallbacks')
     expect(args.model).toBe('claude-opus-5')
-  })
-
-  it('should resume a pause_turn and accumulate content and usage', async () => {
-    const first = [{ type: 'server_tool_use', id: 's1', name: 'web_search' }]
-    const { client, create } = fakeClient(
-      message({ content: first, stop_reason: 'pause_turn' }),
-      message({ content: [{ type: 'text', text: 'Achei' }] }),
-    )
-
-    const result = await createAnthropicProvider(client).chat({
-      model: 'claude-sonnet-5',
-      messages: [{ role: 'user', content: 'Pesquise' }],
-      webSearch: true,
-    })
-
-    expect(create).toHaveBeenCalledTimes(2)
-    expect(create.mock.calls[1][0].messages).toEqual([
-      { role: 'user', content: 'Pesquise' },
-      { role: 'assistant', content: first },
-    ])
-    expect(result.text).toBe('Achei')
-    expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 })
   })
 
   it('should report a refusal without tool calls being actionable', async () => {

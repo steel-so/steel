@@ -99,54 +99,6 @@ describe('createAnthropicProvider().chatStream()', () => {
       content: final.content,
     })
   })
-
-  it('should return tool calls and continue after pause_turn', async () => {
-    const first = anthropicMessage({
-      content: [{ type: 'server_tool_use', id: 'srv', name: 'web_search' }],
-      stop_reason: 'pause_turn',
-    })
-    const second = anthropicMessage({
-      content: [
-        { type: 'tool_use', id: 'tu_1', name: 'ws_overview', input: {} },
-      ],
-      stop_reason: 'tool_use',
-    })
-    const { client, stream } = anthropicClient(
-      anthropicStream([], first),
-      anthropicStream([], second),
-    )
-
-    const chunks = await collect(
-      createAnthropicProvider(client).chatStream({
-        model: 'claude-sonnet-5',
-        messages: [{ role: 'user', content: 'Oi' }],
-        webSearch: true,
-        tools: [
-          {
-            name: 'ws_overview',
-            description: 'x',
-            parameters: { type: 'object', properties: {} },
-          },
-        ],
-        toolChoice: 'auto',
-      }),
-    )
-
-    expect(stream).toHaveBeenCalledTimes(2)
-    expect(stream.mock.calls[1][0].messages.at(-1)).toEqual({
-      role: 'assistant',
-      content: first.content,
-    })
-    expect(chunks).toHaveLength(1)
-    const done = chunks[0]
-    if (done.type !== 'done') throw new Error('expected done')
-    expect(done.response.stopReason).toBe('tool_use')
-    expect(done.response.toolCalls).toEqual([
-      { id: 'tu_1', name: 'ws_overview', arguments: {} },
-    ])
-    expect(done.response.usage).toEqual({ inputTokens: 20, outputTokens: 10 })
-    expect(done.response.message.raw?.content).toHaveLength(2)
-  })
 })
 
 function openAiStream(events: unknown[]) {

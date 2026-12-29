@@ -51,22 +51,20 @@ describe('createOpenAiProvider()', () => {
       messages: [{ role: 'user', content: 'Oi' }],
     })
 
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        model: 'gpt-6-luna',
-        input: [
-          { role: 'system', content: 'Seja breve' },
-          { role: 'user', content: 'Oi' },
-        ],
-      }),
-    )
+    expect(create.mock.calls[0][0]).toMatchObject({
+      model: 'gpt-6-luna',
+      input: [
+        { role: 'system', content: 'Seja breve' },
+        { role: 'user', content: 'Oi' },
+      ],
+    })
     expect(create.mock.calls[0][0]).not.toHaveProperty('tools')
     expect(result.text).toBe('Olá!')
     expect(result.stopReason).toBe('end')
     expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 3 })
   })
 
-  it('should map function tools, web search and parse tool calls', async () => {
+  it('should map function tools and parse tool calls', async () => {
     const output = [
       {
         type: 'function_call',
@@ -84,7 +82,6 @@ describe('createOpenAiProvider()', () => {
     const result = await createOpenAiProvider(client).chat({
       model: 'gpt-6-luna',
       messages: [{ role: 'user', content: 'Liste leads' }],
-      webSearch: true,
       tools: [
         {
           name: 'list_leads',
@@ -96,7 +93,6 @@ describe('createOpenAiProvider()', () => {
 
     const args = create.mock.calls[0][0]
     expect(args.tools).toEqual([
-      { type: 'web_search' },
       expect.objectContaining({ type: 'function', name: 'list_leads' }),
     ])
     expect(result.stopReason).toBe('tool_use')

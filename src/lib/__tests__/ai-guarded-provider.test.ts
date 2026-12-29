@@ -357,6 +357,47 @@ describe('createGuardedProvider() — failover', () => {
     expect(guard.report.failovers[0].reason).toBe('timeout')
   })
 
+  it('should cancel the attempt that lost and leave retries to the failover', async () => {
+    const requests: AiChatRequest[] = []
+    const primary = target(
+      'openai:gpt-6-luna',
+      vi.fn((request: AiChatRequest) => {
+        requests.push(request)
+        return new Promise<AiChatResponse>(() => {})
+      }),
+    )
+    const fallback = target(
+      'anthropic:claude-haiku-4-5',
+      vi.fn(async (request: AiChatRequest) => {
+        requests.push(request)
+        return response('ok')
+      }),
+    )
+    const { provider } = createGuardedProvider({
+      primary,
+      fallbacks: [fallback],
+      maskPii: false,
+      timeoutMs: 5,
+    })
+    await provider.chat({ model: 'gpt-6-luna', messages: [] })
+    expect(requests.map((r) => r.signal?.aborted)).toEqual([true, false])
+    expect(requests.map((r) => r.maxRetries)).toEqual([0, 0])
+  })
+
+  it('should keep the retries of the provider when there is no other model', async () => {
+    const primary = target('openai:gpt-6-luna')
+    const { provider } = createGuardedProvider({
+      primary,
+      fallbacks: [],
+      maskPii: false,
+      timeoutMs: 1_000,
+    })
+    await provider.chat({ model: 'gpt-6-luna', messages: [] })
+    expect(primary.provider.chat).toHaveBeenCalledWith(
+      expect.not.objectContaining({ maxRetries: 0 }),
+    )
+  })
+
   it('should rethrow request errors and the last failure', async () => {
     const badRequest = Object.assign(new Error('bad'), { status: 400 })
     const fallback = target('anthropic:claude-haiku-4-5')

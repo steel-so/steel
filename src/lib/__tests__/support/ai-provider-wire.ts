@@ -9,7 +9,7 @@ export interface WireAnswer {
   toolCalls?: { id: string; name: string; arguments: string }[]
   /** Opaque reasoning the provider wants back on the next round. */
   reasoning?: string
-  stop?: 'max_tokens' | 'pause_turn'
+  stop?: 'max_tokens'
   usage?: { input: number; output: number; read?: number; write?: number }
 }
 
@@ -308,6 +308,14 @@ export function streamReply(events: Record<string, unknown>[]): Response {
   })
 }
 
+/** What Node's `fetch` throws when it cannot connect. */
+export function networkError(): Error {
+  const cause = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9'), {
+    code: 'ECONNREFUSED',
+  })
+  return new TypeError('fetch failed', { cause })
+}
+
 /** A `fetch` that answers from a queue and keeps every request it got. */
 export function fakeFetch(replies: (Response | Error)[]) {
   const requests: WireRequest[] = []
@@ -316,6 +324,7 @@ export function fakeFetch(replies: (Response | Error)[]) {
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
+    init?.signal?.throwIfAborted()
     requests.push({
       url: String(input instanceof Request ? input.url : input),
       body: JSON.parse(String(init?.body)),

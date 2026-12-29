@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/env/server', () => ({
   OPENAI_API_KEY: 'sk-test',
   ANTHROPIC_API_KEY: undefined,
+  AI_SDK_PROVIDERS: undefined,
 }))
 
 import { getAiProvider, getOpenAiClient, isAiProviderConfigured } from '../ai'

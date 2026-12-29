@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { AiConnectionError, AiProviderStreamError } from './guardrails/failover'
 import { type AiReasoningEffort, aiReasoningPlan } from './models'
-import { addAiUsage } from './quota'
 import {
   type AiChatRequest,
   type AiChatResponse,
@@ -16,16 +15,10 @@ import {
 
 type MessageParam = Anthropic.MessageParam
 type ContentBlockParam = Anthropic.ContentBlockParam
-type ContentBlock = Anthropic.ContentBlock
-type ToolUnion = Anthropic.ToolUnion
 type CreateParams = Anthropic.MessageCreateParamsNonStreaming
 
 /** Teto de saída padrão para requisições não-streaming (evita timeout HTTP). */
 const DEFAULT_MAX_TOKENS = 16_000
-/** Continuações de `pause_turn` (loop server-side da busca web). */
-const MAX_PAUSE_CONTINUATIONS = 5
-/** Modelos sem suporte à versão com filtragem dinâmica da busca web. */
-const BASIC_WEB_SEARCH_MODELS = new Set(['claude-haiku-4-5'])
 
 const DATA_URL =
   /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$/
@@ -95,9 +88,8 @@ export function toAnthropicMessages(messages: AiMessage[]): MessageParam[] {
       continue
     }
 
-    // Reenvia os blocos nativos sem alteração (thinking, server_tool_use,
-    // tool_use): a API exige o turno do assistente intacto no loop de tools.
-    if (message.raw?.provider === 'anthropic') {
+    // Reenvia os blocos nativos sem alteração (thinking, tool_use): a API exige o turno do assistente intacto no loop de tools.
+    if (message.raw?.provider === 'anthropic' && !message.raw.format) {
       result.push({
         role: 'assistant',
         content: message.raw.content as ContentBlockParam[],
@@ -129,22 +121,6 @@ export function toAnthropicMessages(messages: AiMessage[]): MessageParam[] {
   return result
 }
 
-function buildTools(request: AiChatRequest): ToolUnion[] {
-  const tools: ToolUnion[] = (request.tools ?? []).map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    input_schema: tool.parameters as Anthropic.Tool.InputSchema,
-  }))
-  if (request.webSearch) {
-    tools.unshift(
-      BASIC_WEB_SEARCH_MODELS.has(request.model)
-        ? { type: 'web_search_20250305', name: 'web_search' }
-        : { type: 'web_search_20260209', name: 'web_search' },
-    )
-  }
-  return tools
-}
-
 function buildOutputConfig(
   request: AiChatRequest,
   effort: AiReasoningEffort | undefined,
@@ -159,7 +135,11 @@ function buildOutputConfig(
 }
 
 function buildParams(request: AiChatRequest): CreateParams {
-  const tools = buildTools(request)
+  const tools = (request.tools ?? []).map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.parameters as Anthropic.Tool.InputSchema,
+  }))
   const { effort, maxTokens } = aiReasoningPlan(
     `anthropic:${request.model}`,
     request,
@@ -207,25 +187,11 @@ function toProviderError(error: unknown): unknown {
   return error
 }
 
-/** Continuation request after a `pause_turn` (server-side web search loop). */
-function continuation(
-  params: CreateParams,
-  content: ContentBlock[],
-): CreateParams {
-  return {
-    ...params,
-    messages: [
-      ...params.messages,
-      { role: 'assistant', content: [...content] as ContentBlockParam[] },
-    ],
-  }
-}
-
-function toChatResponse(
-  content: ContentBlock[],
-  usage: AiUsageTokens,
-  stopReason: Anthropic.Message['stop_reason'],
-): AiChatResponse {
+function toChatResponse({
+  content,
+  usage,
+  stop_reason: stopReason,
+}: Anthropic.Message): AiChatResponse {
   const toolCalls: AiToolCall[] = content
     .filter(
       (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use',
@@ -251,7 +217,7 @@ function toChatResponse(
       ...(toolCalls.length > 0 && { toolCalls }),
       raw: { provider: 'anthropic', content },
     },
-    usage,
+    usage: toUsage(usage),
     stopReason:
       stopReason === 'refusal'
         ? 'refusal'
@@ -273,70 +239,36 @@ export function createAnthropicProvider(client: Anthropic): AiProvider {
   return {
     id: 'anthropic',
     async chat(request: AiChatRequest): Promise<AiChatResponse> {
-      const params = buildParams(request)
-      const content: ContentBlock[] = []
-      const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
       try {
-        let response = await client.messages.create(params)
-
-        for (let i = 0; ; i++) {
-          content.push(...response.content)
-          addAiUsage(usage, toUsage(response.usage))
-
-          // A busca web roda num loop server-side que pode pausar; reenviar o
-          // turno do assistente faz a API retomar de onde parou.
-          if (
-            response.stop_reason !== 'pause_turn' ||
-            i >= MAX_PAUSE_CONTINUATIONS
-          ) {
-            break
-          }
-          response = await client.messages.create(continuation(params, content))
-        }
-
-        return toChatResponse(content, usage, response.stop_reason)
+        const response = await client.messages.create(buildParams(request), {
+          signal: request.signal,
+        })
+        return toChatResponse(response)
       } catch (error) {
         throw toProviderError(error)
       }
     },
 
     async *chatStream(request: AiChatRequest): AsyncIterable<AiStreamChunk> {
-      const params = buildParams(request)
-      const content: ContentBlock[] = []
-      const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
-
-      for (let i = 0; ; i++) {
-        let response: Anthropic.Message
-        try {
-          const stream = client.messages.stream(
-            i === 0 ? params : continuation(params, content),
-          )
-          for await (const event of stream) {
-            if (
-              event.type === 'content_block_delta' &&
-              event.delta.type === 'text_delta' &&
-              event.delta.text
-            ) {
-              yield { type: 'text', delta: event.delta.text }
-            }
+      try {
+        const stream = client.messages.stream(buildParams(request), {
+          signal: request.signal,
+        })
+        for await (const event of stream) {
+          if (
+            event.type === 'content_block_delta' &&
+            event.delta.type === 'text_delta' &&
+            event.delta.text
+          ) {
+            yield { type: 'text', delta: event.delta.text }
           }
-          response = await stream.finalMessage()
-        } catch (error) {
-          throw toProviderError(error)
         }
-        content.push(...response.content)
-        addAiUsage(usage, toUsage(response.usage))
-
-        if (
-          response.stop_reason !== 'pause_turn' ||
-          i >= MAX_PAUSE_CONTINUATIONS
-        ) {
-          yield {
-            type: 'done',
-            response: toChatResponse(content, usage, response.stop_reason),
-          }
-          return
+        yield {
+          type: 'done',
+          response: toChatResponse(await stream.finalMessage()),
         }
+      } catch (error) {
+        throw toProviderError(error)
       }
     },
   }

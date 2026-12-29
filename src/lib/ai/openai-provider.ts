@@ -54,10 +54,10 @@ function toInput(system: string | undefined, messages: AiMessage[]) {
       continue
     }
 
-    // Assistente: reenvia os itens nativos (function_call, reasoning,
-    // web_search_call...) quando vieram da própria OpenAI — modelos de
+    // Assistente: reenvia os itens nativos (function_call, reasoning)
+    // quando vieram da própria OpenAI — modelos de
     // raciocínio rejeitam function_call sem o item de reasoning que o gerou.
-    if (message.raw?.provider === 'openai') {
+    if (message.raw?.provider === 'openai' && !message.raw.format) {
       input.push(...(message.raw.content as InputItem[]))
       continue
     }
@@ -81,18 +81,15 @@ function toInput(system: string | undefined, messages: AiMessage[]) {
 function buildParams(
   request: AiChatRequest,
 ): OpenAI.Responses.ResponseCreateParamsNonStreaming {
-  const tools: OpenAI.Responses.Tool[] = [
-    ...(request.webSearch ? [{ type: 'web_search' as const }] : []),
-    ...(request.tools ?? []).map(
-      (tool): OpenAI.Responses.FunctionTool => ({
-        type: 'function',
-        name: tool.name,
-        description: tool.description,
-        strict: false,
-        parameters: tool.parameters,
-      }),
-    ),
-  ]
+  const tools = (request.tools ?? []).map(
+    (tool): OpenAI.Responses.FunctionTool => ({
+      type: 'function',
+      name: tool.name,
+      description: tool.description,
+      strict: false,
+      parameters: tool.parameters,
+    }),
+  )
 
   const { effort, maxTokens } = aiReasoningPlan(
     `openai:${request.model}`,
@@ -195,7 +192,9 @@ export function createOpenAiProvider(client: OpenAI): AiProvider {
     id: 'openai',
     async chat(request: AiChatRequest): Promise<AiChatResponse> {
       try {
-        const response = await client.responses.create(buildParams(request))
+        const response = await client.responses.create(buildParams(request), {
+          signal: request.signal,
+        })
         return toChatResponse(response)
       } catch (error) {
         throw toProviderError(error)
@@ -205,10 +204,10 @@ export function createOpenAiProvider(client: OpenAI): AiProvider {
     async *chatStream(request: AiChatRequest): AsyncIterable<AiStreamChunk> {
       let final: OpenAI.Responses.Response | null = null
       try {
-        const stream = await client.responses.create({
-          ...buildParams(request),
-          stream: true,
-        })
+        const stream = await client.responses.create(
+          { ...buildParams(request), stream: true },
+          { signal: request.signal },
+        )
         for await (const event of stream) {
           if (event.type === 'response.output_text.delta' && event.delta) {
             yield { type: 'text', delta: event.delta }

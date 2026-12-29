@@ -187,34 +187,6 @@ describe('createAnthropicProvider() — edge cases', () => {
     expect(result.text).toBe('meio corta')
   })
 
-  it('should stop resuming pause_turn after the continuation limit', async () => {
-    const paused = {
-      ...baseMessage,
-      content: [{ type: 'text', text: '.' }],
-      stop_reason: 'pause_turn',
-    }
-    const { client, create } = fakeClient(
-      paused,
-      paused,
-      paused,
-      paused,
-      paused,
-      paused,
-      paused,
-    )
-
-    const result = await createAnthropicProvider(client).chat({
-      model: 'claude-sonnet-5',
-      messages: [{ role: 'user', content: 'Pesquise' }],
-      webSearch: true,
-    })
-
-    // 1 chamada inicial + 5 continuações.
-    expect(create).toHaveBeenCalledTimes(6)
-    expect(result.text).toBe('......')
-    expect(result.usage).toEqual({ inputTokens: 6, outputTokens: 6 })
-  })
-
   it('should replace empty user text with a placeholder', () => {
     expect(
       toAnthropicMessages([

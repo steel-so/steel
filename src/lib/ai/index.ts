@@ -1,9 +1,17 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
-import { ANTHROPIC_API_KEY, OPENAI_API_KEY } from '@/lib/env/server'
+import {
+  AI_SDK_PROVIDERS,
+  ANTHROPIC_API_KEY,
+  OPENAI_API_KEY,
+} from '@/lib/env/server'
 import { createAnthropicProvider } from './anthropic-provider'
 import type { AiProviderId } from './models'
 import { createOpenAiProvider } from './openai-provider'
+import {
+  createSdkAnthropicProvider,
+  createSdkOpenAiProvider,
+} from './sdk-provider'
 import type { AiProvider } from './types'
 
 export * from './models'
@@ -20,6 +28,27 @@ export function isAiProviderConfigured(provider: AiProviderId): boolean {
     : Boolean(ANTHROPIC_API_KEY)
 }
 
+/** Providers already moved to the AI SDK adapters (`AI_SDK_PROVIDERS`). */
+function usesAiSdk(provider: AiProviderId): boolean {
+  return (AI_SDK_PROVIDERS ?? '')
+    .split(',')
+    .some((name) => name.trim() === provider)
+}
+
+function createProvider(provider: AiProviderId): AiProvider {
+  const sdk = usesAiSdk(provider)
+  if (provider === 'openai') {
+    const apiKey = OPENAI_API_KEY as string
+    return sdk
+      ? createSdkOpenAiProvider({ apiKey })
+      : createOpenAiProvider(new OpenAI({ apiKey }))
+  }
+  const apiKey = ANTHROPIC_API_KEY as string
+  return sdk
+    ? createSdkAnthropicProvider({ apiKey })
+    : createAnthropicProvider(new Anthropic({ apiKey }))
+}
+
 const cache = new Map<AiProviderId, AiProvider>()
 
 /** Retorna o adaptador do provedor, ou `null` se a chave não estiver configurada. */
@@ -28,10 +57,7 @@ export function getAiProvider(provider: AiProviderId): AiProvider | null {
   const cached = cache.get(provider)
   if (cached) return cached
 
-  const instance =
-    provider === 'openai'
-      ? createOpenAiProvider(new OpenAI({ apiKey: OPENAI_API_KEY }))
-      : createAnthropicProvider(new Anthropic({ apiKey: ANTHROPIC_API_KEY }))
+  const instance = createProvider(provider)
   cache.set(provider, instance)
   return instance
 }

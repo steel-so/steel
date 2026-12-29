@@ -65,6 +65,8 @@
     "email": "NODE_OPTIONS='--require dotenv/config' DOTENV_CONFIG_QUIET=true email dev --dir components/emails --port 3002"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.127",
+    "@ai-sdk/openai": "^4.0.143",
     "@anthropic-ai/sdk": "^0.112.5",
     "@ariakit/react": "^0.4.44",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
@@ -161,6 +163,7 @@
     "@tiptap/suggestion": "3.31.3",
     "@udecode/cn": "^52.3.4",
     "@xyflow/react": "^12.12.1",
+    "ai": "^7.1.18",
     "argon2": "^0.44.0",
     "better-auth": "1.7.12",
     "bullmq": "^5.81.6",

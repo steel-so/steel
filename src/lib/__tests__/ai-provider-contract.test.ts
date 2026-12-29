@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { createAnthropicProvider } from '../ai/anthropic-provider'
 import { isFailoverError } from '../ai/guardrails/failover'
 import { createOpenAiProvider } from '../ai/openai-provider'
+import {
+  createSdkAnthropicProvider,
+  createSdkOpenAiProvider,
+} from '../ai/sdk-provider'
 import type {
   AiChatRequest,
   AiChatResponse,
@@ -13,6 +17,7 @@ import type {
 import {
   fakeFetch,
   jsonReply,
+  networkError,
   PROVIDER_WIRES,
   streamReply,
   type WireAnswer,
@@ -43,6 +48,18 @@ const ADAPTERS: Adapter[] = [
       createAnthropicProvider(
         new Anthropic({ apiKey: 'k', fetch, maxRetries: 0 }),
       ),
+  },
+  {
+    name: 'openai (ai sdk)',
+    id: 'openai',
+    model: 'gpt-6-luna',
+    create: (fetch) => createSdkOpenAiProvider({ apiKey: 'k', fetch }),
+  },
+  {
+    name: 'anthropic (ai sdk)',
+    id: 'anthropic',
+    model: 'claude-sonnet-5',
+    create: (fetch) => createSdkAnthropicProvider({ apiKey: 'k', fetch }),
   },
 ]
 
@@ -75,7 +92,12 @@ describe.each(CASES)('AiProvider contract — $name $mode', (adapter) => {
     provider: AiProvider,
     request: Partial<AiChatRequest> = {},
   ): Promise<{ response: AiChatResponse; deltas: string[] }> {
-    const full = { model: adapter.model, messages: QUESTION, ...request }
+    const full = {
+      model: adapter.model,
+      messages: QUESTION,
+      maxRetries: 0,
+      ...request,
+    }
     if (adapter.mode === 'chat') {
       return { response: await provider.chat(full), deltas: [] }
     }
@@ -229,39 +251,51 @@ describe.each(CASES)('AiProvider contract — $name $mode', (adapter) => {
     expect(sent).not.toContain('item_reference')
   })
 
-  it('should replay a turn of the other provider as text and tool calls', async () => {
-    const { body } = await exchange(
-      { text: 'ok' },
-      {
-        tools: [TOOL],
-        messages: [
-          ...QUESTION,
-          {
-            role: 'assistant',
-            content: 'Vou buscar.',
-            toolCalls: [
-              { id: 'c1', name: 'lead_search', arguments: { q: 'A' } },
-            ],
-            raw: {
-              provider: isOpenAi ? 'anthropic' : 'openai',
-              content: [{ type: 'foreign-block' }],
+  it.each(['other provider', 'other adapter'])(
+    'should replay a turn stored by the %s as text and tool calls',
+    async (origin) => {
+      const { body } = await exchange(
+        { text: 'ok' },
+        {
+          tools: [TOOL],
+          messages: [
+            ...QUESTION,
+            {
+              role: 'assistant',
+              content: 'Vou buscar.',
+              toolCalls: [
+                { id: 'c1', name: 'lead_search', arguments: { q: 'A' } },
+              ],
+              raw:
+                origin === 'other provider'
+                  ? {
+                      provider: isOpenAi ? 'anthropic' : 'openai',
+                      content: [{ type: 'foreign-block' }],
+                    }
+                  : {
+                      provider: adapter.id,
+                      ...(!adapter.name.includes('ai sdk') && {
+                        format: 'ai-sdk' as const,
+                      }),
+                      content: [{ type: 'foreign-block' }],
+                    },
             },
-          },
-          {
-            role: 'tool',
-            toolCallId: 'c1',
-            name: 'lead_search',
-            content: '1 lead',
-          },
-        ],
-      },
-    )
-    const sent = JSON.stringify(body)
-    expect(sent).not.toContain('foreign-block')
-    for (const part of ['Vou buscar.', '"c1"', 'lead_search', '1 lead']) {
-      expect(sent).toContain(part)
-    }
-  })
+            {
+              role: 'tool',
+              toolCallId: 'c1',
+              name: 'lead_search',
+              content: '1 lead',
+            },
+          ],
+        },
+      )
+      const sent = JSON.stringify(body)
+      expect(sent).not.toContain('foreign-block')
+      for (const part of ['Vou buscar.', '"c1"', 'lead_search', '1 lead']) {
+        expect(sent).toContain(part)
+      }
+    },
+  )
 
   it('should send images by address and inline, and a PDF with its name', async () => {
     const { body } = await exchange(
@@ -321,7 +355,10 @@ describe.each(CASES)('AiProvider contract — $name $mode', (adapter) => {
   })
 
   it('should report a refusal without its sentence as the answer', async () => {
-    const { response } = await exchange({ refusal: 'Não posso ajudar.' })
+    const { response, deltas } = await exchange({
+      refusal: 'Não posso ajudar.',
+    })
+    expect(deltas).toEqual([])
     expect(response.stopReason).toBe('refusal')
     expect(response.text).toBe('')
   })
@@ -345,8 +382,25 @@ describe.each(CASES)('AiProvider contract — $name $mode', (adapter) => {
     },
   )
 
+  it('should cancel the request when the caller gives up', async () => {
+    const { fetch, requests } = fakeFetch([reply({ text: 'ok' })])
+    const caller = new AbortController()
+    await call(adapter.create(fetch), { signal: caller.signal })
+    const { signal } = requests[0]
+    expect(signal).toBeDefined()
+    if (adapter.mode === 'chat') {
+      caller.abort()
+      expect(signal?.aborted).toBe(true)
+    }
+    caller.abort()
+    await expect(
+      call(adapter.create(fetch), { signal: caller.signal }),
+    ).rejects.toThrow()
+    expect(requests).toHaveLength(1)
+  })
+
   it('should fail over when the provider cannot be reached', async () => {
-    const { fetch } = fakeFetch([new TypeError('fetch failed')])
+    const { fetch } = fakeFetch([networkError()])
     const error = await call(adapter.create(fetch)).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(Error)
     expect(isFailoverError(error)).toBe(true)
@@ -357,7 +411,7 @@ describe.each(ADAPTERS)(
   'AiProvider contract — $name broken streams',
   (adapter) => {
     const wire = PROVIDER_WIRES[adapter.id]
-    const request = { model: adapter.model, messages: QUESTION }
+    const request = { model: adapter.model, messages: QUESTION, maxRetries: 0 }
     const events = wire.events({ text: 'Olá, tudo bem?' })
     const firstDelta = events.findIndex((e) => String(e.type).endsWith('delta'))
 
@@ -416,7 +470,12 @@ describe.each(CASES.filter(({ id }) => id === 'anthropic'))(
     async function run(answers: WireAnswer[], request: Partial<AiChatRequest>) {
       const { fetch, requests } = fakeFetch(answers.map(reply))
       const provider = adapter.create(fetch)
-      const full = { model: adapter.model, messages: QUESTION, ...request }
+      const full = {
+        model: adapter.model,
+        messages: QUESTION,
+        maxRetries: 0,
+        ...request,
+      }
       if (adapter.mode === 'chat') {
         return { response: await provider.chat(full), requests }
       }
@@ -426,25 +485,6 @@ describe.each(CASES.filter(({ id }) => id === 'anthropic'))(
       }
       return { response, requests }
     }
-
-    it('should resume a paused web search and add up both calls', async () => {
-      const { response, requests } = await run(
-        [
-          { text: 'Procurando. ', stop: 'pause_turn' },
-          { text: 'Achei.', usage: { input: 30, output: 8 } },
-        ],
-        { webSearch: true },
-      )
-      expect(requests).toHaveLength(2)
-      expect(requests[1].body.messages.at(-1)).toMatchObject({
-        role: 'assistant',
-      })
-      expect(response).toMatchObject({
-        text: 'Procurando. Achei.',
-        stopReason: 'end',
-        usage: { inputTokens: 40, outputTokens: 13 },
-      })
-    })
 
     it('should let a refusal win over tool calls', async () => {
       const { response } = await run(

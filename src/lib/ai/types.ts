@@ -3,8 +3,7 @@ import type { AiProviderId, AiReasoningEffort } from './models'
 /**
  * Abstração de chat independente de provedor. Cobre exatamente o que as
  * funcionalidades do produto usam hoje: system prompt, histórico com texto
- * e imagens, tool calling (function tools + busca web nativa do provedor),
- * saída JSON com schema e contagem de tokens. `chatStream` entrega o texto
+ * e imagens, tool calling, saída JSON com schema e contagem de tokens. `chatStream` entrega o texto
  * token a token (Steel AI) e termina com a mesma resposta que `chat`.
  */
 
@@ -35,15 +34,17 @@ export interface AiToolCall {
 
 /**
  * Turno do assistente. `raw` guarda o conteúdo nativo do provedor que o
- * gerou (blocos de thinking, chamadas de busca web, itens de reasoning) —
+ * gerou (blocos de thinking, itens de reasoning) —
  * reenviado sem alteração na rodada seguinte do loop de tools, como os dois
  * provedores exigem. Ignorado se o histórico for enviado a outro provedor.
+ * `format` marca o conteúdo gravado pelo AI SDK; sem ele, é o formato da API
+ * do provedor. Cada adaptador só reenvia o formato que ele mesmo grava.
  */
 export interface AiAssistantMessage {
   role: 'assistant'
   content: string
   toolCalls?: AiToolCall[]
-  raw?: { provider: AiProviderId; content: unknown }
+  raw?: { provider: AiProviderId; format?: 'ai-sdk'; content: unknown }
 }
 
 export type AiMessage =
@@ -63,8 +64,6 @@ export interface AiChatRequest {
   system?: string
   messages: AiMessage[]
   tools?: AiToolSpec[]
-  /** Habilita a busca web nativa do provedor. */
-  webSearch?: boolean
   /** `none` mantém as tools declaradas mas força resposta em texto. */
   toolChoice?: 'auto' | 'none'
   /** Força saída JSON aderente ao schema (structured outputs). */
@@ -75,6 +74,10 @@ export interface AiChatRequest {
    * accepts it (see `aiReasoningPlan`); ignored otherwise.
    */
   reasoningEffort?: AiReasoningEffort
+  /** Tries again after a transient failure (AI SDK adapters; default 2). */
+  maxRetries?: number
+  /** Cancels the call at the provider. */
+  signal?: AbortSignal
 }
 
 export interface AiUsageTokens {

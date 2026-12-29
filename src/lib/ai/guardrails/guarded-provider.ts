@@ -98,6 +98,27 @@ function appendSystem(system: string | undefined, extra: string): string {
   return system ? `${system}\n\n${extra}` : extra
 }
 
+/**
+ * With other models to try, the failover is the retry, and the attempt that
+ * lost (a timeout) is cancelled instead of being paid for in the background.
+ */
+function attemptRequest(
+  request: AiChatRequest,
+  target: AiCallTarget,
+  list: AiCallTarget[],
+  attempt: AbortController,
+): AiChatRequest {
+  const own = { ...request, model: target.model.model }
+  if (list.length === 1) return own
+  return {
+    ...own,
+    maxRetries: 0,
+    signal: request.signal
+      ? AbortSignal.any([request.signal, attempt.signal])
+      : attempt.signal,
+  }
+}
+
 export function createGuardedProvider(options: GuardedProviderOptions): {
   provider: AiProvider
   guard: AiCallGuard
@@ -275,11 +296,11 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
       // Ends by returning or by onFailure() rethrowing on the last model.
       for (let index = 0; ; index++) {
         const target = list[index]
+        const attempt = new AbortController()
         try {
-          const work = target.provider.chat({
-            ...prepared,
-            model: target.model.model,
-          })
+          const work = target.provider.chat(
+            attemptRequest(prepared, target, list, attempt),
+          )
           const response =
             list.length > 1
               ? await withTimeout(work, options.timeoutMs)
@@ -290,6 +311,7 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
           switchTo(target, reason)
           return unmaskResponse(response)
         } catch (error) {
+          attempt.abort()
           reason = await onFailure(target, error, index === list.length - 1)
         }
       }
@@ -301,8 +323,9 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
       let reason = 'unavailable'
       for (let index = 0; ; index++) {
         const target = list[index]
+        const attempt = new AbortController()
         const iterator = target.provider
-          .chatStream({ ...prepared, model: target.model.model })
+          .chatStream(attemptRequest(prepared, target, list, attempt))
           [Symbol.asyncIterator]()
         let first: IteratorResult<AiStreamChunk>
         try {
@@ -312,6 +335,7 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
               ? await withTimeout(next, options.timeoutMs)
               : await next
         } catch (error) {
+          attempt.abort()
           void iterator.return?.()
           reason = await onFailure(target, error, index === list.length - 1)
           continue

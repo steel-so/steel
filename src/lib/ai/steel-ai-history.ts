@@ -1,6 +1,5 @@
 import type { AiMessage as AiMessageRow } from '@prisma/client'
 import { choiceAnswerNote, readStoredChoiceAnswer } from './choice-card'
-import type { AiProviderId } from './models'
 import { CHARS_PER_TOKEN } from './tools/selection'
 import { ACTION_RESULT_PREFIX, serializeToolResult } from './tools/tool-result'
 import type {
@@ -84,9 +83,13 @@ export function storedToolCalls(value: unknown): AiToolCall[] {
 
 function storedRaw(value: unknown): AiAssistantMessage['raw'] {
   if (value && typeof value === 'object' && 'provider' in value) {
-    const raw = value as { provider: unknown; content: unknown }
-    if (raw.provider === 'openai' || raw.provider === 'anthropic') {
-      return { provider: raw.provider as AiProviderId, content: raw.content }
+    const { provider, format, content } = value as Record<string, unknown>
+    if (provider === 'openai' || provider === 'anthropic') {
+      return {
+        provider,
+        ...(format === 'ai-sdk' && { format }),
+        content,
+      }
     }
   }
   return undefined
