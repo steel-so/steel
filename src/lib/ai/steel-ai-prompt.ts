@@ -10,7 +10,8 @@ export type SteelAiPromptMode = 'EXPLORE' | 'AGENT' | 'AUTOPILOT' | 'TEST'
 export interface SteelAiPromptInput {
   userName: string
   workspaceName: string
-  now: Date
+  /** Only for a prompt that is used once; see `promptClock`. */
+  now?: Date
   /** IANA timezone used to tell the model what "today" is. */
   timezone: string
   modules: ModuleKind[]
@@ -125,6 +126,22 @@ export const CHOICE_CARD_RULES = `Perguntas com cartões de opções (ask_user_c
 - Salvar o rascunho não envia nada e não pede confirmação; disparar exige crm_campaign_propose_launch e a confirmação na tela, em qualquer modo. Não diga que enviou nada nem pergunte "posso disparar?".
 - Enviar rascunho: CHAME crm_campaign_propose_launch com o campaignId do rascunho NO MESMO TURNO, sem buscar o rascunho antes (sem id, omita campaignId: ela o acha); nunca só "confirme na tela". Se recusar, diga o que falta.`
 
+/**
+ * The clock line of a system prompt. Without `now`, the time comes with each
+ * message (`promptStamp`): a prompt that changes every minute is never read
+ * from the provider's cache (ADR 0102).
+ */
+export function promptClock(now: Date | undefined, timezone: string): string {
+  return now
+    ? `- Agora: ${formatPromptDate(now, timezone)} (fuso ${timezone}).`
+    : `- Relógio: cada mensagem recebida começa com a data e a hora em que foi enviada, entre colchetes (fuso ${timezone}). A da última mensagem é a data e a hora atuais; responda com ela se perguntarem. Não escreva essa marca nas respostas.`
+}
+
+/** Prefix that tells the model when a message was sent. */
+export function promptStamp(sentAt: Date, timezone: string): string {
+  return `[${formatPromptDate(sentAt, timezone)}]\n`
+}
+
 /** Builds the system prompt for one turn. */
 export function buildSteelAiSystemPrompt(input: SteelAiPromptInput): string {
   return `Você é o Steel AI, o assistente de IA do Steel — a plataforma da Stratus Telecom que reúne ServiceDesk, CRM e Comunicação (WhatsApp Business). Responda sempre em português do Brasil, de forma objetiva e cordial.
@@ -132,7 +149,7 @@ export function buildSteelAiSystemPrompt(input: SteelAiPromptInput): string {
 Contexto:
 - Usuário: ${input.userName}
 - Workspace: ${input.workspaceName}
-- Agora: ${formatPromptDate(input.now, input.timezone)} (fuso ${input.timezone}). Use esta data para interpretar "hoje", "ontem", "esta semana" etc.
+${promptClock(input.now, input.timezone)} Use esta data para interpretar "hoje", "ontem", "esta semana" etc.
 
 ${modulesSection(input.modules)}
 

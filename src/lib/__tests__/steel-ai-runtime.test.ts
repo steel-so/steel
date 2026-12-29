@@ -243,6 +243,26 @@ describe('toProviderHistory()', () => {
   })
 })
 
+describe('toProviderHistory() — time of the messages (ADR 0102)', () => {
+  it('should send a message the same way now and in the next turn', () => {
+    const sentAt = new Date('2026-12-29T12:07:00Z')
+    const clock = { timezone: 'America/Sao_Paulo', sentAt }
+    const [now] = toProviderHistory([], 'Oi', undefined, clock)
+    expect(now.content).toMatch(/^\[.*29 de dezembro de 2026.*09:07\]\nOi$/)
+
+    const row = createFakeAiMessage({
+      role: 'USER',
+      content: 'Oi',
+      createdAt: sentAt,
+    })
+    const [before] = toProviderHistory([row], 'E agora?', undefined, {
+      ...clock,
+      sentAt: new Date('2026-12-29T15:00:00Z'),
+    })
+    expect(before).toEqual(now)
+  })
+})
+
 describe('toProviderHistory() — attachments', () => {
   it('should append attachment notes to earlier user messages', () => {
     const rows = [
@@ -329,9 +349,7 @@ describe('buildSteelAiSystemPrompt()', () => {
       modules: ['CRM'],
       mode: 'AGENT',
     })
-    expect(prompt).toContain(
-      'CHAME crm_apollo_propose_import NO MESMO TURNO',
-    )
+    expect(prompt).toContain('CHAME crm_apollo_propose_import NO MESMO TURNO')
     expect(prompt).toContain('nunca descreva a proposta só em texto')
     expect(prompt).toContain('sem tê-la chamado')
     expect(prompt).toContain('pergunte antes')

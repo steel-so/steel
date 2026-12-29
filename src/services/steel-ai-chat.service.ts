@@ -85,6 +85,7 @@ import type {
   AiChatResponse,
   AiMessage,
   AiToolCall,
+  AiToolSpec,
   AiUsageTokens,
 } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -383,7 +384,18 @@ async function* runTurn(
   /** Mentioned agents already run in this turn, and the tokens they used. */
   const askedAgents: string[] = []
   let mentionTokens = 0
-  const roundSpecs = () => [
+  /**
+   * Tools offered so far in this turn, in the order they came in. The list
+   * only grows: a different one costs the provider's cache of everything.
+   */
+  const offered = new Map<string, AiToolSpec>()
+  const roundSpecs = () => {
+    for (const spec of selectRound()) {
+      if (!offered.has(spec.name)) offered.set(spec.name, spec)
+    }
+    return [...offered.values()]
+  }
+  const selectRound = () => [
     ...selectionSpecs(
       selectSteelAiTools({
         available: tools,
@@ -1211,11 +1223,13 @@ export const SteelAiChatService = {
     const modelText = choice?.note
       ? `${typedText}\n\n${choice.note}`
       : typedText
+    const timezone = preference.ok
+      ? preference.value.timezone
+      : DEFAULT_TIMEZONE
     const system = buildSteelAiSystemPrompt({
       userName: user.value.name,
       workspaceName: workspace.value.name,
-      now: new Date(),
-      timezone: preference.ok ? preference.value.timezone : DEFAULT_TIMEZONE,
+      timezone,
       modules: toolAccess.modules,
       mode,
       // Only the system agent's chat has the Ask | Build selector.
@@ -1246,6 +1260,7 @@ export const SteelAiChatService = {
             capped,
             buildUserContent(modelText, attachments.value),
             notes,
+            { timezone, sentAt: userMessage.createdAt },
           ),
           content: modelText,
           titleSource:

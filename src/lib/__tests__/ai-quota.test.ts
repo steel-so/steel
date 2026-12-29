@@ -11,6 +11,7 @@ import {
   isQuotaExceeded,
   priceAiUsage,
   remainingUsd,
+  withLongContextPrice,
 } from '../ai/quota'
 import type { AiUsageTokens } from '../ai/types'
 
@@ -111,6 +112,7 @@ describe('aiModelPricing()', () => {
       inputUsdPer1M: 5,
       outputUsdPer1M: 25,
       cachedInputUsdPer1M: 0.5,
+      cacheWriteUsdPer1M: 6.25,
     })
   })
 
@@ -189,5 +191,41 @@ describe('remainingUsd()', () => {
   it('should floor at zero', () => {
     expect(remainingUsd(60, 50)).toBe(0)
     expect(remainingUsd(12.345, 50)).toBe(37.66)
+  })
+})
+
+describe('withLongContextPrice()', () => {
+  const pricing = {
+    inputUsdPer1M: 1,
+    outputUsdPer1M: 5,
+    cachedInputUsdPer1M: 0.05,
+    cacheWriteUsdPer1M: 1.25,
+    longContext: { aboveInputTokens: 272_000, input: 2, output: 1.5 },
+  }
+
+  it('should charge the whole call more once it is over the limit', () => {
+    const usage = withLongContextPrice(pricing, {
+      inputTokens: 300_000,
+      cachedInputTokens: 100_000,
+      cacheWriteInputTokens: 100_000,
+      outputTokens: 10_000,
+    })
+    // Input 0.1 + 0.005 + 0.125, twice; output 0.05, one and a half times.
+    expect(priceAiUsage(pricing, usage)).toBeCloseTo(0.46 + 0.075, 6)
+    expect(priceAiUsage(pricing, usage, 2)).toBeCloseTo(1.07, 6)
+  })
+
+  it('should not charge more for many calls that add up to the limit', () => {
+    const total = { inputTokens: 0, outputTokens: 0 }
+    for (let i = 0; i < 3; i++) {
+      addAiUsage(
+        total,
+        withLongContextPrice(pricing, {
+          inputTokens: 200_000,
+          outputTokens: 0,
+        }),
+      )
+    }
+    expect(priceAiUsage(pricing, total)).toBeCloseTo(0.6, 6)
   })
 })

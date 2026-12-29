@@ -493,8 +493,13 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(request.system).toContain('Workspace: Acme')
     expect(request.system).toContain('America/Manaus')
     expect(request.system).toContain('EXPLORAR')
+    // The time goes with the message, never in the prompt (ADR 0102).
+    expect(request.system).not.toContain('Agora:')
     expect(request.messages).toEqual([
-      { role: 'user', content: 'Oi, tudo bem?' },
+      {
+        role: 'user',
+        content: expect.stringMatching(/^\[.+ de 20\d\d.+\]\nOi, tudo bem\?$/),
+      },
     ])
     // A greeting mentions no module: only the always-offered question tool
     // and the meta-tool (the write tool is not even allowed in EXPLORE).
@@ -1157,7 +1162,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
   it('should emit a DATABASE_ERROR event when a round cannot be saved', async () => {
     setup({ rounds: [{ response: { text: 'ok' } }] })
     messages.createMany
-      .mockResolvedValueOnce(ok([]))
+      .mockResolvedValueOnce(ok([createFakeAiMessage()]))
       .mockResolvedValueOnce(err(databaseError()))
     const events = await send({ content: 'Oi' })
     expect(events.at(-1)).toEqual(
@@ -1474,9 +1479,9 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
       'steel_find_tools',
     ])
     expect(fake.requests[1].tools?.map((t) => t.name)).toEqual([
-      'crm_list_leads',
       'ask_user_choice',
       'steel_find_tools',
+      'crm_list_leads',
     ])
     const ends = events.filter((e) => e.type === 'tool.end') as {
       call: { name: string; status: string; summary?: string; label: string }
@@ -1955,7 +1960,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     expect(system).toContain('Memória: prefere tabelas')
     expect(fake.requests[0].messages.at(-1)).toEqual({
       role: 'user',
-      content: 'Execute a skill /my-work.',
+      content: expect.stringMatching(/\]\nExecute a skill \/my-work\.$/),
     })
     // The transcript keeps what the user typed.
     expect(messages.createMany.mock.calls[0][0][0].content).toBe('/my-work')

@@ -34,6 +34,8 @@ export interface AiModelPricing {
   cachedInputUsdPer1M?: number
   /** Price of input tokens written to the provider cache, when it charges them. */
   cacheWriteUsdPer1M?: number
+  /** A call with more input than this pays more for all its tokens. */
+  longContext?: { aboveInputTokens: number; input: number; output: number }
 }
 
 export interface AiModelDefinition {
@@ -65,10 +67,17 @@ export const AI_REASONING_EFFORT_LABELS: Record<AiReasoningEffort, string> = {
  * - OpenAI: https://developers.openai.com/api/docs/pricing ("short context"
  *   input / cached input / cache write / output).
  * - Anthropic: platform.claude.com pricing (model table cached 2026-09-25 in
- *   the official claude-api reference); cache reads cost 0.1x the input.
+ *   the official claude-api reference); cache reads cost 0.1x the input and
+ *   writes 1.25x (5 minutes).
  * Update this table when a provider changes prices — `AiUsage.costUsd` is
  * frozen at call time, so past usage keeps the price it was charged with.
  */
+const OPENAI_LONG_CONTEXT = {
+  aboveInputTokens: 272_000,
+  input: 2,
+  output: 1.5,
+} as const
+
 export const AI_MODEL_CATALOG = [
   {
     key: 'openai:gpt-6-luna',
@@ -82,6 +91,7 @@ export const AI_MODEL_CATALOG = [
       outputUsdPer1M: 0.5,
       cachedInputUsdPer1M: 0.01,
       cacheWriteUsdPer1M: 0.125,
+      longContext: OPENAI_LONG_CONTEXT,
     },
   },
   {
@@ -96,6 +106,7 @@ export const AI_MODEL_CATALOG = [
       outputUsdPer1M: 5,
       cachedInputUsdPer1M: 0.05,
       cacheWriteUsdPer1M: 1.25,
+      longContext: OPENAI_LONG_CONTEXT,
     },
   },
   {
@@ -109,6 +120,7 @@ export const AI_MODEL_CATALOG = [
       outputUsdPer1M: 10,
       cachedInputUsdPer1M: 0.1,
       cacheWriteUsdPer1M: 2.5,
+      longContext: OPENAI_LONG_CONTEXT,
     },
   },
   {
@@ -116,7 +128,12 @@ export const AI_MODEL_CATALOG = [
     provider: 'anthropic',
     model: 'claude-haiku-4-5',
     label: 'Claude Haiku 4.5',
-    pricing: { inputUsdPer1M: 1, outputUsdPer1M: 5, cachedInputUsdPer1M: 0.1 },
+    pricing: {
+      inputUsdPer1M: 1,
+      outputUsdPer1M: 5,
+      cachedInputUsdPer1M: 0.1,
+      cacheWriteUsdPer1M: 1.25,
+    },
   },
   {
     key: 'anthropic:claude-sonnet-5',
@@ -129,6 +146,7 @@ export const AI_MODEL_CATALOG = [
       inputUsdPer1M: 2,
       outputUsdPer1M: 10,
       cachedInputUsdPer1M: 0.2,
+      cacheWriteUsdPer1M: 2.5,
     },
   },
   {
@@ -142,6 +160,7 @@ export const AI_MODEL_CATALOG = [
       inputUsdPer1M: 5,
       outputUsdPer1M: 25,
       cachedInputUsdPer1M: 0.5,
+      cacheWriteUsdPer1M: 6.25,
     },
   },
 ] as const satisfies readonly AiModelDefinition[]

@@ -1,6 +1,6 @@
 import type { ModuleKind, SteelAgentTriggerType } from '@prisma/client'
 import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
-import { formatPromptDate } from '@/src/lib/ai/steel-ai-prompt'
+import { promptClock } from '@/src/lib/ai/steel-ai-prompt'
 import { steelAgentEvent } from './events'
 
 /**
@@ -19,7 +19,7 @@ export interface SteelAgentPromptInput {
   instructions: string
   workspaceName: string
   ownerName: string
-  now: Date
+  now?: Date
   timezone: string
   modules: ModuleKind[]
 }
@@ -36,7 +36,7 @@ export function buildSteelAgentSystemPrompt(
 Contexto:
 - Workspace: ${input.workspaceName}
 - Responsável (você age com as permissões desta pessoa): ${input.ownerName}
-- Agora: ${formatPromptDate(input.now, input.timezone)} (fuso ${input.timezone})
+${promptClock(input.now, input.timezone)}
 - Módulos habilitados: ${modules}
 
 Instruções do administrador:

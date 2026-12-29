@@ -191,6 +191,22 @@ describe.each(CASES)('AiProvider contract — $name $mode', (adapter) => {
     expect(body.tool_choice).toEqual(isOpenAi ? 'none' : { type: 'none' })
   })
 
+  it('should pay for the cache only when more calls will read it', async () => {
+    const request = { system: 'Seja breve.', tools: [TOOL] }
+    const once = await exchange({ text: 'ok' }, request)
+    const loop = await exchange({ text: 'ok' }, { ...request, cache: true })
+    if (isOpenAi) {
+      expect(once.body.prompt_cache_options).toEqual({ mode: 'explicit' })
+      expect(loop.body.prompt_cache_options).toBeUndefined()
+      return
+    }
+    expect(JSON.stringify(once.body)).not.toContain('cache_control')
+    if (!adapter.name.includes('ai sdk')) return
+    const mark = { type: 'ephemeral' }
+    expect(loop.body.system.at(-1)).toMatchObject({ cache_control: mark })
+    expect(loop.body.cache_control).toEqual(mark)
+  })
+
   it('should return the tool calls with parsed arguments', async () => {
     const { response } = await exchange(
       {

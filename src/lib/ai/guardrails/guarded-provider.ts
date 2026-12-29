@@ -1,5 +1,6 @@
 import { logger } from '@/lib/axiom/logger'
-import type { AiModelDefinition } from '../models'
+import { type AiModelDefinition, aiModelPricing } from '../models'
+import { withLongContextPrice } from '../quota'
 import { isExternalToolResult } from '../tools/tool-result'
 import type {
   AiChatRequest,
@@ -227,12 +228,18 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
       return { ...message, content: maskContent(message.content, vault) }
     })
     system = system === undefined ? undefined : vault.mask(system)
-    if (vault.size() > 0) system = appendSystem(system, PII_MASKING_INSTRUCTION)
+    // Always, not once something was masked: a prompt that changes midway is
+    // not read from the provider's cache.
+    system = appendSystem(system, PII_MASKING_INSTRUCTION)
     report.piiCounts = vault.counts()
     return { ...request, system, messages }
   }
 
-  function unmaskResponse(response: AiChatResponse): AiChatResponse {
+  function finishResponse(answer: AiChatResponse): AiChatResponse {
+    const response = {
+      ...answer,
+      usage: withLongContextPrice(aiModelPricing(current.model), answer.usage),
+    }
     if (!vault || vault.size() === 0) return response
     const toolCalls = response.toolCalls.map((call) => ({
       ...call,
@@ -334,7 +341,7 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
             await options.breaker?.recordSuccess(target.model.provider)
           }
           switchTo(target, reason)
-          return unmaskResponse(response)
+          return finishResponse(response)
         } catch (error) {
           attempt.abort()
           reason = await onFailure(
@@ -391,7 +398,7 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
           } else {
             const rest = unmasker?.flush()
             if (rest) yield { type: 'text', delta: rest }
-            yield { type: 'done', response: unmaskResponse(chunk.response) }
+            yield { type: 'done', response: finishResponse(chunk.response) }
           }
           step = await iterator.next()
         }

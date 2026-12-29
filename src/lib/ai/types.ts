@@ -74,6 +74,11 @@ export interface AiChatRequest {
    * accepts it (see `aiReasoningPlan`); ignored otherwise.
    */
   reasoningEffort?: AiReasoningEffort
+  /**
+   * More calls will start with these same tools, system and messages: worth
+   * paying the provider to keep them. The old Claude adapter never does.
+   */
+  cache?: boolean
   /** Tries again after a transient failure (AI SDK adapters; default 2). */
   maxRetries?: number
   /** Cancels the call at the provider. */
@@ -88,6 +93,12 @@ export interface AiUsageTokens {
   cachedInputTokens?: number
   /** Part of `inputTokens` written to the provider cache, when reported. */
   cacheWriteInputTokens?: number
+  /**
+   * US$ above the normal price of these tokens, for the calls that went over
+   * the model's long-context limit. It depends on the size of each call, so
+   * it cannot be told from a total.
+   */
+  longContextUsd?: number
 }
 
 export type AiStopReason = 'end' | 'tool_use' | 'max_tokens' | 'refusal'

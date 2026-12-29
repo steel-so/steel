@@ -112,6 +112,7 @@ export async function* toolLoop<E = never>(
         model: call.model.model,
         ...request,
         messages: [...messages],
+        cache: true,
         ...(tools?.length && {
           tools,
           toolChoice: current.forceText ? 'none' : 'auto',

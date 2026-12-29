@@ -9,6 +9,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { currentPeriodStart } from '@/src/lib/ai/quota'
+import { promptStamp } from '@/src/lib/ai/steel-ai-prompt'
 import {
   runToolCalls,
   runToolLoop,
@@ -485,7 +486,6 @@ async function promptContext(
     instructions: run.agent.instructions,
     workspaceName: workspace.ok ? workspace.value.name : 'Workspace',
     ownerName: owner.ok ? owner.value.name : 'Responsável',
-    now: new Date(),
     timezone: run.agent.timezone,
     modules: access.modules,
   })
@@ -655,13 +655,15 @@ async function executeWithLease(
       ? newRunState([
           {
             role: 'user',
-            content: delegated
-              ? buildDelegationTriggerMessage(delegated)
-              : buildSteelAgentTriggerMessage({
-                  triggerType: run.triggerType,
-                  payload: run.triggerPayload,
-                  eventKey: agent.eventKey,
-                }),
+            content:
+              promptStamp(now, agent.timezone) +
+              (delegated
+                ? buildDelegationTriggerMessage(delegated)
+                : buildSteelAgentTriggerMessage({
+                    triggerType: run.triggerType,
+                    payload: run.triggerPayload,
+                    eventKey: agent.eventKey,
+                  })),
           },
         ])
       : saved
@@ -671,9 +673,11 @@ async function executeWithLease(
     if (!actions.ok) return actions
     state.messages.push({
       role: 'user',
-      content: buildSteelAgentDecisionMessage(
-        decisionsOf(actions.value, state.pendingActionIds),
-      ),
+      content:
+        promptStamp(now, agent.timezone) +
+        buildSteelAgentDecisionMessage(
+          decisionsOf(actions.value, state.pendingActionIds),
+        ),
     })
     state.pendingActionIds = []
     state.paused = false
