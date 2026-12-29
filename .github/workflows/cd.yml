@@ -375,9 +375,47 @@ jobs:
       - name: Prune old images
         run: docker image prune -a -f --filter "until=48h" || true
 
+  smoke:
+    name: Smoke Homologação
+    needs: deploy
+    uses: ./.github/workflows/smoke.yml
+
+  # A red smoke puts the previous image back. Safe because migrations are
+  # expand/contract (see the ADR at the top of this file).
+  rollback:
+    name: Roll Back Homologação
+    needs: [deploy, smoke]
+    if: always() && needs.deploy.result == 'success' && needs.smoke.result == 'failure'
+    runs-on: self-hosted
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-homologacao
+      cancel-in-progress: false
+    steps:
+      # Same commit as the image (see the comment in the build job).
+      # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
+      - name: Checkout tested commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.sha }}
+          persist-credentials: false
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Roll back to the previous image
+        run: scripts/deploy.sh --rollback
+
   release:
     name: Tag & Release
-    needs: [version, deploy]
+    needs: [version, deploy, smoke]
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
     permissions:
@@ -408,7 +446,7 @@ jobs:
 
   notify-slack:
     name: Notify Slack
-    needs: [version, build, migrate, deploy]
+    needs: [version, build, migrate, deploy, smoke]
     if: always() && needs.version.result == 'success'
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
@@ -432,7 +470,7 @@ jobs:
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "actor=$ACTOR" >> "$GITHUB_OUTPUT"
 
-          if [[ "${{ needs.migrate.result }}" == "success" && "${{ needs.deploy.result }}" == "success" ]]; then
+          if [[ "${{ needs.migrate.result }}" == "success" && "${{ needs.deploy.result }}" == "success" && "${{ needs.smoke.result }}" == "success" ]]; then
             echo "status_text=Deploy succeeded" >> "$GITHUB_OUTPUT"
             echo "color=#16a34a" >> "$GITHUB_OUTPUT"
           else
@@ -469,6 +507,7 @@ jobs:
                         { "type": "mrkdwn", "text": "*Build*\n${{ needs.build.result }}" },
                         { "type": "mrkdwn", "text": "*Migrate*\n${{ needs.migrate.result }}" },
                         { "type": "mrkdwn", "text": "*Deploy*\n${{ needs.deploy.result }}" },
+                        { "type": "mrkdwn", "text": "*Smoke*\n${{ needs.smoke.result }}" },
                         { "type": "mrkdwn", "text": "*Author*\n${{ steps.ctx.outputs.actor }}" },
                         { "type": "mrkdwn", "text": "*Commit*\n<${{ github.server_url }}/${{ github.repository }}/commit/${{ steps.ctx.outputs.commit_sha }}|`${{ steps.ctx.outputs.short_sha }}`> ${{ steps.ctx.outputs.commit_msg }}" }
                       ]

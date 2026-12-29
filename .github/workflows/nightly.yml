@@ -1,0 +1,360 @@
+name: Nightly Tests
+
+# The slow suites that no longer block delivery: e2e against a local build, and
+# unit + integration with the coverage report.
+on:
+  schedule:
+    - cron: '0 5 * * *' # 02:00 America/Sao_Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-tests:
+    name: E2E Tests (${{ matrix.shard }}/3)
+    # Needs the build next to the server, so it also needs the 16 GB size.
+    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
+        # the Debian image is fine here (the servers stay on alpine).
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: steel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
+      REDIS_URL: redis://localhost:6379
+      BETTER_AUTH_SECRET: ci-test-secret-not-real
+      BETTER_AUTH_URL: http://localhost:3001
+      SKIP_ENV_VALIDATION: 'true'
+      # Inlined into the browser bundle at build time. SKIP_ENV_VALIDATION is
+      # not (it has no NEXT_PUBLIC_ prefix), so lib/env/env.ts validates in the
+      # browser and, without this, throws before React mounts. Deploys always
+      # pass it as a build-arg (Dockerfile, cd.yml).
+      NEXT_PUBLIC_URL: http://localhost:3001
+      # Shared by the server and the test process so the secret-checked routes
+      # (status collector, payment webhook) accept the requests the e2e tests send.
+      STATUS_COLLECTOR_SECRET: ci-status-collector-secret
+      ABACATE_PAY_WEBHOOK_SECRET: ci-abacate-webhook-secret
+      # Billing is off by default; the e2e suite runs with it on so the
+      # checkout, coupon and webhook tests keep proving today's behavior (the
+      # off state is covered by unit tests and the flag-aware e2e cases).
+      BILLING_ENABLED: 'true'
+      # `next start` runs in production mode, where better-auth's built-in rate
+      # limiter is on and would 429 the suite's repeated sign-ups. The app keeps
+      # its own auth rate limiting; disable only better-auth's here.
+      DISABLE_AUTH_RATE_LIMIT: 'true'
+      MAIL_DRY_RUN: 'true'
+      MINIO_ENDPOINT: http://localhost:9000
+      MINIO_USER: ci-minio-user
+      MINIO_PASSWORD: ci-minio-password-not-real
+      # Cifra as credenciais de conexão (Postgres externo por módulo, Z-API e
+      # Meta do WhatsApp). Sem ela, criar uma conexão responde 500 e os e2e
+      # do ServiceDesk/WhatsApp quebram.
+      CONNECTION_SECRETS: 1:ci-connection-secret-not-real-0123456789abcdef
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
+      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
+      - name: Tune disposable Postgres for tests
+        run: >-
+          PGPASSWORD=test psql -h localhost -U test -d steel_test
+          -c "ALTER SYSTEM SET fsync = off"
+          -c "ALTER SYSTEM SET synchronous_commit = off"
+          -c "ALTER SYSTEM SET full_page_writes = off"
+          -c "SELECT pg_reload_conf()"
+
+      - name: Apply database migrations
+        run: pnpm prisma migrate deploy
+
+      # services: não dá para passar um comando customizado para a imagem do
+      # MinIO (precisa de `server /data`), então sobe com `docker run` + loop
+      # de espera, como o Redis do job redis-tls-smoke.
+      #
+      # A imagem é a Silo, fork AGPL mantido do servidor MinIO: a MinIO
+      # arquivou o repositório open-source e tirou a distribuição pública do
+      # ar — quay.io/minio/minio responde 401 em qualquer tag, o Docker Hub
+      # nega acesso e dl.min.io devolve 410 —, o que quebrou este job sem
+      # nenhuma mudança nossa. A Silo é drop-in: mesmo comando, mesmas
+      # variáveis e o mesmo `/minio/health/live` do loop abaixo (mesma troca
+      # já feita no Nexo).
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=$MINIO_USER \
+            -e MINIO_ROOT_PASSWORD=$MINIO_PASSWORD \
+            docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z \
+            server /data
+
+      - name: Wait for MinIO to be ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live > /dev/null 2>&1; then
+              echo "MinIO is ready"
+              exit 0
+            fi
+            echo "Waiting for MinIO... ($i/30)"
+            sleep 1
+          done
+          echo "MinIO failed to become ready"
+          docker logs minio
+          exit 1
+
+      # Every shard builds the app; the cache keeps the Next compiler output of
+      # the previous run so the rebuild only recompiles what changed.
+      - name: Restore Next.js build cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Build application
+        run: pnpm build
+
+      # The standalone server does not serve `.next/static` or `public/` on its
+      # own (the Dockerfile copies them next to it). Without this every JS
+      # chunk 404s: the HTML looks fine, but no page ever hydrates.
+      - name: Copy static assets into the standalone build
+        run: |
+          cp -r public .next/standalone/
+          cp -r .next/static .next/standalone/.next/
+
+      - name: Start server
+        run: pnpm start &
+        env:
+          PORT: 3001
+
+      - name: Wait for server to be ready
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:3001 > /dev/null 2>&1; then
+              echo "Server is ready"
+              exit 0
+            fi
+            echo "Waiting for server... ($i/30)"
+            sleep 2
+          done
+          echo "Server failed to start"
+          exit 1
+
+      # Headless Chromium for the hydration guard
+      # (app/(public)/__tests__/csp-hydration.e2e.test.ts): only a real
+      # browser enforces the CSP and runs React. The build is the one pinned
+      # by the playwright-core version in the lockfile.
+      # No `--with-deps`: it runs apt-get, and the runner image already ships
+      # Chrome's system libraries. Keep CI independent of the Ubuntu mirrors.
+      - name: Install Chromium for the hydration check
+        run: pnpm exec playwright-core install --only-shell chromium
+
+      - name: Run e2e tests
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/3
+
+  coverage-tests:
+    name: Coverage Tests (${{ matrix.shard }}/4)
+    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
+    timeout-minutes: 30
+    # unit + integration split across four runners, each with its own Postgres
+    # and Redis. The 95% floor is enforced once, on the merged report.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
+        # the Debian image is fine here (the servers stay on alpine).
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: steel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
+      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
+      - name: Tune disposable Postgres for tests
+        run: >-
+          PGPASSWORD=test psql -h localhost -U test -d steel_test
+          -c "ALTER SYSTEM SET fsync = off"
+          -c "ALTER SYSTEM SET synchronous_commit = off"
+          -c "ALTER SYSTEM SET full_page_writes = off"
+          -c "SELECT pg_reload_conf()"
+
+      - name: Apply database migrations
+        run: pnpm prisma migrate deploy
+
+      - name: Run coverage tests (shard)
+        run: >-
+          pnpm vitest --run --coverage --project unit --project integration
+          --shard=${{ matrix.shard }}/4
+          --reporter=default --reporter=blob
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+
+      - name: Upload the coverage blob
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-blob-${{ matrix.shard }}
+          path: .vitest/blob/
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+
+  coverage-merge:
+    name: Coverage Report
+    needs: coverage-tests
+    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      - name: Download the coverage blobs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: coverage-blob-*
+          path: .vitest/blob
+          merge-multiple: true
+
+      # Merges the four shards and applies the 95% floor of vite.config.ts.
+      - name: Merge reports and check the coverage floor
+        run: pnpm vitest --merge-reports --coverage
+
+      - name: Upload results to Codecov
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  notify-slack:
+    name: Notify Slack on Failure
+    needs: [e2e-tests, coverage-tests, coverage-merge]
+    if: failure()
+    runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
+    timeout-minutes: 5
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - name: Send Slack notification
+        if: env.SLACK_WEBHOOK_URL != ''
+        continue-on-error: true
+        run: >-
+          curl -fsS -X POST -H 'Content-Type: application/json'
+          --data "{\"text\": \"Nightly tests failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"
+          "$SLACK_WEBHOOK_URL"

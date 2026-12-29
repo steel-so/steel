@@ -81,14 +81,14 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           pnpm openapi:v1:compat --base "$BASE_SHA"
 
-  component-tests:
-    name: Component Tests (${{ matrix.shard }}/3)
+  unit-tests:
+    name: Unit Tests (${{ matrix.shard }}/2)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     env:
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
     steps:
@@ -115,412 +115,76 @@ jobs:
       - name: Generate Prisma Client
         run: pnpm prisma:generate
 
-      - name: Run component tests
-        run: pnpm test:component --shard=${{ matrix.shard }}/3
-
-  e2e-tests:
-    name: E2E Tests (${{ matrix.shard }}/3)
-    # Needs the build next to the server, so it also needs the 16 GB size.
-    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    services:
-      postgres:
-        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
-        # the Debian image is fine here (the servers stay on alpine).
-        image: pgvector/pgvector:0.8.7-pg17
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: steel_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U test"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
-      REDIS_URL: redis://localhost:6379
-      BETTER_AUTH_SECRET: ci-test-secret-not-real
-      BETTER_AUTH_URL: http://localhost:3001
-      SKIP_ENV_VALIDATION: 'true'
-      # Inlined into the browser bundle at build time. SKIP_ENV_VALIDATION is
-      # not (it has no NEXT_PUBLIC_ prefix), so lib/env/env.ts validates in the
-      # browser and, without this, throws before React mounts. Deploys always
-      # pass it as a build-arg (Dockerfile, cd.yml).
-      NEXT_PUBLIC_URL: http://localhost:3001
-      # Shared by the server and the test process so the secret-checked routes
-      # (status collector, payment webhook) accept the requests the e2e tests send.
-      STATUS_COLLECTOR_SECRET: ci-status-collector-secret
-      ABACATE_PAY_WEBHOOK_SECRET: ci-abacate-webhook-secret
-      # Billing is off by default; the e2e suite runs with it on so the
-      # checkout, coupon and webhook tests keep proving today's behavior (the
-      # off state is covered by unit tests and the flag-aware e2e cases).
-      BILLING_ENABLED: 'true'
-      # `next start` runs in production mode, where better-auth's built-in rate
-      # limiter is on and would 429 the suite's repeated sign-ups. The app keeps
-      # its own auth rate limiting; disable only better-auth's here.
-      DISABLE_AUTH_RATE_LIMIT: 'true'
-      MAIL_DRY_RUN: 'true'
-      MINIO_ENDPOINT: http://localhost:9000
-      MINIO_USER: ci-minio-user
-      MINIO_PASSWORD: ci-minio-password-not-real
-      # Cifra as credenciais de conexão (Postgres externo por módulo, Z-API e
-      # Meta do WhatsApp). Sem ela, criar uma conexão responde 500 e os e2e
-      # do ServiceDesk/WhatsApp quebram.
-      CONNECTION_SECRETS: 1:ci-connection-secret-not-real-0123456789abcdef
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Configure HugeIcons registry
-        run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
-
-      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
-      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
-      - name: Tune disposable Postgres for tests
+      - name: Run unit tests
         run: >-
-          PGPASSWORD=test psql -h localhost -U test -d steel_test
-          -c "ALTER SYSTEM SET fsync = off"
-          -c "ALTER SYSTEM SET synchronous_commit = off"
-          -c "ALTER SYSTEM SET full_page_writes = off"
-          -c "SELECT pg_reload_conf()"
+          pnpm vitest --run --project unit --shard=${{ matrix.shard }}/2
+          --reporter=default --reporter=json --outputFile.json=test-report.json
 
-      - name: Apply database migrations
-        run: pnpm prisma migrate deploy
-
-      # services: não dá para passar um comando customizado para a imagem do
-      # MinIO (precisa de `server /data`), então sobe com `docker run` + loop
-      # de espera, como o Redis do job redis-tls-smoke.
-      #
-      # A imagem é a Silo, fork AGPL mantido do servidor MinIO: a MinIO
-      # arquivou o repositório open-source e tirou a distribuição pública do
-      # ar — quay.io/minio/minio responde 401 em qualquer tag, o Docker Hub
-      # nega acesso e dl.min.io devolve 410 —, o que quebrou este job sem
-      # nenhuma mudança nossa. A Silo é drop-in: mesmo comando, mesmas
-      # variáveis e o mesmo `/minio/health/live` do loop abaixo (mesma troca
-      # já feita no Nexo).
-      - name: Start MinIO
-        run: |
-          docker run -d --name minio \
-            -p 9000:9000 \
-            -e MINIO_ROOT_USER=$MINIO_USER \
-            -e MINIO_ROOT_PASSWORD=$MINIO_PASSWORD \
-            docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z \
-            server /data
-
-      - name: Wait for MinIO to be ready
-        run: |
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:9000/minio/health/live > /dev/null 2>&1; then
-              echo "MinIO is ready"
-              exit 0
-            fi
-            echo "Waiting for MinIO... ($i/30)"
-            sleep 1
-          done
-          echo "MinIO failed to become ready"
-          docker logs minio
-          exit 1
-
-      # Every shard builds the app; the cache keeps the Next compiler output of
-      # the previous run so the rebuild only recompiles what changed.
-      - name: Restore Next.js build cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: |
-            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-
-      - name: Build application
-        run: pnpm build
-
-      # The standalone server does not serve `.next/static` or `public/` on its
-      # own (the Dockerfile copies them next to it). Without this every JS
-      # chunk 404s: the HTML looks fine, but no page ever hydrates.
-      - name: Copy static assets into the standalone build
-        run: |
-          cp -r public .next/standalone/
-          cp -r .next/static .next/standalone/.next/
-
-      - name: Start server
-        run: pnpm start &
-        env:
-          PORT: 3001
-
-      - name: Wait for server to be ready
-        run: |
-          for i in $(seq 1 30); do
-            if curl -s http://localhost:3001 > /dev/null 2>&1; then
-              echo "Server is ready"
-              exit 0
-            fi
-            echo "Waiting for server... ($i/30)"
-            sleep 2
-          done
-          echo "Server failed to start"
-          exit 1
-
-      # Headless Chromium for the hydration guard
-      # (app/(public)/__tests__/csp-hydration.e2e.test.ts): only a real
-      # browser enforces the CSP and runs React. The build is the one pinned
-      # by the playwright-core version in the lockfile.
-      # No `--with-deps`: it runs apt-get, and the runner image already ships
-      # Chrome's system libraries. Keep CI independent of the Ubuntu mirrors.
-      - name: Install Chromium for the hydration check
-        run: pnpm exec playwright-core install --only-shell chromium
-
-      - name: Run e2e tests
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/3
-
-  coverage-tests:
-    name: Coverage Tests (${{ matrix.shard }}/4)
-    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 30
-    # unit + integration split across four runners, each with its own Postgres
-    # and Redis. The 95% floor is enforced once, on the merged report.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    services:
-      postgres:
-        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
-        # the Debian image is fine here (the servers stay on alpine).
-        image: pgvector/pgvector:0.8.7-pg17
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: steel_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U test"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
-      REDIS_URL: redis://localhost:6379
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Configure HugeIcons registry
-        run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
-
-      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
-      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
-      - name: Tune disposable Postgres for tests
-        run: >-
-          PGPASSWORD=test psql -h localhost -U test -d steel_test
-          -c "ALTER SYSTEM SET fsync = off"
-          -c "ALTER SYSTEM SET synchronous_commit = off"
-          -c "ALTER SYSTEM SET full_page_writes = off"
-          -c "SELECT pg_reload_conf()"
-
-      - name: Apply database migrations
-        run: pnpm prisma migrate deploy
-
-      - name: Run coverage tests (shard)
-        run: >-
-          pnpm vitest --run --coverage --project unit --project integration
-          --shard=${{ matrix.shard }}/4
-          --reporter=default --reporter=blob
-          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
-          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
-
-      - name: Upload the coverage blob
+      # Per-file durations and failures, to decide which tests to cut.
+      - name: Upload the test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coverage-blob-${{ matrix.shard }}
-          path: .vitest/blob/
-          retention-days: 1
-          include-hidden-files: true
-          if-no-files-found: error
+          name: test-report-unit-${{ matrix.shard }}
+          path: test-report.json
+          retention-days: 14
 
-  coverage-merge:
-    name: Coverage Report
-    needs: coverage-tests
+  # O CD constrói a imagem num ambiente diferente do job `build`: sem `.env`,
+  # sem BETTER_AUTH_URL, com SKIP_ENV_VALIDATION e o Dockerfile inteiro. Um
+  # erro que só aparece ali (ex.: código de topo de módulo lendo env em
+  # 2026.10.06) passava pelo CI verde e só quebrava o deploy. Este job builda
+  # a mesma imagem, sem push e sem upload de source map do Sentry, para que o
+  # gate pegue a falha antes do CD.
+  docker-build:
+    name: Docker Image Build
+    # This runner has ~7 GB of RAM. The image build below is capped to fit it
+    # (see build-args): the old 6144 heap + uncapped Turbopack and one page-data
+    # worker per CPU ended in "cannot allocate memory" (ResourceExhausted).
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 15
-    env:
-      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
-          cache: 'pnpm'
+          persist-credentials: false
 
-      - name: Configure HugeIcons registry
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # Só leitura do cache de camadas que o CD publica; o CI nunca escreve nele.
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same key the CD uses (hash of the dependency manifests); a miss only
+      # means `pnpm install` runs in this build.
+      - name: Hash dependency manifests
+        id: deps
         run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+          hash="$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml | sha256sum | cut -c1-16)"
+          echo "ref=ghcr.io/${{ github.repository }}:deps-${hash}" >> "$GITHUB_OUTPUT"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
-
-      - name: Download the coverage blobs
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - name: Build image (no push)
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
-          pattern: coverage-blob-*
-          path: .vitest/blob
-          merge-multiple: true
-
-      # Merges the four shards and applies the 95% floor of vite.config.ts.
-      - name: Merge reports and check the coverage floor
-        run: pnpm vitest --merge-reports --coverage
-
-      - name: Upload results to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-
-  build:
-    name: Build
-    # 16 GB: tsc and next build need ~8 GB of heap, so the 8 GB default size is
-    # killed by the OOM killer.
-    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 20
-    services:
-      postgres:
-        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
-        # the Debian image is fine here (the servers stay on alpine).
-        image: pgvector/pgvector:0.8.7-pg17
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: steel_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U test"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
-      REDIS_URL: redis://localhost:6379
-      BETTER_AUTH_SECRET: ci-test-secret-not-real
-      BETTER_AUTH_URL: http://localhost:3001
-      SKIP_ENV_VALIDATION: 'true'
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Configure HugeIcons registry
-        run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm prisma:generate
-
-      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
-      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
-      - name: Tune disposable Postgres for tests
-        run: >-
-          PGPASSWORD=test psql -h localhost -U test -d steel_test
-          -c "ALTER SYSTEM SET fsync = off"
-          -c "ALTER SYSTEM SET synchronous_commit = off"
-          -c "ALTER SYSTEM SET full_page_writes = off"
-          -c "SELECT pg_reload_conf()"
-
-      - name: Apply database migrations
-        run: pnpm prisma migrate deploy
-
-      - name: Build application
-        run: pnpm build
+          context: .
+          push: false
+          tags: steel-ci:${{ github.sha }}
+          cache-from: type=registry,ref=${{ steps.deps.outputs.ref }}
+          # 4096 leaves ~3 GB of the 7 GB runner for Turbopack, the page-data
+          # workers and Docker itself; NEXT_BUILD_LOW_MEMORY=true caps them
+          # (next.config.ts). Slower build, but it fits. The CD keeps 6144/false.
+          build-args: |
+            NODE_BUILD_MEMORY=4096
+            NEXT_BUILD_LOW_MEMORY=true
+          secrets: |
+            hugeicons_token=${{ secrets.HUGEICONS_TOKEN }}
 
   audit:
     name: Dependency Audit
@@ -725,7 +389,11 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_AFTER: ${{ github.sha }}
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            # A dispatch has no push range: scan what the branch adds to main,
+            # not the whole history.
+            range="origin/main..HEAD"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
             range="${PR_BASE_SHA}..${PR_HEAD_SHA}"
           elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
             && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
@@ -755,80 +423,155 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # O CD constrói a imagem num ambiente diferente do job `build`: sem `.env`,
-  # sem BETTER_AUTH_URL, com SKIP_ENV_VALIDATION e o Dockerfile inteiro. Um
-  # erro que só aparece ali (ex.: código de topo de módulo lendo env em
-  # 2026.10.06) passava pelo CI verde e só quebrava o deploy. Este job builda
-  # a mesma imagem, sem push e sem upload de source map do Sentry, para que o
-  # gate pegue a falha antes do CD.
-  docker-build:
-    name: Docker Image Build
-    # This runner has ~7 GB of RAM. The image build below is capped to fit it
-    # (see build-args): the old 6144 heap + uncapped Turbopack and one page-data
-    # worker per CPU ended in "cannot allocate memory" (ResourceExhausted).
+  integration-tests:
+    name: Integration Tests (${{ matrix.shard }}/3)
     runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: read
+    timeout-minutes: 30
+    needs: [lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services:
+      postgres:
+        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
+        # the Debian image is fine here (the servers stay on alpine).
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: steel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
+      REDIS_URL: redis://localhost:6379
     steps:
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          persist-credentials: false
+          node-version: 22
+          cache: 'pnpm'
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-
-      # Só leitura do cache de camadas que o CD publica; o CI nunca escreve nele.
-      - name: Log in to Container Registry
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Same key the CD uses (hash of the dependency manifests); a miss only
-      # means `pnpm install` runs in this build.
-      - name: Hash dependency manifests
-        id: deps
+      - name: Configure HugeIcons registry
         run: |
-          hash="$(sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml | sha256sum | cut -c1-16)"
-          echo "ref=ghcr.io/${{ github.repository }}:deps-${hash}" >> "$GITHUB_OUTPUT"
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
 
-      - name: Build image (no push)
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      # Banco descartável: sem fsync/synchronous_commit o TRUNCATE ... CASCADE
+      # entre testes (~150 tabelas) deixa de ser dominado por escrita em disco.
+      - name: Tune disposable Postgres for tests
+        run: >-
+          PGPASSWORD=test psql -h localhost -U test -d steel_test
+          -c "ALTER SYSTEM SET fsync = off"
+          -c "ALTER SYSTEM SET synchronous_commit = off"
+          -c "ALTER SYSTEM SET full_page_writes = off"
+          -c "SELECT pg_reload_conf()"
+
+      - name: Apply database migrations
+        run: pnpm prisma migrate deploy
+
+      - name: Run integration tests
+        run: >-
+          pnpm vitest --run --project integration --shard=${{ matrix.shard }}/3
+          --reporter=default --reporter=json --outputFile.json=test-report.json
+
+      # Per-file durations and failures, to decide which tests to cut.
+      - name: Upload the test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          context: .
-          push: false
-          tags: steel-ci:${{ github.sha }}
-          cache-from: type=registry,ref=${{ steps.deps.outputs.ref }}
-          # 4096 leaves ~3 GB of the 7 GB runner for Turbopack, the page-data
-          # workers and Docker itself; NEXT_BUILD_LOW_MEMORY=true caps them
-          # (next.config.ts). Slower build, but it fits. The CD keeps 6144/false.
-          build-args: |
-            NODE_BUILD_MEMORY=4096
-            NEXT_BUILD_LOW_MEMORY=true
-          secrets: |
-            hugeicons_token=${{ secrets.HUGEICONS_TOKEN }}
+          name: test-report-integration-${{ matrix.shard }}
+          path: test-report.json
+          retention-days: 14
+
+  component-tests:
+    name: Component Tests (${{ matrix.shard }}/3)
+    runs-on: ${{ vars.CI_RUNNER_4VCPU || 'avrea-ubuntu-latest-4-vcpu' }}
+    timeout-minutes: 30
+    needs: [lint, unit-tests, docker-build, audit, semgrep, gitleaks, redis-tls-smoke]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      - name: Run component tests
+        run: >-
+          pnpm vitest --run --project component --shard=${{ matrix.shard }}/3
+          --reporter=default --reporter=json --outputFile.json=test-report.json
+
+      # Per-file durations and failures, to decide which tests to cut.
+      - name: Upload the test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-report-component-${{ matrix.shard }}
+          path: test-report.json
+          retention-days: 14
 
   gate:
     name: CI Gate
     needs:
       - lint
-      - component-tests
-      - e2e-tests
-      # `coverage-merge` is skipped (not failed) when a coverage shard fails, and
-      # the gate below only rejects 'failure' and 'cancelled', so the shards must
-      # be listed here or a red unit/integration test would not block a merge.
-      - coverage-tests
-      - coverage-merge
-      - build
+      - unit-tests
       - docker-build
       - audit
       - semgrep
       - gitleaks
       - redis-tls-smoke
+      - integration-tests
+      - component-tests
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
