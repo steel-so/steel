@@ -1,0 +1,53 @@
+name: Smoke Homologação
+
+# Read-only checks of the deployed environment: public pages and unauthenticated
+# APIs. It never signs in, writes data or sends messages.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/smoke.yml
+      - scripts/smoke-browser.mjs
+      - k6/**
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Browser and API smoke
+    runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
+    timeout-minutes: 8
+    env:
+      BASE_URL: https://homologacao.stratustelecom.com.br
+      DURATION_P95_MS: '1500'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      # Outside the repository: only the browser driver is needed, not the app's
+      # dependencies.
+      - name: Install Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp scripts/smoke-browser.mjs "$RUNNER_TEMP/smoke/"
+          cd "$RUNNER_TEMP/smoke"
+          npm install --no-save playwright-core@1.64.1
+          npx playwright-core install --only-shell chromium
+
+      - name: Browser smoke
+        run: node "$RUNNER_TEMP/smoke/smoke-browser.mjs"
+
+      - name: Setup k6
+        uses: grafana/setup-k6-action@db07bd9765aac508ef18982e52ab937fe633a065 # v1
+
+      - name: API smoke
+        run: k6 run k6/api-smoke-test.js
