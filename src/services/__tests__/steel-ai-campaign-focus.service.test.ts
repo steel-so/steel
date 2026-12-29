@@ -22,6 +22,13 @@ import type { SteelAiStreamEvent } from '@/types/steel-ai'
 
 const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 
+vi.mock('@/src/cache/ai-chat-turn.cache', () => ({
+  AiChatTurnCache: {
+    claim: vi.fn(async () => true),
+    renew: vi.fn(async () => true),
+    release: vi.fn(async () => {}),
+  },
+}))
 vi.mock('@/src/services/crm-campaign-launch.service', () => ({
   CAMPAIGN_OPT_IN_NOTICE: 'Orientação, não prova de consentimento.',
   CrmCampaignLaunchService: { plan: vi.fn(), launch: vi.fn() },

@@ -10,6 +10,7 @@ import { ensureRedisConnected } from '@/src/lib/redis'
  * "stop" has no effect on the server.
  */
 export const CHAT_TURN_TTL_MS = 30_000
+const MAX_WAIT_MS = 1_000
 const STOP = 'stop:'
 
 const key = (conversationId: string) => `ai:chat:turn:${conversationId}`
@@ -26,80 +27,89 @@ if held == ARGV[1] or held == ARGV[2] then
 end
 return 0`
 
-function failed(operation: string, conversationId: string, cause: unknown) {
-  logger.warn('steel_ai.turn_lock_failed', {
-    component: 'AiChatTurnCache',
-    operation,
-    conversationId,
-    message: cause instanceof Error ? cause.message : String(cause),
-  })
+type Client = Awaited<ReturnType<typeof ensureRedisConnected>>
+
+/** `otherwise` when Redis is down or slow: the client alone retries for seconds. */
+async function attempt<T>(
+  operation: string,
+  conversationId: string,
+  otherwise: T,
+  run: (client: Client) => Promise<T>,
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      ensureRedisConnected().then(run),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Redis took too long')),
+          MAX_WAIT_MS,
+        )
+      }),
+    ])
+  } catch (cause) {
+    logger.warn('steel_ai.turn_lock_failed', {
+      component: 'AiChatTurnCache',
+      operation,
+      conversationId,
+      message: cause instanceof Error ? cause.message : String(cause),
+    })
+    return otherwise
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export const AiChatTurnCache = {
   /** `false` when another turn of the conversation is still running. */
-  async claim(conversationId: string, turnId: string): Promise<boolean> {
-    try {
-      const client = await ensureRedisConnected()
+  claim(conversationId: string, turnId: string): Promise<boolean> {
+    return attempt('claim', conversationId, true, async (client) => {
       const set = await client.set(key(conversationId), turnId, {
         expiration: { type: 'PX', value: CHAT_TURN_TTL_MS },
         condition: 'NX',
       })
       return set === 'OK'
-    } catch (cause) {
-      failed('claim', conversationId, cause)
-      return true
-    }
+    })
   },
 
   /** Keeps the turn alive; `false` once somebody asked it to stop. */
-  async renew(conversationId: string, turnId: string): Promise<boolean> {
-    try {
-      const client = await ensureRedisConnected()
+  renew(conversationId: string, turnId: string): Promise<boolean> {
+    return attempt('renew', conversationId, true, async (client) => {
       const answer = await client.eval(RENEW, {
         keys: [key(conversationId)],
         arguments: [turnId, String(CHAT_TURN_TTL_MS), STOP + turnId],
       })
       return answer !== -1
-    } catch (cause) {
-      failed('renew', conversationId, cause)
-      return true
-    }
+    })
   },
 
-  async release(conversationId: string, turnId: string): Promise<void> {
-    try {
-      const client = await ensureRedisConnected()
+  release(conversationId: string, turnId: string): Promise<void> {
+    return attempt('release', conversationId, undefined, async (client) => {
       await client.eval(RELEASE, {
         keys: [key(conversationId)],
         arguments: [turnId, STOP + turnId],
       })
-    } catch (cause) {
-      failed('release', conversationId, cause)
-    }
+    })
   },
 
   /** Asks the running turn, if any, to stop. */
-  async requestStop(conversationId: string): Promise<void> {
-    try {
-      const client = await ensureRedisConnected()
+  requestStop(conversationId: string): Promise<void> {
+    return attempt('stop', conversationId, undefined, async (client) => {
       const held = await client.get(key(conversationId))
       if (!held || held.startsWith(STOP)) return
       await client.set(key(conversationId), STOP + held, {
         expiration: 'KEEPTTL',
         condition: 'XX',
       })
-    } catch (cause) {
-      failed('stop', conversationId, cause)
-    }
+    })
   },
 
-  async isRunning(conversationId: string): Promise<boolean> {
-    try {
-      const client = await ensureRedisConnected()
-      return (await client.exists(key(conversationId))) === 1
-    } catch (cause) {
-      failed('read', conversationId, cause)
-      return false
-    }
+  isRunning(conversationId: string): Promise<boolean> {
+    return attempt(
+      'read',
+      conversationId,
+      false,
+      async (client) => (await client.exists(key(conversationId))) === 1,
+    )
   },
 }
