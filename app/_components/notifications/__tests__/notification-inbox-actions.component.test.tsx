@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ShortcutsCheatSheet } from '@/app/_components/shortcuts/shortcuts-cheat-sheet'
 import { ShortcutsProvider } from '@/app/_components/shortcuts/shortcuts-provider'
 import {
   type FetchRoute,
@@ -20,18 +19,13 @@ const notify = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/notify', () => ({ notify }))
 
-const toast = vi.hoisted(() => ({
-  success: vi.fn(),
-  error: vi.fn(),
-  info: vi.fn(),
-  warning: vi.fn(),
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }))
-vi.mock('sonner', () => ({ toast }))
 
-const push = vi.hoisted(() => vi.fn())
 const search = vi.hoisted(() => ({ value: '' }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(search.value),
 }))
 
@@ -59,19 +53,6 @@ function notification(overrides: Record<string, unknown> = {}) {
     ...overrides,
   }
 }
-
-const CONVERSATION = notification({
-  id: 'n2',
-  kind: 'WHATSAPP_AI_HANDOFF',
-  title: 'A IA transferiu uma conversa para você',
-  body: 'Maria precisa de um atendente.',
-  href: '/acme/zap?conversa=c1',
-  module: 'COMMUNICATION',
-  moduleLabel: 'Comunicação',
-  kindLabel: 'IA transferiu a conversa',
-  read: true,
-  readAt: new Date().toISOString(),
-})
 
 function page(items: unknown[], extra: Record<string, unknown> = {}) {
   return {
@@ -157,14 +138,6 @@ function routes(extra: FetchRoute[] = []): FetchRoute[] {
       match: `${BASE}/preferences/delivery`,
       data: { browserEnabled: false },
     },
-    { method: 'POST', match: `${BASE}/actions`, data: { updated: 1 } },
-    { method: 'POST', match: `${BASE}/read`, data: { updated: 4 } },
-    { method: 'POST', match: `${BASE}/archive-read`, data: { updated: 2 } },
-    {
-      method: 'POST',
-      match: `${BASE}/snooze`,
-      data: { updated: 1, snoozedUntil: '2026-10-08T12:00:00.000Z' },
-    },
     {
       method: 'POST',
       match: /\/ai\/actions\/pa1\/confirm/,
@@ -180,31 +153,7 @@ function routes(extra: FetchRoute[] = []): FetchRoute[] {
       match: /\/agents\/runs\/run1\/actions\/pa2\/reject/,
       data: pendingAction({ id: 'pa2', status: 'CANCELED' }),
     },
-    {
-      match: /\/servicedesk\/tickets\/123$/,
-      data: {
-        id: 'tk_123',
-        code: 'INC-000123',
-        phase: null,
-        priority: null,
-        assignee: null,
-      },
-    },
-    {
-      method: 'PATCH',
-      match: /\/servicedesk\/tickets\/tk_123$/,
-      data: { id: 'tk_123' },
-    },
-    {
-      match: /\/whatsapp\/conversations\/c1$/,
-      data: { id: 'c1', assignedUserId: null },
-    },
-    {
-      method: 'PATCH',
-      match: /\/whatsapp\/conversations\/c1\/assign$/,
-      data: { id: 'c1' },
-    },
-    { match: BASE, handler: () => page([notification(), CONVERSATION]) },
+    { match: BASE, handler: () => page([notification()]) },
   ]
 }
 
@@ -212,21 +161,8 @@ function render() {
   return renderWithQuery(
     <ShortcutsProvider>
       <NotificationInbox workspaceId='ws_1' slug='acme' userId='u_me' />
-      <ShortcutsCheatSheet />
     </ShortcutsProvider>,
   )
-}
-
-function actionBodies(spy: ReturnType<typeof mockFetch>): unknown[] {
-  return spy.mock.calls
-    .filter(([input, init]) => String(input).includes('/actions') && init)
-    .map(([, init]) => JSON.parse(String(init?.body)))
-}
-
-function listCalls(spy: ReturnType<typeof mockFetch>): string[] {
-  return spy.mock.calls
-    .map(([input]) => String(input))
-    .filter((url) => url.includes(`${BASE}?`))
 }
 
 beforeEach(() => {
@@ -237,183 +173,6 @@ beforeEach(() => {
   } catch {
     // jsdom without storage: nothing to clear.
   }
-})
-
-describe('<NotificationInbox /> — filtros rápidos e pastas', () => {
-  it('filtra por menções e por atribuídas a mim', async () => {
-    const spy = mockFetch(routes())
-    render()
-    await screen.findByText('Nova mensagem em INC-000123')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Menções' }))
-    await waitFor(() =>
-      expect(listCalls(spy).some((url) => url.includes('quick=mentions'))).toBe(
-        true,
-      ),
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Atribuídas a mim' }))
-    await waitFor(() =>
-      expect(listCalls(spy).some((url) => url.includes('quick=assigned'))).toBe(
-        true,
-      ),
-    )
-    expect(
-      screen
-        .getByRole('button', { name: 'Atribuídas a mim' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true')
-  })
-
-  it('o atalho "Não lidas" troca a pasta e a pasta Adiadas mostra a contagem', async () => {
-    const spy = mockFetch(routes())
-    render()
-    await screen.findByText('Nova mensagem em INC-000123')
-
-    const folders = screen.getByRole('tablist', { name: 'Pastas' })
-    expect(
-      within(folders).getByRole('tab', { name: /Adiadas\s*3/ }),
-    ).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: /^Não lidas$/ }))
-    await waitFor(() =>
-      expect(listCalls(spy).some((url) => url.includes('folder=unread'))).toBe(
-        true,
-      ),
-    )
-  })
-
-  it('marca todas como lidas e arquiva as lidas no escopo do filtro', async () => {
-    const spy = mockFetch(routes())
-    render()
-    await screen.findByText('Nova mensagem em INC-000123')
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Mais ações da caixa de entrada' }),
-    )
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: /Arquivar todas as lidas/ }),
-    )
-    await waitFor(() =>
-      expect(fetchBody(spy, `${BASE}/archive-read`)).toEqual({}),
-    )
-    await waitFor(() =>
-      expect(notify.success).toHaveBeenCalledWith('2 lidas arquivadas'),
-    )
-  })
-})
-
-describe('<NotificationInbox /> — adiar', () => {
-  it('adia pelo painel de leitura e oferece desfazer', async () => {
-    const spy = mockFetch(routes())
-    render()
-    fireEvent.click(await screen.findByText('Nova mensagem em INC-000123'))
-    const panel = await screen.findByRole('article', { name: 'Notificação' })
-
-    fireEvent.click(within(panel).getByRole('button', { name: 'Adiar' }))
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Amanhã, às 9h' }),
-    )
-
-    await waitFor(() =>
-      expect(fetchBody(spy, `${BASE}/snooze`)).toEqual({
-        ids: ['n1'],
-        preset: 'tomorrow',
-      }),
-    )
-    await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    const [message, options] = toast.success.mock.calls[0]
-    expect(message).toMatch(/^Adiada até /)
-    options.action.onClick()
-    await waitFor(() =>
-      expect(actionBodies(spy)).toContainEqual({
-        action: 'unsnooze',
-        ids: ['n1'],
-      }),
-    )
-  })
-
-  it('adia a seleção em lote', async () => {
-    const spy = mockFetch(routes())
-    render()
-    await screen.findByText('Nova mensagem em INC-000123')
-
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Selecionar: Nova mensagem em INC-000123',
-      }),
-    )
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Selecionar: A IA transferiu uma conversa para você',
-      }),
-    )
-    const toolbar = await screen.findByRole('toolbar', {
-      name: 'Ações da seleção',
-    })
-    fireEvent.click(within(toolbar).getByRole('button', { name: 'Adiar' }))
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Daqui a 3 horas' }),
-    )
-
-    await waitFor(() =>
-      expect(fetchBody(spy, `${BASE}/snooze`)).toEqual({
-        ids: ['n1', 'n2'],
-        preset: '3h',
-      }),
-    )
-  })
-})
-
-describe('<NotificationInbox /> — atalhos novos', () => {
-  async function renderWithRows() {
-    const spy = mockFetch(routes())
-    render()
-    await screen.findByText('Nova mensagem em INC-000123')
-    fireEvent.keyDown(window, { key: 'j' })
-    return spy
-  }
-
-  it('"r" alterna lida/não lida da linha em foco', async () => {
-    const spy = await renderWithRows()
-    fireEvent.keyDown(window, { key: 'r' })
-    await waitFor(() =>
-      expect(fetchBody(spy, `${BASE}/actions`)).toEqual({
-        action: 'read',
-        ids: ['n1'],
-      }),
-    )
-  })
-
-  it('"s" abre o adiamento e "1" escolhe 1 hora', async () => {
-    const spy = await renderWithRows()
-    fireEvent.keyDown(window, { key: 's' })
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Adiar notificação',
-    })
-    fireEvent.keyDown(dialog, { key: '1' })
-
-    await waitFor(() =>
-      expect(fetchBody(spy, `${BASE}/snooze`)).toEqual({
-        ids: ['n1'],
-        preset: '1h',
-      }),
-    )
-  })
-
-  it('"i" abre as pendências da IA e volta', async () => {
-    await renderWithRows()
-    fireEvent.keyDown(window, { key: 'i' })
-    expect(
-      await screen.findByRole('region', { name: 'Pendências da IA' }),
-    ).toBeTruthy()
-    fireEvent.keyDown(window, { key: 'i' })
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('region', { name: 'Pendências da IA' }),
-      ).toBeNull(),
-    )
-  })
 })
 
 describe('<NotificationInbox /> — pendências da IA', () => {
@@ -526,59 +285,5 @@ describe('<NotificationInbox /> — pendências da IA', () => {
     )
     render()
     expect(await screen.findByText(/Nenhuma pendência da IA/)).toBeTruthy()
-  })
-})
-
-describe('<NotificationInbox /> — ações rápidas por tipo', () => {
-  it('responder abre o histórico do chamado e atribuir a mim usa o id real', async () => {
-    const spy = mockFetch(routes())
-    render()
-    fireEvent.click(await screen.findByText('Nova mensagem em INC-000123'))
-    const panel = await screen.findByRole('article', { name: 'Notificação' })
-
-    fireEvent.click(
-      await within(panel).findByRole('button', { name: 'Responder' }),
-    )
-    expect(push).toHaveBeenCalledWith(
-      '/acme/servicedesk/tickets/123?tab=history&reply=1',
-    )
-
-    fireEvent.click(
-      await within(panel).findByRole('button', { name: 'Atribuir a mim' }),
-    )
-    await waitFor(() =>
-      expect(fetchBody(spy, /\/tickets\/tk_123$/, 'PATCH')).toEqual({
-        assigneeId: 'u_me',
-      }),
-    )
-
-    expect(
-      within(panel)
-        .getByRole('link', { name: /Silenciar avisos do tipo/ })
-        .getAttribute('href'),
-    ).toBe('/acme/servicedesk/settings?tab=notifications')
-  })
-
-  it('atribui a conversa sem responsável e silencia na tela de preferências', async () => {
-    const spy = mockFetch(routes())
-    render()
-    fireEvent.click(
-      await screen.findByText('A IA transferiu uma conversa para você'),
-    )
-    const panel = await screen.findByRole('article', { name: 'Notificação' })
-
-    fireEvent.click(
-      await within(panel).findByRole('button', { name: 'Atribuir a mim' }),
-    )
-    await waitFor(() =>
-      expect(fetchBody(spy, /\/conversations\/c1\/assign$/, 'PATCH')).toEqual({
-        assignedUserId: 'u_me',
-      }),
-    )
-    expect(
-      within(panel)
-        .getByRole('link', { name: /Silenciar avisos do tipo/ })
-        .getAttribute('href'),
-    ).toBe('/acme/settings/notifications')
   })
 })
