@@ -314,6 +314,31 @@ describe('InvitationService', () => {
   })
 
   describe('seat limit', () => {
+    it('should not count pending invites against the cap on accept', async () => {
+      mockedInvite.findByToken.mockResolvedValue(
+        ok(
+          createFakeInvitation({
+            workspaceId: 'ws1',
+            email: 'invitee@example.com',
+          }),
+        ),
+      )
+      mockedMembership.countByWorkspace.mockResolvedValue(ok(11))
+      mockedInvite.countPendingByWorkspace.mockResolvedValue(ok(5))
+      mockedInvite.accept.mockResolvedValue(
+        ok(createFakeMembership({ userId: 'user', workspaceId: 'ws1' })),
+      )
+
+      const result = await InvitationService.accept(
+        'user',
+        'invitee@example.com',
+        'tok',
+      )
+
+      expectOk(result)
+      expect(mockedInvite.accept).toHaveBeenCalled()
+    })
+
     it('should return SEAT_LIMIT_REACHED on create when FREE cap is reached', async () => {
       mockedMembership.findByUserAndWorkspace.mockResolvedValue(
         ok(ownerMembership),

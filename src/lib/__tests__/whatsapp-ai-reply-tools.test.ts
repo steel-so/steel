@@ -227,6 +227,20 @@ describe('ZapAiTools.run', () => {
     expect(propose).toHaveBeenCalled()
   })
 
+  it.each(['crm_apollo_propose_import', 'crm_campaign_propose_launch'])(
+    'should only propose %s, even when saved as AUTO (ADR 0078)',
+    async (name) => {
+      find.mockReturnValue({ name, kind: 'ACTION', module: 'CRM' } as never)
+      config([{ toolName: name, mode: 'AUTO' }])
+      propose.mockResolvedValue(ok({ id: 'pa3' } as never))
+      const tools = await loadZapAiTools('ws1')
+      const out = JSON.parse((await tools?.run(call(name))) ?? '')
+      expect(out.status).toBe('pending_confirmation')
+      expect(run).not.toHaveBeenCalled()
+      expect(propose).toHaveBeenCalled()
+    },
+  )
+
   it('should report a proposal that could not be stored', async () => {
     config([{ toolName: 'act_run', mode: 'APPROVAL' }])
     propose.mockResolvedValue(err(databaseError()))

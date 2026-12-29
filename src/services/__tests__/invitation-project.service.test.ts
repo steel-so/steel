@@ -169,6 +169,33 @@ describe('InvitationService.createForProject()', () => {
     expect(mockedEmail).toHaveBeenCalledTimes(1)
   })
 
+  it('should refuse an external invite when members and pending invites fill the plan seats', async () => {
+    mockedMembership.findByUserAndWorkspace.mockResolvedValue(
+      ok(ownerMembership),
+    )
+    mockedProject.findByWorkspaceAndSlug.mockResolvedValue(
+      ok(projectWithDetails()),
+    )
+    mockedUser.findByEmail.mockResolvedValue(ok(null))
+    mockedInvite.findPendingByWorkspaceAndEmail.mockResolvedValue(ok(null))
+    mockedWorkspace.findById.mockResolvedValue(
+      ok(createFakeWorkspace({ id: 'ws1', activePlan: 'FREE' })),
+    )
+    mockedMembership.countByWorkspace.mockResolvedValue(ok(10))
+    mockedInvite.countPendingByWorkspace.mockResolvedValue(ok(2))
+
+    const result = await InvitationService.createForProject(
+      'actor',
+      'ws1',
+      'proj',
+      { email: 'ext@example.com', role: 'MEMBER' },
+    )
+
+    expectErr(result, 'SEAT_LIMIT_REACHED')
+    expect(mockedInvite.create).not.toHaveBeenCalled()
+    expect(mockedEmail).not.toHaveBeenCalled()
+  })
+
   it('should return INVITATION_DUPLICATE when a pending invite exists', async () => {
     mockedMembership.findByUserAndWorkspace.mockResolvedValue(
       ok(ownerMembership),
