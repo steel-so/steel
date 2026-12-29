@@ -817,8 +817,8 @@ describe('WhatsAppAiReplyService.generateReply() — AI actions (T3)', () => {
     expect(calls[0]?.tools?.map((t) => t.name)).toContain('act_lookup')
     expect(calls[0]?.system).toContain('Ferramentas:')
     // Tool rounds stay open until the last one, which is forced to text.
-    expect(calls[1]?.toolChoice).toBeUndefined()
-    expect(calls[2]?.toolChoice).toBeUndefined()
+    expect(calls[1]?.toolChoice).toBe('auto')
+    expect(calls[2]?.toolChoice).toBe('auto')
     expect(calls[3]?.toolChoice).toBe('none')
   })
 

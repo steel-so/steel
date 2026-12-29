@@ -13,6 +13,7 @@ import {
   type AutoReplyLimitHit,
   autoReplyLimitsInstruction,
 } from '@/src/lib/ai/guardrails/limits'
+import { runToolLoop } from '@/src/lib/ai/tool-loop'
 import { transcribeAudio } from '@/src/lib/ai/transcription'
 import { ok, type Result } from '@/src/lib/result'
 import {
@@ -831,24 +832,20 @@ export const WhatsAppAiReplyService = {
     let replyText: string
     const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
     try {
-      let response = await call.provider.chat({
-        model: call.model.model,
-        system: systemNow(),
-        messages,
-        tools: toolsNow(),
-      })
-      usage.inputTokens += response.usage.inputTokens
-      usage.outputTokens += response.usage.outputTokens
-
-      const maxRounds = Math.max(
+      const toolRounds = Math.max(
         zapTools ? ZAP_TOOL_ROUNDS : 1,
         procedureTurn ? 3 : 1,
       )
-      let rounds = 0
-      while (response.stopReason === 'tool_use' && rounds < maxRounds) {
-        rounds++
-        messages.push(response.message)
-        for (const toolCall of response.toolCalls) {
+      const { text } = await runToolLoop({
+        call,
+        messages,
+        usage,
+        // The extra one can only answer, so tools never keep the customer
+        // waiting.
+        maxRounds: toolRounds + 1,
+        prepare: () => ({ system: systemNow(), tools: toolsNow() }),
+        execute: async (toolCall, { forceText }) => {
+          if (forceText) return JSON.stringify({ error: 'Responda ao cliente' })
           const procedureContent = procedureTurn?.owns(toolCall.name)
             ? await procedureTurn.handle(toolCall)
             : null
@@ -895,28 +892,10 @@ export const WhatsAppAiReplyService = {
                   : { error: `Ferramenta desconhecida: ${toolCall.name}` }
             content = JSON.stringify(toolResult)
           }
-          messages.push({
-            role: 'tool',
-            toolCallId: toolCall.id,
-            name: toolCall.name,
-            content,
-          })
-        }
-
-        // The last round is forced to plain text (`toolChoice: 'none'`) so a
-        // loop of tool calls can never keep the customer waiting.
-        response = await call.provider.chat({
-          model: call.model.model,
-          system: systemNow(),
-          messages,
-          tools: toolsNow(),
-          ...(rounds >= maxRounds && { toolChoice: 'none' as const }),
-        })
-        usage.inputTokens += response.usage.inputTokens
-        usage.outputTokens += response.usage.outputTokens
-      }
-
-      replyText = response.text.trim()
+          return content
+        },
+      })
+      replyText = text.trim()
     } catch (error) {
       await handOffNoReply({
         workspaceId,

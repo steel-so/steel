@@ -8,7 +8,12 @@ import {
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
-import { addAiUsage, currentPeriodStart } from '@/src/lib/ai/quota'
+import { currentPeriodStart } from '@/src/lib/ai/quota'
+import {
+  runToolCalls,
+  runToolLoop,
+  type ToolLoopRound,
+} from '@/src/lib/ai/tool-loop'
 import {
   type AiToolAccess,
   availableTools,
@@ -1195,20 +1200,15 @@ async function executeWithLease(
     return proposedContent(proposed.value)
   }
 
-  const answerCalls = async (calls: AiToolCall[], forceText: boolean) => {
-    for (const toolCall of calls) {
-      const content = await handleCall(toolCall, forceText)
-      state.messages.push({
-        role: 'tool',
-        toolCallId: toolCall.id,
-        name: toolCall.name,
-        content,
-      })
-      if (state.open) {
-        state.open = null
-        await checkpoint()
-      }
-    }
+  const answering = {
+    messages: state.messages,
+    execute: (toolCall: AiToolCall, { forceText }: ToolLoopRound) =>
+      handleCall(toolCall, forceText),
+    onToolResult: async () => {
+      if (!state.open) return
+      state.open = null
+      await checkpoint()
+    },
   }
 
   const totals = () => ({
@@ -1287,75 +1287,79 @@ async function executeWithLease(
     }
     const last = state.messages.at(-1)
     if (last?.role === 'assistant' && !last.toolCalls?.length) return true
-    await answerCalls(
-      unansweredCalls(state.messages),
-      state.round >= agent.maxToolRounds,
-    )
+    await runToolCalls(answering, unansweredCalls(state.messages), {
+      round: state.round,
+      forceText: state.round >= agent.maxToolRounds,
+    })
     alreadyProposed.clear()
     return false
   }
 
+  const killed = async (): Promise<boolean> => {
+    if (run.isTest || state.round === 0) return false
+    const live = await SteelAgentPolicyRepository.find(run.workspaceId)
+    return live.ok && Boolean(live.value?.killedAt)
+  }
+
+  /** An exhausted chain (ADR 0081) ends the run with what it has. */
+  const chainSpent = () =>
+    state.round > 0 &&
+    ((chainBudget !== null && tokensSpent() >= chainBudget) ||
+      (chainDeadline !== null && Date.now() >= chainDeadline))
+
   try {
     const answered = recovering && (await recover())
     if (state.pendingActionIds.length > 0) return await pause()
-    while (!answered && state.round < agent.maxToolRounds) {
-      if (!run.isTest && state.round > 0) {
-        const live = await SteelAgentPolicyRepository.find(run.workspaceId)
-        if (live.ok && live.value?.killedAt) {
-          await guardrail('KILL_SWITCH', KILL_SWITCH_NOTE)
-          await SteelAgentRunRepository.update(run.id, {
-            status: 'SKIPPED',
-            summary: KILL_SWITCH_NOTE,
-            finishedAt: new Date(),
-            state: Prisma.DbNull,
-            ...totals(),
+    if (!answered) {
+      const { end } = await runToolLoop({
+        ...answering,
+        call,
+        usage,
+        firstRound: state.round,
+        maxRounds: agent.maxToolRounds,
+        prepare: async () =>
+          (await killed())
+            ? null
+            : {
+                system: system + (procedureTurn?.section() ?? ''),
+                tools: [...specs, ...(procedureTurn?.tools() ?? [])],
+                forceText: chainSpent(),
+              },
+        onAnswer: async (response) => {
+          state.round++
+          roundsThisPass++
+          if (response.text) lastText = response.text
+          await recordGuard()
+          await step({
+            runId: run.id,
+            kind: 'MODEL',
+            status: 'OK',
+            output: {
+              round: state.round,
+              modelKey: call.model.key,
+              text: response.text.slice(0, 4_000),
+              toolCalls: response.toolCalls.map((c) => c.name),
+              inputTokens: response.usage.inputTokens,
+              outputTokens: response.usage.outputTokens,
+            },
           })
-          await record()
-          return ok('skipped')
-        }
-      }
-      // An exhausted chain budget (ADR 0081) ends the run with what it has.
-      const overBudget =
-        chainBudget !== null && state.round > 0 && tokensSpent() >= chainBudget
-      // ... and so does a spent time allowance: answer with what it has.
-      const overTime =
-        chainDeadline !== null && state.round > 0 && Date.now() >= chainDeadline
-      const forceText =
-        state.round === agent.maxToolRounds - 1 || overBudget || overTime
-      const roundSpecs = [...specs, ...(procedureTurn?.tools() ?? [])]
-      const response = await call.provider.chat({
-        model: call.model.model,
-        system: system + (procedureTurn?.section() ?? ''),
-        messages: state.messages,
-        ...(roundSpecs.length > 0 && {
-          tools: roundSpecs,
-          toolChoice: forceText ? ('none' as const) : ('auto' as const),
-        }),
-      })
-      state.round++
-      roundsThisPass++
-      addAiUsage(usage, response.usage)
-      if (response.text) lastText = response.text
-      await recordGuard()
-      await step({
-        runId: run.id,
-        kind: 'MODEL',
-        status: 'OK',
-        output: {
-          round: state.round,
-          modelKey: call.model.key,
-          text: response.text.slice(0, 4_000),
-          toolCalls: response.toolCalls.map((c) => c.name),
-          inputTokens: response.usage.inputTokens,
-          outputTokens: response.usage.outputTokens,
+          await checkpoint()
         },
+        shouldStop: () => state.pendingActionIds.length > 0,
       })
-
-      state.messages.push(response.message)
-      await checkpoint()
-      await answerCalls(response.toolCalls, forceText)
       if (state.pendingActionIds.length > 0) return await pause()
-      if (response.toolCalls.length === 0 || forceText) break
+      if (end === 'stopped') {
+        await guardrail('KILL_SWITCH', KILL_SWITCH_NOTE)
+        await SteelAgentRunRepository.update(run.id, {
+          status: 'SKIPPED',
+          summary: KILL_SWITCH_NOTE,
+          finishedAt: new Date(),
+          state: Prisma.DbNull,
+          ...totals(),
+        })
+        await record()
+        return ok('skipped')
+      }
     }
   } catch (cause) {
     if (cause instanceof LeaseLostError) {

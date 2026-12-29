@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { addAiUsage } from '@/src/lib/ai/quota'
+import { runToolLoop } from '@/src/lib/ai/tool-loop'
 import {
   type AiToolAccess,
   availableTools,
@@ -261,33 +262,15 @@ async function runCase(input: {
     messages: AiMessage[],
     turn: number,
   ): Promise<string> => {
-    let text = ''
-    for (let round = 0; round < SIMULATION_MAX_TOOL_ROUNDS_PER_TURN; round++) {
-      const forceText = round === SIMULATION_MAX_TOOL_ROUNDS_PER_TURN - 1
-      const response = await call.provider.chat({
-        model: call.model.model,
-        system,
-        messages,
-        ...(specs.length > 0 && {
-          tools: specs,
-          toolChoice: forceText ? ('none' as const) : ('auto' as const),
-        }),
-      })
-      addAiUsage(caseUsage, response.usage)
-      messages.push(response.message)
-      text = response.text
-      if (response.toolCalls.length === 0) break
-      for (const toolCall of response.toolCalls) {
-        const content = await handleCall(toolCall, turn, forceText)
-        messages.push({
-          role: 'tool',
-          toolCallId: toolCall.id,
-          name: toolCall.name,
-          content,
-        })
-      }
-      if (forceText) break
-    }
+    const { text } = await runToolLoop({
+      call,
+      messages,
+      usage: caseUsage,
+      maxRounds: SIMULATION_MAX_TOOL_ROUNDS_PER_TURN,
+      prepare: () => ({ system, tools: specs }),
+      execute: (toolCall, { forceText }) =>
+        handleCall(toolCall, turn, forceText),
+    })
     return text.trim() || NO_REPLY
   }
 
