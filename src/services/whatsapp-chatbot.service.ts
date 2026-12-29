@@ -9,7 +9,15 @@ import {
   whatsappConnectionNotFound,
 } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
-import { SIMULATED_CPF } from '@/src/lib/whatsapp/chatbot/editor-model'
+import {
+  contactFieldReferences,
+  contactFieldVariable,
+  isReadableContactField,
+} from '@/src/lib/whatsapp/chatbot/contact-fields'
+import {
+  collectVariables,
+  SIMULATED_CPF,
+} from '@/src/lib/whatsapp/chatbot/editor-model'
 import {
   type ChatbotContext,
   initialChatbotState,
@@ -111,12 +119,46 @@ function statsFor(
   return stats
 }
 
+/** Label of each contact field a flow can read, by variable name. */
+async function contactFieldLabels(
+  workspaceId: string,
+): Promise<Result<Record<string, string>>> {
+  const fields = await CrmCustomFieldDefinitionRepository.listByWorkspace(
+    workspaceId,
+    { entity: 'WHATSAPP_CONTACT' },
+  )
+  if (!fields.ok) return fields
+  return ok(
+    Object.fromEntries(
+      fields.value
+        .filter(isReadableContactField)
+        .map((field) => [contactFieldVariable(field.key), field.label]),
+    ),
+  )
+}
+
 /** Teams, agents, forms and contact fields named by nodes must exist in the workspace. */
 async function referenceIssues(
   workspaceId: string,
   flow: ChatbotFlow,
 ): Promise<Result<ChatbotFlowIssue[]>> {
   const issues: ChatbotFlowIssue[] = []
+  const own = new Set(collectVariables(flow))
+  const read = contactFieldReferences(flow).filter(
+    (reference) => !own.has(reference.variable),
+  )
+  if (read.length > 0) {
+    const labels = await contactFieldLabels(workspaceId)
+    if (!labels.ok) return labels
+    for (const { nodeId, variable } of read) {
+      if (labels.value[variable]) continue
+      issues.push({
+        severity: 'error',
+        nodeId,
+        message: `O campo do contato {{${variable}}} não existe ou não pode ser usado em mensagens`,
+      })
+    }
+  }
   for (const node of flow.nodes) {
     if (node.type === 'verify-cpf') {
       // An empty choice is already reported by the structural check.
@@ -522,6 +564,18 @@ export const WhatsAppChatbotService = {
     if (!existing.ok) return existing
 
     const flow = parseStoredFlow(existing.value.draft)
+    // No real contact here: each field shows its own name, as `[Valor]`.
+    let contactFields: Record<string, string> = {}
+    if (contactFieldReferences(flow).length > 0) {
+      const labels = await contactFieldLabels(workspaceId)
+      if (!labels.ok) return labels
+      contactFields = Object.fromEntries(
+        Object.entries(labels.value).map(([name, label]) => [
+          name,
+          `[${label}]`,
+        ]),
+      )
+    }
     const ctx: ChatbotContext = {
       contact: {
         name: dto.contactName ?? 'Cliente',
@@ -529,6 +583,7 @@ export const WhatsAppChatbotService = {
       },
       callWebhook: async () => ({ ok: true, json: {} }),
       readContactField: async () => SIMULATED_CPF,
+      contactFields,
     }
     const input = dto.input ?? ''
     const state =

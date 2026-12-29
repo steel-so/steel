@@ -80,6 +80,20 @@ atendente (`cpf_mismatch`, `cpf_missing`).
   novo sem limite. Prefira passar para um atendente.
 - O simulador usa `SIMULATED_CPF`. Publicar exige um campo existente do tipo CPF.
 
+## Campos do contato (`campo_*`)
+
+`{{campo_<key>}}` lê um campo de contato (`src/lib/whatsapp/chatbot/contact-fields.ts`)
+em textos e condições. O runtime carrega os valores a cada passo, só quando o
+fluxo cita algum, em `ChatbotContext.contactFields`, com a mesma regra do nono
+dígito do Confirmar CPF.
+
+- Os valores ficam fora do `state` da sessão. Uma variável do fluxo com o mesmo
+  nome vence o campo.
+- Campos `CPF` e `CNPJ` não são legíveis.
+- Falha de leitura devolve erro e o job tenta de novo: cobrança com valores em
+  branco não pode sair.
+- Publicar exige que todo `campo_*` citado exista. O simulador mostra `[Rótulo]`.
+
 ## Enviar formulário (`send-form`)
 
 Envia um WhatsApp Flow (Z3) como mensagem interativa, já preenchido com o nome
