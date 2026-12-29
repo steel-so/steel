@@ -14,6 +14,18 @@ const PROSE = [
   '[&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_thead]:bg-muted/60 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-medium [&_td]:whitespace-nowrap [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2',
 ].join(' ')
 
+/** Images of a reply become links that name their host. */
+function ImageLink({ src, alt }: { src?: string | Blob; alt?: string }) {
+  const label = alt || 'Imagem'
+  if (typeof src !== 'string' || !/^https?:\/\//.test(src)) return label
+  if (!URL.canParse(src)) return label
+  return (
+    <a href={src} target='_blank' rel='noreferrer'>
+      {label} ({new URL(src).host})
+    </a>
+  )
+}
+
 /** Assistant markdown (GFM). Memoized: deltas only re-render the live reply. */
 export const SteelAiMarkdown = memo(function SteelAiMarkdown({
   content,
@@ -37,6 +49,7 @@ export const SteelAiMarkdown = memo(function SteelAiMarkdown({
               </a>
             )
           },
+          img: ({ src, alt }) => <ImageLink src={src} alt={alt} />,
           table: ({ children }) => (
             <div className='my-3 max-w-full overflow-x-auto rounded-lg border border-border/80'>
               <table>{children}</table>
