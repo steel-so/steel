@@ -1774,6 +1774,23 @@ describe('changePhase', () => {
       )
     })
 
+    it('is one-way and persists nothing when the move is refused', async () => {
+      ctxRepo.listTransitions.mockResolvedValue(
+        ok([tr({ fromPhaseId: 'ph-target', toPhaseId: 'ph-new' })]),
+      )
+      expectErr(
+        await SdTicketEngine.changePhase(
+          ticket({ phaseId: 'ph-new' }),
+          'ph-target',
+          admin,
+          config(),
+        ),
+        'SD_PHASE_TRANSITION_NOT_ALLOWED',
+      )
+      expect(ticketRepo.update).not.toHaveBeenCalled()
+      expect(recordMock).not.toHaveBeenCalled()
+    })
+
     it('propagates transition lookup errors', async () => {
       ctxRepo.listTransitions.mockResolvedValue(err(databaseError()))
       expectErr(
@@ -2135,6 +2152,40 @@ describe('changePhase', () => {
         slaPausedMinutes: 70,
         firstResponseDueAt: new Date('2026-09-21T13:30:00.000Z'),
         resolutionDueAt: new Date('2026-09-21T16:00:00.000Z'),
+      })
+    })
+
+    it('counts only business time of the policy calendar while paused', async () => {
+      ctxRepo.findPhase.mockResolvedValue(ok(phase()))
+      const workday: [string, string][] = [['08:00', '18:00']]
+      const calendar = {
+        timezone: 'UTC',
+        schedule: {
+          mon: workday,
+          tue: workday,
+          wed: workday,
+          thu: workday,
+          fri: workday,
+        },
+        holidays: [],
+        is24x7: false,
+      }
+      // Paused from Friday 17:00 to Monday 09:00: two business hours.
+      vi.setSystemTime(new Date('2026-09-21T09:00:00.000Z'))
+      const t = ticket({
+        slaPausedAt: new Date('2026-09-18T17:00:00.000Z'),
+        resolutionDueAt: new Date('2026-09-18T17:30:00.000Z'),
+        slaPolicy: {
+          id: 'p1',
+          calendar,
+        } as unknown as SdTicketWithRelations['slaPolicy'],
+      })
+      expectOk(
+        await SdTicketEngine.changePhase(t, 'ph-target', agent, config()),
+      )
+      expect(ticketRepo.update.mock.calls[0][1]).toMatchObject({
+        slaPausedMinutes: 120,
+        resolutionDueAt: new Date('2026-09-21T09:30:00.000Z'),
       })
     })
 

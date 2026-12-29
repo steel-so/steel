@@ -388,6 +388,39 @@ describe('escalation rules', () => {
   })
 })
 
+describe('pause and repeat ticks', () => {
+  it('never breaches or warns a ticket paused before its due dates', async () => {
+    setOpen([slaTicket({ slaPausedAt: new Date('2026-09-21T12:10:00Z') })])
+
+    const result = await SdSlaMonitorService.runTick(NOW)
+
+    expect(result).toMatchObject({ tickets: 1, breached: 0, atRisk: 0 })
+    expect(ticketRepo.claimSlaFlag).not.toHaveBeenCalled()
+    expect(notifySdEvent).not.toHaveBeenCalled()
+  })
+
+  it('does not escalate again a breach already handled on an earlier tick', async () => {
+    ctxRepo.listActiveEscalationRules.mockResolvedValue(
+      ok([
+        createFakeSdEscalationRule({ trigger: 'FIRST_RESPONSE_BREACHED' }),
+        createFakeSdEscalationRule({ trigger: 'RESOLUTION_BREACHED' }),
+      ]),
+    )
+    setOpen([
+      slaTicket({
+        resolutionDueAt: new Date('2026-09-21T13:30:00Z'),
+        firstResponseBreached: true,
+        resolutionBreached: true,
+      }),
+    ])
+
+    const result = await SdSlaMonitorService.runTick(NOW)
+
+    expect(result.escalations).toBe(0)
+    expect(escalate).not.toHaveBeenCalled()
+  })
+})
+
 describe('auto-close', () => {
   const closed = createFakeSdPhase({ id: 'closed', category: 'CLOSED' })
 
