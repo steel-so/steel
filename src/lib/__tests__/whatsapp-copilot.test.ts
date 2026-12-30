@@ -36,6 +36,14 @@ describe('transcriptLine', () => {
     expect(transcriptLine({ ...base, deletedAt: new Date() })).toBeNull()
   })
 
+  it('reads an audio by its transcript', () => {
+    const audio = { ...base, text: null, type: 'AUDIO' as const }
+    expect(transcriptLine({ ...audio, transcript: 'Bom dia' })).toBe(
+      'Cliente: Áudio transcrito: Bom dia',
+    )
+    expect(transcriptLine(audio)).toBe('Cliente: [áudio]')
+  })
+
   it('caps very long messages', () => {
     const line = transcriptLine({ ...base, text: 'a'.repeat(5000) })
     expect(line?.length).toBeLessThan(1600)

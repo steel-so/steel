@@ -12,7 +12,8 @@ describe('baseContentType', () => {
 })
 
 describe('needsAudioTranscode', () => {
-  it('converts what Meta refuses (browser recordings, wav, flac)', () => {
+  it('converts browser recordings and what Meta refuses', () => {
+    expect(needsAudioTranscode('audio/ogg; codecs=opus')).toBe(true)
     expect(needsAudioTranscode('audio/webm;codecs=opus')).toBe(true)
     expect(needsAudioTranscode('audio/webm')).toBe(true)
     expect(needsAudioTranscode('audio/wav')).toBe(true)
@@ -21,14 +22,7 @@ describe('needsAudioTranscode', () => {
   })
 
   it('keeps the formats Meta accepts', () => {
-    for (const type of [
-      'audio/ogg',
-      'audio/ogg; codecs=opus',
-      'audio/mpeg',
-      'audio/mp4',
-      'audio/aac',
-      'audio/amr',
-    ]) {
+    for (const type of ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr']) {
       expect(needsAudioTranscode(type)).toBe(false)
     }
   })

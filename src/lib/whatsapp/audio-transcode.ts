@@ -8,17 +8,17 @@ import { whatsappProviderError } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 
 /**
- * The Meta Cloud API only takes these audio types (and `audio/ogg` only with
- * the Opus codec): https://developers.facebook.com/docs/whatsapp/cloud-api/reference/media
+ * Audio types the Meta Cloud API takes as they are:
+ * https://developers.facebook.com/docs/whatsapp/cloud-api/reference/media
  * Browsers record `audio/webm` (Chrome/Edge), which Meta rejects with error
- * 131053, so recordings are converted to Ogg/Opus when they are uploaded.
+ * 131053, or `audio/ogg` (Firefox), which Meta takes only as mono Opus, so
+ * both are rewritten when they are uploaded.
  */
 const META_AUDIO_TYPES = new Set([
   'audio/aac',
   'audio/mp4',
   'audio/mpeg',
   'audio/amr',
-  'audio/ogg',
 ])
 
 /** Bare media type: lower-case, without `; codecs=...`. */
@@ -62,8 +62,14 @@ export async function transcodeToOggOpus(
       '-i',
       input,
       '-vn',
+      // A recorder stamps packets with the clock, and Meta can refuse the
+      // small gaps it leaves (131053): number the samples from zero instead.
+      '-af',
+      'asetpts=N/SR/TB',
       '-c:a',
       'libopus',
+      '-application',
+      'voip',
       '-b:a',
       '32k',
       '-ar',

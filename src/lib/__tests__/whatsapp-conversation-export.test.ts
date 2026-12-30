@@ -76,3 +76,28 @@ describe('buildWhatsAppConversationExport()', () => {
     expect(file.body).toContain('Atendente: Oi')
   })
 })
+
+describe('an audio with a transcript', () => {
+  const audio = {
+    ...input,
+    messages: [
+      message({
+        type: 'AUDIO',
+        text: null,
+        mediaUrl: 'https://cdn/a.ogg',
+        transcript: ' Quero remarcar a visita ',
+      }),
+    ],
+  }
+
+  it.each(['txt', 'csv'] as const)(
+    'brings what was said in the %s',
+    (format) => {
+      const { body } = buildWhatsAppConversationExport(audio, format)
+      const quote = format === 'csv' ? '""' : '"'
+      expect(body).toContain(
+        `[áudio] Transcrição automática: ${quote}Quero remarcar a visita${quote} https://cdn/a.ogg`,
+      )
+    },
+  )
+})

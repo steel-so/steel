@@ -101,6 +101,7 @@ export const SdTicketSourceRepository = {
           direction: true,
           type: true,
           text: true,
+          transcript: true,
           sentByAi: true,
           createdAt: true,
         },

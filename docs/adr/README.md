@@ -121,4 +121,5 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0103 | [A IA grava com um usuário restrito do banco](./0103-escrita-da-ia-com-usuario-restrito.md) | Aceita | 2026-12-29 |
 | 0104 | [Segredos e confirmação humana garantidos pelo banco](./0104-segredos-e-confirmacao-no-banco.md) | Aceita | 2026-12-29 |
 | 0105 | [A busca da IA é medida e entrega trechos inteiros](./0105-busca-medida-e-trechos-inteiros.md) | Aceita | 2026-12-29 |
+| 0106 | [Os áudios do WhatsApp são transcritos e guardados na mensagem](./0106-transcricao-dos-audios-do-whatsapp.md) | Aceita | 2026-12-30 |
 | 0107 | [Réplicas do app ligam e desligam conforme a carga](./0107-replicas-sob-demanda.md) | Aceita | 2026-12-30 |

@@ -2013,6 +2013,8 @@ model WhatsAppSettings {
   callRecordingRetentionDays  Int      @default(90) @map("call_recording_retention_days")
   /// Transcribe and summarize recorded calls with Steel AI.
   callTranscriptionEnabled    Boolean  @default(true) @map("call_transcription_enabled")
+  /// Transcribe the audio messages sent and received (ADR 0106).
+  audioTranscriptionEnabled   Boolean  @default(true) @map("audio_transcription_enabled")
   /// Quantos status de fechamento o atendente escolhe ao fechar a conversa:
   /// mínimo (0 = opcional) e máximo. Só valem com status cadastrados.
   closeStatusMinSelections    Int      @default(0) @map("close_status_min_selections")
@@ -2085,6 +2087,14 @@ enum WhatsAppMessageStatus {
   FAILED
 }
 
+enum WhatsAppTranscriptStatus {
+  PENDING
+  DONE
+  /// No speech in the audio.
+  EMPTY
+  FAILED
+}
+
 enum WhatsAppSentiment {
   NEGATIVE
   NEUTRAL
@@ -2119,6 +2129,9 @@ model WhatsAppMessage {
   sentimentScore    Float?                   @map("sentiment_score")
   /// Motivo da falha informado pelo provedor (status FAILED), "código: texto".
   failureReason     String?                  @map("failure_reason")
+  /// What is said in an AUDIO message (machine transcript, ADR 0106).
+  transcript        String?
+  transcriptStatus  WhatsAppTranscriptStatus? @map("transcript_status")
   deletedAt         DateTime?                @map("deleted_at")
   createdAt         DateTime                 @default(now()) @map("created_at")
   updatedAt         DateTime                 @updatedAt @map("updated_at")
@@ -5944,6 +5957,8 @@ enum AiUsageFeature {
   VOICE_AGENT
   /// T2: automatic QA review of a conversation or ticket.
   QA_REVIEW
+  /// Audio messages of a conversation turned into text (ADR 0106).
+  WHATSAPP_TRANSCRIPTION
 }
 
 /// Livro-razão de consumo de IA de todas as funcionalidades — base da cota

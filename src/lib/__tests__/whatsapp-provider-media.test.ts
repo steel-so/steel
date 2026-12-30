@@ -85,6 +85,48 @@ describe('Meta Cloud API sendMedia()', () => {
       }),
     )
   })
+
+  it('uploads a voice note as Ogg/Opus and sends its media id', async () => {
+    const spy = stubFetch({ id: 'media-1', messages: [{ id: 'wamid.3' }] })
+
+    await client.sendMedia({
+      to: '5511',
+      mediaUrl: 'https://cdn/x.ogg',
+      voiceNote: Buffer.from('OggS-voice'),
+      type: 'audio',
+    })
+
+    const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit]
+    const form = init.body as FormData
+    const file = form.get('file') as File
+    expect(url).toMatch(/\/phone\/media$/)
+    expect(init.headers).not.toHaveProperty('Content-Type')
+    expect(form.get('messaging_product')).toBe('whatsapp')
+    expect(form.get('type')).toBe('audio/ogg; codecs=opus')
+    expect(file.type).toBe('audio/ogg; codecs=opus')
+    expect(await file.text()).toBe('OggS-voice')
+    expect(lastCall(spy).body.audio).toEqual({ id: 'media-1' })
+  })
+
+  it('does not send the message when Meta refuses the upload', async () => {
+    const spy = vi.fn(async () =>
+      Response.json(
+        { error: { code: 131053, message: 'Media upload error' } },
+        { status: 400 },
+      ),
+    )
+    vi.stubGlobal('fetch', spy)
+
+    await expect(
+      client.sendMedia({
+        to: '5511',
+        mediaUrl: 'https://cdn/x.ogg',
+        voiceNote: Buffer.from('OggS'),
+        type: 'audio',
+      }),
+    ).rejects.toMatchObject({ code: 131053 })
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('Z-API sendMedia()', () => {

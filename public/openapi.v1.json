@@ -15713,6 +15713,22 @@
             "description": "Motivo da falha informado pelo provedor (status `FAILED`), no formato `código: texto`.",
             "type": ["string", "null"]
           },
+          "transcript": {
+            "description": "O que é dito no áudio (transcrição automática).",
+            "type": ["string", "null"]
+          },
+          "transcriptStatus": {
+            "description": "Situação da transcrição do áudio: em andamento, pronta, sem fala ou falhou. `null` = ainda não transcrito.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["PENDING", "DONE", "EMPTY", "FAILED"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"

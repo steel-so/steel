@@ -131,3 +131,18 @@ describe('renderAtendimentoPdf', () => {
     expect(pages).toBeGreaterThan(1)
   })
 })
+
+describe('an audio with a transcript', () => {
+  it('keeps the file name and adds what was said', () => {
+    expect(
+      atendimentoMessageText(
+        message({
+          type: 'AUDIO',
+          text: null,
+          mediaUrl: 'https://cdn/ws1/voz.ogg',
+          transcript: 'Bom dia',
+        }),
+      ),
+    ).toBe('[áudio] voz.ogg Transcrição automática: "Bom dia"')
+  })
+})

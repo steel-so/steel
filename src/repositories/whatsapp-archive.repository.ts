@@ -41,6 +41,7 @@ export interface ArchiveMessageRow {
   type: WhatsAppMessageType
   text: string | null
   mediaUrl: string | null
+  transcript: string | null
   sentByAi: boolean
   senderUserId: string | null
   senderUser: { name: string } | null
@@ -391,6 +392,7 @@ export const WhatsAppArchiveRepository = {
             type: true,
             text: true,
             mediaUrl: true,
+            transcript: true,
             sentByAi: true,
             senderUserId: true,
             senderUser: { select: { name: true } },

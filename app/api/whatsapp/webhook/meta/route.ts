@@ -8,6 +8,10 @@ import {
 import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { consume, whatsappWebhookLimiter } from '@/src/lib/rate-limit'
 import { parseMetaReferral } from '@/src/lib/whatsapp/ad-referral'
+import {
+  type MetaStatusError,
+  metaFailureReason,
+} from '@/src/lib/whatsapp/failure-reason'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { assertModuleEnabled } from '@/src/services/authz'
 import {
@@ -104,7 +108,7 @@ interface MetaWebhookValue {
   statuses?: {
     id?: string
     status?: string
-    errors?: { code?: number; title?: string; message?: string }[]
+    errors?: MetaStatusError[]
   }[]
 }
 
@@ -198,17 +202,6 @@ const META_STATUS_MAP: Record<
   delivered: 'DELIVERED',
   read: 'READ',
   failed: 'FAILED',
-}
-
-/** Human detail of a failed status (`errors[0]`), e.g. "131026: Message undeliverable". */
-function metaStatusError(
-  errors: { code?: number; title?: string; message?: string }[] | undefined,
-): string | null {
-  const first = errors?.[0]
-  if (!first) return null
-  const text = first.message || first.title || ''
-  if (first.code === undefined) return text || null
-  return text ? `${first.code}: ${text}` : String(first.code)
 }
 
 export const GET = withAxiom(async (request: NextRequest) => {
@@ -360,7 +353,7 @@ export const POST = withAxiom(async (request: NextRequest) => {
         providerMessageId: status.id,
         status: mapped,
         module: connection.module,
-        error: metaStatusError(status.errors),
+        error: metaFailureReason(status.errors),
       })
     }
     return new Response('STATUS_RECEIVED', { status: 200 })

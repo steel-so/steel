@@ -671,6 +671,28 @@ export const conversationRoutes: RouteConfig[] = [
     ],
   },
   {
+    method: 'post',
+    path: `${BASE}/messages/{messageId}/transcription`,
+    tags: [TAG],
+    summary: 'Transcrever um áudio',
+    description: `Transcreve em segundo plano uma mensagem de áudio que ainda não tem transcrição (áudio antigo, transcrição automática desligada ou tentativa que falhou). Responde com \`transcriptStatus: PENDING\`; o texto chega no SSE (\`message.updated\`). Consome a cota de IA do workspace. ${VISIBILITY} ${perm('conversations', 'CREATE')}`,
+    params: { ...PARAMS, messageId: MESSAGE_PARAM },
+    responses: {
+      200: {
+        description: 'Mensagem com a transcrição em andamento.',
+        schema: WhatsAppMessageDTO,
+      },
+    },
+    errors: [
+      ...permErrors('conversations', 'CREATE'),
+      'WHATSAPP_CONVERSATION_NOT_FOUND',
+      'WHATSAPP_MESSAGE_NOT_FOUND',
+      'AI_DISABLED',
+      'AI_QUOTA_EXCEEDED',
+      'AI_PROVIDER_UNAVAILABLE',
+    ],
+  },
+  {
     method: 'get',
     path: `${BASE}/ad-referral`,
     tags: [TAG],

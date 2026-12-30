@@ -89,6 +89,9 @@ export const AI_TASK_CLASS_BY_FEATURE: Record<AiUsageFeature, AiTaskClass> = {
   VOICE_AGENT: 'CONVERSATION',
   // T2: the rubric review reads a whole attendance and judges it.
   QA_REVIEW: 'ASSISTANT',
+  // Audio messages (ADR 0106): the model is OpenAI's speech-to-text; the
+  // class only decides the quota check of `prepare`.
+  WHATSAPP_TRANSCRIPTION: 'CLASSIFICATION',
 }
 
 /** Workspace model of a task class, most specific first. */

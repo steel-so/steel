@@ -174,6 +174,27 @@ export function useReactToWhatsAppMessage(
   })
 }
 
+export function useTranscribeWhatsAppMessage(
+  workspaceId: string,
+  conversationId: string,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (messageId: string) =>
+      apiFetch<WhatsAppMessageDTO>(
+        `/api/workspaces/${workspaceId}/whatsapp/conversations/${conversationId}/messages/${messageId}/transcription`,
+        { method: 'POST' },
+        'Erro ao transcrever o áudio',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: MESSAGES_KEY(workspaceId, conversationId),
+      })
+    },
+  })
+}
+
 export function useSendWhatsAppMediaMessage(
   workspaceId: string,
   conversationId: string,

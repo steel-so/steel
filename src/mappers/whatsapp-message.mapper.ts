@@ -27,6 +27,8 @@ export function toWhatsAppMessageDTO(
     buttons: parseMessageButtons(message.buttons),
     buttonPayload: message.buttonPayload,
     failureReason: message.failureReason,
+    transcript: message.transcript,
+    transcriptStatus: message.transcriptStatus,
     createdAt: message.createdAt.toISOString(),
   }
 }

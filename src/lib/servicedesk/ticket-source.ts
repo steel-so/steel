@@ -1,3 +1,4 @@
+import { readableText } from '@/src/lib/whatsapp/transcript'
 import type { SdTicketSourceKind } from '@/src/schemas/sd-ticket-source.schema'
 
 /**
@@ -13,6 +14,7 @@ export interface SourceMessageInput {
   direction: 'IN' | 'OUT'
   type: string
   text: string | null
+  transcript?: string | null
   sentByAi: boolean
   createdAt: Date
 }
@@ -60,7 +62,7 @@ export function escapeHtml(value: string): string {
 export function toSourceMessageLine(
   message: SourceMessageInput,
 ): SourceMessageLine | null {
-  const body = message.text?.trim()
+  const body = readableText(message)
   const text = body
     ? clip(body, MESSAGE_MAX)
     : (MEDIA_LABEL[message.type] ?? null)

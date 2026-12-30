@@ -5,6 +5,7 @@ import type {
 import { toCsv } from '@/src/lib/crm-export'
 import { withBrazilianNinthDigit } from '@/src/lib/phone-br'
 import { formatWaId } from '@/src/lib/whatsapp/phone'
+import { TRANSCRIPT_LABEL } from '@/src/lib/whatsapp/transcript'
 
 /** Formats a conversation can be downloaded in. */
 export const WHATSAPP_CONVERSATION_EXPORT_FORMATS = [
@@ -31,6 +32,7 @@ export interface ExportableWhatsAppMessage {
   type: WhatsAppMessageType
   text: string | null
   mediaUrl: string | null
+  transcript?: string | null
   sentByAi: boolean
   senderName: string | null
   createdAt: Date
@@ -84,6 +86,12 @@ export function senderLabel(
   return message.senderName ?? 'Atendente'
 }
 
+/** `Transcrição automática: "..."`, or '' for a message without one. */
+export function transcriptText(message: ExportableWhatsAppMessage): string {
+  const transcript = message.transcript?.trim()
+  return transcript ? `${TRANSCRIPT_LABEL}: "${transcript}"` : ''
+}
+
 /** Message body as plain text: text/caption, a media placeholder and its URL. */
 function messageContent(message: ExportableWhatsAppMessage): string {
   const placeholder = TYPE_PLACEHOLDER[message.type]
@@ -91,6 +99,7 @@ function messageContent(message: ExportableWhatsAppMessage): string {
   const parts = [
     message.type === 'TEXT' ? '' : placeholder,
     text,
+    transcriptText(message),
     message.mediaUrl ?? '',
   ].filter(Boolean)
   return parts.join(' ')

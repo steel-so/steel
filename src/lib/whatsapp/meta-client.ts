@@ -43,7 +43,9 @@ export async function metaRequest<T>(
   const response = await fetch(url, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(init?.body instanceof FormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
       Authorization: `Bearer ${credentials.accessToken}`,
       ...init?.headers,
     },
@@ -270,6 +272,28 @@ export function buildMetaFlowMessage(
   }
 }
 
+/** Uploads a voice note to Meta and returns its media id. */
+async function uploadVoiceNote(
+  credentials: MetaCredentials,
+  voiceNote: Buffer,
+): Promise<string> {
+  const type = 'audio/ogg; codecs=opus'
+  const form = new FormData()
+  form.append('messaging_product', 'whatsapp')
+  form.append('type', type)
+  form.append(
+    'file',
+    new Blob([new Uint8Array(voiceNote)], { type }),
+    'audio.ogg',
+  )
+  const uploaded = await metaRequest<{ id: string }>(
+    credentials,
+    `/${credentials.phoneNumberId}/media`,
+    { method: 'POST', body: form },
+  )
+  return uploaded.id
+}
+
 const PHONE_DIGITS = /^\d+$/
 
 /**
@@ -317,6 +341,7 @@ export function createMetaClient(
     async sendMedia({
       to,
       mediaUrl,
+      voiceNote,
       caption,
       type,
       fileName,
@@ -324,7 +349,9 @@ export function createMetaClient(
     }: WhatsAppOutboundMedia): Promise<WhatsAppSendResult> {
       // Cloud API: áudio não aceita legenda; documento leva o nome do arquivo.
       const media = {
-        link: mediaUrl,
+        ...(voiceNote
+          ? { id: await uploadVoiceNote(credentials, voiceNote) }
+          : { link: mediaUrl }),
         ...(caption && type !== 'audio' ? { caption } : {}),
         ...(fileName && type === 'document' ? { filename: fileName } : {}),
       }

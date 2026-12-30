@@ -23,12 +23,12 @@ import { processAiEval } from '../src/lib/queue/processors/ai-eval'
 import { processAiIndex } from '../src/lib/queue/processors/ai-index'
 import { processAiProactive } from '../src/lib/queue/processors/ai-proactive'
 import { processAiUsageWeeklyEmail } from '../src/lib/queue/processors/ai-usage-weekly-email'
+import { processApolloKeywordValidation } from '../src/lib/queue/processors/apollo-keyword-validation'
 import { processChangelog } from '../src/lib/queue/processors/changelog'
 import { processCrmApolloImport } from '../src/lib/queue/processors/crm-apollo-import'
 import { processCrmCadences } from '../src/lib/queue/processors/crm-cadences'
 import { processCrmCampaigns } from '../src/lib/queue/processors/crm-campaigns'
 import { processCrmCnpjEnrichment } from '../src/lib/queue/processors/crm-cnpj-enrichment'
-import { processApolloKeywordValidation } from '../src/lib/queue/processors/apollo-keyword-validation'
 import { processCrmCompetitorSync } from '../src/lib/queue/processors/crm-competitor-sync'
 import { processCrmDeals } from '../src/lib/queue/processors/crm-deals'
 import { processCrmDuplicates } from '../src/lib/queue/processors/crm-duplicates'
@@ -89,6 +89,7 @@ import { processWhatsappConversationLifecycle } from '../src/lib/queue/processor
 import { processWhatsappMedia } from '../src/lib/queue/processors/whatsapp-media'
 import { processWhatsappMetaSpend } from '../src/lib/queue/processors/whatsapp-meta-spend'
 import { processWhatsappSentiment } from '../src/lib/queue/processors/whatsapp-sentiment'
+import { processWhatsappTranscription } from '../src/lib/queue/processors/whatsapp-transcription'
 import { processWorkspaceExport } from '../src/lib/queue/processors/workspace-export'
 import { processWorkspaceIntegrations } from '../src/lib/queue/processors/workspace-integrations'
 import '../src/lib/zod-locale'
@@ -97,9 +98,9 @@ import {
   scheduleAiIndexJobs,
   scheduleAiProactiveJobs,
   scheduleAiUsageWeeklyEmailJobs,
+  scheduleApolloKeywordValidationJobs,
   scheduleCrmCadencesJobs,
   scheduleCrmCampaignsJobs,
-  scheduleApolloKeywordValidationJobs,
   scheduleCrmCompetitorSyncJobs,
   scheduleCrmDealsJobs,
   scheduleCrmDuplicatesJobs,
@@ -266,6 +267,13 @@ async function main(): Promise<void> {
   )
   workers.push(
     registerWorker(QueueName.WhatsappSentiment, processWhatsappSentiment),
+  )
+  workers.push(
+    registerWorker(
+      QueueName.WhatsappTranscription,
+      processWhatsappTranscription,
+      { concurrency: 3 },
+    ),
   )
   workers.push(
     registerWorker(QueueName.WhatsappBroadcast, processWhatsappBroadcast),

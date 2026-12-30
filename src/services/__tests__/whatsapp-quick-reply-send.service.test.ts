@@ -36,6 +36,9 @@ vi.mock('@/src/lib/search/index-hooks', () => ({
 vi.mock('@/src/lib/whatsapp/realtime', () => ({
   publishWhatsAppEvent: vi.fn(async () => undefined),
 }))
+vi.mock('@/src/lib/whatsapp/transcription-queue', () => ({
+  enqueueTranscription: vi.fn(async () => true),
+}))
 vi.mock('@/src/lib/whatsapp/send', () => ({
   WhatsAppSend: { text: vi.fn(), media: vi.fn(), buttons: vi.fn() },
 }))
@@ -43,6 +46,7 @@ vi.mock('@/src/lib/whatsapp/send', () => ({
 import { auditMutation } from '@/lib/axiom/audit'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { UserRepository } from '@/src/repositories/user.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
@@ -128,6 +132,18 @@ const sendQuickReply = (variables?: Record<string, string>) =>
     quickReplyId: 'qr1',
     variables,
   })
+
+describe('WhatsAppQuickReplyService.send() with an audio', () => {
+  it('queues the transcription of what was sent', async () => {
+    quickReplyRepo.findById.mockResolvedValue(
+      ok(quickReply({ body: 'Ouça', mediaUrl: 'https://cdn/ws1/aviso.mp3' })),
+    )
+    expectOk(await sendQuickReply())
+    expect(
+      vi.mocked(enqueueTranscription).mock.calls.map(([m]) => m.type),
+    ).toContain('AUDIO')
+  })
+})
 
 describe('WhatsAppQuickReplyService.send()', () => {
   it('answers 404 for a conversation hidden by the Equipes rule', async () => {

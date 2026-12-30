@@ -5,6 +5,7 @@ import {
   resolveInboundMediaSource,
 } from '@/src/lib/whatsapp/media'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { toWhatsAppMessageDTO } from '@/src/mappers/whatsapp-message.mapper'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
@@ -75,6 +76,7 @@ export const WhatsAppMediaService = {
       conversationId: message.conversationId,
       message: toWhatsAppMessageDTO(updated.value),
     })
+    await enqueueTranscription(updated.value)
 
     return ok({ status: 'downloaded', url: stored.value.url })
   },

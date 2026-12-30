@@ -242,6 +242,26 @@ describe('WhatsAppArchiveRepository — source reads', () => {
     expect(all).toHaveLength(3)
   })
 
+  it('brings the transcript of an audio', async () => {
+    const { workspace, user } = await setup()
+    const conversation = await seedConversation(workspace.id, user.id, [
+      new Date('2026-10-20T12:00:00.000Z'),
+    ])
+    await prisma.whatsAppMessage.updateMany({
+      where: { conversationId: conversation.id },
+      data: { type: 'AUDIO', text: null, transcript: 'Bom dia' },
+    })
+    const [message] = expectOk(
+      await Repo.listMessagePage(
+        conversation.id,
+        { start: null, end: END },
+        null,
+        2,
+      ),
+    )
+    expect(message.transcript).toBe('Bom dia')
+  })
+
   it('pages messages oldest first, ties broken by id', async () => {
     const { workspace, user } = await setup()
     const same = new Date('2026-10-20T12:00:00.000Z')

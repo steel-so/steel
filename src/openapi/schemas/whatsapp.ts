@@ -310,6 +310,17 @@ export const WhatsAppMessageDTO = dto(
       description:
         'Motivo da falha informado pelo provedor (status `FAILED`), no formato `código: texto`.',
     }),
+    transcript: z.string().nullable().optional().meta({
+      description: 'O que é dito no áudio (transcrição automática).',
+    }),
+    transcriptStatus: z
+      .enum(['PENDING', 'DONE', 'EMPTY', 'FAILED'])
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'Situação da transcrição do áudio: em andamento, pronta, sem fala ou falhou. `null` = ainda não transcrito.',
+      }),
     createdAt: dateTime(),
   }),
 )
@@ -797,6 +808,10 @@ export const WhatsAppSettingsDTO = dto(
     callTranscriptionEnabled: z.boolean().meta({
       description:
         'Transcrever e resumir as gravações com o Steel AI (padrão: ligado).',
+    }),
+    audioTranscriptionEnabled: z.boolean().meta({
+      description:
+        'Transcrever os áudios enviados e recebidos nas conversas (padrão: ligado; exige o Steel AI ligado e consome a cota de IA do workspace).',
     }),
     closeStatusMinSelections: z.number().int().meta({
       description:
