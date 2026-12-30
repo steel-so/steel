@@ -58,8 +58,9 @@ import { SdAccess } from './sd-access'
 /** Candidates fetched from each retrieval before the fusion. */
 export const KNOWLEDGE_CANDIDATES = 40
 /**
- * Below this cosine similarity a vector-only match is noise for
- * text-embedding-3-small (unrelated pt-BR texts sit around 0.1–0.2).
+ * Below this cosine similarity a vector-only match is noise (unrelated pt-BR
+ * texts sit around 0.1–0.2). It does not tell whether the base has the answer:
+ * questions it cannot answer still reach 0.4–0.6 on the nearest subject.
  */
 export const KNOWLEDGE_MIN_SIMILARITY = 0.25
 
@@ -68,7 +69,7 @@ export const KNOWLEDGE_MIN_SIMILARITY = 0.25
  * (`TOOL_OUTPUT_MAX_BYTES`), so the text, the links and the excerpts of up to
  * `AI_KNOWLEDGE_MAX_LIMIT` sources have to fit in it.
  */
-export const PASSAGE_CHARS = 11_000
+export const PASSAGE_CHARS = 8_000
 export const PASSAGE_CHUNKS_PER_SOURCE = 3
 /** Excerpt of a source that came back after the text budget was spent. */
 const PASSAGE_EXCERPT_CHARS = 160

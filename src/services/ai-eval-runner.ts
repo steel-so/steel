@@ -1,4 +1,4 @@
-import type { AiEvalCase, AiSkill, ModuleKind } from '@prisma/client'
+import type { AiEvalCase, AiSkill, ModuleKind, Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
@@ -12,7 +12,11 @@ import {
   parseJudgeOutput,
   runTextChecks,
 } from '@/src/lib/ai/eval-grading'
+import { STEEL_SEARCH_TOOL_NAME } from '@/src/lib/ai/knowledge/citations'
 import { buildSteelAiSystemPrompt } from '@/src/lib/ai/steel-ai-prompt'
+import { runToolLoop } from '@/src/lib/ai/tool-loop'
+import { steelSearchTool } from '@/src/lib/ai/tools/knowledge'
+import { runTool, toToolSpecs } from '@/src/lib/ai/tools/registry'
 import type { AiUsageTokens } from '@/src/lib/ai/types'
 import { err, ok, type Result } from '@/src/lib/result'
 import { buildSteelAgentSystemPrompt } from '@/src/lib/steel-agents/prompt'
@@ -35,11 +39,18 @@ import {
 /** Output cap of an evaluated answer and of the judge. */
 const ANSWER_MAX_TOKENS = 1200
 const JUDGE_MAX_TOKENS = 400
+/** Consulted passages the judge reads next to the answer. */
+const JUDGE_CONSULTED_CHARS = 20_000
 /** What a silent handoff (ADR 0075) shows in place of the discarded text. */
 const SILENT_HANDOFF_OUTPUT =
   '[Transferência silenciosa: a conversa vai para um atendente e nenhuma mensagem é enviada ao cliente]'
 const EVAL_TIMEZONE = 'America/Sao_Paulo'
 
+/** Model calls of one answer; the last one can only answer. */
+const ANSWER_MAX_ROUNDS = 4
+
+const SEARCH_ONLY_SECTION =
+  'Avaliação automática: nesta conversa a sua única ferramenta é steel_search, que busca na base de conhecimento do workspace. Consulte-a sempre que a pergunta puder ser respondida por ela. Você não tem acesso aos outros dados do workspace: quando a resposta depender deles, diga como encontraria a informação em vez de inventar.'
 const NO_TOOLS_SECTION =
   'Avaliação automática: nesta conversa você não tem ferramentas nem acesso aos dados do workspace. Responda só com o que sabe e com as instruções acima; quando a resposta depender de dados reais, diga como encontraria a informação em vez de inventar.'
 
@@ -47,6 +58,14 @@ export type AiEvalRunOutcome =
   | { status: 'skipped'; reason: 'not_queued' }
   | { status: 'done'; passed: number; failed: number }
   | { status: 'failed'; error: string }
+
+interface CallOutcome {
+  text: string
+  usage: AiUsageTokens
+  costUsd: number
+  /** Knowledge base results the model read; '' = none. */
+  consulted: string
+}
 
 interface Totals {
   passed: number
@@ -60,12 +79,35 @@ function skillSection(skill: AiSkill): string {
   return `Skill invocada pelo usuário: /${skill.slug} (${skill.name}). Siga estas instruções nesta resposta:\n${skill.instructions}`
 }
 
+interface AnswerSetup {
+  system: string
+  /** User the knowledge search runs as; `null` = no search. */
+  searchAs: string | null
+}
+
+function limitsSection(searchAs: string | null): string {
+  return searchAs ? SEARCH_ONLY_SECTION : NO_TOOLS_SECTION
+}
+
+function versionMaySearch(tools: Prisma.JsonValue): boolean {
+  return (
+    Array.isArray(tools) &&
+    tools.some(
+      (tool) =>
+        tool !== null &&
+        typeof tool === 'object' &&
+        !Array.isArray(tool) &&
+        tool.toolName === STEEL_SEARCH_TOOL_NAME,
+    )
+  )
+}
+
 /** STEEL_AGENT sets: the instructions of the version under evaluation. */
 async function agentVersionSystem(
   run: AiEvalClaimedRun,
   context: { name: string; modules: ModuleKind[] },
   now: Date,
-): Promise<Result<string>> {
+): Promise<Result<AnswerSetup>> {
   const version = run.agentVersionId
     ? await SteelAgentVersionRepository.findByIdUnscoped(run.agentVersionId)
     : ok(null)
@@ -78,8 +120,12 @@ async function agentVersionSystem(
       ),
     )
   }
-  return ok(
-    `${buildSteelAgentSystemPrompt({
+  const searchAs = versionMaySearch(version.value.tools)
+    ? run.startedById
+    : null
+  return ok({
+    searchAs,
+    system: `${buildSteelAgentSystemPrompt({
       agentName: 'Agente em avaliação',
       instructions: version.value.instructions,
       workspaceName: context.name,
@@ -87,11 +133,11 @@ async function agentVersionSystem(
       now,
       timezone: EVAL_TIMEZONE,
       modules: context.modules,
-    })}\n\n${NO_TOOLS_SECTION}`,
-  )
+    })}\n\n${limitsSection(searchAs)}`,
+  })
 }
 
-async function systemPromptFor(
+async function answerSetupFor(
   run: AiEvalClaimedRun,
   context: {
     name: string
@@ -100,15 +146,16 @@ async function systemPromptFor(
   },
   now: Date,
   question: string,
-): Promise<Result<string>> {
+): Promise<Result<AnswerSetup>> {
   if (run.set.target === 'WHATSAPP_REPLY') {
-    return ok(
-      await buildWhatsAppAiReplySystem(
+    return ok({
+      searchAs: null,
+      system: await buildWhatsAppAiReplySystem(
         run.workspaceId,
         run.promptOverride ?? context.whatsappPrompt ?? '',
         question,
       ),
-    )
+    })
   }
   if (run.set.target === 'STEEL_AGENT') {
     return agentVersionSystem(run, context, now)
@@ -120,20 +167,27 @@ async function systemPromptFor(
     if (!found.ok) return found
     skill = found.value
   }
-  return ok(
-    buildSteelAiSystemPrompt({
+  return ok({
+    searchAs: run.startedById,
+    system: buildSteelAiSystemPrompt({
       userName: 'Avaliação automática',
       workspaceName: context.name,
       now,
       timezone: EVAL_TIMEZONE,
       modules: context.modules,
       mode: 'EXPLORE',
-      sections: [skill ? skillSection(skill) : '', NO_TOOLS_SECTION],
+      sections: [
+        skill ? skillSection(skill) : '',
+        limitsSection(run.startedById),
+      ],
     }),
-  )
+  })
 }
 
-/** One provider call, its usage recorded as AI_EVAL; never throws. */
+/**
+ * One answer or grade, its usage recorded as AI_EVAL; never throws. With
+ * `searchAs`, the model may consult the knowledge base before answering.
+ */
 async function call(
   prepared: PreparedAiCall,
   run: AiEvalClaimedRun,
@@ -142,33 +196,63 @@ async function call(
     content: string
     maxTokens: number
     json?: boolean
+    searchAs?: string | null
   },
-): Promise<{ text: string; usage: AiUsageTokens; costUsd: number } | null> {
+): Promise<CallOutcome | null> {
+  const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
+  const consulted: string[] = []
+  const { searchAs } = request
   try {
-    const response = await prepared.provider.chat({
-      model: prepared.model.model,
-      system: request.system,
+    const { text } = await runToolLoop({
+      call: prepared,
       messages: [{ role: 'user', content: request.content }],
-      maxTokens: request.maxTokens,
-      ...(request.json && {
-        jsonSchema: {
-          name: 'avaliacao',
-          schema: AI_EVAL_JUDGE_JSON_SCHEMA as unknown as Record<
-            string,
-            unknown
-          >,
-        },
+      usage,
+      maxRounds: searchAs ? ANSWER_MAX_ROUNDS : 1,
+      prepare: () => ({
+        system: request.system,
+        ...(searchAs && { tools: toToolSpecs([steelSearchTool]) }),
       }),
+      ask: (ask) =>
+        prepared.provider.chat({
+          ...ask,
+          maxTokens: request.maxTokens,
+          ...(request.json && {
+            jsonSchema: {
+              name: 'avaliacao',
+              schema: AI_EVAL_JUDGE_JSON_SCHEMA as unknown as Record<
+                string,
+                unknown
+              >,
+            },
+          }),
+        }),
+      execute: async (toolCall, { forceText }) => {
+        if (!searchAs || forceText || toolCall.name !== steelSearchTool.name) {
+          return JSON.stringify({ error: 'Responda à pergunta' })
+        }
+        const result = await runTool(
+          steelSearchTool,
+          {
+            workspaceId: run.workspaceId,
+            actorId: searchAs,
+            source: 'assistant',
+          },
+          toolCall.arguments,
+        )
+        consulted.push(result.content)
+        return result.content
+      },
     })
     await AiUsageService.record(prepared, {
       workspaceId: run.workspaceId,
       userId: run.startedById,
-      usage: response.usage,
+      usage,
     })
     return {
-      text: response.text,
-      usage: response.usage,
-      costUsd: AiUsageService.price(prepared, response.usage),
+      text,
+      usage,
+      costUsd: AiUsageService.price(prepared, usage),
+      consulted: consulted.join('\n\n').slice(0, JUDGE_CONSULTED_CHARS),
     }
   } catch (error) {
     logger.error(
@@ -191,7 +275,7 @@ async function gradeCase(
   testCase: AiEvalCase,
   answerer: PreparedAiCall,
   judge: PreparedAiCall | null,
-  system: string,
+  setup: AnswerSetup,
 ): Promise<AiEvalResultData> {
   const base = {
     caseId: testCase.id,
@@ -201,7 +285,7 @@ async function gradeCase(
     judgeRationale: null,
   }
   const answer = await call(answerer, run, {
-    system,
+    ...setup,
     content: testCase.input,
     maxTokens: ANSWER_MAX_TOKENS,
   })
@@ -245,6 +329,7 @@ async function gradeCase(
             answer: output,
             expected: testCase.expected,
             criteria: testCase.criteria,
+            consulted: answer.consulted,
           }),
           maxTokens: JUDGE_MAX_TOKENS,
           json: true,
@@ -354,7 +439,8 @@ async function finish(
 
 /**
  * Worker side of an eval run (queue `ai-eval`, ADR 0039): claims the run,
- * answers every case with the requested model (no tools), applies the text
+ * answers every case with the requested model (the knowledge search is its
+ * only tool, when the target has it), applies the text
  * checks, asks the judge for a 0..1 score when the case has an expected
  * answer or criteria, and closes the run. Usage goes to the ledger as
  * `AI_EVAL`; the quota is re-checked before every case, so a quota reached
@@ -397,20 +483,20 @@ export async function executeAiEvalRun(
   // The WhatsApp prompt carries what the knowledge base has on the question,
   // so each case has its own; the other targets share one.
   const perCase = run.set.target === 'WHATSAPP_REPLY'
-  let system = await systemPromptFor(
+  let setup = await answerSetupFor(
     run,
     context.value,
     now(),
     run.set.cases[0].input,
   )
-  if (!system.ok) return fail(system.error.message)
+  if (!setup.ok) return fail(setup.error.message)
 
   let modelKey = run.modelKey
   let judgeModelKey: string | null = null
   for (const [i, testCase] of run.set.cases.entries()) {
     if (perCase && i > 0) {
-      system = await systemPromptFor(run, context.value, now(), testCase.input)
-      if (!system.ok) return fail(system.error.message, modelKey)
+      setup = await answerSetupFor(run, context.value, now(), testCase.input)
+      if (!setup.ok) return fail(setup.error.message, modelKey)
     }
     const answerer = await AiUsageService.prepare(
       run.workspaceId,
@@ -437,7 +523,7 @@ export async function executeAiEvalRun(
       testCase,
       answerer.value,
       judge,
-      system.value,
+      setup.value,
     )
     const saved = await AiEvalRepository.addResult(run.id, result)
     if (!saved.ok) return fail('Não foi possível salvar o resultado.', modelKey)

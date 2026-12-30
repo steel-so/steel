@@ -7,23 +7,25 @@ import type { AiModelDefinition } from '../models'
 
 /**
  * Embedding provider of the knowledge search (ADR 0037). Anthropic has no
- * embeddings API, so the platform uses OpenAI `text-embedding-3-small` for
+ * embeddings API, so the platform uses OpenAI `text-embedding-3-large` for
  * every workspace, whatever chat provider the workspace picked, with the
  * platform `OPENAI_API_KEY`. The global admin switches it off in Admin ›
  * Steel IA (`PlatformAiSettings.embeddingsEnabled`); without the key or
  * with the switch off the search is text-only.
  *
- * The dimension is fixed by the `vector(1536)` column: changing the model
- * means a new column/table and a full re-embed.
+ * The dimension is fixed by the `vector(1536)` column, which the model is
+ * asked for (it would answer with 3072). Vectors of two models cannot be
+ * compared: after a change of model the worker embeds everything again when
+ * it starts, and until then a chunk is found by its words only.
  */
 
 export const KNOWLEDGE_EMBEDDING_MODEL: AiModelDefinition = {
-  key: 'openai:text-embedding-3-small',
+  key: 'openai:text-embedding-3-large',
   provider: 'openai',
-  model: 'text-embedding-3-small',
-  label: 'OpenAI text-embedding-3-small',
-  // Checked on 2026-10-18 (OpenAI pricing, embeddings): US$ 0.02 / 1M input.
-  pricing: { inputUsdPer1M: 0.02, outputUsdPer1M: 0 },
+  model: 'text-embedding-3-large',
+  label: 'OpenAI text-embedding-3-large',
+  // Checked on 2026-12-29 (OpenAI pricing, embeddings): US$ 0.13 / 1M input.
+  pricing: { inputUsdPer1M: 0.13, outputUsdPer1M: 0 },
 }
 
 export const KNOWLEDGE_EMBEDDING_DIMENSIONS = 1536

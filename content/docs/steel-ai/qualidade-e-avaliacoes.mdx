@@ -71,13 +71,15 @@ espera. Em **Steel AI › Avaliações**, clique em **Novo conjunto** e escolha 
 que avaliar:
 
 - **Steel AI (assistente)**: responde com as instruções do Steel AI e, se você
-  quiser, com uma skill. Nesta avaliação a IA não consulta dados do workspace:
-  ela mede o conhecimento, o tom e o seguimento das instruções.
+  quiser, com uma skill. A IA pode consultar a base de conhecimento, com as
+  permissões de quem rodou a avaliação, mas não os outros dados do workspace.
 - **Resposta automática do WhatsApp**: responde com o prompt e os documentos
-  de conhecimento da IA do WhatsApp.
+  de conhecimento da IA do WhatsApp e com os artigos e páginas públicos que
+  combinam com a pergunta.
 - **Steel Agents (trava de versão)**: serve de trava para as
   [versões de um agente](/docs/steel-ai/agentes#versões-avaliação-e-teste-ab):
-  responde com as instruções da versão em avaliação, sem ferramentas. A
+  responde com as instruções da versão em avaliação. Das ferramentas do
+  agente, só a busca na base de conhecimento funciona na avaliação. A
   versão só é publicada se a parcela de casos aprovados atingir o mínimo.
 
 Depois, adicione os casos. Cada caso tem a **pergunta** e pelo menos uma forma

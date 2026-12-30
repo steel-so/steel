@@ -38,7 +38,7 @@ export const VECTOR_CHECK_TTL_MS = 5 * 60_000
 /** Chunks embedded per provider round-trip by the indexer. */
 export const EMBED_PAGE_SIZE = 64
 /** Chunks one indexing pass embeds at most (the nightly pass catches up). */
-export const EMBED_MAX_PER_RUN = 2_000
+export const EMBED_MAX_PER_RUN = 20_000
 
 let vectorCheck: { value: boolean; expiresAt: number } | null = null
 

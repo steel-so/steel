@@ -118,10 +118,10 @@ export function AiEvalSetForm({
         </Select>
         <p className='text-muted-foreground text-xs'>
           {target === 'STEEL_ASSISTANT'
-            ? 'Responde com o prompt do Steel AI, sem consultar dados do workspace.'
+            ? 'Responde com o prompt do Steel AI e pode consultar a base de conhecimento, com as suas permissões. Não acessa outros dados do workspace.'
             : target === 'STEEL_AGENT'
-              ? 'Responde com as instruções da versão do agente em avaliação, sem ferramentas. Vincule o conjunto a um agente para travar a publicação das versões.'
-              : 'Responde com o prompt e os documentos de conhecimento da IA do WhatsApp.'}
+              ? 'Responde com as instruções da versão do agente em avaliação. Se o agente tiver a busca na base de conhecimento, pode usá-la; as outras ferramentas ficam desligadas. Vincule o conjunto a um agente para travar a publicação das versões.'
+              : 'Responde com o prompt, os documentos da IA do WhatsApp e os artigos e páginas públicos que combinam com a pergunta.'}
         </p>
       </div>
       {target === 'STEEL_ASSISTANT' ? (

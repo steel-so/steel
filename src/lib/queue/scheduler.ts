@@ -1,12 +1,14 @@
 import { logger } from '@/lib/axiom/logger'
 import { TRIAL_EXPIRY_CRON } from '@/src/config/trial'
+import { KNOWLEDGE_EMBEDDING_MODEL } from '@/src/lib/ai/knowledge/embeddings'
+import { AiKnowledgeChunkRepository } from '@/src/repositories/ai-knowledge-chunk.repository'
 import {
   AiIndexJob,
   AiProactiveJob,
   AiUsageWeeklyEmailJob,
+  ApolloKeywordValidationJob,
   CrmCadencesJob,
   CrmCampaignsJob,
-  ApolloKeywordValidationJob,
   CrmCompetitorSyncJob,
   CrmDealsJob,
   CrmDuplicatesJob,
@@ -60,9 +62,9 @@ import {
   getAiIndexQueue,
   getAiProactiveQueue,
   getAiUsageWeeklyEmailQueue,
+  getApolloKeywordValidationQueue,
   getCrmCadencesQueue,
   getCrmCampaignsQueue,
-  getApolloKeywordValidationQueue,
   getCrmCompetitorSyncQueue,
   getCrmDealsQueue,
   getCrmDuplicatesQueue,
@@ -116,10 +118,10 @@ import {
   AiProactiveDigestCron,
   AiProactiveInsightsCron,
   AiUsageWeeklyEmailCron,
+  ApolloKeywordValidationCron,
   CommunicationWaitingCron,
   CrmCadencesCron,
   CrmCampaignsTickCron,
-  ApolloKeywordValidationCron,
   CrmCompetitorSyncCron,
   CrmCustomerInactivityCron,
   CrmCustomerRenewalCron,
@@ -1012,6 +1014,14 @@ export async function scheduleAiIndexJobs(): Promise<void> {
     { pattern: AiIndexReindexCron, tz: RetentionTimezone },
     { name: AiIndexJob.ReindexAll, data: {} },
   )
+
+  // A deploy that changes the embedding model leaves the search by meaning
+  // without vectors to compare: rebuild them now, not in the next nightly run.
+  const { model } = KNOWLEDGE_EMBEDDING_MODEL
+  const stale = await AiKnowledgeChunkRepository.hasOtherEmbeddings(model)
+  if (stale.ok && stale.value) {
+    await queue.add(AiIndexJob.ReindexAll, {}, { jobId: `reindex-${model}` })
+  }
 
   logger.info('queue.scheduler.ai_index_registered', {
     component: 'Worker',

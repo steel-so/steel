@@ -2,13 +2,23 @@
  * Reciprocal rank fusion (Cormack et al., 2009) of the full-text and the
  * vector rankings of the knowledge search. Pure.
  *
- * score(chunk) = Σ over rankings of 1 / (k + rank), rank starting at 1.
+ * score(chunk) = Σ over rankings of weight / (k + rank), rank starting at 1.
  * RRF ignores the raw scores (ts_rank and cosine similarity are not on the
- * same scale) and rewards chunks both rankings agree on. `k = 60` is the
- * value from the paper and the usual default.
+ * same scale) and rewards chunks both rankings agree on.
+ *
+ * Meaning weighs more than words: most questions are not written with the
+ * words of the document. The values were chosen with `pnpm ai:rag-eval`
+ * (ADR 0105).
  */
 
-export const RRF_K = 60
+export const RRF_K = 10
+export const RRF_WEIGHTS = { text: 1, vector: 3 } as const
+
+/**
+ * The best match by words never ranks below this: a code or a name means
+ * little to an embedding, and its chunk would drown among similar ones.
+ */
+const BEST_TEXT_MATCH_RANK = 2
 
 export interface RankedChunk {
   id: string
@@ -35,15 +45,20 @@ export function fuseRankings<T extends RankedChunk>(
       const entry = fused.get(chunk.id) ?? { chunk, score: 0, ranks: {} }
       if (entry.ranks[key] !== undefined) return
       entry.ranks[key] = rank
-      entry.score += 1 / (k + rank)
+      entry.score += RRF_WEIGHTS[key] / (k + rank)
       fused.set(chunk.id, entry)
     })
   }
   add(text, 'text')
   add(vector, 'vector')
-  return [...fused.values()].sort(
+  const ranked = [...fused.values()].sort(
     (a, b) => b.score - a.score || a.chunk.id.localeCompare(b.chunk.id),
   )
+  const bestText = ranked.findIndex((entry) => entry.ranks.text === 1)
+  if (bestText >= BEST_TEXT_MATCH_RANK) {
+    ranked.splice(BEST_TEXT_MATCH_RANK - 1, 0, ...ranked.splice(bestText, 1))
+  }
+  return ranked
 }
 
 /**

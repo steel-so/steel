@@ -39,6 +39,16 @@ describe('eval grading', () => {
     })
     expect(full).toContain('<resposta_esperada>\nE')
     expect(full).toContain('<criterios>\nC')
+    expect(full).not.toContain('trechos_consultados')
+    expect(
+      buildJudgePrompt({
+        question: 'Q',
+        answer: 'A',
+        expected: null,
+        criteria: 'C',
+        consulted: 'T',
+      }),
+    ).toContain('<trechos_consultados>\nT')
     const bare = buildJudgePrompt({
       question: 'Q',
       answer: 'A',
