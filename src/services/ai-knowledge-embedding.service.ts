@@ -1,5 +1,6 @@
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { createPiiVault } from '@/src/lib/ai/guardrails/pii'
 import {
   embedTexts,
   isEmbeddingProviderConfigured,
@@ -188,18 +189,20 @@ export const AiKnowledgeEmbeddingService = {
 
   /**
    * Vector literal of the query, or `null` (with the reason) when the
-   * search must run on text only.
+   * search must run on text only. Personal data is masked whatever the
+   * workspace policy: a document number adds nothing to a search by meaning,
+   * and the full-text half still sees it.
    */
   async embedQuery(
     workspaceId: string,
-    userId: string,
+    userId: string | null,
     query: string,
   ): Promise<{ vector: string | null; reason: string | null }> {
     const unavailable = await AiKnowledgeEmbeddingService.unavailableReason()
     if (unavailable) return { vector: null, reason: unavailable }
     const budget = await workspaceBudget(workspaceId)
     if (budget !== 'ok') return { vector: null, reason: budget }
-    const result = await embedTexts([query])
+    const result = await embedTexts([createPiiVault().mask(query)])
     if (!result.ok) return { vector: null, reason: 'failed' }
     await recordUsage(workspaceId, userId, result.value.inputTokens)
     return { vector: toVectorLiteral(result.value.vectors[0]), reason: null }

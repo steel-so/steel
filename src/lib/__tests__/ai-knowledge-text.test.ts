@@ -60,7 +60,7 @@ describe('chunkKnowledgeText', () => {
       'x'.repeat(20),
       'x'.repeat(20),
     ])
-    const many = chunkKnowledgeText('frase curta. '.repeat(5000))
+    const many = chunkKnowledgeText('frase curta. '.repeat(8000))
     expect(many).toHaveLength(MAX_CHUNKS_PER_SOURCE)
     expect(
       chunkKnowledgeText('a b c d e f g h', { target: 4, maxChunks: 2 }),

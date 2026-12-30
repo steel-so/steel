@@ -99,12 +99,14 @@ async function systemPromptFor(
     whatsappPrompt: string | null
   },
   now: Date,
+  question: string,
 ): Promise<Result<string>> {
   if (run.set.target === 'WHATSAPP_REPLY') {
     return ok(
       await buildWhatsAppAiReplySystem(
         run.workspaceId,
         run.promptOverride ?? context.whatsappPrompt ?? '',
+        question,
       ),
     )
   }
@@ -392,12 +394,24 @@ export async function executeAiEvalRun(
     return fail('O conjunto não tem casos de teste.')
   }
 
-  const system = await systemPromptFor(run, context.value, now())
+  // The WhatsApp prompt carries what the knowledge base has on the question,
+  // so each case has its own; the other targets share one.
+  const perCase = run.set.target === 'WHATSAPP_REPLY'
+  let system = await systemPromptFor(
+    run,
+    context.value,
+    now(),
+    run.set.cases[0].input,
+  )
   if (!system.ok) return fail(system.error.message)
 
   let modelKey = run.modelKey
   let judgeModelKey: string | null = null
-  for (const testCase of run.set.cases) {
+  for (const [i, testCase] of run.set.cases.entries()) {
+    if (perCase && i > 0) {
+      system = await systemPromptFor(run, context.value, now(), testCase.input)
+      if (!system.ok) return fail(system.error.message, modelKey)
+    }
     const answerer = await AiUsageService.prepare(
       run.workspaceId,
       'AI_EVAL',

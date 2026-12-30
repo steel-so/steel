@@ -7,7 +7,10 @@ import type {
   KnowledgeChunkInput,
   KnowledgeDocument,
 } from '@/src/lib/ai/knowledge/types'
-import type { AiKnowledgeResultDTO } from '@/types/ai-knowledge'
+import type {
+  AiKnowledgePassageDTO,
+  AiKnowledgeResultDTO,
+} from '@/types/ai-knowledge'
 
 const T = new Date('2026-10-01T12:00:00.000Z')
 
@@ -94,6 +97,20 @@ export function createFakeKnowledgeResultDTO(
     updatedAt: T.toISOString(),
     score: 0.016393,
     matchedBy: ['text'],
+    ...overrides,
+  }
+}
+
+export function createFakeKnowledgePassageDTO(
+  overrides: Partial<AiKnowledgePassageDTO> = {},
+): AiKnowledgePassageDTO {
+  return {
+    sourceType: 'wiki-page',
+    sourceLabel: 'Página da Wiki',
+    title: 'Como trocar a senha do Wi-Fi',
+    text: 'Abra o painel do roteador e altere a senha da rede.',
+    href: '/demo/wiki/page1',
+    updatedAt: T.toISOString(),
     ...overrides,
   }
 }

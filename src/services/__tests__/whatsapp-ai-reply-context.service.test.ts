@@ -84,6 +84,7 @@ import {
   AiUsageService,
   type PreparedAiCall,
 } from '@/src/services/ai-usage.service'
+import { WhatsAppReplyKnowledgeService } from '@/src/services/whatsapp-reply-knowledge.service'
 import { WhatsAppAiReplyService } from '../whatsapp-ai-reply.service'
 
 /** Customer text and documents reach the model fenced (ADR 0041). */
@@ -250,6 +251,32 @@ describe('WhatsAppAiReplyService.generateReply() — context building', () => {
     )
     expect(system).not.toContain('b'.repeat(5_001))
     expect(system).not.toContain('ignorado.md')
+  })
+
+  it('should bring the matching parts when the documents do not all fit', async () => {
+    arrange()
+    const chat = withChat(vi.fn(async () => response('Ok')))
+    mockedKnowledgeRepo.listReadyTextsByWorkspace.mockResolvedValue(
+      ok([{ filename: 'contrato.md', extractedText: 'a'.repeat(30_000) }]),
+    )
+    const fromDocuments = vi
+      .spyOn(WhatsAppReplyKnowledgeService, 'fromDocuments')
+      .mockResolvedValue([
+        {
+          sourceLabel: 'Documento da IA do WhatsApp',
+          title: 'contrato.md',
+          text: 'A multa é de 20%.',
+        },
+      ])
+
+    expectOk(await generate())
+
+    const system = systemPrompt(chat)
+    expect(system).toContain(
+      `### contrato.md\n${fenced('A multa é de 20%.', 'knowledge_document')}`,
+    )
+    expect(system).not.toContain('aaaa')
+    fromDocuments.mockRestore()
   })
 
   it('should omit the knowledge base when its lookup fails', async () => {

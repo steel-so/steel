@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto'
 
 export const CHUNK_TARGET_CHARS = 1_400
 export const CHUNK_OVERLAP_CHARS = 200
-export const MAX_CHUNKS_PER_SOURCE = 40
+export const MAX_CHUNKS_PER_SOURCE = 60
 
 /** Collapses runs of spaces and blank lines; keeps single line breaks. */
 export function normalizeKnowledgeText(text: string): string {

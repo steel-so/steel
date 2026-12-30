@@ -28,6 +28,21 @@ export interface AiKnowledgeSearchResponseDTO {
   tookMs: number
 }
 
+/** One source as a model reads it: whole chunks, not an excerpt. */
+export interface AiKnowledgePassageDTO {
+  sourceType: AiKnowledgeSourceTypeDTO
+  sourceLabel: string
+  title: string
+  text: string
+  href: string
+  updatedAt: string
+}
+
+export interface AiKnowledgePassagesDTO {
+  mode: 'hybrid' | 'text'
+  passages: AiKnowledgePassageDTO[]
+}
+
 /** A source cited by a Steel AI answer (`steel_search` result). */
 export interface AiCitationDTO {
   sourceType: AiKnowledgeSourceTypeDTO

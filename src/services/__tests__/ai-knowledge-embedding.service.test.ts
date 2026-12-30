@@ -264,6 +264,17 @@ describe('AiKnowledgeEmbeddingService.embedQuery', () => {
     )
   })
 
+  it('should never send personal data to the provider', async () => {
+    await AiKnowledgeEmbeddingService.embedQuery(
+      WS,
+      null,
+      'boleto do CPF 529.982.247-25',
+    )
+    const [[sent]] = embed.mock.calls.slice(-1)[0]
+    expect(sent).toContain('boleto')
+    expect(sent).not.toContain('529')
+  })
+
   it('should fall back to text with the reason', async () => {
     platform.getEmbeddingsEnabled.mockResolvedValueOnce(false)
     expect(

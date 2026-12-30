@@ -26,7 +26,11 @@ import type {
   KnowledgeWikiPageRow,
   KnowledgeZapDocumentRow,
 } from '@/src/repositories/ai-knowledge-source.repository'
-import type { AiCitationDTO, AiKnowledgeResultDTO } from '@/types/ai-knowledge'
+import type {
+  AiCitationDTO,
+  AiKnowledgePassageDTO,
+  AiKnowledgeResultDTO,
+} from '@/types/ai-knowledge'
 
 /**
  * Source rows → `KnowledgeDocument` (what gets chunked), documents →
@@ -295,6 +299,21 @@ export function toAiKnowledgeResultDTO(
       ...(entry.ranks.text !== undefined ? (['text'] as const) : []),
       ...(entry.ranks.vector !== undefined ? (['vector'] as const) : []),
     ],
+  }
+}
+
+export function toAiKnowledgePassageDTO(
+  chunk: KnowledgeChunkHit,
+  text: string,
+  slug: string,
+): AiKnowledgePassageDTO {
+  return {
+    sourceType: chunk.sourceType,
+    sourceLabel: KNOWLEDGE_SOURCES[chunk.sourceType].label,
+    title: chunk.title,
+    text,
+    href: `/${slug}${chunk.path}`,
+    updatedAt: chunk.sourceUpdatedAt.toISOString(),
   }
 }
 

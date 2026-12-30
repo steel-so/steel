@@ -7,7 +7,9 @@ import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory
 import { createFakeWorkspaceModuleAccess } from '@/src/__tests__/factories/workspace-module-access.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError } from '@/src/errors'
+import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import { err, ok } from '@/src/lib/result'
+import { AI_KNOWLEDGE_MAX_LIMIT } from '@/src/schemas/ai-knowledge.schema'
 
 vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/workspace.repository')
@@ -428,5 +430,67 @@ describe('AiKnowledgeSearchService.search', () => {
     )
     await AiKnowledgeSearchService.search(USER, WS, { q: 'impressora' })
     expect(sources.sdTickets).not.toHaveBeenCalled()
+  })
+})
+
+describe('AiKnowledgeSearchService.findPassages', () => {
+  it('should hand over the sentence an excerpt would cut off', async () => {
+    const answer = 'A multa por cancelamento é de 20% das mensalidades.'
+    const content = `Contrato ${'de prestação de serviços '.repeat(40)}${answer}`
+    chunks.searchText.mockResolvedValue(
+      ok([createFakeKnowledgeHit({ sourceId: 'w1', content })]),
+    )
+
+    const [excerpt] = expectOk(
+      await AiKnowledgeSearchService.search(USER, WS, { q: 'contrato' }),
+    ).results
+    const [passage] = expectOk(
+      await AiKnowledgeSearchService.findPassages(USER, WS, { q: 'contrato' }),
+    ).passages
+
+    expect(excerpt.snippet).not.toContain(answer)
+    expect(passage.text).toContain(answer)
+    expect(passage.href).toBe('/demo/wiki/page1')
+  })
+
+  it('should fit the largest search in one tool result, links included', async () => {
+    chunks.searchText.mockResolvedValue(
+      ok(
+        Array.from({ length: 40 }, (_, i) =>
+          createFakeKnowledgeHit({
+            id: `c${i}`,
+            sourceId: `w${i % 20}`,
+            chunkIndex: i,
+            title: 'Política de férias e licenças',
+            content: 'Férias não são cumulativas.\n'.repeat(50),
+          }),
+        ),
+      ),
+    )
+    const found = expectOk(
+      await AiKnowledgeSearchService.findPassages(USER, WS, {
+        q: 'férias',
+        limit: AI_KNOWLEDGE_MAX_LIMIT,
+      }),
+    )
+    const text = serializeToolResult({
+      status: 'done',
+      data: {
+        mode: found.mode,
+        results: found.passages.map((p, i) => ({ ref: i + 1, ...p })),
+      },
+    })
+
+    expect(found.passages).toHaveLength(AI_KNOWLEDGE_MAX_LIMIT)
+    expect(found.passages.every((p) => p.text.length > 0)).toBe(true)
+    expect(JSON.parse(text)).not.toHaveProperty('truncated')
+  })
+
+  it('should pass a refusal through', async () => {
+    aiSettings.findByWorkspace.mockResolvedValue(err(databaseError()))
+    expectErr(
+      await AiKnowledgeSearchService.findPassages(USER, WS, { q: 'férias' }),
+      'DATABASE_ERROR',
+    )
   })
 })
