@@ -98,7 +98,9 @@ describe('<WhatsappContactsPage />', () => {
     })
     await waitFor(() => expect(screen.queryByText('5521988887777')).toBeNull())
     expect(
-      fetchSpy.mock.calls.some(([url]) => String(url).endsWith('?search=ana')),
+      fetchSpy.mock.calls.some(([url]) =>
+        String(url).includes('?search=ana&limit='),
+      ),
     ).toBe(true)
   })
 
