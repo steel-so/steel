@@ -19,6 +19,7 @@ import {
   applyTemplateSendExtras,
   templateSentText,
 } from '@/src/lib/whatsapp/template-send'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { toWhatsAppConversationDTO } from '@/src/mappers/whatsapp-conversation.mapper'
 import { toWhatsAppMessageDTO } from '@/src/mappers/whatsapp-message.mapper'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
@@ -52,6 +53,7 @@ import {
   resolveConversationScope,
 } from './whatsapp-conversation-scope.service'
 import { WhatsAppSlaService } from './whatsapp-sla.service'
+import { WhatsAppTranscriptionService } from './whatsapp-transcription.service'
 
 /**
  * Module member with the permission + their conversation visibility
@@ -173,6 +175,7 @@ async function finalizeOutboundMessage(input: {
     conversationId: input.conversationId,
     message: dto,
   })
+  await enqueueTranscription(message.value)
 
   const freshConversation = await WhatsAppConversationRepository.findById(
     input.conversationId,
@@ -601,6 +604,34 @@ export const WhatsAppMessageService = {
       providerMessageId: sendResult.value.providerMessageId,
       contactPayload,
     })
+  },
+
+  /** Transcribes one audio message on demand (old audios, failed attempts). */
+  async transcribe(
+    actorId: string,
+    workspaceId: string,
+    conversationId: string,
+    messageId: string,
+  ): Promise<Result<WhatsAppMessageDTO>> {
+    const scope = await authorizeMessages(actorId, workspaceId, 'CREATE')
+    if (!scope.ok) return scope
+
+    const conversation = await loadVisibleConversation(
+      scope.value,
+      workspaceId,
+      conversationId,
+    )
+    if (!conversation.ok) return conversation
+
+    const target = await WhatsAppMessageRepository.findById(messageId)
+    if (!target.ok) return target
+    if (
+      target.value?.conversationId !== conversationId ||
+      target.value.deletedAt
+    ) {
+      return err(whatsappMessageNotFound())
+    }
+    return WhatsAppTranscriptionService.request(target.value)
   },
 
   async remove(

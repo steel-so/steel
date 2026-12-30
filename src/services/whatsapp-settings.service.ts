@@ -128,6 +128,8 @@ export const WhatsAppSettingsService = {
         dto.callRecordingRetentionDays ?? current.callRecordingRetentionDays,
       callTranscriptionEnabled:
         dto.callTranscriptionEnabled ?? current.callTranscriptionEnabled,
+      audioTranscriptionEnabled:
+        dto.audioTranscriptionEnabled ?? current.audioTranscriptionEnabled,
       closeStatusMinSelections,
       closeStatusMaxSelections,
       businessHoursEnabled,
@@ -175,6 +177,7 @@ export const WhatsAppSettingsService = {
         callRecordingEnabled: saved.value.callRecordingEnabled,
         callRecordingRetentionDays: saved.value.callRecordingRetentionDays,
         callTranscriptionEnabled: saved.value.callTranscriptionEnabled,
+        audioTranscriptionEnabled: saved.value.audioTranscriptionEnabled,
         closeStatusMinSelections: saved.value.closeStatusMinSelections,
         closeStatusMaxSelections: saved.value.closeStatusMaxSelections,
         businessHoursEnabled: saved.value.businessHoursEnabled,

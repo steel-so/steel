@@ -14,6 +14,9 @@ vi.mock('@/src/lib/whatsapp/media', () => ({
 vi.mock('@/src/lib/whatsapp/realtime', () => ({
   publishWhatsAppEvent: vi.fn(async () => undefined),
 }))
+vi.mock('@/src/lib/whatsapp/transcription-queue', () => ({
+  enqueueTranscription: vi.fn(async () => true),
+}))
 
 import { storageError } from '@/src/errors'
 import {
@@ -21,6 +24,7 @@ import {
   resolveInboundMediaSource,
 } from '@/src/lib/whatsapp/media'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
 import { WhatsAppMediaService } from '../whatsapp-media.service'
@@ -51,6 +55,41 @@ function arrange() {
 }
 
 describe('WhatsAppMediaService.downloadInboundMedia()', () => {
+  it.each([
+    ['COMMUNICATION', 1],
+    ['SERVICE_DESK', 0],
+  ] as const)(
+    'queues the transcription of a %s audio %i time(s)',
+    async (module, times) => {
+      vi.mocked(enqueueTranscription).mockClear()
+      arrange()
+      mockedConversationRepo.findByIdWithConnection.mockResolvedValue(
+        ok({
+          ...createFakeWhatsAppConversation({ id: 'conv1' }),
+          connection: createFakeWhatsAppConnection({
+            provider: 'META',
+            module,
+          }),
+        }),
+      )
+      mockedResolve.mockResolvedValue({ url: 'https://meta/x' })
+      mockedDownload.mockResolvedValue(
+        ok({ url: 'https://cdn/ws1/a.ogg', contentType: 'audio/ogg' }),
+      )
+      const audio = createFakeWhatsAppMessage({
+        id: 'm1',
+        type: 'AUDIO',
+        mediaUrl: 'https://cdn/ws1/a.ogg',
+      })
+      mockedMessageRepo.update.mockResolvedValue(ok(audio))
+
+      expectOk(await WhatsAppMediaService.downloadInboundMedia('m1'))
+
+      expect(enqueueTranscription).toHaveBeenCalledTimes(times)
+      if (times) expect(enqueueTranscription).toHaveBeenCalledWith(audio)
+    },
+  )
+
   it('should skip messages without media', async () => {
     mockedMessageRepo.findById.mockResolvedValue(
       ok(createFakeWhatsAppMessage({ mediaUrl: null })),

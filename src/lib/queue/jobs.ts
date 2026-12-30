@@ -6,6 +6,7 @@ export const QueueName = {
   WhatsappMedia: 'whatsapp-media',
   WhatsappAiReply: 'whatsapp-ai-reply',
   WhatsappSentiment: 'whatsapp-sentiment',
+  WhatsappTranscription: 'whatsapp-transcription',
   WhatsappBroadcast: 'whatsapp-broadcast',
   WhatsappTemplateSync: 'whatsapp-template-sync',
   WhatsappConversationLifecycle: 'whatsapp-conversation-lifecycle',
@@ -203,6 +204,22 @@ export type WhatsappSentimentJob =
 
 export type WhatsappSentimentJobPayload = {
   [WhatsappSentimentJob.AnalyzeMessage]: { messageId: string }
+}
+
+/** Audio messages turned into text (ADR 0106). */
+export const WhatsappTranscriptionJob = {
+  TranscribeMessage: 'transcribe-message',
+} as const
+
+export type WhatsappTranscriptionJob =
+  (typeof WhatsappTranscriptionJob)[keyof typeof WhatsappTranscriptionJob]
+
+export type WhatsappTranscriptionJobPayload = {
+  [WhatsappTranscriptionJob.TranscribeMessage]: {
+    messageId: string
+    /** Someone asked for it: runs with the automatic switch off too. */
+    requested: boolean
+  }
 }
 
 export const WhatsappBroadcastJob = {

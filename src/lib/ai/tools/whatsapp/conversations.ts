@@ -307,7 +307,9 @@ export const zapConversationSummaryContextTool: SteelAiTool<SummaryArgs> = {
       const body =
         'text' in c
           ? (c.text ?? '')
-          : `[${c.type.toLowerCase()}]${c.caption ? ` ${c.caption}` : ''}`
+          : [`[${c.type.toLowerCase()}]`, c.caption, c.transcript]
+              .filter(Boolean)
+              .join(' ')
       return `[${c.at}] ${authors[c.author as keyof typeof authors]}: ${body}`
     })
 

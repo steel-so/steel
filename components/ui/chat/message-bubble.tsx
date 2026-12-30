@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/chat/quoted-message-preview'
 import { cn } from '@/lib/utils'
 import { explainSendFailure } from '@/src/lib/whatsapp/failure-reason'
+import { TRANSCRIPT_LABEL } from '@/src/lib/whatsapp/transcript'
 import type { WhatsAppMessageDTO } from '@/types/whatsapp-message'
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
@@ -172,6 +173,84 @@ function MessageButtons({ message }: { message: WhatsAppMessageDTO }) {
   )
 }
 
+const FOLDED_TRANSCRIPT_CHARS = 320
+
+function TranscriptAction({
+  children,
+  ...props
+}: React.ComponentProps<'button'>) {
+  return (
+    <button
+      type='button'
+      className='w-fit cursor-pointer rounded-sm font-medium text-xs underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-current'
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Under the player of an audio message: what is said in it. */
+function MessageTranscript({
+  message,
+  onTranscribe,
+}: {
+  message: WhatsAppMessageDTO
+  onTranscribe?: (messageId: string) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  if (message.type !== 'AUDIO') return null
+  const { transcript, transcriptStatus } = message
+
+  if (transcript) {
+    const isLong = transcript.length > FOLDED_TRANSCRIPT_CHARS
+    return (
+      <div className='mb-1 flex max-w-64 flex-col gap-0.5'>
+        <p className='text-[10px] opacity-80'>{TRANSCRIPT_LABEL}</p>
+        <p
+          className={cn(
+            'whitespace-pre-wrap break-words',
+            isLong && !expanded && 'line-clamp-6',
+          )}
+        >
+          {transcript}
+        </p>
+        {isLong && (
+          <TranscriptAction
+            aria-expanded={expanded}
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? 'Ver menos' : 'Ver mais'}
+          </TranscriptAction>
+        )}
+      </div>
+    )
+  }
+
+  if (transcriptStatus === 'PENDING') {
+    return (
+      <p role='status' className='mb-1 text-xs opacity-80'>
+        Transcrevendo…
+      </p>
+    )
+  }
+  if (transcriptStatus === 'EMPTY') {
+    return <p className='mb-1 text-xs opacity-80'>Sem fala no áudio</p>
+  }
+  if (!message.mediaUrl || !onTranscribe) return null
+  const failed = transcriptStatus === 'FAILED'
+  return (
+    <div className='mb-1 flex max-w-64 flex-wrap items-center gap-x-2 text-xs'>
+      {failed && (
+        <span className='opacity-80'>Não foi possível transcrever</span>
+      )}
+      <TranscriptAction onClick={() => onTranscribe(message.id)}>
+        {failed ? 'Tentar de novo' : 'Transcrever'}
+      </TranscriptAction>
+    </div>
+  )
+}
+
 /** Under a failed OUT message: what happened, what to do, and the way out. */
 function MessageFailure({
   message,
@@ -221,6 +300,7 @@ export function MessageBubble({
   onDelete,
   onResend,
   onUseTemplate,
+  onTranscribe,
   onStartConversationWithContact,
 }: {
   message: WhatsAppMessageDTO
@@ -233,6 +313,8 @@ export function MessageBubble({
   onResend?: (message: WhatsAppMessageDTO) => void
   /** Failed by the 24h window: open the template picker. */
   onUseTemplate?: () => void
+  /** Audio with no transcript yet: ask for one. */
+  onTranscribe?: (messageId: string) => void
   onStartConversationWithContact?: (contact: {
     name: string
     waId: string
@@ -306,6 +388,10 @@ export function MessageBubble({
               <MessageBubbleMedia
                 message={message}
                 onOpenLightbox={setLightboxMedia}
+              />
+              <MessageTranscript
+                message={message}
+                onTranscribe={onTranscribe}
               />
               {isButtonClick && (
                 <p className='flex items-center gap-1.5'>

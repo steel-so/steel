@@ -22,6 +22,7 @@ export const AI_USAGE_FEATURE_KEYS = [
   'PROACTIVE_DIGEST',
   'VOICE_AGENT',
   'QA_REVIEW',
+  'WHATSAPP_TRANSCRIPTION',
 ] as const
 export type AiUsageFeatureKey = (typeof AI_USAGE_FEATURE_KEYS)[number]
 
@@ -42,6 +43,7 @@ export const AI_USAGE_FEATURE_LABELS: Record<AiUsageFeatureKey, string> = {
   PROACTIVE_DIGEST: 'Resumo diário da IA',
   VOICE_AGENT: 'Atendente de voz (URA)',
   QA_REVIEW: 'QA automático dos atendimentos',
+  WHATSAPP_TRANSCRIPTION: 'Transcrição de áudios do WhatsApp',
 }
 
 /** `PLATFORM` = no module (platform tools, or a call that used no tool). */
@@ -85,6 +87,7 @@ const FEATURE_MODULE: Record<
   PROACTIVE_DIGEST: null,
   VOICE_AGENT: 'COMMUNICATION',
   QA_REVIEW: null,
+  WHATSAPP_TRANSCRIPTION: 'COMMUNICATION',
 }
 
 /** Scope of a ledger row: its module, else the feature's, else platform. */

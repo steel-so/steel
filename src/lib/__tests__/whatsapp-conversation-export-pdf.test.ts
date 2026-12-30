@@ -37,6 +37,14 @@ describe('conversationPdfMessageText', () => {
     ).toBe('[imagem]')
   })
 
+  it('brings what was said in an audio', () => {
+    expect(
+      conversationPdfMessageText(
+        message({ type: 'AUDIO', text: null, transcript: 'Bom dia' }),
+      ),
+    ).toBe('[áudio] Transcrição automática: "Bom dia"')
+  })
+
   it('keeps the caption after the media marker', () => {
     expect(
       conversationPdfMessageText(
@@ -78,6 +86,23 @@ describe('buildWhatsAppConversationPdf', () => {
     const bytes = file.body as Uint8Array
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe('%PDF-')
     expect(bytes.length).toBeGreaterThan(500)
+  }, 30_000)
+
+  it('breaks a transcript longer than a page instead of cutting it', async () => {
+    const file = await buildWhatsAppConversationPdf({
+      ...input,
+      messages: [
+        message({
+          type: 'AUDIO',
+          text: null,
+          transcript: 'Preciso remarcar a visita. '.repeat(600),
+        }),
+      ],
+    })
+    const pages = Buffer.from(file.body as Uint8Array)
+      .toString('latin1')
+      .match(/\/Type \/Page\b(?!s)/g)
+    expect(pages?.length).toBeGreaterThan(2)
   }, 30_000)
 
   it('renders a conversation without messages', async () => {

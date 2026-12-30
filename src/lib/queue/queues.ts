@@ -11,6 +11,8 @@ import {
   type AiProactiveJobPayload,
   type AiUsageWeeklyEmailJob,
   type AiUsageWeeklyEmailJobPayload,
+  type ApolloKeywordValidationJob,
+  type ApolloKeywordValidationJobPayload,
   type ChangelogJob,
   type ChangelogJobPayload,
   type CrmApolloImportJob,
@@ -21,8 +23,6 @@ import {
   type CrmCampaignsJobPayload,
   type CrmCnpjEnrichmentJob,
   type CrmCnpjEnrichmentJobPayload,
-  type ApolloKeywordValidationJob,
-  type ApolloKeywordValidationJobPayload,
   type CrmCompetitorSyncJob,
   type CrmCompetitorSyncJobPayload,
   type CrmDealsJob,
@@ -148,6 +148,8 @@ import {
   type WhatsappSentimentJobPayload,
   type WhatsappTemplateSyncJob,
   type WhatsappTemplateSyncJobPayload,
+  type WhatsappTranscriptionJob,
+  type WhatsappTranscriptionJobPayload,
   type WorkspaceExportJob,
   type WorkspaceExportJobPayload,
   type WorkspaceIntegrationsJob,
@@ -166,6 +168,7 @@ let accountLifecycleQueue: Queue | null = null
 let dataExportQueue: Queue | null = null
 let trialLifecycleQueue: Queue | null = null
 let whatsappMediaQueue: Queue | null = null
+let whatsappTranscriptionQueue: Queue | null = null
 let whatsappAiReplyQueue: Queue | null = null
 let whatsappButtonActionsQueue: Queue | null = null
 let satisfactionSurveyQueue: Queue | null = null
@@ -409,6 +412,24 @@ export function getWhatsappSentimentQueue(): Queue<
   >
 }
 
+export function getWhatsappTranscriptionQueue(): Queue<
+  WhatsappTranscriptionJobPayload[WhatsappTranscriptionJob],
+  unknown,
+  WhatsappTranscriptionJob
+> {
+  if (!whatsappTranscriptionQueue) {
+    whatsappTranscriptionQueue = new Queue(QueueName.WhatsappTranscription, {
+      connection: getQueueConnection(),
+      defaultJobOptions,
+    })
+  }
+  return whatsappTranscriptionQueue as Queue<
+    WhatsappTranscriptionJobPayload[WhatsappTranscriptionJob],
+    unknown,
+    WhatsappTranscriptionJob
+  >
+}
+
 export function getWhatsappBroadcastQueue(): Queue<
   WhatsappBroadcastJobPayload[WhatsappBroadcastJob],
   unknown,
@@ -541,10 +562,13 @@ export function getApolloKeywordValidationQueue(): Queue<
   ApolloKeywordValidationJob
 > {
   if (!apolloKeywordValidationQueue) {
-    apolloKeywordValidationQueue = new Queue(QueueName.ApolloKeywordValidation, {
-      connection: getQueueConnection(),
-      defaultJobOptions: { ...defaultJobOptions, attempts: 1 },
-    })
+    apolloKeywordValidationQueue = new Queue(
+      QueueName.ApolloKeywordValidation,
+      {
+        connection: getQueueConnection(),
+        defaultJobOptions: { ...defaultJobOptions, attempts: 1 },
+      },
+    )
   }
   return apolloKeywordValidationQueue as Queue<
     ApolloKeywordValidationJobPayload[ApolloKeywordValidationJob],
@@ -1528,6 +1552,7 @@ const QUEUE_GETTERS: Record<QueueName, () => unknown> = {
   [QueueName.WhatsappMedia]: getWhatsappMediaQueue,
   [QueueName.WhatsappAiReply]: getWhatsappAiReplyQueue,
   [QueueName.WhatsappSentiment]: getWhatsappSentimentQueue,
+  [QueueName.WhatsappTranscription]: getWhatsappTranscriptionQueue,
   [QueueName.WhatsappBroadcast]: getWhatsappBroadcastQueue,
   [QueueName.WhatsappTemplateSync]: getWhatsappTemplateSyncQueue,
   [QueueName.WhatsappConversationLifecycle]:

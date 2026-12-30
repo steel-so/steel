@@ -46,5 +46,8 @@ export interface WhatsAppMessageDTO {
   buttonPayload: string | null
   /** Provider detail of a FAILED message ("131047: Re-engagement message"). */
   failureReason?: string | null
+  /** What is said in an AUDIO message (machine transcript). */
+  transcript?: string | null
+  transcriptStatus?: 'PENDING' | 'DONE' | 'EMPTY' | 'FAILED' | null
   createdAt: string
 }

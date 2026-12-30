@@ -1,5 +1,6 @@
 import type { WhatsAppMessage } from '@prisma/client'
 import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
+import { readableText } from '@/src/lib/whatsapp/transcript'
 
 /** Tones the agent can rewrite a draft in (Z7). */
 export const WHATSAPP_COPILOT_TONES = [
@@ -51,7 +52,7 @@ export function transcriptLine(
   message: Pick<
     WhatsAppMessage,
     'direction' | 'type' | 'text' | 'sentByAi' | 'deletedAt'
-  >,
+  > & { transcript?: string | null },
 ): string | null {
   if (message.deletedAt) return null
   const who =
@@ -60,7 +61,7 @@ export function transcriptLine(
       : message.sentByAi
         ? 'Assistente (IA)'
         : 'Atendente'
-  const text = message.text?.trim()
+  const text = readableText(message)
   const body = text
     ? text.slice(0, MESSAGE_CHAR_CAP)
     : (MEDIA_LABEL[message.type] ?? null)

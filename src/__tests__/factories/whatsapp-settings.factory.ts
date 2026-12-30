@@ -22,6 +22,7 @@ export function createFakeWhatsAppSettings(
     callRecordingNotice: null,
     callRecordingRetentionDays: 90,
     callTranscriptionEnabled: true,
+    audioTranscriptionEnabled: true,
     closeStatusMinSelections: 0,
     closeStatusMaxSelections: 1,
     businessHoursEnabled: false,

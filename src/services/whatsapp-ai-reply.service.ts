@@ -320,6 +320,7 @@ async function describeMessageContent(
   triggerMessageId: string,
   readMedia: boolean,
 ): Promise<string | AiContentPart[]> {
+  if (message.transcript) return `[áudio transcrito] ${message.transcript}`
   const isTrigger = message.id === triggerMessageId
   if (
     !readMedia ||

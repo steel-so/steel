@@ -92,6 +92,7 @@ export function createFakeArchiveMessage(
     type: 'TEXT',
     text: 'Olá',
     mediaUrl: null,
+    transcript: null,
     sentByAi: false,
     senderUserId: null,
     senderUser: null,

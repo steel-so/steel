@@ -26,6 +26,8 @@ export function createFakeWhatsAppMessage(
     sentiment: null,
     sentimentScore: null,
     failureReason: null,
+    transcript: null,
+    transcriptStatus: null,
     deletedAt: null,
     createdAt: now,
     updatedAt: now,

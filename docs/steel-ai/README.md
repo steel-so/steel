@@ -257,6 +257,17 @@ Decisões: [ADR 0041](../adr/0041-ai-guardrails-pii-injection-auto-reply-limits.
 - **Uso**: o classificador opcional entra no razão como `AI_GUARDRAIL` (rótulo "Proteções da IA (classificador)").
 
 
+## Transcrição dos áudios do WhatsApp (30/12/2026)
+
+Decisão: [ADR 0106](../adr/0106-transcricao-dos-audios-do-whatsapp.md).
+
+- **Fluxo**: o áudio salvo (`WhatsAppMediaService` na entrada; `WhatsAppMessageService` e `WhatsAppQuickReplyService` na saída) enfileira `whatsapp-transcription` → `WhatsAppTranscriptionService.process` → `gpt-transcribe` → `WhatsAppMessage.transcript` + `transcriptStatus` (`PENDING`, `DONE`, `EMPTY`, `FAILED`) → SSE `message.updated`.
+- **Automática**: `WhatsAppSettings.audioTranscriptionEnabled` (padrão ligado), só na Comunicação. **Sob demanda**: `POST .../whatsapp/conversations/{id}/messages/{messageId}/transcription`, mesmo com a automática desligada.
+- **Falhas**: 3 tentativas pela fila; na última, `FAILED`. A automática sem Steel AI, chave da OpenAI ou cota não marca nada; a pedida por alguém vira `FAILED`.
+- **Formato**: vem do conteúdo (`src/lib/whatsapp/transcript.ts`), porque a Z-API guarda áudio como `.bin`, que a API recusa pelo nome.
+- **Uso** no razão como `WHATSAPP_TRANSCRIPTION`, por minuto.
+- **Quem lê**: conversa, exportações TXT/CSV/PDF, arquivamento, copiloto, chamado aberto da conversa, insights, resposta automática e ferramentas do Steel AI.
+
 ## Voz no PABX — ligação vira informação (frente 4, fase 1, 18/10/2026)
 
 Decisão: [ADR 0043](../adr/0043-pabx-call-recording-transcription-and-summary.md). Instalação no PABX: [runbook](../runbooks/pabx-call-recording.md).

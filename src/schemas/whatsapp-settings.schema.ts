@@ -81,6 +81,8 @@ export const UpdateWhatsAppSettingsSchema = z.object({
     )
     .optional(),
   callTranscriptionEnabled: z.boolean().optional(),
+  /** Transcrição dos áudios enviados e recebidos (ADR 0106). */
+  audioTranscriptionEnabled: z.boolean().optional(),
 
   /** Quantos status de fechamento o atendente escolhe (mínimo 0 = opcional). */
   closeStatusMinSelections: z

@@ -9,6 +9,7 @@ import {
   matchCatalogProduct,
   parseInsightsResponse,
 } from '@/src/lib/whatsapp/conversation-insights'
+import { readableText } from '@/src/lib/whatsapp/transcript'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppConversationInsightsRepository } from '@/src/repositories/whatsapp-conversation-insights.repository'
@@ -46,13 +47,14 @@ export const WhatsAppInsightsService = {
     )
     if (!latest.ok) return latest
     const transcript = latest.value
-      .filter((m) => m.text?.trim())
+      .filter(readableText)
       .reverse()
       .map(
-        (m) => `${m.direction === 'IN' ? 'Cliente' : 'Atendimento'}: ${m.text}`,
+        (m) =>
+          `${m.direction === 'IN' ? 'Cliente' : 'Atendimento'}: ${readableText(m)}`,
       )
       .join('\n')
-    if (!latest.value.some((m) => m.direction === 'IN' && m.text?.trim())) {
+    if (!latest.value.some((m) => m.direction === 'IN' && readableText(m))) {
       return ok(null)
     }
 

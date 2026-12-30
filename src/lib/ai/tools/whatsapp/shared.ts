@@ -178,6 +178,7 @@ export function compactMessage(message: WhatsAppMessageDTO) {
     ...(isText
       ? { text: truncate(message.text) }
       : { caption: truncate(message.text) }),
+    ...(message.transcript ? { transcript: truncate(message.transcript) } : {}),
     ...(message.direction === 'OUT' ? { status: message.status } : {}),
   }
 }

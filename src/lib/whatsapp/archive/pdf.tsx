@@ -10,6 +10,7 @@ import {
   type ExportableWhatsAppMessage,
   senderLabel,
   TYPE_PLACEHOLDER,
+  transcriptText,
 } from '@/src/lib/whatsapp/conversation-export'
 import { formatWaId } from '@/src/lib/whatsapp/phone'
 import {
@@ -121,6 +122,8 @@ export function atendimentoMessageText(message: AtendimentoPdfMessage): string {
   }
   const text = message.text?.trim()
   if (text) parts.push(text)
+  const transcript = transcriptText(message)
+  if (transcript) parts.push(transcript)
   return toPdfSafeText(parts.join(' ') || '—')
 }
 
