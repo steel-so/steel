@@ -115,6 +115,7 @@ export type QueueWhatsAppAiCampaignInput =
   | { contactIds: string[] }
   | {
       rows: { phone: string; name?: string; values: Record<string, string> }[]
+      contactFields?: Record<string, string>
     }
 
 export function useQueueWhatsAppAiCampaign(workspaceId: string, id: string) {
@@ -128,6 +129,7 @@ export function useQueueWhatsAppAiCampaign(workspaceId: string, id: string) {
           requeued: number
           rejected: number
           optedOut: number
+          invalidFields: number
         }
       >(
         `${base(workspaceId)}/${id}/recipients`,
@@ -139,6 +141,9 @@ export function useQueueWhatsAppAiCampaign(workspaceId: string, id: string) {
       queryClient.invalidateQueries({
         queryKey: [...CAMPAIGN_KEY(workspaceId, id), 'recipients'],
       })
+      for (const key of ['whatsapp-contacts', 'whatsapp-contact-fields']) {
+        queryClient.invalidateQueries({ queryKey: [key, workspaceId] })
+      }
     },
   })
 }

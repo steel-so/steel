@@ -18,6 +18,8 @@ export const AI_CAMPAIGN_MAX_WEBHOOK_FIELDS = 10
 export const AI_CAMPAIGN_MAX_QUEUE = 10_000
 export const AI_CAMPAIGN_MAX_IMPORT_ROWS = 5000
 export const AI_CAMPAIGN_FOLLOW_UP_MAX_HOURS = 168
+/** `contactFields` target that creates a contact field named as the column. */
+export const AI_CAMPAIGN_NEW_CONTACT_FIELD = 'new'
 
 // ─── Variáveis do template ────────────────────────────────────────────────
 
@@ -265,8 +267,10 @@ export const UpdateWhatsAppAiCampaignSchema = z
       )
       .optional(),
     aiReplies: z.boolean().optional(),
-    /** Pula contatos que a checagem "tem zap?" marcou sem WhatsApp. */
+    /** Confere cada número antes do envio e pula quem não tem WhatsApp. */
     skipNoWhatsapp: z.boolean().optional(),
+    /** Equipe das conversas que a campanha abrir (`null` = nenhuma). */
+    teamId: z.string().min(1).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Informe ao menos um campo para alterar',
@@ -306,6 +310,13 @@ export const QueueWhatsAppAiCampaignSchema = z
         AI_CAMPAIGN_MAX_IMPORT_ROWS,
         `Importe até ${AI_CAMPAIGN_MAX_IMPORT_ROWS} linhas por vez`,
       )
+      .optional(),
+    /**
+     * Com `rows`: coluna da planilha → id do campo de contato que recebe o
+     * valor, ou `new` para criar um campo com o nome da coluna.
+     */
+    contactFields: z
+      .record(z.string().min(1).max(100), z.string().min(1))
       .optional(),
   })
   .refine(

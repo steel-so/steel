@@ -109,6 +109,55 @@ describe('WhatsAppAiCampaignRepository', () => {
     expect(next?.values).toEqual({ valor: 'R$ 10' })
   })
 
+  it('should fail only the latest send of a recipient, once', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    const contact = await seedContact(workspace.id)
+    await WhatsAppAiCampaignRepository.addRecipients(campaign.id, [
+      { contactId: contact.id },
+    ])
+    await prisma.whatsAppAiCampaignRecipient.updateMany({
+      where: { campaignId: campaign.id },
+      data: {
+        status: 'SENT',
+        conversationId: 'conv1',
+        providerMessageId: 'wamid.new',
+        openedConversation: true,
+      },
+    })
+    const fail = (providerMessageId: string) =>
+      WhatsAppAiCampaignRepository.failSentRecipient({
+        conversationId: 'conv1',
+        providerMessageId,
+        errorMessage: 'Sem WhatsApp',
+      })
+
+    expect(expectOk(await fail('wamid.old'))).toBeNull()
+    expect(expectOk(await fail('wamid.new'))).toMatchObject({
+      status: 'FAILED',
+      errorMessage: 'Sem WhatsApp',
+      openedConversation: true,
+    })
+    expect(expectOk(await fail('wamid.new'))).toBeNull()
+  })
+
+  it('should skip numbers without WhatsApp by default and survive its team', async () => {
+    const { workspace, campaign } = await seedFixtures()
+    expect(campaign.skipNoWhatsapp).toBe(true)
+    const team = await prisma.whatsAppTeam.create({
+      data: { workspaceId: workspace.id, name: 'Cobrança' },
+    })
+    expectOk(
+      await WhatsAppAiCampaignRepository.update(campaign.id, {
+        teamId: team.id,
+      }),
+    )
+    await prisma.whatsAppTeam.delete({ where: { id: team.id } })
+    const after = expectOk(
+      await WhatsAppAiCampaignRepository.findById(campaign.id, workspace.id),
+    )
+    expect(after?.teamId).toBeNull()
+  })
+
   it('should requeue processed contacts and keep their send on clear', async () => {
     const { workspace, campaign } = await seedFixtures()
     const sent = await seedContact(workspace.id)

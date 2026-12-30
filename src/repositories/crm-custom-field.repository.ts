@@ -10,6 +10,8 @@ import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
 
+const REPLACE_CHUNK = 1000
+
 export const CrmCustomFieldDefinitionRepository = {
   async listByWorkspace(
     workspaceId: string,
@@ -243,6 +245,41 @@ export const CrmCustomFieldValueRepository = {
       return ok(undefined)
     } catch (error) {
       return err(dbError('Failed to apply CRM custom field values', error))
+    }
+  },
+
+  /** Sets the values of many records at once (spreadsheet import). */
+  async replaceMany(
+    writes: {
+      definitionId: string
+      recordId: string
+      value: string | number | boolean
+    }[],
+  ): Promise<Result<void>> {
+    try {
+      const byDefinition = new Map<string, typeof writes>()
+      for (const write of writes) {
+        const group = byDefinition.get(write.definitionId) ?? []
+        group.push(write)
+        byDefinition.set(write.definitionId, group)
+      }
+      for (const [definitionId, group] of byDefinition) {
+        for (let start = 0; start < group.length; start += REPLACE_CHUNK) {
+          const chunk = group.slice(start, start + REPLACE_CHUNK)
+          await prisma.$transaction([
+            prisma.crmCustomFieldValue.deleteMany({
+              where: {
+                definitionId,
+                recordId: { in: chunk.map((write) => write.recordId) },
+              },
+            }),
+            prisma.crmCustomFieldValue.createMany({ data: chunk }),
+          ])
+        }
+      }
+      return ok(undefined)
+    } catch (error) {
+      return err(dbError('Failed to replace CRM custom field values', error))
     }
   },
 }

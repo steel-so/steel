@@ -57,8 +57,10 @@ export interface WhatsAppAiCampaignDTO {
   actions: AiCampaignAction[]
   intervalSeconds: number
   aiReplies: boolean
-  /** Pula contatos sem WhatsApp (checagem "tem zap?"). */
+  /** Confere cada número antes do envio e pula quem não tem WhatsApp. */
   skipNoWhatsapp: boolean
+  /** Equipe das conversas que a campanha abre. */
+  teamId: string | null
   status: WhatsAppAiCampaignStatusDTO
   lastSentAt: string | null
   lastError: string | null

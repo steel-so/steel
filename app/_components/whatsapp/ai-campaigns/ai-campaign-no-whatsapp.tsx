@@ -12,8 +12,8 @@ import { useUpdateWhatsAppAiCampaign } from '@/src/hooks/use-whatsapp-ai-campaig
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
 
 /**
- * Checagem "tem zap?" da campanha: botão "Validar contatos" e o interruptor
- * "Pular números sem WhatsApp" (só pula quem já foi verificado sem WhatsApp).
+ * Checagem "tem zap?" da campanha: o interruptor "Pular números sem WhatsApp"
+ * (cada número é conferido antes do envio) e o botão "Validar contatos".
  */
 export function AiCampaignNoWhatsapp({
   workspaceId,
@@ -37,7 +37,7 @@ export function AiCampaignNoWhatsapp({
           </Label>
           <p className='text-muted-foreground text-xs'>
             {validation.unavailableHint ??
-              'Pula quem a checagem marcou sem WhatsApp; quem não foi verificado recebe normalmente.'}
+              'Cada número é conferido antes do envio. Quem não tem WhatsApp é pulado e não gasta uma mensagem.'}
           </p>
         </div>
         <Switch

@@ -54,7 +54,8 @@ function campaign(
     ],
     intervalSeconds: 30,
     aiReplies: true,
-    skipNoWhatsapp: false,
+    skipNoWhatsapp: true,
+    teamId: null,
     status: 'PAUSED',
     lastSentAt: null,
     lastError: null,
@@ -77,6 +78,16 @@ function campaign(
     problems: [],
     ...overrides,
   }
+}
+
+async function pickOption(name: string) {
+  const option = within(await screen.findByRole('listbox')).getByRole(
+    'option',
+    { name },
+  )
+  fireEvent.pointerDown(option)
+  fireEvent.click(option)
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
 }
 
 describe('<WhatsappAiCampaignsPage />', () => {
@@ -396,6 +407,56 @@ describe('<AiCampaignStepContacts /> "Inseridos hoje"', () => {
   })
 })
 
+describe('<AiCampaignStepContacts /> import', () => {
+  it('sends where each column goes on the contact', async () => {
+    const fetchSpy = mockFetch([
+      {
+        method: 'POST',
+        match: `${BASE}/c1/recipients`,
+        data: { ...campaign(), added: 1, requeued: 0, rejected: 0 },
+      },
+      {
+        match: '/whatsapp/contact-fields',
+        data: [
+          { id: 'f_cpf', label: 'CPF', type: 'CPF', options: [] },
+          { id: 'f_amount', label: 'Valor da parcela', type: 'TEXT' },
+        ],
+      },
+      { match: '/whatsapp/contacts', data: [] },
+      { match: BASE, data: [] },
+    ])
+    renderWithQuery(
+      <AiCampaignStepContacts
+        workspaceId='ws_1'
+        campaign={campaign()}
+        onDone={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: 'Importar planilha' }))
+    const csv =
+      'Nome;Telefone;CPF;Valor;Banco;Obs\nAna;5511999990000;52998224725;519,40;X;Y'
+    const file = new File([csv], 'base.csv', { type: 'text/csv' })
+    file.text = async () => csv
+    fireEvent.change(await screen.findByLabelText('Planilha de contatos'), {
+      target: { files: [file] },
+    })
+
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Obs' }))
+    await pickOption('Não salvar no contato')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Importar 1 contato(s)' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        fetchBody(fetchSpy, `${BASE}/c1/recipients`, 'POST'),
+      ).toMatchObject({
+        contactFields: { CPF: 'f_cpf', Valor: 'f_amount', Banco: 'new' },
+      }),
+    )
+  })
+})
+
 describe('<WhatsappAiCampaignWizard />', () => {
   function setup(data: WhatsAppAiCampaignDTO, extra: FetchRoute[] = []) {
     return mockFetch([
@@ -430,6 +491,7 @@ describe('<WhatsappAiCampaignWizard />', () => {
     const fetchSpy = setup(campaign({ status: 'DRAFT' }), [
       { method: 'PATCH', match: `${BASE}/c1`, data: campaign() },
       { match: '/whatsapp/contacts', data: [] },
+      { match: '/whatsapp/teams', data: [{ id: 'team_1', name: 'Cobrança' }] },
     ])
     renderWithQuery(
       <WhatsappAiCampaignWizard
@@ -441,11 +503,14 @@ describe('<WhatsappAiCampaignWizard />', () => {
 
     const name = await screen.findByLabelText('Nome da campanha')
     fireEvent.change(name, { target: { value: 'Cobrança de novembro' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Equipe' }))
+    await pickOption('Cobrança')
     fireEvent.click(screen.getByRole('button', { name: 'Salvar e continuar' }))
 
     await waitFor(() =>
       expect(fetchBody(fetchSpy, `${BASE}/c1`, 'PATCH')).toMatchObject({
         name: 'Cobrança de novembro',
+        teamId: 'team_1',
       }),
     )
     await waitFor(() =>
@@ -482,6 +547,11 @@ describe('<WhatsappAiCampaignWizard />', () => {
       ).disabled,
     ).toBe(true)
     expect(await screen.findByText(/08:00–18:00/)).toBeTruthy()
+    expect(
+      screen
+        .getByRole('switch', { name: 'Pular números sem WhatsApp' })
+        .getAttribute('aria-checked'),
+    ).toBe('true')
   })
 
   it('starts a ready campaign from the review step', async () => {

@@ -472,3 +472,68 @@ describe('execute() on the platform line', () => {
     )
   })
 })
+
+describe('checkContact()', () => {
+  const contact = {
+    id: 'ct1',
+    waId: '5511999990000',
+    hasWhatsapp: null as boolean | null,
+    whatsappCheckedAt: null as Date | null,
+  }
+
+  beforeEach(() => {
+    settingsService.getEffective.mockResolvedValue(
+      ok({ whatsappCheckTtlDays: 30 } as never),
+    )
+    line.acquireForValidation.mockResolvedValue(ok(PLATFORM))
+    contactRepo.applyWhatsappChecks.mockResolvedValue(ok(1))
+  })
+
+  it('checks one number, saves the answer and keeps the contact', async () => {
+    batch.mockResolvedValue({
+      results: [{ phone: '5511999990000', exists: false, lid: null }],
+      failed: [],
+      invalid: [],
+    } as never)
+
+    expect(
+      await WhatsAppContactValidationService.checkContact('ws1', contact),
+    ).toBe(false)
+    expect(contactRepo.applyWhatsappChecks).toHaveBeenCalledWith(
+      'ws1',
+      [{ id: 'ct1', hasWhatsapp: false, lid: null }],
+      expect.any(Date),
+    )
+    expect(contactRepo.deleteWithoutWhatsapp).not.toHaveBeenCalled()
+  })
+
+  it('reuses a recent answer', async () => {
+    expect(
+      await WhatsAppContactValidationService.checkContact('ws1', {
+        ...contact,
+        hasWhatsapp: true,
+        whatsappCheckedAt: new Date(),
+      }),
+    ).toBe(true)
+    expect(batch).not.toHaveBeenCalled()
+  })
+
+  it('answers null when the line is down or gives no answer', async () => {
+    batch.mockResolvedValue({
+      results: [],
+      failed: ['5511999990000'],
+      invalid: [],
+    })
+    expect(
+      await WhatsAppContactValidationService.checkContact('ws1', contact),
+    ).toBeNull()
+
+    line.acquireForValidation.mockResolvedValue(
+      err(whatsappValidationUnavailable('off')),
+    )
+    expect(
+      await WhatsAppContactValidationService.checkContact('ws1', contact),
+    ).toBeNull()
+    expect(contactRepo.applyWhatsappChecks).not.toHaveBeenCalled()
+  })
+})

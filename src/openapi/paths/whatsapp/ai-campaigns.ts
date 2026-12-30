@@ -147,7 +147,7 @@ export const aiCampaignRoutes: RouteConfig[] = [
     path: `${ITEM}/recipients`,
     tags: [TAG],
     summary: 'Adicionar contatos à campanha',
-    description: `Uma das três formas: \`contactIds\`, \`all: true\` (até 10.000) ou \`rows\` da planilha (até 5.000: telefone, nome e colunas extras usadas nas variáveis; telefones novos viram contatos). Descadastrados e telefones inválidos ficam de fora; em \`contactIds\` e \`rows\`, quem já recebeu, falhou ou foi pulado volta para a fila (contado em \`added\` e \`requeued\`); \`all\` não reenvia. Uma campanha concluída volta a \`PAUSED\`. Devolve a campanha com \`added\`, \`requeued\`, \`rejected\` e \`optedOut\`. Auditado. ${perm('broadcasts', 'EDIT')}`,
+    description: `Uma das três formas: \`contactIds\`, \`all: true\` (até 10.000) ou \`rows\` da planilha (até 5.000: telefone, nome e colunas extras usadas nas variáveis; telefones novos viram contatos). Descadastrados e telefones inválidos ficam de fora; em \`contactIds\` e \`rows\`, quem já recebeu, falhou ou foi pulado volta para a fila (contado em \`added\` e \`requeued\`); \`all\` não reenvia. Uma campanha concluída volta a \`PAUSED\`. Com \`contactFields\` (coluna → id do campo de contato, ou \`new\` para criar um), as colunas também são salvas no contato, o que exige permissão de criar contatos; célula vazia não apaga e valor inválido só é contado em \`invalidFields\`. Devolve a campanha com \`added\`, \`requeued\`, \`rejected\`, \`optedOut\` e \`invalidFields\`. Auditado. ${perm('broadcasts', 'EDIT')}`,
     params: PARAMS,
     body: QueueWhatsAppAiCampaignSchema,
     responses: {

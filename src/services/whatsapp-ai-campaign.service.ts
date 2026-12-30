@@ -12,6 +12,7 @@ import {
   whatsappAiCampaignNotReady,
   whatsappAiCampaignRunning,
   whatsappConnectionNotFound,
+  whatsappTeamNotFound,
   whatsappTemplateNotFound,
 } from '@/src/errors'
 import { BLOCKED_MESSAGE } from '@/src/lib/crm-communication-block/normalize'
@@ -69,11 +70,17 @@ import type {
   WhatsAppAiCampaignRecipientPageDTO,
 } from '@/types/whatsapp-ai-campaign'
 import { assertModuleMember } from './authz'
+import { WhatsAppAiCampaignFailureService } from './whatsapp-ai-campaign-failure.service'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
 import {
   CONTACT_BLOCKED_SKIP,
   WhatsAppContactBlockService,
 } from './whatsapp-contact-block.service'
+import {
+  resolveContactFieldColumns,
+  saveContactFieldColumns,
+} from './whatsapp-contact-field-columns'
+import { WhatsAppContactValidationService } from './whatsapp-contact-validation.service'
 import { reopenWhatsAppConversation } from './whatsapp-conversation.service'
 import { WhatsAppUsageService } from './whatsapp-usage.service'
 
@@ -239,6 +246,16 @@ async function validateActions(
   return ok(undefined)
 }
 
+async function validateTeam(
+  workspaceId: string,
+  teamId: string,
+): Promise<Result<void>> {
+  const team = await WhatsAppTeamRepository.findById(teamId, workspaceId)
+  if (!team.ok) return team
+  if (!team.value) return err(whatsappTeamNotFound())
+  return ok(undefined)
+}
+
 /** Connection and template of the campaign (same workspace, same pairing). */
 async function validateTemplateChoice(
   workspaceId: string,
@@ -285,13 +302,15 @@ async function enqueueNext(
  * The contact's conversation on the campaign connection, linked to the
  * campaign: an open one gets the template again (the product owner's call:
  * the auto-close takes care of stale ones), a closed one is reopened, else a
- * new one. The AI answers unless a person already has the conversation.
+ * new one. The AI answers unless a person already has the conversation, and
+ * the campaign team takes it unless a person or (while open) a team has it.
+ * `opened`: only the campaign brought it to the inbox.
  */
 async function conversationFor(
   campaign: WhatsAppAiCampaign,
   recipient: WhatsAppAiCampaignRecipientWithContact,
   connection: WhatsAppConnection,
-): Promise<Result<{ id: string }>> {
+): Promise<Result<{ id: string; opened: boolean }>> {
   const workspaceId = campaign.workspaceId
   const scope = { connectionId: connection.id }
   const open = await WhatsAppConversationRepository.findActiveByContact(
@@ -307,9 +326,19 @@ async function conversationFor(
       ...(campaign.aiReplies && !humanOwned
         ? { aiActive: true, aiHandoff: false }
         : {}),
+      ...(campaign.teamId && !humanOwned && !open.value.teamId
+        ? { teamId: campaign.teamId }
+        : {}),
     })
     if (!linked.ok) return linked
-    return ok({ id: open.value.id })
+    return ok({
+      id: open.value.id,
+      opened:
+        recipient.openedConversation &&
+        recipient.conversationId === open.value.id &&
+        !recipient.repliedAt &&
+        open.value.unreadCount === 0,
+    })
   }
 
   const allowed = await WhatsAppUsageService.assertCanSend(
@@ -334,6 +363,9 @@ async function conversationFor(
         aiCampaignId: campaign.id,
         aiActive: campaign.aiReplies,
         aiHandoff: false,
+        ...(campaign.teamId && !closed.value.assignedUserId
+          ? { teamId: campaign.teamId }
+          : {}),
       },
     })
     if (!reopened.ok) return reopened
@@ -347,12 +379,13 @@ async function conversationFor(
       aiCampaignId: campaign.id,
       aiActive: campaign.aiReplies,
       aiHandoff: false,
+      teamId: campaign.teamId,
     })
     if (!created.ok) return created
     conversationId = created.value.id
   }
   await WhatsAppUsageService.record(workspaceId, 'conversations')
-  return ok({ id: conversationId })
+  return ok({ id: conversationId, opened: true })
 }
 
 /** Records the sent template in the conversation (as sent by the AI). */
@@ -520,6 +553,10 @@ export const WhatsAppAiCampaignService = {
       const valid = await validateActions(workspaceId, dto.actions)
       if (!valid.ok) return valid
     }
+    if (dto.teamId) {
+      const valid = await validateTeam(workspaceId, dto.teamId)
+      if (!valid.ok) return valid
+    }
 
     const templateChanged = templateId !== campaign.value.templateId
     const saved = await WhatsAppAiCampaignRepository.update(id, {
@@ -549,6 +586,7 @@ export const WhatsAppAiCampaignService = {
       ...(dto.skipNoWhatsapp !== undefined
         ? { skipNoWhatsapp: dto.skipNoWhatsapp }
         : {}),
+      ...(dto.teamId !== undefined ? { teamId: dto.teamId } : {}),
       updatedById: actorId,
     })
     if (!saved.ok) return saved
@@ -594,7 +632,8 @@ export const WhatsAppAiCampaignService = {
 
   /**
    * Adds contacts: selected, all of them, or spreadsheet rows (new phones
-   * become contacts; extra columns feed the variables). Opted-out contacts
+   * become contacts; extra columns feed the variables and, when
+   * `contactFields` maps them, the contact fields). Opted-out contacts
    * and invalid phones stay out; contacts already in the campaign too.
    */
   async queue(
@@ -609,11 +648,21 @@ export const WhatsAppAiCampaignService = {
         requeued: number
         rejected: number
         optedOut: number
+        invalidFields: number
       }
     >
   > {
     const membership = await authorize(actorId, workspaceId, 'EDIT')
     if (!membership.ok) return membership
+    if (dto.rows && dto.contactFields) {
+      const canFillContacts = await assertModuleMember(
+        actorId,
+        workspaceId,
+        'COMMUNICATION',
+        { resource: 'contacts', action: 'CREATE' },
+      )
+      if (!canFillContacts.ok) return canFillContacts
+    }
 
     const campaign = await loadCampaign(workspaceId, id)
     if (!campaign.ok) return campaign
@@ -621,7 +670,14 @@ export const WhatsAppAiCampaignService = {
     let rows: { contactId: string; values?: Record<string, string> }[] = []
     let rejected = 0
     let optedOut = 0
+    let invalidFields = 0
     if (dto.rows) {
+      const columns = await resolveContactFieldColumns(
+        actorId,
+        workspaceId,
+        dto.contactFields ?? {},
+      )
+      if (!columns.ok) return columns
       const valid = dto.rows
         .map((row) => ({ ...row, waId: row.phone.replace(/\D/g, '') }))
         .filter((row) => row.waId.length >= 10 && row.waId.length <= 15)
@@ -635,6 +691,15 @@ export const WhatsAppAiCampaignService = {
         })),
       )
       if (!contacts.ok) return contacts
+      const saved = await saveContactFieldColumns(
+        columns.value,
+        valid.flatMap((row) => {
+          const contact = contacts.value.get(row.waId)
+          return contact ? [{ contactId: contact.id, values: row.values }] : []
+        }),
+      )
+      if (!saved.ok) return saved
+      invalidFields = saved.value.invalid
       for (const row of valid) {
         const contact = contacts.value.get(row.waId)
         if (!contact) continue
@@ -696,6 +761,7 @@ export const WhatsAppAiCampaignService = {
       requeued: requeued.value,
       rejected,
       optedOut,
+      invalidFields,
     })
   },
 
@@ -968,8 +1034,6 @@ export const WhatsAppAiCampaignService = {
     if (!isWhatsAppPhone(recipient.contact.waId)) {
       return skip('Contato sem telefone')
     }
-    // "Tem zap?": only a contact already checked and found without WhatsApp
-    // is skipped; unknown (never checked) keeps being sent.
     if (campaign.skipNoWhatsapp && recipient.contact.hasWhatsapp === false) {
       return skip('Número sem WhatsApp')
     }
@@ -999,6 +1063,16 @@ export const WhatsAppAiCampaignService = {
     )
     if (!listed.ok) return listed
     if (listed.value) return skip(BLOCKED_MESSAGE)
+    // A number that could not be checked (null) is still sent.
+    if (campaign.skipNoWhatsapp) {
+      const hasWhatsapp = await WhatsAppContactValidationService.checkContact(
+        campaign.workspaceId,
+        recipient.contact,
+      )
+      if (hasWhatsapp === false) return skip('Número sem WhatsApp')
+    }
+
+    const openedSince = new Date()
 
     const conversation = await conversationFor(campaign, recipient, connection)
     if (!conversation.ok) {
@@ -1029,11 +1103,29 @@ export const WhatsAppAiCampaignService = {
     )
 
     if (!sent.ok) {
+      const closeOpened = async () => {
+        if (!conversation.value.opened) return
+        await WhatsAppAiCampaignFailureService.closeUnattended({
+          workspaceId: campaign.workspaceId,
+          conversationId: conversation.value.id,
+          since: openedSince,
+          reason: sent.error.message,
+        })
+      }
       if (PAUSING_ERRORS.has(sent.error.code)) {
+        await closeOpened()
         return stop('PAUSED', sent.error.message)
       }
       // Provider throttle: the same contact goes again after the interval.
       if (sent.error.code === 'RATE_LIMITED') {
+        const kept = await WhatsAppAiCampaignRepository.updateRecipient(
+          recipient.id,
+          {
+            conversationId: conversation.value.id,
+            openedConversation: conversation.value.opened,
+          },
+        )
+        if (!kept.ok) return kept
         await enqueueNext(campaign.id, runToken, interval)
         return ok({ status: 'retry', nextDelayMs: interval })
       }
@@ -1043,9 +1135,11 @@ export const WhatsAppAiCampaignService = {
           status: 'FAILED',
           errorMessage: sent.error.message,
           conversationId: conversation.value.id,
+          openedConversation: conversation.value.opened,
         },
       )
       if (!failed.ok) return failed
+      await closeOpened()
       logger.warn('whatsapp.ai_campaign.send_failed', {
         component: 'WhatsAppAiCampaignService',
         campaignId: campaign.id,
@@ -1064,6 +1158,7 @@ export const WhatsAppAiCampaignService = {
         status: 'SENT',
         providerMessageId: sent.value.providerMessageId,
         conversationId: conversation.value.id,
+        openedConversation: conversation.value.opened,
         sentAt: new Date(),
         repliedAt: null,
         errorMessage: null,

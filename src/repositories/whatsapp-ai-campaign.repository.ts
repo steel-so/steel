@@ -428,6 +428,36 @@ export const WhatsAppAiCampaignRepository = {
     }
   },
 
+  /**
+   * Marks the recipient of a sent message as failed. Null when the message is
+   * not the recipient's latest send, or it was already handled.
+   */
+  async failSentRecipient(input: {
+    conversationId: string
+    providerMessageId: string
+    errorMessage: string
+  }): Promise<Result<WhatsAppAiCampaignRecipient | null>> {
+    try {
+      const recipient = await prisma.whatsAppAiCampaignRecipient.findFirst({
+        where: {
+          conversationId: input.conversationId,
+          providerMessageId: input.providerMessageId,
+          status: 'SENT',
+        },
+      })
+      if (!recipient) return ok(null)
+      const updated = await prisma.whatsAppAiCampaignRecipient.update({
+        where: { id: recipient.id },
+        data: { status: 'FAILED', errorMessage: input.errorMessage },
+      })
+      return ok(updated)
+    } catch (error) {
+      return err(
+        dbError('Failed to mark whatsapp ai campaign recipient failed', error),
+      )
+    }
+  },
+
   /** Every recipient of the workspace's campaigns, flat, for the reports. */
   async listRecipientsForReport(workspaceId: string): Promise<
     Result<

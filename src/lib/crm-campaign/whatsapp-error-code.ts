@@ -57,3 +57,9 @@ export function whatsappErrorInfo(code: string | null): WhatsAppErrorInfo {
     resendRisky: false,
   }
 }
+
+/** The provider error with its pt-BR meaning in front, when it is known. */
+export function whatsappErrorText(error: string): string {
+  const code = whatsappErrorCode(error)
+  return code && KNOWN[code] ? `${KNOWN[code].title} (${error})` : error
+}

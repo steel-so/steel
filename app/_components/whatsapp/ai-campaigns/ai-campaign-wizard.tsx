@@ -32,19 +32,21 @@ import {
 } from '@/src/hooks/use-whatsapp-ai-campaigns'
 import { useWhatsAppBusinessHours } from '@/src/hooks/use-whatsapp-business-hours'
 import { useWhatsAppConnections } from '@/src/hooks/use-whatsapp-connections'
+import { useWhatsAppTeams } from '@/src/hooks/use-whatsapp-teams'
 import {
   estimateAiCampaignDuration,
   formatDuration,
 } from '@/src/lib/whatsapp/ai-campaign'
 import { AI_CAMPAIGN_ACTION_KIND_LABEL } from '@/src/lib/whatsapp/ai-campaign-actions'
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
+import { AiCampaignNoWhatsapp } from './ai-campaign-no-whatsapp'
 import { AiCampaignStepAi } from './ai-campaign-step-ai'
 import { AiCampaignStepContacts } from './ai-campaign-step-contacts'
 import { AiCampaignStepTemplate } from './ai-campaign-step-template'
 import { AiCampaignStatusBadge } from './ai-campaign-ui'
 
 const STEPS = [
-  { key: 'basics', title: 'Básico', hint: 'Nome e conexão' },
+  { key: 'basics', title: 'Básico', hint: 'Nome, conexão e equipe' },
   { key: 'contacts', title: 'Contatos', hint: 'Quem recebe' },
   { key: 'template', title: 'Mensagem', hint: 'Template e variáveis' },
   { key: 'ai', title: 'IA', hint: 'Instruções e ações' },
@@ -52,6 +54,8 @@ const STEPS = [
 ] as const
 
 type StepKey = (typeof STEPS)[number]['key']
+
+const NO_TEAM = '__none__'
 
 const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
@@ -94,6 +98,15 @@ function StepBasics({
   const [name, setName] = useState(campaign.name)
   const [objective, setObjective] = useState(campaign.objective ?? '')
   const [connectionId, setConnectionId] = useState(campaign.connectionId)
+  const teams = useWhatsAppTeams(workspaceId)
+  const [teamId, setTeamId] = useState(campaign.teamId ?? NO_TEAM)
+  const teamItems = [
+    { value: NO_TEAM, label: 'Sem equipe (fila geral)' },
+    ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name })),
+    ...(campaign.teamId && !teams.data
+      ? [{ value: campaign.teamId, label: 'Carregando equipe...' }]
+      : []),
+  ]
   const locked = campaign.status === 'RUNNING'
   const metaConnections = (connections.data ?? []).filter(
     (connection) => connection.provider === 'META',
@@ -110,6 +123,7 @@ function StepBasics({
         name: name.trim(),
         objective: objective.trim() || null,
         ...(connectionId !== campaign.connectionId ? { connectionId } : {}),
+        teamId: teamId === NO_TEAM ? null : teamId,
       },
       {
         onSuccess: onDone,
@@ -178,6 +192,31 @@ function StepBasics({
             Trocar a conexão limpa o template escolhido.
           </p>
         ) : null}
+      </div>
+      <div className='space-y-1.5'>
+        <Label htmlFor='wizardTeam'>Equipe</Label>
+        <Select
+          items={teamItems}
+          value={teamId}
+          onValueChange={(value) => setTeamId((value as string) ?? NO_TEAM)}
+        >
+          <SelectTrigger id='wizardTeam' className='w-full'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {teamItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <p className='text-muted-foreground text-xs'>
+          As conversas da campanha entram na fila dessa equipe. Quem já tem
+          atendente continua com ele.
+        </p>
       </div>
       <div className='flex justify-end'>
         <Button
@@ -345,6 +384,10 @@ function StepReview({
           <span>60s (mais cauteloso)</span>
         </div>
       </section>
+
+      <div className='max-w-lg'>
+        <AiCampaignNoWhatsapp workspaceId={workspaceId} campaign={campaign} />
+      </div>
 
       <p className='text-muted-foreground text-xs'>
         {hours.data?.enabled

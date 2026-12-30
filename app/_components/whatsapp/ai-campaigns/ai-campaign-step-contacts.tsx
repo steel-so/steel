@@ -5,6 +5,7 @@ import {
   UserMultipleIcon,
 } from '@hugeicons-pro/core-stroke-rounded'
 import { useMemo, useRef, useState } from 'react'
+import { useCan } from '@/app/_components/workspace/workspace-permissions'
 import { SteelIcon } from '@/components/icon/icon'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -25,31 +26,42 @@ import {
   useClearWhatsAppAiCampaign,
   useQueueWhatsAppAiCampaign,
 } from '@/src/hooks/use-whatsapp-ai-campaigns'
-import { useWhatsAppContacts } from '@/src/hooks/use-whatsapp-contacts'
+import {
+  useWhatsAppContactFields,
+  useWhatsAppContacts,
+} from '@/src/hooks/use-whatsapp-contacts'
 import {
   AI_CAMPAIGN_IMPORT_MAX_CHARS,
   guessAiCampaignSheetColumns,
+  guessContactFields,
   type ParsedAiCampaignSheet,
   parseAiCampaignSheet,
   toAiCampaignImportRows,
 } from '@/src/lib/whatsapp/ai-campaign-import'
 import { formatContactCreatedAt } from '@/src/lib/whatsapp/contact-created-today'
+import { AI_CAMPAIGN_NEW_CONTACT_FIELD } from '@/src/schemas/whatsapp-ai-campaign.schema'
 import type { WhatsAppAiCampaignDTO } from '@/types/whatsapp-ai-campaign'
 
 const NO_NAME = '__none__'
 const NO_DESCRIPTION = '__none__'
+const NO_FIELD = '__none__'
 
 function queuedMessage(result: {
   added: number
   requeued: number
   rejected: number
   optedOut: number
+  invalidFields?: number
 }): string {
   const parts = [`${result.added} contato(s) adicionados`]
   if (result.requeued) parts.push(`${result.requeued} vão receber de novo`)
   if (result.optedOut)
     parts.push(`${result.optedOut} descadastrado(s) ficaram de fora`)
   if (result.rejected) parts.push(`${result.rejected} telefone(s) inválido(s)`)
+  if (result.invalidFields)
+    parts.push(
+      `${result.invalidFields} dado(s) inválido(s) não foram salvos no contato`,
+    )
   return parts.join(' · ')
 }
 
@@ -209,10 +221,72 @@ function SelectContacts({
   )
 }
 
+/** Onde cada coluna extra da planilha é salva no contato. */
+function ContactFieldColumns({
+  columns,
+  fields,
+  targets,
+  onChange,
+}: {
+  columns: string[]
+  fields: { id: string; label: string }[]
+  targets: Record<string, string>
+  onChange: (column: string, target: string) => void
+}) {
+  return (
+    <fieldset className='space-y-2'>
+      <legend className='font-medium text-sm'>Dados do contato</legend>
+      <p className='text-muted-foreground text-xs'>
+        Escolha onde salvar cada coluna. O chatbot e a tela Contatos usam esses
+        campos; célula vazia não apaga o que já existe.
+      </p>
+      <div className='grid gap-3 sm:grid-cols-3'>
+        {columns.map((column, index) => {
+          const items = [
+            { value: NO_FIELD, label: 'Não salvar no contato' },
+            {
+              value: AI_CAMPAIGN_NEW_CONTACT_FIELD,
+              label: `Criar campo "${column}"`,
+            },
+            ...fields.map((field) => ({ value: field.id, label: field.label })),
+          ]
+          return (
+            <div key={column} className='space-y-1.5'>
+              <Label htmlFor={`sheetField-${index}`}>{column}</Label>
+              <Select
+                items={items}
+                value={targets[column]}
+                onValueChange={(value) =>
+                  onChange(column, (value as string) ?? NO_FIELD)
+                }
+              >
+                <SelectTrigger id={`sheetField-${index}`} className='w-full'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {items.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 function ImportSheet({
+  workspaceId,
   onQueue,
   pending,
 }: {
+  workspaceId: string
   onQueue: (input: QueueWhatsAppAiCampaignInput) => void
   pending: boolean
 }) {
@@ -223,6 +297,9 @@ function ImportSheet({
   const [nameColumn, setNameColumn] = useState<string>(NO_NAME)
   const [descriptionColumn, setDescriptionColumn] =
     useState<string>(NO_DESCRIPTION)
+  const canFillContacts = useCan('contacts', 'CREATE')
+  const contactFields = useWhatsAppContactFields(workspaceId)
+  const [chosenFields, setChosenFields] = useState<Record<string, string>>({})
 
   const rows = useMemo(
     () =>
@@ -241,6 +318,22 @@ function ImportSheet({
         (c) => c !== phoneColumn && c !== nameColumn && c !== descriptionColumn,
       )
     : []
+  const guessedFields = guessContactFields(
+    extraColumns,
+    contactFields.data ?? [],
+  )
+  const fieldTargets = Object.fromEntries(
+    extraColumns.map((column) => [
+      column,
+      chosenFields[column] ??
+        guessedFields[column] ??
+        AI_CAMPAIGN_NEW_CONTACT_FIELD,
+    ]),
+  )
+  const savedColumns = Object.entries(fieldTargets).filter(
+    ([, target]) => target !== NO_FIELD,
+  )
+  const fieldColumns = canFillContacts ? extraColumns : []
   const columnItems = (sheet?.columns ?? []).map((c) => ({
     value: c,
     label: c,
@@ -259,6 +352,7 @@ function ImportSheet({
     }
     const guess = guessAiCampaignSheetColumns(parsed.columns)
     setSheet(parsed)
+    setChosenFields({})
     setFileName(file.name)
     setPhoneColumn(guess.phone)
     setNameColumn(guess.name ?? NO_NAME)
@@ -389,6 +483,16 @@ function ImportSheet({
               Colunas para as variáveis: {extraColumns.join(', ')}
             </p>
           ) : null}
+          {fieldColumns.length > 0 && !contactFields.isLoading ? (
+            <ContactFieldColumns
+              columns={fieldColumns}
+              fields={contactFields.data ?? []}
+              targets={fieldTargets}
+              onChange={(column, target) =>
+                setChosenFields((current) => ({ ...current, [column]: target }))
+              }
+            />
+          ) : null}
           <div className='overflow-x-auto rounded-lg border'>
             <table className='w-full text-xs'>
               <thead className='bg-muted/50'>
@@ -418,8 +522,20 @@ function ImportSheet({
           </div>
           <div className='flex justify-end'>
             <Button
-              disabled={!phoneColumn || rows.length === 0 || pending}
-              onClick={() => onQueue({ rows })}
+              disabled={
+                !phoneColumn ||
+                rows.length === 0 ||
+                pending ||
+                (fieldColumns.length > 0 && contactFields.isLoading)
+              }
+              onClick={() =>
+                onQueue({
+                  rows,
+                  ...(canFillContacts && savedColumns.length > 0
+                    ? { contactFields: Object.fromEntries(savedColumns) }
+                    : {}),
+                })
+              }
             >
               Importar {rows.length} contato(s)
             </Button>
@@ -518,7 +634,11 @@ export function AiCampaignStepContacts({
           </div>
         </TabsContent>
         <TabsContent value='import' className='pt-4'>
-          <ImportSheet onQueue={handleQueue} pending={queue.isPending} />
+          <ImportSheet
+            workspaceId={workspaceId}
+            onQueue={handleQueue}
+            pending={queue.isPending}
+          />
         </TabsContent>
       </Tabs>
 

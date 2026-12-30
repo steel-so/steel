@@ -82,6 +82,7 @@ export function toWhatsAppAiCampaignDTO(
     intervalSeconds: campaign.intervalSeconds,
     aiReplies: campaign.aiReplies,
     skipNoWhatsapp: campaign.skipNoWhatsapp,
+    teamId: campaign.teamId,
     status: campaign.status,
     lastSentAt: iso(campaign.lastSentAt),
     lastError: campaign.lastError,

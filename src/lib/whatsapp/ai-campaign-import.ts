@@ -1,3 +1,5 @@
+import { normalizeCsvHeader } from '@/src/lib/servicedesk/csv'
+
 /**
  * Planilha da campanha (CSV exportado do Excel/Sheets/sistemas): a primeira
  * linha é o cabeçalho; o separador (`,` ou `;`) é detectado. Puro — roda no
@@ -103,6 +105,37 @@ export function guessAiCampaignSheetColumns(columns: string[]): {
     DESCRIPTION_HEADERS,
   )
   return { phone, name, description }
+}
+
+/**
+ * Contact field each column probably fills: the one with the same name, else
+ * the only free one whose name starts like the column ("Valor" → "Valor da
+ * parcela"). Columns without a match are left out.
+ */
+export function guessContactFields(
+  columns: string[],
+  fields: { id: string; label: string }[],
+): Record<string, string> {
+  const guessed: Record<string, string> = {}
+  const free = new Map(
+    fields.map((field) => [field.id, normalizeCsvHeader(field.label)]),
+  )
+  const matchers = [
+    (label: string, header: string) => label === header,
+    (label: string, header: string) =>
+      header.length > 3 && label.startsWith(header),
+  ]
+  for (const matches of matchers) {
+    for (const column of columns) {
+      const header = normalizeCsvHeader(column)
+      if (!header || guessed[column]) continue
+      const found = [...free].filter(([, label]) => matches(label, header))
+      if (found.length !== 1) continue
+      guessed[column] = found[0][0]
+      free.delete(found[0][0])
+    }
+  }
+  return guessed
 }
 
 /**

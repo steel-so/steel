@@ -60,6 +60,7 @@ import { SdWhatsappInboundService } from './sd-whatsapp-inbound.service'
 import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
 import { emitWebhookEvent } from './webhook-emitter'
 import { WhatsAppAdAttributionService } from './whatsapp-ad-attribution.service'
+import { WhatsAppAiCampaignFailureService } from './whatsapp-ai-campaign-failure.service'
 import { WhatsAppButtonActionService } from './whatsapp-button-action.service'
 import { WhatsAppChatbotRuntimeService } from './whatsapp-chatbot-runtime.service'
 import { WhatsAppContactBlockService } from './whatsapp-contact-block.service'
@@ -1082,6 +1083,12 @@ export const WhatsAppWebhookService = {
       conversationId: result.value.conversationId,
       message: toWhatsAppMessageDTO(result.value),
     })
+    if (input.status === 'FAILED') {
+      await WhatsAppAiCampaignFailureService.onMessageFailed(
+        result.value,
+        input.error,
+      )
+    }
 
     return ok(undefined)
   },
