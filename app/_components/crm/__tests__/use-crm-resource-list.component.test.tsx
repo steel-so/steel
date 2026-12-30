@@ -55,10 +55,10 @@ describe('useCrmResourceList', () => {
     const spy = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ success: true, data: [{ id: 'l1' }] }),
-          { status: 200, headers: { 'X-Next-Offset': '1000' } },
-        ),
+        new Response(JSON.stringify({ success: true, data: [{ id: 'l1' }] }), {
+          status: 200,
+          headers: { 'X-Next-Offset': '1000' },
+        }),
       )
       .mockResolvedValueOnce(listOf([{ id: 'l2' }]))
     vi.stubGlobal('fetch', spy)
