@@ -280,6 +280,9 @@ jobs:
     needs: [version, build]
     runs-on: self-hosted
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
     steps:
       # Mesmo commit da imagem (ver comentário no job build).
       # nosemgrep: yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
@@ -289,25 +292,20 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || inputs.sha }}
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Log in to Container Registry
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
-          node-version: 22
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Configure HugeIcons registry
-        run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+      # From the image, never with `pnpm install` here: this server also runs
+      # the app and the database, and the install took it out of memory (ADR
+      # 0107).
       - name: Run migrations
-        run: pnpm prisma:deploy
+        run: scripts/migrate.sh "${REGISTRY}/${IMAGE_NAME}:${VERSION}"
         env:
+          VERSION: ${{ needs.version.outputs.version }}
           DATABASE_URL: ${{ secrets.DATABASE_URL_MIGRATE }}
 
   deploy:
@@ -367,7 +365,11 @@ jobs:
               printf '%s=%s\n' "${var}" "${!var}" >> "${DEPLOY_DIR}/.env"
             fi
           done
+          # Replicas on demand (ADR 0107); same rule, sops wins.
+          grep -q '^STEEL_REPLICAS_MIN=' "${DEPLOY_DIR}/.env" ||
+            printf 'STEEL_REPLICAS_MIN=%s\n' "${STEEL_REPLICAS_MIN}" >> "${DEPLOY_DIR}/.env"
         env:
+          STEEL_REPLICAS_MIN: ${{ vars.STEEL_REPLICAS_MIN || '1' }}
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           AXIOM_QUERY_TOKEN: ${{ secrets.AXIOM_QUERY_TOKEN }}
           SLACK_ALERTS_WEBHOOK_URL: ${{ secrets.SLACK_ALERTS_WEBHOOK_URL }}
@@ -377,7 +379,8 @@ jobs:
       # scripts/deploy.sh rolls the app replicas one at a time (steel-app,
       # steel-app-2, steel-app-3), each healthy before the next goes down, so
       # nginx's `steel_app` upstream always has the others serving (ADR 0038,
-      # docs/runbooks/app-replicas.md).
+      # docs/runbooks/app-replicas.md). With replicas stopped for lack of load
+      # (ADR 0107), a stopped one comes up first to cover the swap.
       - name: Deploy versioned image
         env:
           VERSION: ${{ needs.version.outputs.version }}
