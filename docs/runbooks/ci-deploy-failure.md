@@ -69,8 +69,34 @@ O runner self-hosted está offline.
 3. No GitHub: Settings → Actions → Runners — o runner deve aparecer "Idle".
 4. Re-run do CD (Actions → CD → execução → Re-run all jobs).
 
+**O runner da homologação não volta sozinho.** O serviço tem `Restart=no` e
+`OOMPolicy=stop`: se qualquer processo de um job for morto por falta de
+memória, o systemd para o runner inteiro (aconteceu em 30/12/2026). O
+`stratus` não tem `sudo`; como root (`su -`):
+
+```bash
+S=actions.runner.stratus-so-steel.steel-homologacao.service
+systemctl start $S && systemctl status $S --no-pager
+```
+
+Para ele passar a voltar sozinho (uma vez, sem job em execução):
+
+```bash
+S=actions.runner.stratus-so-steel.steel-homologacao.service
+mkdir -p /etc/systemd/system/$S.d
+printf '[Service]\nRestart=always\nRestartSec=10\nOOMPolicy=continue\n' \
+  > /etc/systemd/system/$S.d/override.conf
+systemctl daemon-reload && systemctl restart $S
+systemctl show $S -p Restart -p OOMPolicy -p ActiveState
+```
+
+Esperado: `Restart=always`, `OOMPolicy=continue`, `ActiveState=active`.
+
 ### Falhou em "Run Database Migrations"
 
+- As migrations rodam de dentro da imagem do deploy (`scripts/migrate.sh`, ADR
+  0107), sem `pnpm install`. `Cannot find module` ali é a imagem sem algum
+  arquivo da CLI do Prisma: ver `scripts/trace-prisma-cli.mjs`.
 - Leia o erro do Prisma no log. Causas comuns: banco fora do ar
   ([health check](./health-check.md)), migration conflitante com dados
   existentes (ex.: `NOT NULL` em coluna com nulos).

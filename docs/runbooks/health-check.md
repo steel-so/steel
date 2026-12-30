@@ -63,10 +63,10 @@ docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' \
   | grep -E 'NAMES|nextjs-app|steel-'
 ```
 
-Esperado: `nextjs-app`, `steel-app-2`, `steel-app-3`, `steel-worker`,
-`steel-realtime`, `steel-db`, `steel-redis`, `steel-minio` todos `Up`. As
+Esperado: `nextjs-app`, `steel-worker`, `steel-realtime`, `steel-db`, `steel-redis`, `steel-minio` todos `Up`. As
 réplicas do app e os de infra mostram `(healthy)`; uma réplica
 `(unhealthy)` já saiu do upstream do nginx — ver [réplicas](./app-replicas.md).
+`steel-app-2` e `steel-app-3` só aparecem quando a carga pede (ADR 0107).
 
 - `Restarting` ou `Exited` → veja os logs (passo 4) e depois
   [reinicie o serviço](./restart-service.md).

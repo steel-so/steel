@@ -1,6 +1,6 @@
 # Runbook — réplicas do app (upstream do nginx)
 
-O app do Steel roda como **três réplicas** iguais atrás do upstream
+O app do Steel roda como **até três réplicas** iguais atrás do upstream
 `steel_app` do nginx (ADR 0038). Use este runbook na primeira instalação de
 um host, para conferir a saúde das réplicas, tirar ou acrescentar uma, ligar
 o PgBouncer e rodar o teste de capacidade.
@@ -10,6 +10,9 @@ o PgBouncer e rodar o teste de capacidade.
 | `steel-app` | `nextjs-app` | `3000` |
 | `steel-app-2` | `steel-app-2` | `127.0.0.1:3001` |
 | `steel-app-3` | `steel-app-3` | `127.0.0.1:3002` |
+
+Só a `steel-app` fica sempre ligada; as outras ligam e desligam conforme a
+carga ([seção 4](#4-réplicas-sob-demanda), ADR 0107).
 
 O worker (`steel-worker`) e o realtime da Wiki (`steel-realtime`) continuam
 sendo um container cada.
@@ -113,12 +116,13 @@ O CD não muda de forma: ele chama `scripts/deploy.sh <tag>`, que agora:
 
 1. sobe `steel-worker`, `steel-realtime` (e `steel-pgbouncer`, se o perfil
    estiver ligado);
-2. para cada réplica, em ordem (`steel-app`, `steel-app-2`, `steel-app-3`):
-   recria o container, espera o healthcheck (`GET /api/status/live`) ficar
+2. para cada réplica que a carga pede, mais uma desligada para cobrir a troca
+   (ela vai primeiro): tira do nginx, recria o container, espera o healthcheck (`GET /api/status/live`) ficar
    `healthy` e confere `/sign-in` 200, CSP, HSTS e o redirect de
    `/onboarding` **na porta daquela réplica**;
 3. só então passa para a próxima. Enquanto uma é trocada, o nginx serve com
-   as outras (`max_fails=3 fail_timeout=10s` tira a que está reiniciando).
+   as outras;
+4. para a que só cobriu a troca e deixa as desligadas recriadas na versão nova.
 
 Se uma réplica falha, a rolagem para e o script volta **todas** para o tag
 anterior pelo mesmo caminho; o log do job mostra qual réplica e as últimas
@@ -131,20 +135,61 @@ navegação (deployment id): é o esperado, não um erro.
 
 ```bash
 cd /var/www/steel
-docker compose ps steel-app steel-app-2 steel-app-3   # todas "Up ... (healthy)"
+./autoscale.sh status                                  # quem está ligada, CPU e últimas decisões
+docker compose ps -a steel-app steel-app-2 steel-app-3 # ligada = "Up ... (healthy)"
 docker stats --no-stream nextjs-app steel-app-2 steel-app-3
 docker logs --tail 100 steel-app-2
 ```
 
+- `Exited (143)` ou `Exited (137)` na 2 ou na 3: desligada por falta de carga,
+  é o normal. Na `nextjs-app`, alguém a parou.
 - `(unhealthy)` numa réplica: o nginx já a tirou da rotação. Veja o log e
-  reinicie só ela (seção 4).
+  reinicie só ela (seção 5).
 - Todas `unhealthy` ao mesmo tempo: o problema não é das réplicas (rede,
   disco, memória do host). `free -g`, `df -h`, `dmesg | tail` (OOM killer).
 - Log `next_cache.tags_refresh_failed` / `next_cache.redis_error`: a réplica
   perdeu o Redis. Ela continua servindo, mas um site publicado pode demorar a
   atualizar nela até reconectar. Confira o `steel-redis`.
 
-## 4. Reiniciar, tirar ou acrescentar uma réplica
+## 4. Réplicas sob demanda
+
+O cron do usuário `stratus` roda `/var/www/steel/autoscale.sh` a cada minuto.
+As regras e os limites estão na [ADR 0107](../adr/0107-replicas-sob-demanda.md).
+
+```bash
+cd /var/www/steel
+./autoscale.sh status    # modo, limites, réplicas, CPU, RAM e últimas decisões
+./autoscale.sh force 3   # mantém 3 ligadas; muda uma por minuto
+./autoscale.sh auto      # volta a seguir a carga
+tail -f autoscale.log
+```
+
+- **Desligar a automação:** `./autoscale.sh force 3`. Vale até o `auto`, mesmo
+  depois de deploy e reboot.
+- **Mudar mínimo ou máximo de vez:** variável `STEEL_REPLICAS_MIN` do repositório
+  no GitHub (`PRODUCTION_REPLICAS_MIN` na produção), ou qualquer `STEEL_*` da
+  ADR no SOPS do ambiente. Vale a partir do próximo deploy.
+- **`keeping 3 on: the nginx rules ... are not installed`** no log: falta o
+  passo abaixo.
+- **`only N MB of RAM is available`**: a carga pediu mais uma e não coube.
+  Veja quem ocupa a memória com `docker stats --no-stream`.
+
+### Ativar num servidor (uma vez, como root)
+
+Depois do primeiro deploy com a ADR 0107:
+
+```bash
+rm -rf /tmp/steel-nginx && git clone --depth 1 https://github.com/steel-so/steel.git /tmp/steel-nginx
+cp -a /etc/nginx/conf.d/steel-upstream.conf /etc/nginx/snippets/steel-locations.conf /root/
+cp /tmp/steel-nginx/infra/nginx/steel-upstream.conf /etc/nginx/conf.d/
+cp /tmp/steel-nginx/infra/nginx/steel-locations.conf /etc/nginx/snippets/
+nginx -t && systemctl reload nginx
+```
+
+Se o `nginx -t` falhar, copie os dois arquivos de volta de `/root/`. Com pouca
+carga, a terceira réplica desliga em cerca de 15 minutos e a segunda em mais 15.
+
+## 5. Reiniciar, tirar ou acrescentar uma réplica
 
 ```bash
 cd /var/www/steel
@@ -160,17 +205,18 @@ systemctl reload nginx`. Desfaça do mesmo jeito.
 
 1. no `docker-compose.yml` do repositório, copie o bloco `steel-app-3` como
    `steel-app-4` com a porta `127.0.0.1:3003:3000`;
-2. em `infra/nginx/steel-upstream.conf`, acrescente
-   `server 127.0.0.1:3003 max_fails=3 fail_timeout=10s;`;
+2. em `infra/nginx/`, acrescente
+   `server 127.0.0.1:3003 max_fails=3 fail_timeout=10s;` em todos os upstreams,
+   crie o `steel_app_without_4`, a regra `.draining/steel-app-4` e suba o
+   `proxy_next_upstream_tries` para 4;
 3. commit; depois do deploy (o `deploy.sh` já rola qualquer `steel-app-<n>`),
    instale o upstream novo e recarregue o nginx;
-4. se passar de ~5 réplicas, ligue o PgBouncer (seção 5) antes.
+4. suba o `STEEL_REPLICAS_MAX` para 4;
+5. se passar de ~5 réplicas, ligue o PgBouncer (seção 6) antes.
 
-**Voltar para uma réplica só** (emergência): no upstream, deixe só
-`server 127.0.0.1:3000 ...;` e recarregue o nginx; depois
-`docker compose stop steel-app-2 steel-app-3`.
+**Ficar com uma réplica só** (emergência): `./autoscale.sh force 1`.
 
-## 5. PgBouncer (opcional)
+## 6. PgBouncer (opcional)
 
 Sem configuração, cada processo abre até `DB_POOL_MAX` (padrão 10) conexões
 direto no Postgres: três réplicas + worker + realtime = até 50. Para mais
@@ -198,7 +244,7 @@ docker exec -e PGPASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' /var/www/steel/.e
 Para desligar: remova `DATABASE_URL_POOLED` (o app volta ao Postgres direto
 no próximo deploy) e depois `COMPOSE_PROFILES`.
 
-## 6. Cache dos sites entre réplicas
+## 7. Cache dos sites entre réplicas
 
 Cada réplica guarda em memória o que leu com `'use cache'` (sites
 publicados); quando um site é publicado numa réplica, as outras ficam
@@ -215,7 +261,7 @@ docker exec steel-redis redis-cli --tls --cacert /opt/bitnami/redis/certs/ca.crt
 publicado não atualiza numa réplica, confira o log dela (seção 3) e, em
 último caso, reinicie só aquela réplica — o cache dela começa vazio.
 
-## 7. Teste de capacidade (k6)
+## 8. Teste de capacidade (k6)
 
 **Só com o ok do product owner, e nunca em horário de uso.** No topo da
 rampa é uma carga real no host.
