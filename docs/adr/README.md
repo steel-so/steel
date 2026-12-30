@@ -118,3 +118,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0100 | [Um só loop de ferramentas para toda a IA](./0100-um-so-loop-de-ferramentas.md) | Aceita | 2026-12-29 |
 | 0101 | [Parar a resposta do chat interrompe também no servidor](./0101-parar-a-resposta-do-chat.md) | Aceita | 2026-12-29 |
 | 0102 | [O prompt da IA fica estável para o provedor reaproveitar](./0102-cache-de-prompt.md) | Aceita | 2026-12-29 |
+| 0103 | [A IA grava com um usuário restrito do banco](./0103-escrita-da-ia-com-usuario-restrito.md) | Aceita | 2026-12-29 |

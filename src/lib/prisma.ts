@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client'
 import {
   DATABASE_URL,
   DATABASE_URL_AI_RO,
+  DATABASE_URL_AI_RW,
   DATABASE_URL_POOLED,
   DB_POOL_MAX,
 } from '@/lib/env/_server'
@@ -37,8 +38,16 @@ const main = createPrismaClient(
   .$extends(crmTimelineCapture)
   .$extends(readOnlyGuard) as unknown as PrismaClient
 
-// With its own login configured, what the read tools of the AI look up goes
-// through it, isolated by workspace in the database itself (ADR 0099).
-export const prisma = DATABASE_URL_AI_RO
-  ? routeByScope(main, createTenantClient(DATABASE_URL_AI_RO, 5))
-  : main
+// With their own logins configured, what the tools of the AI look up and write
+// goes through them, isolated by workspace in the database itself (ADRs 0099
+// and 0103).
+const login = (url: string | undefined) =>
+  url ? createTenantClient(url, 5) : undefined
+
+export const prisma =
+  DATABASE_URL_AI_RO || DATABASE_URL_AI_RW
+    ? routeByScope(main, {
+        read: login(DATABASE_URL_AI_RO),
+        write: login(DATABASE_URL_AI_RW),
+      })
+    : main

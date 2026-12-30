@@ -5,6 +5,7 @@ import {
   type CrmAuditEntity as Entity,
   type CrmAuditEvent as Event,
 } from '@/src/lib/crm-audit-labels'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { CrmActivityRepository } from '@/src/repositories/crm-activity.repository'
 
 function str(value: unknown): string | undefined {
@@ -53,7 +54,11 @@ function buildSummary(
  * principal; `CrmActivityRepository.record` já engole erros de banco e
  * retorna `Result`, então basta ignorar o resultado.
  */
-export async function recordCrmActivity(params: {
+export function recordCrmActivity(...args: Parameters<typeof saveActivity>) {
+  return runAsSystem(() => saveActivity(...args))
+}
+
+async function saveActivity(params: {
   workspaceId: string
   actorUserId: string
   entity: Entity

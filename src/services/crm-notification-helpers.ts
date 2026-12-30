@@ -2,6 +2,7 @@ import type {
   CrmNotificationKindId,
   CrmNotificationPayloads,
 } from '@/src/lib/crm-notification-catalog'
+import { runAsSystem } from '@/src/lib/db-scope'
 import {
   CrmNotificationService,
   type CrmNotifyResult,
@@ -37,7 +38,9 @@ async function run<K extends CrmNotificationKindId>(
   kind: K,
   input: Input<K>,
 ): Promise<number> {
-  return notifiedCount(await CrmNotificationService.notify(kind, input))
+  return notifiedCount(
+    await runAsSystem(() => CrmNotificationService.notify(kind, input)),
+  )
 }
 
 export const notifyCrmLeadAssignedKind = (input: Input<'LEAD_ASSIGNED'>) =>

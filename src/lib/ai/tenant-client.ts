@@ -1,9 +1,10 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Prisma, PrismaClient } from '@prisma/client'
-import { readOnlyGuard, readScopeTenant } from '@/src/lib/db-scope'
+import { crmTimelineCapture } from '@/src/lib/crm-timeline/capture'
+import { readOnlyGuard, tenantScope } from '@/src/lib/db-scope'
 
 /*
- * The client of `steel_ai_ro` (ADR 0099): each statement runs in a
+ * The client of the AI logins (ADR 0099): each statement runs in a
  * transaction that first says which workspace it is for, and the policies of
  * ADR 0098 do the rest. The setting is local to the transaction, so a pooled
  * connection never carries it to the next one.
@@ -27,7 +28,7 @@ class TenantAdapterFactory extends PrismaPg {
     const start = adapter.startTransaction.bind(adapter)
 
     const begin: Adapter['startTransaction'] = async (isolation) => {
-      const tenant = readScopeTenant()
+      const tenant = tenantScope()
       if (!tenant) throw new Error('The AI database login needs a workspace')
       const tx = await start(isolation)
       try {
@@ -119,21 +120,23 @@ export function createTenantClient(
   return new PrismaClient({
     adapter: new TenantAdapterFactory({ connectionString, max }),
   })
+    .$extends(crmTimelineCapture)
     .$extends(readOnlyGuard)
     .$extends(separateLookups) as unknown as PrismaClient
 }
 
 /**
- * `prisma` as every service imports it, answering from `reader` inside a read
- * tool and from `main` everywhere else.
+ * `prisma` as every service imports it, answering from the login of the AI
+ * inside a tool, where there is one, and from `main` everywhere else.
  */
 export function routeByScope(
   main: PrismaClient,
-  reader: PrismaClient,
+  logins: { read?: PrismaClient; write?: PrismaClient },
 ): PrismaClient {
   return new Proxy(main, {
     get(target, property) {
-      const client = readScopeTenant() ? reader : target
+      const scope = tenantScope()
+      const client = (scope && logins[scope.mode]) || target
       const value = Reflect.get(client, property, client)
       // `$transaction` and the raw queries read private state from `this`.
       return typeof value === 'function' ? value.bind(client) : value

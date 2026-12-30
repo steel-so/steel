@@ -4,6 +4,7 @@ import {
   type CrmWorkflowSystemTriggerType,
   type CrmWorkflowTriggerPayloadInput,
 } from '@/src/lib/crm-workflow/triggers'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmLeadFunnelRepository } from '@/src/repositories/crm-lead-funnel.repository'
 import { CrmWorkflowSystemTriggerService } from '@/src/services/crm-workflow-system-trigger.service'
@@ -65,7 +66,13 @@ export async function resolveTriggerContext(
  * - Cheap when nobody listens: with no active workflow on this kind nothing
  *   else is read.
  */
-export async function emitWorkflowTrigger(
+export function emitWorkflowTrigger(
+  ...args: Parameters<typeof startTriggered>
+) {
+  return runAsSystem(() => startTriggered(...args))
+}
+
+async function startTriggered(
   kind: CrmWorkflowSystemTriggerType,
   input: EmitWorkflowTriggerInput,
 ): Promise<void> {

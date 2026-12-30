@@ -1,4 +1,5 @@
 import { auditMutation } from '@/lib/axiom/audit'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmPersonDTO } from '@/src/mappers/crm-person.mapper'
@@ -140,10 +141,8 @@ export const CrmPersonService = {
       action: 'created',
       record: merged.value,
     })
-    void CrmDuplicateService.flagOnArrival(
-      workspaceId,
-      'PERSON',
-      merged.value.id,
+    void runAsSystem(() =>
+      CrmDuplicateService.flagOnArrival(workspaceId, 'PERSON', merged.value.id),
     )
     return ok(merged.value)
   },

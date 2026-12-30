@@ -1,3 +1,4 @@
+import { runAsSystem } from '@/src/lib/db-scope'
 import {
   parseCrmWorkflowDefinition,
   triggerTypeToPrisma,
@@ -31,7 +32,13 @@ const EVENT_TO_TRIGGER: Record<Event, CrmWorkflowTriggerType[]> = {
  * Best-effort: nunca lança — erros do runner ficam persistidos no próprio
  * `CrmWorkflowRun`.
  */
-export async function dispatchCrmWorkflowRecordEvent(params: {
+export function dispatchCrmWorkflowRecordEvent(
+  ...args: Parameters<typeof startMatchingWorkflows>
+) {
+  return runAsSystem(() => startMatchingWorkflows(...args))
+}
+
+async function startMatchingWorkflows(params: {
   workspaceId: string
   actorUserId: string
   entity: CrmWorkflowTriggerEntity

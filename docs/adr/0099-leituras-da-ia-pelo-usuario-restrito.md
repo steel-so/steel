@@ -37,4 +37,5 @@ serviços, que importam um cliente do Prisma global.
   workspace, passou de 7 ms para 700 ms. O maior workspace da homologação tem 9 mil.
   Se incomodar, a saída é marcar a função do operador como `LEAKPROOF`.
 - Até 5 conexões a mais por processo.
-- As ferramentas de escrita, inclusive as prévias, continuam pelo usuário do app.
+- As prévias das escritas seguem a mesma regra. As escritas ficaram para o
+  [ADR 0103](./0103-escrita-da-ia-com-usuario-restrito.md).

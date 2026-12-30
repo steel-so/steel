@@ -3,6 +3,7 @@ import type { WebhookDelivery } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { validationError } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { WebhooksDeliveryJob } from '@/src/lib/queue/jobs'
 import { getWebhooksDeliveryQueue } from '@/src/lib/queue/queues'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -147,28 +148,30 @@ export async function emitWebhookEvent<T extends WebhookEventType>(
   /** The data, or a builder run inside the guard (a throw is only logged). */
   data: WebhookEventData<T> | (() => WebhookEventData<T>),
 ): Promise<void> {
-  try {
-    const value = typeof data === 'function' ? data() : data
-    const result = await dispatchWebhookEvent(workspaceId, type, value)
-    if (!result.ok) {
+  return runAsSystem(async () => {
+    try {
+      const value = typeof data === 'function' ? data() : data
+      const result = await dispatchWebhookEvent(workspaceId, type, value)
+      if (!result.ok) {
+        logger.warn(
+          'webhooks.emit_failed',
+          logFields(
+            { component: 'WebhookEmitter', workspaceId },
+            { eventType: type, reason: result.error.code },
+          ),
+        )
+      }
+    } catch (cause) {
       logger.warn(
         'webhooks.emit_failed',
         logFields(
           { component: 'WebhookEmitter', workspaceId },
-          { eventType: type, reason: result.error.code },
+          {
+            eventType: type,
+            message: cause instanceof Error ? cause.message : String(cause),
+          },
         ),
       )
     }
-  } catch (cause) {
-    logger.warn(
-      'webhooks.emit_failed',
-      logFields(
-        { component: 'WebhookEmitter', workspaceId },
-        {
-          eventType: type,
-          message: cause instanceof Error ? cause.message : String(cause),
-        },
-      ),
-    )
-  }
+  })
 }

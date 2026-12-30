@@ -1,6 +1,7 @@
 import type { CrmOpportunity, CrmPipelineStage } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import {
   type CrmStageRef,
   crmOpportunityDealData,
@@ -21,7 +22,13 @@ function stageRef(stage: CrmPipelineStage): CrmStageRef {
   return { id: stage.id, name: stage.name, category: stage.category }
 }
 
-export async function emitCrmOpportunityStageWebhooks(input: {
+export function emitCrmOpportunityStageWebhooks(
+  ...args: Parameters<typeof emitStageWebhooks>
+) {
+  return runAsSystem(() => emitStageWebhooks(...args))
+}
+
+async function emitStageWebhooks(input: {
   workspaceId: string
   before: Pick<CrmOpportunity, 'stageId' | 'pipelineId'>
   after: CrmOpportunity

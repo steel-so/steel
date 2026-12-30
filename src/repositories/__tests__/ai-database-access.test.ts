@@ -80,7 +80,7 @@ describe('database access of the AI', () => {
     expect(seen).toEqual([{ name: 'brand_new' }])
   })
 
-  it('should give the logins no power beyond reading what is allowed', async () => {
+  it('should give the logins no power beyond their tables', async () => {
     expect(
       await prisma.$queryRawUnsafe(
         `SELECT rolname FROM pg_roles WHERE rolname LIKE 'steel_ai_%'
@@ -90,9 +90,21 @@ describe('database access of the AI', () => {
     const wrong = await prisma.$queryRawUnsafe(`
       SELECT t.name, r.role FROM ai_access.tables t
       CROSS JOIN unnest(ARRAY['steel_ai_ro', 'steel_ai_rw']) AS r(role)
-      WHERE has_table_privilege(r.role, t.name, 'INSERT, UPDATE, DELETE, TRUNCATE')
-        OR has_table_privilege(r.role, t.name, 'SELECT') = (t.rule = 'deny')`)
+      WHERE has_table_privilege(r.role, t.name, 'TRUNCATE')
+        OR has_table_privilege(r.role, t.name, 'SELECT') = (t.rule = 'deny')
+        OR EXISTS (
+          SELECT 1 FROM unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) AS op
+          WHERE has_table_privilege(r.role, t.name, op) <> (
+            r.role = 'steel_ai_rw'
+            AND op = ANY (string_to_array(coalesce(t.writes, ''), ', '))))`)
     expect(wrong).toEqual([])
+    // Who may enter, what they may do and the keys are never the AI's to write.
+    const [{ sensitive }] = await prisma.$queryRawUnsafe<
+      { sensitive: bigint }[]
+    >(`SELECT count(*) AS sensitive FROM ai_access.tables
+       WHERE writes IS NOT NULL AND (rule <> 'allow' OR name IN
+         ('users', 'workspaces', 'memberships', 'whatsapp_connections'))`)
+    expect(Number(sensitive)).toBe(0)
     for (const table of ['accounts', 'sessions', 'api_tokens', 'two_factors']) {
       await expect(
         as('steel_ai_rw', 'any', `SELECT 1 FROM ${table}`),
@@ -147,23 +159,39 @@ describe('database access of the AI', () => {
     }
   })
 
-  it('should refuse writes, even from the login that will write one day', async () => {
-    for (const role of ROLES) {
-      await expect(
-        as(role, 'any', "UPDATE crm_leads SET name = 'x'"),
-      ).rejects.toThrow(/permission denied|read-only/)
+  it('should refuse writes without a permission or a workspace', async () => {
+    await expect(
+      as('steel_ai_ro', 'any', "UPDATE crm_leads SET name = 'x'"),
+    ).rejects.toThrow(/permission denied|read-only/)
+    const [user, workspace] = await Promise.all([seedUser(), seedWorkspace()])
+    await seedCrmLead(workspace.id, user.id)
+    for (const other of ['', 'any']) {
+      expect(
+        await as(
+          'steel_ai_rw',
+          other,
+          "UPDATE crm_leads SET name = 'x' RETURNING id",
+        ),
+      ).toEqual([])
     }
   })
 
   it('should bring the grants back after a restore dropped them', async () => {
     await prisma.$executeRawUnsafe(
-      'REVOKE SELECT ON ALL TABLES IN SCHEMA public FROM steel_ai_ro',
+      'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM steel_ai_ro, steel_ai_rw',
     )
     await expect(
       as('steel_ai_ro', '', 'SELECT 1 FROM crm_leads'),
     ).rejects.toThrow(/permission denied/)
     await prisma.$executeRawUnsafe('SELECT ai_access.regrant()')
     expect(await as('steel_ai_ro', '', 'SELECT 1 FROM crm_leads')).toEqual([])
+    expect(
+      await as(
+        'steel_ai_rw',
+        '',
+        "UPDATE crm_leads SET name = 'x' RETURNING id",
+      ),
+    ).toEqual([])
     await expect(
       as('steel_ai_ro', '', 'SELECT 1 FROM accounts'),
     ).rejects.toThrow(/permission denied/)

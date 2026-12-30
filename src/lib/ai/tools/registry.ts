@@ -6,12 +6,13 @@ import type {
 } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { AI_RW_MODULES } from '@/lib/env/server'
 import {
   type AppError,
   aiToolNotAllowed,
   appError,
 } from '@/src/errors/app-error'
-import { runReadOnly } from '@/src/lib/db-scope'
+import { runReadOnly, runTenantWrite } from '@/src/lib/db-scope'
 import { can, type PermissionMap } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -357,6 +358,11 @@ function unexpected(tool: AnySteelAiTool, cause: unknown): AppError {
   )
 }
 
+/** Modules whose write tools use the login of the AI (ADR 0103). */
+const restrictedModules = new Set(
+  (AI_RW_MODULES ?? '').split(',').map((module) => module.trim()),
+)
+
 /**
  * `parse` → `execute`, never throws. The `content` is the JSON returned to
  * the model, capped at ~20 KB. Callers decide whether the tool may run
@@ -372,17 +378,17 @@ export async function runTool(
 
   try {
     const execute = () => tool.execute(ctx, parsed.value)
-    const result =
-      tool.kind === 'READ'
-        ? await runReadOnly(
-            {
-              label: tool.name,
-              workspaceId: ctx.workspaceId,
-              userId: ctx.actorId,
-            },
-            execute,
-          )
-        : await execute()
+    const scope = {
+      label: tool.name,
+      workspaceId: ctx.workspaceId,
+      userId: ctx.actorId,
+    }
+    const restricted = restrictedModules.has(tool.module ?? 'WORKSPACE')
+    const result = await (tool.kind === 'READ'
+      ? runReadOnly(scope, execute)
+      : restricted
+        ? runTenantWrite(scope, execute)
+        : execute())
     if (!result.ok) return failure(result.error, toolOrigin(tool))
     const payload: ToolResultPayload = {
       status: 'done',

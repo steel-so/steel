@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { enqueueSteelAgentRun } from '@/src/lib/steel-agents/enqueue'
 import type { SteelAgentEventKey } from '@/src/lib/steel-agents/events'
 import { currentSteelAgentContext } from '@/src/lib/steel-agents/run-context'
@@ -142,7 +143,13 @@ export async function runSteelAgentTick(
  * fails the caller. Writes made by an agent do not trigger agents (loop
  * guard, see `run-context.ts`).
  */
-export async function dispatchSteelAgentEvent(
+export function dispatchSteelAgentEvent(
+  ...args: Parameters<typeof wakeAgents>
+) {
+  return runAsSystem(() => wakeAgents(...args))
+}
+
+async function wakeAgents(
   workspaceId: string,
   eventKey: SteelAgentEventKey,
   payload: Record<string, unknown>,
@@ -206,7 +213,13 @@ export type SteelAgentDirectEvent =
   | 'crm.lead.agent_assigned'
   | 'crm.note.agent_mentioned'
 
-export async function dispatchSteelAgentDirect(
+export function dispatchSteelAgentDirect(
+  ...args: Parameters<typeof wakeAgent>
+) {
+  return runAsSystem(() => wakeAgent(...args))
+}
+
+async function wakeAgent(
   workspaceId: string,
   agentId: string,
   event: SteelAgentDirectEvent,

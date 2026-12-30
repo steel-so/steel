@@ -5,6 +5,7 @@ import {
   removeKnowledgeSource,
   scheduleKnowledgeIndex,
 } from '@/src/lib/ai/knowledge/index-hooks'
+import { runAsSystem } from '@/src/lib/db-scope'
 import type { Result } from '@/src/lib/result'
 import { SearchIndexService } from '@/src/services/search-index.service'
 import type { SearchEntityType } from './search-entities'
@@ -55,6 +56,12 @@ function idsOf(entityId: string | readonly string[]): string[] {
 
 /** Re-reads the record(s) and refreshes their search documents. */
 export function indexSearchDocument(
+  ...args: Parameters<typeof refreshDocument>
+) {
+  return runAsSystem(() => refreshDocument(...args))
+}
+
+function refreshDocument(
   entityType: SearchEntityType,
   workspaceId: string,
   entityId: string | readonly string[],
@@ -70,7 +77,11 @@ export function indexSearchDocument(
 }
 
 /** Drops the record(s) from the index (hard delete, membership removal). */
-export function removeSearchDocument(
+export function removeSearchDocument(...args: Parameters<typeof dropDocument>) {
+  return runAsSystem(() => dropDocument(...args))
+}
+
+function dropDocument(
   entityType: SearchEntityType,
   workspaceId: string,
   entityId: string | readonly string[],

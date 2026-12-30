@@ -5,6 +5,7 @@ import { appError } from '@/src/errors/app-error'
 import { findTool } from '@/src/lib/ai/tools/registry'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import { callMcpTool } from '@/src/lib/steel-agents/mcp-client'
 import {
@@ -164,7 +165,11 @@ export function buildMcpTool(
 }
 
 /** Tools of the enabled servers of a workspace that passed the allow-list. */
-export async function loadMcpAgentTools(
+export function loadMcpAgentTools(...args: Parameters<typeof loadTools>) {
+  return runAsSystem(() => loadTools(...args))
+}
+
+async function loadTools(
   workspaceId: string,
 ): Promise<Result<AnySteelAiTool[]>> {
   const servers = await SteelMcpServerRepository.listByWorkspace(workspaceId)

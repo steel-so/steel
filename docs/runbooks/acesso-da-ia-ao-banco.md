@@ -31,6 +31,23 @@ SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_use
 
 Para desligar, tire a variável e reinicie.
 
+## Ligar as escritas, um módulo por vez
+
+Só depois de as leituras rodarem sem `permission denied`.
+
+1. Habilite o login:
+   ```sql
+   ALTER ROLE steel_ai_rw LOGIN PASSWORD '...';
+   ```
+2. Guarde `DATABASE_URL_AI_RW` nos segredos, com o usuário `steel_ai_rw`, e
+   `AI_RW_MODULES=CRM`. Reinicie o app e o worker. São até 5 conexões a mais por
+   processo.
+3. Acompanhe `permission denied` e `row-level security` no log por uma semana.
+4. Acrescente o próximo: `CRM,SERVICE_DESK`, depois `COMMUNICATION` (WhatsApp) e
+   `WORKSPACE` (wiki, conectores e agentes).
+
+Para voltar atrás num módulo, tire-o da lista e reinicie.
+
 ## Uma tabela nova
 
 Na migração que cria a tabela, inclua uma linha:
@@ -44,6 +61,9 @@ Na migração que cria a tabela, inclua uma linha:
 | guarda credencial, ou a IA não precisa dela | `SELECT ai_access.deny('tabela');` |
 
 Na dúvida, use `deny`.
+
+Se uma ferramenta da IA grava nela, acrescente as operações que ela usa:
+`SELECT ai_access.allow_write('tabela', 'INSERT, UPDATE');`
 
 ## Depois de restaurar um backup
 
@@ -59,7 +79,7 @@ SELECT ai_access.regrant();
 
 ```sql
 ALTER TABLE tabela DISABLE ROW LEVEL SECURITY;
-REVOKE SELECT ON tabela FROM steel_ai_ro, steel_ai_rw;
+REVOKE ALL ON tabela FROM steel_ai_ro, steel_ai_rw;
 ```
 
 Faça as duas coisas: sem a política, a permissão mostraria todos os workspaces.

@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { CrmCustomerService } from './crm-customer.service'
 
 /**
@@ -6,7 +7,13 @@ import { CrmCustomerService } from './crm-customer.service'
  * (`ensureFromLead` is idempotent). Fire-and-forget: it never throws and never
  * rejects, so a failure is logged and the sale itself is not affected.
  */
-export async function ensureCustomerForWonLead(input: {
+export function ensureCustomerForWonLead(
+  ...args: Parameters<typeof saveCustomer>
+) {
+  return runAsSystem(() => saveCustomer(...args))
+}
+
+async function saveCustomer(input: {
   workspaceId: string
   leadId: string
   opportunityId?: string

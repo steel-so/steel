@@ -3,28 +3,34 @@ import { Prisma } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 
 /**
- * What the code running now may do in the database (ADR 0097). An AI read
- * tool runs `read`: the Prisma client refuses its writes, whatever service it
- * goes through. No scope means the application as usual.
+ * What the code running now may do in the database. An AI read tool runs
+ * `read` (ADR 0097): the Prisma client refuses its writes, whatever service it
+ * goes through. An AI write tool runs `write` (ADR 0103): it only touches its
+ * workspace and the tables of its job. No scope means the application as usual.
  */
-interface ReadScope {
+interface TenantScope {
   workspaceId: string
   userId: string
   /** The tool, for the log. */
   label: string
 }
-type DbScope = ({ mode: 'read' } & ReadScope) | { mode: 'system' }
+type DbScope = ({ mode: 'read' | 'write' } & TenantScope) | { mode: 'system' }
 
 const storage = new AsyncLocalStorage<DbScope>()
 
-export function runReadOnly<T>(scope: ReadScope, fn: () => Promise<T>) {
+export function runReadOnly<T>(scope: TenantScope, fn: () => Promise<T>) {
   // Awaited inside: a Prisma promise only starts when someone awaits it.
   return storage.run({ mode: 'read', ...scope }, async () => await fn())
 }
 
+export function runTenantWrite<T>(scope: TenantScope, fn: () => Promise<T>) {
+  return storage.run({ mode: 'write', ...scope }, async () => await fn())
+}
+
 /**
- * Bookkeeping of Steel itself that a read triggers (access log, AI cost, a
- * renewed token). Never for something the user or the model asked for.
+ * What Steel does on its own because of a tool: bookkeeping (access log, AI
+ * cost, a renewed token) and reactions to a change (webhooks, automations,
+ * notices, search index). Never for something the user or the model asked for.
  */
 export function runAsSystem<T>(fn: () => Promise<T>) {
   return storage.run({ mode: 'system' }, async () => await fn())
@@ -34,9 +40,9 @@ export function isReadOnlyScope(): boolean {
   return storage.getStore()?.mode === 'read'
 }
 
-export function readScopeTenant(): ReadScope | null {
+export function tenantScope() {
   const scope = storage.getStore()
-  return scope?.mode === 'read' ? scope : null
+  return scope && scope.mode !== 'system' ? scope : null
 }
 
 const READ_OPERATIONS = new Set([
