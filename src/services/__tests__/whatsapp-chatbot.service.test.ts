@@ -628,14 +628,22 @@ describe('WhatsAppChatbotService', () => {
         })
       })
 
-      it.each(['campo_sumiu', 'campo_cpf'])('refuses {{%s}}', async (name) => {
-        botRepo.findById.mockResolvedValue(draftWith(`{{${name}}}`))
-        const error = expectErr(
-          await WhatsAppChatbotService.publish('u', 'ws', 'b'),
-          'WHATSAPP_CHATBOT_INVALID_FLOW',
-        )
-        expect(error.message).toContain(name)
+      it('publishes a text that names the count of a field', async () => {
+        botRepo.findById.mockResolvedValue(draftWith('{{campo_valor_qtd}}'))
+        expectOk(await WhatsAppChatbotService.publish('u', 'ws', 'b'))
       })
+
+      it.each(['campo_sumiu', 'campo_cpf', 'campo_cpf_qtd'])(
+        'refuses {{%s}}',
+        async (name) => {
+          botRepo.findById.mockResolvedValue(draftWith(`{{${name}}}`))
+          const error = expectErr(
+            await WhatsAppChatbotService.publish('u', 'ws', 'b'),
+            'WHATSAPP_CHATBOT_INVALID_FLOW',
+          )
+          expect(error.message).toContain(name)
+        },
+      )
 
       it('shows the field name in the simulator', async () => {
         botRepo.findById.mockResolvedValue(draftWith('R$ {{campo_valor}}'))

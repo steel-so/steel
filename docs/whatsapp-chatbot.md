@@ -90,6 +90,11 @@ dígito do Confirmar CPF.
 - Os valores ficam fora do `state` da sessão. Uma variável do fluxo com o mesmo
   nome vence o campo.
 - Campos `CPF` e `CNPJ` não são legíveis.
+- Em texto enviado ao contato (`interpolateMessage`), a linha cujos `campo_*`
+  estão todos vazios é removida. Webhook, lead, chamado e condição não mudam.
+- Campo `TEXT` aceita lista separada por `;`: o texto sai com `, ` (ou `; ` se
+  algum item tem vírgula) e `campo_<key>_qtd` guarda a quantidade. Valor com
+  `://` não é dividido.
 - Falha de leitura devolve erro e o job tenta de novo: cobrança com valores em
   branco não pode sair.
 - Publicar exige que todo `campo_*` citado exista. O simulador mostra `[Rótulo]`.
