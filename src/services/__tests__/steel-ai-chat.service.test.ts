@@ -1073,6 +1073,32 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     )
   })
 
+  it('should point to the choice card when the model only asked with it', async () => {
+    tools.list = [
+      { ...readTool, name: 'ask_user_choice', module: 'SERVICE_DESK' },
+    ]
+    readExecute.mockResolvedValue(
+      ok({
+        data: {
+          kind: 'single',
+          question: 'Qual lead?',
+          options: [{ id: 'l1', label: 'Lead Um' }],
+        },
+        summary: 'Aguardando a resposta do usuário',
+      }),
+    )
+    const fake = setup({
+      rounds: [
+        { response: { toolCalls: [call('c1', 'ask_user_choice')] } },
+        { response: { text: '' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    const events = await send({ content: 'Crie uma nota' })
+    expect(fake.chatStream).toHaveBeenCalledTimes(2)
+    expect(textOf(events)).toBe('Responda no card abaixo para continuar.')
+  })
+
   it('should stop at the round limit forcing a text answer', async () => {
     const rounds: Round[] = Array.from(
       { length: STEEL_AI_MAX_TOOL_ROUNDS },
