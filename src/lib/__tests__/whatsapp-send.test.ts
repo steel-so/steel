@@ -24,6 +24,7 @@ vi.mock('@/src/lib/crypto', () => ({
 vi.mock('../whatsapp/zapi-client', () => ({
   createZapiClient: vi.fn(() => client),
 }))
+vi.mock('../whatsapp/media', () => ({ readWorkspaceMedia: vi.fn() }))
 vi.mock('../whatsapp/meta-client', () => ({
   createMetaClient: vi.fn(() => client),
 }))
@@ -35,11 +36,12 @@ vi.mock('@/src/services/whatsapp-cost.service', () => ({
   WhatsAppCostService: { record: vi.fn() },
 }))
 
-import { whatsappMessageLimitReached } from '@/src/errors'
+import { storageError, whatsappMessageLimitReached } from '@/src/errors'
 import { rateLimited } from '@/src/errors/app-error'
 import { consume } from '@/src/lib/rate-limit'
 import { WhatsAppCostService } from '@/src/services/whatsapp-cost.service'
 import { WhatsAppUsageService } from '@/src/services/whatsapp-usage.service'
+import { readWorkspaceMedia } from '../whatsapp/media'
 import { WhatsAppSend } from '../whatsapp/send'
 
 const mockedUsage = vi.mocked(WhatsAppUsageService)
@@ -228,5 +230,49 @@ describe('WhatsAppSend — cost ledger (ADR 0050)', () => {
       } as never),
     )
     expect(mockedCost.record).not.toHaveBeenCalled()
+  })
+})
+
+describe('WhatsAppSend.media — voice notes', () => {
+  const media = vi.mocked(readWorkspaceMedia)
+  const audio = {
+    to: '55',
+    type: 'audio' as const,
+    mediaUrl: 'https://cdn/ws1/a.ogg',
+  }
+  const stored = (body: string) =>
+    ok({
+      body: Buffer.from(body),
+      contentType: 'audio/ogg',
+      fileName: 'a.ogg',
+    })
+  const line = (provider: 'META' | 'ZAPI') =>
+    createFakeWhatsAppConnection({
+      workspaceId: 'ws1',
+      provider,
+      metaPhoneNumberId: 'phone',
+      metaWabaId: 'waba',
+      encryptedMetaAccessToken: 'x',
+      zapiInstanceId: 'z',
+      encryptedZapiToken: 'x',
+    })
+  const sentVoiceNote = () => client.sendMedia.mock.calls[0][0].voiceNote
+
+  it('hands Meta the file of a stored Ogg recording', async () => {
+    media.mockResolvedValue(stored('OggS...'))
+    expectOk(await WhatsAppSend.media(line('META'), audio))
+    expect(media).toHaveBeenCalledWith('ws1', audio.mediaUrl)
+    expect(sentVoiceNote()).toEqual(Buffer.from('OggS...'))
+  })
+
+  it.each([
+    ['another audio format', 'META', stored('ID3...'), audio],
+    ['a file outside our storage', 'META', err(storageError('x')), audio],
+    ['Z-API', 'ZAPI', stored('OggS'), audio],
+    ['an image', 'META', stored('OggS'), { ...audio, type: 'image' as const }],
+  ] as const)('keeps the link for %s', async (_case, provider, read, input) => {
+    media.mockResolvedValue(read)
+    expectOk(await WhatsAppSend.media(line(provider), input))
+    expect(sentVoiceNote()).toBeUndefined()
   })
 })

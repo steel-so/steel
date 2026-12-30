@@ -71,6 +71,27 @@ const KNOWN: Record<number, Omit<SendFailureExplanation, 'needsTemplate'>> = {
   },
 }
 
+export interface MetaStatusError {
+  code?: number
+  title?: string
+  message?: string
+  error_data?: { details?: string }
+}
+
+/** `errors[0]` of a failed status: "131053: Media upload error (details)". */
+export function metaFailureReason(
+  errors: MetaStatusError[] | undefined,
+): string | null {
+  const first = errors?.[0]
+  if (!first) return null
+  const text = first.message || first.title || ''
+  const details = first.error_data?.details?.trim()
+  const explained =
+    details && details !== text ? `${text} (${details})`.trim() : text
+  if (first.code === undefined) return explained || null
+  return explained ? `${first.code}: ${explained}` : String(first.code)
+}
+
 /** Extracts the numeric provider code from "131047: text" (or null). */
 export function failureCode(raw: string | null | undefined): number | null {
   const match = raw?.match(/^\s*(\d{3,6})\b/)

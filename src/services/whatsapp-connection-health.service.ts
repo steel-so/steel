@@ -1,6 +1,7 @@
 import type { WhatsAppConnection } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { ok, type Result } from '@/src/lib/result'
+import type { MetaStatusError } from '@/src/lib/whatsapp/failure-reason'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
 import { notifyWhatsAppUsers, whatsAppAdminIds } from './whatsapp-notify'
 
@@ -27,12 +28,6 @@ export type WhatsAppConnectionHealthSource =
 export const META_CONNECTION_ERROR_CODES = new Set([
   190, 368, 131031, 131045, 133010,
 ])
-
-export interface MetaStatusError {
-  code?: number
-  title?: string
-  message?: string
-}
 
 /**
  * The connection-level problem in a Meta `failed` status, if any (`null` =
