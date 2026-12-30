@@ -161,6 +161,22 @@ export function useSendSdWhatsappMedia(workspaceId: string, ticketRef: string) {
   })
 }
 
+export function useTranscribeSdWhatsappMessage(
+  workspaceId: string,
+  ticketRef: string,
+) {
+  const invalidate = useInvalidateTicket(workspaceId)
+  return useMutation({
+    mutationFn: (messageId: string) =>
+      apiFetch<SdWhatsappMessageDTO>(
+        `${ticketUrl(workspaceId, ticketRef)}/messages/${encodeURIComponent(messageId)}/transcription`,
+        { method: 'POST' },
+        'Erro ao transcrever o áudio',
+      ),
+    onSuccess: invalidate,
+  })
+}
+
 export interface SdWhatsappTemplateSend {
   templateName: string
   language: string

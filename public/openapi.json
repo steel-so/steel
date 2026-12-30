@@ -140931,6 +140931,9 @@
                   "whatsappSendAcknowledgement": {
                     "type": "boolean"
                   },
+                  "whatsappAudioTranscription": {
+                    "type": "boolean"
+                  },
                   "requesterWhatsappTemplates": {
                     "type": "object",
                     "additionalProperties": {
@@ -153645,6 +153648,84 @@
           },
           "502": {
             "$ref": "#/components/responses/502_WHATSAPP_PROVIDER_ERROR_3"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/workspaces/{id}/servicedesk/whatsapp/tickets/{ticketId}/messages/{messageId}/transcription": {
+      "post": {
+        "tags": ["ServiceDesk · WhatsApp"],
+        "summary": "Transcrever um áudio do chamado",
+        "operationId": "postWorkspacesByIdServicedeskWhatsappTicketsByTicketIdMessagesByMessageIdTranscription",
+        "description": "Transcreve em segundo plano um áudio da conversa vinculada que ainda não tem transcrição. Responde com `transcriptStatus: PENDING`; o texto entra na conversa e no histórico do chamado. Consome a cota de IA do workspace. Acesso: sessão + membro com o módulo **ServiceDesk** habilitado e a permissão `sd-tickets` × `EDIT` (OWNER/ADMIN sempre passam). Só agentes (membros de um departamento).\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "description": "Id do chamado, número (`123`) ou código (`INC-000123`).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "description": "Id da mensagem de áudio.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mensagem com a transcrição em andamento.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SuccessEnvelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WhatsAppMessage"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401_UNAUTHORIZED"
+          },
+          "402": {
+            "$ref": "#/components/responses/402_AI_QUOTA_EXCEEDED_2"
+          },
+          "403": {
+            "$ref": "#/components/responses/403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_AI_DISABLED_SD_TICKET_FORBIDDEN_SD_NOT_AGENT"
+          },
+          "404": {
+            "$ref": "#/components/responses/404_WHATSAPP_MESSAGE_NOT_FOUND_SD_TICKET_NOT_FOUND_SD_WHATSAPP_CONVERSATION_NOT_FOUND"
+          },
+          "429": {
+            "$ref": "#/components/responses/429_RATE_LIMITED"
+          },
+          "503": {
+            "$ref": "#/components/responses/503_AI_PROVIDER_UNAVAILABLE_3"
           }
         },
         "security": [
@@ -189261,6 +189342,84 @@
           }
         }
       },
+      "403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_AI_DISABLED_SD_TICKET_FORBIDDEN_SD_NOT_AGENT": {
+        "description": "Acesso negado: `FORBIDDEN`, `MODULE_DISABLED`, `WORKSPACE_SUSPENDED`, `AI_DISABLED`, `SD_TICKET_FORBIDDEN`, `SD_NOT_AGENT`",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "FORBIDDEN": {
+                "summary": "FORBIDDEN — Não é membro do workspace ou o perfil não concede a permissão",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Permissão insuficiente",
+                  "error": {
+                    "code": "FORBIDDEN"
+                  }
+                }
+              },
+              "WORKSPACE_SUSPENDED": {
+                "summary": "WORKSPACE_SUSPENDED",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Este workspace está suspenso. Fale com o suporte da Stratus Telecom.",
+                  "error": {
+                    "code": "WORKSPACE_SUSPENDED"
+                  }
+                }
+              },
+              "MODULE_DISABLED": {
+                "summary": "MODULE_DISABLED — Módulo ServiceDesk desabilitado",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Módulo não habilitado para esta workspace",
+                  "error": {
+                    "code": "MODULE_DISABLED"
+                  }
+                }
+              },
+              "SD_NOT_AGENT": {
+                "summary": "SD_NOT_AGENT — Solicitante (sem departamento)",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Apenas agentes (membros de um departamento) podem fazer isso",
+                  "error": {
+                    "code": "SD_NOT_AGENT"
+                  }
+                }
+              },
+              "SD_TICKET_FORBIDDEN": {
+                "summary": "SD_TICKET_FORBIDDEN — Sem acesso a este chamado",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "Você não tem acesso a este chamado",
+                  "error": {
+                    "code": "SD_TICKET_FORBIDDEN"
+                  }
+                }
+              },
+              "AI_DISABLED": {
+                "summary": "AI_DISABLED",
+                "value": {
+                  "success": false,
+                  "statusCode": 403,
+                  "message": "O Steel AI está desligado neste workspace. Peça a um administrador para ativá-lo em Ajustes > Steel IA.",
+                  "error": {
+                    "code": "AI_DISABLED"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "403_FORBIDDEN_MODULE_DISABLED_WORKSPACE_SUSPENDED_CRM_APOLLO_FORBIDDEN": {
         "description": "Acesso negado: `FORBIDDEN`, `MODULE_DISABLED`, `WORKSPACE_SUSPENDED`, `CRM_APOLLO_FORBIDDEN`",
         "content": {
@@ -207277,6 +207436,51 @@
                   "message": "Grupo não encontrado",
                   "error": {
                     "code": "WHATSAPP_GROUP_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "404_WHATSAPP_MESSAGE_NOT_FOUND_SD_TICKET_NOT_FOUND_SD_WHATSAPP_CONVERSATION_NOT_FOUND": {
+        "description": "Não encontrado: `WHATSAPP_MESSAGE_NOT_FOUND`, `SD_TICKET_NOT_FOUND`, `SD_WHATSAPP_CONVERSATION_NOT_FOUND`",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "examples": {
+              "SD_TICKET_NOT_FOUND": {
+                "summary": "SD_TICKET_NOT_FOUND",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Chamado não encontrado",
+                  "error": {
+                    "code": "SD_TICKET_NOT_FOUND"
+                  }
+                }
+              },
+              "SD_WHATSAPP_CONVERSATION_NOT_FOUND": {
+                "summary": "SD_WHATSAPP_CONVERSATION_NOT_FOUND",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "O chamado não tem conversa de WhatsApp vinculada",
+                  "error": {
+                    "code": "SD_WHATSAPP_CONVERSATION_NOT_FOUND"
+                  }
+                }
+              },
+              "WHATSAPP_MESSAGE_NOT_FOUND": {
+                "summary": "WHATSAPP_MESSAGE_NOT_FOUND",
+                "value": {
+                  "success": false,
+                  "statusCode": 404,
+                  "message": "Mensagem não encontrada",
+                  "error": {
+                    "code": "WHATSAPP_MESSAGE_NOT_FOUND"
                   }
                 }
               }
@@ -276527,6 +276731,10 @@
               }
             ]
           },
+          "whatsappAudioTranscription": {
+            "type": "boolean",
+            "description": "Transcreve os áudios enviados e recebidos nas conversas do ServiceDesk."
+          },
           "whatsappSendAcknowledgement": {
             "type": "boolean",
             "description": "Chamado aberto pelo WhatsApp responde ao contato com o código. O equivalente do e-mail fica em cada caixa (`sendAcknowledgement`)."
@@ -276645,6 +276853,7 @@
           "defaultDepartmentId",
           "defaultSlaPolicyId",
           "whatsappConnectionId",
+          "whatsappAudioTranscription",
           "whatsappSendAcknowledgement",
           "requesterWhatsappTemplates",
           "portalEnabled",

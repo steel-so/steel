@@ -658,7 +658,7 @@ function prepareFailure(code: string) {
 }
 
 function waContent(message: WhatsAppMessage): string {
-  return sdWhatsappMessageBody(message.type, message.text)
+  return sdWhatsappMessageBody(message.type, message.text, message.transcript)
 }
 
 async function openFromPreService(input: {

@@ -61,6 +61,7 @@ export function createFakeSdSettings(
     defaultSlaPolicyId: null,
     whatsappConnectionId: null,
     whatsappSendAcknowledgement: true,
+    whatsappAudioTranscription: true,
     requesterWhatsappTemplates: {},
     portalEnabled: true,
     portalTicketTypes: ['INCIDENT', 'SERVICE_REQUEST'],

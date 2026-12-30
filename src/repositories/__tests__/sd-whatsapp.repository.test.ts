@@ -445,6 +445,16 @@ describe('SdWhatsappRepository.createTicketMessage / hasMirror', () => {
     })
     expect(stored.visibility).toBe('PUBLIC')
     expect(stored.channel).toBe('WHATSAPP')
+
+    expect(
+      expectOk(
+        await SdWhatsappRepository.updateMirrorBody(message.id, '[Áudio] oi'),
+      ),
+    ).toBe(1)
+    const updated = await prisma.sdTicketMessage.findUniqueOrThrow({
+      where: { id: created.id },
+    })
+    expect(updated.body).toBe('[Áudio] oi')
   })
 
   it('creates an internal message without attachment', async () => {

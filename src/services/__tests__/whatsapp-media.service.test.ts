@@ -55,12 +55,9 @@ function arrange() {
 }
 
 describe('WhatsAppMediaService.downloadInboundMedia()', () => {
-  it.each([
-    ['COMMUNICATION', 1],
-    ['SERVICE_DESK', 0],
-  ] as const)(
-    'queues the transcription of a %s audio %i time(s)',
-    async (module, times) => {
+  it.each(['COMMUNICATION', 'SERVICE_DESK'] as const)(
+    'queues the transcription of a %s audio',
+    async (module) => {
       vi.mocked(enqueueTranscription).mockClear()
       arrange()
       mockedConversationRepo.findByIdWithConnection.mockResolvedValue(
@@ -85,8 +82,7 @@ describe('WhatsAppMediaService.downloadInboundMedia()', () => {
 
       expectOk(await WhatsAppMediaService.downloadInboundMedia('m1'))
 
-      expect(enqueueTranscription).toHaveBeenCalledTimes(times)
-      if (times) expect(enqueueTranscription).toHaveBeenCalledWith(audio)
+      expect(enqueueTranscription).toHaveBeenCalledExactlyOnceWith(audio)
     },
   )
 

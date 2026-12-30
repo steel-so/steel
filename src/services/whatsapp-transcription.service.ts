@@ -1,4 +1,8 @@
-import type { WhatsAppMessage, WhatsAppTranscriptStatus } from '@prisma/client'
+import type {
+  ModuleKind,
+  WhatsAppMessage,
+  WhatsAppTranscriptStatus,
+} from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import {
   aiProviderUnavailable,
@@ -24,10 +28,13 @@ import {
   AiUsageRepository,
   WorkspaceAiSettingsRepository,
 } from '@/src/repositories/ai-settings.repository'
+import { SdSettingsRepository } from '@/src/repositories/sd-settings.repository'
+import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
 import { WhatsAppSettingsRepository } from '@/src/repositories/whatsapp-settings.repository'
 import type { WhatsAppMessageDTO } from '@/types/whatsapp-message'
 import { AiUsageService, type PreparedAiCall } from './ai-usage.service'
+import { SdWhatsappInboundService } from './sd-whatsapp-inbound.service'
 
 export type WhatsAppTranscriptionOutcome =
   | { status: 'skipped'; reason: string }
@@ -61,7 +68,25 @@ async function access(
   return ok({ prepared: prepared.value, client })
 }
 
-async function isAutomatic(workspaceId: string): Promise<Result<boolean>> {
+/** Which module the number belongs to: it owns the switch, cost and screen. */
+async function moduleOf(message: WhatsAppMessage): Promise<Result<ModuleKind>> {
+  const conversation =
+    await WhatsAppConversationRepository.findByIdWithConnection(
+      message.conversationId,
+    )
+  if (!conversation.ok) return conversation
+  return ok(conversation.value?.connection.module ?? 'COMMUNICATION')
+}
+
+async function isAutomatic(
+  workspaceId: string,
+  module: ModuleKind,
+): Promise<Result<boolean>> {
+  if (module === 'SERVICE_DESK') {
+    const settings = await SdSettingsRepository.getOrCreate(workspaceId)
+    if (!settings.ok) return settings
+    return ok(settings.value.whatsappAudioTranscription)
+  }
   const settings = await WhatsAppSettingsRepository.findByWorkspace(workspaceId)
   if (!settings.ok) return settings
   return ok(
@@ -72,6 +97,7 @@ async function isAutomatic(workspaceId: string): Promise<Result<boolean>> {
 
 async function save(
   message: WhatsAppMessage,
+  module: ModuleKind,
   transcriptStatus: WhatsAppTranscriptStatus,
   transcript: string | null = null,
 ): Promise<Result<WhatsAppMessageDTO>> {
@@ -81,6 +107,10 @@ async function save(
   })
   if (!updated.ok) return updated
   const dto = toWhatsAppMessageDTO(updated.value)
+  if (module === 'SERVICE_DESK') {
+    await SdWhatsappInboundService.onMessageTranscribed(updated.value)
+    return ok(dto)
+  }
   await publishWhatsAppEvent(message.workspaceId, {
     type: 'message.updated',
     conversationId: message.conversationId,
@@ -91,15 +121,17 @@ async function save(
 
 async function fail(
   message: WhatsAppMessage,
+  module: ModuleKind,
   reason: string,
 ): Promise<Result<WhatsAppTranscriptionOutcome>> {
-  const saved = await save(message, 'FAILED')
+  const saved = await save(message, module, 'FAILED')
   if (!saved.ok) return saved
   return ok({ status: 'failed', reason })
 }
 
 async function recordCost(
   message: WhatsAppMessage,
+  module: ModuleKind,
   prepared: PreparedAiCall,
   seconds: number,
 ): Promise<void> {
@@ -112,7 +144,7 @@ async function recordCost(
     inputTokens: 0,
     outputTokens: 0,
     costUsd: priceTranscription(seconds, prepared.costMargin ?? 1),
-    module: 'COMMUNICATION',
+    module,
   })
   if (saved.ok) return
   logger.error('whatsapp.transcription.usage_failed', {
@@ -139,11 +171,14 @@ export const WhatsAppTranscriptionService = {
     const allowed = await access(message.workspaceId)
     if (!allowed.ok) return allowed
 
-    const pending = await save(message, 'PENDING')
+    const module = await moduleOf(message)
+    if (!module.ok) return module
+
+    const pending = await save(message, module.value, 'PENDING')
     if (!pending.ok) return pending
     if (await enqueueTranscription(message, { requested: true })) return pending
 
-    const failed = await save(message, 'FAILED')
+    const failed = await save(message, module.value, 'FAILED')
     if (!failed.ok) return failed
     return err(
       whatsappProviderError(
@@ -170,9 +205,13 @@ export const WhatsAppTranscriptionService = {
       return ok({ status: 'skipped', reason: 'already_done' })
     }
 
+    const owner = await moduleOf(message)
+    if (!owner.ok) return owner
+    const module = owner.value
+
     const started = options.requested || message.transcriptStatus === 'PENDING'
     if (!started) {
-      const automatic = await isAutomatic(message.workspaceId)
+      const automatic = await isAutomatic(message.workspaceId, module)
       if (!automatic.ok) return automatic
       if (!automatic.value) {
         return ok({ status: 'skipped', reason: 'transcription_disabled' })
@@ -183,12 +222,12 @@ export const WhatsAppTranscriptionService = {
     if (!allowed.ok) {
       if (allowed.error.code === 'DATABASE_ERROR') return allowed
       return started
-        ? fail(message, allowed.error.code)
+        ? fail(message, module, allowed.error.code)
         : ok({ status: 'skipped', reason: allowed.error.code })
     }
 
     if (message.transcriptStatus !== 'PENDING') {
-      const pending = await save(message, 'PENDING')
+      const pending = await save(message, module, 'PENDING')
       if (!pending.ok) return pending
     }
 
@@ -200,7 +239,7 @@ export const WhatsAppTranscriptionService = {
       )
       if (!audio) throw new Error('audio_unavailable')
       const extension = transcribableExtension(audio)
-      if (!extension) return fail(message, 'unsupported_format')
+      if (!extension) return fail(message, module, 'unsupported_format')
       transcription = await transcribeAudio(
         allowed.value.client,
         audio,
@@ -209,17 +248,19 @@ export const WhatsAppTranscriptionService = {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
       return options.lastAttempt
-        ? fail(message, detail)
+        ? fail(message, module, detail)
         : ok({ status: 'retry', detail })
     }
 
     await recordCost(
       message,
+      module,
       allowed.value.prepared,
       transcription?.durationSeconds ?? 0,
     )
     const saved = await save(
       message,
+      module,
       transcription ? 'DONE' : 'EMPTY',
       transcription?.text,
     )

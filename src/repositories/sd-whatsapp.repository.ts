@@ -250,6 +250,20 @@ export const SdWhatsappRepository = {
     })
   },
 
+  /** New text for the copies of a WhatsApp message kept in the tickets. */
+  async updateMirrorBody(
+    whatsappMessageId: string,
+    body: string,
+  ): Promise<Result<number>> {
+    return sdDb('Failed to update mirrored WhatsApp message', async () => {
+      const { count } = await prisma.sdTicketMessage.updateMany({
+        where: { whatsappMessageId },
+        data: { body },
+      })
+      return count
+    })
+  },
+
   /** Mensagem no histórico do chamado (+ anexo espelhado, numa transação). */
   async createTicketMessage(
     input: SdTicketMessageInput,

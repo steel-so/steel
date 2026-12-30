@@ -7,6 +7,7 @@ import {
   sdWhatsappNotConfigured,
   sdWhatsappWindowClosed,
   validationError,
+  whatsappMessageNotFound,
 } from '@/src/errors'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/src/lib/servicedesk/whatsapp'
 import { persistOutboundMedia } from '@/src/lib/whatsapp/media'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import type { WhatsAppSendResult } from '@/src/lib/whatsapp/types'
 import {
   toSdWhatsappConversationDTO,
@@ -60,6 +62,7 @@ import {
   publishSdTicketMessage,
 } from './sd-whatsapp-inbound.service'
 import { WHATSAPP_OPTED_OUT_MESSAGE } from './whatsapp-opt-out'
+import { WhatsAppTranscriptionService } from './whatsapp-transcription.service'
 
 /**
  * Aba WhatsApp do chamado (só agentes): a conversa vinculada, envio de
@@ -200,6 +203,7 @@ async function finalizeSend(
       reason: mirrored.error.code,
     })
   }
+  await enqueueTranscription(created.value)
   await SdTicketEngine.markFirstResponse(ticket.id)
   await SdTicketEngine.touchActivity(ticket.id)
   auditMutation({
@@ -342,6 +346,28 @@ export const SdWhatsappService = {
     )
     if (!rows.ok) return rows
     return ok(rows.value.map(toWhatsAppMessageDTO))
+  },
+
+  /** Transcribes one audio of the linked conversation on request (ADR 0108). */
+  async transcribe(
+    actorId: string,
+    workspaceId: string,
+    ticketRef: string,
+    messageId: string,
+  ): Promise<Result<SdWhatsappMessageDTO>> {
+    const loaded = await load(actorId, workspaceId, ticketRef, 'EDIT')
+    if (!loaded.ok) return loaded
+    const conversation = await linkedConversation(loaded.value)
+    if (!conversation.ok) return conversation
+    const message = await WhatsAppMessageRepository.findById(messageId)
+    if (!message.ok) return message
+    if (
+      message.value?.conversationId !== conversation.value.id ||
+      message.value.deletedAt
+    ) {
+      return err(whatsappMessageNotFound())
+    }
+    return WhatsAppTranscriptionService.request(message.value)
   },
 
   async sendText(

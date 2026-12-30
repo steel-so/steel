@@ -223,6 +223,13 @@ describe('containerAlert()', () => {
     expect(
       containerAlert(container({ state: 'exited', status: 'Exited (143) 1h' })),
     ).toBeNull()
+    const killed = { state: 'exited', status: 'Exited (137) 1h' }
+    expect(
+      containerAlert(container({ ...killed, name: 'steel-app-3' })),
+    ).toBeNull()
+    expect(containerAlert(container({ ...killed, name: 'steel-db' }))).toBe(
+      'stopped',
+    )
   })
 
   it('should not flag healthy containers or one-shot jobs that exited 0', () => {
