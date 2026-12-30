@@ -2,6 +2,12 @@ import type { NextRequest } from 'next/server'
 import { withAxiom } from '@/lib/axiom/server'
 import { getAuthSession } from '@/src/lib/auth-session'
 import { requireConsent } from '@/src/lib/consent'
+import { pageResponse } from '@/src/lib/page-response'
+import {
+  pageLimiterKey,
+  parsePageWindow,
+  toQueryWindow,
+} from '@/src/lib/page-window'
 import { apiLimiter, consume } from '@/src/lib/rate-limit'
 import {
   CreateCrmOpportunitySchema,
@@ -25,11 +31,15 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
   const auth = await getAuthSession()
   if (!auth.ok) return handleError(auth.error)
 
-  const limit = await consume(apiLimiter, `user:${auth.value.user.id}`)
+  const { searchParams } = new URL(request.url)
+  const page = parsePageWindow(searchParams)
+  const limit = await consume(
+    apiLimiter,
+    pageLimiterKey(auth.value.user.id, page),
+  )
   if (!limit.ok) return handleError(limit.error)
 
   const { id } = await ctx.params
-  const { searchParams } = new URL(request.url)
   const parsedLossReason = CrmOpportunityLossReasonSchema.safeParse(
     searchParams.get('lossReason'),
   )
@@ -40,10 +50,11 @@ export const GET = withAxiom(async (request: NextRequest, ctx: Params) => {
     productId: searchParams.get('productId') ?? undefined,
     leadId: searchParams.get('leadId') ?? undefined,
     lossReason: parsedLossReason.success ? parsedLossReason.data : undefined,
+    page: toQueryWindow(page),
   })
   if (!result.ok) return handleError(result.error)
 
-  return successResponse(result.value)
+  return pageResponse(result.value, page)
 })
 
 export const POST = withAxiom(async (request: NextRequest, ctx: Params) => {

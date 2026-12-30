@@ -25,6 +25,7 @@ import {
   findLeadRoutingOwner,
 } from '@/src/lib/crm-lead-rules'
 import { emitLeadScoreChanged } from '@/src/lib/crm-workflow/emit-score'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import {
@@ -330,6 +331,7 @@ export const CrmLeadService = {
     actorId: string,
     workspaceId: string,
     filters: ListCrmLeadsDTO,
+    page?: QueryWindow,
   ): Promise<Result<CrmLeadDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'leads',
@@ -356,6 +358,7 @@ export const CrmLeadService = {
       stage: filters.stage,
       ownerId: filters.ownerId,
       createdAt: leadCreatedRange(filters),
+      ...(page && { page }),
     })
     if (!result.ok) return result
 

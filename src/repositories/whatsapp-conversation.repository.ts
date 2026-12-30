@@ -1,4 +1,5 @@
 import type { ModuleKind, Prisma, WhatsAppConversation } from '@prisma/client'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import type {
@@ -89,6 +90,7 @@ export const WhatsAppConversationRepository = {
       /** Only the queue: conversations with no assignee. */
       unassigned?: boolean
       teamId?: string
+      page?: QueryWindow
     } = {},
     /** Scoped viewer (Equipes); `undefined` = every conversation. */
     visibility?: WhatsAppConversationVisibility,
@@ -119,7 +121,9 @@ export const WhatsAppConversationRepository = {
         orderBy: [
           { pinnedAt: { sort: 'desc', nulls: 'last' } },
           { lastMessageAt: 'desc' },
+          { id: 'asc' },
         ],
+        ...filters.page,
       })
       return ok(conversations)
     } catch (error) {

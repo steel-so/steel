@@ -1,12 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatFieldErrors, readFieldErrors } from '@/src/lib/api-field-errors'
+import { appendPage, pageUrl, readNextOffset } from '@/src/lib/page-window'
 
 export const RATE_LIMITED_MESSAGE =
   'Muitas requisições. Tente de novo em instantes'
 
 const MAX_RATE_LIMIT_WAIT_MS = 5000
+
+// Routes that answer by page (`?limit=`); the others send the whole list.
+const PAGED_PATHS = new Set(['crm/companies', 'crm/leads', 'crm/opportunities'])
 
 function rateLimitWaitMs(response: Response): number {
   const header = response.headers?.get?.('Retry-After') ?? null
@@ -31,6 +35,7 @@ export function useResourceList<T>(workspaceId: string, path: string) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isRetrying, setIsRetrying] = useState(false)
+  const hasLoaded = useRef(false)
 
   const refetch = useCallback(async () => {
     if (!workspaceId || !path) return
@@ -38,24 +43,39 @@ export function useResourceList<T>(workspaceId: string, path: string) {
     setError(null)
     try {
       const url = `/api/workspaces/${workspaceId}/${path}`
-      let response = await fetch(url)
-      if (response.status === 429) {
-        setIsRetrying(true)
-        await new Promise((resolve) =>
-          setTimeout(resolve, rateLimitWaitMs(response)),
-        )
-        response = await fetch(url)
+      const paged = PAGED_PATHS.has(path.split('?')[0])
+      let loaded: T[] = []
+      let offset: number | null = 0
+      while (offset !== null) {
+        const target: string = paged ? pageUrl(url, offset) : url
+        let response: Response = await fetch(target)
+        if (response.status === 429) {
+          setIsRetrying(true)
+          await new Promise((resolve) =>
+            setTimeout(resolve, rateLimitWaitMs(response)),
+          )
+          response = await fetch(target)
+        }
+        if (response.status === 429) {
+          setError(RATE_LIMITED_MESSAGE)
+          return
+        }
+        const json = (await response.json()) as ApiResponse<T[]>
+        if (!response.ok || !json.success || !json.data) {
+          setError(json?.message ?? 'Não foi possível carregar os dados.')
+          return
+        }
+        loaded = appendPage(loaded, json.data)
+        offset = paged ? readNextOffset(response) : null
+        // The first load shows each page as it arrives; a reload keeps the
+        // list on screen until it is complete, so it never shrinks.
+        if (offset !== null && !hasLoaded.current) {
+          setItems(loaded)
+          setIsLoading(false)
+        }
       }
-      if (response.status === 429) {
-        setError(RATE_LIMITED_MESSAGE)
-        return
-      }
-      const json = (await response.json()) as ApiResponse<T[]>
-      if (!response.ok || !json.success || !json.data) {
-        setError(json?.message ?? 'Não foi possível carregar os dados.')
-        return
-      }
-      setItems(json.data)
+      setItems(loaded)
+      hasLoaded.current = true
     } catch {
       setError('Erro de rede. Tente novamente.')
     } finally {

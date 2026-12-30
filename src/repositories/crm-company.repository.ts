@@ -1,5 +1,6 @@
 import { type CrmCompany, Prisma } from '@prisma/client'
 import { crmCompanyConflict, notFound } from '@/src/errors'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -35,7 +36,7 @@ export const CrmCompanyRepository = {
 
   async listByWorkspace(
     workspaceId: string,
-    filters?: { icp?: boolean },
+    filters?: { icp?: boolean; page?: QueryWindow },
   ): Promise<Result<CrmCompany[]>> {
     try {
       const companies = await prisma.crmCompany.findMany({
@@ -44,7 +45,8 @@ export const CrmCompanyRepository = {
           deletedAt: null,
           ...(filters?.icp !== undefined ? { icp: filters.icp } : {}),
         },
-        orderBy: { position: 'asc' },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        ...filters?.page,
       })
       return ok(companies)
     } catch (error) {

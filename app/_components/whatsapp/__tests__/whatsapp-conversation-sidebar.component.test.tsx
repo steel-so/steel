@@ -226,7 +226,7 @@ describe('<WhatsappConversationSidebar />', () => {
     expect(screen.queryByText('Carla Fechada')).toBeNull()
     expect(
       fetchSpy.mock.calls.some(([url]) =>
-        String(url).endsWith('/conversations?status=OPEN'),
+        String(url).includes('/conversations?status=OPEN&limit='),
       ),
     ).toBe(true)
 
@@ -241,7 +241,9 @@ describe('<WhatsappConversationSidebar />', () => {
     await screen.findByText('Ana Souza')
     expect(
       fetchSpy.mock.calls.some(([url]) =>
-        String(url).endsWith('/conversations?status=OPEN&connectionId=conn_1'),
+        String(url).includes(
+          '/conversations?status=OPEN&connectionId=conn_1&limit=',
+        ),
       ),
     ).toBe(true)
   })

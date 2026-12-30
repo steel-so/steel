@@ -6,6 +6,7 @@ import {
   whatsappProviderError,
 } from '@/src/errors'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { startOfSaoPauloDay } from '@/src/lib/whatsapp/contact-created-today'
@@ -81,6 +82,7 @@ export const WhatsAppContactService = {
     actorId: string,
     workspaceId: string,
     options: ListWhatsAppContactsDTO,
+    page?: QueryWindow,
   ): Promise<Result<WhatsAppContactDTO[]>> {
     const membership = await assertModuleMember(
       actorId,
@@ -110,6 +112,7 @@ export const WhatsAppContactService = {
       options.created === 'today' ? startOfSaoPauloDay() : undefined,
       options.description,
       extraIds,
+      ...(page ? ([page] as const) : []),
     )
     if (!result.ok) return result
 

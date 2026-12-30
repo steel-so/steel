@@ -61,12 +61,14 @@ export function mockFetch(routes: FetchRoute[]) {
           ? input.toString()
           : input.url
     const method = (init?.method ?? 'GET').toUpperCase()
+    // Routes are declared without the paging a list request adds.
+    const path = url.replace(/[?&]limit=\d+&offset=\d+$/, '')
     const route = routes.find(
       (r) =>
         (r.method ?? 'GET').toUpperCase() === method &&
         (typeof r.match === 'string'
-          ? url.includes(r.match)
-          : r.match.test(url)),
+          ? path.includes(r.match)
+          : r.match.test(path)),
     )
     if (!route) {
       return jsonResponse(
