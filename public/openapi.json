@@ -27004,7 +27004,7 @@
         "tags": ["Steel AI"],
         "summary": "Rodar avaliação",
         "operationId": "postWorkspacesByIdAiEvalsBySetIdRuns",
-        "description": "Enfileira a execução (fila `ai-eval` do worker). Cada caso é respondido sem ferramentas pelo modelo pedido (ou o padrão), passa pelas verificações de texto e, com resposta esperada ou critério, recebe do juiz uma nota de 0 a 1; passa com nota ≥ 0,7 e todas as verificações. Aceita um rascunho — `modelKey`, `skillId` e `promptOverride` (WhatsApp) — para testar antes de salvar. O consumo entra na cota como `AI_EVAL`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
+        "description": "Enfileira a execução (fila `ai-eval` do worker). Cada caso é respondido pelo modelo pedido (ou o padrão), que só pode usar a busca na base de conhecimento, passa pelas verificações de texto e, com resposta esperada ou critério, recebe do juiz uma nota de 0 a 1; passa com nota ≥ 0,7 e todas as verificações. Aceita um rascunho — `modelKey`, `skillId` e `promptOverride` (WhatsApp) — para testar antes de salvar. O consumo entra na cota como `AI_EVAL`.\n\nExige o consentimento LGPD do usuário (Termos de Uso e Política de Privacidade aceitos); sem ele responde `403 FORBIDDEN`.\n\nRate limit por usuário; ao estourar responde `429 RATE_LIMITED` com o header `Retry-After`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"

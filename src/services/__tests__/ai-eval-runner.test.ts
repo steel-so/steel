@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createFakeKnowledgePassageDTO } from '@/src/__tests__/factories/ai-knowledge.factory'
 import {
   createFakeAiEvalCase,
   createFakeAiEvalClaimedRun,
@@ -25,12 +26,16 @@ vi.mock('@/src/services/whatsapp-ai-reply.service', () => ({
   WHATSAPP_AI_HANDOFF_MARKER: '[[TRANSFERIR_ATENDENTE]]',
   buildWhatsAppAiReplySystem: vi.fn(),
 }))
+vi.mock('@/src/services/ai-knowledge-search.service', () => ({
+  AiKnowledgeSearchService: { findPassages: vi.fn() },
+}))
 vi.mock('@/lib/axiom/audit', () => ({ auditMutation: vi.fn() }))
 
 import { auditMutation } from '@/lib/axiom/audit'
 import { AiEvalRepository } from '@/src/repositories/ai-eval.repository'
 import { AiSkillRepository } from '@/src/repositories/ai-skill.repository'
 import { SteelAgentVersionRepository } from '@/src/repositories/steel-agent-version.repository'
+import { AiKnowledgeSearchService } from '@/src/services/ai-knowledge-search.service'
 import { AiUsageService } from '@/src/services/ai-usage.service'
 import { SteelAgentVersionService } from '@/src/services/steel-agent-version.service'
 import { buildWhatsAppAiReplySystem } from '@/src/services/whatsapp-ai-reply.service'
@@ -554,5 +559,109 @@ describe('executeAiEvalRun', () => {
     repo.claimRun.mockResolvedValueOnce(ok(null))
     expectOk(await executeAiEvalRun('r1'))
     expect(repo.claimRun).toHaveBeenCalledWith('r1', expect.any(Date))
+  })
+})
+
+describe('knowledge search in an evaluation', () => {
+  const search = vi.mocked(AiKnowledgeSearchService.findPassages)
+
+  function searches(query: string) {
+    const toolCalls = [{ id: 't1', name: 'steel_search', arguments: { query } }]
+    return {
+      ...reply(''),
+      toolCalls,
+      message: { role: 'assistant', content: '', toolCalls },
+    }
+  }
+
+  beforeEach(() => {
+    search.mockResolvedValue(
+      ok({
+        mode: 'hybrid',
+        passages: [
+          createFakeKnowledgePassageDTO({ text: 'A multa é de 20%.' }),
+        ],
+      }),
+    )
+  })
+
+  it('answers from the base, as who started the run, and shows it to the judge', async () => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun({ startedById: 'admin1' }, {}, [
+          createFakeAiEvalCase({ input: 'Qual a multa?', expected: '20%' }),
+        ]),
+      ),
+    )
+    chat
+      .mockResolvedValueOnce(searches('multa'))
+      .mockResolvedValueOnce(reply('A multa é de 20%.'))
+      .mockResolvedValueOnce(reply('{"score":1,"rationale":"ok"}'))
+
+    expect(expectOk(await executeAiEvalRun('r1', clock))).toMatchObject({
+      passed: 1,
+    })
+    expect(search.mock.calls[0][0]).toBe('admin1')
+    const [asked, , judged] = chat.mock.calls.map(([request]) => request)
+    expect(asked.tools.map((t: { name: string }) => t.name)).toEqual([
+      'steel_search',
+    ])
+    expect(judged.tools).toBeUndefined()
+    expect(judged.messages[0].content).toContain('<trechos_consultados>')
+    expect(judged.messages[0].content).toContain('A multa é de 20%.')
+    // Both model calls of the answer are in the ledger, as one record.
+    expect(usage.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        usage: expect.objectContaining({ inputTokens: 200, outputTokens: 40 }),
+      }),
+    )
+  })
+
+  it('never runs another tool the model asks for', async () => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun({ startedById: 'admin1' }, {}, [
+          createFakeAiEvalCase({ expected: null, criteria: null }),
+        ]),
+      ),
+    )
+    const toolCalls = [{ id: 't1', name: 'crm_delete_lead', arguments: {} }]
+    chat
+      .mockResolvedValueOnce({
+        ...reply(''),
+        toolCalls,
+        message: { role: 'assistant', content: '', toolCalls },
+      })
+      .mockResolvedValueOnce(reply('Certo.'))
+    expectOk(await executeAiEvalRun('r1', clock))
+    expect(search).not.toHaveBeenCalled()
+    expect(chat.mock.calls[1][0].messages.at(-1)).toMatchObject({
+      role: 'tool',
+      content: expect.stringContaining('Responda à pergunta'),
+    })
+  })
+
+  it.each([
+    ['offers the search to an agent that has it', 'steel_search', 1],
+    ['keeps it from an agent that does not', 'sd_list_tickets', 0],
+  ])('%s', async (_name, toolName, offered) => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun(
+          { startedById: 'admin1', agentVersionId: 'ver1' },
+          { target: 'STEEL_AGENT' },
+          [createFakeAiEvalCase({ expected: null, criteria: null })],
+        ),
+      ),
+    )
+    vi.mocked(
+      SteelAgentVersionRepository.findByIdUnscoped,
+    ).mockResolvedValueOnce(
+      ok(createFakeSteelAgentVersion({ tools: [{ toolName, mode: 'AUTO' }] })),
+    )
+    chat.mockResolvedValueOnce(reply('Certo.'))
+    expectOk(await executeAiEvalRun('r1', clock))
+    expect(chat.mock.calls[0][0].tools ?? []).toHaveLength(offered)
   })
 })

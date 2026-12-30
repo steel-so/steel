@@ -301,6 +301,23 @@ export const AiKnowledgeChunkRepository = {
     }
   },
 
+  /** Whether some chunk is still embedded with a model other than `model`. */
+  async hasOtherEmbeddings(model: string): Promise<Result<boolean>> {
+    const enabled = await AiKnowledgeChunkRepository.vectorEnabled()
+    if (!enabled.ok || !enabled.value) return enabled
+    try {
+      const rows = await prisma.$queryRaw<{ stale: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1 FROM ai_vector.ai_knowledge_embeddings
+          WHERE model <> ${model}
+        ) AS stale
+      `
+      return ok(Boolean(rows[0]?.stale))
+    } catch (error) {
+      return err(dbError('Failed to check the embedding model', error))
+    }
+  },
+
   /** Chunks without an embedding for `model`, or embedded from older text. */
   async listToEmbed(
     workspaceId: string,

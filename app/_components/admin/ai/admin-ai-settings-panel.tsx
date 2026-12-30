@@ -192,7 +192,7 @@ export function AdminAiSettingsPanel({
 
       <AdminPanel
         title='Busca de conhecimento'
-        description='O Steel AI busca em artigos, Wiki, chamados resolvidos, documentos da IA do WhatsApp e notas e propostas do CRM, por texto e por significado. A parte por significado usa embeddings da OpenAI (text-embedding-3-small, US$ 0,02 por 1 milhão de tokens × margem), lançados no consumo de IA de cada workspace.'
+        description='O Steel AI busca em artigos, Wiki, chamados resolvidos, documentos da IA do WhatsApp e notas e propostas do CRM, por texto e por significado. A parte por significado usa embeddings da OpenAI (text-embedding-3-large, US$ 0,13 por 1 milhão de tokens × margem), lançados no consumo de IA de cada workspace.'
       >
         <div className='grid max-w-xl gap-3'>
           <div className='flex items-center justify-between gap-3'>

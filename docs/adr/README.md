@@ -120,3 +120,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0102 | [O prompt da IA fica estável para o provedor reaproveitar](./0102-cache-de-prompt.md) | Aceita | 2026-12-29 |
 | 0103 | [A IA grava com um usuário restrito do banco](./0103-escrita-da-ia-com-usuario-restrito.md) | Aceita | 2026-12-29 |
 | 0104 | [Segredos e confirmação humana garantidos pelo banco](./0104-segredos-e-confirmacao-no-banco.md) | Aceita | 2026-12-29 |
+| 0105 | [A busca da IA é medida e entrega trechos inteiros](./0105-busca-medida-e-trechos-inteiros.md) | Aceita | 2026-12-29 |

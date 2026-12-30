@@ -295,7 +295,7 @@ describe('AiKnowledgeSearchService.search', () => {
     expect(chunks.searchVector).toHaveBeenCalledWith(
       expect.objectContaining({
         vector: '[1]',
-        model: 'text-embedding-3-small',
+        model: 'text-embedding-3-large',
       }),
     )
   })

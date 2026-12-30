@@ -12,6 +12,7 @@ import {
   bestChunkPerSource,
   fuseRankings,
   RRF_K,
+  RRF_WEIGHTS,
   snippetAround,
 } from '@/src/lib/ai/knowledge/fusion'
 import {
@@ -119,14 +120,35 @@ describe('jsonToKnowledgeText', () => {
 })
 
 describe('fuseRankings', () => {
+  it('should put the best match by meaning above the best match by words', () => {
+    const byWords = { id: 'w', sourceType: 'wiki-page', sourceId: 'w' }
+    const byMeaning = { id: 'm', sourceType: 'wiki-page', sourceId: 'm' }
+    expect(fuseRankings([byWords], [byMeaning]).map((f) => f.chunk.id)).toEqual(
+      ['m', 'w'],
+    )
+  })
+
   const a = { id: 'a', sourceType: 'wiki-page', sourceId: 's1' }
   const b = { id: 'b', sourceType: 'wiki-page', sourceId: 's1' }
   const c = { id: 'c', sourceType: 'crm-note', sourceId: 's2' }
 
+  it('should keep the best match by words in the first two', () => {
+    const similar = Array.from({ length: 40 }, (_, n) => ({
+      id: `v${n}`,
+      sourceType: 'wiki-page',
+      sourceId: `v${n}`,
+    }))
+    const ids = fuseRankings([c, a], similar).map((f) => f.chunk.id)
+    expect(ids.slice(0, 3)).toEqual(['v0', 'c', 'v1'])
+    expect(ids).toHaveLength(42)
+  })
+
   it('should reward chunks both rankings agree on', () => {
     const fused = fuseRankings([a, c], [c, b])
     expect(fused.map((f) => f.chunk.id)).toEqual(['c', 'a', 'b'])
-    expect(fused[0].score).toBeCloseTo(1 / (RRF_K + 2) + 1 / (RRF_K + 1))
+    expect(fused[0].score).toBeCloseTo(
+      RRF_WEIGHTS.text / (RRF_K + 2) + RRF_WEIGHTS.vector / (RRF_K + 1),
+    )
     expect(fused[0].ranks).toEqual({ text: 2, vector: 1 })
     expect(fused[2].ranks).toEqual({ vector: 2 })
   })

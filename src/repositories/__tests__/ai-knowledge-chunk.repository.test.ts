@@ -338,7 +338,9 @@ describe('AiKnowledgeChunkRepository (vector half)', () => {
         ),
       ).toBe(3)
       expect(expectOk(await repo.listToEmbed(ws.id, MODEL, 10))).toEqual([])
+      expect(expectOk(await repo.hasOtherEmbeddings(MODEL))).toBe(false)
       // Another model: everything is pending again.
+      expect(expectOk(await repo.hasOtherEmbeddings('other-model'))).toBe(true)
       expect(
         expectOk(await repo.listToEmbed(ws.id, 'other-model', 10)),
       ).toHaveLength(3)

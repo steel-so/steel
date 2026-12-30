@@ -332,7 +332,7 @@ const routes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Rodar avaliação',
     description:
-      'Enfileira a execução (fila `ai-eval` do worker). Cada caso é respondido sem ferramentas pelo modelo pedido (ou o padrão), passa pelas verificações de texto e, com resposta esperada ou critério, recebe do juiz uma nota de 0 a 1; passa com nota ≥ 0,7 e todas as verificações. Aceita um rascunho — `modelKey`, `skillId` e `promptOverride` (WhatsApp) — para testar antes de salvar. O consumo entra na cota como `AI_EVAL`.',
+      'Enfileira a execução (fila `ai-eval` do worker). Cada caso é respondido pelo modelo pedido (ou o padrão), que só pode usar a busca na base de conhecimento, passa pelas verificações de texto e, com resposta esperada ou critério, recebe do juiz uma nota de 0 a 1; passa com nota ≥ 0,7 e todas as verificações. Aceita um rascunho — `modelKey`, `skillId` e `promptOverride` (WhatsApp) — para testar antes de salvar. O consumo entra na cota como `AI_EVAL`.',
     params: { setId: SET_PARAM },
     consent: true,
     body: {

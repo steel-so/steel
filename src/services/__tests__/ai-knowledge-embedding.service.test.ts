@@ -128,7 +128,7 @@ describe('AiKnowledgeEmbeddingService.embedPending', () => {
     expect(embed).toHaveBeenCalledTimes(2)
     expect(embed.mock.calls[0][0][0]).toBe('T\n\nchunk 0')
     const saved = chunks.saveEmbeddings.mock.calls[0]
-    expect(saved[0]).toBe('text-embedding-3-small')
+    expect(saved[0]).toBe('text-embedding-3-large')
     expect(saved[1][0]).toMatchObject({
       chunkId: 'c0',
       workspaceId: WS,
@@ -142,11 +142,11 @@ describe('AiKnowledgeEmbeddingService.embedPending', () => {
         userId: null,
         feature: 'KNOWLEDGE_SEARCH',
         provider: 'openai',
-        model: 'text-embedding-3-small',
+        model: 'text-embedding-3-large',
         inputTokens: 20,
         outputTokens: 0,
-        // 20 tokens × US$ 0.02 / 1M × margin 2.
-        costUsd: 0.000001,
+        // 20 tokens × US$ 0.13 / 1M × margin 2.
+        costUsd: 0.000005,
       }),
     )
   })
@@ -158,7 +158,7 @@ describe('AiKnowledgeEmbeddingService.embedPending', () => {
     ).toEqual({ embedded: 2, inputTokens: 10 })
     expect(chunks.listToEmbed).toHaveBeenCalledWith(
       WS,
-      'text-embedding-3-small',
+      'text-embedding-3-large',
       2,
     )
 

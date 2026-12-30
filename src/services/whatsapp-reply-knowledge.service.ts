@@ -1,13 +1,17 @@
 import type { ModuleKind } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
-import { bestChunkPerSource } from '@/src/lib/ai/knowledge/fusion'
-import { selectPassages } from '@/src/lib/ai/knowledge/passages'
+import {
+  type SourcePassage,
+  selectPassages,
+} from '@/src/lib/ai/knowledge/passages'
 import {
   KNOWLEDGE_SOURCES,
   type KnowledgeSourceType,
 } from '@/src/lib/ai/knowledge/sources'
+import type { KnowledgeChunkHit } from '@/src/lib/ai/knowledge/types'
 import {
   REPLY_KNOWLEDGE_CHAR_BUDGET,
+  REPLY_KNOWLEDGE_CHUNKS_PER_SOURCE,
   REPLY_KNOWLEDGE_MAX_SOURCES,
   type ReplyKnowledgeEntry,
 } from '@/src/lib/whatsapp/reply-knowledge'
@@ -43,6 +47,18 @@ const SOURCES: KnowledgeSourceType[] = ['sd-kb-article', 'wiki-page']
 const PUBLIC_ONLY = { userId: '', isSdAgent: false, limit: CANDIDATES }
 /** Text taken from the workspace's own documents when they do not all fit. */
 const DOCUMENT_LIMITS = { sources: 8, chunksPerSource: 6, chars: 12_000 }
+
+function toEntries(
+  passages: SourcePassage<KnowledgeChunkHit>[],
+): ReplyKnowledgeEntry[] {
+  return passages
+    .filter(({ text }) => text)
+    .map(({ best, text }) => ({
+      sourceLabel: KNOWLEDGE_SOURCES[best.sourceType].label,
+      title: best.title,
+      text,
+    }))
+}
 
 export const WhatsAppReplyKnowledgeService = {
   async forCustomerReply(
@@ -98,12 +114,13 @@ export const WhatsAppReplyKnowledgeService = {
           chunk.sourceType !== 'wiki-page' ||
           published.value.has(chunk.sourceId),
       )
-      const best = bestChunkPerSource(allowed, REPLY_KNOWLEDGE_MAX_SOURCES)
-      return best.map(({ chunk }) => ({
-        sourceLabel: KNOWLEDGE_SOURCES[chunk.sourceType].label,
-        title: chunk.title,
-        text: chunk.content,
-      }))
+      return toEntries(
+        selectPassages(allowed, {
+          sources: REPLY_KNOWLEDGE_MAX_SOURCES,
+          chunksPerSource: REPLY_KNOWLEDGE_CHUNKS_PER_SOURCE,
+          chars: REPLY_KNOWLEDGE_CHAR_BUDGET,
+        }),
+      )
     } catch (error) {
       logger.warn('whatsapp.reply_knowledge.failed', {
         component: 'WhatsAppReplyKnowledgeService',
@@ -128,13 +145,7 @@ export const WhatsAppReplyKnowledgeService = {
         null,
       )
       if (!found.ok) return []
-      return selectPassages(found.value.fused, DOCUMENT_LIMITS)
-        .filter(({ text }) => text)
-        .map(({ best, text }) => ({
-          sourceLabel: KNOWLEDGE_SOURCES[best.sourceType].label,
-          title: best.title,
-          text,
-        }))
+      return toEntries(selectPassages(found.value.fused, DOCUMENT_LIMITS))
     } catch (error) {
       logger.warn('whatsapp.reply_knowledge.failed', {
         component: 'WhatsAppReplyKnowledgeService',

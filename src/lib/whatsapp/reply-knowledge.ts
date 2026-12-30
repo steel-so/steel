@@ -9,10 +9,12 @@ import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
 
 /** Sources put in a prompt. */
 export const REPLY_KNOWLEDGE_MAX_SOURCES = 3
+/** Chunks of one source. */
+export const REPLY_KNOWLEDGE_CHUNKS_PER_SOURCE = 2
 /** Characters of one source. */
-export const REPLY_KNOWLEDGE_SOURCE_CHARS = 1500
+export const REPLY_KNOWLEDGE_SOURCE_CHARS = 3000
 /** Characters of the whole section. */
-export const REPLY_KNOWLEDGE_CHAR_BUDGET = 4000
+export const REPLY_KNOWLEDGE_CHAR_BUDGET = 6000
 /** Customer messages that make up the search query. */
 export const REPLY_KNOWLEDGE_QUERY_MESSAGES = 2
 export const REPLY_KNOWLEDGE_QUERY_MAX = 500

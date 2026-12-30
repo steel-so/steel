@@ -1,0 +1,856 @@
+[
+  {
+    "id": "q-001",
+    "style": "paraphrase",
+    "question": "Ao trocar a credencial de acesso à internet sem fio no equipamento R1, o que fazer se um aparelho insistir em usar a credencial anterior?",
+    "documentId": "doc-01",
+    "evidence": "Se algum equipamento continuar tentando usar a senha antiga, remova a rede salva nele e conecte-o novamente."
+  },
+  {
+    "id": "q-002",
+    "style": "detail",
+    "question": "Ao alterar a senha do Wi-Fi no roteador R1, quanto tempo devo aguardar depois de selecionar Salvar?",
+    "documentId": "doc-01",
+    "evidence": "Selecione Salvar e aguarde até 2 minutos."
+  },
+  {
+    "id": "q-003",
+    "style": "paraphrase",
+    "question": "Ao trocar a senha do Wi-Fi no roteador R2, o que acontece com os ajustes feitos pelo usuário se ele for restaurado?",
+    "documentId": "doc-02",
+    "evidence": "a restauração apaga as configurações personalizadas."
+  },
+  {
+    "id": "q-004",
+    "style": "keywords",
+    "question": "R2 nova senha quantos caracteres",
+    "documentId": "doc-02",
+    "evidence": "No campo Nova senha, informe uma senha de 12 a 63 caracteres."
+  },
+  {
+    "id": "q-005",
+    "style": "paraphrase",
+    "question": "Por quanto tempo a combinação numérica recebida para recuperar o acesso à área de assinantes pode ser usada?",
+    "documentId": "doc-03",
+    "evidence": "Ele contém 6 dígitos e é válido por 10 minutos."
+  },
+  {
+    "id": "q-006",
+    "style": "detail",
+    "question": "Quantos caracteres a nova senha do portal do cliente deve ter, no mínimo?",
+    "documentId": "doc-03",
+    "evidence": "Crie uma senha com pelo menos 12 caracteres."
+  },
+  {
+    "id": "q-007",
+    "style": "paraphrase",
+    "question": "Na conexão segura entre filiais, qual é o intervalo disponível para o responsável autorizar ou recusar um pedido de acesso?",
+    "documentId": "doc-04",
+    "evidence": "O gestor tem até 2 dias úteis para aprovar ou rejeitar a solicitação."
+  },
+  {
+    "id": "q-008",
+    "style": "paraphrase",
+    "question": "Na conexão segura entre filiais, qual equipe cuida da emissão e do cancelamento dos certificados?",
+    "documentId": "doc-04",
+    "evidence": "a equipe de Certificados emite e revoga certificados."
+  },
+  {
+    "id": "q-009",
+    "style": "keywords",
+    "question": "VPN-302 identidade servidor falha filiais",
+    "documentId": "doc-04",
+    "evidence": "O código VPN-302 indica que a identidade do servidor não pôde ser validada."
+  },
+  {
+    "id": "q-010",
+    "style": "informal",
+    "question": "Meu certficado da VPN da filial vai vencer, até qdo preciso pedir a renovação?",
+    "documentId": "doc-04",
+    "evidence": "O responsável pelo equipamento deve iniciar a renovação até 15 dias antes da data final"
+  },
+  {
+    "id": "q-011",
+    "style": "detail",
+    "question": "Durante um incidente na VPN das filiais, com que frequência a Central atualiza o chamado coletivo?",
+    "documentId": "doc-04",
+    "evidence": "Durante o incidente, a Central atualiza o chamado coletivo a cada 60 minutos ou em prazo menor definido pelo coordenador do incidente."
+  },
+  {
+    "id": "q-012",
+    "style": "paraphrase",
+    "question": "Por quanto tempo posso ficar sem usar a conexão de trabalho em casa antes de ser desconectado?",
+    "documentId": "doc-05",
+    "evidence": "A sessão é encerrada após 30 minutos de inatividade ou 12 horas de conexão contínua."
+  },
+  {
+    "id": "q-013",
+    "style": "detail",
+    "question": "Qual é o prazo do gestor para aprovar a solicitação de acesso à VPN para home office?",
+    "documentId": "doc-05",
+    "evidence": "O gestor tem até 2 dias úteis para aprovar a solicitação"
+  },
+  {
+    "id": "q-014",
+    "style": "paraphrase",
+    "question": "Por quanto tempo o link de cadastro do ramal em nuvem pode ser usado antes de precisar solicitar outro?",
+    "documentId": "doc-06",
+    "evidence": "O convite de ativação fica válido por 24 horas"
+  },
+  {
+    "id": "q-015",
+    "style": "paraphrase",
+    "question": "No ramal em nuvem, como atender a ligação mais antiga que ainda chama para alguém da minha equipe de captura?",
+    "documentId": "doc-06",
+    "evidence": "Para capturar uma chamada que esteja tocando em seu grupo, digite *8 no softphone e selecione Chamar."
+  },
+  {
+    "id": "q-016",
+    "style": "keywords",
+    "question": "ramal nuvem prazo exclusão mensagens caixa",
+    "documentId": "doc-06",
+    "evidence": "Mensagens são excluídas automaticamente 30 dias após o recebimento; a exclusão é definitiva."
+  },
+  {
+    "id": "q-017",
+    "style": "informal",
+    "question": "No ramal em nuvem, se a pessoa ñ quiser q eu grave, oq faço qdo der pra parar a gravaçao?",
+    "documentId": "doc-06",
+    "evidence": "interrompa-a quando houver controle disponível e siga o roteiro da equipe para oferecer outro canal"
+  },
+  {
+    "id": "q-018",
+    "style": "detail",
+    "question": "Qual código desativa o encaminhamento incondicional no ramal em nuvem?",
+    "documentId": "doc-06",
+    "evidence": "#21# desativa o encaminhamento incondicional."
+  },
+  {
+    "id": "q-019",
+    "style": "paraphrase",
+    "question": "Como salvo uma cópia do boleto no celular?",
+    "documentId": "doc-07",
+    "evidence": "em “Baixar PDF” para salvá-lo no aparelho."
+  },
+  {
+    "id": "q-020",
+    "style": "detail",
+    "question": "Qual é o prazo máximo para a compensação do pagamento da fatura?",
+    "documentId": "doc-07",
+    "evidence": "A compensação do pagamento pode levar até 2 dias úteis."
+  },
+  {
+    "id": "q-021",
+    "style": "paraphrase",
+    "question": "Na reclamação sobre um item indevido na conta, qual serviço extra o cliente afirma não ter contratado?",
+    "documentId": "doc-08",
+    "evidence": "consta o item “Pacote Conexão Plus”, código AD-059, no valor de R$ 59,90"
+  },
+  {
+    "id": "q-022",
+    "style": "detail",
+    "question": "Na contestação de cobrança na fatura, qual é o prazo solicitado para a resposta por escrito?",
+    "documentId": "doc-08",
+    "evidence": "Peço uma resposta por escrito até 15/04/2026, antes do vencimento"
+  },
+  {
+    "id": "q-023",
+    "style": "paraphrase",
+    "question": "Quanto tempo a operadora leva para avaliar se pode atender o imóvel de destino ao transferir a conexão de internet?",
+    "documentId": "doc-09",
+    "evidence": "verificará a cobertura e a infraestrutura disponível em até 2 dias úteis após o recebimento dos dados completos."
+  },
+  {
+    "id": "q-024",
+    "style": "detail",
+    "question": "Qual é a taxa padrão cobrada por link na mudança de endereço da internet?",
+    "documentId": "doc-09",
+    "evidence": "A taxa padrão de mudança é de R$ 120,00 por link, cobrada na fatura seguinte à conclusão da instalação."
+  },
+  {
+    "id": "q-025",
+    "style": "paraphrase",
+    "question": "Como determinar a urgência quando vários enlaces dedicados deixam de funcionar ao mesmo tempo?",
+    "documentId": "doc-10",
+    "evidence": "Classifique como P1 a queda total de circuito crítico identificado como tal no cadastro ou a interrupção simultânea de três ou mais circuitos no mesmo acesso."
+  },
+  {
+    "id": "q-026",
+    "style": "paraphrase",
+    "question": "Qual é o prazo para decidir se uma equipe presencial será enviada para uma falha de conexão dedicada de prioridade intermediária?",
+    "documentId": "doc-10",
+    "evidence": "Para P1, a decisão sobre campo deve ocorrer em até 20 minutos da abertura; para P2, em até 40 minutos; para P3, em até 60 minutos."
+  },
+  {
+    "id": "q-027",
+    "style": "keywords",
+    "question": "link dedicado despacho confirmação COR prazo",
+    "documentId": "doc-10",
+    "evidence": "O despacho deve confirmar o recebimento ao COR em até 10 minutos"
+  },
+  {
+    "id": "q-028",
+    "style": "informal",
+    "question": "Na queda do link dedicado, o cliente ñ respondeu pra validar, qnto tempo espero entre as tentatvas?",
+    "documentId": "doc-10",
+    "evidence": "Se o cliente não responder, faça duas tentativas em canais autorizados, com intervalo mínimo de 30 minutos."
+  },
+  {
+    "id": "q-029",
+    "style": "detail",
+    "question": "Qual é o intervalo de atualização ao cliente para uma ocorrência P3 de queda de link dedicado?",
+    "documentId": "doc-10",
+    "evidence": "Para P1, atualize a cada 30 minutos; para P2, a cada 60 minutos; para P3, a cada 120 minutos"
+  },
+  {
+    "id": "q-030",
+    "style": "paraphrase",
+    "question": "Como atualizar o destino dos trabalhos quando a impressora de rede recebe outro endereço?",
+    "documentId": "doc-11",
+    "evidence": "Se ainda estiver com o IP anterior, altere-o para o endereço atual ou crie uma porta TCP/IP padrão com o novo IP."
+  },
+  {
+    "id": "q-031",
+    "style": "detail",
+    "question": "Qual código deve ser usado para registrar a solução quando a impressora de rede não imprime após uma troca de IP?",
+    "documentId": "doc-11",
+    "evidence": "Registre a solução sob o código IMP-REDE-02."
+  },
+  {
+    "id": "q-032",
+    "style": "paraphrase",
+    "question": "Ao levar meu telefone residencial para a Rede Aurora, os demais vínculos com a empresa anterior são encerrados?",
+    "documentId": "doc-12",
+    "evidence": "A transferência do número não encerra automaticamente outros serviços ou contratos vinculados à operadora de origem."
+  },
+  {
+    "id": "q-033",
+    "style": "informal",
+    "question": "Posso cancelar a linha fixa na operadora antiga antes de terminar a portabilidde?",
+    "documentId": "doc-12",
+    "evidence": "Não peça o cancelamento da linha à operadora de origem antes da conclusão da portabilidade."
+  },
+  {
+    "id": "q-034",
+    "style": "paraphrase",
+    "question": "Com quanta antecedência preciso indicar quando gostaria de descansar, como colaborador da Rede Aurora?",
+    "documentId": "doc-13",
+    "evidence": "com pelo menos 60 dias corridos de antecedência em relação ao início pretendido."
+  },
+  {
+    "id": "q-035",
+    "style": "detail",
+    "question": "Na Rede Aurora, qual é o teto por noite para hospedagem aprovada de colaboradores?",
+    "documentId": "doc-13",
+    "evidence": "Hospedagem tem limite de R$ 280,00 por noite, mediante reserva aprovada."
+  },
+  {
+    "id": "q-036",
+    "style": "keywords",
+    "question": "consulta saldo banco horas Aurora",
+    "documentId": "doc-13",
+    "evidence": "A consulta está disponível em Jornada > Banco de Horas > Extrato"
+  },
+  {
+    "id": "q-037",
+    "style": "informal",
+    "question": "Oi, até qdo posso pedir adesão ao plano d saúde da Rede Aurora dps q fui contratdo?",
+    "documentId": "doc-13",
+    "evidence": "até 30 dias corridos após a admissão."
+  },
+  {
+    "id": "q-038",
+    "style": "paraphrase",
+    "question": "Como colaborador da Rede Aurora, se eu não concordar com uma decisão sobre meu pedido, quanto tempo tenho para pedir uma nova avaliação?",
+    "documentId": "doc-13",
+    "evidence": "o colaborador poderá pedir revisão em até dez dias úteis"
+  },
+  {
+    "id": "q-039",
+    "style": "paraphrase",
+    "question": "Qual é o prazo para entregar os recibos depois de voltar de uma viagem a trabalho?",
+    "documentId": "doc-14",
+    "evidence": "em até 10 dias corridos após o retorno, com comprovantes legíveis e identificação da viagem."
+  },
+  {
+    "id": "q-040",
+    "style": "informal",
+    "question": "Oi, qto a empresa paga por km rodado a serviço no carro particlar?",
+    "documentId": "doc-14",
+    "evidence": "será reembolsado a R$ 0,90 por quilômetro efetivamente percorrido a serviço."
+  },
+  {
+    "id": "q-041",
+    "style": "paraphrase",
+    "question": "Por quanto tempo um abatimento concedido numa venda pode permanecer válido?",
+    "documentId": "doc-15",
+    "evidence": "Seu prazo máximo é de 12 meses."
+  },
+  {
+    "id": "q-042",
+    "style": "keywords",
+    "question": "prazo decisão aprovador sistema desconto comercial",
+    "documentId": "doc-15",
+    "evidence": "O aprovador deve registrar sua decisão no mesmo menu em até 2 dias úteis."
+  },
+  {
+    "id": "q-043",
+    "style": "paraphrase",
+    "question": "Como tratar um arquivo da Rede Aurora cuja categoria de sigilo ainda não foi indicada?",
+    "documentId": "doc-16",
+    "evidence": "Na ausência de identificação, o material deve ser tratado como Interno até que o responsável determine outra categoria."
+  },
+  {
+    "id": "q-044",
+    "style": "paraphrase",
+    "question": "Com que frequência deve ser verificado se é possível recuperar dados de uma cópia de segurança da Rede Aurora?",
+    "documentId": "doc-16",
+    "evidence": "A restauração de uma amostra deve ser testada a cada trimestre, com resultado e falhas registrados."
+  },
+  {
+    "id": "q-045",
+    "style": "keywords",
+    "question": "Aurora fornecedor incidente prazo comunicação",
+    "documentId": "doc-16",
+    "evidence": "O fornecedor deve comunicar à Rede Aurora, em até 24 horas após tomar conhecimento, incidente"
+  },
+  {
+    "id": "q-046",
+    "style": "informal",
+    "question": "Onde eu registro o pedido de privacidade do titular na Rede Aurora? N achei o camimho",
+    "documentId": "doc-16",
+    "evidence": "Solicitações de titulares devem ser registradas no menu Atendimento > Privacidade > Solicitação de titular."
+  },
+  {
+    "id": "q-047",
+    "style": "detail",
+    "question": "Qual é a validade máxima de uma exceção de segurança na Rede Aurora?",
+    "documentId": "doc-16",
+    "evidence": "A validade máxima é de 90 dias, com renovação sujeita a nova avaliação e aprovação."
+  },
+  {
+    "id": "q-048",
+    "style": "paraphrase",
+    "question": "Qual fração do salário-hora receberei pelo tempo em que ficar disponível para ser chamado?",
+    "documentId": "doc-17",
+    "evidence": "as horas efetivamente caracterizadas como sobreaviso serão remuneradas à razão de um terço do valor da hora normal."
+  },
+  {
+    "id": "q-049",
+    "style": "detail",
+    "question": "Qual código devo incluir no chamado de cada atendimento durante o sobreaviso?",
+    "documentId": "doc-17",
+    "evidence": "Cada atendimento deve ter chamado com código SOB-2026-08"
+  },
+  {
+    "id": "q-050",
+    "style": "paraphrase",
+    "question": "Quem fica encarregado de conduzir a integração de uma nova empresa cliente?",
+    "documentId": "doc-18",
+    "evidence": "O responsável pelo processo é o analista de implantação designado no cadastro."
+  },
+  {
+    "id": "q-051",
+    "style": "detail",
+    "question": "Qual é o prazo interno para resposta à análise de viabilidade na entrada de um novo cliente corporativo?",
+    "documentId": "doc-18",
+    "evidence": "O prazo interno para resposta é de até 2 dias úteis após o cadastro completo."
+  },
+  {
+    "id": "q-052",
+    "style": "paraphrase",
+    "question": "Em que período da virada do ano as alterações rotineiras estarão bloqueadas?",
+    "documentId": "doc-19",
+    "evidence": "O congelamento começa às 18h de 19 de dezembro de 2026 e termina às 8h de 4 de janeiro de 2027."
+  },
+  {
+    "id": "q-053",
+    "style": "detail",
+    "question": "Qual código de referência deve constar na solicitação emergencial de mudança durante o congelamento de fim de ano?",
+    "documentId": "doc-19",
+    "evidence": "com código de referência MA-2026-FIM, justificativa, impacto, testes e plano de retorno."
+  },
+  {
+    "id": "q-054",
+    "style": "paraphrase",
+    "question": "No acordo de serviços de telecomunicações, com que frequência mínima o preço mensal pode ser atualizado após o primeiro reajuste?",
+    "documentId": "doc-20",
+    "evidence": "depois, em intervalos não inferiores a 12 meses"
+  },
+  {
+    "id": "q-055",
+    "style": "paraphrase",
+    "question": "No acordo de serviços de telecomunicações, a substituição de um aparelho com defeito começa um novo período de permanência obrigatória?",
+    "documentId": "doc-20",
+    "evidence": "A simples troca de equipamento defeituoso não reinicia o prazo de fidelidade nem cria nova taxa de instalação."
+  },
+  {
+    "id": "q-056",
+    "style": "keywords",
+    "question": "prazo devolução equipamentos cancelamento contrato telecom",
+    "documentId": "doc-20",
+    "evidence": "O prazo contratual para disponibilizar o equipamento será de 30 dias corridos após o cancelamento"
+  },
+  {
+    "id": "q-057",
+    "style": "informal",
+    "question": "No contrato de telecom, onde faço pra pedir ajuda sobre meus dados pesssoais?",
+    "documentId": "doc-20",
+    "evidence": "Solicitações sobre dados pessoais poderão ser feitas no menu “Privacidade > Solicitar atendimento”."
+  },
+  {
+    "id": "q-058",
+    "style": "detail",
+    "question": "No contrato de serviços de telecomunicações, qual é o prazo para solicitar o relatório de disponibilidade após o encerramento do mês analisado?",
+    "documentId": "doc-20",
+    "evidence": "O pedido poderá ser feito até 90 dias após o encerramento do mês analisado"
+  },
+  {
+    "id": "q-059",
+    "style": "paraphrase",
+    "question": "Quantos computadores foram afetados pelas interrupções do acesso remoto na unidade?",
+    "documentId": "doc-21",
+    "evidence": "O impacto atingiu 18 estações da filial."
+  },
+  {
+    "id": "q-060",
+    "style": "detail",
+    "question": "Qual foi o novo valor de MTU configurado no túnel no chamado de quedas de VPN na filial?",
+    "documentId": "doc-21",
+    "evidence": "alterou o MTU do túnel de 1.500 para 1.400 bytes."
+  },
+  {
+    "id": "q-061",
+    "style": "paraphrase",
+    "question": "O que provocou a falta de som nas ligações de entrada, no chamado resolvido?",
+    "documentId": "doc-22",
+    "evidence": "A causa foi atribuída à interferência do SIP ALG."
+  },
+  {
+    "id": "q-062",
+    "style": "detail",
+    "question": "Em que horário a configuração foi salva no chamado sobre telefone mudo nas ligações recebidas?",
+    "documentId": "doc-22",
+    "evidence": "A configuração foi salva às 10h42."
+  },
+  {
+    "id": "q-063",
+    "style": "paraphrase",
+    "question": "O que provocava a queda de desempenho da conexão no começo da noite?",
+    "documentId": "doc-23",
+    "evidence": "A transferência utilizava praticamente toda a capacidade de envio contratada, causando espera no tráfego de outros dispositivos."
+  },
+  {
+    "id": "q-064",
+    "style": "detail",
+    "question": "Qual foi o limite de upload aplicado à tarefa de backup no chamado de lentidão após as 18h?",
+    "documentId": "doc-23",
+    "evidence": "Também foi aplicado limite de 80 Mb/s de upload para a tarefa."
+  },
+  {
+    "id": "q-065",
+    "style": "paraphrase",
+    "question": "Por que as mensagens enviadas pela plataforma eram classificadas como indesejadas pelos destinatários?",
+    "documentId": "doc-24",
+    "evidence": "O registro publicado autorizava o servidor principal de saída, mas não incluía o endereço 192.0.2.24"
+  },
+  {
+    "id": "q-066",
+    "style": "detail",
+    "question": "Por quantos dias úteis a equipe acompanhará os testes de entrega após os e-mails enviados caírem no spam dos clientes?",
+    "documentId": "doc-24",
+    "evidence": "A equipe de infraestrutura acompanhará os testes de entrega por cinco dias úteis"
+  },
+  {
+    "id": "q-067",
+    "style": "paraphrase",
+    "question": "Por que o aparelho que alimentava as câmeras não voltou a funcionar depois do restabelecimento da energia?",
+    "documentId": "doc-25",
+    "evidence": "A tomada utilizada estava sem fornecimento porque o disjuntor do circuito permanecia desligado."
+  },
+  {
+    "id": "q-068",
+    "style": "detail",
+    "question": "Qual foi o prazo total de atendimento do chamado RA-2026-0417 sobre as câmeras fora do ar após a queda de energia?",
+    "documentId": "doc-25",
+    "evidence": "O chamado foi encerrado às 09h50, com prazo total de atendimento de 1 hora e 30 minutos."
+  },
+  {
+    "id": "q-069",
+    "style": "paraphrase",
+    "question": "Qual era a causa da falta de autorização no ERP após a mudança de departamento?",
+    "documentId": "doc-26",
+    "evidence": "a conta ainda estava vinculada ao perfil EST-CONSULTA e não possuía o perfil de Compras."
+  },
+  {
+    "id": "q-070",
+    "style": "detail",
+    "question": "Qual era o código do evento de integração pendente no chamado de acesso ao ERP após transferência?",
+    "documentId": "doc-26",
+    "evidence": "pendente na fila de integração, sob o código INT-204."
+  },
+  {
+    "id": "q-071",
+    "style": "paraphrase",
+    "question": "Quanto tempo a empresa estima para instalar um plano AE300 ou AE500 depois da aprovação e da confirmação de que o endereço pode ser atendido?",
+    "documentId": "doc-27",
+    "evidence": "o prazo estimado para instalação é de até 10 dias úteis."
+  },
+  {
+    "id": "q-072",
+    "style": "paraphrase",
+    "question": "Ao trocar por um pacote AE mais rápido, o período mínimo do contrato começa de novo?",
+    "documentId": "doc-27",
+    "evidence": "Upgrade não reinicia automaticamente a fidelidade existente."
+  },
+  {
+    "id": "q-073",
+    "style": "keywords",
+    "question": "IF1 preço mensal AE500",
+    "documentId": "doc-27",
+    "evidence": "Nos planos AE300 e AE500, o adicional IF1 custa R$ 35,00 por mês por endereço"
+  },
+  {
+    "id": "q-074",
+    "style": "informal",
+    "question": "Oi, cancelei meu plano AE500, qnto tempo tenho pra devolve o aparelho?",
+    "documentId": "doc-27",
+    "evidence": "um prazo de até 15 dias corridos para disponibilizar o equipamento, contados da comunicação de encerramento."
+  },
+  {
+    "id": "q-075",
+    "style": "detail",
+    "question": "Qual é o horário de atendimento administrativo em dias úteis informado nas condições dos planos AE300 e AE500?",
+    "documentId": "doc-27",
+    "evidence": "O atendimento administrativo opera em dias úteis, das 8h às 18h."
+  },
+  {
+    "id": "q-076",
+    "style": "paraphrase",
+    "question": "Quando alguém que envia uma mensagem para o atendimento da empresa pelo aplicativo depois do expediente receberá uma resposta?",
+    "documentId": "doc-28",
+    "evidence": "serão respondidas no próximo período de atendimento, por ordem de recebimento."
+  },
+  {
+    "id": "q-077",
+    "style": "keywords",
+    "question": "opção telefone suporte técnico",
+    "documentId": "doc-28",
+    "evidence": "a opção 3 para suporte técnico."
+  },
+  {
+    "id": "q-078",
+    "style": "paraphrase",
+    "question": "Quanto tempo leva para confirmar se é possível instalar internet no meu endereço?",
+    "documentId": "doc-29",
+    "evidence": "A análise de viabilidade é concluída em até 2 dias úteis."
+  },
+  {
+    "id": "q-079",
+    "style": "paraphrase",
+    "question": "Se eu viajar, por quanto tempo posso interromper meu serviço de internet?",
+    "documentId": "doc-29",
+    "evidence": "o período pode ser de 30 a 120 dias corridos, uma vez a cada 12 meses"
+  },
+  {
+    "id": "q-080",
+    "style": "keywords",
+    "question": "transferência titularidade internet análise prazo",
+    "documentId": "doc-29",
+    "evidence": "Depois do aceite das duas partes e da entrega das informações necessárias, a análise leva até 5 dias úteis."
+  },
+  {
+    "id": "q-081",
+    "style": "informal",
+    "question": "Paguei a conta de internet atrasada, qto tempo demora pro sinal volta?",
+    "documentId": "doc-29",
+    "evidence": "o acesso é restabelecido em até 1 dia útil."
+  },
+  {
+    "id": "q-082",
+    "style": "detail",
+    "question": "Qual é o prazo para agendar a devolução dos equipamentos após o encerramento do serviço de internet?",
+    "documentId": "doc-29",
+    "evidence": "A devolução deve ser agendada em até 30 dias corridos da confirmação do encerramento."
+  },
+  {
+    "id": "q-083",
+    "style": "paraphrase",
+    "question": "Por quanto tempo vale o resultado da consulta de disponibilidade de internet em um endereço?",
+    "documentId": "doc-30",
+    "evidence": "O resultado da consulta tem validade de 15 dias."
+  },
+  {
+    "id": "q-084",
+    "style": "detail",
+    "question": "Qual é o prazo previsto para a conclusão do projeto de cobertura de internet em Ponta das Nuvens, Porto Nuvélio?",
+    "documentId": "doc-30",
+    "evidence": "Porto Nuvélio, bairro Ponta das Nuvens: projeto em vistoria, com conclusão prevista até 31 de janeiro de 2027."
+  },
+  {
+    "id": "q-085",
+    "style": "paraphrase",
+    "question": "Na conversa sobre prolongar o contrato, quanto o cliente pagará por mês depois da redução negociada?",
+    "documentId": "doc-31",
+    "evidence": "resultando em mensalidade de R$ 10.800,00 e total contratual de R$ 129.600,00"
+  },
+  {
+    "id": "q-086",
+    "style": "detail",
+    "question": "Na reunião sobre a renovação do contrato, qual é o código para registrar a oportunidade no sistema interno?",
+    "documentId": "doc-31",
+    "evidence": "usando o código REN-VH-042-2026"
+  },
+  {
+    "id": "q-087",
+    "style": "paraphrase",
+    "question": "No atendimento sobre descumprimento do nível de serviço e pedido de abatimento, quais atividades da empresa foram prejudicadas pela queda da conexão?",
+    "documentId": "doc-32",
+    "evidence": "a interrupção afetou a atualização de status de entregas e o acesso ao sistema de roteirização."
+  },
+  {
+    "id": "q-088",
+    "style": "detail",
+    "question": "Qual é o número do protocolo da reclamação de SLA com solicitação de crédito?",
+    "documentId": "doc-32",
+    "evidence": "O chamado foi cadastrado sob o protocolo RA-2025-0514-038"
+  },
+  {
+    "id": "q-089",
+    "style": "paraphrase",
+    "question": "Qual é o limite de tempo previsto para recuperar a circulação de dados do hospital pelo acesso alternativo depois de uma falha na conexão principal?",
+    "documentId": "doc-33",
+    "evidence": "restabelecer o tráfego em até 60 segundos após a interrupção do acesso principal"
+  },
+  {
+    "id": "q-090",
+    "style": "detail",
+    "question": "Qual é o código do endereço cadastrado do hospital na nota que trata da conexão de reserva e da visita técnica fora do horário?",
+    "documentId": "doc-33",
+    "evidence": "no endereço cadastrado sob o código fictício HFL-042"
+  },
+  {
+    "id": "q-091",
+    "style": "paraphrase",
+    "question": "Qual é a capacidade de conexão reservada à sede administrativa da rede de clínicas em cada sentido?",
+    "documentId": "doc-34",
+    "evidence": "A Central Administrativa receberá um link dedicado de 600 Mbps para download e 600 Mbps para upload."
+  },
+  {
+    "id": "q-092",
+    "style": "informal",
+    "question": "Oi! Qntos minutinhos de ligação vêm por mes no pacote da rede de clínicas?",
+    "documentId": "doc-34",
+    "evidence": "O pacote mensal inclui 10.000 minutos de chamadas originadas para destinos nacionais fixos ou móveis"
+  },
+  {
+    "id": "q-093",
+    "style": "paraphrase",
+    "question": "Na oferta de conectividade para a rede de clínicas, em quanto tempo a empresa pretende restabelecer a conexão de cada unidade após uma interrupção completa?",
+    "documentId": "doc-34",
+    "evidence": "A meta de restauração é de até quatro horas para a Central Administrativa e oito horas para cada clínica"
+  },
+  {
+    "id": "q-094",
+    "style": "keywords",
+    "question": "prazo crédito disponibilidade proposta clínicas",
+    "documentId": "doc-34",
+    "evidence": "em até 30 dias corridos após o fim do mês afetado, com indicação da unidade e dos protocolos relacionados."
+  },
+  {
+    "id": "q-095",
+    "style": "detail",
+    "question": "Qual é o percentual usado para calcular a compensação por cancelamento antecipado na proposta de serviços de telecomunicações para a rede de clínicas?",
+    "documentId": "doc-34",
+    "evidence": "a compensação será de 20% da soma das mensalidades recorrentes ainda vincendas até o fim dos 24 meses"
+  },
+  {
+    "id": "q-096",
+    "style": "paraphrase",
+    "question": "Quanto o hotel pagará uma única vez para colocar a rede sem fio em funcionamento?",
+    "documentId": "doc-35",
+    "evidence": "A instalação terá valor único de R$ 6.800,00."
+  },
+  {
+    "id": "q-097",
+    "style": "keywords",
+    "question": "prazo vistoria assinatura wifi hotel",
+    "documentId": "doc-35",
+    "evidence": "A vistoria será realizada em até 5 dias úteis após a assinatura."
+  },
+  {
+    "id": "q-098",
+    "style": "paraphrase",
+    "question": "Quanto tempo depois da inspeção a rede sem fio da escola ficará pronta, se a infraestrutura necessária estiver disponível?",
+    "documentId": "doc-36",
+    "evidence": "A instalação será concluída em até 15 dias úteis após a vistoria, desde que haja pontos de energia e cabeamento disponíveis."
+  },
+  {
+    "id": "q-099",
+    "style": "keywords",
+    "question": "Wi-Fi escola mensalidade contrato prazo",
+    "documentId": "doc-36",
+    "evidence": "A mensalidade é de R$ 1.850,00, com contrato inicial de 12 meses."
+  },
+  {
+    "id": "q-100",
+    "style": "unanswerable",
+    "question": "Qual é o valor do vale-refeição pago aos funcionários da Rede Aurora?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-101",
+    "style": "unanswerable",
+    "question": "A empresa oferece bolsa para curso de inglês?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-102",
+    "style": "unanswerable",
+    "question": "Qual a senha do Wi-Fi da recepção do escritório?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-103",
+    "style": "unanswerable",
+    "question": "Vocês vendem celular ou só o serviço de internet?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-104",
+    "style": "unanswerable",
+    "question": "Qual o prazo para trocar o cartucho da impressora fiscal?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-105",
+    "style": "unanswerable",
+    "question": "Como configuro a TV por assinatura no segundo ponto?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-106",
+    "style": "unanswerable",
+    "question": "Quem é o presidente da Rede Aurora?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-107",
+    "style": "unanswerable",
+    "question": "Tem desconto para pagar a fatura em criptomoeda?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-108",
+    "style": "unanswerable",
+    "question": "Como integro o ramal em nuvem com o Microsoft Teams?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-109",
+    "style": "unanswerable",
+    "question": "Qual o valor da multa por barulho no condomínio?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-110",
+    "style": "unanswerable",
+    "question": "Quantas vagas de estacionamento o escritório tem?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-111",
+    "style": "unanswerable",
+    "question": "Como faço para alugar um servidor dedicado com placa de vídeo?",
+    "documentId": null,
+    "evidence": null
+  },
+  {
+    "id": "q-112",
+    "style": "code",
+    "question": "IMP-REDE-02",
+    "documentId": "doc-11",
+    "evidence": "até 30 minutos. Registre a solução sob o código IMP-REDE-02."
+  },
+  {
+    "id": "q-113",
+    "style": "code",
+    "question": "INT-204",
+    "documentId": "doc-26",
+    "evidence": "pendente na fila de integração, sob o código INT-204. Tratamento Após validação do gestor"
+  },
+  {
+    "id": "q-114",
+    "style": "code",
+    "question": "HFL-042",
+    "documentId": "doc-33",
+    "evidence": "no endereço cadastrado sob o código fictício HFL-042. Requisitos de conectividade A proposta"
+  },
+  {
+    "id": "q-115",
+    "style": "code",
+    "question": "AD-059",
+    "documentId": "doc-08",
+    "evidence": "fatura consta o item “Pacote Conexão Plus”, código AD-059, no valor de R$ 59,90, referente ao"
+  },
+  {
+    "id": "q-116",
+    "style": "code",
+    "question": "MA-2026-FIM",
+    "documentId": "doc-19",
+    "evidence": "Mudanças > Emergencial, com código de referência MA-2026-FIM, justificativa, impacto, testes e plano"
+  },
+  {
+    "id": "q-117",
+    "style": "code",
+    "question": "SOB-2026-08",
+    "documentId": "doc-17",
+    "evidence": "Cada atendimento deve ter chamado com código SOB-2026-08, horário de acionamento, início e fim"
+  },
+  {
+    "id": "q-118",
+    "style": "code",
+    "question": "REN-VH-042-2026",
+    "documentId": "doc-31",
+    "evidence": "Renovações > Nova solicitação, usando o código REN-VH-042-2026. Após o envio da minuta, deverá anexar"
+  },
+  {
+    "id": "q-119",
+    "style": "code",
+    "question": "RA-2025-0514-038",
+    "documentId": "doc-32",
+    "evidence": "operações. O chamado foi cadastrado sob o protocolo RA-2025-0514-038, no menu Atendimento > Empresas > Contestação"
+  },
+  {
+    "id": "q-120",
+    "style": "code",
+    "question": "VPN-302",
+    "documentId": "doc-04",
+    "evidence": "causa com Certificados e Segurança. O código VPN-302 indica que a identidade do servidor"
+  },
+  {
+    "id": "q-121",
+    "style": "code",
+    "question": "EST-CONSULTA",
+    "documentId": "doc-26",
+    "evidence": "que a conta ainda estava vinculada ao perfil EST-CONSULTA e não possuía o perfil de Compras."
+  },
+  {
+    "id": "q-122",
+    "style": "code",
+    "question": "#21#",
+    "documentId": "doc-06",
+    "evidence": "chamadas individuais para o ramal fictício 2102. #21# desativa o encaminhamento incondicional."
+  }
+]

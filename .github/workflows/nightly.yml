@@ -389,9 +389,91 @@ jobs:
           SKIP_ENV_VALIDATION: 'true'
         run: pnpm ai:attacks --models=openai:gpt-6-luna,openai:gpt-6.1-terra --runs=3
 
+  # Whether the AI finds the answer in the knowledge base and gives it (ADR
+  # 0105), over the fictional company of evals/knowledge. The search costs less
+  # than a cent and runs every night; the answers, about US$ 0.50, on Sundays.
+  ai-rag:
+    name: AI Knowledge Search (live model)
+    runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
+    timeout-minutes: 20
+    services:
+      postgres:
+        # pgvector for the knowledge search (ADR 0037); a fresh DB per run, so
+        # the Debian image is fine here (the servers stay on alpine).
+        image: pgvector/pgvector:0.8.7-pg17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: steel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/steel_test
+      REDIS_URL: redis://localhost:6379
+      SKIP_ENV_VALIDATION: 'true'
+    steps:
+      - name: Look for the key
+        id: key
+        run: echo "present=${{ secrets.OPENAI_ATTACKS_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        if: steps.key.outputs.present == 'true'
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        if: steps.key.outputs.present == 'true'
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        if: steps.key.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma Client
+        if: steps.key.outputs.present == 'true'
+        uses: ./.github/actions/prisma-client
+
+      - name: Apply the migrations
+        if: steps.key.outputs.present == 'true'
+        run: pnpm prisma migrate deploy
+
+      - name: Measure the search and the answers
+        if: steps.key.outputs.present == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_ATTACKS_API_KEY }}
+        run: |
+          if [ "$(date -u +%u)" = 7 ]; then answers=--answers; fi
+          pnpm ai:rag-eval --check --failures ${answers:-}
+
   notify-slack:
     name: Notify Slack on Failure
-    needs: [e2e-tests, coverage-tests, coverage-merge, ai-attacks]
+    needs: [e2e-tests, coverage-tests, coverage-merge, ai-attacks, ai-rag]
     if: failure()
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5
