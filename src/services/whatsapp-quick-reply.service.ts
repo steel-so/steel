@@ -22,6 +22,7 @@ import {
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { renderQuickReplyBody } from '@/src/lib/whatsapp/template-variables'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import type {
   WhatsAppCostContext,
   WhatsAppOutboundButton,
@@ -467,6 +468,7 @@ export const WhatsAppQuickReplyService = {
         conversationId,
         message: dto,
       })
+      await enqueueTranscription(message.value)
     }
 
     await WhatsAppConversationRepository.update(conversationId, {

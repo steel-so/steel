@@ -32,6 +32,12 @@ vi.mock('@/src/repositories/whatsapp-message.repository')
 vi.mock('@/src/lib/whatsapp/realtime', () => ({
   publishWhatsAppEvent: vi.fn(async () => undefined),
 }))
+vi.mock('@/src/lib/whatsapp/transcription-queue', () => ({
+  enqueueTranscription: vi.fn(async () => true),
+}))
+vi.mock('@/src/services/whatsapp-transcription.service', () => ({
+  WhatsAppTranscriptionService: { request: vi.fn() },
+}))
 vi.mock('@/src/lib/whatsapp/send', () => ({
   WhatsAppSend: {
     text: vi.fn(async () => ({
@@ -56,6 +62,7 @@ vi.mock('@/src/lib/whatsapp/send', () => ({
 
 import { whatsappOutsideBusinessHours } from '@/src/errors'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { CrmCommunicationBlockRepository } from '@/src/repositories/crm-communication-block.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
@@ -65,6 +72,7 @@ import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.r
 import { CrmLeadFunnelTrigger } from '@/src/services/crm-lead-funnel-trigger'
 import { WhatsAppBusinessHoursService } from '@/src/services/whatsapp-business-hours.service'
 import { WhatsAppSlaService } from '@/src/services/whatsapp-sla.service'
+import { WhatsAppTranscriptionService } from '@/src/services/whatsapp-transcription.service'
 import { WhatsAppMessageService } from '../whatsapp-message.service'
 
 const mockedMembershipRepo = vi.mocked(MembershipRepository)
@@ -305,6 +313,64 @@ describe('WhatsAppMessageService', () => {
       const dto = expectOk(result)
       expect(dto.mediaUrl).toBe('https://minio.internal/whatsapp-media/img.jpg')
       expect(mockedSend.media).toHaveBeenCalled()
+    })
+  })
+
+  describe('audio transcription', () => {
+    const audio = createFakeWhatsAppMessage({
+      id: 'audio1',
+      conversationId: 'conv1',
+      type: 'AUDIO',
+      mediaUrl: 'https://cdn/ws1/a.ogg',
+    })
+    const request = vi.mocked(WhatsAppTranscriptionService.request)
+    const transcribe = () =>
+      WhatsAppMessageService.transcribe('u1', 'ws1', 'conv1', 'audio1')
+
+    it('queues the audio an agent sends', async () => {
+      mockSendableConversation()
+      mockedMessageRepo.create.mockResolvedValue(ok(audio))
+      mockedConversationRepo.update.mockResolvedValue(
+        ok(createFakeWhatsAppConversationWithPreview()),
+      )
+      expectOk(
+        await WhatsAppMessageService.sendMedia('u1', 'ws1', 'conv1', {
+          mediaUrl: 'https://cdn/ws1/a.ogg',
+          type: 'AUDIO',
+        }),
+      )
+      expect(enqueueTranscription).toHaveBeenCalledWith(audio)
+    })
+
+    it('transcribes on demand, even while the AI answers the conversation', async () => {
+      mockSendableConversation({ aiActive: true })
+      mockedMessageRepo.findById.mockResolvedValue(ok(audio))
+      request.mockResolvedValue(ok({ id: 'audio1' } as never))
+      expectOk(await transcribe())
+      expect(request).toHaveBeenCalledWith(audio)
+    })
+
+    it('refuses a message of another conversation and a deleted one', async () => {
+      request.mockClear()
+      mockSendableConversation()
+      for (const message of [
+        { ...audio, conversationId: 'other' },
+        { ...audio, deletedAt: new Date() },
+      ]) {
+        mockedMessageRepo.findById.mockResolvedValue(ok(message))
+        expectErr(await transcribe(), 'WHATSAPP_MESSAGE_NOT_FOUND')
+      }
+      expect(request).not.toHaveBeenCalled()
+    })
+
+    it('refuses who cannot write in the conversation', async () => {
+      request.mockClear()
+      mockSendableConversation()
+      mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
+        ok(createFakeMembership({ role: 'VIEWER' })),
+      )
+      expect((await transcribe()).ok).toBe(false)
+      expect(request).not.toHaveBeenCalled()
     })
   })
 

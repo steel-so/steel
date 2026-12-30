@@ -17,6 +17,8 @@ export interface WhatsAppSettingsDTO {
   callRecordingNotice: string
   callRecordingRetentionDays: number
   callTranscriptionEnabled: boolean
+  /** Transcrever os áudios enviados e recebidos na conversa. */
+  audioTranscriptionEnabled: boolean
   /** Status de fechamento escolhidos ao fechar: mínimo (0 = opcional) e máximo. */
   closeStatusMinSelections: number
   closeStatusMaxSelections: number
