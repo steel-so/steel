@@ -440,13 +440,16 @@ async function readErrorBody(res: Response): Promise<SteelAiStreamError> {
 
 /**
  * Sends a message and follows the SSE reply, appending deltas to the live
- * assistant message. `stop()` aborts the request; leaving the screen does
- * too (deferred, so React StrictMode's remount does not kill the stream).
+ * assistant message. `stop()` ends the answer on the server and stops
+ * following it. Leaving the screen only stops following: the answer is still
+ * finished and saved (deferred, so React StrictMode's remount does not kill
+ * the stream).
  */
 export function useSteelAiStream(workspaceId: string, conversationId: string) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<SteelAiStreamState>(IDLE)
   const controllerRef = useRef<AbortController | null>(null)
+  const stoppingRef = useRef<Promise<unknown> | null>(null)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -544,8 +547,11 @@ export function useSteelAiStream(workspaceId: string, conversationId: string) {
         }
       }
 
-      controllerRef.current = null
       const stopped = controller.signal.aborted
+      // The server saves what it had written before it answers the stop.
+      await stoppingRef.current
+      stoppingRef.current = null
+      controllerRef.current = null
       if (failure && !stopped) {
         const error: SteelAiStreamError = failure
         if (error.status !== null) {
@@ -580,8 +586,13 @@ export function useSteelAiStream(workspaceId: string, conversationId: string) {
   )
 
   const stop = useCallback(() => {
-    controllerRef.current?.abort()
-  }, [])
+    if (!controllerRef.current || stoppingRef.current) return
+    stoppingRef.current = fetch(
+      `${base(workspaceId)}/conversations/${conversationId}/stop`,
+      { method: 'POST' },
+    ).catch(() => null)
+    controllerRef.current.abort()
+  }, [workspaceId, conversationId])
 
   const clearError = useCallback(() => {
     setState((current) => ({ ...current, error: null }))

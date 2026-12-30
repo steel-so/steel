@@ -1,9 +1,12 @@
 import 'server-only'
 import type { WhatsAppConnection } from '@prisma/client'
 import { whatsappProviderError } from '@/src/errors'
+import { aiToolNotAllowed } from '@/src/errors/app-error'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
+import { tenantScope } from '@/src/lib/db-scope'
 import { consume, whatsappSendLimiter } from '@/src/lib/rate-limit'
 import { err, ok, type Result } from '@/src/lib/result'
+import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
 import { WhatsAppContactBlockService } from '@/src/services/whatsapp-contact-block.service'
 import { WhatsAppCostService } from '@/src/services/whatsapp-cost.service'
 import {
@@ -11,6 +14,7 @@ import {
   WhatsAppSpendCapService,
 } from '@/src/services/whatsapp-spend-cap.service'
 import { WhatsAppUsageService } from '@/src/services/whatsapp-usage.service'
+import { withCredentials } from './connection-credentials'
 import { createMetaClient } from './meta-client'
 import { whatsappProviderMessage } from './provider-errors'
 import type {
@@ -30,8 +34,9 @@ import { createWidgetClient } from './widget-client'
 import { createZapiClient } from './zapi-client'
 
 async function resolveClient(
-  connection: WhatsAppConnection,
+  line: WhatsAppConnection,
 ): Promise<WhatsAppProviderClient> {
+  const connection = await withCredentials(line)
   if (connection.provider === 'ZAPI') {
     if (!connection.zapiInstanceId || !connection.encryptedZapiToken) {
       throw new Error('Conexão Z-API sem credenciais configuradas')
@@ -97,6 +102,18 @@ async function withProvider<T>(
     cost?: WhatsAppCostContext
   },
 ): Promise<Result<T>> {
+  // A tool of the AI sends only what a person confirmed (ADR 0104). Checked
+  // here because the message leaves before the database sees its record.
+  const tool = tenantScope()
+  if (tool) {
+    const confirmed = await AiPendingActionRepository.isConfirmed(
+      tool.actionId,
+      tool.workspaceId,
+    )
+    if (!confirmed.ok) return confirmed
+    if (!confirmed.value) return err(aiToolNotAllowed())
+  }
+
   // A contact blocked on this number never gets anything, whatever the path
   // (inbox, template, broadcast, campaign, chatbot, AI) — zap-block-contacts.
   if (options.to) {

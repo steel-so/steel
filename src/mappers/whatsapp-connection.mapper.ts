@@ -38,7 +38,9 @@ export function toWhatsAppConnectionDTO(
     createdById: connection.createdById,
     createdAt: connection.createdAt.toISOString(),
     updatedAt: connection.updatedAt.toISOString(),
-    ...(webhookBaseUrl && connection.provider === 'ZAPI'
+    ...(webhookBaseUrl &&
+    connection.provider === 'ZAPI' &&
+    connection.webhookSecret
       ? {
           webhookUrl: buildZapiWebhookUrl(
             webhookBaseUrl,

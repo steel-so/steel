@@ -774,6 +774,8 @@ model Membership {
   workspaceId String   @map("workspace_id")
   role        Role     @default(MEMBER)
   profileId   String?  @map("profile_id")
+  /// The AI of this person only reads, whatever their role (ADR 0094).
+  aiReadOnly  Boolean  @default(false) @map("ai_read_only")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -797,6 +799,8 @@ model Profile {
   isSystem    Boolean  @default(false) @map("is_system")
   systemKey   String?  @map("system_key")
   permissions Json
+  /// The AI of whoever has this profile only reads (ADR 0094).
+  aiReadOnly  Boolean  @default(false) @map("ai_read_only")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
@@ -6590,6 +6594,8 @@ enum NotificationKind {
   AGENT_APPROVAL_REQUESTED
   /// Steel Agents: a run failed.
   AGENT_RUN_FAILED
+  /// Steel Agents: someone must accept being the owner of an agent.
+  AGENT_OWNER_CONSENT_REQUESTED
   /// Steel AI: a pending assistant action expires in ~5 minutes.
   AI_ACTION_EXPIRING
   /// Outbound webhooks (ADR 0036): an endpoint failing for 3 days was disabled.
@@ -9409,6 +9415,11 @@ model SteelAgent {
   eventKey      String?               @map("event_key")
   enabled       Boolean               @default(true)
   ownerId       String?               @map("owner_id")
+  /// When the owner accepted lending their permissions (ADR 0094); null = the
+  /// agent does not run yet.
+  ownerAcceptedAt DateTime?           @map("owner_accepted_at")
+  /// The agent only reads: its write tools are never offered (ADR 0094).
+  readOnly      Boolean               @default(false) @map("read_only")
   createdById   String?               @map("created_by_id")
   maxToolRounds Int                   @default(8) @map("max_tool_rounds")
   /// Visual identity (avatar shape, color, eyes); validated by the app.
@@ -9515,6 +9526,13 @@ model SteelAgentRun {
   depth          Int                   @default(0)
   /// A7: cost of delegated runs, already included in `costUsd`.
   delegatedCostUsd Decimal             @default(0) @map("delegated_cost_usd") @db.Decimal(14, 6)
+  /// Third-party content this run (or the one that called it) has read, by
+  /// source. Not empty = its writes wait for approval (ADR 0091).
+  externalSources String[]             @default([]) @map("external_sources")
+  /// Who is executing the run and until when (ADR 0096): an expired lease
+  /// means the worker died, and the run is recovered from `state`.
+  leaseToken     String?               @map("lease_token")
+  leaseUntil     DateTime?             @map("lease_until")
   createdAt      DateTime              @default(now()) @map("created_at")
   updatedAt      DateTime              @updatedAt @map("updated_at")
 
@@ -9526,6 +9544,7 @@ model SteelAgentRun {
 
   @@index([agentId, createdAt])
   @@index([workspaceId, status])
+  @@index([status, updatedAt])
   @@index([agentId, versionId])
   @@index([parentRunId])
   @@map("steel_agent_runs")
@@ -13556,6 +13575,11 @@ model SteelMcpServer {
   encryptedAuthValue String?   @map("encrypted_auth_value") @db.Text
   enabled            Boolean   @default(true)
   allowedTools       String[]  @map("allowed_tools")
+  /// Tools the admin vouched for as reads; any other tool is a write,
+  /// whatever the server claims.
+  readOnlyTools      String[]  @default([]) @map("read_only_tools")
+  /// Released tools whose definition changed: off until reviewed again.
+  suspendedTools     String[]  @default([]) @map("suspended_tools")
   toolsCache         Json?     @map("tools_cache")
   discoveredAt       DateTime? @map("discovered_at")
   lastError          String?   @map("last_error") @db.Text

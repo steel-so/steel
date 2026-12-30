@@ -183,6 +183,7 @@ describe('SearchService.resolveAccess()', () => {
       isSystem: false,
       systemKey: null,
       permissions: { leads: ['VIEW'], conversations: [] },
+      aiReadOnly: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     })
@@ -200,6 +201,7 @@ describe('SearchService.resolveAccess()', () => {
       isSystem: false,
       systemKey: null,
       permissions: null as unknown as Profile['permissions'],
+      aiReadOnly: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     })
@@ -298,6 +300,7 @@ describe('SearchService.search()', () => {
       isSystem: false,
       systemKey: null,
       permissions: {},
+      aiReadOnly: false,
       createdAt: new Date(),
       updatedAt: new Date(),
     })

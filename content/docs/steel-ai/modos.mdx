@@ -31,8 +31,8 @@ cartão com a prévia do que vai mudar e espera:
   [caixa de entrada](/docs/workspace/caixa-de-entrada#pendências-da-steel-ai).
 - <Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd> <Kbd>Enter</Kbd> aprova a ação proposta.
 
-Se o modo Build foi desligado, o seletor avisa: *"O modo Build foi desativado por
-um administrador em Ajustes > Steel IA."*
+Se o modo Build não está liberado, o seletor explica o motivo: um administrador o
+desativou em **Ajustes > Steel IA** ou deixou a sua IA em **somente leitura**.
 
 ## Wiki, documentos e modelos de WhatsApp
 
@@ -65,11 +65,16 @@ vêm de outras áreas do Steel:
 ## Autopilot
 
 <Callout type='aviso'>
-  No Autopilot, a Steel AI executa as ações **sem pedir confirmação**, inclusive
-  exclusões e mensagens a clientes. Cada ação aparece na conversa como um cartão
+  No Autopilot, a Steel AI cria e altera registros **sem pedir confirmação**.
+  Exclusões e tudo que chega ao cliente sempre pedem. Cada ação aparece na conversa como um cartão
   compacto e fica registrada. O Autopilot vem desligado e só um administrador o
   libera, em **Ajustes › Steel IA › Permitir Autopilot**.
 </Callout>
+
+Há mais uma exceção: quando a conversa leu texto escrito por terceiros (um chamado,
+uma mensagem de cliente, um anexo, um registro do CRM), a ação pede **Confirmar**
+mesmo no Autopilot. Isso impede que uma ordem escondida nesse texto faça a Steel
+AI agir por conta própria. Salvar na memória segue a mesma regra, em qualquer modo.
 
 ## Teste
 

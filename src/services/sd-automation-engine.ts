@@ -5,6 +5,7 @@ import type {
 } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { sdConfigNotFound, validationError } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import { evaluateSdConditions } from '@/src/lib/servicedesk/conditions'
 import { sdNotifyTicketOf } from '@/src/lib/servicedesk/notify'
@@ -716,7 +717,11 @@ export async function runSdAutomations(
  * Dispara sem esperar (fluxos de request): erros só no log. Use
  * `runSdAutomations` quando precisar do resultado.
  */
-export function fireSdAutomations(
+export function fireSdAutomations(...args: Parameters<typeof runInBackground>) {
+  return runAsSystem(() => runInBackground(...args))
+}
+
+function runInBackground(
   event: SdAutomationEvent,
   ticketId: string,
   options: SdAutomationRunOptions = {},

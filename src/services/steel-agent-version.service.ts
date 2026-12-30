@@ -43,6 +43,7 @@ import type {
   SteelAgentVersionRefDTO,
 } from '@/types/steel-agent'
 import { assertMember, type MembershipContext } from './authz'
+import { requireConsentForEdit } from './steel-agent-consent'
 import { notifyAgentVersionGateFinished } from './steel-agent-notifications'
 
 /**
@@ -137,10 +138,16 @@ async function ensureBaseline(
   )
 }
 
-/** Publishes the version, or starts it as A/B challenger when it asks to. */
+/**
+ * Publishes the version, or starts it as A/B challenger when it asks to. This
+ * is when its content starts running, so it is when the owner is asked.
+ */
 async function goLive(
   version: SteelAgentVersion,
+  agent: SteelAgentWithRelations,
 ): Promise<Result<SteelAgentVersion>> {
+  const consent = await requireConsentForEdit(agent, version.createdById)
+  if (!consent.ok) return consent
   if (version.rolloutPercent) {
     return SteelAgentVersionRepository.makeChallenger(
       version.id,
@@ -461,7 +468,7 @@ export const SteelAgentVersionService = {
         return result
       }
     } else {
-      result = await goLive(created.value)
+      result = await goLive(created.value, agent)
       if (!result.ok) return result
     }
 
@@ -689,7 +696,7 @@ export const SteelAgentVersionService = {
         return
       }
 
-      const live = await goLive(recorded.value)
+      const live = await goLive(recorded.value, agent.value)
       if (live.ok) await concludeGate(agent.value, version, live.value)
     } catch (cause) {
       logger.error(
@@ -755,7 +762,7 @@ export const SteelAgentVersionService = {
         return
       }
 
-      const live = await goLive(recorded.value)
+      const live = await goLive(recorded.value, agent.value)
       if (live.ok) await concludeGate(agent.value, version, live.value)
     } catch (cause) {
       logger.error(

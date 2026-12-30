@@ -34,6 +34,75 @@ const fields = (ownerId: string) => ({
   nextRunAt: null,
 })
 
+describe('SteelAgentRunRepository — lease (ADR 0096)', () => {
+  const NOW = new Date()
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000)
+
+  async function seedRun(
+    data: Parameters<typeof prisma.steelAgentRun.update>[0]['data'],
+  ) {
+    const { workspace, owner } = await context()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+    })
+    const run = await seedSteelAgentRun({
+      workspaceId: workspace.id,
+      agentId: agent.id,
+      status: 'RUNNING',
+    })
+    return prisma.steelAgentRun.update({ where: { id: run.id }, data })
+  }
+
+  it('should let one worker take an abandoned run and shut the old one out', async () => {
+    const run = await seedRun({ leaseToken: 'dead', leaseUntil: ago(1) })
+    const take = async (leaseToken: string) =>
+      expectOk(
+        await SteelAgentRunRepository.takeOver(run.id, NOW, {
+          leaseToken,
+          leaseUntil: new Date(NOW.getTime() + 60_000),
+        }),
+      )
+    expect(await take('new')).toBe(true)
+    expect(await take('late')).toBe(false)
+
+    const save = async (token: string) =>
+      expectOk(
+        await SteelAgentRunRepository.keepLease(run.id, token, {
+          leaseUntil: new Date(NOW.getTime() + 90_000),
+          state: { round: 1 },
+        }),
+      )
+    expect(await save('dead')).toBe(false)
+    expect(await save('new')).toBe(true)
+  })
+
+  it('should list only the runs nobody is moving', async () => {
+    const dead = await seedRun({ leaseToken: 'a', leaseUntil: ago(3) })
+    await seedRun({ leaseToken: 'b', leaseUntil: ago(-1) })
+    await seedRun({ leaseUntil: ago(3), parentRunId: 'parent' })
+    const orphan = await seedRun({ leaseUntil: ago(20), parentRunId: 'parent' })
+    const lost = await seedRun({ status: 'QUEUED', createdAt: ago(10) })
+    await seedRun({ status: 'QUEUED', createdAt: ago(600) })
+    await seedRun({ status: 'QUEUED', createdAt: NOW })
+
+    const decided = await seedRun({ status: 'WAITING_APPROVAL' })
+    const undecided = await seedRun({ status: 'WAITING_APPROVAL' })
+    for (const [run, status] of [
+      [decided, 'EXECUTED'],
+      [undecided, 'PENDING'],
+    ] as const) {
+      await seedAiPendingAction(run.workspaceId, { agentRunId: run.id, status })
+    }
+    await prisma.$executeRaw`UPDATE steel_agent_runs SET updated_at = ${ago(5)} WHERE status = 'WAITING_APPROVAL'`
+
+    const stuck = expectOk(await SteelAgentRunRepository.listStuck(NOW))
+    expect(new Set(stuck)).toEqual(
+      new Set([dead.id, orphan.id, lost.id, decided.id]),
+    )
+  })
+})
+
 describe('SteelAgentRepository', () => {
   it('should create with tools and read back with owner and last run', async () => {
     const { workspace, owner } = await context()
@@ -74,6 +143,36 @@ describe('SteelAgentRepository', () => {
       await SteelAgentRepository.listByWorkspace(workspace.id),
     )
     expect(list.map((a) => a.id)).toEqual([created.id])
+  })
+
+  it('should only accept the agent the owner read, and drop pending ones from the triggers', async () => {
+    const { workspace, owner } = await context()
+    const other = await seedUser()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+      triggerType: 'SCHEDULE',
+      cron: '0 9 * * *',
+      ownerAcceptedAt: null,
+    })
+    const scheduled = async () =>
+      expectOk(await SteelAgentRepository.listScheduled()).map((a) => a.id)
+    const accept = async (userId: string, seenAt: Date) =>
+      expectOk(
+        await SteelAgentRepository.acceptOwnership(agent.id, userId, seenAt),
+      )
+
+    expect(await scheduled()).toEqual([])
+    expect(await accept(owner.id, new Date(0))).toBe(false)
+    expect(await accept(other.id, agent.updatedAt)).toBe(false)
+    expect(await accept(owner.id, agent.updatedAt)).toBe(true)
+    expect(await scheduled()).toEqual([agent.id])
+
+    const withdraw = async () =>
+      expectOk(await SteelAgentRepository.withdrawOwnerConsent(agent.id))
+    expect(await withdraw()).toBe(true)
+    expect(await withdraw()).toBe(false)
+    expect(await scheduled()).toEqual([])
   })
 
   it('should leave the system agent out of the list unless asked', async () => {

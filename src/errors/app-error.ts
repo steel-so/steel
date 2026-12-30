@@ -1160,6 +1160,12 @@ export const aiAgentModeDisabled = (): AppError =>
     'O modo agente do Steel AI está desligado neste workspace. Peça a um administrador para ativá-lo em Ajustes > Steel IA.',
   )
 
+export const aiReadOnly = (): AppError =>
+  appError(
+    'AI_READ_ONLY',
+    'A sua IA está em somente leitura: ela consulta, mas não altera nada. Quem muda isso é um administrador.',
+  )
+
 export const aiToolNotAllowed = (
   message = 'Você não tem permissão para esta ação do Steel AI',
 ): AppError => appError('AI_TOOL_NOT_ALLOWED', message)
@@ -1264,6 +1270,18 @@ export const steelAgentDisabled = (): AppError =>
   appError(
     'STEEL_AGENT_DISABLED',
     'O agente está pausado. Ative-o para executar.',
+  )
+
+export const steelAgentOwnerPending = (): AppError =>
+  appError(
+    'STEEL_AGENT_OWNER_PENDING',
+    'O responsável ainda não aceitou este agente. Ele só roda depois do aceite.',
+  )
+
+export const steelAgentReadOnly = (label: string): AppError =>
+  appError(
+    'STEEL_AGENT_READ_ONLY',
+    `Este agente é somente leitura e "${label}" altera dados. Tire a ferramenta ou desligue "Somente leitura".`,
   )
 
 export const steelAgentChatUnavailable = (): AppError =>

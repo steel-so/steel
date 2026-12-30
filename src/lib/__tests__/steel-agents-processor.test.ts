@@ -35,6 +35,7 @@ beforeEach(() => {
     considered: 2,
     dispatched: 1,
     expired: 0,
+    recovered: 0,
     errors: 0,
   })
 })
@@ -49,6 +50,7 @@ describe('processSteelAgents', () => {
       considered: 2,
       dispatched: 1,
       expired: 0,
+      recovered: 0,
       errors: 0,
     })
   })

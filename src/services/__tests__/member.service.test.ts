@@ -425,6 +425,39 @@ describe('MemberService.updateRole()', () => {
   })
 })
 
+describe('MemberService.setAiReadOnly()', () => {
+  const target = (role: 'ADMIN' | 'MEMBER') =>
+    createFakeMembership({ userId: 'target', workspaceId: WS, role })
+
+  it('should let an admin limit a member and audit it', async () => {
+    actorAndTarget('ADMIN', target('MEMBER'))
+    mockedMembership.setAiReadOnly.mockResolvedValue(
+      ok(createFakeMembership({ userId: 'target', aiReadOnly: true })),
+    )
+    expect(
+      expectOk(await MemberService.setAiReadOnly('actor', WS, 'target', true)),
+    ).toEqual({ userId: 'target', aiReadOnly: true })
+    expect(auditMutation).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'ai_read_only_change' }),
+    )
+  })
+
+  it.each([
+    ['a member', 'MEMBER', 'MEMBER', 'target', 'FORBIDDEN'],
+    ['an admin on themselves', 'ADMIN', 'ADMIN', 'actor', 'MEMBER_PROTECTED'],
+    ['an admin on an admin', 'ADMIN', 'ADMIN', 'target', 'MEMBER_PROTECTED'],
+  ] as const)('should refuse %s', async (_who, actor, role, userId, code) => {
+    mockedMembership.findByUserAndWorkspace.mockReset()
+    mockedMembership.setAiReadOnly.mockClear()
+    actorAndTarget(actor, target(role))
+    expectErr(
+      await MemberService.setAiReadOnly('actor', WS, userId, false),
+      code,
+    )
+    expect(mockedMembership.setAiReadOnly).not.toHaveBeenCalled()
+  })
+})
+
 describe('MemberService.remove()', () => {
   it('removes the member, drops caches and search, and audits', async () => {
     actorAndTarget(

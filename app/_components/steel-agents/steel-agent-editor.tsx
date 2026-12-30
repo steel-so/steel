@@ -48,8 +48,10 @@ function initialState(
   defaultOwnerId: string,
   initial: SteelAgentInput | undefined,
 ): SteelAgentInput {
+  // The server decides for a pre-filled agent: read-only unless it writes.
   if (!agent && initial) return initial
   return {
+    readOnly: agent?.readOnly ?? true,
     name: agent?.name ?? '',
     description: agent?.description ?? null,
     instructions: agent?.instructions ?? '',
@@ -143,9 +145,10 @@ export function SteelAgentEditor({
     ? (agent.canEdit ?? false)
     : (catalog.data?.canCreate ?? false)
   const disabled = !canEdit || saving
-  const hasWrites = form.tools.some(
-    (t) => tools.find((tool) => tool.name === t.toolName)?.kind !== 'READ',
-  )
+  const isWrite = (toolName: string) =>
+    tools.find((tool) => tool.name === toolName)?.kind !== 'READ'
+  const hasWrites = form.tools.some((t) => isWrite(t.toolName))
+  const readOnly = form.readOnly ?? !hasWrites
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -362,6 +365,29 @@ export function SteelAgentEditor({
             aprovação” (padrão); exclusões sempre pedem aprovação.
           </p>
         </div>
+        <Field>
+          <div className='flex items-center gap-2'>
+            <Switch
+              id='agent-read-only'
+              checked={readOnly}
+              disabled={disabled}
+              onCheckedChange={(next) =>
+                setForm((prev) => ({
+                  ...prev,
+                  readOnly: next,
+                  tools: next
+                    ? prev.tools.filter((t) => !isWrite(t.toolName))
+                    : prev.tools,
+                }))
+              }
+            />
+            <FieldLabel htmlFor='agent-read-only'>Somente leitura</FieldLabel>
+          </div>
+          <FieldDescription>
+            O agente consulta, mas não altera nem envia nada. Desligue para
+            escolher ferramentas que mudam dados.
+          </FieldDescription>
+        </Field>
         {!agentModeEnabled && hasWrites ? (
           <p className='flex items-start gap-1.5 rounded-lg border border-destructive/40 p-3 text-destructive text-sm'>
             <SteelIcon
@@ -374,7 +400,7 @@ export function SteelAgentEditor({
           </p>
         ) : null}
         <SteelAgentToolPicker
-          tools={tools}
+          tools={readOnly ? tools.filter((t) => t.kind === 'READ') : tools}
           value={form.tools}
           onChange={(next) => set('tools', next)}
           disabled={disabled}

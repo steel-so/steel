@@ -32,6 +32,7 @@ describe('toUserDTO()', () => {
           workspaceId: 'ws-1',
           role: 'ADMIN',
           profileId: null,
+          aiReadOnly: false,
           createdAt: new Date(),
           updatedAt: new Date(),
           workspace: {

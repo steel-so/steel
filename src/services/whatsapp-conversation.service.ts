@@ -16,6 +16,7 @@ import {
   whatsappConversationNotFound,
   whatsappTeamNotFound,
 } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import type { PermissionAction } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
@@ -97,11 +98,13 @@ function summarizeAfterTransfer(
   workspaceId: string,
   conversationId: string,
 ): void {
-  void WhatsAppCopilotService.summarizeOnTransfer({
-    actorId,
-    workspaceId,
-    conversationId,
-  })
+  void runAsSystem(() =>
+    WhatsAppCopilotService.summarizeOnTransfer({
+      actorId,
+      workspaceId,
+      conversationId,
+    }),
+  )
     .then((summary) => {
       if (!summary.ok) {
         logger.warn('whatsapp.copilot.transfer_summary_failed', {
@@ -229,11 +232,12 @@ async function applyClose(
   if (!event.ok) return event
 
   // Ends the SLA cycle (ADR 0048); never fails the close.
-  await WhatsAppSlaService.onClosed(conversation)
+  await runAsSystem(() => WhatsAppSlaService.onClosed(conversation))
 
   // NPS/CSAT/CES invitation (t1-nps-whatsapp); never fails the close.
-  const survey =
-    await SatisfactionSurveyService.onConversationClosed(conversation)
+  const survey = await runAsSystem(() =>
+    SatisfactionSurveyService.onConversationClosed(conversation),
+  )
   if (!survey.ok) {
     logger.warn('whatsapp.conversation.survey_schedule_failed', {
       workspaceId: conversation.workspaceId,
@@ -243,7 +247,9 @@ async function applyClose(
   }
 
   // Automatic QA by AI (t2-qa-review); never fails the close.
-  const qa = await QaReviewService.onConversationClosed(conversation)
+  const qa = await runAsSystem(() =>
+    QaReviewService.onConversationClosed(conversation),
+  )
   if (!qa.ok) {
     logger.warn('whatsapp.conversation.qa_schedule_failed', {
       workspaceId: conversation.workspaceId,

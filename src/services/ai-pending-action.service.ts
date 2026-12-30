@@ -10,13 +10,18 @@ import {
   aiAgentModeDisabled,
   aiDisabled,
   aiDoubleConfirmationRequired,
+  aiMemoryDisabled,
   aiPendingActionChanged,
   aiPendingActionExpired,
   aiPendingActionNotFound,
   aiPendingActionNotPending,
+  aiReadOnly,
   aiToolNotAllowed,
   mcpWriteDisabled,
 } from '@/src/errors/app-error'
+import { memorySaveTool } from '@/src/lib/ai/context/memory-tools'
+import { toolOrigin } from '@/src/lib/ai/tools/origin'
+import { previewTool } from '@/src/lib/ai/tools/preview'
 import { samePreview } from '@/src/lib/ai/tools/preview-fingerprint'
 import {
   type AiToolAccess,
@@ -33,8 +38,8 @@ import {
   actionResultCallId,
   serializeToolResult,
   TOOL_OUTPUT_MAX_BYTES,
-  toolErrorSummary,
   type ToolResultPayload,
+  toolErrorSummary,
 } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -116,6 +121,7 @@ async function runClaimed(
     tool,
     input.ctx,
     action.args as Record<string, unknown>,
+    action.id,
   )
   const target = run.ok ? run.output.target : undefined
 
@@ -218,7 +224,7 @@ export async function assertPreviewUnchanged(
 
   let fresh: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    fresh = await tool.preview(ctx, parsed.value)
+    fresh = await previewTool(tool, ctx, parsed.value)
   } catch {
     return ok('unchanged')
   }
@@ -289,6 +295,7 @@ export async function executeClaimedAction(
     run.ok
       ? {
           status: 'executed',
+          origin: toolOrigin(tool),
           actionId: action.id,
           summary: run.output.summary,
           data: run.output.data,
@@ -296,6 +303,7 @@ export async function executeClaimedAction(
         }
       : {
           status: 'failed',
+          origin: toolOrigin(tool),
           actionId: action.id,
           error: { code: run.error.code, message: run.error.message },
           note: 'O usuário confirmou, mas a execução falhou.',
@@ -358,6 +366,7 @@ export async function executeAutopilotWrite(
   const payload: ToolResultPayload = run.ok
     ? {
         status: 'executed',
+        origin: toolOrigin(tool),
         actionId: action.id,
         summary: run.output.summary,
         data: run.output.data,
@@ -365,6 +374,7 @@ export async function executeAutopilotWrite(
       }
     : {
         status: 'failed',
+        origin: toolOrigin(tool),
         actionId: action.id,
         error: { code: run.error.code, message: run.error.message },
         note: AUTOPILOT_FAILED_NOTE,
@@ -545,15 +555,23 @@ function assistantConfirmGate(
   actorId: string,
   access: AiToolAccess,
 ): Result<ConfirmTarget> {
+  const ctx: AiToolContext = {
+    workspaceId: action.workspaceId,
+    actorId,
+    source: 'assistant',
+  }
+  if (access.readOnly) return err(aiReadOnly())
+  // Memory is not a write of agent mode: its own switch rules it.
+  if (action.toolName === memorySaveTool.name) {
+    if (!access.memoryEnabled) return err(aiMemoryDisabled())
+    return ok({ tool: memorySaveTool, ctx })
+  }
   if (!access.agentModeEnabled) return err(aiAgentModeDisabled())
   const tool = findTool(action.toolName)
   if (!tool || !isToolAllowed(tool, access, 'AGENT')) {
     return err(aiToolNotAllowed())
   }
-  return ok({
-    tool,
-    ctx: { workspaceId: action.workspaceId, actorId, source: 'assistant' },
-  })
+  return ok({ tool, ctx })
 }
 
 /** Answer for an action that is no longer PENDING (double click etc.). */

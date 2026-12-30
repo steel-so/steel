@@ -33,20 +33,14 @@ export const SteelAgentDTO = dto(
         description:
           'Modelo da conversa com o agente. `null` = padrão do workspace.',
       }),
-      chatMode: z
-        .enum(['EXPLORE', 'AGENT', 'AUTOPILOT'])
-        .nullable()
-        .meta({
-          description:
-            'Modo padrão do chat com o agente: `EXPLORE` (Ask), `AGENT` (Build) ou `AUTOPILOT`. `null` = o modo da própria conversa. O Autopilot nunca dispensa a confirmação das ferramentas sempre-confirmar.',
-        }),
-      reasoningEffort: z
-        .enum(['low', 'medium', 'high'])
-        .nullable()
-        .meta({
-          description:
-            'Esforço de raciocínio do modelo. `null` = padrão do provedor; ignorado por modelos que não o suportam.',
-        }),
+      chatMode: z.enum(['EXPLORE', 'AGENT', 'AUTOPILOT']).nullable().meta({
+        description:
+          'Modo padrão do chat com o agente: `EXPLORE` (Ask), `AGENT` (Build) ou `AUTOPILOT`. `null` = o modo da própria conversa. O Autopilot nunca dispensa a confirmação das ferramentas sempre-confirmar.',
+      }),
+      reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().meta({
+        description:
+          'Esforço de raciocínio do modelo. `null` = padrão do provedor; ignorado por modelos que não o suportam.',
+      }),
       avatarConfig: z.record(z.string(), z.unknown()).nullable().meta({
         description: 'Visual do avatar. `null` = avatar padrão.',
       }),
@@ -71,6 +65,14 @@ export const SteelAgentDTO = dto(
           description:
             'Responsável: o agente roda com as permissões desta pessoa. `null` = conta excluída (o agente não roda).',
         }),
+      ownerAcceptedAt: dateTime().nullable().meta({
+        description:
+          'Quando o responsável aceitou. `null` = ainda não aceitou e o agente não roda.',
+      }),
+      readOnly: z.boolean().meta({
+        description:
+          'O agente só consulta: nenhuma ferramenta de escrita roda.',
+      }),
       createdById: z.string().nullable(),
       canEdit: z.boolean().optional().meta({
         description:
@@ -622,8 +624,19 @@ export const SteelMcpServerDTO = dto(
             .string()
             .meta({ example: 'mcp_github__list_issues' }),
           description: z.string(),
-          readOnly: z.boolean(),
+          readOnly: z.boolean().meta({
+            description:
+              'Um administrador marcou como só consulta. As demais são escritas e pedem aprovação.',
+          }),
+          readOnlyHint: z.boolean().meta({
+            description:
+              'O que o servidor declara (`readOnlyHint`). É só informativo.',
+          }),
           allowed: z.boolean(),
+          suspended: z.boolean().meta({
+            description:
+              'A definição mudou depois da liberação: fica fora até ser revisada.',
+          }),
         }),
       ),
       discoveredAt: dateTime().nullable(),

@@ -13,6 +13,7 @@ import {
   type AutoReplyLimitHit,
   autoReplyLimitsInstruction,
 } from '@/src/lib/ai/guardrails/limits'
+import { runToolLoop } from '@/src/lib/ai/tool-loop'
 import { transcribeAudio } from '@/src/lib/ai/transcription'
 import { ok, type Result } from '@/src/lib/result'
 import {
@@ -757,7 +758,13 @@ export const WhatsAppAiReplyService = {
     const knowledgeBaseSection =
       (await buildKnowledgeBaseSection(workspaceId)) +
       buildReplyKnowledgeSection(sharedKnowledge, 'customer')
-    const zapTools = await loadZapAiTools(workspaceId)
+    const zapTools =
+      listedContact.ok && listedContact.value
+        ? await loadZapAiTools(workspaceId, {
+            waId: listedContact.value.waId,
+            name: listedContact.value.name,
+          })
+        : null
     // Images/videos the workspace uploaded for the AI to send (campaign
     // threads included: the rule of each file says when).
     const mediaRows = await WhatsAppAiMediaRepository.listByWorkspace(
@@ -772,8 +779,6 @@ export const WhatsAppAiReplyService = {
       mediaType: row.mediaType === 'VIDEO' ? 'VIDEO' : 'IMAGE',
     }))
     const mediaToSend: typeof mediaLibrary = []
-    // A tool already sent the customer a message: an empty text is not silence.
-    let toolRan = false
     // A5: mandatory-step procedures (null = nothing to offer this turn).
     const procedureStart = await AiProcedureRuntime.beginTurn({
       workspaceId,
@@ -827,24 +832,20 @@ export const WhatsAppAiReplyService = {
     let replyText: string
     const usage: AiUsageTokens = { inputTokens: 0, outputTokens: 0 }
     try {
-      let response = await call.provider.chat({
-        model: call.model.model,
-        system: systemNow(),
-        messages,
-        tools: toolsNow(),
-      })
-      usage.inputTokens += response.usage.inputTokens
-      usage.outputTokens += response.usage.outputTokens
-
-      const maxRounds = Math.max(
+      const toolRounds = Math.max(
         zapTools ? ZAP_TOOL_ROUNDS : 1,
         procedureTurn ? 3 : 1,
       )
-      let rounds = 0
-      while (response.stopReason === 'tool_use' && rounds < maxRounds) {
-        rounds++
-        messages.push(response.message)
-        for (const toolCall of response.toolCalls) {
+      const { text } = await runToolLoop({
+        call,
+        messages,
+        usage,
+        // The extra one can only answer, so tools never keep the customer
+        // waiting.
+        maxRounds: toolRounds + 1,
+        prepare: () => ({ system: systemNow(), tools: toolsNow() }),
+        execute: async (toolCall, { forceText }) => {
+          if (forceText) return JSON.stringify({ error: 'Responda ao cliente' })
           const procedureContent = procedureTurn?.owns(toolCall.name)
             ? await procedureTurn.handle(toolCall)
             : null
@@ -878,16 +879,6 @@ export const WhatsAppAiReplyService = {
               conversationId,
               tainted: call.guard?.tainted() ?? false,
             })
-            if (
-              zapTools.acted?.(
-                toolCall.name,
-                content,
-                toolCall.arguments,
-                conversationId,
-              )
-            ) {
-              toolRan = true
-            }
           } else {
             const toolResult =
               toolCall.name === CHECK_APPOINTMENT_TOOL_NAME
@@ -901,28 +892,10 @@ export const WhatsAppAiReplyService = {
                   : { error: `Ferramenta desconhecida: ${toolCall.name}` }
             content = JSON.stringify(toolResult)
           }
-          messages.push({
-            role: 'tool',
-            toolCallId: toolCall.id,
-            name: toolCall.name,
-            content,
-          })
-        }
-
-        // The last round is forced to plain text (`toolChoice: 'none'`) so a
-        // loop of tool calls can never keep the customer waiting.
-        response = await call.provider.chat({
-          model: call.model.model,
-          system: systemNow(),
-          messages,
-          tools: toolsNow(),
-          ...(rounds >= maxRounds && { toolChoice: 'none' as const }),
-        })
-        usage.inputTokens += response.usage.inputTokens
-        usage.outputTokens += response.usage.outputTokens
-      }
-
-      replyText = response.text.trim()
+          return content
+        },
+      })
+      replyText = text.trim()
     } catch (error) {
       await handOffNoReply({
         workspaceId,
@@ -982,7 +955,7 @@ export const WhatsAppAiReplyService = {
       const actions = await runCampaignActions()
       // Nothing to say, nothing done and no file to send: the customer would
       // be left in silence with the AI still on, so a person takes over.
-      if (actions === 0 && mediaToSend.length === 0 && !toolRan) {
+      if (actions === 0 && mediaToSend.length === 0) {
         await handOffNoReply({
           workspaceId,
           conversationId,

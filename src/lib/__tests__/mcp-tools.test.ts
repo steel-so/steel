@@ -270,16 +270,16 @@ describe('callMcpTool()', () => {
       },
       { workspaceId: 'other', q: 'x' },
     )
-    expect(result).toEqual({
-      content: [
-        { type: 'text', text: '2 itens' },
-        {
-          type: 'text',
-          text: JSON.stringify({ summary: '2 itens', data: [1, 2] }),
-        },
-      ],
-      structuredContent: { summary: '2 itens', data: [1, 2] },
-    })
+    const structured = {
+      summary: '2 itens',
+      contentNotice: expect.stringContaining('escrito por terceiros'),
+      data: [1, 2],
+    }
+    expect(result.structuredContent).toEqual(structured)
+    expect(result.content[0]).toEqual({ type: 'text', text: '2 itens' })
+    expect(JSON.parse((result.content[1] as { text: string }).text)).toEqual(
+      structured,
+    )
   })
 
   it('should pass empty arguments when the client sends none', async () => {
@@ -350,7 +350,7 @@ describe('callMcpTool()', () => {
       ),
     })
     const result = await callMcpTool(tool, mcpGrant(), {}, OPTS)
-    expect(result.structuredContent).toEqual({
+    expect(result.structuredContent).toMatchObject({
       summary: '1 chamado',
       data: {
         items: [

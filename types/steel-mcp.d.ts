@@ -10,10 +10,14 @@ export interface SteelMcpToolDTO {
   /** Name the model sees (`mcp_<slug>__<tool>`). */
   agentToolName: string
   description: string
-  /** MCP `readOnlyHint`: only reads. Everything else is a write. */
+  /** The admin marked it as a read. Everything else is a write. */
   readOnly: boolean
+  /** What the server claims (MCP `readOnlyHint`); decides nothing. */
+  readOnlyHint: boolean
   /** Whether it is on the allow-list. */
   allowed: boolean
+  /** Its definition changed after it was released: off until reviewed. */
+  suspended: boolean
 }
 
 export interface SteelMcpServerDTO {

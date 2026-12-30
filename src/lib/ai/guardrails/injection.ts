@@ -24,6 +24,13 @@ export type UntrustedSource =
   | 'knowledge_document'
   | 'portal_message'
   | 'tool_result'
+  // What fired a Steel Agent: event data written by customers.
+  | 'agent_trigger'
+  // File sent to the Steel AI chat.
+  | 'attachment'
+  | 'social_post'
+  // Alert built from CRM, ticket and conversation records.
+  | 'insight'
   // PABX call transcript (ADR 0043): the contact's speech.
   | 'phone_call'
   // Design brief of a web page read for the site builder (ADR 0071).

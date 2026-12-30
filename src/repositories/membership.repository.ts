@@ -124,6 +124,22 @@ export const MembershipRepository = {
     }
   },
 
+  async setAiReadOnly(
+    userId: string,
+    workspaceId: string,
+    aiReadOnly: boolean,
+  ): Promise<Result<Membership>> {
+    try {
+      const membership = await prisma.membership.update({
+        where: { userId_workspaceId: { userId, workspaceId } },
+        data: { aiReadOnly },
+      })
+      return ok(membership)
+    } catch (error) {
+      return err(dbError('Failed to set membership AI access', error))
+    }
+  },
+
   async listWithUserByWorkspace(workspaceId: string): Promise<
     Result<
       (Membership & {

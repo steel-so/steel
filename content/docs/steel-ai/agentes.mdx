@@ -29,11 +29,23 @@ age com as permissões de um responsável.
     ou na Comunicação. Cada evento só aparece para os módulos ligados no
     workspace.
   - **Manual**: só pelo botão **Executar agora**.
-- **Responsável**: o agente roda com as permissões dessa pessoa.
+- **Responsável**: o agente roda com as permissões dessa pessoa, e só depois que
+  ela [aceitar](#aceite-do-responsável).
+- **Somente leitura**: o agente consulta, mas não altera nem envia nada. Vem
+  ligado em um agente novo; desligue para escolher ferramentas que mudam dados.
 - **Máximo de etapas** (8 por padrão, até 20) e **limite de execuções por mês**
   (opcional).
 - **Ferramentas permitidas**.
 - **Ativo** ou **Pausado**.
+
+## Aceite do responsável
+
+Quando você escolhe outra pessoa como responsável, ela recebe uma notificação,
+confere o agente e clica em **Aceitar**. Até lá ele não executa nem testa.
+
+O aceite é pedido de novo quando o responsável muda, ou quando alguém que não é
+o responsável, o dono nem um administrador muda as instruções, as ferramentas, o
+gatilho ou as delegações.
 
 ## Criar com ajuda
 
@@ -83,7 +95,9 @@ Consultas sempre rodam. Para cada ferramenta que altera dados, escolha:
 - **Automática**: o agente executa sozinho.
 - **Requer aprovação** (o padrão): o agente propõe e espera.
 
-**Exclusões sempre exigem aprovação**, sem exceção.
+**Exclusões e tudo que chega ao cliente** (mensagens, respostas públicas, mudança
+de fase, cancelamento de chamado e ações em sistemas externos) **sempre exigem
+aprovação**, sem exceção.
 
 As aprovações chegam na [caixa de entrada](/docs/workspace/caixa-de-entrada) do
 responsável e dos administradores, com a prévia do antes e depois. Decide o
@@ -96,8 +110,13 @@ Cada execução fica no histórico do agente, com a linha do tempo de cada passo
 **Executando**, **Concluída**, **Falhou**, **Não executada** e **Aguardando
 aprovação**. Se uma execução falha, o responsável é avisado.
 
-Um agente **não executa** quando está pausado, quando o responsável saiu do
-workspace, quando a cota de IA acabou, quando o limite mensal foi atingido ou
+Se o Steel for reiniciado no meio de uma execução, ela continua de onde parou. A
+exceção é quando a interrupção acontece durante uma ação: como não dá para saber
+se ela foi concluída, a execução termina como **Falhou** e o responsável é
+avisado para conferir. O agente nunca repete a ação sozinho.
+
+Um agente **não executa** quando está pausado, quando o responsável ainda não
+aceitou ou saiu do workspace, quando a cota de IA acabou, quando o limite mensal foi atingido ou
 quando os agentes estão desligados nos ajustes.
 
 ## Entender o porquê de uma execução

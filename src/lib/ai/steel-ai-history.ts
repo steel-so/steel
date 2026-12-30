@@ -1,5 +1,6 @@
 import type { AiMessage as AiMessageRow } from '@prisma/client'
 import { choiceAnswerNote, readStoredChoiceAnswer } from './choice-card'
+import { promptStamp } from './steel-ai-prompt'
 import { CHARS_PER_TOKEN } from './tools/selection'
 import { ACTION_RESULT_PREFIX, serializeToolResult } from './tools/tool-result'
 import type {
@@ -117,11 +118,14 @@ const INTERRUPTED = serializeToolResult({
  *   error result, since both providers reject unanswered calls.
  * - `attachmentNotes` (by USER row id) are appended to earlier user
  *   messages that carried files; the new message brings its own parts.
+ * - `clock` starts each user message with when it was sent. The time must be
+ *   the stored one, so the same message reads the same in the next turn.
  */
 export function toProviderHistory(
   rows: AiMessageRow[],
   newUserContent: string | AiContentPart[],
   attachmentNotes: ReadonlyMap<string, string> = new Map(),
+  clock?: { timezone: string; sentAt: Date },
 ): AiMessage[] {
   const out: AiMessage[] = []
   let notes: string[] = []
@@ -133,8 +137,12 @@ export function toProviderHistory(
     }
     unanswered = new Map()
   }
-  const userMessage = (content: string | AiContentPart[]): AiMessage => {
-    const prefix = notes.length > 0 ? `${notes.join('\n')}\n\n` : ''
+  const userMessage = (
+    content: string | AiContentPart[],
+    sentAt: Date | undefined,
+  ): AiMessage => {
+    const stamp = clock && sentAt ? promptStamp(sentAt, clock.timezone) : ''
+    const prefix = stamp + (notes.length > 0 ? `${notes.join('\n')}\n\n` : '')
     notes = []
     if (typeof content === 'string') {
       return { role: 'user', content: `${prefix}${content}` }
@@ -172,7 +180,7 @@ export function toProviderHistory(
       const stored = readStoredChoiceAnswer(row.raw)
       const choiceNote = stored ? choiceAnswerNote(stored) : ''
       const text = choiceNote ? `${row.content}\n\n${choiceNote}` : row.content
-      out.push(userMessage(note ? `${text}\n\n${note}` : text))
+      out.push(userMessage(note ? `${text}\n\n${note}` : text, row.createdAt))
       continue
     }
 
@@ -187,6 +195,6 @@ export function toProviderHistory(
     unanswered = new Map(calls.map((call) => [call.id, call.name]))
   }
   flushUnanswered()
-  out.push(userMessage(newUserContent))
+  out.push(userMessage(newUserContent, clock?.sentAt))
   return out
 }

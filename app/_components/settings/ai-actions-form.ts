@@ -1,4 +1,5 @@
 import type { AiActionConnectorInput } from '@/src/hooks/use-ai-actions'
+import type { ZapToolName } from '@/src/lib/ai-actions/zap-tools'
 
 /** Raw values of the "Novo conector" form. */
 export interface ConnectorFormState {
@@ -119,4 +120,4 @@ export const ZAP_TOOL_OPTIONS = [
     label: 'Criar lead',
     hint: 'Cadastra o contato como lead no CRM.',
   },
-] as const
+] as const satisfies { toolName: ZapToolName; label: string; hint: string }[]

@@ -21,6 +21,7 @@ import {
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { mentionRootAgentId } from '@/src/lib/steel-agents/mention'
+import { RUN_WITHOUT_LEASE_MS } from '@/src/lib/steel-agents/run-state'
 import { dbError } from './db-error'
 
 const AGENT_INCLUDE = {
@@ -41,6 +42,8 @@ const AGENT_INCLUDE = {
     },
   },
 } satisfies Prisma.SteelAgentInclude
+
+const MINUTE_MS = 60_000
 
 export type SteelAgentWithRelations = Prisma.SteelAgentGetPayload<{
   include: typeof AGENT_INCLUDE
@@ -80,6 +83,8 @@ export interface SteelAgentWriteInput {
   eventKey: string | null
   enabled: boolean
   ownerId: string
+  ownerAcceptedAt?: Date | null
+  readOnly?: boolean
   maxToolRounds: number
   monthlyRunCap: number | null
   nextRunAt: Date | null
@@ -263,6 +268,39 @@ export const SteelAgentRepository = {
     }
   },
 
+  /**
+   * The owner accepts the agent as they saw it: refused (false) when it
+   * changed since `seenAt` or has another owner now.
+   */
+  async acceptOwnership(
+    id: string,
+    ownerId: string,
+    seenAt: Date,
+  ): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgent.updateMany({
+        where: { id, ownerId, updatedAt: seenAt },
+        data: { ownerAcceptedAt: new Date() },
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to accept steel agent ownership', error))
+    }
+  },
+
+  /** Returns whether there was an acceptance to withdraw. */
+  async withdrawOwnerConsent(id: string): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgent.updateMany({
+        where: { id, ownerAcceptedAt: { not: null } },
+        data: { ownerAcceptedAt: null },
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to withdraw steel agent consent', error))
+    }
+  },
+
   async delete(id: string): Promise<Result<true>> {
     try {
       // Memories and skills of the agent are soft-deleted first: the FK then
@@ -291,11 +329,16 @@ export const SteelAgentRepository = {
     }
   },
 
-  /** Enabled SCHEDULE agents of every workspace (worker tick). */
+  /** Enabled, accepted SCHEDULE agents of every workspace (worker tick). */
   async listScheduled(): Promise<Result<SteelAgent[]>> {
     try {
       const agents = await prisma.steelAgent.findMany({
-        where: { triggerType: 'SCHEDULE', enabled: true, cron: { not: null } },
+        where: {
+          triggerType: 'SCHEDULE',
+          enabled: true,
+          cron: { not: null },
+          ownerAcceptedAt: { not: null },
+        },
       })
       return ok(agents)
     } catch (error) {
@@ -303,7 +346,7 @@ export const SteelAgentRepository = {
     }
   },
 
-  /** Enabled agents of the workspace among `ids` (mentions, assignment). */
+  /** Enabled, accepted agents among `ids` (mentions, assignment). */
   async listEnabledByIds(
     workspaceId: string,
     ids: string[],
@@ -311,7 +354,12 @@ export const SteelAgentRepository = {
     if (ids.length === 0) return ok([])
     try {
       const agents = await prisma.steelAgent.findMany({
-        where: { workspaceId, enabled: true, id: { in: ids } },
+        where: {
+          workspaceId,
+          enabled: true,
+          ownerAcceptedAt: { not: null },
+          id: { in: ids },
+        },
       })
       return ok(agents)
     } catch (error) {
@@ -319,14 +367,20 @@ export const SteelAgentRepository = {
     }
   },
 
-  /** Enabled EVENT agents of a workspace listening to `eventKey`. */
+  /** Enabled, accepted EVENT agents of a workspace listening to `eventKey`. */
   async listByEvent(
     workspaceId: string,
     eventKey: string,
   ): Promise<Result<SteelAgent[]>> {
     try {
       const agents = await prisma.steelAgent.findMany({
-        where: { workspaceId, triggerType: 'EVENT', enabled: true, eventKey },
+        where: {
+          workspaceId,
+          triggerType: 'EVENT',
+          enabled: true,
+          ownerAcceptedAt: { not: null },
+          eventKey,
+        },
       })
       return ok(agents)
     } catch (error) {
@@ -376,6 +430,8 @@ export const SteelAgentRunRepository = {
     /** A7: run that delegated this one, and how deep the chain is. */
     parentRunId?: string | null
     depth?: number
+    /** Third-party content the caller had already read (ADR 0091). */
+    externalSources?: string[]
   }): Promise<Result<SteelAgentRun>> {
     try {
       const run = await prisma.steelAgentRun.create({ data })
@@ -467,6 +523,104 @@ export const SteelAgentRunRepository = {
       return ok(run)
     } catch (error) {
       return err(dbError('Failed to update steel agent run', error))
+    }
+  },
+
+  /** Takes a RUNNING run whose worker died (ADR 0096); one caller wins. */
+  async takeOver(
+    id: string,
+    now: Date,
+    lease: { leaseToken: string; leaseUntil: Date },
+  ): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgentRun.updateMany({
+        where: {
+          id,
+          status: 'RUNNING',
+          OR: [
+            { leaseUntil: { lt: now } },
+            {
+              leaseUntil: null,
+              updatedAt: { lt: new Date(now.getTime() - RUN_WITHOUT_LEASE_MS) },
+            },
+          ],
+        },
+        data: lease,
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to take over steel agent run', error))
+    }
+  },
+
+  /** Saves the progress and/or renews the lease; false = no longer ours. */
+  async keepLease(
+    id: string,
+    leaseToken: string,
+    data: {
+      leaseUntil: Date
+      state?: Prisma.InputJsonValue
+      externalSources?: string[]
+    },
+  ): Promise<Result<boolean>> {
+    try {
+      const { count } = await prisma.steelAgentRun.updateMany({
+        where: { id, status: 'RUNNING', leaseToken },
+        data,
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to save steel agent run progress', error))
+    }
+  },
+
+  /**
+   * Runs nobody is moving (worker tick): the worker died, every action was
+   * decided but the run was not resumed, or the job never reached the queue.
+   * Old QUEUED and WAITING runs stay as they are, so nothing from long ago
+   * starts by surprise.
+   */
+  async listStuck(now: Date): Promise<Result<string[]>> {
+    const ago = (ms: number) => new Date(now.getTime() - ms)
+    try {
+      const runs = await prisma.steelAgentRun.findMany({
+        where: {
+          OR: [
+            // A delegated run is resumed by the one that called it; on its
+            // own only when that did not happen.
+            {
+              status: 'RUNNING',
+              parentRunId: null,
+              leaseUntil: { lt: ago(MINUTE_MS) },
+            },
+            { status: 'RUNNING', leaseUntil: { lt: ago(10 * MINUTE_MS) } },
+            {
+              status: 'RUNNING',
+              leaseUntil: null,
+              updatedAt: { lt: ago(RUN_WITHOUT_LEASE_MS) },
+            },
+            {
+              status: 'QUEUED',
+              parentRunId: null,
+              createdAt: { lt: ago(5 * MINUTE_MS), gt: ago(60 * MINUTE_MS) },
+            },
+            {
+              status: 'WAITING_APPROVAL',
+              updatedAt: {
+                lt: ago(2 * MINUTE_MS),
+                gt: ago(7 * 24 * 60 * MINUTE_MS),
+              },
+              pendingActions: { some: {}, none: { status: 'PENDING' } },
+            },
+          ],
+        },
+        select: { id: true },
+        orderBy: { updatedAt: 'asc' },
+        take: 100,
+      })
+      return ok(runs.map((run) => run.id))
+    } catch (error) {
+      return err(dbError('Failed to list stuck steel agent runs', error))
     }
   },
 
@@ -627,6 +781,7 @@ export interface DelegateTargetRow {
   name: string
   description: string | null
   enabled: boolean
+  readOnly: boolean
 }
 
 /** Delegation graph between agents (A7). */
@@ -639,7 +794,13 @@ export const SteelAgentDelegateRepository = {
         where: { agentId, target: { systemKey: null } },
         select: {
           target: {
-            select: { id: true, name: true, description: true, enabled: true },
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              enabled: true,
+              readOnly: true,
+            },
           },
         },
         orderBy: { createdAt: 'asc' },

@@ -33,6 +33,7 @@ function member(overrides: Partial<MemberDTO>): MemberDTO {
     accountStatus: 'ACTIVE',
     authMethods: ['EMAIL_PASSWORD'],
     twoFactorEnabled: false,
+    aiReadOnly: false,
     joinedAt: '2026-09-20T12:00:00.000Z',
     ...overrides,
   }
@@ -343,6 +344,38 @@ describe('<MembersManager />', () => {
       await waitFor(() =>
         expect(notify.success).toHaveBeenCalledWith(
           'Carla Souza agora é visualizador',
+        ),
+      )
+    })
+
+    it('turns the read-only AI on', async () => {
+      const spy = mockFetch([
+        { match: DIRECTORY, data: directory() },
+        { match: INVITATIONS, data: [] },
+        {
+          method: 'PATCH',
+          match: `/api/workspaces/${WS}/members/u_member/ai`,
+          data: { userId: 'u_member', aiReadOnly: true },
+        },
+      ])
+      renderManager()
+      await screen.findByText('Carla Souza')
+
+      fireEvent.click(screen.getByLabelText('Ações de Carla Souza'))
+      fireEvent.click(
+        await screen.findByRole('menuitemcheckbox', {
+          name: 'IA somente leitura',
+        }),
+      )
+
+      await waitFor(() =>
+        expect(
+          fetchBody(spy, `/api/workspaces/${WS}/members/u_member/ai`, 'PATCH'),
+        ).toEqual({ readOnly: true }),
+      )
+      await waitFor(() =>
+        expect(notify.success).toHaveBeenCalledWith(
+          'A IA de Carla Souza agora só consulta',
         ),
       )
     })

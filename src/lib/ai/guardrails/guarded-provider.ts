@@ -1,5 +1,7 @@
 import { logger } from '@/lib/axiom/logger'
-import type { AiModelDefinition } from '../models'
+import { type AiModelDefinition, aiModelPricing } from '../models'
+import { withLongContextPrice } from '../quota'
+import { isExternalToolResult } from '../tools/tool-result'
 import type {
   AiChatRequest,
   AiChatResponse,
@@ -49,6 +51,8 @@ export interface AiGuardReport {
   /** Distinct values masked in this call, by kind. */
   piiCounts: PiiCounts
   injection: { detected: boolean; signals: string[]; sources: string[] }
+  /** Where the third-party content sent to the model came from (ADR 0091). */
+  externalSources: string[]
   /** Every switch to a fallback model, in order. */
   failovers: { from: string; to: string; reason: string }[]
 }
@@ -94,6 +98,14 @@ function textsOf(message: AiMessage): string[] {
   )
 }
 
+function hasImage(message: AiMessage): boolean {
+  return (
+    message.role === 'user' &&
+    typeof message.content !== 'string' &&
+    message.content.some((part) => part.type !== 'text')
+  )
+}
+
 function appendSystem(system: string | undefined, extra: string): string {
   return system ? `${system}\n\n${extra}` : extra
 }
@@ -129,7 +141,14 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
   const report: AiGuardReport = {
     piiCounts: emptyPiiCounts(),
     injection: { detected: false, signals: [], sources: [] },
+    externalSources: [],
     failovers: [],
+  }
+
+  function readExternal(source: string): void {
+    if (!report.externalSources.includes(source)) {
+      report.externalSources.push(source)
+    }
   }
 
   async function inspect(text: string, source: string): Promise<void> {
@@ -163,18 +182,22 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
     let untrustedSeen = false
     for (const block of extractUntrusted(request.system ?? '')) {
       untrustedSeen = true
+      readExternal(block.source)
       await inspect(block.text, block.source)
     }
     for (const message of request.messages) {
       if (message.role === 'tool') {
         untrustedSeen = true
+        if (isExternalToolResult(message.content)) readExternal('tool_result')
         await inspect(message.content, 'tool_result')
         continue
       }
       if (message.role === 'assistant') continue
+      if (hasImage(message)) readExternal('image')
       for (const text of textsOf(message)) {
         for (const block of extractUntrusted(text)) {
           untrustedSeen = true
+          readExternal(block.source)
           await inspect(block.text, block.source)
         }
       }
@@ -205,12 +228,18 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
       return { ...message, content: maskContent(message.content, vault) }
     })
     system = system === undefined ? undefined : vault.mask(system)
-    if (vault.size() > 0) system = appendSystem(system, PII_MASKING_INSTRUCTION)
+    // Always, not once something was masked: a prompt that changes midway is
+    // not read from the provider's cache.
+    system = appendSystem(system, PII_MASKING_INSTRUCTION)
     report.piiCounts = vault.counts()
     return { ...request, system, messages }
   }
 
-  function unmaskResponse(response: AiChatResponse): AiChatResponse {
+  function finishResponse(answer: AiChatResponse): AiChatResponse {
+    const response = {
+      ...answer,
+      usage: withLongContextPrice(aiModelPricing(current.model), answer.usage),
+    }
     if (!vault || vault.size() === 0) return response
     const toolCalls = response.toolCalls.map((call) => ({
       ...call,
@@ -268,10 +297,13 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
   }
 
   async function onFailure(
+    request: AiChatRequest,
     target: AiCallTarget,
     error: unknown,
     isLast: boolean,
   ): Promise<string> {
+    // Cancelled by the caller: not an outage, and no other model should answer.
+    if (request.signal?.aborted) throw error
     if (isLast || !isFailoverError(error)) throw error
     const reason = failoverReason(error)
     await options.breaker?.recordFailure(target.model.provider)
@@ -309,10 +341,15 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
             await options.breaker?.recordSuccess(target.model.provider)
           }
           switchTo(target, reason)
-          return unmaskResponse(response)
+          return finishResponse(response)
         } catch (error) {
           attempt.abort()
-          reason = await onFailure(target, error, index === list.length - 1)
+          reason = await onFailure(
+            prepared,
+            target,
+            error,
+            index === list.length - 1,
+          )
         }
       }
     },
@@ -337,7 +374,12 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
         } catch (error) {
           attempt.abort()
           void iterator.return?.()
-          reason = await onFailure(target, error, index === list.length - 1)
+          reason = await onFailure(
+            prepared,
+            target,
+            error,
+            index === list.length - 1,
+          )
           continue
         }
         if (list.length > 1) {
@@ -356,7 +398,7 @@ export function createGuardedProvider(options: GuardedProviderOptions): {
           } else {
             const rest = unmasker?.flush()
             if (rest) yield { type: 'text', delta: rest }
-            yield { type: 'done', response: unmaskResponse(chunk.response) }
+            yield { type: 'done', response: finishResponse(chunk.response) }
           }
           step = await iterator.next()
         }

@@ -21,6 +21,10 @@ vi.mock('node:fs/promises', () => ({
 vi.mock('@/lib/env/server', () => ({
   DATABASE_URL: 'postgresql://steel:s3cret@db/steel',
 }))
+vi.mock('@/src/lib/ai/database-access', () => ({
+  ensureAiDatabaseRoles: vi.fn(),
+  restoreAiDatabaseGrants: vi.fn(),
+}))
 vi.mock('@/src/lib/prisma', () => ({
   prisma: { $disconnect: mocks.disconnect },
 }))

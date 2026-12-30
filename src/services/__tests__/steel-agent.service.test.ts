@@ -60,6 +60,9 @@ vi.mock('@/src/repositories/membership.repository')
 vi.mock('@/src/repositories/ai-settings.repository')
 vi.mock('@/src/services/steel-agent-version.service')
 vi.mock('@/src/lib/steel-agents/enqueue')
+vi.mock('@/src/services/steel-agent-notifications', () => ({
+  notifyAgentOwnerConsent: vi.fn(async () => 1),
+}))
 
 vi.mock('@/src/repositories/steel-agent-governance.repository')
 vi.mock('@/src/repositories/steel-mcp-server.repository')
@@ -78,6 +81,7 @@ import { SteelMcpServerRepository } from '@/src/repositories/steel-mcp-server.re
 import { WorkspaceRepository } from '@/src/repositories/workspace.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { assertMember } from '@/src/services/authz'
+import { notifyAgentOwnerConsent } from '@/src/services/steel-agent-notifications'
 import { SteelAgentVersionService } from '@/src/services/steel-agent-version.service'
 import { SteelAgentService } from '../steel-agent.service'
 
@@ -92,6 +96,7 @@ const modules = vi.mocked(WorkspaceModuleAccessRepository)
 const enqueue = vi.mocked(enqueueSteelAgentRun)
 const workspaces = vi.mocked(WorkspaceRepository)
 const versions = vi.mocked(SteelAgentVersionService)
+const notifyConsent = vi.mocked(notifyAgentOwnerConsent)
 
 const tool = (
   name: string,
@@ -794,6 +799,157 @@ describe('SteelAgentService.update', () => {
   })
 })
 
+describe('SteelAgentService — owner consent (ADR 0094)', () => {
+  const ACCEPTED = new Date('2026-12-01T00:00:00.000Z')
+  const written = () => agents.update.mock.calls[0][1]
+
+  beforeEach(() => {
+    agents.update.mockClear()
+    agents.create.mockClear()
+    agents.acceptOwnership.mockReset()
+    notifyConsent.mockClear()
+    agents.findById.mockResolvedValue(
+      ok({ ...AGENT, ownerAcceptedAt: ACCEPTED }),
+    )
+    // An agent manager who is neither the owner nor an OWNER/ADMIN.
+    member.mockResolvedValue(
+      ok({ ...MEMBER, permissions: SYSTEM_PROFILE_PERMISSIONS.ADMIN }),
+    )
+  })
+
+  it('should start pending when the owner is someone else', async () => {
+    member.mockResolvedValue(ok(ADMIN))
+    expectOk(await SteelAgentService.create('admin1', 'ws1', baseCreate()))
+    expect(agents.create.mock.calls[0][0].ownerAcceptedAt).toBeNull()
+    expect(notifyConsent).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'owner1', changed: false }),
+    )
+  })
+
+  it('should start accepted when the creator is the owner', async () => {
+    member.mockResolvedValue(ok(ADMIN))
+    expectOk(await SteelAgentService.create('owner1', 'ws1', baseCreate()))
+    expect(agents.create.mock.calls[0][0].ownerAcceptedAt).toBeInstanceOf(Date)
+    expect(notifyConsent).not.toHaveBeenCalled()
+  })
+
+  it('should ask the new owner, even when an admin picks them', async () => {
+    member.mockResolvedValue(ok(ADMIN))
+    expectOk(
+      await SteelAgentService.update('admin1', 'ws1', 'agent1', {
+        ownerId: 'owner2',
+      }),
+    )
+    expect(written().ownerAcceptedAt).toBeNull()
+    expect(notifyConsent).toHaveBeenCalledTimes(1)
+  })
+
+  it('should keep the acceptance when only the name changes', async () => {
+    expectOk(
+      await SteelAgentService.update('editor1', 'ws1', 'agent1', {
+        name: 'Outro',
+      }),
+    )
+    expect(written()).not.toHaveProperty('ownerAcceptedAt')
+  })
+
+  it('should ask again when an untrusted editor changes the trigger', async () => {
+    const trigger = {
+      triggerType: 'EVENT' as const,
+      eventKey: 'sd.ticket.created' as const,
+    }
+    expectOk(
+      await SteelAgentService.update('editor1', 'ws1', 'agent1', trigger),
+    )
+    expect(written().ownerAcceptedAt).toBeNull()
+
+    agents.update.mockClear()
+    member.mockResolvedValue(ok(ADMIN))
+    expectOk(await SteelAgentService.update('admin1', 'ws1', 'agent1', trigger))
+    expect(written()).not.toHaveProperty('ownerAcceptedAt')
+  })
+
+  it('should not run nor test before the acceptance', async () => {
+    member.mockResolvedValue(ok(ADMIN))
+    agents.findById.mockResolvedValue(ok({ ...AGENT, ownerAcceptedAt: null }))
+    expectErr(
+      await SteelAgentService.runNow('admin1', 'ws1', 'agent1'),
+      'STEEL_AGENT_OWNER_PENDING',
+    )
+    expectErr(
+      await SteelAgentService.testRun('admin1', 'ws1', 'agent1'),
+      'STEEL_AGENT_OWNER_PENDING',
+    )
+  })
+
+  it('should let only the owner accept, and only what they read', async () => {
+    agents.findById.mockResolvedValue(ok({ ...AGENT, ownerAcceptedAt: null }))
+    const seen = new Date('2026-12-02T00:00:00.000Z')
+    expectErr(
+      await SteelAgentService.acceptOwnership('admin1', 'ws1', 'agent1', seen),
+      'FORBIDDEN',
+    )
+    expect(agents.acceptOwnership).not.toHaveBeenCalled()
+
+    agents.acceptOwnership.mockResolvedValue(ok(false))
+    expectErr(
+      await SteelAgentService.acceptOwnership('owner1', 'ws1', 'agent1', seen),
+      'CONFLICT',
+    )
+    agents.acceptOwnership.mockResolvedValue(ok(true))
+    expectOk(
+      await SteelAgentService.acceptOwnership('owner1', 'ws1', 'agent1', seen),
+    )
+    expect(agents.acceptOwnership).toHaveBeenLastCalledWith(
+      'agent1',
+      'owner1',
+      seen,
+    )
+  })
+})
+
+describe('SteelAgentService — read-only agents (ADR 0094)', () => {
+  const READS = [{ toolName: 'sd_list_tickets', mode: 'AUTO' as const }]
+  const WRITES = [{ toolName: 'crm_delete_task', mode: 'APPROVAL' as const }]
+
+  beforeEach(() => {
+    agents.create.mockClear()
+    agents.update.mockClear()
+  })
+
+  it('should be read-only by default unless a write tool is chosen', async () => {
+    expectOk(
+      await SteelAgentService.create('admin1', 'ws1', {
+        ...baseCreate(),
+        tools: READS,
+      }),
+    )
+    expectOk(await SteelAgentService.create('admin1', 'ws1', baseCreate()))
+    expect(agents.create.mock.calls.map(([data]) => data.readOnly)).toEqual([
+      true,
+      false,
+    ])
+  })
+
+  it('should refuse a write tool on a read-only agent', async () => {
+    expectErr(
+      await SteelAgentService.create('admin1', 'ws1', {
+        ...baseCreate(),
+        readOnly: true,
+      }),
+      'STEEL_AGENT_READ_ONLY',
+    )
+    agents.findById.mockResolvedValue(ok({ ...AGENT, readOnly: true }))
+    expectErr(
+      await SteelAgentService.update('admin1', 'ws1', 'agent1', {
+        tools: WRITES,
+      }),
+      'STEEL_AGENT_READ_ONLY',
+    )
+    expect(agents.update).not.toHaveBeenCalled()
+  })
+})
+
 describe('SteelAgentService.delete', () => {
   it('should delete with DELETE permission', async () => {
     const dto = expectOk(
@@ -1305,6 +1461,7 @@ describe('SteelAgentService — governance policy (A6/A8) and delegation (A7)', 
     const server = createFakeSteelMcpServer({
       workspaceId: 'ws1',
       allowedTools: ['list_issues', 'create_issue'],
+      readOnlyTools: ['list_issues'],
     })
     vi.mocked(SteelMcpServerRepository).listByWorkspace.mockResolvedValue(
       ok([server]),

@@ -256,7 +256,7 @@ const routes: RouteConfig[] = [
       '- `message.start` → `text.delta`* → (`tool.start` / `tool.end` / `action.pending` / `action.executed`)* → `conversation.title`? → `message.end` (mensagem final + uso de tokens);',
       '- falha do provedor ou ao gravar no meio do stream vira um evento `error` (`code`, `message`).',
       '',
-      'Até 8 rodadas de ferramentas por mensagem. No modo `AGENT` (Build), toda escrita vira uma ação pendente (`action.pending`) que só executa por `POST .../ai/actions/{actionId}/confirm`. No modo `AUTOPILOT`, a escrita executa na hora — inclusive exclusões e mensagens a clientes — e chega como `action.executed` (`autoExecuted: true`), registrada em `AiActionLog` e na auditoria. No modo `TEST` (Teste), leituras rodam de verdade e toda escrita (inclusive memória e mensagens a clientes) é simulada no servidor a partir da prévia: nada é gravado nem enviado, não há ação pendente, o `tool.end` chega com `status: simulated` e `simulation` (prévia), e o `AiActionLog` registra `outcome = simulated`. `mode` e `modelKey` no corpo trocam o modo e o modelo da conversa a partir desta mensagem (modelo indisponível cai para a preferência do usuário / padrão do workspace).',
+      'Até 8 rodadas de ferramentas por mensagem. No modo `AGENT` (Build), toda escrita vira uma ação pendente (`action.pending`) que só executa por `POST .../ai/actions/{actionId}/confirm`. No modo `AUTOPILOT`, criar e alterar executam na hora e chegam como `action.executed` (`autoExecuted: true`), com registro em `AiActionLog` e na auditoria; exclusões, ações que chegam ao cliente e escritas depois de ler texto de terceiros viram `action.pending`. No modo `TEST` (Teste), leituras rodam de verdade e toda escrita (inclusive memória e mensagens a clientes) é simulada no servidor a partir da prévia: nada é gravado nem enviado, não há ação pendente, o `tool.end` chega com `status: simulated` e `simulation` (prévia), e o `AiActionLog` registra `outcome = simulated`. `mode` e `modelKey` no corpo trocam o modo e o modelo da conversa a partir desta mensagem (modelo indisponível cai para a preferência do usuário / padrão do workspace).',
       '',
       'Anexos: envie antes por `POST .../attachments` e passe os ids em `attachmentIds` (até 5). Imagens vão ao modelo como visão; documentos (PDF, DOCX, TXT, CSV, Markdown) como texto extraído, limitado. Com anexos, `content` pode ser vazio.',
       '',
@@ -293,10 +293,29 @@ const routes: RouteConfig[] = [
         when: 'Cota mensal de IA do workspace esgotada',
       },
       {
+        code: 'CONFLICT',
+        when: 'A resposta anterior desta conversa ainda está em andamento',
+      },
+      {
         code: 'AI_PROVIDER_UNAVAILABLE',
         when: 'Nenhum modelo habilitado com provedor configurado',
       },
     ],
+  },
+  {
+    method: 'post',
+    path: '/workspaces/{id}/ai/conversations/{conversationId}/stop',
+    tags: [TAG],
+    summary: 'Parar a resposta',
+    description: `Interrompe a resposta em andamento na conversa e só responde quando ela termina (até 10 s). \`stopped: true\` garante que nada mais será gravado por ela; uma ferramenta que já estava rodando termina antes. O texto escrito até ali fica na conversa. Sem resposta em andamento, devolve \`true\`. ${PRIVATE}`,
+    params: { conversationId: CONVERSATION_PARAM },
+    responses: {
+      200: {
+        description: 'Resposta interrompida.',
+        schema: z.object({ stopped: z.boolean() }),
+      },
+    },
+    errors: [...MEMBER, CONVERSATION_NOT_FOUND],
   },
   {
     method: 'get',

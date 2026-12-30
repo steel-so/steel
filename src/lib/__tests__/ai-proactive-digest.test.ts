@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { extractUntrusted } from '@/src/lib/ai/guardrails/injection'
 import {
   AI_DIGEST_INTRO_MAX,
   type AiDigestItem,
@@ -161,7 +162,7 @@ describe('cleanDigestIntro and prompt input', () => {
   it('sends only module, severity, title and facts to the model', () => {
     const input = digestPromptInput(ITEMS)
     expect(input.startsWith('Alertas de hoje (3):')).toBe(true)
-    const payload = JSON.parse(input.slice(input.indexOf('\n') + 1))
+    const payload = JSON.parse(extractUntrusted(input)[0].text)
     expect(payload[0]).toEqual({
       modulo: 'ServiceDesk',
       gravidade: 'CRITICAL',

@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { STEEL_AI_TOOLS } from '@/src/lib/ai/tools'
+import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
+import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import {
   CRM_APOLLO_TOOLS,
   crmApolloCheckDuplicatesTool,
@@ -7,8 +10,6 @@ import {
   crmApolloProposeImportTool,
   inheritApolloSpec,
 } from '@/src/lib/ai/tools/crm/apollo'
-import { ALWAYS_CONFIRM_TOOL_NAMES } from '@/src/lib/ai/tools/always-confirm'
-import { CRM_AI_TOOLS } from '@/src/lib/ai/tools/crm'
 import { err, ok } from '@/src/lib/result'
 import { AiMessageRepository } from '@/src/repositories/ai-conversation.repository'
 import { CrmApolloCampaignService } from '@/src/services/crm-apollo-campaign.service'
@@ -78,7 +79,7 @@ describe('CRM Apollo tools registry', () => {
 
   it('keeps every always-confirm tool registered as a write', () => {
     for (const name of ALWAYS_CONFIRM_TOOL_NAMES) {
-      const tool = CRM_AI_TOOLS.find((t) => t.name === name)
+      const tool = STEEL_AI_TOOLS.find((t) => t.name === name)
       expect(tool, name).toBeDefined()
       expect(tool?.kind, name).not.toBe('READ')
     }
@@ -448,7 +449,9 @@ describe('crm_apollo_propose_import', () => {
     expect(parsed).not.toHaveProperty('credits')
     expect(parsed).not.toHaveProperty('summary')
 
-    const preview = expectOk(await previewOf(crmApolloProposeImportTool, forged))
+    const preview = expectOk(
+      await previewOf(crmApolloProposeImportTool, forged),
+    )
 
     expect(svc.planImport).toHaveBeenCalledWith(
       ctx.actorId,

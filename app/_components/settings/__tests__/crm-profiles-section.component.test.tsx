@@ -94,6 +94,7 @@ describe('<CrmProfilesSection />', () => {
     expect(fetchBody(spy, PROFILES_URL)).toEqual({
       name: 'SDR',
       permissions: { leads: [PERMISSION_ACTIONS[0]] },
+      aiReadOnly: false,
     })
   })
 

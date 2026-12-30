@@ -36,6 +36,7 @@ import {
   isQuotaExceeded,
   priceAiUsage,
 } from '@/src/lib/ai/quota'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import type { EffectiveAiGuardrails } from '@/src/mappers/ai-guardrails.mapper'
 import {
@@ -484,21 +485,23 @@ export const AiUsageService = {
       input.usage,
       call.costMargin ?? 1,
     )
-    const result = await AiUsageRepository.record({
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      feature: call.feature,
-      provider: call.model.provider,
-      model: call.model.model,
-      inputTokens: input.usage.inputTokens,
-      outputTokens: input.usage.outputTokens,
-      costUsd,
-      ...(input.scope && {
-        module: input.scope.module ?? null,
-        conversationId: input.scope.conversationId ?? null,
-        agentRunId: input.scope.agentRunId ?? null,
+    const result = await runAsSystem(() =>
+      AiUsageRepository.record({
+        workspaceId: input.workspaceId,
+        userId: input.userId,
+        feature: call.feature,
+        provider: call.model.provider,
+        model: call.model.model,
+        inputTokens: input.usage.inputTokens,
+        outputTokens: input.usage.outputTokens,
+        costUsd,
+        ...(input.scope && {
+          module: input.scope.module ?? null,
+          conversationId: input.scope.conversationId ?? null,
+          agentRunId: input.scope.agentRunId ?? null,
+        }),
       }),
-    })
+    )
 
     if (!result.ok) {
       logger.error(

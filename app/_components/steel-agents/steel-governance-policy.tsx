@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch'
 import { notify } from '@/lib/notify'
 import { useSteelAgentCatalog } from '@/src/hooks/use-steel-agents'
 import { useUpdateSteelAgentPolicy } from '@/src/hooks/use-steel-governance'
+import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import type {
   SteelAgentPolicyDTO,
   SteelAutoRuleModeDTO,
@@ -38,7 +39,7 @@ export function SteelGovernancePolicy({
   const catalog = useSteelAgentCatalog(workspaceId)
   const save = useUpdateSteelAgentPolicy(workspaceId)
   const writeTools = (catalog.data?.tools ?? []).filter(
-    (t) => t.kind !== 'READ' && t.kind !== 'DELETE',
+    (t) => t.kind !== 'READ' && !isAlwaysConfirmTool(t),
   )
 
   function setRule(

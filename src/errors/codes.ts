@@ -702,6 +702,7 @@ export const ERROR_CODES = {
   // pending action confirmed by a human (see AiPendingAction).
   AI_CONVERSATION_NOT_FOUND: { code: 'AI_CONVERSATION_NOT_FOUND', status: 404 },
   AI_AGENT_MODE_DISABLED: { code: 'AI_AGENT_MODE_DISABLED', status: 403 },
+  AI_READ_ONLY: { code: 'AI_READ_ONLY', status: 403 },
   AI_TOOL_NOT_ALLOWED: { code: 'AI_TOOL_NOT_ALLOWED', status: 403 },
   AI_PENDING_ACTION_NOT_FOUND: {
     code: 'AI_PENDING_ACTION_NOT_FOUND',
@@ -745,6 +746,8 @@ export const ERROR_CODES = {
   },
   STEEL_AGENT_INVALID_OWNER: { code: 'STEEL_AGENT_INVALID_OWNER', status: 422 },
   STEEL_AGENT_DISABLED: { code: 'STEEL_AGENT_DISABLED', status: 409 },
+  STEEL_AGENT_OWNER_PENDING: { code: 'STEEL_AGENT_OWNER_PENDING', status: 409 },
+  STEEL_AGENT_READ_ONLY: { code: 'STEEL_AGENT_READ_ONLY', status: 422 },
   STEEL_AGENT_CHAT_UNAVAILABLE: {
     code: 'STEEL_AGENT_CHAT_UNAVAILABLE',
     status: 422,

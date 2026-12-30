@@ -14,6 +14,7 @@ import {
 } from '@/src/schemas/invitation.schema'
 import {
   ListMembersQuerySchema,
+  UpdateMemberAiSchema,
   UpdateMemberRoleSchema,
 } from '@/src/schemas/member.schema'
 import {
@@ -679,6 +680,27 @@ const workspaces: RouteConfig[] = [
       200: { description: 'Perfil atribuído.', schema: flag('updated') },
     },
     errors: [...WORKSPACE_PRIVILEGED_ERRORS, 'PROFILE_NOT_FOUND'],
+  },
+  {
+    method: 'patch',
+    path: '/workspaces/{id}/members/{userId}/ai',
+    tags: ['Membros e convites'],
+    summary: 'Ligar ou desligar a IA somente leitura de um membro',
+    description:
+      'Com `readOnly: true`, a IA desta pessoa só consulta: no chat, nos agentes de que ela é responsável e nos apps conectados por MCP. Quem pode mudar é quem pode mudar o cargo: ninguém muda a própria regra, e só o OWNER muda a de um ADMIN.',
+    params: { userId: 'ID do usuário membro.' },
+    body: UpdateMemberAiSchema,
+    responses: {
+      200: {
+        description: 'Regra salva.',
+        schema: z.object({ userId: z.string(), aiReadOnly: z.boolean() }),
+      },
+    },
+    errors: [
+      ...WORKSPACE_PRIVILEGED_ERRORS,
+      'MEMBER_NOT_FOUND',
+      'MEMBER_PROTECTED',
+    ],
   },
   {
     method: 'get',

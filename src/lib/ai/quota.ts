@@ -14,17 +14,9 @@ function roundMicros(value: number): number {
   return Math.round(value * 1_000_000) / 1_000_000
 }
 
-/**
- * Real cost of a call in US$. Cache reads and writes are disjoint subsets of
- * `inputTokens`; without their own price they are billed as regular input.
- */
-export function priceAiUsage(
-  pricing: AiModelPricing,
-  usage: AiUsageTokens,
-  margin = 1,
-): number {
+/** Cache reads and writes are disjoint subsets of `inputTokens`. */
+function listPrice(pricing: AiModelPricing, usage: AiUsageTokens) {
   const input = Math.max(0, usage.inputTokens)
-  const output = Math.max(0, usage.outputTokens)
   const cached = Math.min(input, Math.max(0, usage.cachedInputTokens ?? 0))
   const written = Math.min(
     input - cached,
@@ -32,13 +24,44 @@ export function priceAiUsage(
   )
   const writePrice = pricing.cacheWriteUsdPer1M ?? pricing.inputUsdPer1M
   const cachedPrice = pricing.cachedInputUsdPer1M ?? pricing.inputUsdPer1M
-  const usd =
-    ((input - cached - written) * pricing.inputUsdPer1M +
-      cached * cachedPrice +
-      written * writePrice +
-      output * pricing.outputUsdPer1M) /
-    1_000_000
-  return roundMicros(usd * Math.max(0, margin))
+  return {
+    inputUsd:
+      ((input - cached - written) * pricing.inputUsdPer1M +
+        cached * cachedPrice +
+        written * writePrice) /
+      1_000_000,
+    outputUsd:
+      (Math.max(0, usage.outputTokens) * pricing.outputUsdPer1M) / 1_000_000,
+  }
+}
+
+/**
+ * Real cost in US$ of one call or of a total. Cache tokens without a price of
+ * their own are billed as regular input.
+ */
+export function priceAiUsage(
+  pricing: AiModelPricing,
+  usage: AiUsageTokens,
+  margin = 1,
+): number {
+  const { inputUsd, outputUsd } = listPrice(pricing, usage)
+  return roundMicros(
+    (inputUsd + outputUsd + (usage.longContextUsd ?? 0)) * Math.max(0, margin),
+  )
+}
+
+/** Usage of ONE call, with what the long-context price adds to it. */
+export function withLongContextPrice(
+  pricing: AiModelPricing,
+  usage: AiUsageTokens,
+): AiUsageTokens {
+  const tier = pricing.longContext
+  if (!tier || usage.inputTokens <= tier.aboveInputTokens) return usage
+  const { inputUsd, outputUsd } = listPrice(pricing, usage)
+  return {
+    ...usage,
+    longContextUsd: inputUsd * (tier.input - 1) + outputUsd * (tier.output - 1),
+  }
 }
 
 /** Adds one provider call's usage to a running total (in place). */
@@ -52,6 +75,9 @@ export function addAiUsage(total: AiUsageTokens, delta: AiUsageTokens): void {
   if (delta.cacheWriteInputTokens) {
     total.cacheWriteInputTokens =
       (total.cacheWriteInputTokens ?? 0) + delta.cacheWriteInputTokens
+  }
+  if (delta.longContextUsd) {
+    total.longContextUsd = (total.longContextUsd ?? 0) + delta.longContextUsd
   }
 }
 

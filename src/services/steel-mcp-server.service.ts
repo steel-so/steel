@@ -13,6 +13,7 @@ import {
   MAX_MCP_SERVERS,
   mcpSlugFrom,
   parseToolsCache,
+  reviewMcpTools,
 } from '@/src/lib/steel-agents/mcp-tools'
 import { checkWebhookUrl, webhookUrlError } from '@/src/lib/webhooks/url-guard'
 import { toSteelMcpServerDTO } from '@/src/mappers/steel-mcp-server.mapper'
@@ -62,7 +63,7 @@ async function pickSlug(
   return ok(slug)
 }
 
-/** `tools/list` → cache + prune of the allow-list. Never throws. */
+/** `tools/list` → cache + review of what stays released. Never throws. */
 async function discover(server: SteelMcpServer): Promise<SteelMcpServer> {
   let headerValue: string | null = null
   try {
@@ -93,12 +94,11 @@ async function discover(server: SteelMcpServer): Promise<SteelMcpServer> {
     })
     return failed.ok ? failed.value : server
   }
-  const names = new Set(found.value.map((tool) => tool.name))
   const saved = await SteelMcpServerRepository.update(server.id, {
     toolsCache: found.value as unknown as object,
     discoveredAt: new Date(),
     lastError: null,
-    allowedTools: server.allowedTools.filter((name) => names.has(name)),
+    ...reviewMcpTools(server, parseToolsCache(server.toolsCache), found.value),
   })
   return saved.ok ? saved.value : server
 }
@@ -199,23 +199,45 @@ export const SteelMcpServerService = {
         ? await encryptConnectionSecret(dto.authValue)
         : null
     }
-    if (dto.allowedTools !== undefined) {
-      const known = new Set(
-        parseToolsCache(current.value.toolsCache).map((t) => t.name),
+    const known = new Set(
+      parseToolsCache(current.value.toolsCache).map((t) => t.name),
+    )
+    const unknown = [
+      ...(dto.allowedTools ?? []),
+      ...(dto.readOnlyTools ?? []),
+    ].find((name) => !known.has(name))
+    if (unknown) {
+      return err(
+        steelMcpServerInvalid(
+          `A ferramenta "${unknown}" não existe neste servidor. Atualize a lista de ferramentas.`,
+        ),
       )
-      const unknown = dto.allowedTools.find((name) => !known.has(name))
-      if (unknown) {
+    }
+    if (dto.allowedTools !== undefined) {
+      const reviewed = new Set(dto.reviewedTools)
+      const unreviewed = dto.allowedTools.find(
+        (name) =>
+          current.value.suspendedTools.includes(name) && !reviewed.has(name),
+      )
+      if (unreviewed) {
         return err(
           steelMcpServerInvalid(
-            `A ferramenta "${unknown}" não existe neste servidor. Atualize a lista de ferramentas.`,
+            `A ferramenta "${unreviewed}" mudou no servidor desde que foi liberada. Revise a descrição antes de liberar de novo.`,
           ),
         )
       }
+      const allowed = new Set(dto.allowedTools)
       data.allowedTools = dto.allowedTools
+      data.suspendedTools = current.value.suspendedTools.filter(
+        (name) => !allowed.has(name),
+      )
     }
+    if (dto.readOnlyTools !== undefined) data.readOnlyTools = dto.readOnlyTools
     // A new endpoint means a new tool set: nothing stays released.
     if (urlChanged) {
       data.allowedTools = []
+      data.readOnlyTools = []
+      data.suspendedTools = []
       data.toolsCache = []
       data.discoveredAt = null
     }
@@ -232,6 +254,7 @@ export const SteelMcpServerService = {
         fields: Object.keys(dto).filter((k) => k !== 'authValue'),
         secretChanged: dto.authValue !== undefined,
         ...(dto.allowedTools && { allowedTools: dto.allowedTools }),
+        ...(dto.readOnlyTools && { readOnlyTools: dto.readOnlyTools }),
       },
     })
     return ok(toSteelMcpServerDTO(updated.value))
@@ -259,7 +282,11 @@ export const SteelMcpServerService = {
       actorId,
       targetId: serverId,
       outcome: server.lastError ? 'failure' : 'success',
-      meta: { workspaceId, tools: parseToolsCache(server.toolsCache).length },
+      meta: {
+        workspaceId,
+        tools: parseToolsCache(server.toolsCache).length,
+        suspendedTools: server.suspendedTools,
+      },
     })
     return ok(toSteelMcpServerDTO(server))
   },

@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import type { IntegrationKind } from '@/src/lib/integrations/registry'
 import { prisma } from '@/src/lib/prisma'
 
@@ -30,11 +31,13 @@ export async function recordIntegrationSync(
     ...(outcome.ok ? { lastSyncAt: now } : {}),
   }
   try {
-    await prisma.integrationSyncState.upsert({
-      where: { kind_targetId: { kind, targetId } },
-      create: { kind, targetId, ...data },
-      update: data,
-    })
+    await runAsSystem(() =>
+      prisma.integrationSyncState.upsert({
+        where: { kind_targetId: { kind, targetId } },
+        create: { kind, targetId, ...data },
+        update: data,
+      }),
+    )
   } catch (cause) {
     logger.warn('integrations.record_sync_failed', {
       component: 'IntegrationStatus',

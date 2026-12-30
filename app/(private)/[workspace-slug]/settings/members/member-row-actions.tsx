@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -32,7 +33,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { notify } from '@/lib/notify'
-import { useRemoveMember, useUpdateMemberRole } from '@/src/hooks/use-member'
+import {
+  useRemoveMember,
+  useSetMemberAiReadOnly,
+  useUpdateMemberRole,
+} from '@/src/hooks/use-member'
 import { InvitableRoleValues } from '@/src/schemas/invitation.schema'
 import type { MemberDTO, MemberRole } from '@/types/member'
 
@@ -45,6 +50,7 @@ export function MemberRowActions({
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const updateRole = useUpdateMemberRole(workspaceId)
+  const setAiReadOnly = useSetMemberAiReadOnly(workspaceId)
   const removeMember = useRemoveMember(workspaceId)
 
   function handleRoleChange(value: unknown) {
@@ -59,6 +65,22 @@ export function MemberRowActions({
           ),
         onError: (error) =>
           notify.error(error, 'Não foi possível alterar o cargo'),
+      },
+    )
+  }
+
+  function handleAiReadOnlyChange(readOnly: boolean) {
+    setAiReadOnly.mutate(
+      { userId: member.userId, readOnly },
+      {
+        onSuccess: () =>
+          notify.success(
+            readOnly
+              ? `A IA de ${member.name} agora só consulta`
+              : `A IA de ${member.name} pode propor alterações`,
+          ),
+        onError: (error) =>
+          notify.error(error, 'Não foi possível mudar a IA do membro'),
       },
     )
   }
@@ -111,6 +133,13 @@ export function MemberRowActions({
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuCheckboxItem
+            checked={member.aiReadOnly}
+            disabled={setAiReadOnly.isPending}
+            onCheckedChange={handleAiReadOnlyChange}
+          >
+            IA somente leitura
+          </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant='destructive'

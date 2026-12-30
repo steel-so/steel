@@ -6,6 +6,7 @@ import {
   aiAutopilotDisabled,
   aiDisabled,
   aiModelNotEnabled,
+  aiReadOnly,
 } from '@/src/errors/app-error'
 import { type SteelAiMode, toolMeta } from '@/src/lib/ai/tools/registry'
 import { err, ok, type Result } from '@/src/lib/result'
@@ -78,6 +79,8 @@ async function gate(
 ): Promise<Result<WorkspaceAiSettings | null>> {
   const membership = await assertMember(actorId, workspaceId)
   if (!membership.ok) return membership
+  if (membership.value.aiReadOnly && (mode === 'AGENT' || mode === 'AUTOPILOT'))
+    return err(aiReadOnly())
   return assertSteelAiEnabled(workspaceId, mode)
 }
 
@@ -206,10 +209,7 @@ export const AiConversationService = {
       if (Object.keys(change).length === 0) {
         return ok(toAiConversationDTO(current))
       }
-      const updated = await AiConversationRepository.update(
-        current.id,
-        change,
-      )
+      const updated = await AiConversationRepository.update(current.id, change)
       if (!updated.ok) return updated
       auditMutation({
         entity: 'ai_conversation',

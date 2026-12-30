@@ -34,6 +34,7 @@ function ServerCard({
   const refresh = useRefreshSteelMcpServer(workspaceId)
   const remove = useDeleteSteelMcpServer(workspaceId)
   const allowed = server.tools.filter((t) => t.allowed).map((t) => t.name)
+  const readOnly = server.tools.filter((t) => t.readOnly).map((t) => t.name)
 
   async function run(action: () => Promise<unknown>, message: string) {
     try {
@@ -140,6 +141,9 @@ function ServerCard({
                               next === true
                                 ? [...allowed, tool.name]
                                 : allowed.filter((n) => n !== tool.name),
+                            ...(tool.suspended && {
+                              reviewedTools: [tool.name],
+                            }),
                           }),
                         'Lista de ferramentas salva.',
                       )
@@ -154,9 +158,54 @@ function ServerCard({
                         {tool.description}
                       </p>
                     ) : null}
+                    {tool.suspended ? (
+                      <p className='text-destructive text-xs'>
+                        Mudou no servidor desde a liberação. Leia a descrição e
+                        marque de novo para liberar.
+                      </p>
+                    ) : null}
+                    {tool.allowed ? (
+                      <div className='mt-1.5 flex items-center gap-2'>
+                        <Switch
+                          id={`${id}-read`}
+                          checked={tool.readOnly}
+                          disabled={update.isPending}
+                          onCheckedChange={(next) =>
+                            run(
+                              () =>
+                                update.mutateAsync({
+                                  serverId: server.id,
+                                  readOnlyTools: next
+                                    ? [...readOnly, tool.name]
+                                    : readOnly.filter((n) => n !== tool.name),
+                                }),
+                              next
+                                ? 'Marcada como só consulta.'
+                                : 'Marcada como escrita.',
+                            )
+                          }
+                        />
+                        <label
+                          htmlFor={`${id}-read`}
+                          className='text-muted-foreground text-xs'
+                        >
+                          Só consulta: roda sem pedir aprovação
+                          {tool.readOnlyHint && !tool.readOnly
+                            ? ' (o servidor diz que só lê)'
+                            : ''}
+                        </label>
+                      </div>
+                    ) : null}
                   </div>
-                  <Badge variant='outline' className='font-normal'>
-                    {tool.readOnly ? 'Leitura' : 'Escrita'}
+                  <Badge
+                    variant={tool.suspended ? 'destructive' : 'outline'}
+                    className='font-normal'
+                  >
+                    {tool.suspended
+                      ? 'Suspensa'
+                      : tool.readOnly
+                        ? 'Leitura'
+                        : 'Escrita'}
                   </Badge>
                 </li>
               )
@@ -271,8 +320,9 @@ export function SteelGovernanceMcp({ workspaceId }: { workspaceId: string }) {
     <div className='space-y-4'>
       <p className='max-w-prose text-muted-foreground text-sm'>
         Conecte servidores MCP externos (Slack, GitHub, Google…) para os agentes
-        chamarem. Só as ferramentas que você liberar aparecem no agente; as que
-        escrevem seguem a regra de aprovação, como qualquer outra.
+        chamarem. Só as ferramentas que você liberar aparecem no agente, e todas
+        contam como escrita até você marcar “Só consulta”. Se o servidor mudar
+        uma ferramenta liberada, ela fica suspensa até você revisar.
       </p>
       {servers.isLoading ? (
         <Skeleton className='h-24 rounded-xl' />

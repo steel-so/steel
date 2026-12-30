@@ -12,9 +12,20 @@ import { err, ok, type Result } from '@/src/lib/result'
  */
 export async function enqueueSteelAgentRun(
   runId: string,
+  options: { recovery?: boolean } = {},
 ): Promise<Result<true>> {
   try {
-    await getSteelAgentsQueue().add(SteelAgentsJob.Run, { runId })
+    const queue = getSteelAgentsQueue()
+    if (options.recovery) {
+      // The tick finds the same run every minute: one waiting job is enough.
+      await queue.add(
+        SteelAgentsJob.Run,
+        { runId },
+        { deduplication: { id: `recover-${runId}` } },
+      )
+    } else {
+      await queue.add(SteelAgentsJob.Run, { runId })
+    }
     return ok(true)
   } catch (cause) {
     logger.error(

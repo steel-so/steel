@@ -62,6 +62,32 @@ export const AiPendingActionRepository = {
     }
   },
 
+  /**
+   * Whether a person confirmed the action and it has not finished: the same
+   * rule as `ai_access.confirmed` in the database (ADR 0104).
+   */
+  async isConfirmed(
+    id: string | undefined,
+    workspaceId: string,
+  ): Promise<Result<boolean>> {
+    if (!id) return ok(false)
+    try {
+      const count = await prisma.aiPendingAction.count({
+        where: {
+          id,
+          workspaceId,
+          status: 'EXECUTED',
+          executedAt: null,
+          decidedById: { not: null },
+          autoExecuted: false,
+        },
+      })
+      return ok(count === 1)
+    } catch (error) {
+      return err(dbError('Failed to check AI pending action', error))
+    }
+  },
+
   /** Actions requested by a user, newest first. */
   async listByRequester(filter: {
     workspaceId: string

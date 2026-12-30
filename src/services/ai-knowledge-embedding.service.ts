@@ -12,6 +12,7 @@ import {
   isQuotaExceeded,
   priceAiUsage,
 } from '@/src/lib/ai/quota'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { ok, type Result } from '@/src/lib/result'
 import { toEmbeddingInput } from '@/src/mappers/ai-knowledge.mapper'
 import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
@@ -90,17 +91,19 @@ async function recordUsage(
     { inputTokens, outputTokens: 0 },
     margin,
   )
-  const saved = await AiUsageRepository.record({
-    workspaceId,
-    userId,
-    feature: 'KNOWLEDGE_SEARCH',
-    provider: KNOWLEDGE_EMBEDDING_MODEL.provider,
-    model: KNOWLEDGE_EMBEDDING_MODEL.model,
-    inputTokens,
-    outputTokens: 0,
-    costUsd,
-    module: null,
-  })
+  const saved = await runAsSystem(() =>
+    AiUsageRepository.record({
+      workspaceId,
+      userId,
+      feature: 'KNOWLEDGE_SEARCH',
+      provider: KNOWLEDGE_EMBEDDING_MODEL.provider,
+      model: KNOWLEDGE_EMBEDDING_MODEL.model,
+      inputTokens,
+      outputTokens: 0,
+      costUsd,
+      module: null,
+    }),
+  )
   if (!saved.ok) {
     logger.error(
       'ai.knowledge.usage_record_failed',

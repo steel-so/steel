@@ -6,11 +6,13 @@ import type {
 } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { AI_RW_MODULES } from '@/lib/env/server'
 import {
   type AppError,
   aiToolNotAllowed,
   appError,
 } from '@/src/errors/app-error'
+import { runReadOnly, runTenantWrite } from '@/src/lib/db-scope'
 import { can, type PermissionMap } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -28,6 +30,8 @@ import type { AiToolSpec } from '../types'
 import { AGENT_CHAT_TOOLS } from './agent-self'
 import { CHOICE_AI_TOOLS } from './ask-choice'
 import { STEEL_AI_TOOLS } from './index'
+import { toolOrigin } from './origin'
+import { previewTool } from './preview'
 import {
   compactToolSpec,
   FIND_TOOLS_LABEL,
@@ -37,6 +41,7 @@ import { simulatedToolResult } from './simulation'
 import {
   serializeToolResult,
   TOOL_OUTPUT_MAX_BYTES,
+  type ToolResultOrigin,
   type ToolResultPayload,
 } from './tool-result'
 import type { AiToolContext, AiToolOutput, AnySteelAiTool } from './types'
@@ -69,6 +74,11 @@ export interface AiToolAccess {
   /** OWNER/ADMIN — bypass the RBAC matrix, like `assertMember`. */
   isPrivileged: boolean
   permissions: PermissionMap | null
+  /**
+   * Only reads, whatever the mode, the role or the channel (ADR 0094): set on
+   * the person, on their access profile or on the agent.
+   */
+  readOnly?: boolean
   /** Workspace kill switch for write tools. */
   agentModeEnabled: boolean
   /** Master switch of every Steel AI feature (default on). */
@@ -204,6 +214,7 @@ export function hasToolAccess(
   tool: AnySteelAiTool,
   access: AiToolAccess,
 ): boolean {
+  if (access.readOnly && tool.kind !== 'READ') return false
   if (tool.module && !access.modules.includes(tool.module)) return false
   if (tool.permission && !access.isPrivileged) {
     if (
@@ -214,6 +225,14 @@ export function hasToolAccess(
     }
   }
   return true
+}
+
+/** The access of a person or an owner, narrowed to what the agent may do. */
+export function narrowToAgent(
+  access: AiToolAccess,
+  agent: { readOnly: boolean } | null,
+): AiToolAccess {
+  return agent?.readOnly ? { ...access, readOnly: true } : access
 }
 
 /** Tools the model is shown: EXPLORE ⇒ READ only; the other modes add writes. */
@@ -293,6 +312,7 @@ export async function resolveToolAccess(
     modules: modules.value.filter((m) => m.enabled).map((m) => m.module),
     isPrivileged: membership.value.isPrivileged,
     permissions: membership.value.permissions,
+    readOnly: membership.value.aiReadOnly ?? false,
     agentModeEnabled: settings.value?.agentModeEnabled ?? true,
     aiEnabled: settings.value?.aiEnabled ?? true,
     agentsEnabled: settings.value?.agentsEnabled ?? true,
@@ -306,12 +326,16 @@ export type AiToolRunResult =
   | { ok: true; output: AiToolOutput; content: string }
   | { ok: false; error: AppError; content: string }
 
-function failure(error: AppError): Extract<AiToolRunResult, { ok: false }> {
+function failure(
+  error: AppError,
+  origin?: ToolResultOrigin,
+): Extract<AiToolRunResult, { ok: false }> {
   return {
     ok: false,
     error,
     content: serializeToolResult({
       status: 'error',
+      ...(origin && { origin }),
       error: { code: error.code, message: error.message },
     }),
   }
@@ -334,24 +358,44 @@ function unexpected(tool: AnySteelAiTool, cause: unknown): AppError {
   )
 }
 
+/** Modules whose write tools use the login of the AI (ADR 0103). */
+const restrictedModules = new Set(
+  (AI_RW_MODULES ?? '').split(',').map((module) => module.trim()),
+)
+
 /**
  * `parse` → `execute`, never throws. The `content` is the JSON returned to
  * the model, capped at ~20 KB. Callers decide whether the tool may run
- * (filter + confirmation); this only executes.
+ * (filter + confirmation); this only executes. `actionId` is the confirmed
+ * action, without which the database refuses what needs one (ADR 0104).
  */
 export async function runTool(
   tool: AnySteelAiTool,
   ctx: AiToolContext,
   rawArgs: Record<string, unknown>,
+  actionId?: string,
 ): Promise<AiToolRunResult> {
   const parsed = tool.parse(rawArgs)
   if (!parsed.ok) return failure(parsed.error)
 
   try {
-    const result = await tool.execute(ctx, parsed.value)
-    if (!result.ok) return failure(result.error)
+    const execute = () => tool.execute(ctx, parsed.value)
+    const scope = {
+      label: tool.name,
+      workspaceId: ctx.workspaceId,
+      userId: ctx.actorId,
+      actionId,
+    }
+    const restricted = restrictedModules.has(tool.module ?? 'WORKSPACE')
+    const result = await (tool.kind === 'READ'
+      ? runReadOnly(scope, execute)
+      : restricted
+        ? runTenantWrite(scope, execute)
+        : execute())
+    if (!result.ok) return failure(result.error, toolOrigin(tool))
     const payload: ToolResultPayload = {
       status: 'done',
+      origin: toolOrigin(tool),
       summary: result.value.summary,
       data: result.value.data,
       ...(result.value.note && { note: result.value.note }),
@@ -423,7 +467,7 @@ export async function proposeWriteTool(
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    preview = await tool.preview(ctx, parsed.value)
+    preview = await previewTool(tool, ctx, parsed.value)
   } catch (cause) {
     return err(unexpected(tool, cause))
   }
@@ -487,7 +531,7 @@ export async function simulateWriteTool(
 
   let preview: Awaited<ReturnType<NonNullable<AnySteelAiTool['preview']>>>
   try {
-    preview = await tool.preview(ctx, parsed.value)
+    preview = await previewTool(tool, ctx, parsed.value)
   } catch (cause) {
     return failure(unexpected(tool, cause))
   }

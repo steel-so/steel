@@ -21,6 +21,7 @@ export function createFakeMembership(
     workspaceId: createId(),
     role: 'MEMBER' as Role,
     profileId: null,
+    aiReadOnly: false,
     createdAt: now,
     updatedAt: now,
     ...membershipOverrides,

@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { notify } from '@/lib/notify'
 import {
   useSteelAgentCatalog,
@@ -29,7 +30,7 @@ function SkillsForm({
   onClose,
 }: {
   workspaceId: string
-  agent: Pick<SteelAgentDTO, 'id' | 'tools'>
+  agent: Pick<SteelAgentDTO, 'id' | 'tools' | 'readOnly'>
   canEdit: boolean
   onClose: () => void
 }) {
@@ -38,15 +39,26 @@ function SkillsForm({
   const [tools, setTools] = useState<SteelAgentToolSelection[]>(() =>
     agent.tools.map((tool) => ({ toolName: tool.toolName, mode: tool.mode })),
   )
+  const [readOnly, setReadOnly] = useState(agent.readOnly)
   const initial = JSON.stringify(
     agent.tools.map((tool) => [tool.toolName, tool.mode]),
   )
   const dirty =
+    readOnly !== agent.readOnly ||
     JSON.stringify(tools.map((tool) => [tool.toolName, tool.mode])) !== initial
+  const reads = catalog.data?.tools.filter((tool) => tool.kind === 'READ') ?? []
+
+  function changeReadOnly(next: boolean) {
+    setReadOnly(next)
+    if (next) {
+      const names = new Set(reads.map((tool) => tool.name))
+      setTools((prev) => prev.filter((tool) => names.has(tool.toolName)))
+    }
+  }
 
   async function save() {
     try {
-      await update.mutateAsync({ tools })
+      await update.mutateAsync({ tools, readOnly })
       notify.success('Habilidades salvas.')
       onClose()
     } catch (error) {
@@ -60,13 +72,26 @@ function SkillsForm({
         {catalog.isLoading ? (
           <Skeleton className='h-32 rounded-xl' aria-hidden />
         ) : catalog.data ? (
-          <SteelAgentToolPicker
-            tools={catalog.data.tools}
-            value={tools}
-            onChange={setTools}
-            disabled={!canEdit || update.isPending}
-            autoAllowedTools={catalog.data.autoAllowedTools}
-          />
+          <div className='space-y-4'>
+            <div className='flex items-center gap-2'>
+              <Switch
+                id='agent-skills-read-only'
+                checked={readOnly}
+                disabled={!canEdit || update.isPending}
+                onCheckedChange={changeReadOnly}
+              />
+              <label htmlFor='agent-skills-read-only' className='text-sm'>
+                Somente leitura: consulta, mas não altera nem envia nada
+              </label>
+            </div>
+            <SteelAgentToolPicker
+              tools={readOnly ? reads : catalog.data.tools}
+              value={tools}
+              onChange={setTools}
+              disabled={!canEdit || update.isPending}
+              autoAllowedTools={catalog.data.autoAllowedTools}
+            />
+          </div>
         ) : (
           <p className='text-destructive text-sm'>
             Não foi possível carregar as habilidades.
@@ -103,7 +128,7 @@ export function SteelAgentSkillsDialog({
   onOpenChange,
 }: {
   workspaceId: string
-  agent: Pick<SteelAgentDTO, 'id' | 'tools'>
+  agent: Pick<SteelAgentDTO, 'id' | 'tools' | 'readOnly'>
   canEdit: boolean
   open: boolean
   onOpenChange: (open: boolean) => void

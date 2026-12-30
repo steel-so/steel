@@ -1,3 +1,4 @@
+import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
 import type {
   AiInsightModuleDTO,
   AiInsightSeverityDTO,
@@ -146,5 +147,5 @@ export function digestPromptInput(items: AiDigestItem[]): string {
     alerta: item.title,
     numeros: item.facts.map((fact) => `${fact.label}: ${fact.value}`),
   }))
-  return `Alertas de hoje (${items.length}):\n${JSON.stringify(payload, null, 2)}`
+  return `Alertas de hoje (${items.length}):\n${wrapUntrusted(JSON.stringify(payload, null, 2), 'insight')}`
 }

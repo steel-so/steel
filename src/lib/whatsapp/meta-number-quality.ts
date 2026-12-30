@@ -3,6 +3,7 @@ import type { WhatsAppConnection } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
 import type { WhatsAppTemplateQualityDTO } from '@/types/whatsapp-template'
+import { withCredentials } from './connection-credentials'
 
 const META_GRAPH_VERSION = 'v26.0'
 const TIMEOUT_MS = 4_000
@@ -57,12 +58,13 @@ export async function fetchMetaNumberQuality(input: {
  * reads as UNKNOWN (the template list must not depend on Meta being up).
  */
 export async function metaNumberQualityOf(
-  connection: Pick<
+  line: Pick<
     WhatsAppConnection,
     'id' | 'provider' | 'metaPhoneNumberId' | 'encryptedMetaAccessToken'
   >,
   now: number = Date.now(),
 ): Promise<WhatsAppTemplateQualityDTO> {
+  const connection = await withCredentials(line)
   if (
     connection.provider !== 'META' ||
     !connection.metaPhoneNumberId ||

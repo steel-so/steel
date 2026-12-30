@@ -1,6 +1,7 @@
 import type { NotificationKind } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { NotificationRecipientRepository } from '@/src/repositories/notification-recipient.repository'
 import { NotificationService } from './notification.service'
 
@@ -31,7 +32,13 @@ export interface EmitNotificationInput {
  * notifications created (0 on any failure). Recipients that are no longer
  * workspace members, the actor and users who muted the kind are skipped.
  */
-export async function emitNotification(
+export function emitNotification(
+  ...args: Parameters<typeof saveNotifications>
+) {
+  return runAsSystem(() => saveNotifications(...args))
+}
+
+async function saveNotifications(
   input: EmitNotificationInput,
 ): Promise<number> {
   const candidates = Array.from(

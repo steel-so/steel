@@ -2,9 +2,11 @@ import type { Prisma } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { addAiUsage } from '@/src/lib/ai/quota'
+import { runToolLoop } from '@/src/lib/ai/tool-loop'
 import {
   type AiToolAccess,
   availableTools,
+  narrowToAgent,
   resolveToolAccess,
   runReadTool,
   simulateWriteTool,
@@ -14,6 +16,7 @@ import { serializeToolResult } from '@/src/lib/ai/tools/tool-result'
 import type { AiToolContext, AnySteelAiTool } from '@/src/lib/ai/tools/types'
 import type { AiMessage, AiToolCall, AiUsageTokens } from '@/src/lib/ai/types'
 import { ok, type Result } from '@/src/lib/result'
+import { OWNER_PENDING_REASON } from '@/src/lib/steel-agents/owner-consent'
 import { buildSteelAgentSystemPrompt } from '@/src/lib/steel-agents/prompt'
 import { SIMULATION_MAX_TOOL_ROUNDS_PER_TURN } from '@/src/lib/steel-agents/simulation/limits'
 import {
@@ -91,6 +94,7 @@ async function preflight(
 ): Promise<{ skip: string } | { access: AiToolAccess }> {
   const { agent } = simulation
   if (!agent.ownerId) return { skip: 'O agente está sem responsável.' }
+  if (!agent.ownerAcceptedAt) return { skip: OWNER_PENDING_REASON }
 
   const access = await resolveToolAccess(agent.ownerId, simulation.workspaceId)
   if (!access.ok) {
@@ -110,7 +114,7 @@ async function preflight(
   if (!access.value.agentsEnabled) {
     return { skip: 'Os Steel Agents estão desligados no workspace.' }
   }
-  return { access: access.value }
+  return { access: narrowToAgent(access.value, agent) }
 }
 
 async function prepareCall(
@@ -258,33 +262,15 @@ async function runCase(input: {
     messages: AiMessage[],
     turn: number,
   ): Promise<string> => {
-    let text = ''
-    for (let round = 0; round < SIMULATION_MAX_TOOL_ROUNDS_PER_TURN; round++) {
-      const forceText = round === SIMULATION_MAX_TOOL_ROUNDS_PER_TURN - 1
-      const response = await call.provider.chat({
-        model: call.model.model,
-        system,
-        messages,
-        ...(specs.length > 0 && {
-          tools: specs,
-          toolChoice: forceText ? ('none' as const) : ('auto' as const),
-        }),
-      })
-      addAiUsage(caseUsage, response.usage)
-      messages.push(response.message)
-      text = response.text
-      if (response.toolCalls.length === 0) break
-      for (const toolCall of response.toolCalls) {
-        const content = await handleCall(toolCall, turn, forceText)
-        messages.push({
-          role: 'tool',
-          toolCallId: toolCall.id,
-          name: toolCall.name,
-          content,
-        })
-      }
-      if (forceText) break
-    }
+    const { text } = await runToolLoop({
+      call,
+      messages,
+      usage: caseUsage,
+      maxRounds: SIMULATION_MAX_TOOL_ROUNDS_PER_TURN,
+      prepare: () => ({ system, tools: specs }),
+      execute: (toolCall, { forceText }) =>
+        handleCall(toolCall, turn, forceText),
+    })
     return text.trim() || NO_REPLY
   }
 

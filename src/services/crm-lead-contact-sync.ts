@@ -1,3 +1,4 @@
+import { runAsSystem } from '@/src/lib/db-scope'
 import 'server-only'
 import type { WhatsAppContact } from '@prisma/client'
 import { logFields } from '@/lib/axiom/log-fields'
@@ -60,7 +61,11 @@ export async function ensureLeadContact(
  * Makes the phones of a lead show up in Comunicação as contacts, when the
  * workspace has both modules. Best effort: it never fails the lead write.
  */
-export async function syncLeadContacts(
+export function syncLeadContacts(...args: Parameters<typeof saveContacts>) {
+  return runAsSystem(() => saveContacts(...args))
+}
+
+async function saveContacts(
   workspaceId: string,
   name: string,
   phones: string[],

@@ -80,6 +80,8 @@ describe('toSteelMcpServerDTO', () => {
       createFakeSteelMcpServer({
         encryptedAuthValue: 'cipher',
         allowedTools: ['create_issue'],
+        readOnlyTools: ['create_issue'],
+        suspendedTools: ['list_issues'],
       }),
     )
     expect(JSON.stringify(dto)).not.toContain('cipher')
@@ -88,14 +90,18 @@ describe('toSteelMcpServerDTO', () => {
       expect.objectContaining({
         name: 'list_issues',
         agentToolName: 'mcp_github__list_issues',
-        readOnly: true,
+        readOnly: false,
+        readOnlyHint: true,
         allowed: false,
+        suspended: true,
       }),
       expect.objectContaining({
         name: 'create_issue',
         agentToolName: 'mcp_github__create_issue',
-        readOnly: false,
+        readOnly: true,
+        readOnlyHint: false,
         allowed: true,
+        suspended: false,
       }),
     ])
   })

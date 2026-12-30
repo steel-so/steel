@@ -113,6 +113,10 @@ function buildParams(
       },
     }),
     ...(maxTokens && { max_output_tokens: maxTokens }),
+    // See the same option in `sdk-provider.ts`.
+    ...(!request.cache && {
+      prompt_cache_options: { mode: 'explicit' as const },
+    }),
     ...(effort && {
       reasoning: { effort: effort === 'off' ? ('none' as const) : effort },
     }),

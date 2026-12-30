@@ -126,7 +126,14 @@ export function buildMemberColumns(
           descLabel='Dono-Visualizador'
         />
       ),
-      cell: ({ row }) => MEMBER_ROLE_LABEL[row.original.role],
+      cell: ({ row }) => (
+        <div className='flex items-center gap-2'>
+          {MEMBER_ROLE_LABEL[row.original.role]}
+          {row.original.aiReadOnly ? (
+            <Badge variant='outline'>IA só consulta</Badge>
+          ) : null}
+        </div>
+      ),
     },
     {
       accessorKey: 'accountStatus',

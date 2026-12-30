@@ -4,6 +4,7 @@ import {
   aiAttachmentUnsupported,
   appError,
 } from '@/src/errors/app-error'
+import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
 import { err, ok, type Result } from '@/src/lib/result'
 import type { AiContentPart } from './types'
 
@@ -175,7 +176,7 @@ export function documentBlock(
   text: string,
   maxChars: number,
 ): string {
-  return `<anexo nome="${filename.replace(/"/g, "'")}">\n${clip(text, maxChars)}\n</anexo>`
+  return `<anexo nome="${filename.replace(/"/g, "'")}">\n${wrapUntrusted(clip(text, maxChars), 'attachment')}\n</anexo>`
 }
 
 /** What the model needs of an attachment to build the user message. */

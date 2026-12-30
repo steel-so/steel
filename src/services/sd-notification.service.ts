@@ -11,6 +11,7 @@ import {
   sdNotificationEventUnknown,
   validationError,
 } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { sendSdTicketNotificationEmail } from '@/src/lib/mail/servicedesk/send-sd-ticket-notification'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -348,7 +349,11 @@ async function deliverWhatsapp(
  * 5. entrega IN_APP, EMAIL e WHATSAPP — este só com conexão do ServiceDesk
  *    ativa.
  */
-export async function notifySdEvent(
+export function notifySdEvent(...args: Parameters<typeof deliverEvent>) {
+  return runAsSystem(() => deliverEvent(...args))
+}
+
+async function deliverEvent(
   input: SdNotifyInput,
 ): Promise<Result<SdNotifyOutcome>> {
   const spec = sdNotificationEvent(input.event)
@@ -600,7 +605,11 @@ export interface SdNotifyUsersOutcome {
  * chamado, e estes eventos não têm um. Evento `agentOnly` só chega a quem
  * atende. Nunca lança.
  */
-export async function notifySdUsers(
+export function notifySdUsers(...args: Parameters<typeof deliverToUsers>) {
+  return runAsSystem(() => deliverToUsers(...args))
+}
+
+async function deliverToUsers(
   input: SdNotifyUsersInput,
 ): Promise<Result<SdNotifyUsersOutcome>> {
   const spec = sdNotificationEvent(input.event)

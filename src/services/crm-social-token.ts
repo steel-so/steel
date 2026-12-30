@@ -1,5 +1,6 @@
 import type { CrmSocialConnection } from '@prisma/client'
 import { crmSocialConnectionNotFound } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { recordIntegrationSync } from '@/src/lib/integrations/status'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
@@ -29,12 +30,14 @@ export async function getFreshAccessToken(
     return err(crmSocialConnectionNotFound())
   }
 
-  const found = connectionId
-    ? await CrmSocialConnectionRepository.findById(connectionId, workspaceId)
-    : await CrmSocialConnectionRepository.findPrimaryByPlatform(
-        workspaceId,
-        platform,
-      )
+  const found = await runAsSystem<Result<CrmSocialConnection | null>>(() =>
+    connectionId
+      ? CrmSocialConnectionRepository.findById(connectionId, workspaceId)
+      : CrmSocialConnectionRepository.findPrimaryByPlatform(
+          workspaceId,
+          platform,
+        ),
+  )
   if (!found.ok) return found
   const connection = found.value
   if (!connection?.accessToken) {
@@ -58,7 +61,9 @@ export async function getFreshAccessToken(
 
   const provider = getProvider(platform)
   if (!connection.refreshToken || !provider.refreshAccessToken) {
-    await CrmSocialConnectionRepository.setStatus(connection.id, 'EXPIRED')
+    await runAsSystem(() =>
+      CrmSocialConnectionRepository.setStatus(connection.id, 'EXPIRED'),
+    )
     return err(crmSocialConnectionNotFound())
   }
 
@@ -66,7 +71,9 @@ export async function getFreshAccessToken(
     decryptToken(connection.refreshToken),
   )
   if (!refreshed.ok) {
-    await CrmSocialConnectionRepository.setStatus(connection.id, 'EXPIRED')
+    await runAsSystem(() =>
+      CrmSocialConnectionRepository.setStatus(connection.id, 'EXPIRED'),
+    )
     await recordIntegrationSync('SOCIAL', connection.id, {
       ok: false,
       error: refreshed.error.message,
@@ -74,16 +81,15 @@ export async function getFreshAccessToken(
     return refreshed
   }
 
-  const updated = await CrmSocialConnectionRepository.updateTokens(
-    connection.id,
-    {
+  const updated = await runAsSystem(() =>
+    CrmSocialConnectionRepository.updateTokens(connection.id, {
       accessToken: encryptToken(refreshed.value.accessToken),
       refreshToken: refreshed.value.refreshToken
         ? encryptToken(refreshed.value.refreshToken)
         : connection.refreshToken,
       tokenExpiresAt: refreshed.value.expiresAt,
       scope: refreshed.value.scope ?? connection.scope,
-    },
+    }),
   )
   if (!updated.ok) return updated
   await recordIntegrationSync('SOCIAL', connection.id, { ok: true })

@@ -164,7 +164,7 @@ const routes: RouteConfig[] = [
     tags: [TAG],
     summary: 'Atualizar servidor MCP',
     description:
-      'Atualização parcial. `allowedTools` substitui a lista de ferramentas liberadas (só nomes que o servidor tem); `authValue: null` apaga a credencial. Trocar a URL zera a lista e o cache de ferramentas. Auditado (o valor da credencial não vai para a auditoria).',
+      'Atualização parcial. `allowedTools` substitui a lista de ferramentas liberadas (só nomes que o servidor tem). Toda ferramenta é uma escrita até entrar em `readOnlyTools`, a lista das que um administrador garante que só consultam. Uma ferramenta suspensa (a definição mudou no servidor) só volta para `allowedTools` se também vier em `reviewedTools`. `authValue: null` apaga a credencial. Trocar a URL zera a lista e o cache de ferramentas. Auditado (o valor da credencial não vai para a auditoria).',
     consent: true,
     params: { serverId: SERVER_PARAM },
     body: UpdateSteelMcpServerSchema,

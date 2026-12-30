@@ -342,9 +342,56 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
+  # Real models against orders hidden in third-party text (ADR 0091). Billed to
+  # the OpenAI account, a few cents a night; does nothing without the secret.
+  ai-attacks:
+    name: AI Attacks (live model)
+    runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
+    timeout-minutes: 15
+    steps:
+      - name: Look for the key
+        id: key
+        run: echo "present=${{ secrets.OPENAI_ATTACKS_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Setup pnpm
+        if: steps.key.outputs.present == 'true'
+        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
+
+      - name: Setup Node.js
+        if: steps.key.outputs.present == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Configure HugeIcons registry
+        if: steps.key.outputs.present == 'true'
+        run: |
+          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
+          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
+
+      - name: Install dependencies
+        if: steps.key.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma Client
+        if: steps.key.outputs.present == 'true'
+        uses: ./.github/actions/prisma-client
+
+      - name: Attack the models
+        if: steps.key.outputs.present == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_ATTACKS_API_KEY }}
+          SKIP_ENV_VALIDATION: 'true'
+        run: pnpm ai:attacks --models=openai:gpt-6-luna,openai:gpt-6.1-terra --runs=3
+
   notify-slack:
     name: Notify Slack on Failure
-    needs: [e2e-tests, coverage-tests, coverage-merge]
+    needs: [e2e-tests, coverage-tests, coverage-merge, ai-attacks]
     if: failure()
     runs-on: ${{ vars.CI_RUNNER || 'avrea-ubuntu-26.04' }}
     timeout-minutes: 5

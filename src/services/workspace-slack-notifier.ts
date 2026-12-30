@@ -3,6 +3,7 @@ import { logger } from '@/lib/axiom/logger'
 import { NEXT_PUBLIC_URL } from '@/lib/env/env'
 import { SdIntegrationEventCache } from '@/src/cache/sd-integration-event.cache'
 import { sdIntegrationNotFound } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import {
   parseWorkspaceSlackConfig,
   slackChannelsFor,
@@ -134,9 +135,11 @@ async function enqueue(input: WorkspaceSlackNotifyInput): Promise<boolean> {
  * Fire-and-forget entry point for the modules. Resolves to whether a job was
  * enqueued; every failure is logged and swallowed.
  */
-export async function notifyWorkspaceSlack(
-  input: WorkspaceSlackNotifyInput,
-): Promise<boolean> {
+export function notifyWorkspaceSlack(...args: Parameters<typeof postToSlack>) {
+  return runAsSystem(() => postToSlack(...args))
+}
+
+async function postToSlack(input: WorkspaceSlackNotifyInput): Promise<boolean> {
   try {
     return await enqueue(input)
   } catch (cause) {

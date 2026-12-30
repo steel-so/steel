@@ -6,6 +6,7 @@ import {
   sdMessageNotFound,
   sdTicketForbidden,
 } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import { sdNotifyTicketOf } from '@/src/lib/servicedesk/notify'
 import {
@@ -277,12 +278,14 @@ export const SdTicketMessageService = {
       // Chamado que veio por e-mail: a resposta pública do agente volta
       // para quem abriu, pela mesma caixa (fatia do canal de e-mail).
       if (ctx.isAgent) {
-        void SdMailOutboundService.sendTicketReply({
-          workspaceId,
-          ticketId: ticket.id,
-          ticketMessageId: message.id,
-          body: message.body,
-        }).then((sent) => {
+        void runAsSystem(() =>
+          SdMailOutboundService.sendTicketReply({
+            workspaceId,
+            ticketId: ticket.id,
+            ticketMessageId: message.id,
+            body: message.body,
+          }),
+        ).then((sent) => {
           if (!sent.ok) {
             logger.warn('servicedesk.message.mail_reply_failed', {
               workspaceId,

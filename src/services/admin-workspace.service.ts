@@ -143,6 +143,7 @@ export const AdminWorkspaceService = {
       workspaceId,
       name: input.name,
       permissions: sanitizePermissions(input.permissions),
+      ...(input.aiReadOnly !== undefined && { aiReadOnly: input.aiReadOnly }),
     })
     if (!created.ok) return created
     return ok(toProfileDTO(created.value))
@@ -176,6 +177,7 @@ export const AdminWorkspaceService = {
       ...(input.permissions !== undefined && {
         permissions: sanitizePermissions(input.permissions),
       }),
+      ...(input.aiReadOnly !== undefined && { aiReadOnly: input.aiReadOnly }),
     })
     if (!updated.ok) return updated
     return ok(toProfileDTO(updated.value))

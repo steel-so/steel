@@ -49,6 +49,8 @@ export interface MembershipContext {
   isPrivileged: boolean
   /** Permissões efetivas (perfil, ou fallback do papel), ou `null`. */
   permissions: PermissionMap | null
+  /** A IA da pessoa só consulta: ligado nela ou no perfil (ADR 0094). */
+  aiReadOnly?: boolean
 }
 
 export interface PermissionRequirement {
@@ -175,7 +177,13 @@ export async function assertMember(
   )
 
   return authorize(
-    { role: membership.value.role, isPrivileged, permissions },
+    {
+      role: membership.value.role,
+      isPrivileged,
+      permissions,
+      ...((membership.value.aiReadOnly ||
+        membership.value.profile?.aiReadOnly) && { aiReadOnly: true }),
+    },
     require,
   )
 }

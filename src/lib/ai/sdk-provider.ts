@@ -159,9 +159,22 @@ function callOptions(
     request,
   )
   const tools = toToolSet(request)
+  // Claude caches only what is marked: the tools and the system, which other
+  // conversations share, and the history so far.
+  const cacheControl =
+    provider === 'anthropic' && request.cache
+      ? { type: 'ephemeral' as const }
+      : undefined
   return {
     model: model(request.model),
-    instructions: request.system,
+    instructions:
+      request.system && cacheControl
+        ? {
+            role: 'system' as const,
+            content: request.system,
+            providerOptions: { anthropic: { cacheControl } },
+          }
+        : request.system,
     messages: toModelMessages(provider, request.messages),
     tools,
     toolChoice: tools && request.toolChoice,
@@ -176,11 +189,17 @@ function callOptions(
         store: false,
         systemMessageMode: 'system' as const,
         reasoningSummary: null,
+        // OpenAI writes every prompt to its cache, at 1.25x the input price,
+        // unless told to wait for a mark that never comes.
+        ...(!request.cache && {
+          promptCacheOptions: { mode: 'explicit' as const },
+        }),
         ...(effort && { reasoningEffort: effort === 'off' ? 'none' : effort }),
       },
       anthropic: {
         structuredOutputMode: 'outputFormat' as const,
         toolStreaming: false,
+        ...(cacheControl && { cacheControl }),
         ...(effort === 'off'
           ? { thinking: { type: 'disabled' as const } }
           : effort && { effort }),

@@ -53,8 +53,63 @@ export interface McpRemoteTool {
   name: string
   description: string
   inputSchema: Record<string, unknown>
-  /** MCP `readOnlyHint`: the tool only reads. */
+  /** MCP `readOnlyHint`: a claim of the server, shown but never trusted. */
   readOnly: boolean
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.entries(value)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+/** Same definition, whatever the key order (jsonb does not keep it). */
+export function isSameMcpTool(a: McpRemoteTool, b: McpRemoteTool): boolean {
+  return stableJson(a) === stableJson(b)
+}
+
+export interface McpToolTrust {
+  allowedTools: string[]
+  readOnlyTools: string[]
+  suspendedTools: string[]
+}
+
+/**
+ * What stays released after the server listed `current`: a tool that kept its
+ * definition stays as it was, one that is gone leaves every list, and a
+ * released one that changed is suspended until an admin reviews it.
+ */
+export function reviewMcpTools(
+  trust: McpToolTrust,
+  approved: readonly McpRemoteTool[],
+  current: readonly McpRemoteTool[],
+): McpToolTrust {
+  const before = new Map(approved.map((tool) => [tool.name, tool]))
+  const now = new Map(current.map((tool) => [tool.name, tool]))
+  const unchanged = (name: string) => {
+    const old = before.get(name)
+    const next = now.get(name)
+    return Boolean(old && next && isSameMcpTool(old, next))
+  }
+  const changed = trust.allowedTools.filter(
+    (name) => now.has(name) && !unchanged(name),
+  )
+  return {
+    allowedTools: trust.allowedTools.filter(unchanged),
+    readOnlyTools: trust.readOnlyTools.filter(unchanged),
+    suspendedTools: [
+      ...new Set([
+        ...trust.suspendedTools.filter((name) => now.has(name)),
+        ...changed,
+      ]),
+    ],
+  }
 }
 
 /** Parses the stored cache; garbled entries are dropped. */

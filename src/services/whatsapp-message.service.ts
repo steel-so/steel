@@ -6,6 +6,7 @@ import {
   whatsappFlowNotSendable,
   whatsappMessageNotFound,
 } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import type { PermissionAction } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
@@ -157,12 +158,14 @@ async function finalizeOutboundMessage(input: {
   const answeredFrom = new Date()
 
   // First human answer closes the SLA first-response clock (ADR 0048).
-  await WhatsAppSlaService.onOutbound({
-    workspaceId: input.workspaceId,
-    conversationId: input.conversationId,
-    senderUserId: input.actorId,
-    byAi: false,
-  })
+  await runAsSystem(() =>
+    WhatsAppSlaService.onOutbound({
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      senderUserId: input.actorId,
+      byAi: false,
+    }),
+  )
 
   const dto = toWhatsAppMessageDTO(message.value)
   await publishWhatsAppEvent(input.workspaceId, {

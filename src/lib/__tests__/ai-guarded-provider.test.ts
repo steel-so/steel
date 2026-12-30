@@ -587,3 +587,109 @@ describe('createGuardedProvider() — streaming', () => {
     ).rejects.toThrow('down')
   })
 })
+
+describe('createGuardedProvider() — third-party content (ADR 0091)', () => {
+  async function sourcesOf(
+    messages: AiChatRequest['messages'],
+    system?: string,
+  ): Promise<string[]> {
+    const { provider, guard } = createGuardedProvider({
+      primary: target('openai:gpt-6-luna'),
+      fallbacks: [],
+      maskPii: false,
+      timeoutMs: 1_000,
+    })
+    await provider.chat({ model: 'x', messages, system })
+    return guard.report.externalSources
+  }
+  const tool = (payload: unknown): AiChatRequest['messages'] => [
+    {
+      role: 'tool',
+      toolCallId: 'c1',
+      name: 't',
+      content: typeof payload === 'string' ? payload : JSON.stringify(payload),
+    },
+  ]
+  const cases: [string, AiChatRequest['messages'], string[]][] = [
+    ['what the person typed', [{ role: 'user', content: 'Oi' }], []],
+    ['an internal result', tool({ status: 'done', origin: 'internal' }), []],
+    [
+      'an external result',
+      tool({ status: 'done', origin: 'external' }),
+      ['tool_result'],
+    ],
+    [
+      'an external error',
+      tool({ status: 'error', origin: 'external' }),
+      ['tool_result'],
+    ],
+    [
+      'a result saved before the mark existed',
+      tool({ status: 'done', data: {} }),
+      ['tool_result'],
+    ],
+    ['plain text', tool('texto'), ['tool_result']],
+    [
+      'data that claims to be internal',
+      tool({ status: 'done', data: { origin: 'internal' } }),
+      ['tool_result'],
+    ],
+    ['a pending write', tool({ status: 'pending_confirmation' }), []],
+    [
+      'an image',
+      [
+        {
+          role: 'user',
+          content: [{ type: 'image', url: 'data:image/png;base64,AA==' }],
+        },
+      ],
+      ['image'],
+    ],
+    [
+      'a fenced block',
+      [{ role: 'user', content: wrapUntrusted('x', 'attachment') }],
+      ['attachment'],
+    ],
+  ]
+
+  it.each(cases)('reads %s', async (_label, messages, expected) => {
+    expect(await sourcesOf(messages)).toEqual(expected)
+  })
+
+  it('reads a fenced block of the system prompt', async () => {
+    expect(
+      await sourcesOf(
+        [{ role: 'user', content: 'Resuma' }],
+        wrapUntrusted('x', 'ticket'),
+      ),
+    ).toEqual(['ticket'])
+  })
+})
+
+describe('createGuardedProvider() — cancelled by the caller', () => {
+  it('should not ask another model nor blame the provider', async () => {
+    const stopper = new AbortController()
+    const second = vi.fn(async () => response('outro'))
+    const recordFailure = vi.fn()
+    const { provider } = createGuardedProvider({
+      primary: target('openai:gpt-6-luna', async () => {
+        stopper.abort()
+        throw new DOMException('cancelled', 'AbortError')
+      }),
+      fallbacks: [target('openai:gpt-6.1-terra', second)],
+      maskPii: false,
+      timeoutMs: 1_000,
+      breaker: {
+        isOpen: async () => false,
+        recordFailure,
+        recordSuccess: vi.fn(),
+      } as unknown as AiCircuitBreaker,
+    })
+
+    await expect(
+      provider.chat({ model: 'x', messages: [], signal: stopper.signal }),
+    ).rejects.toThrow('cancelled')
+    expect(second).not.toHaveBeenCalled()
+    expect(recordFailure).not.toHaveBeenCalled()
+  })
+})

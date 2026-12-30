@@ -193,8 +193,16 @@ describe('<SteelAiChat />', () => {
 
   it('stops the stream on demand', async () => {
     let signal: AbortSignal | undefined
+    const stopOnServer = vi.fn(
+      () => new Response(JSON.stringify({ data: { stopped: true } })),
+    )
     mockFetch([
       { match: '/ai/capabilities', data: capabilities() },
+      {
+        method: 'POST',
+        match: /\/conversations\/c1\/stop$/,
+        handler: stopOnServer,
+      },
       {
         method: 'POST',
         match: /\/conversations\/c1\/messages$/,
@@ -231,6 +239,7 @@ describe('<SteelAiChat />', () => {
     expect(await screen.findByText('Analisando')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Parar resposta' }))
     await waitFor(() => expect(signal?.aborted).toBe(true))
+    expect(stopOnServer).toHaveBeenCalledOnce()
     expect(
       await screen.findByRole('button', { name: 'Enviar mensagem' }),
     ).toBeTruthy()
@@ -253,10 +262,7 @@ describe('<SteelAiChat />', () => {
     renderSteelAi(<SteelAiChat conversationId='c1' />)
     expect(await screen.findByText('Conversa não encontrada')).toBeTruthy()
     expect(
-      screen
-        .getByText('Voltar ao Steel AI')
-        .closest('a')
-        ?.getAttribute('href'),
+      screen.getByText('Voltar ao Steel AI').closest('a')?.getAttribute('href'),
     ).toBe('/acme/ai')
   })
 })

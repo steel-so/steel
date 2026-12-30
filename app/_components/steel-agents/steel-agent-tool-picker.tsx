@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
+import { isAlwaysConfirmTool } from '@/src/lib/ai/tools/always-confirm'
 import type {
   SteelAgentToolCatalogItemDTO,
   SteelAgentToolModeDTO,
@@ -80,7 +81,10 @@ export function SteelAgentToolPicker({
     onChange(
       value.map((t) =>
         t.toolName === tool.name
-          ? { ...t, mode: auto && tool.kind !== 'DELETE' ? 'AUTO' : 'APPROVAL' }
+          ? {
+              ...t,
+              mode: auto && !isAlwaysConfirmTool(tool) ? 'AUTO' : 'APPROVAL',
+            }
           : t,
       ),
     )
@@ -128,7 +132,7 @@ export function SteelAgentToolPicker({
               const checked = selected.has(tool.name)
               const mode = selected.get(tool.name)
               const isWrite = tool.kind !== 'READ'
-              const locked = tool.kind === 'DELETE'
+              const locked = isAlwaysConfirmTool(tool)
               const auto = !locked && mode === 'AUTO'
               const roleBlocked =
                 isWrite &&
@@ -156,7 +160,9 @@ export function SteelAgentToolPicker({
                         {tool.label}
                       </label>
                       <Badge
-                        variant={locked ? 'destructive' : 'outline'}
+                        variant={
+                          tool.kind === 'DELETE' ? 'destructive' : 'outline'
+                        }
                         className='font-normal'
                       >
                         {KIND_LABEL[tool.kind]}

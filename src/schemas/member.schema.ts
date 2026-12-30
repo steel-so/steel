@@ -51,6 +51,8 @@ export const MemberImportRowSchema = z.object({
 
 export type ListMembersQuery = z.infer<typeof ListMembersQuerySchema>
 
+export const UpdateMemberAiSchema = z.object({ readOnly: z.boolean() })
+
 export type UpdateMemberRoleDTO = z.infer<typeof UpdateMemberRoleSchema>
 
 export type MemberImportRowDTO = z.infer<typeof MemberImportRowSchema>

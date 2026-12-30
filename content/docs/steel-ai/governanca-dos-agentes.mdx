@@ -55,9 +55,17 @@ agente nunca dispara agentes de novo.
 Na aba **Servidores MCP** você conecta servidores externos (Slack, GitHub,
 Google…) por HTTPS. A credencial é guardada cifrada e nunca volta para a tela.
 Depois de cadastrar, escolha **uma a uma** as ferramentas que os agentes podem
-usar; nenhuma vem liberada. Ferramentas que não são só de leitura pedem
-aprovação como qualquer escrita. Endereços privados, locais ou sem HTTPS são
+usar; nenhuma vem liberada. Endereços privados, locais ou sem HTTPS são
 recusados.
+
+Toda ferramenta externa conta como **escrita** e pede aprovação, mesmo quando o
+servidor diz que ela só lê. Se você conhece a ferramenta e sabe que ela não
+altera nada, ligue **Só consulta** e ela roda sem pedir aprovação.
+
+Se o servidor mudar a descrição ou os campos de uma ferramenta liberada, ela
+fica **Suspensa** e os agentes param de usá-la. O Steel confere isso ao
+atualizar a lista e antes de cada chamada. Para liberar de novo, leia a nova
+descrição e marque a ferramenta outra vez.
 
 ## Quem cria agentes e o modo automático
 

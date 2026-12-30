@@ -5,6 +5,7 @@ import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { crmApolloNotConnected, validationError } from '@/src/errors'
 import { encryptConnectionSecret } from '@/src/lib/crypto'
+import { runAsSystem } from '@/src/lib/db-scope'
 import {
   APOLLO_SOURCE,
   type ApolloRateLimit,
@@ -28,19 +29,19 @@ import {
   toCrmApolloPersonDTO,
 } from '@/src/mappers/crm-apollo.mapper'
 import { toWorkspaceIntegrationDTO } from '@/src/mappers/workspace-integration.mapper'
+import { ApolloSegmentRepository } from '@/src/repositories/apollo-segment.repository'
 import { CrmApolloImportRepository } from '@/src/repositories/crm-apollo-import.repository'
 import { CrmLeadRepository } from '@/src/repositories/crm-lead.repository'
 import { CrmMailingListRepository } from '@/src/repositories/crm-mailing-list.repository'
-import { ApolloSegmentRepository } from '@/src/repositories/apollo-segment.repository'
 import { WorkspaceIntegrationRepository } from '@/src/repositories/workspace-integration.repository'
 import {
   type ApolloListContactsDTO,
   type ApolloSearchDTO,
   type ConnectApolloDTO,
-  type ResolveApolloSegmentDTO,
   type CreateApolloImportInput,
   hasApolloFilters,
   type ListApolloImportsDTO,
+  type ResolveApolloSegmentDTO,
   type UpdateApolloSettingsDTO,
 } from '@/src/schemas/crm-apollo.schema'
 import type {
@@ -92,9 +93,8 @@ async function requireLeadCreator(actorId: string, workspaceId: string) {
 async function loadKey(
   workspaceId: string,
 ): Promise<Result<{ integration: WorkspaceIntegration; key: string }>> {
-  const found = await WorkspaceIntegrationRepository.findByKind(
-    workspaceId,
-    'APOLLO',
+  const found = await runAsSystem(() =>
+    WorkspaceIntegrationRepository.findByKind(workspaceId, 'APOLLO'),
   )
   if (!found.ok) return found
   if (!found.value) return err(crmApolloNotConnected())
@@ -110,7 +110,9 @@ async function noteKeyProblem(
   message: string,
 ): Promise<void> {
   if (code !== 'CRM_APOLLO_INVALID_KEY') return
-  await WorkspaceIntegrationRepository.markError(integration.id, message)
+  await runAsSystem(() =>
+    WorkspaceIntegrationRepository.markError(integration.id, message),
+  )
 }
 
 export const CrmApolloService = {

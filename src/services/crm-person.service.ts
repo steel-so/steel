@@ -1,4 +1,5 @@
 import { auditMutation } from '@/lib/axiom/audit'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmPersonDTO } from '@/src/mappers/crm-person.mapper'
@@ -17,6 +18,7 @@ import {
   withCustomFieldsList,
 } from './crm-custom-field-sync'
 import { CrmDuplicateService } from './crm-duplicate.service'
+import { assertLinkedRecords } from './crm-linked-records'
 import { dispatchCrmWorkflowRecordEvent } from './crm-workflow-dispatcher'
 import { emitEntityWebhook } from './webhook-entity-events'
 
@@ -67,6 +69,11 @@ export const CrmPersonService = {
       action: 'CREATE',
     })
     if (!membership.ok) return membership
+
+    const links = await assertLinkedRecords(workspaceId, {
+      companyId: dto.companyId,
+    })
+    if (!links.ok) return links
 
     const result = await CrmPersonRepository.create({
       workspaceId,
@@ -134,10 +141,8 @@ export const CrmPersonService = {
       action: 'created',
       record: merged.value,
     })
-    void CrmDuplicateService.flagOnArrival(
-      workspaceId,
-      'PERSON',
-      merged.value.id,
+    void runAsSystem(() =>
+      CrmDuplicateService.flagOnArrival(workspaceId, 'PERSON', merged.value.id),
     )
     return ok(merged.value)
   },
@@ -156,6 +161,13 @@ export const CrmPersonService = {
 
     const existing = await CrmPersonRepository.findById(personId, workspaceId)
     if (!existing.ok) return existing
+
+    const links = await assertLinkedRecords(
+      workspaceId,
+      { companyId: dto.companyId },
+      { companyId: existing.value.companyId },
+    )
+    if (!links.ok) return links
 
     const result = await CrmPersonRepository.update(personId, {
       name: dto.name,

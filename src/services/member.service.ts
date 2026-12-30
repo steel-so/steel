@@ -170,6 +170,44 @@ export const MemberService = {
     return ok({ userId: targetUserId, role: updated.value.role })
   },
 
+  /**
+   * Turns "read-only AI" of a member on or off (ADR 0094). Same reach as the
+   * role: whoever was limited cannot lift it from themselves.
+   */
+  async setAiReadOnly(
+    actorId: string,
+    workspaceId: string,
+    targetUserId: string,
+    aiReadOnly: boolean,
+  ): Promise<Result<{ userId: string; aiReadOnly: boolean }>> {
+    const target = await resolveManageableTarget(
+      actorId,
+      workspaceId,
+      targetUserId,
+    )
+    if (!target.ok) return target
+
+    const updated = await MembershipRepository.setAiReadOnly(
+      targetUserId,
+      workspaceId,
+      aiReadOnly,
+    )
+    if (!updated.ok) return updated
+
+    await UserCache.invalidate(targetUserId)
+
+    auditMutation({
+      entity: 'membership',
+      action: 'update',
+      actorId,
+      targetId: targetUserId,
+      reason: 'ai_read_only_change',
+      meta: { workspaceId, aiReadOnly },
+    })
+
+    return ok({ userId: targetUserId, aiReadOnly: updated.value.aiReadOnly })
+  },
+
   async remove(
     actorId: string,
     workspaceId: string,

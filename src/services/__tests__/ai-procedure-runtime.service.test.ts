@@ -541,6 +541,24 @@ describe('procedure turn: step kinds', () => {
     expect(await turn.finish('ok')).toMatchObject({ ended: true })
   })
 
+  it('should not send a POST for a read-only agent', async () => {
+    withSteps([
+      {
+        ...base,
+        key: 'p',
+        kind: 'HTTP',
+        title: 'Enviar',
+        method: 'POST',
+        url: 'https://x.com',
+        body: '{}',
+        saves: [],
+      },
+    ])
+    const turn = await turnOf({ ...SUBJECT, readOnly: true })
+    await turn.handle(start())
+    expect(webhook).not.toHaveBeenCalled()
+  })
+
   it('should stop at a HANDOFF step with its message', async () => {
     withSteps([
       {

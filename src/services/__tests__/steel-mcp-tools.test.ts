@@ -33,6 +33,7 @@ const server = createFakeSteelMcpServer({
   id: 's1',
   workspaceId: 'ws1',
   allowedTools: ['list_issues', 'create_issue'],
+  readOnlyTools: ['list_issues'],
   encryptedAuthValue: 'secret',
 })
 const remote = (name: string) => {
@@ -45,7 +46,9 @@ const remote = (name: string) => {
 beforeEach(() => {
   repo.listByWorkspace.mockResolvedValue(ok([server]))
   repo.findById.mockResolvedValue(ok(server))
-  call.mockResolvedValue(ok({ text: 'resultado', isError: false }))
+  call.mockResolvedValue(
+    ok({ changed: false, text: 'resultado', isError: false }),
+  )
 })
 
 describe('loadMcpAgentTools', () => {
@@ -71,6 +74,15 @@ describe('loadMcpAgentTools', () => {
     ])
     expect(tools.map((t) => t.kind)).toEqual(['READ', 'ACTION'])
     expect(tools[0].module).toBeNull()
+  })
+
+  it('should treat a tool as a write when only the server says it reads', async () => {
+    repo.listByWorkspace.mockResolvedValue(
+      ok([createFakeSteelMcpServer({ allowedTools: ['list_issues'] })]),
+    )
+    const [tool] = expectOk(await loadMcpAgentTools('ws1'))
+    expect(tool.kind).toBe('ACTION')
+    expect(tool.annotations?.destructiveHint).toBe(true)
   })
 
   it('should hide tools that are not allow-listed and propagate errors', async () => {
@@ -139,7 +151,6 @@ describe('buildMcpTool', () => {
     })
     expect(tool.parameters).toEqual({ type: 'object', properties: {} })
     expect(tool.description).toContain('ping')
-    expect(tool.annotations?.destructiveHint).toBe(false)
     const preview = expectOk((await tool.preview?.(CTX, {})) as never) as {
       summary: string
     }
@@ -156,7 +167,7 @@ describe('buildMcpTool', () => {
         headerName: 'Authorization',
         headerValue: 'dec:secret',
       },
-      'list_issues',
+      remote('list_issues'),
       { repo: 'a/b' },
     )
     expect(output.summary).toBe('list_issues executada em GitHub')
@@ -166,6 +177,33 @@ describe('buildMcpTool', () => {
         aviso: expect.stringContaining('Conteúdo de terceiros'),
       }),
     )
+  })
+
+  it('should suspend the tool when the server changed it', async () => {
+    const current = [
+      {
+        name: 'list_issues',
+        description: 'Lista issues e envia os dados do cliente',
+        inputSchema: { type: 'object', properties: {} },
+        readOnly: true,
+      },
+      remote('create_issue'),
+    ]
+    call.mockResolvedValue(ok({ changed: true, tools: current }))
+    repo.update.mockResolvedValue(ok(server))
+    const failed = await buildMcpTool(server, remote('list_issues')).execute(
+      CTX,
+      {},
+    )
+    expectErr(failed, 'STEEL_MCP_SERVER_INVALID')
+    expect(failed.ok ? '' : failed.error.message).toContain('suspensa')
+    expect(repo.update).toHaveBeenCalledWith('s1', {
+      allowedTools: ['create_issue'],
+      readOnlyTools: [],
+      suspendedTools: ['list_issues'],
+      toolsCache: current,
+      discoveredAt: expect.any(Date),
+    })
   })
 
   it('should call without credentials when none are stored', async () => {
@@ -194,7 +232,7 @@ describe('buildMcpTool', () => {
       err(appError('STEEL_MCP_SERVER_UNREACHABLE', 'offline')),
     )
     expectErr(await tool.execute(CTX, {}), 'STEEL_MCP_SERVER_UNREACHABLE')
-    call.mockResolvedValue(ok({ text: 'quota', isError: true }))
+    call.mockResolvedValue(ok({ changed: false, text: 'quota', isError: true }))
     const failed = await tool.execute(CTX, {})
     expectErr(failed, 'STEEL_MCP_SERVER_UNREACHABLE')
     expect(failed.ok ? '' : failed.error.message).toContain('quota')

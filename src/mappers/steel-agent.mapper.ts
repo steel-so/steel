@@ -79,6 +79,8 @@ export function toSteelAgentDTO(
           image: agent.owner.image,
         }
       : null,
+    ownerAcceptedAt: iso(agent.ownerAcceptedAt),
+    readOnly: agent.readOnly,
     createdById: agent.createdById,
     ...(canEdit !== undefined && { canEdit }),
     maxToolRounds: agent.maxToolRounds,

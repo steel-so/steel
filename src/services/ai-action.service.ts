@@ -18,10 +18,12 @@ import {
   deriveIdempotencyKey,
   guardConnectorUrl,
 } from '@/src/lib/ai-actions/http-connector'
+import { isZapToolName } from '@/src/lib/ai-actions/zap-tools'
 import {
   decryptConnectionSecret,
   encryptConnectionSecret,
 } from '@/src/lib/crypto'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   connectorParamsOf,
@@ -263,16 +265,13 @@ export const AiActionService = {
     if (!member.ok) return member
 
     if (dto.zapTools && dto.zapTools.length > 0) {
-      const { findTool } = await import('@/src/lib/ai/tools/registry')
-      for (const entry of dto.zapTools) {
-        const tool = findTool(entry.toolName)
-        if (!tool) {
-          return err(
-            aiActionConnectorInvalid(
-              `Ferramenta desconhecida: ${entry.toolName}`,
-            ),
-          )
-        }
+      const refused = dto.zapTools.find((t) => !isZapToolName(t.toolName))
+      if (refused) {
+        return err(
+          aiActionConnectorInvalid(
+            `Ferramenta não disponível na resposta automática: ${refused.toolName}`,
+          ),
+        )
       }
     }
     if (dto.zapActorId) {
@@ -343,9 +342,8 @@ export const AiActionService = {
     if (!member.ok) return member
     const on = await enabledSettings(ctx.workspaceId)
     if (!on.ok) return on
-    const found = await AiActionConnectorRepository.findByKey(
-      ctx.workspaceId,
-      connectorKey,
+    const found = await runAsSystem(() =>
+      AiActionConnectorRepository.findByKey(ctx.workspaceId, connectorKey),
     )
     if (!found.ok) return found
     if (!found.value?.enabled || found.value.kind !== kind) {

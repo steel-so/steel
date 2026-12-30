@@ -606,13 +606,12 @@ function AdminForm({
                     Autopilot executa sem pedir confirmação
                   </AlertTitle>
                   <AlertDescription>
-                    No modo Autopilot o Steel AI faz alterações sozinho,
-                    inclusive exclusões e mensagens avulsas para clientes
-                    (WhatsApp e e-mail), sem a confirmação de ninguém. Só a
-                    importação da Apollo e o disparo de campanha sempre pedem
-                    confirmação. Tudo fica registrado no histórico de ações da
-                    IA, mas não há como desfazer uma mensagem enviada. Só ative
-                    se a equipe entender esse risco.
+                    No modo Autopilot o Steel AI cria e altera registros
+                    sozinho, sem a confirmação de ninguém. Exclusões, mensagens
+                    a clientes, importação da Apollo e disparo de campanha
+                    sempre pedem confirmação, assim como qualquer ação depois de
+                    ler texto escrito por terceiros. Tudo fica registrado no
+                    histórico de ações da IA.
                   </AlertDescription>
                 </Alert>
               ) : null}

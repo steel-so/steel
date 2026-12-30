@@ -14,6 +14,9 @@ import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { databaseError, notFound } from '@/src/errors'
 import { err, ok } from '@/src/lib/result'
 
+vi.mock('@/src/services/crm-linked-records', () => ({
+  assertLinkedRecords: vi.fn(async () => ({ ok: true, value: true })),
+}))
 vi.mock('@/src/services/crm-notifications')
 vi.mock('@/src/services/crm-opportunity-owner.service', () => ({
   CrmOpportunityOwnerService: {
@@ -51,6 +54,7 @@ import { CrmProductRepository } from '@/src/repositories/crm-product.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import { WorkspaceModuleAccessRepository } from '@/src/repositories/workspace-module-access.repository'
 import { dispatchCrmWorkflowRecordEvent } from '@/src/services/crm-workflow-dispatcher'
+import { assertLinkedRecords } from '../crm-linked-records'
 import { notifyCrmOpportunityAssigned } from '../crm-notifications'
 import {
   CrmOpportunityLineItemService,
@@ -130,6 +134,34 @@ describe('CrmOpportunityService', () => {
       expect(mockedActivityRepo.record).toHaveBeenCalledWith(
         expect.objectContaining({ entity: 'opportunity', action: 'CREATED' }),
       )
+    })
+
+    it('should refuse a linked record of another workspace', async () => {
+      mockedPipelineRepo.findDefault.mockResolvedValue(
+        ok(createFakeCrmPipeline({ id: 'pl-default' })),
+      )
+      mockedStageRepo.listByPipeline.mockResolvedValue(
+        ok([createFakeCrmPipelineStage({ id: 's1', category: 'OPEN' })]),
+      )
+      vi.mocked(assertLinkedRecords).mockResolvedValueOnce(
+        err(notFound('Empresa')),
+      )
+
+      expectErr(
+        await CrmOpportunityService.create('u1', 'ws1', {
+          name: 'Negócio',
+          companyId: 'c9',
+          pointOfContactId: 'p9',
+          ownerId: 'u9',
+        }),
+        'RESOURCE_NOT_FOUND',
+      )
+      expect(assertLinkedRecords).toHaveBeenCalledWith('ws1', {
+        companyId: 'c9',
+        personId: 'p9',
+        memberId: 'u9',
+      })
+      expect(mockedOpportunityRepo.create).not.toHaveBeenCalled()
     })
 
     it('should create one line item per linked product and default the amount to their sum', async () => {
@@ -268,6 +300,23 @@ describe('CrmOpportunityService', () => {
       mockedMembershipRepo.findByUserAndWorkspace.mockResolvedValue(
         ok(createFakeMembership({ role: 'MEMBER' })),
       )
+    })
+
+    it('should refuse a linked record of another workspace', async () => {
+      mockedOpportunityRepo.findById.mockResolvedValue(
+        ok(createFakeCrmOpportunity({ id: 'op1' })),
+      )
+      vi.mocked(assertLinkedRecords).mockResolvedValueOnce(
+        err(notFound('Empresa')),
+      )
+
+      expectErr(
+        await CrmOpportunityService.update('u1', 'ws1', 'op1', {
+          companyId: 'c9',
+        }),
+        'RESOURCE_NOT_FOUND',
+      )
+      expect(mockedOpportunityRepo.update).not.toHaveBeenCalled()
     })
 
     it('should keep the current pipeline/stage when neither is given', async () => {

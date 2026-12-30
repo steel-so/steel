@@ -14,8 +14,8 @@ import type {
 } from '@prisma/client'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
-import { DEFAULT_SD_TICKET_PREFIXES } from '@/src/lib/servicedesk/ticket-code'
 import { dbError } from './db-error'
+import { ensureSdSettings } from './sd-settings.repository'
 
 /**
  * Leitura da configuração do ServiceDesk usada pelo motor de chamados
@@ -76,12 +76,7 @@ export const SdTicketContextRepository = {
   /** Linha de `sd_settings` do workspace, criada com os padrões se faltar. */
   async ensureSettings(workspaceId: string): Promise<Result<SdSettings>> {
     try {
-      const row = await prisma.sdSettings.upsert({
-        where: { workspaceId },
-        update: {},
-        create: { workspaceId, ticketPrefixes: DEFAULT_SD_TICKET_PREFIXES },
-      })
-      return ok(row)
+      return ok(await ensureSdSettings(prisma, workspaceId))
     } catch (error) {
       return err(dbError('Failed to ensure ServiceDesk settings', error))
     }

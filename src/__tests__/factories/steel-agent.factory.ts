@@ -30,6 +30,8 @@ export function createFakeSteelAgent(
     eventKey: null,
     enabled: true,
     ownerId: createId(),
+    ownerAcceptedAt: NOW,
+    readOnly: false,
     createdById: createId(),
     maxToolRounds: 8,
     monthlyRunCap: null,
@@ -114,6 +116,9 @@ export function createFakeSteelAgentRun(
     parentRunId: null,
     depth: 0,
     delegatedCostUsd: new Prisma.Decimal(0),
+    externalSources: [],
+    leaseToken: null,
+    leaseUntil: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -178,6 +183,8 @@ export async function seedSteelAgent(data: {
   eventKey?: string | null
   enabled?: boolean
   lastRunAt?: Date | null
+  ownerAcceptedAt?: Date | null
+  readOnly?: boolean
   mode?: SteelAgent['mode']
   modelKey?: string | null
   systemKey?: string | null
@@ -190,6 +197,7 @@ export async function seedSteelAgent(data: {
       name: 'Seed agent',
       instructions: 'Faça a triagem.',
       triggerType: 'MANUAL',
+      ownerAcceptedAt: NOW,
       ...fields,
       tools: { create: tools },
     },

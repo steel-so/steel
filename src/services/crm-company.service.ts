@@ -2,6 +2,7 @@ import type { CrmCompany, Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { isValidCnpj, normalizeCnpj } from '@/src/lib/crm-cnpj'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmCompanyDTO } from '@/src/mappers/crm-company.mapper'
@@ -205,10 +206,12 @@ export const CrmCompanyService = {
       action: 'created',
       record: merged.value,
     })
-    void CrmDuplicateService.flagOnArrival(
-      workspaceId,
-      'COMPANY',
-      merged.value.id,
+    void runAsSystem(() =>
+      CrmDuplicateService.flagOnArrival(
+        workspaceId,
+        'COMPANY',
+        merged.value.id,
+      ),
     )
     return ok(merged.value)
   },

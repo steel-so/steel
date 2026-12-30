@@ -43,6 +43,26 @@ describe('<SteelAgentToolPicker />', () => {
     expect(screen.queryByRole('region', { name: 'Comunicação' })).toBeNull()
   })
 
+  it('locks a tool that reaches the customer', () => {
+    render(
+      <SteelAgentToolPicker
+        tools={[
+          {
+            name: 'zap_message_send_text',
+            label: 'Enviando mensagem',
+            description: 'Envia mensagem ao cliente',
+            module: 'COMMUNICATION',
+            kind: 'ACTION',
+          },
+        ]}
+        value={[{ toolName: 'zap_message_send_text', mode: 'AUTO' }]}
+        onChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Sempre requer aprovação')).toBeTruthy()
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
   it('adds a tool requiring approval by default and removes it', () => {
     const onChange = vi.fn()
     const { rerender } = render(

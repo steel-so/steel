@@ -43,6 +43,7 @@ import {
 import { AiPendingActionRepository } from '@/src/repositories/ai-pending-action.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
+import { AiMemoryService } from '../ai-memory.service'
 import {
   AiPendingActionService,
   assertPreviewUnchanged,
@@ -704,6 +705,45 @@ describe('AiPendingActionService.list()', () => {
     setup()
     repo.listByRequester.mockResolvedValue(err(databaseError()))
     expectErr(await AiPendingActionService.list('u1', 'ws1'), 'DATABASE_ERROR')
+  })
+})
+
+describe('AiPendingActionService.confirm() — memory (ADR 0091)', () => {
+  const memory = () =>
+    pending({
+      toolName: 'memory_save',
+      args: { content: 'Ana prefere tabelas' },
+      preview: {
+        title: 'Salvar na memória',
+        summary: 'Ana prefere tabelas',
+        fields: [{ label: 'Escopo', after: 'Pessoal' }],
+      },
+    })
+
+  it('should save the memory even with agent mode off', async () => {
+    setup(memory())
+    mockedAccess.mockResolvedValue(
+      ok({ ...ACCESS, agentModeEnabled: false, memoryEnabled: true }),
+    )
+    const save = vi
+      .spyOn(AiMemoryService, 'saveFromModel')
+      .mockResolvedValue(err(databaseError()))
+
+    await AiPendingActionService.confirm('u1', 'ws1', 'act1', {}, NOW)
+
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: 'ws1', actorId: 'u1' }),
+      expect.objectContaining({ content: 'Ana prefere tabelas' }),
+    )
+  })
+
+  it('should refuse when the memory is off', async () => {
+    setup(memory())
+    mockedAccess.mockResolvedValue(ok({ ...ACCESS, memoryEnabled: false }))
+    expectErr(
+      await AiPendingActionService.confirm('u1', 'ws1', 'act1', {}, NOW),
+      'AI_MEMORY_DISABLED',
+    )
   })
 })
 

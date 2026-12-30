@@ -2,6 +2,7 @@ import type { CrmTrackedCompetitor, Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { crmCompetitorIdeasFailed, crmCompetitorNoPosts } from '@/src/errors'
+import { wrapUntrusted } from '@/src/lib/ai/guardrails/injection'
 import { err, ok, type Result } from '@/src/lib/result'
 import { clipSdText, redactSdPii } from '@/src/lib/servicedesk/ai-prompts'
 import {
@@ -233,7 +234,7 @@ export function buildIdeasPrompt(ctx: AnalysisContext): {
     analysis.insights.map((i) => `- ${i.text}`).join('\n') || '- nenhuma',
     '',
     'Posts do concorrente com mais interações:',
-    topPosts,
+    wrapUntrusted(topPosts, 'social_post'),
   ].join('\n')
 
   return { system, user }

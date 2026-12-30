@@ -28,7 +28,7 @@ export const GUARDRAIL_RULE_LABEL: Record<GuardrailRule, string> = {
   PII_MASKED: 'Dados pessoais mascarados',
   MODEL_FAILOVER: 'Troca de modelo por falha do provedor',
   AUTO_NEEDS_APPROVAL: 'Escrita automática enviada para aprovação',
-  DELETE_NEEDS_APPROVAL: 'Exclusão sempre exige aprovação',
+  DELETE_NEEDS_APPROVAL: 'Esta ação sempre exige aprovação',
   ROUND_LIMIT: 'Limite de etapas da execução atingido',
   TOOL_NOT_ALLOWED: 'Ferramenta fora da lista do agente',
   AUTO_ROLE_RESTRICTED: 'Perfil do responsável não libera o modo automático',

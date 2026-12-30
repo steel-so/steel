@@ -106,3 +106,17 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0088 | [Gate em estágios, imagem única e smoke na homologação](./0088-gate-em-estagios-imagem-unica-e-smoke.md) | Proposta | 2026-12-29 |
 | 0089 | [Modelos GPT-6 e raciocínio desligado nas respostas curtas](./0089-modelos-gpt-6-e-raciocinio-por-chamada.md) | Aceita | 2026-12-29 |
 | 0090 | [Camada de IA sobre o AI SDK da Vercel](./0090-camada-de-ia-sobre-o-ai-sdk.md) | Aceita | 2026-12-29 |
+| 0091 | [A origem do texto decide se a IA pode agir sozinha](./0091-origem-do-texto-decide-a-aprovacao.md) | Aceita | 2026-12-29 |
+| 0092 | [O que a IA nunca faz sozinha](./0092-o-que-a-ia-nunca-faz-sozinha.md) | Aceita | 2026-12-29 |
+| 0093 | [Na resposta automática do WhatsApp, o servidor diz quem é o cliente](./0093-ferramentas-da-resposta-automatica-do-whatsapp.md) | Aceita | 2026-12-29 |
+| 0094 | [O responsável aceita o agente, e a IA pode ser somente leitura](./0094-aceite-do-responsavel-e-ia-somente-leitura.md) | Aceita | 2026-12-29 |
+| 0095 | [O admin diz o que uma ferramenta MCP externa faz](./0095-o-admin-diz-o-que-uma-ferramenta-mcp-faz.md) | Aceita | 2026-12-29 |
+| 0096 | [Uma execução de agente interrompida é retomada sem repetir escrita](./0096-retomada-de-execucoes-de-agentes.md) | Aceita | 2026-12-29 |
+| 0097 | [Uma ferramenta de leitura da IA não grava no banco](./0097-leitura-da-ia-nao-grava.md) | Aceita | 2026-12-29 |
+| 0098 | [A IA lê o banco com um usuário próprio, isolado por workspace](./0098-acesso-da-ia-ao-banco.md) | Aceita | 2026-12-29 |
+| 0099 | [As leituras da IA usam o usuário restrito do banco](./0099-leituras-da-ia-pelo-usuario-restrito.md) | Aceita | 2026-12-29 |
+| 0100 | [Um só loop de ferramentas para toda a IA](./0100-um-so-loop-de-ferramentas.md) | Aceita | 2026-12-29 |
+| 0101 | [Parar a resposta do chat interrompe também no servidor](./0101-parar-a-resposta-do-chat.md) | Aceita | 2026-12-29 |
+| 0102 | [O prompt da IA fica estável para o provedor reaproveitar](./0102-cache-de-prompt.md) | Aceita | 2026-12-29 |
+| 0103 | [A IA grava com um usuário restrito do banco](./0103-escrita-da-ia-com-usuario-restrito.md) | Aceita | 2026-12-29 |
+| 0104 | [Segredos e confirmação humana garantidos pelo banco](./0104-segredos-e-confirmacao-no-banco.md) | Aceita | 2026-12-29 |

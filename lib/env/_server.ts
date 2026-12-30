@@ -94,6 +94,9 @@ const serverEnv = {
   CANVAS_LAB: process.env.CANVAS_LAB,
   SITES_ROOT_DOMAIN: process.env.SITES_ROOT_DOMAIN,
   DATABASE_URL_POOLED: process.env.DATABASE_URL_POOLED,
+  DATABASE_URL_AI_RO: process.env.DATABASE_URL_AI_RO,
+  DATABASE_URL_AI_RW: process.env.DATABASE_URL_AI_RW,
+  AI_RW_MODULES: process.env.AI_RW_MODULES,
   DB_POOL_MAX: process.env.DB_POOL_MAX,
   NEXT_SERVER_ACTIONS_ENCRYPTION_KEY:
     process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY,
@@ -480,6 +483,19 @@ export const serverEnvSchema = z.object({
     (v) => (v === '' ? undefined : v),
     z.url().startsWith('postgresql://').optional(),
   ),
+  // Login of the read tools of the AI, `steel_ai_ro` (ADR 0099). Unset, they
+  // use the login of the application.
+  DATABASE_URL_AI_RO: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url().startsWith('postgresql://').optional(),
+  ),
+  // Login of the write tools of the AI, `steel_ai_rw`, and the modules whose
+  // tools use it, comma-separated (ADR 0103). Both are needed.
+  DATABASE_URL_AI_RW: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url().startsWith('postgresql://').optional(),
+  ),
+  AI_RW_MODULES: z.string().optional(),
   // Connections each process (every app replica, the worker, the realtime)
   // keeps in its pg pool. Kept as a string; `src/lib/db-pool.ts` parses it
   // (default 10).
@@ -640,6 +656,9 @@ export const {
   CANVAS_LAB,
   SITES_ROOT_DOMAIN,
   DATABASE_URL_POOLED,
+  AI_RW_MODULES,
+  DATABASE_URL_AI_RO,
+  DATABASE_URL_AI_RW,
   DB_POOL_MAX,
   NEXT_SERVER_ACTIONS_ENCRYPTION_KEY,
   NEXT_CACHE_TAGS_TIMEOUT_MS,

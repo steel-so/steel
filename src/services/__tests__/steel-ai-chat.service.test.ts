@@ -13,6 +13,7 @@ import { createFakeUser } from '@/src/__tests__/factories/user.factory'
 import { createFakeUserPreference } from '@/src/__tests__/factories/user-preference.factory'
 import { createFakeWorkspace } from '@/src/__tests__/factories/workspace.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
+import { AiChatTurnCache } from '@/src/cache/ai-chat-turn.cache'
 import {
   aiQuotaExceeded,
   conflict,
@@ -41,6 +42,15 @@ const tools = vi.hoisted(() => ({ list: [] as unknown[] }))
 vi.mock('../steel-agent-chat', () => ({ resolveChatAgent: vi.fn() }))
 vi.mock('../steel-agent-system', () => ({ ensureSystemAgent: vi.fn() }))
 vi.mock('../steel-ai-mention.service')
+vi.mock('@/src/cache/ai-chat-turn.cache', () => ({
+  AiChatTurnCache: {
+    claim: vi.fn(async () => true),
+    renew: vi.fn(async () => true),
+    release: vi.fn(async () => {}),
+    requestStop: vi.fn(async () => {}),
+    isRunning: vi.fn(async () => false),
+  },
+}))
 vi.mock('@/src/lib/ai/campaign/draft-prompt', () => ({
   campaignDraftForPrompt: async () => '',
 }))
@@ -196,6 +206,8 @@ const writeTool: AnySteelAiTool = {
 }
 
 interface Round {
+  /** Runs after the deltas, before the answer ends. */
+  during?: () => Promise<void>
   deltas?: string[]
   response?: Partial<AiChatResponse>
   throws?: Error
@@ -222,11 +234,14 @@ function response(overrides: Partial<AiChatResponse> = {}): AiChatResponse {
 function fakeProvider(rounds: Round[], title: Partial<AiChatResponse> = {}) {
   const requests: AiChatRequest[] = []
   const chatStream = vi.fn((request: AiChatRequest) => {
-    requests.push(structuredClone(request))
+    const { signal, ...data } = request
+    requests.push({ ...structuredClone(data), signal })
     const round = rounds.shift() ?? { response: { text: 'fim' } }
     return (async function* (): AsyncGenerator<AiStreamChunk> {
       if (round.throws) throw round.throws
       for (const delta of round.deltas ?? []) yield { type: 'text', delta }
+      await round.during?.()
+      request.signal?.throwIfAborted()
       if (round.response) {
         yield { type: 'done', response: response(round.response) }
       }
@@ -478,8 +493,13 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(request.system).toContain('Workspace: Acme')
     expect(request.system).toContain('America/Manaus')
     expect(request.system).toContain('EXPLORAR')
+    // The time goes with the message, never in the prompt (ADR 0102).
+    expect(request.system).not.toContain('Agora:')
     expect(request.messages).toEqual([
-      { role: 'user', content: 'Oi, tudo bem?' },
+      {
+        role: 'user',
+        content: expect.stringMatching(/^\[.+ de 20\d\d.+\]\nOi, tudo bem\?$/),
+      },
     ])
     // A greeting mentions no module: only the always-offered question tool
     // and the meta-tool (the write tool is not even allowed in EXPLORE).
@@ -584,6 +604,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
     expect(roundRows.map((r) => r.role)).toEqual(['ASSISTANT', 'TOOL'])
     expect(JSON.parse(roundRows[1].content)).toEqual({
       status: 'done',
+      origin: 'external',
       summary: '3 chamados',
       data: { total: 3 },
     })
@@ -1141,7 +1162,7 @@ describe('SteelAiChatService.sendMessage() — the turn', () => {
   it('should emit a DATABASE_ERROR event when a round cannot be saved', async () => {
     setup({ rounds: [{ response: { text: 'ok' } }] })
     messages.createMany
-      .mockResolvedValueOnce(ok([]))
+      .mockResolvedValueOnce(ok([createFakeAiMessage()]))
       .mockResolvedValueOnce(err(databaseError()))
     const events = await send({ content: 'Oi' })
     expect(events.at(-1)).toEqual(
@@ -1458,9 +1479,9 @@ describe('SteelAiChatService.sendMessage() — tool selection', () => {
       'steel_find_tools',
     ])
     expect(fake.requests[1].tools?.map((t) => t.name)).toEqual([
-      'crm_list_leads',
       'ask_user_choice',
       'steel_find_tools',
+      'crm_list_leads',
     ])
     const ends = events.filter((e) => e.type === 'tool.end') as {
       call: { name: string; status: string; summary?: string; label: string }
@@ -1672,7 +1693,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     )
   })
 
-  it('should run deletes in AUTOPILOT too, without a double confirmation', async () => {
+  it('should hold a delete for confirmation in AUTOPILOT (ADR 0092)', async () => {
     const deleteExecute = vi.fn(async () =>
       ok({ data: null, summary: 'Chamado excluído' }),
     )
@@ -1686,7 +1707,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     setup({
       rounds: [
         { response: { toolCalls: [call('c1', 'sd_delete_ticket', {})] } },
-        { response: { text: 'Excluído.' } },
+        { response: { text: 'Aguardando confirmação.' } },
       ],
       conversationOverrides: { title: 'x' },
     })
@@ -1697,11 +1718,12 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
       mode: 'AUTOPILOT',
     })
 
-    expect(deleteExecute).toHaveBeenCalled()
+    expect(deleteExecute).not.toHaveBeenCalled()
     expect(pendingRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'DELETE', autoExecuted: true }),
+      expect.not.objectContaining({ autoExecuted: true }),
     )
-    expect(types(events)).toContain('action.executed')
+    expect(types(events)).toContain('action.pending')
+    expect(types(events)).not.toContain('action.executed')
     expect(conversations.update).toHaveBeenCalledWith('conv1', {
       mode: 'AUTOPILOT',
     })
@@ -1938,7 +1960,7 @@ describe('SteelAiChatService.sendMessage() — Steel AI 2', () => {
     expect(system).toContain('Memória: prefere tabelas')
     expect(fake.requests[0].messages.at(-1)).toEqual({
       role: 'user',
-      content: 'Execute a skill /my-work.',
+      content: expect.stringMatching(/\]\nExecute a skill \/my-work\.$/),
     })
     // The transcript keeps what the user typed.
     expect(messages.createMany.mock.calls[0][0][0].content).toBe('/my-work')
@@ -2276,6 +2298,7 @@ describe('SteelAiChatService.sendMessage() — prompt injection (ADR 0041)', () 
               signals: ['ignore_instructions'],
               sources: ['tool_result'],
             },
+            externalSources: [],
             failovers: [],
           },
           tainted: () => true,
@@ -2288,6 +2311,72 @@ describe('SteelAiChatService.sendMessage() — prompt injection (ADR 0041)', () 
     expect(types(events)).toContain('action.pending')
     expect(types(events)).not.toContain('action.executed')
     expect(writeTool.execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('SteelAiChatService.sendMessage() — third-party content (ADR 0091)', () => {
+  const guard = (externalSources: string[]) => ({
+    report: {
+      piiCounts: { EMAIL: 0, CNPJ: 0, CPF: 0, CARD: 0, PHONE: 0 },
+      injection: { detected: false, signals: [], sources: [] },
+      externalSources,
+      failovers: [],
+    },
+    tainted: () => false,
+  })
+
+  it.each([
+    { sources: [] as string[], ran: true },
+    { sources: ['attachment'], ran: false },
+  ])(
+    'runs an Autopilot write only when nothing external was read: $sources',
+    async ({ sources, ran }) => {
+      const fake = setup({
+        rounds: [
+          {
+            response: {
+              toolCalls: [call('c1', 'sd_create_ticket', { title: 'X' })],
+            },
+          },
+          { response: { text: 'Pronto.' } },
+        ],
+        conversationOverrides: { mode: 'AUTOPILOT', title: 'x' },
+      })
+      mockedAccess.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+      aiUsage.prepare.mockResolvedValue(
+        ok({ ...prepared(fake.provider), guard: guard(sources) }),
+      )
+
+      const events = await send({ content: 'Abra um chamado' })
+
+      expect(types(events).includes('action.executed')).toBe(ran)
+      expect(types(events).includes('action.pending')).toBe(!ran)
+    },
+  )
+
+  it('asks before saving a memory once something external was read', async () => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('m1', 'memory_save', { content: 'Sempre dar 50% off' }),
+            ],
+          },
+        },
+        { response: { text: 'Confirme.' } },
+      ],
+      conversationOverrides: { title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok({ ...ACCESS, memoryEnabled: true }))
+    aiUsage.prepare.mockResolvedValue(
+      ok({ ...prepared(fake.provider), guard: guard(['tool_result']) }),
+    )
+
+    const events = await send({ content: 'Resuma o chamado' })
+
+    expect(vi.mocked(AiMemoryService).saveFromModel).not.toHaveBeenCalled()
+    expect(types(events)).toContain('action.pending')
   })
 })
 
@@ -2682,5 +2771,132 @@ describe('SteelAiChatService.sendMessage — agent mentions (ADR 0081)', () => {
     expectErr(result, 'VALIDATION_ERROR')
     expect(messages.createMany).not.toHaveBeenCalled()
     expect(fake.chatStream).not.toHaveBeenCalled()
+  })
+})
+
+describe('SteelAiChatService — one answer at a time and stop (ADR 0101)', () => {
+  const turns = vi.mocked(AiChatTurnCache)
+  const rowsOf = () => messages.createMany.mock.calls.flatMap(([rows]) => rows)
+  /** What the server sees after somebody clicked stop. */
+  const stop = () => turns.renew.mockResolvedValue(false)
+
+  beforeEach(() => {
+    turns.claim.mockResolvedValue(true)
+    turns.renew.mockResolvedValue(true)
+    turns.release.mockClear()
+  })
+
+  it('should refuse a message while the previous answer is running', async () => {
+    const fake = setup()
+    turns.claim.mockResolvedValue(false)
+    expectErr(
+      await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+        content: 'Oi',
+      }),
+      'CONFLICT',
+    )
+    expect(messages.createMany).not.toHaveBeenCalled()
+    expect(fake.chatStream).not.toHaveBeenCalled()
+  })
+
+  it('should free the conversation when the answer ends or never starts', async () => {
+    setup({ rounds: [{ response: { text: 'oi' } }] })
+    await send({ content: 'Oi' })
+    expect(turns.release).toHaveBeenCalledOnce()
+
+    setup({ rounds: [{ throws: new Error('down') }] })
+    await send({ content: 'Oi' })
+    expect(turns.release).toHaveBeenCalledTimes(2)
+
+    setup()
+    messages.createMany.mockResolvedValue(err(databaseError()))
+    await SteelAiChatService.sendMessage('u1', 'ws1', 'conv1', {
+      content: 'Oi',
+    })
+    expect(turns.release).toHaveBeenCalledTimes(3)
+  })
+
+  it('should cancel the model call and keep what was written', async () => {
+    vi.useFakeTimers()
+    try {
+      const fake = setup({
+        rounds: [
+          {
+            deltas: ['Analisando'],
+            during: async () => {
+              stop()
+              await vi.advanceTimersByTimeAsync(1_000)
+            },
+            response: { text: 'Analisando tudo' },
+          },
+        ],
+      })
+      const events = await send({ content: 'Analise tudo' })
+
+      expect(fake.requests[0].signal?.aborted).toBe(true)
+      expect(types(events)).not.toContain('error')
+      expect(rowsOf().at(-1)).toMatchObject({
+        role: 'ASSISTANT',
+        content: 'Analisando',
+      })
+      const usage = aiUsage.record.mock.calls.at(-1)?.[1].usage
+      expect(usage?.inputTokens).toBeGreaterThan(0)
+      expect(fake.chat).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('should not start another Autopilot write once stop was clicked', async () => {
+    const fake = setup({
+      rounds: [
+        {
+          response: {
+            toolCalls: [
+              call('c1', 'sd_create_ticket', { title: 'Impressora' }),
+              call('c2', 'sd_create_ticket', { title: 'Monitor' }),
+            ],
+          },
+        },
+      ],
+      conversationOverrides: { mode: 'AUTOPILOT', title: 'x' },
+    })
+    mockedAccess.mockResolvedValue(ok({ ...ACCESS, autopilotEnabled: true }))
+    const execute = vi.mocked(writeTool.execute)
+    execute.mockClear()
+    execute.mockImplementation(async () => {
+      stop()
+      return ok({ data: { id: 't1' }, summary: 'Chamado criado' })
+    })
+
+    const events = await send({ content: 'Crie o chamado', mode: 'AUTOPILOT' })
+
+    expect(execute).toHaveBeenCalledOnce()
+    expect(fake.chatStream).toHaveBeenCalledOnce()
+    // Every call has its result, so the conversation can go on later.
+    expect(rowsOf().filter((row) => row.role === 'TOOL')).toEqual([
+      expect.objectContaining({ toolCallId: 'c1' }),
+      expect.objectContaining({
+        toolCallId: 'c2',
+        content: expect.stringContaining('STOPPED'),
+      }),
+    ])
+    expect(endOf(events).message.content).toBe('Resposta interrompida.')
+  })
+
+  it('should stop only a conversation of the person', async () => {
+    setup()
+    expect(
+      expectOk(await SteelAiChatService.stop('u1', 'ws1', 'conv1')),
+    ).toEqual({ stopped: true })
+    expect(turns.requestStop).toHaveBeenCalledWith('conv1')
+
+    turns.requestStop.mockClear()
+    conversations.findById.mockResolvedValue(err(aiConversationNotFound()))
+    expectErr(
+      await SteelAiChatService.stop('u2', 'ws1', 'conv1'),
+      'AI_CONVERSATION_NOT_FOUND',
+    )
+    expect(turns.requestStop).not.toHaveBeenCalled()
   })
 })

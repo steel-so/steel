@@ -14,6 +14,7 @@ import {
 } from '@/src/errors'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
 import { err, ok, type Result } from '@/src/lib/result'
+import { withCredentials } from '@/src/lib/whatsapp/connection-credentials'
 import { readWorkspaceMedia } from '@/src/lib/whatsapp/media'
 import { metaNumberQualityOf } from '@/src/lib/whatsapp/meta-number-quality'
 import {
@@ -210,9 +211,10 @@ function sameButtonShape(
 }
 
 async function metaCredentials(
-  connection: WhatsAppConnection,
+  line: WhatsAppConnection,
   unsupportedMessage: string,
 ): Promise<Result<{ wabaId: string; accessToken: string }>> {
+  const connection = await withCredentials(line)
   if (
     connection.provider !== 'META' ||
     !connection.metaWabaId ||

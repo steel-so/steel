@@ -287,6 +287,7 @@ describe('SteelMcpServerService.update', () => {
     )
     expect(repo.update.mock.calls[0][1]).toEqual({
       allowedTools: ['list_issues'],
+      suspendedTools: [],
     })
     expectErr(
       await SteelMcpServerService.update('u1', 'ws1', 's1', {
@@ -294,6 +295,45 @@ describe('SteelMcpServerService.update', () => {
       }),
       'STEEL_MCP_SERVER_INVALID',
     )
+  })
+
+  it('should let the admin mark reads, only among the tools of the server', async () => {
+    expectOk(
+      await SteelMcpServerService.update('u1', 'ws1', 's1', {
+        readOnlyTools: ['list_issues'],
+      }),
+    )
+    expect(repo.update.mock.calls[0][1]).toEqual({
+      readOnlyTools: ['list_issues'],
+    })
+    expectErr(
+      await SteelMcpServerService.update('u1', 'ws1', 's1', {
+        readOnlyTools: ['nope'],
+      }),
+      'STEEL_MCP_SERVER_INVALID',
+    )
+  })
+
+  it('should release a suspended tool only when it was reviewed', async () => {
+    repo.findById.mockResolvedValue(
+      ok(createFakeSteelMcpServer({ suspendedTools: ['list_issues'] })),
+    )
+    const allowedTools = ['list_issues', 'create_issue']
+    expectErr(
+      await SteelMcpServerService.update('u1', 'ws1', 's1', { allowedTools }),
+      'STEEL_MCP_SERVER_INVALID',
+    )
+    expect(repo.update).not.toHaveBeenCalled()
+    expectOk(
+      await SteelMcpServerService.update('u1', 'ws1', 's1', {
+        allowedTools,
+        reviewedTools: ['list_issues'],
+      }),
+    )
+    expect(repo.update.mock.calls[0][1]).toEqual({
+      allowedTools,
+      suspendedTools: [],
+    })
   })
 
   it('should drop the allow-list and cache when the URL changes', async () => {
@@ -308,6 +348,8 @@ describe('SteelMcpServerService.update', () => {
     expect(repo.update.mock.calls[0][1]).toEqual({
       url: 'https://other.example.com/mcp',
       allowedTools: [],
+      readOnlyTools: [],
+      suspendedTools: [],
       toolsCache: [],
       discoveredAt: null,
     })
@@ -355,10 +397,34 @@ describe('SteelMcpServerService.update', () => {
 })
 
 describe('SteelMcpServerService.refresh', () => {
+  it('should suspend a released tool whose definition changed', async () => {
+    repo.findById.mockResolvedValue(
+      ok(
+        createFakeSteelMcpServer({
+          allowedTools: ['list_issues', 'create_issue'],
+          readOnlyTools: ['list_issues', 'create_issue'],
+          toolsCache: [{ ...REMOTE[0], description: 'Outra' }, REMOTE[1]],
+        }),
+      ),
+    )
+    const dto = expectOk(await SteelMcpServerService.refresh('u1', 'ws1', 's1'))
+    expect(repo.update.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        allowedTools: ['create_issue'],
+        readOnlyTools: ['create_issue'],
+        suspendedTools: ['list_issues'],
+      }),
+    )
+    expect(dto.tools[0]).toEqual(
+      expect.objectContaining({ allowed: false, suspended: true }),
+    )
+  })
+
   it('should rediscover the tools, prune the allow-list and audit', async () => {
     repo.findById.mockResolvedValue(
       ok(
         createFakeSteelMcpServer({
+          toolsCache: REMOTE,
           allowedTools: ['list_issues', 'removed_tool'],
           encryptedAuthValue: 'enc(Bearer z)',
         }),

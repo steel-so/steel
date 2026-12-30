@@ -2,6 +2,7 @@ import 'server-only'
 import type { WhatsAppConnection } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
+import { withCredentials } from './connection-credentials'
 import { META_GRAPH_BASE_URL, type MetaCredentials } from './meta-client'
 import { isWhatsAppPhone } from './phone'
 import { type ZapiCredentials, zapiErrorMessage } from './zapi-client'
@@ -347,8 +348,9 @@ export function createZapiBlockClient(
  * provider (site widget, credentials missing).
  */
 export async function resolveBlockClient(
-  connection: WhatsAppConnection,
+  line: WhatsAppConnection,
 ): Promise<ProviderBlockClient | null> {
+  const connection = await withCredentials(line)
   if (connection.provider === 'ZAPI') {
     if (!connection.zapiInstanceId || !connection.encryptedZapiToken) {
       return null

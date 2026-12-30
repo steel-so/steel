@@ -1,6 +1,7 @@
 import 'server-only'
 import type { WhatsAppConnection } from '@prisma/client'
 import { decryptConnectionSecret } from '@/src/lib/crypto'
+import { withCredentials } from './connection-credentials'
 import { MetaApiError, type MetaCredentials, metaRequest } from './meta-client'
 
 /** Template totals Meta reports for a period (Marketing Messages Lite). */
@@ -89,8 +90,9 @@ function count(value: unknown): number {
 
 /** Meta credentials of a connection, or null when it isn't a Meta one. */
 export async function metaCredentialsOf(
-  connection: WhatsAppConnection,
+  line: WhatsAppConnection,
 ): Promise<MetaCredentials | null> {
+  const connection = await withCredentials(line)
   if (
     connection.provider !== 'META' ||
     !connection.metaPhoneNumberId ||

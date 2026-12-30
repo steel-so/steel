@@ -113,7 +113,7 @@ describe('Steel AI attachments', () => {
 
   it('should truncate a document block with a note', () => {
     expect(documentBlock('a"b.txt', 'abc', 10)).toBe(
-      '<anexo nome="a\'b.txt">\nabc\n</anexo>',
+      '<anexo nome="a\'b.txt">\n<untrusted_content source="attachment">\nabc\n</untrusted_content>\n</anexo>',
     )
     expect(documentBlock('a.txt', 'abcdef', 3)).toContain(
       'conteúdo truncado: 3 caracteres omitidos',
@@ -153,7 +153,9 @@ describe('Steel AI attachments', () => {
       url?: string
     }[]
     expect(text.text?.startsWith(AI_ATTACHMENT_ONLY_PROMPT)).toBe(true)
-    expect(text.text).toContain('<anexo nome="n.txt">\nnota\n</anexo>')
+    expect(text.text).toContain(
+      '<untrusted_content source="attachment">\nnota\n</untrusted_content>',
+    )
     expect(image).toEqual({
       type: 'image',
       url: `data:image/png;base64,${Buffer.from('img').toString('base64')}`,
@@ -171,7 +173,9 @@ describe('Steel AI attachments', () => {
       },
     ]) as { type: string; text: string }[]
     expect(parts).toHaveLength(1)
-    expect(parts[0].text).toBe('Resuma\n\n<anexo nome="vazio.txt">\n\n</anexo>')
+    expect(parts[0].text).toBe(
+      'Resuma\n\n<anexo nome="vazio.txt">\n<untrusted_content source="attachment">\n\n</untrusted_content>\n</anexo>',
+    )
   })
 
   it('should respect the per-document and per-message budgets', () => {

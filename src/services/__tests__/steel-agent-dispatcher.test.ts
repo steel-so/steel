@@ -48,6 +48,7 @@ const scheduled = (
 
 beforeEach(() => {
   runs.listOverdueActions.mockResolvedValue(ok([]))
+  runs.listStuck.mockResolvedValue(ok([]))
   agents.listScheduled.mockResolvedValue(ok([scheduled()]))
   agents.claimOccurrence.mockResolvedValue(ok(true))
   agents.listByEvent.mockResolvedValue(ok([]))
@@ -64,6 +65,28 @@ beforeEach(() => {
   steps.updateByPendingAction.mockResolvedValue(ok(1))
 })
 
+describe('runSteelAgentTick — stuck runs', () => {
+  it('should hand them back to the queue once', async () => {
+    agents.listScheduled.mockResolvedValue(ok([]))
+    runs.listStuck.mockResolvedValue(ok(['stuck1', 'stuck2']))
+    enqueue.mockResolvedValueOnce(ok(true))
+    enqueue.mockResolvedValueOnce(err(databaseError('x')))
+    expect(await runSteelAgentTick(NOW)).toMatchObject({
+      recovered: 1,
+      errors: 1,
+    })
+    expect(enqueue).toHaveBeenCalledWith('stuck1', { recovery: true })
+  })
+
+  it('should keep the schedule going when the lookup fails', async () => {
+    runs.listStuck.mockResolvedValue(err(databaseError('x')))
+    expect(await runSteelAgentTick(NOW)).toMatchObject({
+      dispatched: 1,
+      errors: 1,
+    })
+  })
+})
+
 describe('runSteelAgentTick — schedule', () => {
   it('should dispatch a due occurrence once (claim + run + enqueue)', async () => {
     const result = await runSteelAgentTick(NOW)
@@ -71,6 +94,7 @@ describe('runSteelAgentTick — schedule', () => {
       considered: 1,
       dispatched: 1,
       expired: 0,
+      recovered: 0,
       errors: 0,
     })
     const occurrence = new Date('2026-10-06T12:00:00.000Z')
@@ -139,6 +163,7 @@ describe('runSteelAgentTick — schedule', () => {
       considered: 3,
       dispatched: 0,
       expired: 0,
+      recovered: 0,
       errors: 3,
     })
   })
@@ -154,6 +179,7 @@ describe('runSteelAgentTick — schedule', () => {
       considered: 0,
       dispatched: 0,
       expired: 0,
+      recovered: 0,
       errors: 0,
     })
   })

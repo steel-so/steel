@@ -75,6 +75,7 @@ export const ProfileService = {
       workspaceId,
       name: input.name,
       permissions: sanitizePermissions(input.permissions),
+      ...(input.aiReadOnly !== undefined && { aiReadOnly: input.aiReadOnly }),
     })
     if (!created.ok) return created
     return ok(toProfileDTO(created.value))
@@ -111,6 +112,7 @@ export const ProfileService = {
       ...(input.permissions !== undefined && {
         permissions: sanitizePermissions(input.permissions),
       }),
+      ...(input.aiReadOnly !== undefined && { aiReadOnly: input.aiReadOnly }),
     })
     if (!updated.ok) return updated
     return ok(toProfileDTO(updated.value))

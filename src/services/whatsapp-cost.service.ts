@@ -3,6 +3,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logFields } from '@/lib/axiom/log-fields'
 import { logger } from '@/lib/axiom/logger'
 import { notFound, whatsappPriceNotFound } from '@/src/errors'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   BILLABLE_CATEGORIES,
@@ -142,57 +143,74 @@ export const WhatsAppCostService = {
     providerMessageId?: string | null
     now?: Date
   }): Promise<void> {
-    const { connection } = input
-    try {
-      // The ServiceDesk line is another product: not part of this analysis.
-      if (connection.module !== 'COMMUNICATION') return
-      const now = input.now ?? new Date()
-      const context = input.context ?? {}
-      const paid = connection.provider === 'META' && input.kind === 'TEMPLATE'
-      const category = paid
-        ? normalizeTemplateCategory(context.templateCategory)
-        : ('SERVICE' as const)
-      const country = countryFromWaId(input.to)
+    return runAsSystem(async () => {
+      const { connection } = input
+      try {
+        // The ServiceDesk line is another product: not part of this analysis.
+        if (connection.module !== 'COMMUNICATION') return
+        const now = input.now ?? new Date()
+        const context = input.context ?? {}
+        const paid = connection.provider === 'META' && input.kind === 'TEMPLATE'
+        const category = paid
+          ? normalizeTemplateCategory(context.templateCategory)
+          : ('SERVICE' as const)
+        const country = countryFromWaId(input.to)
 
-      let unitPrice = 0
-      let currency = DEFAULT_CURRENCY
-      if (paid) {
-        const stored = await WhatsAppCostRepository.listPrices(
-          connection.workspaceId,
-        )
-        const rows =
-          stored.ok && stored.value.length > 0
-            ? toPriceRows(stored.value)
-            : referencePriceRows()
-        const price = resolveUnitPrice(rows, category, country, now, {
-          lite: context.viaMarketingLite === true,
+        let unitPrice = 0
+        let currency = DEFAULT_CURRENCY
+        if (paid) {
+          const stored = await WhatsAppCostRepository.listPrices(
+            connection.workspaceId,
+          )
+          const rows =
+            stored.ok && stored.value.length > 0
+              ? toPriceRows(stored.value)
+              : referencePriceRows()
+          const price = resolveUnitPrice(rows, category, country, now, {
+            lite: context.viaMarketingLite === true,
+          })
+          unitPrice = price.unitPrice
+          currency = price.currency
+        }
+        const estimatedCost = multiplyMoney(unitPrice, 1)
+
+        const saved = await WhatsAppCostRepository.createEntry({
+          workspaceId: connection.workspaceId,
+          connectionId: connection.id,
+          provider: connection.provider,
+          occurredAt: now,
+          category,
+          kind: paid ? 'TEMPLATE' : 'SERVICE',
+          source: (context.source ?? 'OTHER') as WhatsAppCostSource,
+          country,
+          currency,
+          broadcastId: context.broadcastId ?? null,
+          aiCampaignId: context.aiCampaignId ?? null,
+          conversationId: context.conversationId ?? null,
+          userId: context.userId ?? null,
+          quantity: 1,
+          unitPrice,
+          estimatedCost,
+          viaMarketingLite: paid && context.viaMarketingLite === true,
+          providerMessageId: input.providerMessageId ?? null,
         })
-        unitPrice = price.unitPrice
-        currency = price.currency
-      }
-      const estimatedCost = multiplyMoney(unitPrice, 1)
-
-      const saved = await WhatsAppCostRepository.createEntry({
-        workspaceId: connection.workspaceId,
-        connectionId: connection.id,
-        provider: connection.provider,
-        occurredAt: now,
-        category,
-        kind: paid ? 'TEMPLATE' : 'SERVICE',
-        source: (context.source ?? 'OTHER') as WhatsAppCostSource,
-        country,
-        currency,
-        broadcastId: context.broadcastId ?? null,
-        aiCampaignId: context.aiCampaignId ?? null,
-        conversationId: context.conversationId ?? null,
-        userId: context.userId ?? null,
-        quantity: 1,
-        unitPrice,
-        estimatedCost,
-        viaMarketingLite: paid && context.viaMarketingLite === true,
-        providerMessageId: input.providerMessageId ?? null,
-      })
-      if (!saved.ok) {
+        if (!saved.ok) {
+          logger.warn(
+            'whatsapp.cost.record_failed',
+            logFields(
+              {
+                component: 'WhatsAppCostService',
+                workspaceId: connection.workspaceId,
+              },
+              { reason: saved.error.code },
+            ),
+          )
+          return
+        }
+        if (estimatedCost > 0) {
+          await WhatsAppCostService.evaluateBudget(connection.workspaceId, now)
+        }
+      } catch (error) {
         logger.warn(
           'whatsapp.cost.record_failed',
           logFields(
@@ -200,26 +218,11 @@ export const WhatsAppCostService = {
               component: 'WhatsAppCostService',
               workspaceId: connection.workspaceId,
             },
-            { reason: saved.error.code },
+            { reason: error instanceof Error ? error.message : String(error) },
           ),
         )
-        return
       }
-      if (estimatedCost > 0) {
-        await WhatsAppCostService.evaluateBudget(connection.workspaceId, now)
-      }
-    } catch (error) {
-      logger.warn(
-        'whatsapp.cost.record_failed',
-        logFields(
-          {
-            component: 'WhatsAppCostService',
-            workspaceId: connection.workspaceId,
-          },
-          { reason: error instanceof Error ? error.message : String(error) },
-        ),
-      )
-    }
+    })
   },
 
   /**

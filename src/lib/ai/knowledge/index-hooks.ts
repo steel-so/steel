@@ -1,4 +1,5 @@
 import { logger } from '@/lib/axiom/logger'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { AiIndexJob } from '@/src/lib/queue/jobs'
 import { getAiIndexQueue } from '@/src/lib/queue/queues'
 import type { SearchEntityType } from '@/src/lib/search/search-entities'
@@ -92,7 +93,11 @@ export async function scheduleKnowledgeIndex(
 }
 
 /** Drops the source(s) from the index now (hard or soft delete). */
-export async function removeKnowledgeSource(
+export function removeKnowledgeSource(...args: Parameters<typeof dropSource>) {
+  return runAsSystem(() => dropSource(...args))
+}
+
+async function dropSource(
   sourceType: KnowledgeSourceType,
   workspaceId: string,
   sourceId: string | readonly string[],

@@ -10,10 +10,15 @@ import {
   aiPendingActionNotFound,
   aiPendingActionNotPending,
   aiToolNotAllowed,
+  steelAgentOwnerPending,
   steelAgentRunNotFound,
   steelAgentsPaused,
 } from '@/src/errors/app-error'
-import { isToolAllowed, resolveToolAccess } from '@/src/lib/ai/tools/registry'
+import {
+  isToolAllowed,
+  narrowToAgent,
+  resolveToolAccess,
+} from '@/src/lib/ai/tools/registry'
 import { err, ok, type Result } from '@/src/lib/result'
 import { enqueueSteelAgentRun } from '@/src/lib/steel-agents/enqueue'
 import { readMentionPrincipal } from '@/src/lib/steel-agents/mention'
@@ -153,6 +158,7 @@ export const SteelAgentApprovalService = {
     if (!ownerId) {
       return err(aiToolNotAllowed('O agente está sem responsável'))
     }
+    if (!run.agent.ownerAcceptedAt) return err(steelAgentOwnerPending())
     const access = await resolveToolAccess(ownerId, workspaceId)
     if (!access.ok) {
       return err(
@@ -162,13 +168,14 @@ export const SteelAgentApprovalService = {
       )
     }
     if (!access.value.agentModeEnabled) return err(aiAgentModeDisabled())
+    const agentAccess = narrowToAgent(access.value, run.agent)
     const resolved = await resolveAgentTool(workspaceId, action.toolName)
     if (!resolved.ok) return resolved
     const tool = resolved.value
     const stillAllowed = run.agent.tools.some(
       (t) => t.toolName === action.toolName,
     )
-    if (!tool || !stillAllowed || !isToolAllowed(tool, access.value, 'AGENT')) {
+    if (!tool || !stillAllowed || !isToolAllowed(tool, agentAccess, 'AGENT')) {
       return err(aiToolNotAllowed())
     }
 

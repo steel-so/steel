@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
+import { previewTool } from '@/src/lib/ai/tools/preview'
 import {
   type AiToolAccess,
   aiActionSource,
@@ -220,7 +221,7 @@ export async function createVoiceTools(input: VoiceToolsInput): Promise<{
       state.previewedTitle === normalizeTitle(title)
     if (!confirmed) {
       const preview = createTool.preview
-        ? await createTool.preview(ctx, parsed.value)
+        ? await previewTool(createTool, ctx, parsed.value)
         : null
       if (preview && !preview.ok) {
         return failure('Não consegui preparar o chamado. Transfira o cliente.')
