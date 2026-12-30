@@ -7,7 +7,7 @@ import type {
   WhatsAppCrmCompanyDTO,
 } from '@/types/whatsapp-conversation'
 import type { WhatsAppPhoneCallDTO } from '@/types/whatsapp-phone-call'
-import { apiFetch } from './_fetch'
+import { apiFetch, apiFetchPages } from './_fetch'
 
 const CONVERSATIONS_KEY = (
   workspaceId: string,
