@@ -160536,7 +160536,7 @@
                                           },
                                           "variable": {
                                             "type": "string",
-                                            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                                            "pattern": "^[a-z][a-z0-9_]{0,71}$"
                                           },
                                           "operator": {
                                             "type": "string",
@@ -292032,7 +292032,7 @@
                                   },
                                   "variable": {
                                     "type": "string",
-                                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                                    "pattern": "^[a-z][a-z0-9_]{0,71}$"
                                   },
                                   "operator": {
                                     "type": "string",

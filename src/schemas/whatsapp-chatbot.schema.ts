@@ -94,10 +94,13 @@ const VariableNameSchema = z
     'Este nome de variável é reservado',
   )
 
-/** Variable read by a condition: any name, reserved ones included. */
+/**
+ * Variable read by a condition: any name, reserved ones and contact fields
+ * (`campo_` + a key of up to 66 characters) included.
+ */
 const VariableRefSchema = z
   .string()
-  .regex(/^[a-z][a-z0-9_]{0,31}$/, 'Nome de variável inválido')
+  .regex(/^[a-z][a-z0-9_]{0,71}$/, 'Nome de variável inválido')
 
 const MessageTextSchema = z
   .string()

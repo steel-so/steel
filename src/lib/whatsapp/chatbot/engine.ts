@@ -186,6 +186,11 @@ export interface ChatbotContext {
    * never enters the flow variables, which every member can read.
    */
   readContactField?: (fieldId: string) => Promise<string | null>
+  /**
+   * Contact fields by variable name (`campo_*`), readable in texts and
+   * conditions. Like the CPF, they never enter the saved variables.
+   */
+  contactFields?: Record<string, string>
 }
 
 export interface ChatbotInput {
@@ -299,7 +304,7 @@ type Step =
     }
 
 function pushText(run: Run, text: string | undefined) {
-  const rendered = text ? interpolate(text, run.variables).trim() : ''
+  const rendered = text ? interpolate(text, readableValues(run)).trim() : ''
   if (rendered) run.outputs.push({ kind: 'text', text: rendered })
 }
 
@@ -324,8 +329,14 @@ function cpfMissing(run: Run, node: ChatbotNodeOf<'verify-cpf'>): Step {
   }
 }
 
+/** What texts and conditions read; a flow variable wins over a field. */
+function readableValues(run: Run): Record<string, string> {
+  return { ...run.ctx.contactFields, ...run.variables }
+}
+
 async function visit(run: Run, node: ChatbotNode): Promise<Step> {
   const { flow, variables } = run
+  const values = readableValues(run)
   switch (node.type) {
     case 'start':
       return { kind: 'goto', nodeId: targetOf(flow, node.id, 'next') }
@@ -333,7 +344,7 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
       pushText(run, node.data.text)
       return { kind: 'goto', nodeId: targetOf(flow, node.id, 'next') }
     case 'menu':
-      run.outputs.push(renderMenu(node, variables))
+      run.outputs.push(renderMenu(node, values))
       return {
         kind: 'wait',
         awaiting: { kind: 'menu', nodeId: node.id, attempts: 0 },
@@ -352,14 +363,14 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
         awaiting: { kind: 'verify-cpf', nodeId: node.id, attempts: 0 },
       }
     case 'set-variable':
-      variables[node.data.variable] = interpolate(node.data.value, variables)
+      variables[node.data.variable] = interpolate(node.data.value, values)
       return { kind: 'goto', nodeId: targetOf(flow, node.id, 'next') }
     case 'condition': {
       const hit = node.data.branches.find((branch) =>
         evaluateCondition(
           branch.operator,
-          variables[branch.variable] ?? '',
-          interpolate(branch.value, variables),
+          values[branch.variable] ?? '',
+          interpolate(branch.value, values),
         ),
       )
       return {
@@ -369,11 +380,11 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
     }
     case 'webhook': {
       const response = await run.ctx.callWebhook({
-        url: interpolate(node.data.url, variables),
+        url: interpolate(node.data.url, values),
         method: node.data.method,
         body:
           node.data.method === 'POST' && node.data.body
-            ? interpolateJson(node.data.body, variables)
+            ? interpolateJson(node.data.body, values)
             : undefined,
       })
       if (!response.ok) {
@@ -391,10 +402,10 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
     }
     case 'send-form': {
       const bodyText = node.data.bodyText
-        ? interpolate(node.data.bodyText, variables).trim()
+        ? interpolate(node.data.bodyText, values).trim()
         : ''
       const fallbackText = node.data.fallbackText
-        ? interpolate(node.data.fallbackText, variables).trim()
+        ? interpolate(node.data.fallbackText, values).trim()
         : ''
       run.outputs.push({
         kind: 'form',
@@ -413,19 +424,19 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
         node.type === 'create-lead'
           ? {
               kind: 'create-lead',
-              name: interpolate(node.data.name, variables).trim(),
-              phone: interpolate(node.data.phone, variables).trim(),
-              email: interpolate(node.data.email ?? '', variables).trim(),
-              company: interpolate(node.data.company ?? '', variables).trim(),
-              origin: interpolate(node.data.origin, variables).trim(),
+              name: interpolate(node.data.name, values).trim(),
+              phone: interpolate(node.data.phone, values).trim(),
+              email: interpolate(node.data.email ?? '', values).trim(),
+              company: interpolate(node.data.company ?? '', values).trim(),
+              origin: interpolate(node.data.origin, values).trim(),
             }
           : {
               kind: 'open-ticket',
               ticketType: node.data.ticketType,
-              title: interpolate(node.data.title, variables).trim(),
+              title: interpolate(node.data.title, values).trim(),
               description: interpolate(
                 node.data.description ?? '',
-                variables,
+                values,
               ).trim(),
             }
       const response = run.ctx.runAction
@@ -622,7 +633,8 @@ function invalidAnswer(
     }
   }
   pushText(run, retryText)
-  if (node.type === 'menu') run.outputs.push(renderMenu(node, run.variables))
+  if (node.type === 'menu')
+    run.outputs.push(renderMenu(node, readableValues(run)))
   const awaiting: ChatbotAwaiting = { ...pending, attempts }
   return {
     state: { started: true, awaiting, variables: run.variables },

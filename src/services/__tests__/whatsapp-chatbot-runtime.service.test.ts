@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFakeCrmCustomFieldValue } from '@/src/__tests__/factories/crm-custom-field.factory'
+import {
+  createFakeCrmCustomFieldDefinition,
+  createFakeCrmCustomFieldValue,
+} from '@/src/__tests__/factories/crm-custom-field.factory'
 import {
   createFakeChatbot,
   createFakeChatbotSession,
@@ -85,7 +88,10 @@ import {
   getWhatsappChatbotQueue,
 } from '@/src/lib/queue/queues'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
-import { CrmCustomFieldValueRepository } from '@/src/repositories/crm-custom-field.repository'
+import {
+  CrmCustomFieldDefinitionRepository,
+  CrmCustomFieldValueRepository,
+} from '@/src/repositories/crm-custom-field.repository'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
 import { WhatsAppChatbotRepository } from '@/src/repositories/whatsapp-chatbot.repository'
@@ -118,6 +124,7 @@ const messageRepo = vi.mocked(WhatsAppMessageRepository)
 const contactRepo = vi.mocked(WhatsAppContactRepository)
 const aiConfigRepo = vi.mocked(WhatsAppAiConfigRepository)
 const teamRepo = vi.mocked(WhatsAppButtonActionRepository)
+const fieldRepo = vi.mocked(CrmCustomFieldDefinitionRepository)
 const fieldValueRepo = vi.mocked(CrmCustomFieldValueRepository)
 const send = vi.mocked(WhatsAppSend)
 const dispatch = vi.mocked(WhatsAppFlowDispatchService)
@@ -1052,6 +1059,64 @@ describe('runStep()', () => {
       crossEngine.openTicket.mockResolvedValue(err(databaseError('falhou')))
       expectOk(await WhatsAppChatbotRuntimeService.runStep(step))
       expect(sentTexts()).toEqual(['Falhou'])
+    })
+  })
+
+  describe('contact fields in messages', () => {
+    const position = { x: 0, y: 0 }
+    const billFlow: ChatbotFlow = {
+      nodes: [
+        { id: 'start', type: 'start', position, data: {} },
+        {
+          id: 'end',
+          type: 'end',
+          position,
+          data: { text: 'R$ {{campo_valor}}', closeConversation: false },
+        },
+      ],
+      edges: [
+        { id: 'a', source: 'start', sourceHandle: 'next', target: 'end' },
+      ],
+    }
+
+    beforeEach(() => {
+      prepare({ flow: billFlow, text: 'oi' })
+      contactRepo.findManyByWaIds.mockResolvedValue(ok([]))
+      fieldRepo.listByWorkspace.mockResolvedValue(
+        ok([
+          createFakeCrmCustomFieldDefinition({
+            id: 'f1',
+            entity: 'WHATSAPP_CONTACT',
+            key: 'valor',
+            type: 'TEXT',
+          }),
+        ]),
+      )
+    })
+
+    it('sends the value saved on the contact', async () => {
+      fieldValueRepo.listByRecords.mockResolvedValue(
+        ok([
+          createFakeCrmCustomFieldValue({
+            definitionId: 'f1',
+            recordId: 'ct1',
+            value: '350,00',
+          }),
+        ]),
+      )
+      expectOk(await WhatsAppChatbotRuntimeService.runStep(step))
+      expect(send.text.mock.calls.map(([, input]) => input.text)).toEqual([
+        'R$ 350,00',
+      ])
+    })
+
+    it('sends nothing and fails the step when the fields cannot be read', async () => {
+      fieldValueRepo.listByRecords.mockResolvedValue(dbErr())
+      expectErr(
+        await WhatsAppChatbotRuntimeService.runStep(step),
+        'DATABASE_ERROR',
+      )
+      expect(send.text).not.toHaveBeenCalled()
     })
   })
 

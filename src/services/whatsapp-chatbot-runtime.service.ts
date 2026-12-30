@@ -14,6 +14,10 @@ import {
 import { err, ok, type Result } from '@/src/lib/result'
 import { whatsappCandidates } from '@/src/lib/servicedesk/document'
 import {
+  contactFieldReferences,
+  contactFieldValues,
+} from '@/src/lib/whatsapp/chatbot/contact-fields'
+import {
   type ChatbotActionRequest,
   type ChatbotActionResponse,
   type ChatbotContext,
@@ -33,7 +37,10 @@ import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import { parseStoredFlow } from '@/src/mappers/whatsapp-chatbot.mapper'
 import { toWhatsAppConversationDTO } from '@/src/mappers/whatsapp-conversation.mapper'
 import { toWhatsAppMessageDTO } from '@/src/mappers/whatsapp-message.mapper'
-import { CrmCustomFieldValueRepository } from '@/src/repositories/crm-custom-field.repository'
+import {
+  CrmCustomFieldDefinitionRepository,
+  CrmCustomFieldValueRepository,
+} from '@/src/repositories/crm-custom-field.repository'
 import { dbError } from '@/src/repositories/db-error'
 import { WhatsAppAiConfigRepository } from '@/src/repositories/whatsapp-ai-config.repository'
 import { WhatsAppButtonActionRepository } from '@/src/repositories/whatsapp-button-action.repository'
@@ -50,6 +57,7 @@ import {
 } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppConversationEventRepository } from '@/src/repositories/whatsapp-conversation-event.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
+import type { ChatbotFlow } from '@/src/schemas/whatsapp-chatbot.schema'
 import { assertMember } from './authz'
 import { WhatsAppBusinessHoursService } from './whatsapp-business-hours.service'
 import { emitWhatsAppConversationWaiting } from './whatsapp-conversation-waiting'
@@ -597,23 +605,51 @@ async function runChatbotAction(
 
 /**
  * Meta may report a Brazilian mobile without the ninth digit while the
- * spreadsheet that brought the field has it, which leaves two contacts for
- * one number: the value is read from either, this contact's own first. A read
- * failure counts as "no value", so a check never passes by accident.
+ * spreadsheet that brought the fields has it, which leaves two contacts for
+ * one number: values are read from either, this contact's own first.
  */
+async function sameNumberContactIds(
+  contact: WhatsAppContact,
+  workspaceId: string,
+): Promise<Result<string[]>> {
+  const found = await WhatsAppContactRepository.findManyByWaIds(
+    workspaceId,
+    whatsappCandidates(contact.waId),
+  )
+  if (!found.ok) return found
+  return ok([...new Set([contact.id, ...found.value.map((row) => row.id)])])
+}
+
+/** Fields the flow mentions; nothing is read when it mentions none. */
+async function loadContactFields(
+  contact: WhatsAppContact,
+  workspaceId: string,
+  flow: ChatbotFlow,
+): Promise<Result<Record<string, string>>> {
+  if (contactFieldReferences(flow).length === 0) return ok({})
+  const [fields, contactIds] = await Promise.all([
+    CrmCustomFieldDefinitionRepository.listByWorkspace(workspaceId, {
+      entity: 'WHATSAPP_CONTACT',
+    }),
+    sameNumberContactIds(contact, workspaceId),
+  ])
+  if (!fields.ok) return fields
+  if (!contactIds.ok) return contactIds
+  const values = await CrmCustomFieldValueRepository.listByRecords(
+    contactIds.value,
+  )
+  if (!values.ok) return values
+  return ok(contactFieldValues(fields.value, values.value, contactIds.value))
+}
+
+/** A read failure counts as "no value": the check never passes by accident. */
 async function readContactField(
   contact: WhatsAppContact,
   origin: ChatbotOrigin,
   fieldId: string,
 ): Promise<string | null> {
-  const sameNumber = await WhatsAppContactRepository.findManyByWaIds(
-    origin.workspaceId,
-    whatsappCandidates(contact.waId),
-  )
-  const contactIds = [
-    contact.id,
-    ...(sameNumber.ok ? sameNumber.value.map((row) => row.id) : []),
-  ]
+  const sameNumber = await sameNumberContactIds(contact, origin.workspaceId)
+  const contactIds = sameNumber.ok ? sameNumber.value : [contact.id]
   const values = await CrmCustomFieldValueRepository.listByRecords(contactIds)
   if (!values.ok) {
     logger.warn('whatsapp.chatbot.contact_field_failed', {
@@ -636,12 +672,14 @@ async function readContactField(
 function chatbotContext(
   contact: WhatsAppContact,
   origin: ChatbotOrigin,
+  contactFields: Record<string, string>,
 ): ChatbotContext {
   return {
     contact: { name: contact.name, phone: contact.waId },
     callWebhook: callChatbotWebhook,
     runAction: (request) => runChatbotAction(contact, origin, request),
     readContactField: (fieldId) => readContactField(contact, origin, fieldId),
+    contactFields,
   }
 }
 
@@ -828,11 +866,22 @@ export const WhatsAppChatbotRuntimeService = {
 
     const flow = parseStoredFlow(session.definition)
     const state = parseChatbotState(session.state)
-    const ctx = chatbotContext(contact, {
-      workspaceId: conversation.workspaceId,
-      conversationId: conversation.id,
-      chatbotId: session.chatbotId,
-    })
+    // An error here is retried: a bill with blank values must not go out.
+    const contactFields = await loadContactFields(
+      contact,
+      conversation.workspaceId,
+      flow,
+    )
+    if (!contactFields.ok) return contactFields
+    const ctx = chatbotContext(
+      contact,
+      {
+        workspaceId: conversation.workspaceId,
+        conversationId: conversation.id,
+        chatbotId: session.chatbotId,
+      },
+      contactFields.value,
+    )
     const text = message.text ?? ''
     const run: ChatbotRunResult = state.started
       ? await resumeFlow(
