@@ -22,6 +22,7 @@ import type {
   WhatsAppCostContext,
   WhatsAppOutboundButtons,
   WhatsAppOutboundContact,
+  WhatsAppOutboundEdit,
   WhatsAppOutboundFlow,
   WhatsAppOutboundList,
   WhatsAppOutboundMedia,
@@ -328,5 +329,22 @@ export const WhatsAppSend = {
       metered: false,
       to: input.to,
     })
+  },
+
+  edit(
+    connection: WhatsAppConnection,
+    input: WhatsAppOutboundEdit,
+  ): Promise<Result<void>> {
+    // The message was already counted when it was sent: never metered.
+    return withProvider(
+      connection,
+      async (client) => {
+        if (!client.editText) {
+          throw new Error('Este número não permite editar mensagens enviadas')
+        }
+        await client.editText(input)
+      },
+      { metered: false, to: input.to },
+    )
   },
 }

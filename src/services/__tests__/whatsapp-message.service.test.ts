@@ -56,6 +56,7 @@ vi.mock('@/src/lib/whatsapp/send', () => ({
       ok: true,
       value: { providerMessageId: 'pm4' },
     })),
+    edit: vi.fn(async () => ({ ok: true, value: undefined })),
     reaction: vi.fn(async () => ({ ok: true, value: undefined })),
   },
 }))
@@ -529,6 +530,111 @@ describe('WhatsAppMessageService', () => {
 
       expectErr(result, 'WHATSAPP_CONTACT_NOT_FOUND')
       expect(mockedSend.contact).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('edit()', () => {
+    const MINUTE = 60_000
+
+    function arrange(
+      message: Parameters<typeof createFakeWhatsAppMessage>[0] = {},
+      provider: 'ZAPI' | 'META' = 'ZAPI',
+    ) {
+      const { conversation, connection } = mockSendableConversation()
+      mockedConnectionRepo.findById.mockResolvedValue(
+        ok({ ...connection, provider }),
+      )
+      const sent = createFakeWhatsAppMessage({
+        id: 'msg1',
+        conversationId: 'conv1',
+        direction: 'OUT',
+        status: 'READ',
+        text: 'Bom dai',
+        providerMessageId: 'pm1',
+        ...message,
+      })
+      mockedMessageRepo.findById.mockResolvedValue(ok(sent))
+      mockedMessageRepo.update.mockResolvedValue(
+        ok({ ...sent, text: 'Bom dia', editedAt: new Date() }),
+      )
+      return { conversation }
+    }
+
+    const edit = (text = 'Bom dia') =>
+      WhatsAppMessageService.edit('u1', 'ws1', 'conv1', 'msg1', { text })
+
+    it('should edit on the provider, then save and publish the new text', async () => {
+      const { conversation } = arrange()
+
+      const dto = expectOk(await edit())
+
+      expect(dto).toMatchObject({
+        text: 'Bom dia',
+        editedAt: expect.any(String),
+      })
+      expect(mockedSend.edit).toHaveBeenCalledWith(expect.anything(), {
+        to: conversation.contact.waId,
+        providerMessageId: 'pm1',
+        text: 'Bom dia',
+      })
+      expect(mockedMessageRepo.update).toHaveBeenCalledWith('msg1', {
+        text: 'Bom dia',
+        editedAt: expect.any(Date),
+      })
+    })
+
+    it.each([
+      ['a received message', { direction: 'IN' as const }],
+      ['a media message', { type: 'IMAGE' as const }],
+      ['a failed message', { status: 'FAILED' as const }],
+      [
+        'a message sent more than 15 minutes ago',
+        { createdAt: new Date(Date.now() - 16 * MINUTE) },
+      ],
+    ])(
+      'should refuse %s without calling the provider',
+      async (_name, message) => {
+        arrange(message)
+
+        expectErr(await edit(), 'WHATSAPP_MESSAGE_NOT_EDITABLE')
+        expect(mockedSend.edit).not.toHaveBeenCalled()
+        expect(mockedMessageRepo.update).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should refuse on a Meta number', async () => {
+      arrange({}, 'META')
+
+      expectErr(await edit(), 'WHATSAPP_MESSAGE_NOT_EDITABLE')
+      expect(mockedSend.edit).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['in another conversation', { conversationId: 'other' }],
+      ['deleted in Steel', { deletedAt: new Date() }],
+    ])('should not find a message %s', async (_name, message) => {
+      arrange(message)
+
+      expectErr(await edit(), 'WHATSAPP_MESSAGE_NOT_FOUND')
+      expect(mockedSend.edit).not.toHaveBeenCalled()
+    })
+
+    it('should send nothing when the text did not change', async () => {
+      arrange()
+
+      expectOk(await edit('Bom dai'))
+      expect(mockedSend.edit).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.update).not.toHaveBeenCalled()
+    })
+
+    it('should keep the old text when the provider refuses', async () => {
+      arrange()
+      mockedSend.edit.mockResolvedValueOnce(
+        err(whatsappOutsideBusinessHours('recusado')),
+      )
+
+      expectErr(await edit())
+      expect(mockedMessageRepo.update).not.toHaveBeenCalled()
     })
   })
 

@@ -4,6 +4,7 @@ import {
   whatsappContactNotFound,
   whatsappConversationAiHandling,
   whatsappFlowNotSendable,
+  whatsappMessageNotEditable,
   whatsappMessageNotFound,
 } from '@/src/errors'
 import { runAsSystem } from '@/src/lib/db-scope'
@@ -13,6 +14,10 @@ import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import type { WhatsAppConversationScope } from '@/src/lib/whatsapp/conversation-scope'
 import { agentCost } from '@/src/lib/whatsapp/cost'
 import { flowPrefillData } from '@/src/lib/whatsapp/flows/prefill'
+import {
+  messageEditRefusal,
+  providerEditsMessages,
+} from '@/src/lib/whatsapp/message-edit'
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
 import {
@@ -32,6 +37,7 @@ import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.r
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import type { FlowDefinition } from '@/src/schemas/whatsapp-flow.schema'
 import type {
+  EditWhatsAppMessageDTO,
   ListWhatsAppMessagesDTO,
   ReactToWhatsAppMessageDTO,
   SendWhatsAppContactMessageDTO,
@@ -632,6 +638,82 @@ export const WhatsAppMessageService = {
       return err(whatsappMessageNotFound())
     }
     return WhatsAppTranscriptionService.request(target.value)
+  },
+
+  /**
+   * Edits the text of a sent message, on the contact's WhatsApp too. Same
+   * guards as a new send; only where the provider supports it (Z-API).
+   */
+  async edit(
+    actorId: string,
+    workspaceId: string,
+    conversationId: string,
+    messageId: string,
+    dto: EditWhatsAppMessageDTO,
+  ): Promise<Result<WhatsAppMessageDTO>> {
+    const scope = await authorizeMessages(actorId, workspaceId, 'EDIT')
+    if (!scope.ok) return scope
+
+    const loaded = await loadSendableConversation(
+      scope.value,
+      workspaceId,
+      conversationId,
+    )
+    if (!loaded.ok) return loaded
+    const { connection, conversation } = loaded.value
+
+    const target = await WhatsAppMessageRepository.findById(messageId)
+    if (!target.ok) return target
+    const message = target.value
+    if (
+      !message?.providerMessageId ||
+      message.deletedAt ||
+      message.conversationId !== conversationId
+    ) {
+      return err(whatsappMessageNotFound())
+    }
+
+    if (!providerEditsMessages(connection.provider)) {
+      return err(
+        whatsappMessageNotEditable(
+          'A API oficial da Meta não permite editar mensagens enviadas. Só números conectados pela Z-API têm essa opção.',
+        ),
+      )
+    }
+    const current = toWhatsAppMessageDTO(message)
+    const refusal = messageEditRefusal(current, Date.now())
+    if (refusal) return err(whatsappMessageNotEditable(refusal))
+    if (dto.text === message.text) return ok(current)
+
+    const edited = await WhatsAppSend.edit(connection, {
+      to: conversation.contact.waId,
+      providerMessageId: message.providerMessageId,
+      text: dto.text,
+    })
+    if (!edited.ok) return edited
+
+    const updated = await WhatsAppMessageRepository.update(messageId, {
+      text: dto.text,
+      editedAt: new Date(),
+    })
+    if (!updated.ok) return updated
+    void indexSearchDocument('zap-conversation', workspaceId, conversationId)
+
+    const messageDto = toWhatsAppMessageDTO(updated.value)
+    await publishWhatsAppEvent(workspaceId, {
+      type: 'message.updated',
+      conversationId,
+      message: messageDto,
+    })
+
+    auditMutation({
+      entity: 'whatsapp_message',
+      action: 'update',
+      actorId,
+      targetId: messageId,
+    })
+
+    return ok(messageDto)
   },
 
   async remove(

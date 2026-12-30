@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
+export const WHATSAPP_TEXT_MAX = 4096
+
 export const SendWhatsAppTextMessageSchema = z.object({
-  text: z.string().min(1, 'Mensagem não pode ser vazia').max(4096),
+  text: z.string().min(1, 'Mensagem não pode ser vazia').max(WHATSAPP_TEXT_MAX),
   replyToMessageId: z.string().optional(),
 })
 
@@ -38,6 +40,15 @@ export const SendWhatsAppContactMessageSchema = z.object({
 export type SendWhatsAppContactMessageDTO = z.infer<
   typeof SendWhatsAppContactMessageSchema
 >
+
+export const EditWhatsAppMessageSchema = z.object({
+  text: z
+    .string()
+    .max(WHATSAPP_TEXT_MAX)
+    .refine((text) => text.trim().length > 0, 'Mensagem não pode ser vazia'),
+})
+
+export type EditWhatsAppMessageDTO = z.infer<typeof EditWhatsAppMessageSchema>
 
 export const ReactToWhatsAppMessageSchema = z.object({
   // Empty string removes the reaction.

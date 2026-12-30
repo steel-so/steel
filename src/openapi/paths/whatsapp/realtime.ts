@@ -271,14 +271,14 @@ ${WEBHOOK_EFFECTS} ${WEBHOOK_NOTE}`,
 
 **Verificação:** a conexão é localizada pelo \`instanceId\` do corpo e o \`secret\` da query precisa ser igual ao \`webhookSecret\` dela (comparação em tempo constante); senão \`401\`.
 
-${WEBHOOK_EFFECTS} Também processa mensagens de grupos (\`isGroup\`) e mensagens enviadas pelo próprio aparelho pareado (\`fromMe\`), que entram como saída na conversa. Cliques em botões (\`buttonsResponseMessage.buttonId\` e \`listResponseMessage.selectedRowId\`) viram mensagens \`BUTTON\` e, com payload do Steel, disparam as ações do botão. ${WEBHOOK_NOTE}`,
+${WEBHOOK_EFFECTS} Também processa mensagens de grupos (\`isGroup\`) e mensagens enviadas pelo próprio aparelho pareado (\`fromMe\`), que entram como saída na conversa. A edição de uma mensagem enviada (\`fromMe\` com \`isEdit\`) atualiza o texto da mensagem existente. Cliques em botões (\`buttonsResponseMessage.buttonId\` e \`listResponseMessage.selectedRowId\`) viram mensagens \`BUTTON\` e, com payload do Steel, disparam as ações do botão. ${WEBHOOK_NOTE}`,
     auth: 'zapiWebhook',
     body: {
       schema: {
         type: 'object',
         required: ['instanceId', 'type'],
         description:
-          'Callback da Z-API (campos usados: `phone`, `messageId`, `fromMe`, `isGroup`, `senderName`, `senderPhoto`, `text`, `image`, `audio`, `video`, `document`, `contact`, `reaction`, `status`, `referenceMessageId`).',
+          'Callback da Z-API (campos usados: `phone`, `messageId`, `fromMe`, `isEdit`, `isGroup`, `senderName`, `senderPhoto`, `text`, `image`, `audio`, `video`, `document`, `contact`, `reaction`, `status`, `referenceMessageId`).',
         properties: {
           instanceId: { type: 'string' },
           type: {
@@ -295,13 +295,14 @@ ${WEBHOOK_EFFECTS} Também processa mensagens de grupos (\`isGroup\`) e mensagen
             description: 'Ids das mensagens (`MessageStatusCallback`).',
           },
           fromMe: { type: 'boolean' },
+          isEdit: { type: 'boolean' },
           isGroup: { type: 'boolean' },
         },
       },
     },
     responses: {
       200: text(
-        'Evento aceito: `EVENT_RECEIVED`, `STATUS_RECEIVED`, `REACTION_RECEIVED`, `GROUP_MESSAGE_RECEIVED` ou `IGNORED`.',
+        'Evento aceito: `EVENT_RECEIVED`, `STATUS_RECEIVED`, `REACTION_RECEIVED`, `EDIT_RECEIVED`, `GROUP_MESSAGE_RECEIVED` ou `IGNORED`.',
         'EVENT_RECEIVED',
       ),
       400: text(

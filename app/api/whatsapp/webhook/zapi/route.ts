@@ -25,6 +25,8 @@ interface ZapiPayload {
   senderPhoto?: string
   messageId?: string
   fromMe?: boolean
+  // The callback reports an edit of a message, not a new one.
+  isEdit?: boolean
   status?: string
   isGroup?: boolean
   participantPhone?: string
@@ -258,6 +260,17 @@ export const POST = withAxiom(async (request: NextRequest) => {
   }
 
   const content = extractMessageContent(body)
+
+  if (body.fromMe && body.isEdit) {
+    const edited = await WhatsAppWebhookService.ingestOutboundEdit({
+      connection,
+      providerMessageId: body.messageId,
+      text: content.text,
+    })
+    return edited.ok
+      ? new Response('EDIT_RECEIVED', { status: 200 })
+      : new Response('Erro ao processar mensagem', { status: 500 })
+  }
 
   // fromMe=true covers two cases Z-API can't distinguish for us: an echo of
   // a message the platform itself sent (already persisted, so the dedupe by

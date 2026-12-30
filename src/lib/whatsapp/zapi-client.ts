@@ -3,6 +3,7 @@ import { logger } from '@/lib/axiom/logger'
 import type {
   WhatsAppOutboundButtons,
   WhatsAppOutboundContact,
+  WhatsAppOutboundEdit,
   WhatsAppOutboundMedia,
   WhatsAppOutboundReaction,
   WhatsAppOutboundText,
@@ -167,6 +168,21 @@ export function createZapiClient(
         },
       )
       return { providerMessageId: result.messageId }
+    },
+
+    async editText({
+      to,
+      providerMessageId,
+      text,
+    }: WhatsAppOutboundEdit): Promise<void> {
+      await zapiRequest(credentials, '/send-text', {
+        method: 'POST',
+        body: JSON.stringify({
+          phone: to,
+          message: text,
+          editMessageId: providerMessageId,
+        }),
+      })
     },
 
     async sendMedia({

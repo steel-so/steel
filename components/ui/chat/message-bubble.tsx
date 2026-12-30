@@ -6,6 +6,7 @@ import {
   Contact01Icon,
   Delete02Icon,
   Download01Icon,
+  Edit02Icon,
   Robot01Icon,
   SmileIcon,
   Tick01Icon,
@@ -297,6 +298,7 @@ export function MessageBubble({
   replyToMessage,
   onReply,
   onReact,
+  onEdit,
   onDelete,
   onResend,
   onUseTemplate,
@@ -307,6 +309,8 @@ export function MessageBubble({
   replyToMessage?: WhatsAppMessageDTO
   onReply?: (message: WhatsAppMessageDTO) => void
   onReact?: (messageId: string, emoji: string) => void
+  /** Set only while the message can still be edited. */
+  onEdit?: (message: WhatsAppMessageDTO) => void
   /** Asks to remove the message (the caller confirms). */
   onDelete?: (messageId: string) => void
   /** Failed text message: send the same text again. */
@@ -415,6 +419,7 @@ export function MessageBubble({
                   isOutbound ? 'justify-end opacity-80' : 'opacity-60',
                 )}
               >
+                {message.editedAt && <span>Editada</span>}
                 <span>{formatTime(message.createdAt)}</span>
                 {isOutbound && <MessageStatusTicks status={message.status} />}
               </div>
@@ -434,11 +439,17 @@ export function MessageBubble({
             )}
           </div>
         </ContextMenuTrigger>
-        {(onReply || onReact || onDelete) && (
+        {(onReply || onReact || onEdit || onDelete) && (
           <ContextMenuContent>
             {onReply && (
               <ContextMenuItem onClick={() => onReply(message)}>
                 Responder
+              </ContextMenuItem>
+            )}
+            {onEdit && (
+              <ContextMenuItem onClick={() => onEdit(message)}>
+                <SteelIcon icon={Edit02Icon} size={16} />
+                Editar mensagem
               </ContextMenuItem>
             )}
             {onDelete && (

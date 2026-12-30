@@ -1697,6 +1697,82 @@ describe('<WhatsappConversationView /> · usability guards', () => {
     expect(screen.getByTestId('composer').dataset.windowClosed).toBe('false')
   })
 
+  describe('editing a sent message', () => {
+    const sent = (overrides: Partial<WhatsAppMessageDTO> = {}) =>
+      message({
+        id: 'm9',
+        direction: 'OUT',
+        text: 'Bom dai',
+        status: 'READ',
+        createdAt: new Date().toISOString(),
+        ...overrides,
+      })
+
+    async function openMenu(
+      messages: WhatsAppMessageDTO[],
+      provider: WhatsAppConnectionDTO['provider'],
+    ) {
+      const fetchSpy = setup(
+        [{ method: 'PATCH', match: `${MESSAGES}/m9`, data: {} }],
+        messages,
+      )
+      renderWithQuery(
+        <WhatsappConversationView
+          workspaceId='ws_1'
+          conversation={conversation()}
+          connection={connection({ provider })}
+        />,
+      )
+      fireEvent.contextMenu(await screen.findByText('Bom dai'))
+      await screen.findByRole('menuitem', { name: 'Apagar mensagem' })
+      return fetchSpy
+    }
+
+    it('saves the new text on a Z-API number', async () => {
+      const fetchSpy = await openMenu([sent()], 'ZAPI')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Editar mensagem' }))
+
+      const field = await screen.findByLabelText('Mensagem')
+      const save = screen.getByRole('button', { name: 'Salvar' })
+      expect((save as HTMLButtonElement).disabled).toBe(true)
+      fireEvent.change(field, { target: { value: 'Bom dia' } })
+      fireEvent.click(save)
+
+      await waitFor(() =>
+        expect(notify.success).toHaveBeenCalledWith('Mensagem editada'),
+      )
+      const call = fetchSpy.mock.calls.find(
+        ([, init]) => init?.method === 'PATCH',
+      )
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ text: 'Bom dia' })
+    })
+
+    it.each([
+      ['on a Meta number', sent(), 'META' as const],
+      [
+        'after 15 minutes',
+        sent({ createdAt: new Date(Date.now() - 16 * 60_000).toISOString() }),
+        'ZAPI' as const,
+      ],
+    ])('does not offer it %s', async (_name, target, provider) => {
+      await openMenu([target], provider)
+      expect(
+        screen.queryByRole('menuitem', { name: 'Editar mensagem' }),
+      ).toBeNull()
+    })
+
+    it('marks an edited message', async () => {
+      setup([], [sent({ editedAt: new Date().toISOString() })])
+      renderWithQuery(
+        <WhatsappConversationView
+          workspaceId='ws_1'
+          conversation={conversation()}
+        />,
+      )
+      expect(await screen.findByText('Editada')).toBeTruthy()
+    })
+  })
+
   it('warns agents that the number is disconnected and locks the composer', async () => {
     setup()
     renderWithQuery(

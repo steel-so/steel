@@ -109,6 +109,13 @@ export interface WhatsAppQrCode {
   qrCodeBase64?: string
 }
 
+export interface WhatsAppOutboundEdit {
+  to: string
+  /** Provider id of the message being edited. */
+  providerMessageId: string
+  text: string
+}
+
 export interface WhatsAppProviderClient {
   sendText(input: WhatsAppOutboundText): Promise<WhatsAppSendResult>
   sendMedia(input: WhatsAppOutboundMedia): Promise<WhatsAppSendResult>
@@ -116,6 +123,8 @@ export interface WhatsAppProviderClient {
   sendContact(input: WhatsAppOutboundContact): Promise<WhatsAppSendResult>
   sendButtons(input: WhatsAppOutboundButtons): Promise<WhatsAppSendResult>
   sendReaction(input: WhatsAppOutboundReaction): Promise<void>
+  /** Only the Z-API client implements it: Meta has no such call. */
+  editText?(input: WhatsAppOutboundEdit): Promise<void>
   /** Only the Meta client implements it. */
   sendList?(input: WhatsAppOutboundList): Promise<WhatsAppSendResult>
   /** Only the Meta client implements it. */

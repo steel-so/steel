@@ -234,3 +234,24 @@ describe('Meta Cloud API BSUID errors', () => {
     ).rejects.toThrow('sem telefone')
   })
 })
+
+describe('Z-API editText()', () => {
+  it('should send the new text with the id of the edited message', async () => {
+    const spy = stubFetch({ messageId: 'm2' })
+    const client = createZapiClient({ instanceId: 'i', token: 't' })
+
+    await client.editText?.({
+      to: '5511',
+      providerMessageId: 'm1',
+      text: 'Bom dia',
+    })
+
+    const { url, body } = lastCall(spy)
+    expect(url).toMatch(/\/send-text$/)
+    expect(body).toEqual({
+      phone: '5511',
+      message: 'Bom dia',
+      editMessageId: 'm1',
+    })
+  })
+})

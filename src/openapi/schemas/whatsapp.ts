@@ -321,6 +321,10 @@ export const WhatsAppMessageDTO = dto(
         description:
           'Situação da transcrição do áudio: em andamento, pronta, sem fala ou falhou. `null` = ainda não transcrito.',
       }),
+    editedAt: dateTime().nullable().optional().meta({
+      description:
+        'Última edição do texto depois do envio. `null` = nunca editada.',
+    }),
     createdAt: dateTime(),
   }),
 )

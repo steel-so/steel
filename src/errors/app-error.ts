@@ -176,6 +176,9 @@ export const whatsappConversationNotFound = (): AppError =>
 export const whatsappMessageNotFound = (): AppError =>
   appError('WHATSAPP_MESSAGE_NOT_FOUND', 'Mensagem não encontrada')
 
+export const whatsappMessageNotEditable = (message: string): AppError =>
+  appError('WHATSAPP_MESSAGE_NOT_EDITABLE', message)
+
 export const whatsappConversationAlreadyClosed = (): AppError =>
   appError(
     'WHATSAPP_CONVERSATION_ALREADY_CLOSED',

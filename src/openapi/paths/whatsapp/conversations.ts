@@ -9,6 +9,7 @@ import {
   SuggestWhatsAppCopilotReplySchema,
 } from '@/src/schemas/whatsapp-copilot.schema'
 import {
+  EditWhatsAppMessageSchema,
   ListWhatsAppMessagesSchema,
   ReactToWhatsAppMessageSchema,
   SendWhatsAppContactMessageSchema,
@@ -627,6 +628,36 @@ export const conversationRoutes: RouteConfig[] = [
       {
         code: 'WHATSAPP_CONTACT_NOT_FOUND',
         when: 'O contato compartilhado não existe no workspace',
+      },
+    ],
+  },
+  {
+    method: 'patch',
+    path: `${BASE}/messages/{messageId}`,
+    tags: [TAG],
+    summary: 'Editar mensagem enviada',
+    description: `Troca o texto de uma mensagem enviada, **também no WhatsApp do contato**. Só em números conectados pela Z-API (a API oficial da Meta não oferece edição), só em mensagens de texto sem botões e até 15 minutos depois do envio. Preenche \`editedAt\` e publica \`message.updated\` no SSE. Bloqueado enquanto a IA atende a conversa. Auditado. ${perm('conversations', 'EDIT')}`,
+    params: { ...PARAMS, messageId: MESSAGE_PARAM },
+    body: EditWhatsAppMessageSchema,
+    responses: {
+      200: {
+        description: 'Mensagem com o novo texto.',
+        schema: WhatsAppMessageDTO,
+      },
+    },
+    errors: [
+      // An edit is not a new message: never metered (WhatsAppSend.edit).
+      ...permErrors('conversations', 'EDIT'),
+      'WHATSAPP_CONVERSATION_NOT_FOUND',
+      {
+        code: 'WHATSAPP_CONVERSATION_AI_HANDLING',
+        when: 'A IA está atendendo a conversa (`aiActive`)',
+      },
+      ...PROVIDER_ERRORS,
+      'WHATSAPP_MESSAGE_NOT_FOUND',
+      {
+        code: 'WHATSAPP_MESSAGE_NOT_EDITABLE',
+        when: 'Número da Meta, mensagem que não é texto enviado, ou mais de 15 minutos depois do envio',
       },
     ],
   },

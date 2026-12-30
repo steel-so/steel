@@ -128,6 +128,34 @@ export function useSendWhatsAppContactMessage(
   })
 }
 
+export function useEditWhatsAppMessage(
+  workspaceId: string,
+  conversationId: string,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ messageId, text }: { messageId: string; text: string }) =>
+      apiFetch<WhatsAppMessageDTO>(
+        `/api/workspaces/${workspaceId}/whatsapp/conversations/${conversationId}/messages/${messageId}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        },
+        'Erro ao editar mensagem',
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: MESSAGES_KEY(workspaceId, conversationId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: ['whatsapp-conversations', workspaceId],
+      })
+    },
+  })
+}
+
 export function useDeleteWhatsAppMessage(
   workspaceId: string,
   conversationId: string,
