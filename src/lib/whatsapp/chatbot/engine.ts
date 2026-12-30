@@ -1,4 +1,5 @@
 import { isValidCpf } from '@/src/lib/custom-field-value'
+import { interpolateMessage } from '@/src/lib/whatsapp/chatbot/contact-fields'
 import {
   CHATBOT_LIMITS,
   type ChatbotFlow,
@@ -229,7 +230,7 @@ function renderMenu(
   node: ChatbotNodeOf<'menu'>,
   variables: Record<string, string>,
 ): ChatbotOutput {
-  const text = interpolate(node.data.text, variables)
+  const text = interpolateMessage(node.data.text, variables)
   const fitsButtons =
     node.data.options.length <= CHATBOT_LIMITS.menuButtonsMax &&
     node.data.options.every(
@@ -304,7 +305,9 @@ type Step =
     }
 
 function pushText(run: Run, text: string | undefined) {
-  const rendered = text ? interpolate(text, readableValues(run)).trim() : ''
+  const rendered = text
+    ? interpolateMessage(text, readableValues(run)).trim()
+    : ''
   if (rendered) run.outputs.push({ kind: 'text', text: rendered })
 }
 
@@ -402,10 +405,10 @@ async function visit(run: Run, node: ChatbotNode): Promise<Step> {
     }
     case 'send-form': {
       const bodyText = node.data.bodyText
-        ? interpolate(node.data.bodyText, values).trim()
+        ? interpolateMessage(node.data.bodyText, values).trim()
         : ''
       const fallbackText = node.data.fallbackText
-        ? interpolate(node.data.fallbackText, values).trim()
+        ? interpolateMessage(node.data.fallbackText, values).trim()
         : ''
       run.outputs.push({
         kind: 'form',

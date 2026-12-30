@@ -75,8 +75,13 @@ o campo **Valor** e `{{campo_link_do_boleto}}` para **Link do boleto**. Clique
 no nome da variável, embaixo do texto, para inserir. Para preencher em massa,
 importe os contatos com uma coluna para cada campo.
 
-- Num bloco **Condição**, use **está vazia** para desviar quem não tem o dado.
-  Sem isso, a mensagem sai com o espaço em branco.
+- **Dado faltando**: a linha da mensagem em que todos os campos estão vazios não é
+  enviada. Escreva um campo por linha, como `Valor: R$ {{campo_valor}}`, e o
+  contato recebe só o que existe. Para mudar o caminho de quem não tem o dado,
+  use **está vazia** num bloco **Condição**.
+- **Vários valores**: num campo de texto, separe com ponto e vírgula. `1234;4321`
+  em **Parcelas** aparece como `1234, 4321`, e `{{campo_parcelas_qtd}}` traz a
+  quantidade (2), que também serve em condições, como **maior que** 1.
 - O bot mostra o valor salvo no contato. Reimporte a planilha para atualizar:
   uma célula vazia não apaga o valor antigo.
 - Campos do tipo CPF e CNPJ não aparecem em mensagens. Para dados pessoais ou de

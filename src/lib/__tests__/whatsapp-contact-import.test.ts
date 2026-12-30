@@ -135,6 +135,15 @@ describe('parseContactImportCsv with contact fields', () => {
     ])
   })
 
+  it('keeps a quoted list with the separator of the file in one cell', () => {
+    const result = parseContactImportCsv(
+      'Nome;Telefone;Descrição;Parcelas\nAna;5511988887777;;"1234;4321"',
+      [{ id: 'f9', label: 'Parcelas', type: 'TEXT', required: false }],
+    )
+    expect(result.rejected).toEqual([])
+    expect(result.valid[0].customFields).toEqual({ f9: '1234;4321' })
+  })
+
   it('leaves blank cells out so they never erase stored data', () => {
     const result = parseContactImportCsv(
       'Nome;Telefone;Descrição;CPF\nAna;5511988887777;x;',

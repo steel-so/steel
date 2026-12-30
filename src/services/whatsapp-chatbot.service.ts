@@ -12,7 +12,7 @@ import { err, ok, type Result } from '@/src/lib/result'
 import {
   contactFieldReferences,
   contactFieldVariable,
-  isReadableContactField,
+  contactFieldVariables,
 } from '@/src/lib/whatsapp/chatbot/contact-fields'
 import {
   collectVariables,
@@ -130,9 +130,14 @@ async function contactFieldLabels(
   if (!fields.ok) return fields
   return ok(
     Object.fromEntries(
-      fields.value
-        .filter(isReadableContactField)
-        .map((field) => [contactFieldVariable(field.key), field.label]),
+      fields.value.flatMap((field) =>
+        contactFieldVariables(field).map((name) => [
+          name,
+          name === contactFieldVariable(field.key)
+            ? field.label
+            : `Quantidade de ${field.label}`,
+        ]),
+      ),
     ),
   )
 }

@@ -72,10 +72,7 @@ import {
 import { useWhatsAppContactFields } from '@/src/hooks/use-whatsapp-contacts'
 import { useWhatsAppFlows } from '@/src/hooks/use-whatsapp-flows'
 import { useWhatsAppTeams } from '@/src/hooks/use-whatsapp-teams'
-import {
-  contactFieldVariable,
-  isReadableContactField,
-} from '@/src/lib/whatsapp/chatbot/contact-fields'
+import { contactFieldVariables } from '@/src/lib/whatsapp/chatbot/contact-fields'
 import {
   collectVariables,
   edgeId,
@@ -240,9 +237,7 @@ function EditorInner({
     () => [
       ...new Set([
         ...collectVariables(flow),
-        ...(contactFields.data ?? [])
-          .filter(isReadableContactField)
-          .map((field) => contactFieldVariable(field.key)),
+        ...(contactFields.data ?? []).flatMap(contactFieldVariables),
       ]),
     ],
     [flow, contactFields.data],
