@@ -31,18 +31,26 @@ vi.mock('@/src/lib/whatsapp/transcription-queue', () => ({
   enqueueTranscription: mocks.enqueue,
 }))
 vi.mock('@/src/repositories/ai-settings.repository')
+vi.mock('@/src/repositories/sd-settings.repository')
+vi.mock('@/src/repositories/whatsapp-conversation.repository')
 vi.mock('@/src/repositories/whatsapp-message.repository')
 vi.mock('@/src/repositories/whatsapp-settings.repository')
 vi.mock('@/src/services/ai-usage.service')
+vi.mock('@/src/services/sd-whatsapp-inbound.service', () => ({
+  SdWhatsappInboundService: { onMessageTranscribed: vi.fn() },
+}))
 
 import { publishWhatsAppEvent } from '@/src/lib/whatsapp/realtime'
 import {
   AiUsageRepository,
   WorkspaceAiSettingsRepository,
 } from '@/src/repositories/ai-settings.repository'
+import { SdSettingsRepository } from '@/src/repositories/sd-settings.repository'
+import { WhatsAppConversationRepository } from '@/src/repositories/whatsapp-conversation.repository'
 import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.repository'
 import { WhatsAppSettingsRepository } from '@/src/repositories/whatsapp-settings.repository'
 import { AiUsageService } from '../ai-usage.service'
+import { SdWhatsappInboundService } from '../sd-whatsapp-inbound.service'
 import { WhatsAppTranscriptionService } from '../whatsapp-transcription.service'
 
 const messageRepo = vi.mocked(WhatsAppMessageRepository)
@@ -78,6 +86,16 @@ const run = (options: { requested?: boolean; lastAttempt?: boolean } = {}) =>
     ...options,
   })
 
+function numberOf(module: 'COMMUNICATION' | 'SERVICE_DESK') {
+  vi.mocked(
+    WhatsAppConversationRepository.findByIdWithConnection,
+  ).mockResolvedValue(ok({ connection: { module } } as never))
+}
+function serviceDeskSwitch(whatsappAudioTranscription: boolean) {
+  vi.mocked(SdSettingsRepository.getOrCreate).mockResolvedValue(
+    ok({ whatsappAudioTranscription } as never),
+  )
+}
 function aiSwitch(aiEnabled: boolean) {
   aiSettingsRepo.findByWorkspace.mockResolvedValue(
     ok(createFakeWorkspaceAiSettings({ workspaceId: 'ws1', aiEnabled })),
@@ -92,6 +110,7 @@ function automatic(audioTranscriptionEnabled: boolean) {
 beforeEach(() => {
   vi.clearAllMocks()
   given()
+  numberOf('COMMUNICATION')
   aiSwitch(true)
   settingsRepo.findByWorkspace.mockResolvedValue(ok(null))
   mocks.getOpenAiClient.mockReturnValue({ audio: {} })
@@ -297,5 +316,46 @@ describe('WhatsAppTranscriptionService.request()', () => {
     mocks.enqueue.mockResolvedValue(false)
     expect((await WhatsAppTranscriptionService.request(message)).ok).toBe(false)
     expect(message.transcriptStatus).toBe('FAILED')
+  })
+})
+
+describe('WhatsAppTranscriptionService on a ServiceDesk number', () => {
+  const toTicket = vi.mocked(SdWhatsappInboundService.onMessageTranscribed)
+
+  beforeEach(() => {
+    numberOf('SERVICE_DESK')
+    serviceDeskSwitch(true)
+  })
+
+  it('sends the text to the ticket, not to the zap, and bills the module', async () => {
+    expect(expectOk(await run())).toMatchObject({ status: 'done' })
+    expect(toTicket.mock.calls.map(([m]) => m.transcriptStatus)).toEqual([
+      'PENDING',
+      'DONE',
+    ])
+    expect(publishWhatsAppEvent).not.toHaveBeenCalled()
+    expect(usageRepo.record).toHaveBeenCalledWith(
+      expect.objectContaining({ module: 'SERVICE_DESK' }),
+    )
+  })
+
+  it('follows the ServiceDesk switch and ignores the one of the zap', async () => {
+    automatic(false)
+    expect(expectOk(await run())).toMatchObject({ status: 'done' })
+
+    given()
+    automatic(true)
+    serviceDeskSwitch(false)
+    expect(expectOk(await run())).toEqual({
+      status: 'skipped',
+      reason: 'transcription_disabled',
+    })
+  })
+
+  it('shows a requested transcription as pending on the ticket', async () => {
+    serviceDeskSwitch(false)
+    const dto = expectOk(await WhatsAppTranscriptionService.request(message))
+    expect(dto.transcriptStatus).toBe('PENDING')
+    expect(toTicket).toHaveBeenCalledTimes(1)
   })
 })

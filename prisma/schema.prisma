@@ -7057,6 +7057,8 @@ model SdSettings {
   /// Chamado aberto pelo WhatsApp: responde ao contato com o código. O
   /// equivalente do e-mail é por caixa (`SdMailbox.sendAcknowledgement`).
   whatsappSendAcknowledgement Boolean        @default(true) @map("whatsapp_send_acknowledgement")
+  /// Transcreve os áudios das conversas do ServiceDesk (ADR 0108).
+  whatsappAudioTranscription  Boolean        @default(true) @map("whatsapp_audio_transcription")
   /// Avisos ao solicitante por modelo aprovado da Meta, por evento do catálogo:
   /// {"ticket.resolved":{"templateName":"...","language":"pt_BR","variables":["code"]}}.
   requesterWhatsappTemplates  Json           @default("{}") @map("requester_whatsapp_templates")

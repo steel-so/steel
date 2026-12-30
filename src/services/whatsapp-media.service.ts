@@ -68,6 +68,7 @@ export const WhatsAppMediaService = {
     // Conexão do ServiceDesk: avisa a aba WhatsApp do chamado, não o zap.
     if (conversation.value.connection.module === 'SERVICE_DESK') {
       await SdWhatsappInboundService.onMessageUpdated(updated.value)
+      await enqueueTranscription(updated.value)
       return ok({ status: 'downloaded', url: stored.value.url })
     }
 

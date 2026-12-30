@@ -126,7 +126,7 @@ export async function mirrorSdWhatsappMessage(
     authorUserId: input.authorUserId ?? null,
     authorContactId: input.authorContactId ?? null,
     channel: 'WHATSAPP',
-    body: sdWhatsappMessageBody(message.type, message.text),
+    body: sdWhatsappMessageBody(message.type, message.text, message.transcript),
     whatsappMessageId: message.id,
     attachment: media
       ? {
@@ -525,6 +525,24 @@ export const SdWhatsappInboundService = {
     if (!mirrored.ok || !mirrored.value) return
     await SdTicketEngine.markFirstResponse(ticket.value.id)
     await SdTicketEngine.touchActivity(ticket.value.id)
+  },
+
+  /** The audio now has text: the ticket history gets it too (ADR 0108). */
+  async onMessageTranscribed(message: WhatsAppMessage): Promise<void> {
+    if (message.transcript) {
+      const saved = await SdWhatsappRepository.updateMirrorBody(
+        message.id,
+        sdWhatsappMessageBody(message.type, message.text, message.transcript),
+      )
+      if (!saved.ok) {
+        logger.warn('servicedesk.whatsapp.transcript_mirror_failed', {
+          workspaceId: message.workspaceId,
+          messageId: message.id,
+          reason: saved.error.code,
+        })
+      }
+    }
+    await SdWhatsappInboundService.onMessageUpdated(message)
   },
 
   /** Status/mídia/reação de uma mensagem mudou: avisa a aba do chamado. */

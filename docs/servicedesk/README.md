@@ -771,7 +771,9 @@ Contrato compartilhado já pronto (fundação): `src/services/sd-access.ts`,
   pré-atendimento da IA, se ligado). A resposta com o código ao contato
   depende de `SdSettings.whatsappSendAcknowledgement` (Configurações >
   WhatsApp > Mensagens automáticas, ligada por padrão) — independente da
-  confirmação por e-mail, que é por caixa.
+  confirmação por e-mail, que é por caixa. Os áudios são transcritos em
+  segundo plano, e o texto entra na conversa e no histórico do chamado
+  (`SdSettings.whatsappAudioTranscription`, ligada por padrão — ADR 0108).
 - **E-mail**: Configurações > E-mail cadastra as caixas (`SdMailbox`: IMAP
   obrigatório, SMTP opcional, senhas cifradas com `CONNECTION_SECRETS`).
   A cada minuto o worker lê o que chegou desde `lastSeenUid` e, por mensagem:

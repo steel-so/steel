@@ -31,6 +31,7 @@ import {
   useSendSdWhatsappTemplate,
   useSendSdWhatsappText,
   useStartSdWhatsapp,
+  useTranscribeSdWhatsappMessage,
   useUnlinkSdWhatsapp,
 } from '@/src/hooks/use-sd-whatsapp'
 import type {
@@ -468,6 +469,7 @@ export function SdTicketWhatsappTab({
     enabled: isAgent && Boolean(conversation),
   })
   const unlink = useUnlinkSdWhatsapp(workspaceId, ticketRef)
+  const transcribe = useTranscribeSdWhatsappMessage(workspaceId, ticketRef)
 
   if (!isAgent) return <SdAgentOnlyNotice />
   if (state.isLoading) {
@@ -602,7 +604,16 @@ export function SdTicketWhatsappTab({
           </p>
         ) : (
           items.map((message) => (
-            <MessageBubble key={message.id} message={message} />
+            <MessageBubble
+              key={message.id}
+              message={message}
+              onTranscribe={(messageId) =>
+                transcribe.mutate(messageId, {
+                  onError: (error) =>
+                    notify.error(error, 'Não foi possível transcrever o áudio'),
+                })
+              }
+            />
           ))
         )}
       </div>

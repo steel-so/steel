@@ -123,3 +123,4 @@ decidido** e **quais as consequências** (inclusive as ruins).
 | 0105 | [A busca da IA é medida e entrega trechos inteiros](./0105-busca-medida-e-trechos-inteiros.md) | Aceita | 2026-12-29 |
 | 0106 | [Os áudios do WhatsApp são transcritos e guardados na mensagem](./0106-transcricao-dos-audios-do-whatsapp.md) | Aceita | 2026-12-30 |
 | 0107 | [Réplicas do app ligam e desligam conforme a carga](./0107-replicas-sob-demanda.md) | Aceita | 2026-12-30 |
+| 0108 | [Os áudios do ServiceDesk também são transcritos](./0108-transcricao-dos-audios-no-servicedesk.md) | Aceita | 2026-12-30 |

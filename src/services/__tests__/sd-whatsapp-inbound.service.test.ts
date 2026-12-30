@@ -862,6 +862,30 @@ describe('onMessageUpdated()', () => {
   })
 })
 
+describe('onMessageTranscribed()', () => {
+  it('writes what was said in the ticket history and refreshes it', async () => {
+    sdWa.listLinkedTicketIds.mockResolvedValue(ok(['t1']))
+    sdWa.updateMirrorBody.mockResolvedValue(ok(1))
+    const audio = { ...inbound(), type: 'AUDIO' as const, text: null }
+
+    await SdWhatsappInboundService.onMessageTranscribed({
+      ...audio,
+      transcript: 'Caiu a internet',
+    })
+    expect(sdWa.updateMirrorBody).toHaveBeenCalledWith(
+      audio.id,
+      '[Áudio] Transcrição automática: Caiu a internet',
+    )
+    expect(publishEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the history alone while there is no text', async () => {
+    sdWa.updateMirrorBody.mockClear()
+    await SdWhatsappInboundService.onMessageTranscribed(inbound())
+    expect(sdWa.updateMirrorBody).not.toHaveBeenCalled()
+  })
+})
+
 describe('route() · team notification', () => {
   const notifyReply = vi.mocked(notifySdTicketReply)
   const input = () => ({

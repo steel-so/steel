@@ -35,6 +35,7 @@ export function toSdSettingsDTO(settings: SdSettings): SdSettingsDTO {
     defaultSlaPolicyId: settings.defaultSlaPolicyId,
     whatsappConnectionId: settings.whatsappConnectionId,
     whatsappSendAcknowledgement: settings.whatsappSendAcknowledgement,
+    whatsappAudioTranscription: settings.whatsappAudioTranscription,
     requesterWhatsappTemplates: parseSdRequesterTemplates(
       settings.requesterWhatsappTemplates,
     ),
