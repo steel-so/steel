@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFakeKnowledgeResultDTO } from '@/src/__tests__/factories/ai-knowledge.factory'
+import { createFakeKnowledgePassageDTO } from '@/src/__tests__/factories/ai-knowledge.factory'
 import { expectErr, expectOk } from '@/src/__tests__/helpers/result.helpers'
 import { aiDisabled } from '@/src/errors/app-error'
 import { err, ok } from '@/src/lib/result'
@@ -43,19 +43,17 @@ describe('steel_search tool', () => {
   })
 
   it('should return numbered results the chat turns into citations', async () => {
-    search.search.mockResolvedValue(
+    search.findPassages.mockResolvedValue(
       ok({
-        query: 'férias',
         mode: 'hybrid',
-        results: [
-          createFakeKnowledgeResultDTO({ title: 'Política de férias' }),
-          createFakeKnowledgeResultDTO({
+        passages: [
+          createFakeKnowledgePassageDTO({ title: 'Política de férias' }),
+          createFakeKnowledgePassageDTO({
             sourceType: 'crm-note',
             sourceLabel: 'Nota do CRM',
             href: '/demo/crm',
           }),
         ],
-        tookMs: 4,
       }),
     )
     const output = expectOk(
@@ -65,7 +63,7 @@ describe('steel_search tool', () => {
         limit: 5,
       }),
     )
-    expect(search.search).toHaveBeenCalledWith('u1', 'ws1', {
+    expect(search.findPassages).toHaveBeenCalledWith('u1', 'ws1', {
       q: 'férias',
       sources: ['wiki-page'],
       limit: 5,
@@ -78,7 +76,7 @@ describe('steel_search tool', () => {
       sourceType: 'wiki-page',
       source: 'Página da Wiki',
       title: 'Política de férias',
-      snippet: 'Abra o painel do roteador e altere a senha da rede.',
+      text: 'Abra o painel do roteador e altere a senha da rede.',
       href: '/demo/wiki/page1',
       updatedAt: '2026-10-01T12:00:00.000Z',
     })
@@ -86,14 +84,12 @@ describe('steel_search tool', () => {
   })
 
   it('should say when nothing was found and pass errors through', async () => {
-    search.search.mockResolvedValue(
-      ok({ query: 'x', mode: 'text', results: [], tookMs: 1 }),
-    )
+    search.findPassages.mockResolvedValue(ok({ mode: 'text', passages: [] }))
     expect(
       expectOk(await steelSearchTool.execute(ctx, { query: 'xy', limit: 8 }))
         .summary,
     ).toBe('Nada encontrado para "xy"')
-    search.search.mockResolvedValue(err(aiDisabled()))
+    search.findPassages.mockResolvedValue(err(aiDisabled()))
     expectErr(
       await steelSearchTool.execute(ctx, { query: 'xy', limit: 8 }),
       'AI_DISABLED',

@@ -172,26 +172,60 @@ interface AppointmentToolResult {
   description?: string
 }
 
-async function buildKnowledgeBaseSection(workspaceId: string): Promise<string> {
+/**
+ * The workspace's own documents: whole while they fit the budget, otherwise
+ * the parts that match the question. When nothing matches (a greeting, an
+ * index not built yet) the beginning of the documents is better than nothing.
+ */
+async function buildKnowledgeBaseSection(
+  workspaceId: string,
+  question: string,
+): Promise<string> {
   const documents =
     await WhatsAppAiKnowledgeDocumentRepository.listReadyTextsByWorkspace(
       workspaceId,
     )
   if (!documents.ok || documents.value.length === 0) return ''
 
+  const whole = documents.value.map((doc) => ({
+    title: doc.filename,
+    text: doc.extractedText,
+  }))
+  const size = whole.reduce((sum, doc) => sum + doc.text.length, 0)
+  const matching =
+    size > KNOWLEDGE_BASE_CHAR_BUDGET
+      ? await WhatsAppReplyKnowledgeService.fromDocuments(workspaceId, question)
+      : []
+
   let remaining = KNOWLEDGE_BASE_CHAR_BUDGET
   const sections: string[] = []
-  for (const doc of documents.value) {
+  for (const doc of matching.length > 0 ? matching : whole) {
     if (remaining <= 0) break
-    const text = doc.extractedText.slice(0, remaining)
+    const text = doc.text.slice(0, remaining)
     // Uploaded documents are third-party content (ADR 0041): fenced as data.
     sections.push(
-      `### ${doc.filename}\n${wrapUntrusted(text, 'knowledge_document')}`,
+      `### ${doc.title}\n${wrapUntrusted(text, 'knowledge_document')}`,
     )
     remaining -= text.length
   }
 
   return `\n\nBase de conhecimento (use como referência para responder; não mencione que são "documentos anexados"):\n${sections.join('\n\n')}`
+}
+
+/**
+ * What the auto-reply knows about `question`: the workspace's own documents,
+ * plus the KB articles and published Wiki pages that match it (unified index,
+ * public content only).
+ */
+async function buildReplyKnowledge(
+  workspaceId: string,
+  question: string,
+): Promise<string> {
+  const [own, shared] = await Promise.all([
+    buildKnowledgeBaseSection(workspaceId, question),
+    WhatsAppReplyKnowledgeService.forCustomerReply(workspaceId, question),
+  ])
+  return own + buildReplyKnowledgeSection(shared, 'customer')
 }
 
 /**
@@ -201,10 +235,11 @@ async function buildKnowledgeBaseSection(workspaceId: string): Promise<string> {
 export async function buildWhatsAppAiReplySystem(
   workspaceId: string,
   systemPrompt: string,
+  question: string,
 ): Promise<string> {
   return composeWhatsAppAiSystemPrompt({
     systemPrompt,
-    knowledgeBaseSection: await buildKnowledgeBaseSection(workspaceId),
+    knowledgeBaseSection: await buildReplyKnowledge(workspaceId, question),
   })
 }
 
@@ -748,16 +783,10 @@ export const WhatsAppAiReplyService = {
           : { role: 'assistant', content: content as string }
       }),
     )
-    // Own documents, plus KB articles and published Wiki pages that match
-    // what the customer just asked (unified index, public content only).
-    const sharedKnowledge =
-      await WhatsAppReplyKnowledgeService.forCustomerReply(
-        workspaceId,
-        customerQueryText(orderedHistory),
-      )
-    const knowledgeBaseSection =
-      (await buildKnowledgeBaseSection(workspaceId)) +
-      buildReplyKnowledgeSection(sharedKnowledge, 'customer')
+    const knowledgeBaseSection = await buildReplyKnowledge(
+      workspaceId,
+      customerQueryText(orderedHistory),
+    )
     const zapTools =
       listedContact.ok && listedContact.value
         ? await loadZapAiTools(workspaceId, {

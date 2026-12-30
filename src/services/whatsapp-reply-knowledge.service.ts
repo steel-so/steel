@@ -1,16 +1,17 @@
 import type { ModuleKind } from '@prisma/client'
 import { logger } from '@/lib/axiom/logger'
-import { bestChunkPerSource, fuseRankings } from '@/src/lib/ai/knowledge/fusion'
+import { bestChunkPerSource } from '@/src/lib/ai/knowledge/fusion'
+import { selectPassages } from '@/src/lib/ai/knowledge/passages'
 import {
   KNOWLEDGE_SOURCES,
   type KnowledgeSourceType,
 } from '@/src/lib/ai/knowledge/sources'
 import {
+  REPLY_KNOWLEDGE_CHAR_BUDGET,
   REPLY_KNOWLEDGE_MAX_SOURCES,
   type ReplyKnowledgeEntry,
 } from '@/src/lib/whatsapp/reply-knowledge'
 import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
-import { AiKnowledgeChunkRepository } from '@/src/repositories/ai-knowledge-chunk.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
 import { WikiPageRepository } from '@/src/repositories/wiki-page.repository'
 import { WikiSettingsRepository } from '@/src/repositories/wiki-settings.repository'
@@ -19,7 +20,7 @@ import { AiKnowledgeSearchService } from './ai-knowledge-search.service'
 
 /**
  * Retrieval of KB articles and Wiki pages for the WhatsApp AI, through the
- * unified knowledge index (ADR 0037). Both paths are best effort: any
+ * unified knowledge index (ADR 0037). Every path is best effort: any
  * failure logs and returns no entries, so a reply is never blocked by the
  * knowledge lookup.
  *
@@ -28,6 +29,9 @@ import { AiKnowledgeSearchService } from './ai-knowledge-search.service'
  *   eligible — KB articles visible in the portal (chunk audience PUBLIC)
  *   and Wiki pages with a public link. Internal articles and unpublished
  *   Wiki pages never reach the prompt.
+ * - `fromDocuments` (auto-reply): the parts of the documents uploaded for
+ *   the WhatsApp AI that match the question, for a workspace whose documents
+ *   are too long to go whole into the prompt.
  * - `forAgent` (copilot): the human agent reviews the draft before sending,
  *   so the search runs as that agent and follows their permissions
  *   (`AiKnowledgeSearchService`).
@@ -35,6 +39,10 @@ import { AiKnowledgeSearchService } from './ai-knowledge-search.service'
 
 const CANDIDATES = 20
 const SOURCES: KnowledgeSourceType[] = ['sd-kb-article', 'wiki-page']
+/** No user: PUBLIC chunks only (never PARTIES/AGENTS). */
+const PUBLIC_ONLY = { userId: '', isSdAgent: false, limit: CANDIDATES }
+/** Text taken from the workspace's own documents when they do not all fit. */
+const DOCUMENT_LIMITS = { sources: 8, chunksPerSource: 6, chars: 12_000 }
 
 export const WhatsAppReplyKnowledgeService = {
   async forCustomerReply(
@@ -64,22 +72,19 @@ export const WhatsAppReplyKnowledgeService = {
       })
       if (types.length === 0) return []
 
-      const hits = await AiKnowledgeChunkRepository.searchText({
-        workspaceId,
-        // No user: PUBLIC chunks only (never PARTIES/AGENTS).
-        userId: '',
-        types,
-        isSdAgent: false,
-        limit: CANDIDATES,
-        text: q,
-      })
-      if (!hits.ok || hits.value.length === 0) return []
+      const found = await AiKnowledgeSearchService.retrieve(
+        { ...PUBLIC_ONLY, workspaceId, types },
+        q,
+        null,
+      )
+      if (!found.ok || found.value.fused.length === 0) return []
+      const { fused } = found.value
 
       const wikiIds = [
         ...new Set(
-          hits.value
-            .filter((h) => h.sourceType === 'wiki-page')
-            .map((h) => h.sourceId),
+          fused
+            .filter((f) => f.chunk.sourceType === 'wiki-page')
+            .map((f) => f.chunk.sourceId),
         ),
       ]
       const published = await WikiPageRepository.listPublishedIds(
@@ -88,18 +93,48 @@ export const WhatsAppReplyKnowledgeService = {
       )
       if (!published.ok) return []
 
-      const allowed = hits.value.filter(
-        (h) => h.sourceType !== 'wiki-page' || published.value.has(h.sourceId),
+      const allowed = fused.filter(
+        ({ chunk }) =>
+          chunk.sourceType !== 'wiki-page' ||
+          published.value.has(chunk.sourceId),
       )
-      const best = bestChunkPerSource(
-        fuseRankings(allowed, []),
-        REPLY_KNOWLEDGE_MAX_SOURCES,
-      )
+      const best = bestChunkPerSource(allowed, REPLY_KNOWLEDGE_MAX_SOURCES)
       return best.map(({ chunk }) => ({
         sourceLabel: KNOWLEDGE_SOURCES[chunk.sourceType].label,
         title: chunk.title,
         text: chunk.content,
       }))
+    } catch (error) {
+      logger.warn('whatsapp.reply_knowledge.failed', {
+        component: 'WhatsAppReplyKnowledgeService',
+        audience: 'customer',
+        workspaceId,
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      return []
+    }
+  },
+
+  async fromDocuments(
+    workspaceId: string,
+    query: string,
+  ): Promise<ReplyKnowledgeEntry[]> {
+    const q = query.trim()
+    if (q.length < 2) return []
+    try {
+      const found = await AiKnowledgeSearchService.retrieve(
+        { ...PUBLIC_ONLY, workspaceId, types: ['zap-knowledge-doc'] },
+        q,
+        null,
+      )
+      if (!found.ok) return []
+      return selectPassages(found.value.fused, DOCUMENT_LIMITS)
+        .filter(({ text }) => text)
+        .map(({ best, text }) => ({
+          sourceLabel: KNOWLEDGE_SOURCES[best.sourceType].label,
+          title: best.title,
+          text,
+        }))
     } catch (error) {
       logger.warn('whatsapp.reply_knowledge.failed', {
         component: 'WhatsAppReplyKnowledgeService',
@@ -119,7 +154,7 @@ export const WhatsAppReplyKnowledgeService = {
     const q = query.trim()
     if (q.length < 2) return []
     try {
-      const found = await AiKnowledgeSearchService.search(
+      const found = await AiKnowledgeSearchService.findPassages(
         actorId,
         workspaceId,
         {
@@ -127,12 +162,13 @@ export const WhatsAppReplyKnowledgeService = {
           sources: SOURCES,
           limit: REPLY_KNOWLEDGE_MAX_SOURCES,
         },
+        REPLY_KNOWLEDGE_CHAR_BUDGET,
       )
       if (!found.ok) return []
-      return found.value.results.map((r) => ({
+      return found.value.passages.map((r) => ({
         sourceLabel: r.sourceLabel,
         title: r.title,
-        text: r.snippet,
+        text: r.text,
       }))
     } catch (error) {
       logger.warn('whatsapp.reply_knowledge.failed', {

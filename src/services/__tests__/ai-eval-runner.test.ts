@@ -214,7 +214,11 @@ describe('executeAiEvalRun', () => {
       reply('Vou chamar um atendente. [[TRANSFERIR_ATENDENTE]]'),
     )
     expectOk(await executeAiEvalRun('r1', clock))
-    expect(waSystem).toHaveBeenCalledWith(expect.any(String), 'Rascunho')
+    expect(waSystem).toHaveBeenCalledWith(
+      expect.any(String),
+      'Rascunho',
+      expect.any(String),
+    )
     expect(chat.mock.calls[0][0].system).toBe('PROMPT DO WHATSAPP')
     expect(repo.addResult).toHaveBeenCalledWith(
       expect.any(String),
@@ -243,6 +247,24 @@ describe('executeAiEvalRun', () => {
         output: expect.stringContaining('nenhuma mensagem é enviada'),
       }),
     )
+  })
+
+  it('answers each WhatsApp case with what the base has on its question', async () => {
+    repo.claimRun.mockResolvedValueOnce(
+      ok(
+        createFakeAiEvalClaimedRun({}, { target: 'WHATSAPP_REPLY' }, [
+          createFakeAiEvalCase({ id: 'c1', input: 'Qual a multa?' }),
+          createFakeAiEvalCase({ id: 'c2', input: 'Qual o horário?' }),
+        ]),
+      ),
+    )
+    waSystem.mockImplementation(async (_ws, _prompt, question) => question)
+    chat.mockResolvedValue(reply('{"score":1,"rationale":"ok"}'))
+    expectOk(await executeAiEvalRun('r1', clock))
+    const systems = chat.mock.calls.map(([request]) => request.system)
+    expect(systems).toContain('Qual a multa?')
+    expect(systems).toContain('Qual o horário?')
+    expect(waSystem).toHaveBeenCalledTimes(2)
   })
 
   it('keeps a normal WhatsApp answer as is', async () => {
@@ -349,13 +371,18 @@ describe('executeAiEvalRun', () => {
     expect(waSystem).toHaveBeenLastCalledWith(
       expect.any(String),
       'Seja cordial.',
+      expect.any(String),
     )
     repo.claimRun.mockResolvedValueOnce(ok(whatsapp()))
     repo.findRunContext.mockResolvedValueOnce(
       ok({ ...CONTEXT, whatsappPrompt: null }),
     )
     expectOk(await executeAiEvalRun('r1', clock))
-    expect(waSystem).toHaveBeenLastCalledWith(expect.any(String), '')
+    expect(waSystem).toHaveBeenLastCalledWith(
+      expect.any(String),
+      '',
+      expect.any(String),
+    )
   })
 
   it('records a case the provider did not answer', async () => {

@@ -42,6 +42,7 @@ import { AiKnowledgeChunkRepository } from '@/src/repositories/ai-knowledge-chun
 import { AiKnowledgeIndexService } from '@/src/services/ai-knowledge-index.service'
 import { AiKnowledgeSearchService } from '@/src/services/ai-knowledge-search.service'
 import { PlatformAiSettingsService } from '@/src/services/platform-ai-settings.service'
+import { WhatsAppReplyKnowledgeService } from '@/src/services/whatsapp-reply-knowledge.service'
 
 const MODULES: ModuleKind[] = ['SERVICE_DESK', 'CRM', 'COMMUNICATION']
 
@@ -217,5 +218,54 @@ describe('knowledge search over the real database', () => {
       await AiKnowledgeSearchService.search(owner.id, ws.id, { q }),
       'AI_DISABLED',
     )
+  })
+
+  it('should give a WhatsApp customer only what is public, however it is found', async () => {
+    PlatformAiSettingsService.clearCache()
+    const { ws, owner } = await workspaceWithModules()
+    await seedSdKbArticle(ws.id, {
+      title: 'Senha do Wi-Fi (portal)',
+      status: 'PUBLISHED',
+      visibility: 'PORTAL',
+      plainText: 'Para trocar a senha do Wi-Fi, abra o portal do roteador.',
+    })
+    await seedSdKbArticle(ws.id, {
+      title: 'Senha do Wi-Fi (interno)',
+      status: 'PUBLISHED',
+      visibility: 'INTERNAL',
+      plainText: 'Senha mestra do Wi-Fi fica no cofre.',
+    })
+    await seedWikiPage(ws.id, owner.id, {
+      title: 'Senha do Wi-Fi do escritório',
+      content: [{ type: 'p', children: [{ text: 'A senha é girassol.' }] }],
+    })
+    expectOk(await AiKnowledgeIndexService.reindexWorkspace(ws.id))
+
+    for (const q of ['como troco a senha do wifi?', 'wi-fi']) {
+      const entries = await WhatsAppReplyKnowledgeService.forCustomerReply(
+        ws.id,
+        q,
+      )
+      expect(entries.map((e) => e.title)).toEqual(['Senha do Wi-Fi (portal)'])
+    }
+  })
+
+  it('should find the answer at the end of a long WhatsApp document', async () => {
+    PlatformAiSettingsService.clearCache()
+    const { ws, owner } = await workspaceWithModules()
+    const filler = 'Condições gerais de atendimento ao assinante. '.repeat(1250)
+    await seedWhatsAppAiKnowledgeDocument(ws.id, owner.id, {
+      filename: 'contrato.pdf',
+      extractedText: `${filler}\nA rescisão antecipada custa 20% das mensalidades.`,
+    })
+    expectOk(await AiKnowledgeIndexService.reindexWorkspace(ws.id))
+
+    const [entry] = await WhatsAppReplyKnowledgeService.fromDocuments(
+      ws.id,
+      'quanto custa a rescisão antecipada?',
+    )
+
+    expect(entry.title).toBe('contrato.pdf')
+    expect(entry.text).toContain('20% das mensalidades')
   })
 })

@@ -39,7 +39,7 @@ export const steelSearchTool: SteelAiTool<Args> = {
   module: null,
   kind: 'READ',
   description:
-    'Busca por significado e por palavras na base de conhecimento do workspace: artigos da base de conhecimento do ServiceDesk, páginas da Wiki, chamados resolvidos (título e solução), documentos da IA do WhatsApp e notas e propostas do CRM. Só retorna o que o usuário pode abrir. Use para perguntas sobre procedimentos, políticas, como resolver um problema, o que foi combinado com um cliente ou o que já foi feito antes, escrevendo `query` como a pergunta em linguagem natural. Cada resultado traz `ref`, `source`, `title`, `snippet` e `href`: responda só com base nos trechos e cite as fontes usadas pelo título com o link em Markdown, por exemplo [Título](href). Se nada relevante voltar, diga que não encontrou na base em vez de inventar. Para localizar um registro por nome, código ou telefone, prefira ws_search; para listar as páginas da Wiki, wiki_pages_list.',
+    'Busca por significado e por palavras na base de conhecimento do workspace: artigos da base de conhecimento do ServiceDesk, páginas da Wiki, chamados resolvidos (título e solução), documentos da IA do WhatsApp e notas, propostas e documentos do CRM. Só retorna o que o usuário pode abrir. Use para perguntas sobre procedimentos, políticas, como resolver um problema, o que foi combinado com um cliente ou o que já foi feito antes, escrevendo `query` como a pergunta em linguagem natural. Cada resultado traz `ref`, `source`, `title`, `text` (`[…]` = parte omitida) e `href`: responda só com base nos trechos e cite as fontes usadas pelo título com o link em Markdown, por exemplo [Título](href). Se nada relevante voltar, diga que não encontrou na base em vez de inventar. Para localizar um registro por nome, código ou telefone, prefira ws_search; para listar as páginas da Wiki, wiki_pages_list.',
   parameters: {
     type: 'object',
     properties: {
@@ -52,7 +52,7 @@ export const steelSearchTool: SteelAiTool<Args> = {
         type: 'array',
         items: { type: 'string', enum: [...KNOWLEDGE_SOURCE_TYPES] },
         description:
-          'Restringe as fontes (opcional): sd-kb-article, wiki-page, sd-ticket (resolvidos), zap-knowledge-doc, crm-note, crm-proposal.',
+          'Restringe as fontes (opcional): sd-kb-article, wiki-page, sd-ticket (resolvidos), zap-knowledge-doc, crm-note, crm-proposal, crm-document.',
       },
       limit: {
         type: 'integer',
@@ -66,18 +66,18 @@ export const steelSearchTool: SteelAiTool<Args> = {
   },
   parse,
   async execute(ctx, args) {
-    const result = await AiKnowledgeSearchService.search(
+    const result = await AiKnowledgeSearchService.findPassages(
       ctx.actorId,
       ctx.workspaceId,
       { q: args.query, sources: args.sources, limit: args.limit },
     )
     if (!result.ok) return result
-    const results = result.value.results.map((r, index) => ({
+    const results = result.value.passages.map((r, index) => ({
       ref: index + 1,
       sourceType: r.sourceType,
       source: r.sourceLabel,
       title: r.title,
-      snippet: r.snippet,
+      text: r.text,
       href: r.href,
       updatedAt: r.updatedAt,
     }))

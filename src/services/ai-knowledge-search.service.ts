@@ -6,7 +6,9 @@ import {
   bestChunkPerSource,
   type FusedChunk,
   fuseRankings,
+  snippetAround,
 } from '@/src/lib/ai/knowledge/fusion'
+import { selectPassages } from '@/src/lib/ai/knowledge/passages'
 import {
   KNOWLEDGE_SOURCE_TYPES,
   KNOWLEDGE_SOURCES,
@@ -18,7 +20,10 @@ import type {
 } from '@/src/lib/ai/knowledge/types'
 import { can } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
-import { toAiKnowledgeResultDTO } from '@/src/mappers/ai-knowledge.mapper'
+import {
+  toAiKnowledgePassageDTO,
+  toAiKnowledgeResultDTO,
+} from '@/src/mappers/ai-knowledge.mapper'
 import { toEffectiveAiSettings } from '@/src/mappers/ai-settings.mapper'
 import { AiKnowledgeChunkRepository } from '@/src/repositories/ai-knowledge-chunk.repository'
 import { WorkspaceAiSettingsRepository } from '@/src/repositories/ai-settings.repository'
@@ -30,7 +35,10 @@ import {
   AI_KNOWLEDGE_DEFAULT_LIMIT,
   type AiKnowledgeSearchInput,
 } from '@/src/schemas/ai-knowledge.schema'
-import type { AiKnowledgeSearchResponseDTO } from '@/types/ai-knowledge'
+import type {
+  AiKnowledgePassagesDTO,
+  AiKnowledgeSearchResponseDTO,
+} from '@/types/ai-knowledge'
 import { AiKnowledgeEmbeddingService } from './ai-knowledge-embedding.service'
 import { assertMember } from './authz'
 import { SdAccess } from './sd-access'
@@ -54,6 +62,28 @@ export const KNOWLEDGE_CANDIDATES = 40
  * text-embedding-3-small (unrelated pt-BR texts sit around 0.1–0.2).
  */
 export const KNOWLEDGE_MIN_SIMILARITY = 0.25
+
+/**
+ * What one search hands to a model. The tool result is cut at 20 KB of JSON
+ * (`TOOL_OUTPUT_MAX_BYTES`), so the text, the links and the excerpts of up to
+ * `AI_KNOWLEDGE_MAX_LIMIT` sources have to fit in it.
+ */
+export const PASSAGE_CHARS = 11_000
+export const PASSAGE_CHUNKS_PER_SOURCE = 3
+/** Excerpt of a source that came back after the text budget was spent. */
+const PASSAGE_EXCERPT_CHARS = 160
+
+export interface KnowledgeRetrieval {
+  mode: 'hybrid' | 'text'
+  /** Why the semantic half did not run; `null` when it did. */
+  fallback: string | null
+  fused: FusedChunk<KnowledgeChunkHit>[]
+}
+
+interface PermittedSearch extends KnowledgeRetrieval {
+  slug: string
+  words: string[]
+}
 
 export interface KnowledgeAccess {
   types: KnowledgeSourceType[]
@@ -117,42 +147,21 @@ export const AiKnowledgeSearchService = {
     return ok({ types, isSdAgent, slug: workspace.value.slug })
   },
 
-  async search(
-    actorId: string,
-    workspaceId: string,
-    input: AiKnowledgeSearchInput,
-  ): Promise<Result<AiKnowledgeSearchResponseDTO>> {
+  /**
+   * Both halves of the search over the chunks `query` allows. No permission
+   * is decided here: the caller resolved the types and the audience.
+   * `actorId` is who the embedding is billed to (`null` = background).
+   */
+  async retrieve(
+    query: KnowledgeChunkQuery,
+    text: string,
+    actorId: string | null,
+  ): Promise<Result<KnowledgeRetrieval>> {
     const startedAt = Date.now()
-    const limit = input.limit ?? AI_KNOWLEDGE_DEFAULT_LIMIT
-    const access = await AiKnowledgeSearchService.resolveAccess(
-      actorId,
-      workspaceId,
-    )
-    if (!access.ok) return access
-
-    const q = input.q.trim()
-    const types = input.sources
-      ? access.value.types.filter((t) => input.sources?.includes(t))
-      : access.value.types
-    if (q.length < 2 || types.length === 0) {
-      return ok({
-        query: input.q,
-        mode: 'text',
-        results: [],
-        tookMs: Date.now() - startedAt,
-      })
-    }
-
-    const base: KnowledgeChunkQuery = {
-      workspaceId,
-      userId: actorId,
-      types,
-      isSdAgent: access.value.isSdAgent,
-      limit: KNOWLEDGE_CANDIDATES,
-    }
+    const { workspaceId } = query
     const [textHits, embedding] = await Promise.all([
-      AiKnowledgeChunkRepository.searchText({ ...base, text: q }),
-      AiKnowledgeEmbeddingService.embedQuery(workspaceId, actorId, q),
+      AiKnowledgeChunkRepository.searchText({ ...query, text }),
+      AiKnowledgeEmbeddingService.embedQuery(workspaceId, actorId, text),
     ])
     if (!textHits.ok) return textHits
 
@@ -160,7 +169,7 @@ export const AiKnowledgeSearchService = {
     let fallback = embedding.reason
     if (embedding.vector) {
       const found = await AiKnowledgeChunkRepository.searchVector({
-        ...base,
+        ...query,
         vector: embedding.vector,
         model: KNOWLEDGE_EMBEDDING_MODEL.model,
       })
@@ -179,40 +188,122 @@ export const AiKnowledgeSearchService = {
       }
     }
     const mode = embedding.vector && !fallback ? 'hybrid' : 'text'
-
     const fused = fuseRankings(textHits.value, vectorHits)
-    const visible = await AiKnowledgeSearchService.dropUnviewableTickets(
-      actorId,
-      workspaceId,
-      access.value.isSdAgent,
-      fused,
-    )
-    if (!visible.ok) return visible
-    const best = bestChunkPerSource(visible.value, limit)
 
-    const tookMs = Date.now() - startedAt
     // Never log the query itself: it may carry a name, phone or e-mail.
     logger.info('ai.knowledge.search', {
       component: 'AiKnowledgeSearchService',
       workspaceId,
       mode,
       ...(fallback && { fallback }),
-      queryLength: q.length,
-      types: types.length,
+      queryLength: text.length,
+      types: query.types.length,
       textCandidates: textHits.value.length,
       vectorCandidates: vectorHits.length,
-      results: best.length,
-      tookMs,
+      results: fused.length,
+      tookMs: Date.now() - startedAt,
     })
+    return ok({ mode, fallback, fused })
+  },
 
+  /** `retrieve` limited to what `actorId` may open. */
+  async searchAs(
+    actorId: string,
+    workspaceId: string,
+    input: AiKnowledgeSearchInput,
+  ): Promise<Result<PermittedSearch>> {
+    const access = await AiKnowledgeSearchService.resolveAccess(
+      actorId,
+      workspaceId,
+    )
+    if (!access.ok) return access
+    const { isSdAgent, slug } = access.value
+
+    const q = input.q.trim()
     const words = queryWords(q)
+    const types = input.sources
+      ? access.value.types.filter((t) => input.sources?.includes(t))
+      : access.value.types
+    if (q.length < 2 || types.length === 0) {
+      return ok({ mode: 'text', fallback: null, fused: [], slug, words })
+    }
+
+    const found = await AiKnowledgeSearchService.retrieve(
+      {
+        workspaceId,
+        userId: actorId,
+        types,
+        isSdAgent,
+        limit: KNOWLEDGE_CANDIDATES,
+      },
+      q,
+      actorId,
+    )
+    if (!found.ok) return found
+    const visible = await AiKnowledgeSearchService.dropUnviewableTickets(
+      actorId,
+      workspaceId,
+      isSdAgent,
+      found.value.fused,
+    )
+    if (!visible.ok) return visible
+    return ok({ ...found.value, fused: visible.value, slug, words })
+  },
+
+  /** For a person: one short excerpt per source. */
+  async search(
+    actorId: string,
+    workspaceId: string,
+    input: AiKnowledgeSearchInput,
+  ): Promise<Result<AiKnowledgeSearchResponseDTO>> {
+    const startedAt = Date.now()
+    const found = await AiKnowledgeSearchService.searchAs(
+      actorId,
+      workspaceId,
+      input,
+    )
+    if (!found.ok) return found
+    const { mode, fused, slug, words } = found.value
+    const best = bestChunkPerSource(
+      fused,
+      input.limit ?? AI_KNOWLEDGE_DEFAULT_LIMIT,
+    )
     return ok({
       query: input.q,
       mode,
-      results: best.map((entry) =>
-        toAiKnowledgeResultDTO(entry, access.value.slug, words),
+      results: best.map((entry) => toAiKnowledgeResultDTO(entry, slug, words)),
+      tookMs: Date.now() - startedAt,
+    })
+  },
+
+  /** For a model: the whole matching chunks, within `chars`. */
+  async findPassages(
+    actorId: string,
+    workspaceId: string,
+    input: AiKnowledgeSearchInput,
+    chars: number = PASSAGE_CHARS,
+  ): Promise<Result<AiKnowledgePassagesDTO>> {
+    const found = await AiKnowledgeSearchService.searchAs(
+      actorId,
+      workspaceId,
+      input,
+    )
+    if (!found.ok) return found
+    const { mode, fused, slug, words } = found.value
+    const sources = selectPassages(fused, {
+      sources: input.limit ?? AI_KNOWLEDGE_DEFAULT_LIMIT,
+      chunksPerSource: PASSAGE_CHUNKS_PER_SOURCE,
+      chars,
+    })
+    return ok({
+      mode,
+      passages: sources.map(({ best, text }) =>
+        toAiKnowledgePassageDTO(
+          best,
+          text || snippetAround(best.content, words, PASSAGE_EXCERPT_CHARS),
+          slug,
+        ),
       ),
-      tookMs,
     })
   },
 
