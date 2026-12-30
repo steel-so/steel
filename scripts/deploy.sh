@@ -32,7 +32,7 @@
 # Variáveis:
 #   DEPLOY_DIR            diretório com docker-compose.yml + .env (default /var/www/steel)
 #   HEALTHCHECK_TIMEOUT   segundos esperando cada réplica responder (default 120)
-#   IMAGE_PRUNE_AGE       idade mínima das imagens sem uso apagadas após o deploy (default 72h)
+#   IMAGE_KEEP            releases do Steel mantidas no host após o deploy (default 4)
 #   DISK_WARN_PERCENT     uso do disco que gera aviso no fim do deploy (default 80)
 set -euo pipefail
 
@@ -41,7 +41,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/autoscale.sh"
 
 HEALTHCHECK_TIMEOUT="${HEALTHCHECK_TIMEOUT:-120}"
-IMAGE_PRUNE_AGE="${IMAGE_PRUNE_AGE:-72h}"
+IMAGE_KEEP="${IMAGE_KEEP:-4}"
+IMAGE_REPO="ghcr.io/steel-so/steel"
 DISK_WARN_PERCENT="${DISK_WARN_PERCENT:-80}"
 LOCK_TIMEOUT=300
 HISTORY_FILE=".deploy-history"
@@ -96,15 +97,39 @@ set_tag() {
 
 fail() { printf '[deploy] FALHA: %s\n' "$*" >&2; return 1; }
 
-# Cada deploy baixa uma imagem com tag nova e as antigas ficam no host: sem
-# limpeza o disco enche (a homologação parou por isso em 29/10/2026 e o
-# Postgres não conseguiu gravar o checkpoint). `image prune -f` sozinho só
-# apaga imagens sem tag; as versionadas exigem `-a`. Contêineres em uso (e a
-# imagem do tag atual) nunca entram, e o tag de rollback é baixado de novo
-# pelo `docker compose pull` do próprio deploy.
+# Os últimos IMAGE_KEEP tags implantados, mais o tag atual e o alvo do
+# rollback. A ordem é a do histórico de deploys, não a de criação da imagem:
+# o CD reaproveita a imagem do PR, que pode ser mais velha que a anterior.
+tags_to_keep() {
+  local current
+  current=$(current_tag)
+  printf '%s\n' "$current" "$(previous_tag "$current")"
+  [[ -f "$HISTORY_FILE" ]] || return 0
+  awk -v keep="$IMAGE_KEEP" '
+    NF { tags[++n] = $1 }
+    END {
+      for (i = n; i >= 1 && kept < keep; i--)
+        if (!(tags[i] in seen)) { seen[tags[i]] = 1; kept++; print tags[i] }
+    }
+  ' "$HISTORY_FILE"
+}
+
+# Cada deploy baixa uma imagem de ~3 GB com tag nova. Limpar por idade não
+# basta: com vários deploys no mesmo dia o disco enche antes de qualquer imagem
+# envelhecer (a homologação parou por isso em 29/10/2026 e o Postgres não
+# conseguiu gravar o checkpoint). Fica um número fixo de releases; as demais
+# continuam no registry e um rollback antigo as baixa de novo.
 prune_images() {
-  docker image prune -af --filter "until=${IMAGE_PRUNE_AGE}" >/dev/null ||
-    log "aviso: não foi possível limpar imagens antigas"
+  local keep tag
+  keep=$(tags_to_keep)
+  while IFS= read -r tag; do
+    [[ -n "$tag" && "$tag" != '<none>' ]] || continue
+    grep -qxF "$tag" <<<"$keep" && continue
+    # `rmi` recusa imagem usada por um contêiner: fica para o próximo deploy.
+    docker rmi "${IMAGE_REPO}:${tag}" >/dev/null 2>&1 ||
+      log "aviso: imagem ${tag} em uso, mantida"
+  done < <(docker images --format '{{.Tag}}' "$IMAGE_REPO")
+  docker image prune -f >/dev/null || log "aviso: não foi possível limpar imagens sem tag"
   local used
   used=$(df --output=pcent "$DEPLOY_DIR" 2>/dev/null | tail -n 1 | tr -dc '0-9')
   if [[ -n "$used" ]]; then

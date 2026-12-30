@@ -41,5 +41,5 @@ Reinicie o serviço do runner `steel-homologacao` (ou rode o `run.sh`) e reexecu
 
 ## Prevenção
 
-- `scripts/deploy.sh` apaga, ao fim de cada deploy, imagens sem uso com mais de 72h (`IMAGE_PRUNE_AGE`) e avisa no log quando o disco passa de 80% (`DISK_WARN_PERCENT`).
+- `scripts/deploy.sh` mantém, ao fim de cada deploy, só as últimas 4 releases implantadas (`IMAGE_KEEP`), mais o alvo do rollback, e avisa no log quando o disco passa de 80% (`DISK_WARN_PERCENT`). Um rollback para um tag mais antigo baixa a imagem de novo do registry.
 - Alerta de disco: o Zabbix cobre o servidor do próprio Zabbix (template em `infra/zabbix/`). O servidor da aplicação ainda **não** tem alerta próprio.
