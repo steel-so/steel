@@ -282,7 +282,7 @@ async function seedWriteArgs() {
     }),
     seedSteelAgent({ workspaceId: ws, ownerId: owner.id }),
   ])
-  const [proposed, lost, unowned, unassigned, closed, held, act] =
+  const [proposed, lost, unowned, unassigned, closed, held, quiet, act] =
     await Promise.all([
       seedCrmLead(ws, owner.id, { stage: 'PROPOSAL_SENT' }),
       seedCrmLead(ws, owner.id, { stage: 'LOST', closeResult: 'LOST' }),
@@ -290,6 +290,7 @@ async function seedWriteArgs() {
       seedSdTicket(ws, ticket.phaseId, { number: 2 }),
       seedWhatsAppThread(ws, owner.id, { status: 'CLOSED' }),
       seedWhatsAppThread(ws, owner.id, { assignedUserId: owner.id }),
+      seedWhatsAppThread(ws, owner.id),
       seedAiActionConnector({ workspaceId: ws, kind: 'ACTION' }),
     ])
   const phase = await prisma.sdPhase.findFirstOrThrow({
@@ -441,7 +442,7 @@ async function seedWriteArgs() {
     zap_conversation_unassign: { conversationId: held.id },
     zap_conversation_close: inConversation,
     zap_conversation_reopen: { conversationId: closed.id },
-    zap_conversation_set_ai: { ...inConversation, enabled: false },
+    zap_conversation_set_ai: { conversationId: quiet.id, enabled: true },
     zap_contact_create: { waId: '5511988887777' },
     zap_contact_update: { contactId: thread.contactId, name: 'Outro' },
     zap_contact_delete: { contactId: thread.contactId },
