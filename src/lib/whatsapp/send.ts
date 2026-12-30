@@ -15,6 +15,7 @@ import {
 } from '@/src/services/whatsapp-spend-cap.service'
 import { WhatsAppUsageService } from '@/src/services/whatsapp-usage.service'
 import { withCredentials } from './connection-credentials'
+import { readWorkspaceMedia } from './media'
 import { createMetaClient } from './meta-client'
 import { whatsappProviderMessage } from './provider-errors'
 import type {
@@ -181,6 +182,21 @@ async function withProvider<T>(
   }
 }
 
+/**
+ * Meta recommends uploading the file over sending a link, and a refused voice
+ * note then fails right away, with a reason, instead of minutes later.
+ */
+async function readVoiceNote(
+  connection: WhatsAppConnection,
+  { type, mediaUrl }: WhatsAppOutboundMedia,
+): Promise<Buffer | undefined> {
+  if (connection.provider !== 'META' || type !== 'audio') return undefined
+  const stored = await readWorkspaceMedia(connection.workspaceId, mediaUrl)
+  if (!stored.ok) return undefined
+  const { body } = stored.value
+  return body.toString('latin1', 0, 4) === 'OggS' ? body : undefined
+}
+
 export const WhatsAppSend = {
   text(
     connection: WhatsAppConnection,
@@ -200,12 +216,20 @@ export const WhatsAppSend = {
     input: WhatsAppOutboundMedia,
     options?: WhatsAppSendOptions,
   ): Promise<Result<WhatsAppSendResult>> {
-    return withProvider(connection, (client) => client.sendMedia(input), {
-      metered: !options?.unmetered,
-      costKind: 'SERVICE',
-      to: input.to,
-      cost: options?.cost,
-    })
+    return withProvider(
+      connection,
+      async (client) =>
+        client.sendMedia({
+          ...input,
+          voiceNote: await readVoiceNote(connection, input),
+        }),
+      {
+        metered: !options?.unmetered,
+        costKind: 'SERVICE',
+        to: input.to,
+        cost: options?.cost,
+      },
+    )
   },
 
   template(

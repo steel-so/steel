@@ -18,6 +18,8 @@ export type WhatsAppOutboundMediaType = 'image' | 'audio' | 'video' | 'document'
 export interface WhatsAppOutboundMedia {
   to: string
   mediaUrl: string
+  /** Ogg/Opus content of `mediaUrl`: Meta gets the file instead of the link. */
+  voiceNote?: Buffer
   type: WhatsAppOutboundMediaType
   caption?: string
   fileName?: string
