@@ -19,6 +19,7 @@ import {
   CRM_LEAD_LOSS_CLEARED,
   crmLeadLossLabel,
 } from '@/src/lib/crm-lead-loss'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { LEAD_SNAPSHOT_FIELDS } from './crm-lead-stage-event.repository'
@@ -69,6 +70,7 @@ export const CrmLeadRepository = {
       stage?: CrmLeadStage
       ownerId?: string
       createdAt?: { gte?: Date; lte?: Date }
+      page?: QueryWindow
     },
   ): Promise<Result<CrmLead[]>> {
     try {
@@ -83,7 +85,8 @@ export const CrmLeadRepository = {
             ? { createdAt: filters.createdAt }
             : {}),
         },
-        orderBy: { position: 'asc' },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        ...filters?.page,
       })
       return ok(leads)
     } catch (error) {

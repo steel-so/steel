@@ -1,5 +1,6 @@
 import type { WhatsAppContact, WhatsAppOptOutSource } from '@prisma/client'
 import { conflict } from '@/src/errors'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -16,6 +17,7 @@ export const WhatsAppContactRepository = {
     createdFrom?: Date,
     description?: string,
     extraIds: string[] = [],
+    page?: QueryWindow,
   ): Promise<Result<WhatsAppContactWithCount[]>> {
     try {
       const contacts = await prisma.whatsAppContact.findMany({
@@ -51,7 +53,8 @@ export const WhatsAppContactRepository = {
             : {}),
         },
         include: { _count: { select: { conversations: true } } },
-        orderBy: { name: 'asc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        ...page,
       })
       return ok(contacts)
     } catch (error) {

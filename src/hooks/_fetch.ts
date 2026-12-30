@@ -3,6 +3,7 @@ import {
   formatFieldErrors,
   readFieldErrors,
 } from '@/src/lib/api-field-errors'
+import { appendPage, pageUrl, readNextOffset } from '@/src/lib/page-window'
 import type { SuccessResponse } from '@/types/http-response'
 
 /**
@@ -127,4 +128,26 @@ export async function apiFetchJson<T>(
     },
     fallbackError,
   )
+}
+
+/**
+ * `apiFetch` for a paged list route: asks page by page and answers the whole
+ * list. `onPartial` gets what has arrived while more pages are still to come.
+ */
+export async function apiFetchPages<T>(
+  url: string,
+  fallbackError = 'Algo deu errado',
+  onPartial?: (items: T[]) => void,
+): Promise<T[]> {
+  let items: T[] = []
+  let offset: number | null = 0
+  while (offset !== null) {
+    const res: Response = await fetch(pageUrl(url, offset))
+    if (!res.ok) await throwApiError(res, fallbackError)
+    const json: SuccessResponse<T[]> = await res.json()
+    items = appendPage(items, json.data)
+    offset = readNextOffset(res)
+    if (offset !== null) onPartial?.(items)
+  }
+  return items
 }

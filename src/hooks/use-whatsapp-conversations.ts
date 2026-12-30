@@ -34,18 +34,25 @@ export function useWhatsAppConversations(
   archived?: boolean,
   connectionId?: string,
 ) {
+  const queryClient = useQueryClient()
+  const key = CONVERSATIONS_KEY(workspaceId, status, archived, connectionId)
+
   return useQuery({
-    queryKey: CONVERSATIONS_KEY(workspaceId, status, archived, connectionId),
+    queryKey: key,
     queryFn: () => {
       const params = new URLSearchParams()
       if (status) params.set('status', status)
       if (archived) params.set('archived', 'true')
       if (connectionId) params.set('connectionId', connectionId)
       const qs = params.toString()
-      return apiFetch<WhatsAppConversationDTO[]>(
+      return apiFetchPages<WhatsAppConversationDTO>(
         `/api/workspaces/${workspaceId}/whatsapp/conversations${qs ? `?${qs}` : ''}`,
-        undefined,
         'Erro ao buscar conversas',
+        // Only the first load shows partial pages: a refetch keeps the full
+        // list on screen until the new one is complete.
+        queryClient.getQueryData(key)
+          ? undefined
+          : (partial) => queryClient.setQueryData(key, partial),
       )
     },
     staleTime: 15 * 1000,

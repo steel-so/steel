@@ -10,6 +10,7 @@ import {
 import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
 import { skipsLeadProductGuard } from '@/src/lib/crm-opportunity-kind'
 import { CRM_LOSS_REASON_WITH_RESUME_DATE } from '@/src/lib/crm-opportunity-loss-reason'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import {
@@ -328,6 +329,7 @@ export const CrmOpportunityService = {
       productId?: string
       leadId?: string
       lossReason?: CrmOpportunityLossReason
+      page?: QueryWindow
     },
   ): Promise<Result<CrmOpportunityDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {

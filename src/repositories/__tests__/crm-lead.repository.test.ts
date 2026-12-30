@@ -116,6 +116,31 @@ describe('CrmLeadRepository', () => {
       )
       expect(list.map((l) => l.id)).toEqual([kept.id])
     })
+
+    it('should cut pages without skipping leads of the same position', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const seeded = await Promise.all(
+        [1, 2, 3].map(() =>
+          seedCrmLead(workspace.id, user.id, { position: 0 }),
+        ),
+      )
+
+      const first = expectOk(
+        await CrmLeadRepository.listByWorkspace(workspace.id, {
+          page: { skip: 0, take: 2 },
+        }),
+      )
+      const rest = expectOk(
+        await CrmLeadRepository.listByWorkspace(workspace.id, {
+          page: { skip: 2, take: 2 },
+        }),
+      )
+
+      expect(first).toHaveLength(2)
+      expect([...first, ...rest].map((l) => l.id).sort()).toEqual(
+        seeded.map((l) => l.id).sort(),
+      )
+    })
   })
 
   describe('findById()', () => {

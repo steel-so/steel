@@ -17,6 +17,7 @@ import {
   whatsappTeamNotFound,
 } from '@/src/errors'
 import { runAsSystem } from '@/src/lib/db-scope'
+import type { QueryWindow } from '@/src/lib/page-window'
 import type { PermissionAction } from '@/src/lib/permissions'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
@@ -375,6 +376,7 @@ export const WhatsAppConversationService = {
       status?: WhatsAppConversationStatusFilter
       archived?: boolean
       connectionId?: string
+      page?: QueryWindow
     } = {},
   ): Promise<Result<WhatsAppConversationDTO[]>> {
     const access = await authorizeViewer(actorId, workspaceId, 'VIEW')

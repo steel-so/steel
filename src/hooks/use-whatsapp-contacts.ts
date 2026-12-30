@@ -5,7 +5,7 @@ import type {
 } from '@/types/whatsapp-contact'
 import type { WhatsAppContactImportResultDTO } from '@/types/whatsapp-contact-import'
 import type { WhatsAppContactSyncResultDTO } from '@/types/whatsapp-contact-sync'
-import { apiFetch, apiSend } from './_fetch'
+import { apiFetch, apiFetchPages, apiSend } from './_fetch'
 
 const CONTACTS_KEY = (
   workspaceId: string,
@@ -60,13 +60,20 @@ export function useWhatsAppContacts(
   if (description) params.set('description', description)
   const query = params.toString()
 
+  const queryClient = useQueryClient()
+  const key = CONTACTS_KEY(workspaceId, search, whatsapp, created, description)
+
   return useQuery({
-    queryKey: CONTACTS_KEY(workspaceId, search, whatsapp, created, description),
+    queryKey: key,
     queryFn: () =>
-      apiFetch<WhatsAppContactDTO[]>(
+      apiFetchPages<WhatsAppContactDTO>(
         `/api/workspaces/${workspaceId}/whatsapp/contacts${query ? `?${query}` : ''}`,
-        undefined,
         'Erro ao buscar contatos',
+        // Only the first load shows partial pages: a refetch keeps the full
+        // list on screen until the new one is complete.
+        queryClient.getQueryData(key)
+          ? undefined
+          : (partial) => queryClient.setQueryData(key, partial),
       ),
     staleTime: 30 * 1000,
   })

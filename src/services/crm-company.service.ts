@@ -3,6 +3,7 @@ import { auditMutation } from '@/lib/axiom/audit'
 import { logger } from '@/lib/axiom/logger'
 import { isValidCnpj, normalizeCnpj } from '@/src/lib/crm-cnpj'
 import { runAsSystem } from '@/src/lib/db-scope'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
 import { toCrmCompanyDTO } from '@/src/mappers/crm-company.mapper'
@@ -86,6 +87,7 @@ export const CrmCompanyService = {
     actorId: string,
     workspaceId: string,
     filters: ListCrmCompaniesDTO,
+    page?: QueryWindow,
   ): Promise<Result<CrmCompanyDTO[]>> {
     const membership = await assertModuleMember(actorId, workspaceId, 'CRM', {
       resource: 'companies',
@@ -95,6 +97,7 @@ export const CrmCompanyService = {
 
     const result = await CrmCompanyRepository.listByWorkspace(workspaceId, {
       icp: filters.icp,
+      ...(page && { page }),
     })
     if (!result.ok) return result
 

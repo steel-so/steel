@@ -10,6 +10,7 @@ import type {
 } from '@prisma/client'
 import { notFound } from '@/src/errors'
 import { computeLineItemTotal } from '@/src/lib/crm-line-item-total'
+import type { QueryWindow } from '@/src/lib/page-window'
 import { prisma } from '@/src/lib/prisma'
 import { err, ok, type Result } from '@/src/lib/result'
 import { dbError } from './db-error'
@@ -29,6 +30,7 @@ export const CrmOpportunityRepository = {
       productId?: string
       leadId?: string
       lossReason?: CrmOpportunityLossReason
+      page?: QueryWindow
     },
   ): Promise<Result<OpportunityWithLineItems[]>> {
     try {
@@ -48,7 +50,8 @@ export const CrmOpportunityRepository = {
           ...(filters?.leadId ? { leadId: filters.leadId } : {}),
           ...(filters?.lossReason ? { lossReason: filters.lossReason } : {}),
         },
-        orderBy: { position: 'asc' },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        ...filters?.page,
       })
       return ok(opportunities)
     } catch (error) {
