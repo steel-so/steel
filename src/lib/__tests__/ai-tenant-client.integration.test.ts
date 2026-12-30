@@ -33,7 +33,10 @@ beforeAll(async () => {
   }
   reader = await login('steel_ai_ro')
   writer = await login('steel_ai_rw')
-  routed = routeByScope(prisma, { read: reader, write: writer })
+  routed = routeByScope(prisma, {
+    read: () => reader,
+    write: () => writer,
+  })
 })
 
 afterAll(() => Promise.all([reader.$disconnect(), writer.$disconnect()]))

@@ -164,12 +164,12 @@ export function createTenantClient(
  */
 export function routeByScope(
   main: PrismaClient,
-  logins: { read?: PrismaClient; write?: PrismaClient },
+  logins: { read?: () => PrismaClient; write?: () => PrismaClient },
 ): PrismaClient {
   return new Proxy(main, {
     get(target, property) {
       const scope = tenantScope()
-      const client = (scope && logins[scope.mode]) || target
+      const client = (scope && logins[scope.mode]?.()) || target
       const value = Reflect.get(client, property, client)
       // `$transaction` and the raw queries read private state from `this`.
       return typeof value === 'function' ? value.bind(client) : value
