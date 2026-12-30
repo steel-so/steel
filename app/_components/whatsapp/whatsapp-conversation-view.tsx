@@ -85,7 +85,11 @@ import {
   useUnblockWhatsAppContact,
   useWhatsAppConversationBlock,
 } from '@/src/hooks/use-whatsapp-contact-blocks'
-import { useFindOrCreateWhatsAppContact } from '@/src/hooks/use-whatsapp-contacts'
+import {
+  useFindOrCreateWhatsAppContact,
+  useWhatsAppContactFields,
+  useWhatsAppContacts,
+} from '@/src/hooks/use-whatsapp-contacts'
 import {
   useAssignWhatsAppConversation,
   useCloseWhatsAppConversation,
@@ -117,6 +121,7 @@ import {
   useWhatsAppConversationScope,
   useWhatsAppTeams,
 } from '@/src/hooks/use-whatsapp-teams'
+import { formatCustomFieldValue } from '@/src/lib/custom-field-value'
 import { canSeeConversation } from '@/src/lib/whatsapp/conversation-scope'
 import {
   messageEditRefusal,
@@ -326,6 +331,7 @@ export function WhatsappConversationView({
   const reopenConversation = useReopenWhatsAppConversation(workspaceId)
   const canEdit = useCan('conversations', 'EDIT')
   const canCreate = useCan('conversations', 'CREATE')
+  const canViewContacts = useCan('contacts', 'VIEW')
   const isAdmin = useIsPrivileged()
   const pixSettings = useWhatsAppPixSettings(workspaceId)
   const pixEnabled = pixSettings.data?.enabled === true
@@ -750,6 +756,9 @@ export function WhatsappConversationView({
                 workspaceId={conversation.workspaceId}
                 conversationId={conversation.id}
               />
+              {canViewContacts ? (
+                <ContactCpfRows conversation={conversation} />
+              ) : null}
               <div className='flex justify-between'>
                 <span className='text-muted-foreground'>Cliente desde</span>
                 <span>
@@ -1605,6 +1614,26 @@ function WhatsappTicketCreatedChip({
       </div>
     </div>
   )
+}
+
+/** Filled CPF fields of the contact, read when the popover opens. */
+function ContactCpfRows({
+  conversation,
+}: {
+  conversation: WhatsAppConversationDTO
+}) {
+  const { workspaceId, contactId, contactWaId } = conversation
+  const fields = useWhatsAppContactFields(workspaceId).data ?? []
+  const contacts = useWhatsAppContacts(workspaceId, contactWaId).data ?? []
+  const values = contacts.find(({ id }) => id === contactId)?.customFields
+  return fields
+    .filter((field) => field.type === 'CPF' && values?.[field.id])
+    .map((field) => (
+      <div key={field.id} className='flex justify-between gap-3'>
+        <span className='text-muted-foreground'>{field.label}</span>
+        <span>{formatCustomFieldValue(field.type, values?.[field.id])}</span>
+      </div>
+    ))
 }
 
 /** "Empresa" line of the contact popover, read from the CRM when it opens. */

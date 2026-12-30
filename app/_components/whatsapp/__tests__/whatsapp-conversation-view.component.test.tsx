@@ -193,6 +193,49 @@ describe('<WhatsappConversationView />', () => {
     ).toBeNull()
   })
 
+  it.each([
+    ['shows', { f_cpf: '52998224725', f_note: 'VIP' }],
+    ['leaves out', {}],
+  ])('%s the CPF in the contact card', async (verb, customFields) => {
+    const fetchSpy = setup([
+      {
+        match: `${API}/contact-fields`,
+        data: [
+          { id: 'f_cpf', label: 'CPF', type: 'CPF' },
+          { id: 'f_note', label: 'Observação', type: 'TEXT' },
+        ],
+      },
+      {
+        match: `${API}/contacts?search=5511911111111`,
+        data: [
+          { id: 'other', customFields: { f_cpf: '11144477735' } },
+          { id: 'c1', customFields },
+        ],
+      },
+    ])
+    renderWithQuery(
+      <WhatsappConversationView
+        workspaceId='ws_1'
+        conversation={conversation()}
+        onSelectConversation={vi.fn()}
+      />,
+    )
+    const requested = () =>
+      fetchSpy.mock.calls.some(([url]) => String(url).includes('/contacts?'))
+    expect(requested()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: /5511911111111/ }))
+    expect(await screen.findByText('Cliente desde')).toBeTruthy()
+    await waitFor(() => expect(requested()).toBe(true))
+    if (verb === 'shows') {
+      expect(await screen.findByText('529.982.247-25')).toBeTruthy()
+    } else {
+      expect(screen.queryByText('CPF')).toBeNull()
+    }
+    expect(screen.queryByText('111.444.777-35')).toBeNull()
+    expect(screen.queryByText('Observação')).toBeNull()
+  })
+
   it('closes the conversation with an optional reason', async () => {
     const onSelectConversation = vi.fn()
     const fetchSpy = setup([
