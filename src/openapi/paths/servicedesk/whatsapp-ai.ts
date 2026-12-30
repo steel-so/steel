@@ -370,6 +370,31 @@ const ticketWhatsappRoutes: RouteConfig[] = [
   },
   {
     method: 'post',
+    path: `${waTicket}/messages/{messageId}/transcription`,
+    tags: [WHATSAPP],
+    summary: 'Transcrever um áudio do chamado',
+    description: `Transcreve em segundo plano um áudio da conversa vinculada que ainda não tem transcrição. Responde com \`transcriptStatus: PENDING\`; o texto entra na conversa e no histórico do chamado. Consome a cota de IA do workspace. ${agentAccess('EDIT')}`,
+    params: {
+      ...TICKET_PARAM,
+      messageId: 'Id da mensagem de áudio.',
+    },
+    responses: {
+      200: {
+        description: 'Mensagem com a transcrição em andamento.',
+        schema: WhatsAppMessageDTO,
+      },
+    },
+    errors: [
+      ...AGENT_TICKET_ERRORS,
+      'SD_WHATSAPP_CONVERSATION_NOT_FOUND',
+      'WHATSAPP_MESSAGE_NOT_FOUND',
+      'AI_DISABLED',
+      'AI_QUOTA_EXCEEDED',
+      'AI_PROVIDER_UNAVAILABLE',
+    ],
+  },
+  {
+    method: 'post',
     path: `${waTicket}/media`,
     tags: [WHATSAPP],
     summary: 'Enviar arquivo pelo WhatsApp do chamado',

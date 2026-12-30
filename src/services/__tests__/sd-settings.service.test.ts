@@ -33,6 +33,7 @@ function settingsRow(overrides: Partial<SdSettings> = {}): SdSettings {
     defaultSlaPolicyId: null,
     whatsappConnectionId: null,
     whatsappSendAcknowledgement: true,
+    whatsappAudioTranscription: true,
     requesterWhatsappTemplates: {},
     portalEnabled: true,
     portalTicketTypes: ['INCIDENT', 'SERVICE_REQUEST'],

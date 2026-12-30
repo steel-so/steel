@@ -56,6 +56,7 @@ const settings: SdSettings = {
   defaultSlaPolicyId: null,
   whatsappConnectionId: null,
   whatsappSendAcknowledgement: true,
+  whatsappAudioTranscription: true,
   requesterWhatsappTemplates: {},
   portalEnabled: true,
   portalTicketTypes: ['INCIDENT'],

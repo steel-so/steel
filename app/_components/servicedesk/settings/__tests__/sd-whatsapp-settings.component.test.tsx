@@ -16,6 +16,7 @@ const CONNECTIONS = `${SD_URL}/whatsapp/connections`
 const settings = {
   whatsappConnectionId: 'conn-1',
   whatsappSendAcknowledgement: true,
+  whatsappAudioTranscription: true,
 }
 
 function renderTab(canEdit = true) {

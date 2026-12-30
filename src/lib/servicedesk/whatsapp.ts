@@ -4,6 +4,7 @@ import type {
   WhatsAppProvider,
 } from '@prisma/client'
 import { escapeSdHtmlText } from '@/src/lib/servicedesk/html'
+import { TRANSCRIPT_LABEL } from '@/src/lib/whatsapp/transcript'
 
 /**
  * Regras puras do WhatsApp no ServiceDesk (sem I/O): janela de 24 h da Meta,
@@ -112,8 +113,12 @@ const PREVIEW: Record<WhatsAppMessageType, string> = {
 export function sdWhatsappMessageBody(
   type: WhatsAppMessageType,
   text: string | null | undefined,
+  transcript?: string | null,
 ): string {
-  const clean = text?.trim() ?? ''
+  const spoken = transcript?.trim()
+  const clean = [text?.trim(), spoken && `${TRANSCRIPT_LABEL}: ${spoken}`]
+    .filter(Boolean)
+    .join('\n')
   const tag = PREVIEW[type]
   if (!tag) return clean || '[Mensagem]'
   if (type === 'TEMPLATE') return clean ? `[Modelo] ${clean}` : tag
