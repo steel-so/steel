@@ -10,6 +10,7 @@ const { client } = vi.hoisted(() => ({
     sendTemplate: vi.fn(),
     sendContact: vi.fn(),
     sendReaction: vi.fn(),
+    editText: vi.fn(),
     sendButtons: vi.fn(),
   },
 }))
@@ -154,6 +155,15 @@ describe('WhatsAppSend — monthly Communication limits', () => {
     )
     expect(mockedUsage.assertCanSend).not.toHaveBeenCalled()
     expect(mockedUsage.record).not.toHaveBeenCalled()
+  })
+
+  it('never meters nor bills an edit', async () => {
+    const input = { to: '55', providerMessageId: 'm1', text: 'novo' }
+    expectOk(await WhatsAppSend.edit(communication, input))
+    expect(client.editText).toHaveBeenCalledWith(input)
+    expect(mockedUsage.assertCanSend).not.toHaveBeenCalled()
+    expect(mockedUsage.record).not.toHaveBeenCalled()
+    expect(mockedCost.record).not.toHaveBeenCalled()
   })
 
   it('never meters ServiceDesk connections', async () => {

@@ -23,9 +23,14 @@ modelo (Cobrança, Agendamento / Clínica, Vendas, Pesquisa de satisfação,
 Reativação, Confirmação de presença) ou comece **do zero**. A configuração
 segue em cinco passos, que você pode visitar em qualquer ordem:
 
-1. **Básico**: nome, objetivo e a conexão que envia.
+1. **Básico**: nome, objetivo, a conexão que envia e a **equipe** que atende. As
+   conversas da campanha entram na fila dessa equipe; quem já tem atendente
+   continua com ele.
 2. **Contatos**: escolha na agenda, adicione todos ou **importe uma planilha
-   (CSV)**. As colunas da planilha podem preencher as variáveis do template.
+   (CSV)**. As colunas da planilha podem preencher as variáveis do template e,
+   em **Dados do contato**, você escolhe em qual campo do contato salvar cada
+   uma (CPF, contrato, valor...) ou cria um campo novo. Célula vazia não apaga o
+   que já existe, e um valor inválido (como um CPF errado) não é salvo.
    Em **Selecionar contatos**, o filtro **Inseridos hoje** mostra só os
    contatos cadastrados hoje (dia de Brasília, a partir da meia-noite) e o
    botão **Marcar só os de hoje** marca exatamente esses — descadastrados
@@ -76,11 +81,22 @@ inatividade.
 
 ## Pular números sem WhatsApp
 
-Na página da campanha, **Validar contatos** confere, pela conexão **Z-API** do
-workspace, quais números têm WhatsApp (mesmo que a campanha envie pela API
-oficial da Meta). Com **Pular números sem WhatsApp** ligado, quem foi marcado
-**sem WhatsApp** aparece como *Pulado* ("Número sem WhatsApp") e não gasta um
-envio. Quem não foi verificado continua sendo enviado normalmente.
+**Pular números sem WhatsApp** vem ligado nas campanhas novas e aparece na
+**Revisão**, antes de iniciar, e na página da campanha. Antes de cada envio, o
+Steel confere se o número tem WhatsApp. Quem não tem aparece como *Pulado*
+("Número sem WhatsApp") e não gasta uma mensagem. Um número conferido há pouco
+tempo não é consultado de novo.
 
-Sem conexão Z-API a opção fica indisponível: a Meta não oferece essa consulta.
-Veja mais em [Contatos](/docs/comunicacao/contatos-e-grupos#tem-whatsapp-validar-a-base).
+A consulta usa a linha de verificação da Stratus. Se ela estiver fora do ar, a
+campanha não para: o contato recebe normalmente.
+
+**Validar contatos** confere todos de uma vez, antes de iniciar. Essa opção
+**apaga** da agenda os contatos sem WhatsApp. Veja mais em
+[Contatos](/docs/comunicacao/contatos-e-grupos#tem-whatsapp-validar-a-base).
+
+## Quando o envio falha
+
+Se a mensagem não for entregue, o contato aparece como *Falhou*, com o motivo, e
+a conversa que a campanha abriu é **fechada sozinha**, para não ocupar a fila. A
+conversa continua aberta se já tinha atendente, se já estava aberta antes do
+envio ou se o contato escreveu depois.

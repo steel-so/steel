@@ -29,6 +29,7 @@ export function toWhatsAppMessageDTO(
     failureReason: message.failureReason,
     transcript: message.transcript,
     transcriptStatus: message.transcriptStatus,
+    editedAt: message.editedAt?.toISOString() ?? null,
     createdAt: message.createdAt.toISOString(),
   }
 }

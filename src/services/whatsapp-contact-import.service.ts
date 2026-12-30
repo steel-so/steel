@@ -1,9 +1,7 @@
 import { auditMutation } from '@/lib/axiom/audit'
 import { badRequest } from '@/src/errors'
-import { customFieldKeyFromLabel } from '@/src/lib/custom-field-value'
 import { err, ok, type Result } from '@/src/lib/result'
 import { indexSearchDocument } from '@/src/lib/search/index-hooks'
-import { normalizeCsvHeader } from '@/src/lib/servicedesk/csv'
 import {
   extraContactImportHeaders,
   parseContactImportCsv,
@@ -17,6 +15,7 @@ import { WHATSAPP_CONTACT_FIELD_LIMIT } from '@/src/schemas/whatsapp-contact-fie
 import type { ImportWhatsAppContactsDTO } from '@/src/schemas/whatsapp-contact-import.schema'
 import type { WhatsAppContactImportResultDTO } from '@/types/whatsapp-contact-import'
 import { assertModuleMember } from './authz'
+import { createContactFieldFromHeader } from './whatsapp-contact-field-columns'
 import { WhatsAppContactValidationService } from './whatsapp-contact-validation.service'
 
 export const WhatsAppContactImportService = {
@@ -45,20 +44,11 @@ export const WhatsAppContactImportService = {
     const known = [...definitions.value]
     for (const header of extraContactImportHeaders(dto.csv, known)) {
       if (known.length >= WHATSAPP_CONTACT_FIELD_LIMIT) break
-      const normalized = normalizeCsvHeader(header)
-      const made = await CrmCustomFieldDefinitionRepository.create({
+      const made = await createContactFieldFromHeader(
+        actorId,
         workspaceId,
-        createdById: actorId,
-        entity: 'WHATSAPP_CONTACT',
-        key: customFieldKeyFromLabel(header),
-        label: header.slice(0, 80),
-        type:
-          normalized === 'cpf'
-            ? 'CPF'
-            : normalized === 'cnpj'
-              ? 'CNPJ'
-              : 'TEXT',
-      })
+        header,
+      )
       if (made.ok) known.push(made.value)
     }
 

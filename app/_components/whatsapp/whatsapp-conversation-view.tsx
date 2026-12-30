@@ -102,6 +102,7 @@ import {
 } from '@/src/hooks/use-whatsapp-conversations'
 import {
   useDeleteWhatsAppMessage,
+  useEditWhatsAppMessage,
   useReactToWhatsAppMessage,
   useSendWhatsAppTextMessage,
   useTranscribeWhatsAppMessage,
@@ -117,6 +118,10 @@ import {
   useWhatsAppTeams,
 } from '@/src/hooks/use-whatsapp-teams'
 import { canSeeConversation } from '@/src/lib/whatsapp/conversation-scope'
+import {
+  messageEditRefusal,
+  providerEditsMessages,
+} from '@/src/lib/whatsapp/message-edit'
 import { serviceWindowState } from '@/src/lib/whatsapp/service-window'
 import type { SdTicketSourceLinkDTO } from '@/types/sd-ticket-source'
 import type { WhatsAppBoletoChargeDTO } from '@/types/whatsapp-boleto'
@@ -146,6 +151,7 @@ import {
 } from './whatsapp-composer'
 import { conversationAssigneeLabel } from './whatsapp-conversation-assignee'
 import { WhatsappConversationEventChip } from './whatsapp-conversation-event-chip'
+import { WhatsappEditMessageDialog } from './whatsapp-edit-message-dialog'
 import { WhatsappHandoffBanner } from './whatsapp-handoff-banner'
 import { WhatsappInsightsBanner } from './whatsapp-insights-banner'
 import { WhatsappPhoneCallBanner } from './whatsapp-phone-call-banner'
@@ -304,6 +310,7 @@ export function WhatsappConversationView({
   // Message pending a delete confirmation, and a nudge to open the
   // composer's template picker from a failed message.
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const [editTarget, setEditTarget] = useState<WhatsAppMessageDTO | null>(null)
   const [templatePickerRequest, setTemplatePickerRequest] = useState(0)
   // The 24h window closes while the chat is open: re-evaluate every minute.
   const [now, setNow] = useState(() => Date.now())
@@ -492,6 +499,7 @@ export function WhatsappConversationView({
     workspaceId,
     conversation.id,
   )
+  const editMessage = useEditWhatsAppMessage(workspaceId, conversation.id)
   const deleteMessage = useDeleteWhatsAppMessage(workspaceId, conversation.id)
   const findOrCreateContact = useFindOrCreateWhatsAppContact(workspaceId)
   const startConversation = useStartWhatsAppConversation(workspaceId)
@@ -1470,6 +1478,27 @@ export function WhatsappConversationView({
         roomName={roomName}
         displayName={currentUser.data?.name ?? 'Atendente'}
       />
+      {editTarget ? (
+        <WhatsappEditMessageDialog
+          key={editTarget.id}
+          message={editTarget}
+          isPending={editMessage.isPending}
+          onClose={() => setEditTarget(null)}
+          onConfirm={(text) =>
+            editMessage.mutate(
+              { messageId: editTarget.id, text },
+              {
+                onSuccess: () => {
+                  setEditTarget(null)
+                  notify.success('Mensagem editada')
+                },
+                onError: (error) =>
+                  notify.error(error, 'Não foi possível editar a mensagem'),
+              },
+            )
+          }
+        />
+      ) : null}
       <ConfirmAction
         open={deleteTargetId !== null}
         onOpenChange={(open) => {
@@ -1493,6 +1522,10 @@ export function WhatsappConversationView({
   )
 
   function renderMessage(message: WhatsAppMessageDTO) {
+    const canEdit =
+      !conversation.aiActive &&
+      providerEditsMessages(connection?.provider) &&
+      messageEditRefusal(message, now) === null
     const bubble = (
       <MessageBubble
         key={message.id}
@@ -1512,6 +1545,7 @@ export function WhatsappConversationView({
             },
           )
         }
+        onEdit={canEdit ? setEditTarget : undefined}
         onDelete={setDeleteTargetId}
         onResend={handleResend}
         onUseTemplate={() => setTemplatePickerRequest((n) => n + 1)}

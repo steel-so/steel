@@ -144,6 +144,41 @@ describe('CrmCustomFieldValueRepository', () => {
       ).toEqual([])
     })
   })
+
+  describe('replaceMany()', () => {
+    it('should create and overwrite values, leaving the others alone', async () => {
+      const [workspace, user] = await Promise.all([seedWorkspace(), seedUser()])
+      const a = await seedCrmCustomFieldDefinition(workspace.id, user.id, {
+        key: 'a',
+      })
+      const b = await seedCrmCustomFieldDefinition(workspace.id, user.id, {
+        key: 'b',
+      })
+      expectOk(
+        await CrmCustomFieldValueRepository.applyForRecord([
+          { definitionId: a.id, recordId: 'record-1', value: 'old' },
+          { definitionId: b.id, recordId: 'record-1', value: 'kept' },
+        ]),
+      )
+
+      expectOk(
+        await CrmCustomFieldValueRepository.replaceMany([
+          { definitionId: a.id, recordId: 'record-1', value: 'new' },
+          { definitionId: a.id, recordId: 'record-2', value: 'other' },
+        ]),
+      )
+
+      const values = async (recordId: string) =>
+        expectOk(
+          await CrmCustomFieldValueRepository.listByRecord(
+            workspace.id,
+            recordId,
+          ),
+        ).map((row) => row.value)
+      expect((await values('record-1')).sort()).toEqual(['kept', 'new'])
+      expect(await values('record-2')).toEqual(['other'])
+    })
+  })
 })
 
 describe('CrmCustomFieldDefinitionRepository (lifecycle)', () => {

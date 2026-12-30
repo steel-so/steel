@@ -40,6 +40,7 @@ vi.mock('@/src/services/whatsapp-connection-health.service', () => ({
 vi.mock('@/src/services/whatsapp-webhook.service', () => ({
   WhatsAppWebhookService: {
     ingestInboundMessage: vi.fn(),
+    ingestOutboundEdit: vi.fn(),
     ingestOutboundDeviceMessage: vi.fn(),
     ingestInboundGroupMessage: vi.fn(),
     ingestInboundReaction: vi.fn(),
@@ -261,6 +262,24 @@ describe('POST /api/whatsapp/webhook/zapi', () => {
     expect(res.status).toBe(401)
     expect(limit).not.toHaveBeenCalled()
     expect(webhooks.ingestInboundMessage).not.toHaveBeenCalled()
+  })
+
+  it('updates the message instead of adding one when a sent text is edited', async () => {
+    webhooks.ingestOutboundEdit.mockResolvedValue(ok(undefined))
+
+    const res = await postZapi('zapi-secret', {
+      ...zapiBody,
+      fromMe: true,
+      isEdit: true,
+    })
+
+    expect(await res.text()).toBe('EDIT_RECEIVED')
+    expect(webhooks.ingestOutboundEdit).toHaveBeenCalledWith({
+      connection,
+      providerMessageId: 'z1',
+      text: 'oi',
+    })
+    expect(webhooks.ingestOutboundDeviceMessage).not.toHaveBeenCalled()
   })
 
   it('ingests a message carrying the secret of the connection', async () => {

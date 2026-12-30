@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   guessAiCampaignSheetColumns,
+  guessContactFields,
   parseAiCampaignSheet,
   toAiCampaignImportRows,
 } from '@/src/lib/whatsapp/ai-campaign-import'
@@ -91,5 +92,43 @@ describe('toAiCampaignImportRows()', () => {
       },
       { phone: '11988880000', values: {} },
     ])
+  })
+})
+
+describe('guessContactFields', () => {
+  const fields = [
+    'CPF',
+    'Contrato',
+    'Parcelas em aberto',
+    'Competências',
+    'Valor da parcela',
+    'Total em aberto',
+  ].map((label) => ({ id: label, label }))
+
+  it('matches equal names, then names that start like the column', () => {
+    expect(
+      guessContactFields(
+        ['CPF', 'contrato', 'Parcela', 'Competência', 'Valor', 'Banco'],
+        fields,
+      ),
+    ).toEqual({
+      CPF: 'CPF',
+      contrato: 'Contrato',
+      Parcela: 'Parcelas em aberto',
+      Competência: 'Competências',
+      Valor: 'Valor da parcela',
+    })
+  })
+
+  it('leaves ambiguous and already taken fields out', () => {
+    const amounts = [
+      { id: 'a', label: 'Valor total' },
+      { id: 'b', label: 'Valor pago' },
+    ]
+    expect(guessContactFields(['Valor'], amounts)).toEqual({})
+    expect(guessContactFields(['Valor', 'Valor total'], amounts)).toEqual({
+      'Valor total': 'a',
+      Valor: 'b',
+    })
   })
 })

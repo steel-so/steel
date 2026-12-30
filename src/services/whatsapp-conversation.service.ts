@@ -195,6 +195,33 @@ async function publishConversation(
   return ok(dto)
 }
 
+/** Survey and quality review of an attendance; never fail the close. */
+async function followUpClose(conversation: WhatsAppConversation) {
+  // NPS/CSAT/CES invitation (t1-nps-whatsapp).
+  const survey = await runAsSystem(() =>
+    SatisfactionSurveyService.onConversationClosed(conversation),
+  )
+  if (!survey.ok) {
+    logger.warn('whatsapp.conversation.survey_schedule_failed', {
+      workspaceId: conversation.workspaceId,
+      conversationId: conversation.id,
+      reason: survey.error.code,
+    })
+  }
+
+  // Automatic QA by AI (t2-qa-review).
+  const qa = await runAsSystem(() =>
+    QaReviewService.onConversationClosed(conversation),
+  )
+  if (!qa.ok) {
+    logger.warn('whatsapp.conversation.qa_schedule_failed', {
+      workspaceId: conversation.workspaceId,
+      conversationId: conversation.id,
+      reason: qa.error.code,
+    })
+  }
+}
+
 /**
  * Fecha uma conversa: status CLOSED + data/motivo, evento na linha do tempo
  * e auditoria. `actorUserId` nulo = sistema (inatividade).
@@ -206,6 +233,8 @@ async function applyClose(
     source: WhatsAppConversationEventSource
     reason?: string
     classification?: WhatsAppCloseClassification | null
+    /** False when nobody was served: no survey, no quality review. */
+    attended?: boolean
   },
 ): Promise<Result<void>> {
   const classification = input.classification ?? null
@@ -234,29 +263,7 @@ async function applyClose(
   // Ends the SLA cycle (ADR 0048); never fails the close.
   await runAsSystem(() => WhatsAppSlaService.onClosed(conversation))
 
-  // NPS/CSAT/CES invitation (t1-nps-whatsapp); never fails the close.
-  const survey = await runAsSystem(() =>
-    SatisfactionSurveyService.onConversationClosed(conversation),
-  )
-  if (!survey.ok) {
-    logger.warn('whatsapp.conversation.survey_schedule_failed', {
-      workspaceId: conversation.workspaceId,
-      conversationId: conversation.id,
-      reason: survey.error.code,
-    })
-  }
-
-  // Automatic QA by AI (t2-qa-review); never fails the close.
-  const qa = await runAsSystem(() =>
-    QaReviewService.onConversationClosed(conversation),
-  )
-  if (!qa.ok) {
-    logger.warn('whatsapp.conversation.qa_schedule_failed', {
-      workspaceId: conversation.workspaceId,
-      conversationId: conversation.id,
-      reason: qa.error.code,
-    })
-  }
+  if (input.attended !== false) await followUpClose(conversation)
 
   auditMutation({
     entity: 'whatsapp_conversation',
@@ -285,6 +292,7 @@ export async function closeWhatsAppConversationBySystem(
     source: WhatsAppConversationEventSource
     reason?: string
     classification?: WhatsAppCloseClassification | null
+    attended?: boolean
   },
 ): Promise<Result<void>> {
   if (conversation.status === 'CLOSED') {
@@ -295,6 +303,7 @@ export async function closeWhatsAppConversationBySystem(
     source: input.source,
     reason: input.reason,
     classification: input.classification,
+    attended: input.attended,
   })
   if (!closed.ok) return closed
   void indexSearchDocument(

@@ -60,6 +60,7 @@ import { SdWhatsappInboundService } from './sd-whatsapp-inbound.service'
 import { dispatchSteelAgentEvent } from './steel-agent-dispatcher'
 import { emitWebhookEvent } from './webhook-emitter'
 import { WhatsAppAdAttributionService } from './whatsapp-ad-attribution.service'
+import { WhatsAppAiCampaignFailureService } from './whatsapp-ai-campaign-failure.service'
 import { WhatsAppButtonActionService } from './whatsapp-button-action.service'
 import { WhatsAppChatbotRuntimeService } from './whatsapp-chatbot-runtime.service'
 import { WhatsAppContactBlockService } from './whatsapp-contact-block.service'
@@ -772,6 +773,49 @@ export const WhatsAppWebhookService = {
     return ok(undefined)
   },
 
+  /**
+   * The text of a sent message was edited: the echo of an edit made in Steel
+   * (same text, nothing to do) or one made on the linked phone. An unknown
+   * message is ignored instead of showing up as a new one.
+   */
+  async ingestOutboundEdit(input: {
+    connection: WhatsAppConnection
+    providerMessageId: string
+    text?: string
+  }): Promise<Result<void>> {
+    const found = await WhatsAppMessageRepository.findByProviderMessageId(
+      input.providerMessageId,
+    )
+    if (!found.ok) return found
+    const message = found.value
+    if (message?.workspaceId !== input.connection.workspaceId) {
+      logger.info('whatsapp.edit.unknown_message', {
+        connectionId: input.connection.id,
+      })
+      return ok(undefined)
+    }
+    if (message.type !== 'TEXT' || !input.text || input.text === message.text) {
+      return ok(undefined)
+    }
+
+    const updated = await WhatsAppMessageRepository.update(message.id, {
+      text: input.text,
+      editedAt: new Date(),
+    })
+    if (!updated.ok) return updated
+    void indexSearchDocument(
+      'zap-conversation',
+      message.workspaceId,
+      message.conversationId,
+    )
+    await publishWhatsAppEvent(message.workspaceId, {
+      type: 'message.updated',
+      conversationId: message.conversationId,
+      message: toWhatsAppMessageDTO(updated.value),
+    })
+    return ok(undefined)
+  },
+
   // A message the agent sent directly from the linked phone (outside the
   // platform) — Z-API reports these with fromMe=true. Persisted as an
   // outbound message so it shows up in the conversation, and hands off from
@@ -1082,6 +1126,12 @@ export const WhatsAppWebhookService = {
       conversationId: result.value.conversationId,
       message: toWhatsAppMessageDTO(result.value),
     })
+    if (input.status === 'FAILED') {
+      await WhatsAppAiCampaignFailureService.onMessageFailed(
+        result.value,
+        input.error,
+      )
+    }
 
     return ok(undefined)
   },

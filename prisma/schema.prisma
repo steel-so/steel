@@ -2132,6 +2132,8 @@ model WhatsAppMessage {
   /// What is said in an AUDIO message (machine transcript, ADR 0106).
   transcript        String?
   transcriptStatus  WhatsAppTranscriptStatus? @map("transcript_status")
+  /// When the text was last edited after the send (null = never).
+  editedAt          DateTime?                @map("edited_at")
   deletedAt         DateTime?                @map("deleted_at")
   createdAt         DateTime                 @default(now()) @map("created_at")
   updatedAt         DateTime                 @updatedAt @map("updated_at")
@@ -2291,8 +2293,10 @@ model WhatsAppAiCampaign {
   intervalSeconds Int                      @default(30) @map("interval_seconds")
   /// A IA responde quem voltar a escrever (desligado = só envia).
   aiReplies       Boolean                  @default(true) @map("ai_replies")
-  /// Pula (SKIPPED) quem a checagem "tem zap?" marcou sem WhatsApp.
-  skipNoWhatsapp  Boolean                  @default(false) @map("skip_no_whatsapp")
+  /// Confere cada número antes do envio e pula (SKIPPED) quem não tem WhatsApp.
+  skipNoWhatsapp  Boolean                  @default(true) @map("skip_no_whatsapp")
+  /// Equipe que atende as conversas abertas pela campanha.
+  teamId          String?                  @map("team_id")
   status          WhatsAppAiCampaignStatus @default(DRAFT)
   runToken        String?                  @map("run_token")
   lastSentAt      DateTime?                @map("last_sent_at")
@@ -2308,11 +2312,13 @@ model WhatsAppAiCampaign {
   workspace     Workspace                     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   connection    WhatsAppConnection?           @relation(fields: [connectionId], references: [id], onDelete: SetNull)
   template      WhatsAppTemplate?             @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  team          WhatsAppTeam?                 @relation(fields: [teamId], references: [id], onDelete: SetNull)
   recipients    WhatsAppAiCampaignRecipient[]
   actionRuns    WhatsAppAiCampaignActionRun[]
   conversations WhatsAppConversation[]
 
   @@index([workspaceId, status])
+  @@index([teamId])
   @@map("whatsapp_ai_campaigns")
 }
 
@@ -2342,6 +2348,8 @@ model WhatsAppAiCampaignRecipient {
   /// Valores da planilha importada (coluna → valor), para as variáveis.
   values            Json?
   conversationId    String?                           @map("conversation_id")
+  /// O envio abriu (ou reabriu) a conversa: se falhar, ela é fechada.
+  openedConversation Boolean                          @default(false) @map("opened_conversation")
   providerMessageId String?                           @map("provider_message_id")
   errorMessage      String?                           @map("error_message")
   sentAt            DateTime?                         @map("sent_at")
@@ -2468,6 +2476,7 @@ model WhatsAppTeam {
   members       WhatsAppTeamMember[]
   conversations WhatsAppConversation[]
   slaPolicies   WhatsAppSlaPolicy[]
+  aiCampaigns   WhatsAppAiCampaign[]
   crmGoals      CrmGoal[]
 
   @@unique([workspaceId, name])

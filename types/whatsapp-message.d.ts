@@ -49,5 +49,7 @@ export interface WhatsAppMessageDTO {
   /** What is said in an AUDIO message (machine transcript). */
   transcript?: string | null
   transcriptStatus?: 'PENDING' | 'DONE' | 'EMPTY' | 'FAILED' | null
+  /** When the text was last edited after the send. */
+  editedAt?: string | null
   createdAt: string
 }

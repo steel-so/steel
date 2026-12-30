@@ -321,6 +321,10 @@ export const WhatsAppMessageDTO = dto(
         description:
           'Situação da transcrição do áudio: em andamento, pronta, sem fala ou falhou. `null` = ainda não transcrito.',
       }),
+    editedAt: dateTime().nullable().optional().meta({
+      description:
+        'Última edição do texto depois do envio. `null` = nunca editada.',
+    }),
     createdAt: dateTime(),
   }),
 )
@@ -973,7 +977,11 @@ export const WhatsAppAiCampaignDTO = dto(
       }),
       skipNoWhatsapp: z.boolean().meta({
         description:
-          'Pula (`SKIPPED`) contatos que a checagem "tem WhatsApp?" marcou sem WhatsApp. Contatos não verificados continuam sendo enviados. Padrão: desligado.',
+          'Confere cada número antes do envio e pula (`SKIPPED`) quem não tem WhatsApp. Se a checagem estiver indisponível, o contato recebe normalmente. Padrão: ligado.',
+      }),
+      teamId: z.string().nullable().meta({
+        description:
+          'Equipe das conversas que a campanha abre. Conversas com atendente não mudam.',
       }),
       aiReplies: z.boolean().meta({
         description: 'A IA responde quem voltar a escrever.',

@@ -41,6 +41,13 @@ vi.mock('@/src/services/whatsapp-business-hours.service', () => ({
     })),
   },
 }))
+vi.mock('../whatsapp-contact-validation.service', () => ({
+  WhatsAppContactValidationService: { checkContact: vi.fn() },
+}))
+vi.mock('../whatsapp-ai-campaign-failure.service', () => ({
+  WhatsAppAiCampaignFailureService: { closeUnattended: vi.fn() },
+}))
+vi.mock('@/src/repositories/crm-custom-field.repository')
 vi.mock('@/src/repositories/membership.repository')
 vi.mock(
   '@/src/repositories/whatsapp-ai-campaign.repository',
@@ -71,6 +78,10 @@ vi.mock('@/lib/axiom/logger', () => ({
 }))
 
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import {
+  CrmCustomFieldDefinitionRepository,
+  CrmCustomFieldValueRepository,
+} from '@/src/repositories/crm-custom-field.repository'
 import { MembershipRepository } from '@/src/repositories/membership.repository'
 import {
   emptyAiCampaignStats,
@@ -83,7 +94,9 @@ import { WhatsAppMessageRepository } from '@/src/repositories/whatsapp-message.r
 import { WhatsAppTeamRepository } from '@/src/repositories/whatsapp-team.repository'
 import { WhatsAppTemplateRepository } from '@/src/repositories/whatsapp-template.repository'
 import { WhatsAppAiCampaignService } from '../whatsapp-ai-campaign.service'
+import { WhatsAppAiCampaignFailureService } from '../whatsapp-ai-campaign-failure.service'
 import { WhatsAppBusinessHoursService } from '../whatsapp-business-hours.service'
+import { WhatsAppContactValidationService } from '../whatsapp-contact-validation.service'
 import { WhatsAppUsageService } from '../whatsapp-usage.service'
 
 const repo = vi.mocked(WhatsAppAiCampaignRepository)
@@ -92,6 +105,12 @@ const templateRepo = vi.mocked(WhatsAppTemplateRepository)
 const conversationRepo = vi.mocked(WhatsAppConversationRepository)
 const messageRepo = vi.mocked(WhatsAppMessageRepository)
 const send = vi.mocked(WhatsAppSend)
+const fieldRepo = vi.mocked(CrmCustomFieldDefinitionRepository)
+const fieldValueRepo = vi.mocked(CrmCustomFieldValueRepository)
+const checkContact = vi.mocked(WhatsAppContactValidationService.checkContact)
+const closeUnattended = vi.mocked(
+  WhatsAppAiCampaignFailureService.closeUnattended,
+)
 
 const components = [
   { type: 'BODY', text: 'Oi {{1}}, sua fatura de {{2}} vence amanhã.' },
@@ -142,6 +161,7 @@ function campaign(
     intervalSeconds: 30,
     aiReplies: true,
     skipNoWhatsapp: false,
+    teamId: null,
     status: 'RUNNING',
     runToken: 'tok',
     lastSentAt: null,
@@ -180,7 +200,8 @@ function pendingRecipient(values: Record<string, string> = { valor: 'R$ 99' }) {
     contactId: 'ct1',
     status: 'PENDING' as const,
     values,
-    conversationId: null,
+    conversationId: null as string | null,
+    openedConversation: false,
     providerMessageId: null,
     errorMessage: null,
     sentAt: null,
@@ -391,6 +412,114 @@ describe('WhatsAppAiCampaignService — management', () => {
         optedOut: 1,
         status: 'PAUSED',
       }),
+    )
+  })
+
+  describe('contact fields of the sheet', () => {
+    const cpf = { id: 'f_cpf', label: 'CPF', type: 'CPF', options: [] }
+    const amount = {
+      id: 'f_amount',
+      label: 'Valor da parcela',
+      type: 'TEXT',
+      options: [],
+    }
+    const rows = [
+      {
+        phone: '5511999990000',
+        values: { CPF: '529.982.247-25', Valor: '519,40', Obs: '' },
+      },
+      {
+        phone: '5511888880000',
+        values: { CPF: '111', Valor: '219,49', Obs: '' },
+      },
+    ]
+
+    beforeEach(() => {
+      asRole('ADMIN')
+      repo.findById.mockResolvedValue(ok(withTemplate({ status: 'DRAFT' })))
+      repo.ensureContacts.mockResolvedValue(
+        ok(
+          new Map([
+            ['5511999990000', { id: 'ct1', optedOut: false }],
+            ['5511888880000', { id: 'ct2', optedOut: false }],
+          ]),
+        ),
+      )
+      repo.requeueRecipients.mockResolvedValue(ok(0))
+      repo.addRecipients.mockResolvedValue(ok(2))
+      fieldRepo.listByWorkspace.mockResolvedValue(ok([cpf, amount] as never))
+      fieldRepo.create.mockResolvedValue(
+        ok({ id: 'f_obs', label: 'Obs', type: 'TEXT', options: [] } as never),
+      )
+      fieldValueRepo.replaceMany.mockClear()
+      fieldValueRepo.replaceMany.mockResolvedValue(ok(undefined))
+    })
+
+    it('should save the mapped columns, leaving out blank and invalid values', async () => {
+      const dto = expectOk(
+        await WhatsAppAiCampaignService.queue('u1', 'ws1', 'cp1', {
+          rows,
+          contactFields: { CPF: 'f_cpf', Valor: 'f_amount', Obs: 'new' },
+        }),
+      )
+
+      expect(fieldRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          label: 'Obs',
+          type: 'TEXT',
+          entity: 'WHATSAPP_CONTACT',
+        }),
+      )
+      expect(fieldValueRepo.replaceMany).toHaveBeenCalledWith([
+        { definitionId: 'f_cpf', recordId: 'ct1', value: '52998224725' },
+        { definitionId: 'f_amount', recordId: 'ct1', value: '519,40' },
+        { definitionId: 'f_amount', recordId: 'ct2', value: '219,49' },
+      ])
+      expect(dto).toMatchObject({ added: 2, invalidFields: 1 })
+    })
+
+    it('should save nothing on the contacts without a mapping', async () => {
+      expectOk(
+        await WhatsAppAiCampaignService.queue('u1', 'ws1', 'cp1', { rows }),
+      )
+      expect(fieldValueRepo.replaceMany).not.toHaveBeenCalled()
+    })
+
+    it('should refuse a field that no longer exists before touching contacts', async () => {
+      repo.ensureContacts.mockClear()
+      expectErr(
+        await WhatsAppAiCampaignService.queue('u1', 'ws1', 'cp1', {
+          rows,
+          contactFields: { CPF: 'gone' },
+        }),
+        'VALIDATION_ERROR',
+      )
+      expect(repo.ensureContacts).not.toHaveBeenCalled()
+    })
+  })
+
+  it('should save the team and refuse one that does not exist', async () => {
+    asRole('ADMIN')
+    repo.findById.mockResolvedValue(ok(withTemplate()))
+    vi.mocked(WhatsAppTeamRepository.findById).mockResolvedValue(
+      ok({ id: 'team1' } as never),
+    )
+    expectOk(
+      await WhatsAppAiCampaignService.update('u1', 'ws1', 'cp1', {
+        teamId: 'team1',
+      }),
+    )
+    expect(repo.update).toHaveBeenLastCalledWith(
+      'cp1',
+      expect.objectContaining({ teamId: 'team1' }),
+    )
+
+    vi.mocked(WhatsAppTeamRepository.findById).mockResolvedValue(ok(null))
+    expectErr(
+      await WhatsAppAiCampaignService.update('u1', 'ws1', 'cp1', {
+        teamId: 'gone',
+      }),
+      'WHATSAPP_TEAM_NOT_FOUND',
     )
   })
 
@@ -674,7 +803,135 @@ describe('WhatsAppAiCampaignService.sendNext()', () => {
     expect(send.template).not.toHaveBeenCalled()
   })
 
+  it('should check an unverified number before the send and skip it without WhatsApp', async () => {
+    repo.findByIdRaw.mockResolvedValue(ok(campaign({ skipNoWhatsapp: true })))
+    repo.findNextPending.mockResolvedValue(ok(pendingRecipient()))
+    checkContact.mockResolvedValue(false)
+
+    expect(
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok')),
+    ).toEqual({ status: 'skipped', nextDelayMs: 1000 })
+    expect(checkContact).toHaveBeenCalledWith('ws1', contact)
+    expect(repo.updateRecipient).toHaveBeenCalledWith('r1', {
+      status: 'SKIPPED',
+      errorMessage: 'Número sem WhatsApp',
+    })
+    expect(conversationRepo.create).not.toHaveBeenCalled()
+    expect(send.template).not.toHaveBeenCalled()
+  })
+
+  it('should not check numbers when the campaign does not skip them', async () => {
+    checkContact.mockClear()
+    repo.findByIdRaw.mockResolvedValue(ok(campaign()))
+    repo.findNextPending.mockResolvedValue(ok(pendingRecipient()))
+    send.template.mockResolvedValue(ok({ providerMessageId: 'wamid.3' }))
+
+    expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+    expect(checkContact).not.toHaveBeenCalled()
+  })
+
+  describe('failed sends', () => {
+    const failure = err(appError('WHATSAPP_PROVIDER_ERROR', 'Número inválido'))
+
+    beforeEach(() => {
+      closeUnattended.mockClear()
+      repo.findByIdRaw.mockResolvedValue(ok(campaign()))
+      repo.findNextPending.mockResolvedValue(ok(pendingRecipient()))
+    })
+
+    it('should close the conversation the send opened', async () => {
+      send.template.mockResolvedValue(failure)
+
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+
+      expect(closeUnattended).toHaveBeenCalledWith({
+        workspaceId: 'ws1',
+        conversationId: 'conv1',
+        since: expect.any(Date),
+        reason: 'Número inválido',
+      })
+      expect(repo.updateRecipient).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({ status: 'FAILED', openedConversation: true }),
+      )
+    })
+
+    it('should keep a conversation that was already open', async () => {
+      conversationRepo.findActiveByContact.mockResolvedValue(
+        ok(createFakeWhatsAppConversation({ id: 'open1' })),
+      )
+      send.template.mockResolvedValue(failure)
+
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+      expect(closeUnattended).not.toHaveBeenCalled()
+    })
+
+    it('should remember it opened the conversation across a throttled retry', async () => {
+      send.template.mockResolvedValue(err(appError('RATE_LIMITED', 'Devagar')))
+      expect(
+        expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok')).status,
+      ).toBe('retry')
+      expect(closeUnattended).not.toHaveBeenCalled()
+      expect(repo.updateRecipient).toHaveBeenLastCalledWith('r1', {
+        conversationId: 'conv1',
+        openedConversation: true,
+      })
+
+      repo.findNextPending.mockResolvedValue(
+        ok({
+          ...pendingRecipient(),
+          conversationId: 'conv1',
+          openedConversation: true,
+        }),
+      )
+      conversationRepo.findActiveByContact.mockResolvedValue(
+        ok(createFakeWhatsAppConversation({ id: 'conv1', unreadCount: 0 })),
+      )
+      send.template.mockResolvedValue(failure)
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+      expect(closeUnattended).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('campaign team', () => {
+    beforeEach(() => {
+      repo.findByIdRaw.mockResolvedValue(ok(campaign({ teamId: 'team1' })))
+      repo.findNextPending.mockResolvedValue(ok(pendingRecipient()))
+      send.template.mockResolvedValue(ok({ providerMessageId: 'wamid.4' }))
+    })
+
+    it('should open the conversation in the team queue', async () => {
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+      expect(conversationRepo.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ teamId: 'team1' }),
+      )
+    })
+
+    it.each([
+      ['a free conversation', { teamId: null }, true],
+      ['a conversation of another team', { teamId: 'other' }, false],
+      ['a conversation with an agent', { assignedUserId: 'agent' }, false],
+    ])('should handle %s that is already open', async (_name, open, moved) => {
+      conversationRepo.findActiveByContact.mockResolvedValue(
+        ok(
+          createFakeWhatsAppConversation({
+            id: 'open1',
+            teamId: null,
+            assignedUserId: null,
+            ...open,
+          }),
+        ),
+      )
+      expectOk(await WhatsAppAiCampaignService.sendNext('cp1', 'tok'))
+      const linked = conversationRepo.update.mock.calls.find(
+        ([id, data]) => id === 'open1' && 'aiCampaignId' in data,
+      )
+      expect(linked?.[1].teamId).toBe(moved ? 'team1' : undefined)
+    })
+  })
+
   it('should keep sending to unverified contacts even when the campaign skips numbers without WhatsApp', async () => {
+    checkContact.mockResolvedValue(null)
     repo.findByIdRaw.mockResolvedValue(ok(campaign({ skipNoWhatsapp: true })))
     repo.findNextPending.mockResolvedValue(
       ok({

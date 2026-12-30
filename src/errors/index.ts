@@ -466,6 +466,7 @@ export {
   whatsappGroupNotFound,
   whatsappGroupProviderUnsupported,
   whatsappMessageLimitReached,
+  whatsappMessageNotEditable,
   whatsappMessageNotFound,
   whatsappOutsideBusinessHours,
   whatsappPriceNotFound,

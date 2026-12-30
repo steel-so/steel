@@ -1297,6 +1297,47 @@ describe('WhatsAppWebhookService', () => {
     })
   })
 
+  describe('ingestOutboundEdit()', () => {
+    const { connection } = baseInbound()
+    const edit = (text: string) =>
+      WhatsAppWebhookService.ingestOutboundEdit({
+        connection,
+        providerMessageId: 'pm1',
+        text,
+      })
+    const stored = createFakeWhatsAppMessage({
+      id: 'msg1',
+      workspaceId: connection.workspaceId,
+      direction: 'OUT',
+      text: 'Bom dai',
+    })
+
+    it('should update the text of the existing message', async () => {
+      mockedMessageRepo.findByProviderMessageId.mockResolvedValue(ok(stored))
+      mockedMessageRepo.update.mockResolvedValue(ok(stored))
+
+      expectOk(await edit('Bom dia'))
+
+      expect(mockedMessageRepo.update).toHaveBeenCalledWith('msg1', {
+        text: 'Bom dia',
+        editedAt: expect.any(Date),
+      })
+    })
+
+    it.each([
+      ['the echo of an edit made in Steel', stored],
+      ['an unknown message', null],
+      ['a message of another workspace', { ...stored, workspaceId: 'other' }],
+    ])('should change nothing for %s', async (_name, message) => {
+      mockedMessageRepo.findByProviderMessageId.mockResolvedValue(ok(message))
+
+      expectOk(await edit(message === stored ? 'Bom dai' : 'Bom dia'))
+
+      expect(mockedMessageRepo.update).not.toHaveBeenCalled()
+      expect(mockedMessageRepo.create).not.toHaveBeenCalled()
+    })
+  })
+
   describe('ingestInboundReaction()', () => {
     it('should be a no-op when the message is unknown', async () => {
       mockedMessageRepo.updateReactionByProviderMessageId.mockResolvedValue(

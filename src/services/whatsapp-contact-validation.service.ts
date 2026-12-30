@@ -1,4 +1,5 @@
 import type {
+  WhatsAppContact,
   WhatsAppNumberValidation,
   WhatsAppNumberValidationScope,
 } from '@prisma/client'
@@ -310,6 +311,49 @@ export const WhatsAppContactValidationService = {
       available: available.value,
       source: available.value ? 'PLATFORM' : null,
     })
+  },
+
+  /**
+   * "Has WhatsApp?" of one contact right before a send (system flow). Null
+   * when it could not be checked: the caller decides, it never means "no". The
+   * contact is kept either way, so the send list can show it as skipped.
+   */
+  async checkContact(
+    workspaceId: string,
+    contact: Pick<
+      WhatsAppContact,
+      'id' | 'waId' | 'hasWhatsapp' | 'whatsappCheckedAt'
+    >,
+  ): Promise<boolean | null> {
+    const settings = await WhatsAppSettingsService.getEffective(workspaceId)
+    const ttlDays = settings.ok
+      ? settings.value.whatsappCheckTtlDays
+      : NUMBER_CHECK_DEFAULT_TTL_DAYS
+    const now = new Date()
+    if (!needsWhatsappCheck(contact, { ttlDays, now, force: false })) {
+      return contact.hasWhatsapp
+    }
+    const line = await PlatformZapiLineService.acquireForValidation()
+    if (!line.ok) return contact.hasWhatsapp
+    // One number needs no lease: the shared per-minute budget is the guard.
+    const batch = await checkZapiPhonesBatch(line.value, [contact.waId], {
+      beforeChunk: (size) => reservePlatformBudget(size),
+    })
+    const answer = batch.results[0]
+    if (!answer) return contact.hasWhatsapp
+    const saved = await WhatsAppContactRepository.applyWhatsappChecks(
+      workspaceId,
+      [{ id: contact.id, hasWhatsapp: answer.exists, lid: answer.lid }],
+      now,
+    )
+    if (!saved.ok) {
+      logger.error('whatsapp.validation.save_failed', {
+        component: 'WhatsAppContactValidationService',
+        contactId: contact.id,
+        reason: saved.error.code,
+      })
+    }
+    return answer.exists
   },
 
   /**

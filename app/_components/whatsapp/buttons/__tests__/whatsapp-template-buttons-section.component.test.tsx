@@ -63,6 +63,7 @@ function campaign(
     intervalSeconds: 30,
     aiReplies: true,
     skipNoWhatsapp: false,
+    teamId: null,
     status: 'PAUSED',
     lastSentAt: null,
     lastError: null,
