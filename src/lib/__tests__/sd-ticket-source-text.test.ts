@@ -35,6 +35,18 @@ describe('toSourceMessageLine', () => {
     expect(toSourceMessageLine({ ...base, type: 'X', text: '  ' })).toBeNull()
   })
 
+  it('quotes the transcript of an audio', () => {
+    const line = toSourceMessageLine({
+      direction: 'IN',
+      sentByAi: false,
+      createdAt: at,
+      type: 'AUDIO',
+      text: null,
+      transcript: 'Minha internet caiu',
+    })
+    expect(line?.text).toBe('Áudio transcrito: Minha internet caiu')
+  })
+
   it('clips very long messages', () => {
     const line = toSourceMessageLine({
       direction: 'IN',

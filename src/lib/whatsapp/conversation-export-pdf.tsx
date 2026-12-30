@@ -13,6 +13,7 @@ import {
   formatDateTime,
   senderLabel,
   TYPE_PLACEHOLDER,
+  transcriptText,
   type WhatsAppConversationExportFile,
   type WhatsAppConversationExportInput,
 } from '@/src/lib/whatsapp/conversation-export'
@@ -78,11 +79,16 @@ export function conversationPdfMessageText(
 ): string {
   const marker = message.type === 'TEXT' ? '' : TYPE_PLACEHOLDER[message.type]
   const text = message.text?.trim() ?? ''
-  return toPdfSafeText([marker, text].filter(Boolean).join(' ') || '—')
+  return toPdfSafeText(
+    [marker, text, transcriptText(message)].filter(Boolean).join(' ') || '—',
+  )
 }
 
 /** Rows laid out per `<Page>`; one giant page flow is quadratic to render. */
 const ROWS_PER_PAGE_GROUP = 40
+
+/** A longer one may not fit a page, so its row is allowed to break. */
+const LONG_TRANSCRIPT_CHARS = 1_500
 
 function chunk<T>(items: T[], size: number): T[][] {
   const groups: T[][] = []
@@ -153,7 +159,11 @@ export function ConversationPdfDocument({
             <Text style={styles.empty}>Nenhuma mensagem nesta conversa.</Text>
           ) : (
             rows.map((message, index) => (
-              <View key={index} style={styles.row} wrap={false}>
+              <View
+                key={index}
+                style={styles.row}
+                wrap={(message.transcript?.length ?? 0) > LONG_TRANSCRIPT_CHARS}
+              >
                 <Text style={styles.time}>
                   {formatDateTime(message.createdAt)}
                 </Text>

@@ -1148,6 +1148,7 @@ export const WhatsAppConversationService = {
         type: message.type,
         text: message.text,
         mediaUrl: message.mediaUrl,
+        transcript: message.transcript,
         sentByAi: message.sentByAi,
         senderName: message.senderUser?.name ?? null,
         createdAt: message.createdAt,
