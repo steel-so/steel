@@ -23,6 +23,12 @@
 # outras servindo. Se uma réplica falha, a rolagem para e tudo volta para o
 # tag anterior pelo mesmo caminho.
 #
+# Réplicas sob demanda (ADR 0107): o número de réplicas ligadas é o que a carga
+# pediu antes do deploy. Havendo uma desligada, ela sobe primeiro na versão
+# nova e cobre a troca das outras; no fim, as que sobram são paradas e as
+# desligadas ficam recriadas na versão nova, prontas para o autoscale.sh. O
+# deploy segura o mesmo lock do autoscale.sh, que não age enquanto isso.
+#
 # Variáveis:
 #   DEPLOY_DIR            diretório com docker-compose.yml + .env (default /var/www/steel)
 #   HEALTHCHECK_TIMEOUT   segundos esperando cada réplica responder (default 120)
@@ -30,12 +36,14 @@
 #   DISK_WARN_PERCENT     uso do disco que gera aviso no fim do deploy (default 80)
 set -euo pipefail
 
-DEPLOY_DIR="${DEPLOY_DIR:-/var/www/steel}"
+# DEPLOY_DIR, APP_SERVICE_PATTERN, take_lock, list_replicas, wanted_replicas...
+# shellcheck source=scripts/autoscale.sh
+source "$(dirname "${BASH_SOURCE[0]}")/autoscale.sh"
+
 HEALTHCHECK_TIMEOUT="${HEALTHCHECK_TIMEOUT:-120}"
 IMAGE_PRUNE_AGE="${IMAGE_PRUNE_AGE:-72h}"
 DISK_WARN_PERCENT="${DISK_WARN_PERCENT:-80}"
-# Serviços de app que rolam um por vez; o resto sobe junto, antes deles.
-APP_SERVICE_PATTERN='^steel-app(-[0-9]+)?$'
+LOCK_TIMEOUT=300
 HISTORY_FILE=".deploy-history"
 # CalVer (2026.09.18, 2026.09.18.1), opcionalmente com sufixo de ambiente
 # (2026.09.18-production), ou tag de commit (sha-abc1234; imagens antigas
@@ -164,10 +172,11 @@ healthcheck() {
   log "healthcheck ok em ${base_url} (200, CSP, HSTS, redirect de rota privada)"
 }
 
-# Sobe o tag gravado no .env: serviços auxiliares primeiro, depois as
-# réplicas do app uma por vez, cada uma saudável antes da próxima.
+# Brings up the tag in .env: the other services first, then the app replicas
+# one at a time, each healthy before the next. Leaves the first $1 replicas on
+# and the others stopped, already recreated on the new image.
 roll_out() {
-  local services apps=() others=() svc url
+  local wanted="$1" services apps=() others=() on=() off=() order=() serving=() svc url
   services=$(docker compose config --services)
   while IFS= read -r svc; do
     [[ -z "$svc" ]] && continue
@@ -176,16 +185,38 @@ roll_out() {
   ((${#apps[@]})) || { fail "nenhum serviço steel-app no docker-compose.yml"; return 1; }
   # steel-app, steel-app-2, steel-app-3, ... (ordem numérica).
   mapfile -t apps < <(printf '%s\n' "${apps[@]}" | sort -V)
+  on=("${apps[@]:0:wanted}")
+  off=("${apps[@]:wanted}")
 
   if ((${#others[@]})); then
     docker compose up -d --no-deps "${others[@]}" || return 1
   fi
-  for svc in "${apps[@]}"; do
+
+  # Replicas that serve nobody go first, so a healthy one is only replaced
+  # when another can answer. The first spare joins to cover the swap.
+  for svc in "${on[@]}" "${off[@]:0:1}"; do
+    if [[ "$(replica_state "$svc")" == healthy ]]; then serving+=("$svc"); else order+=("$svc"); fi
+  done
+  order+=("${serving[@]}")
+
+  for svc in "${order[@]}"; do
+    divert "$svc"
     log "atualizando ${svc}..."
     docker compose up -d --no-deps "$svc" || return 1
     wait_healthy "$svc" || return 1
     url=$(replica_url "$svc") || { fail "${svc} sem porta publicada"; return 1; }
     healthcheck "$url" || return 1
+    undivert "$svc"
+  done
+
+  for svc in "${off[@]}"; do
+    if [[ "$(replica_state "$svc")" =~ ^(healthy|starting|broken)$ ]]; then
+      divert "$svc"
+      log "parando ${svc} (a carga pede ${wanted})..."
+      docker compose stop -t "$drain_seconds" "$svc" || return 1
+      undivert "$svc"
+    fi
+    docker compose up --no-start --no-deps "$svc" || return 1
   done
 }
 
@@ -201,8 +232,13 @@ main() {
   [[ -f docker-compose.yml ]] || die "docker-compose.yml não encontrado em $DEPLOY_DIR"
   [[ -f .env ]] || die ".env não encontrado em $DEPLOY_DIR"
 
-  local current
+  take_lock "$LOCK_TIMEOUT" ||
+    die "outro deploy ou o autoscale.sh segura ${DEPLOY_DIR}/${LOCK_FILE} há mais de ${LOCK_TIMEOUT}s"
+
+  local current wanted
   current=$(current_tag)
+  load_settings
+  wanted=$(wanted_replicas)
 
   if [[ "$mode" == rollback && -z "$tag" ]]; then
     tag=$(previous_tag "$current")
@@ -211,18 +247,18 @@ main() {
 
   [[ "$tag" =~ $TAG_PATTERN ]] || die "tag inválido: '$tag'"
 
-  log "${mode}: ${current:-<nenhum>} -> ${tag}"
+  log "${mode}: ${current:-<nenhum>} -> ${tag}, ${wanted} réplica(s)"
   set_tag "$tag"
 
   if ! docker compose pull; then
     [[ -n "$current" ]] && set_tag "$current"
     die "não foi possível baixar a imagem com tag '$tag' (tag existe no registry?)"
   fi
-  if ! roll_out; then
+  if ! roll_out "$wanted"; then
     if [[ -n "$current" && "$current" != "$tag" ]]; then
       log "healthcheck falhou; voltando automaticamente para ${current}"
       set_tag "$current"
-      if ! { docker compose pull && roll_out; }; then
+      if ! { docker compose pull && roll_out "$wanted"; }; then
         log "ATENÇÃO: ${current} também não passou no healthcheck"
       fi
     fi
@@ -235,6 +271,7 @@ main() {
     printf '%s\n' "$tag" >> "$HISTORY_FILE"
   fi
   prune_images
+  install_autoscale || log "aviso: autoscale não instalado; as réplicas ficam como estão"
   log "ok: rodando ${tag} (anterior: ${current:-<nenhum>})"
   log "rollback: scripts/deploy.sh --rollback   (ou workflow Rollback no GitHub)"
 }

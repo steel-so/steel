@@ -11,9 +11,15 @@ x-steel-image: &steel-image ghcr.io/steel-so/steel:${STEEL_IMAGE_TAG:?STEEL_IMAG
 # replica settles around 1 GB of RSS under load; three fit the homologação
 # host (10 vCPU / 7.7 GB) next to Postgres, Redis and MinIO.
 #
-# To add a replica: copy steel-app-3 with the next name and loopback port,
-# add the port to the upstream and reload nginx. scripts/deploy.sh rolls every
-# service named steel-app or steel-app-<n>, one at a time.
+# To add a replica: copy steel-app-3 with the next name and port, add the port
+# to infra/nginx (upstreams, .draining rule and tries) and reload nginx.
+# scripts/deploy.sh rolls every service named steel-app or steel-app-<n>, one
+# at a time.
+#
+# How many are on follows the load (ADR 0107): cron runs scripts/autoscale.sh
+# every minute, and it only starts and stops these containers. `docker stop`
+# sticks across a reboot (restart: unless-stopped), so a replica stopped for
+# lack of load stays stopped.
 x-steel-app: &steel-app
   image: *steel-image
   restart: unless-stopped
