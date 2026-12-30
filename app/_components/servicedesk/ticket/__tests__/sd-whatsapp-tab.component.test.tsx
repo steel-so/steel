@@ -141,6 +141,36 @@ describe('<SdTicketWhatsappTab />', () => {
     )
   })
 
+  it('shows what an audio says and transcribes an old one on request', async () => {
+    const audio = { type: 'AUDIO', text: null, mediaUrl: '/a.ogg' } as const
+    const spy = mockFetch([
+      {
+        method: 'POST',
+        match: `${WA_TICKET_URL}/messages/old/transcription`,
+        data: waMessage({ ...audio, id: 'old' }),
+      },
+      {
+        match: `${WA_TICKET_URL}/messages`,
+        data: [
+          waMessage({ ...audio, id: 'new', transcript: 'Caiu a internet' }),
+          waMessage({ ...audio, id: 'old' }),
+        ],
+      },
+      { match: WA_TICKET_URL, data: waState() },
+    ])
+    renderWithQuery(<SdTicketWhatsappTab {...tabProps()} />)
+
+    expect(await screen.findByText('Caiu a internet')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Transcrever' }))
+    await waitFor(() =>
+      expect(
+        spy.mock.calls.some(([url]) =>
+          String(url).endsWith('/messages/old/transcription'),
+        ),
+      ).toBe(true),
+    )
+  })
+
   it('requires an approved template outside the 24h window', async () => {
     const spy = mockFetch([
       {

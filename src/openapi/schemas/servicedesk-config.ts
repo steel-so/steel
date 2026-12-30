@@ -48,6 +48,10 @@ export const SdSettingsDTO = dto(
     defaultDepartmentId: id.nullable(),
     defaultSlaPolicyId: id.nullable(),
     whatsappConnectionId: id.nullable(),
+    whatsappAudioTranscription: z.boolean().meta({
+      description:
+        'Transcreve os áudios enviados e recebidos nas conversas do ServiceDesk.',
+    }),
     whatsappSendAcknowledgement: z.boolean().meta({
       description:
         'Chamado aberto pelo WhatsApp responde ao contato com o código. O equivalente do e-mail fica em cada caixa (`sendAcknowledgement`).',

@@ -53,6 +53,7 @@ export const UpdateSdSettingsSchema = z
     defaultSlaPolicyId: sdId.nullable().optional(),
     whatsappConnectionId: sdId.nullable().optional(),
     whatsappSendAcknowledgement: z.boolean().optional(),
+    whatsappAudioTranscription: z.boolean().optional(),
     requesterWhatsappTemplates: SdRequesterTemplatesSchema.optional(),
     portalEnabled: z.boolean().optional(),
     portalTicketTypes: z

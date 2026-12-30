@@ -30,6 +30,12 @@ vi.mock('@/src/lib/whatsapp/send', () => ({
 vi.mock('@/src/lib/whatsapp/media', () => ({
   persistOutboundMedia: vi.fn(),
 }))
+vi.mock('@/src/lib/whatsapp/transcription-queue', () => ({
+  enqueueTranscription: vi.fn(async () => true),
+}))
+vi.mock('../whatsapp-transcription.service', () => ({
+  WhatsAppTranscriptionService: { request: vi.fn() },
+}))
 vi.mock('../sd-ticket-engine', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../sd-ticket-engine')>()),
   SdTicketEngine: {
@@ -48,6 +54,7 @@ vi.mock('../sd-whatsapp-inbound.service', () => ({
 import { auditMutation } from '@/lib/axiom/audit'
 import { persistOutboundMedia } from '@/src/lib/whatsapp/media'
 import { WhatsAppSend } from '@/src/lib/whatsapp/send'
+import { enqueueTranscription } from '@/src/lib/whatsapp/transcription-queue'
 import { SdContactRepository } from '@/src/repositories/sd-contact.repository'
 import { SdWhatsappRepository } from '@/src/repositories/sd-whatsapp.repository'
 import { WhatsAppConnectionRepository } from '@/src/repositories/whatsapp-connection.repository'
@@ -62,6 +69,7 @@ import {
   mirrorSdWhatsappMessage,
   publishSdTicketMessage,
 } from '../sd-whatsapp-inbound.service'
+import { WhatsAppTranscriptionService } from '../whatsapp-transcription.service'
 
 const engine = vi.mocked(SdTicketEngine)
 const sdWa = vi.mocked(SdWhatsappRepository)
@@ -523,6 +531,9 @@ describe('sendMedia()', () => {
       }),
     )
     expect(dto.id).toBe('wa-msg-1')
+    expect(enqueueTranscription).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'wa-msg-1' }),
+    )
   })
 
   it('recusa tipo não suportado, arquivo vazio e acima de 16 MB', async () => {
@@ -592,6 +603,37 @@ describe('sendMedia()', () => {
       'SD_WHATSAPP_CONVERSATION_NOT_FOUND',
     )
     expect(media).not.toHaveBeenCalled()
+  })
+})
+
+describe('transcribe()', () => {
+  const request = vi.mocked(WhatsAppTranscriptionService.request)
+  const audio = (overrides = {}) =>
+    outbound({ id: 'm-audio', type: 'AUDIO', text: null, ...overrides })
+  const run = () => SdWhatsappService.transcribe(AGENT, WS, TICKET, 'm-audio')
+
+  beforeEach(() => request.mockReset())
+
+  it('asks for the text of an audio of the linked conversation', async () => {
+    messages.findById.mockResolvedValue(ok(audio()))
+    request.mockResolvedValue(ok({ id: 'm-audio' } as never))
+    expect(expectOk(await run()).id).toBe('m-audio')
+  })
+
+  it.each([
+    ['of another conversation', audio({ conversationId: 'other' })],
+    ['deleted', audio({ deletedAt: new Date() })],
+    ['that does not exist', null],
+  ])('refuses a message %s', async (_case, found) => {
+    messages.findById.mockResolvedValue(ok(found))
+    expectErr(await run(), 'WHATSAPP_MESSAGE_NOT_FOUND')
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('is closed to the requester', async () => {
+    actAs('requester')
+    expect((await run()).ok).toBe(false)
+    expect(request).not.toHaveBeenCalled()
   })
 })
 

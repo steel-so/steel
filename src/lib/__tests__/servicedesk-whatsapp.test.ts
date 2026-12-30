@@ -108,6 +108,9 @@ describe('sdWhatsappMessageBody', () => {
       '[Imagem] Print do erro',
     )
     expect(sdWhatsappMessageBody('AUDIO', undefined)).toBe('[Áudio]')
+    expect(sdWhatsappMessageBody('AUDIO', null, ' Caiu a internet ')).toBe(
+      '[Áudio] Transcrição automática: Caiu a internet',
+    )
     expect(sdWhatsappMessageBody('LOCATION', '')).toBe('[Localização]')
   })
 

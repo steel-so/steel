@@ -577,6 +577,28 @@ export function SdWhatsappSettingsTab() {
         )}
       </SettingsSection>
 
+      <SettingsSection
+        title='Transcrição de áudios'
+        description='O texto do que foi dito aparece na conversa e no histórico do chamado.'
+      >
+        {settings.data ? (
+          <ToggleRow
+            label='Transcrever os áudios dos chamados'
+            description='O áudio é enviado à OpenAI e usa a cota mensal de IA do workspace. Com a opção desligada, ainda dá para transcrever um áudio de cada vez pelo chamado.'
+            checked={settings.data.whatsappAudioTranscription}
+            disabled={!canEdit || updateSettings.isPending}
+            onCheckedChange={(value) =>
+              updateSettings.mutate(
+                { whatsappAudioTranscription: value },
+                { onError: (error) => notify.error(error) },
+              )
+            }
+          />
+        ) : (
+          <Skeleton className='h-10 w-full' />
+        )}
+      </SettingsSection>
+
       {settings.data ? (
         <SdRequesterWhatsappSection
           key={JSON.stringify(settings.data.requesterWhatsappTemplates)}

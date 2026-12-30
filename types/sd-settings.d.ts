@@ -17,6 +17,7 @@ export interface SdSettingsDTO {
   whatsappConnectionId: string | null
   /** Chamado aberto pelo WhatsApp responde ao contato com o código. */
   whatsappSendAcknowledgement: boolean
+  whatsappAudioTranscription: boolean
   /**
    * Avisos ao solicitante por modelo aprovado da Meta, por evento do
    * catálogo. Sem entrada, o evento não avisa o cliente pelo WhatsApp.
