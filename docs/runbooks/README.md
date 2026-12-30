@@ -31,7 +31,7 @@ confirmar que deu certo.
 | ----- | ---- |
 | Diretório da aplicação | `/var/www/steel` (`docker-compose.yml` + `.env`) |
 | Infra (banco, Redis, MinIO) | `docker-compose.infra.yml` (containers `steel-db`, `steel-redis`, `steel-minio`) |
-| App / worker | réplicas `nextjs-app` (3000), `steel-app-2` (127.0.0.1:3001) e `steel-app-3` (127.0.0.1:3002) atrás do upstream `steel_app` do nginx; `steel-worker` — ver [réplicas](./app-replicas.md) |
+| App / worker | réplicas `nextjs-app` (3000), `steel-app-2` (127.0.0.1:3001) e `steel-app-3` (127.0.0.1:3002) atrás do upstream `steel_app` do nginx (a 2 e a 3 ligam conforme a carga: `/var/www/steel/autoscale.sh status`); `steel-worker` — ver [réplicas](./app-replicas.md) |
 | Rede Docker | `steel_default` |
 | Status público | `https://<domínio>/status` |
 | Painel das filas | `https://<domínio>/jobs` (usuário/senha `WORKBENCH_USER`/`WORKBENCH_PASS` do `.env`) |

@@ -219,6 +219,12 @@ describe('containerAlert()', () => {
     ).toBe('stopped')
   })
 
+  it('should not flag a replica stopped on purpose', () => {
+    expect(
+      containerAlert(container({ state: 'exited', status: 'Exited (143) 1h' })),
+    ).toBeNull()
+  })
+
   it('should not flag healthy containers or one-shot jobs that exited 0', () => {
     expect(containerAlert(container({ health: 'healthy' }))).toBeNull()
     expect(

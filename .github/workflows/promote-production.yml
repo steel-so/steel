@@ -198,33 +198,18 @@ jobs:
           ref: refs/tags/${{ needs.prepare.outputs.version }}
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-
-      - name: Configure HugeIcons registry
-        run: |
-          echo "@hugeicons-pro:registry=https://npm.hugeicons.com" > .npmrc
-          echo "//npm.hugeicons.com/:_authToken=${{ secrets.HUGEICONS_TOKEN }}" >> .npmrc
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run migrations
-        run: pnpm prisma:deploy
-        env:
-          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL_MIGRATE }}
-
       - name: Log in to Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # From the image, never with `pnpm install` on the server (ADR 0107).
+      - name: Run migrations
+        run: scripts/migrate.sh "${REGISTRY}/${IMAGE_NAME}:${VERSION}-production"
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL_MIGRATE }}
 
       - name: Decrypt production secrets
         run: |
@@ -233,7 +218,11 @@ jobs:
           if [ -n "${SLACK_ALERTS_WEBHOOK_URL}" ] && ! grep -q '^SLACK_ALERTS_WEBHOOK_URL=' "${DEPLOY_DIR}/.env"; then
             printf 'SLACK_ALERTS_WEBHOOK_URL=%s\n' "${SLACK_ALERTS_WEBHOOK_URL}" >> "${DEPLOY_DIR}/.env"
           fi
+          # Replicas on demand (ADR 0107); sops wins.
+          grep -q '^STEEL_REPLICAS_MIN=' "${DEPLOY_DIR}/.env" ||
+            printf 'STEEL_REPLICAS_MIN=%s\n' "${STEEL_REPLICAS_MIN}" >> "${DEPLOY_DIR}/.env"
         env:
+          STEEL_REPLICAS_MIN: ${{ vars.PRODUCTION_REPLICAS_MIN || '2' }}
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           SLACK_ALERTS_WEBHOOK_URL: ${{ secrets.SLACK_ALERTS_WEBHOOK_URL }}
 

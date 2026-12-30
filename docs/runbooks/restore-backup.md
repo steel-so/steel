@@ -86,8 +86,9 @@ operador com acesso ao banco:
    `docker exec steel-db sh -c 'dropdb -U "$POSTGRES_USER" restore_test'`.
 3. **Pare quem escreve no banco:**
    ```bash
-   cd /var/www/steel && docker compose stop steel-app steel-worker
+   cd /var/www/steel && docker compose stop steel-app steel-app-2 steel-app-3 steel-worker
    ```
+   Com a `steel-app` parada, o `autoscale.sh` não liga nenhuma réplica.
 4. **Restaure no banco real** (sem `--target` usa o `DATABASE_URL`):
    ```bash
    pnpm restore:full <backupId>

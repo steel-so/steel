@@ -15,6 +15,14 @@ RUN --mount=type=secret,id=hugeicons_token \
     pnpm install --frozen-lockfile && \
     rm -f .npmrc
 
+# The Prisma CLI with only the files `migrate deploy` loads (~40 MB): the CD
+# migrates from this image instead of installing every dependency on the server
+# (scripts/migrate.sh, ADR 0107).
+FROM deps AS migrator
+COPY scripts/trace-prisma-cli.mjs ./scripts/
+COPY prisma.config.ts ./
+RUN node scripts/trace-prisma-cli.mjs /migrate
+
 FROM base AS builder
 WORKDIR /app
 COPY . .
@@ -158,6 +166,9 @@ RUN apk add --no-cache postgresql17-client ffmpeg poppler-utils
 RUN apk add --no-cache chromium font-noto font-noto-emoji ttf-liberation && \
     fc-cache -f
 ENV CHROMIUM_PATH=/usr/bin/chromium
+
+COPY --from=migrator /migrate ./migrate
+COPY prisma ./migrate/prisma
 
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

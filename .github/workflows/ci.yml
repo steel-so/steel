@@ -255,6 +255,16 @@ jobs:
             sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
             server_actions_encryption_key=${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
 
+      # The CD migrates with this image. Reaching for the database (P1001)
+      # proves the Prisma CLI, its engine, the config and the schema are there.
+      - name: Check the migration command of the image
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:1/ci
+        run: |
+          output="$(scripts/migrate.sh "steel-ci:${GITHUB_SHA}" 2>&1 || true)"
+          echo "$output"
+          grep -q P1001 <<< "$output"
+
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
