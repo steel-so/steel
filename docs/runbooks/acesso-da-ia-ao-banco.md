@@ -14,6 +14,34 @@ SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 
 SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;
 ```
 
+A migração `20261231170000_ai_database_access` para antes de mudar qualquer coisa
+quando outro usuário lê as tabelas sem ser dono delas (um de relatórios, por
+exemplo). Dê a ele `BYPASSRLS` ou tire o acesso, e rode de novo.
+
+## Ensaiar a migração antes da produção
+
+Ela liga a RLS em todas as tabelas, uma por transação. Ensaie num banco restaurado
+de um backup:
+
+1. `pnpm restore:full <backupId> --target=<banco de ensaio>`
+2. `DATABASE_URL=<banco de ensaio> pnpm prisma:deploy`, anotando o tempo.
+3. `DATABASE_URL=<banco de ensaio> pnpm prisma migrate status` precisa responder que
+   está em dia.
+
+## Se a migração falhar no meio
+
+O app continua funcionando: ele é dono das tabelas, e a RLS não vale para o dono.
+Resolva a causa, marque a migração como desfeita e rode de novo. Ela retoma de onde
+parou:
+
+```bash
+pnpm prisma migrate resolve --rolled-back 20261231170000_ai_database_access
+pnpm prisma:deploy
+```
+
+Se quem falhou foi `20261231160500_steel_agent_runs_status_index`, apague antes o
+índice inválido: `DROP INDEX steel_agent_runs_status_updated_at_idx;`
+
 ## Ligar as leituras pelo usuário restrito
 
 1. Rode a conferência acima.
@@ -61,6 +89,13 @@ Na migração que cria a tabela, inclua uma linha:
 | guarda credencial, ou a IA não precisa dela | `SELECT ai_access.deny('tabela');` |
 
 Na dúvida, use `deny`.
+
+Se a tabela guarda uma credencial e a IA precisa do resto, esconda a coluna na mesma
+transação e acrescente-a em `HIDDEN` (`src/lib/ai/tenant-client.ts`):
+`SELECT ai_access.hide('tabela', ARRAY['encrypted_token']);`
+
+Ao criar uma coluna numa tabela que já esconde outra, rode
+`SELECT ai_access.regrant();` na mesma migração.
 
 Se uma ferramenta da IA grava nela, acrescente as operações que ela usa:
 `SELECT ai_access.allow_write('tabela', 'INSERT, UPDATE');`

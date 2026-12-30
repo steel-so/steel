@@ -1,4 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
+import type { AiActionKind, Prisma } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 import { fakeEmbedding } from '@/src/__tests__/factories/ai-knowledge.factory'
 import { seedWhatsAppThread } from '@/src/__tests__/factories/ai-quality.factory'
@@ -479,6 +480,29 @@ async function seedWriteArgs() {
   return { ctx, agent, args }
 }
 
+/** The action as the confirmation of a person leaves it, about to run. */
+function confirmedAction(
+  ctx: AiToolContext,
+  tool: { name: string; kind: string },
+  data: Partial<Prisma.AiPendingActionUncheckedCreateInput> = {},
+) {
+  return prisma.aiPendingAction.create({
+    data: {
+      workspaceId: ctx.workspaceId,
+      requestedById: ctx.actorId,
+      toolName: tool.name,
+      kind: tool.kind as AiActionKind,
+      args: {},
+      preview: {},
+      status: 'EXECUTED',
+      expiresAt: new Date(Date.now() + DAY_MS),
+      decidedById: ctx.actorId,
+      decidedAt: new Date(),
+      ...data,
+    },
+  })
+}
+
 describe('tools of the AI over the database', () => {
   it.each(['app', 'steel_ai_ro'] as const)(
     'should answer without writing anything, as %s',
@@ -589,7 +613,12 @@ describe('tools of the AI over the database', () => {
         const own = tool.name.startsWith('agent_')
           ? { chatAgentId: agent.id }
           : {}
-        const run = await runTool(tool, { ...ctx, ...own }, args[tool.name])
+        const run = await runTool(
+          tool,
+          { ...ctx, ...own },
+          args[tool.name],
+          (await confirmedAction(ctx, tool)).id,
+        )
         if (!run.ok)
           failed[tool.name] = `${run.error.code}: ${run.error.message}`
       }
@@ -604,4 +633,57 @@ describe('tools of the AI over the database', () => {
     },
     120_000,
   )
+
+  it('should refuse in the database what no person confirmed', async () => {
+    const { ctx, args } = await seedWriteArgs()
+    const { tools, runTool, client } = await loadTools('steel_ai_rw')
+    const calls: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        calls.push(String(url))
+        return Response.json({
+          total_entries: 1,
+          people: [{ id: 'p1', first_name: 'Ana' }],
+        })
+      }),
+    )
+    const count = () =>
+      Promise.all([
+        prisma.crmApolloImport.count(),
+        prisma.crmCampaign.count({ where: { status: { not: 'DRAFT' } } }),
+        prisma.crmCampaignRecipient.count(),
+        prisma.whatsAppMessage.count({ where: { direction: 'OUT' } }),
+      ])
+    const before = await count()
+    const guarded = tools.filter((tool) =>
+      [
+        'crm_apollo_propose_import',
+        'crm_campaign_propose_launch',
+        'zap_message_send_text',
+        'zap_media_send',
+        'zap_template_send',
+      ].includes(tool.name),
+    )
+    for (const tool of guarded) {
+      const ids = [
+        undefined,
+        (await confirmedAction(ctx, tool, { autoExecuted: true })).id,
+        (await confirmedAction(ctx, tool, { decidedById: null })).id,
+        (await confirmedAction(ctx, tool, { status: 'PENDING' })).id,
+        (await confirmedAction(ctx, tool, { executedAt: new Date() })).id,
+      ]
+      for (const id of ids) {
+        const run = await runTool(tool, ctx, args[tool.name], id)
+        expect(run.ok, `${tool.name} with ${id}`).toBe(false)
+      }
+    }
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    await client.$disconnect()
+    expect(guarded).toHaveLength(5)
+    // No message left for the provider either; Meta only told the rating.
+    expect(calls.filter((url) => !/apollo|quality_rating/.test(url))).toEqual([])
+    expect(await count()).toEqual(before)
+  }, 120_000)
 })

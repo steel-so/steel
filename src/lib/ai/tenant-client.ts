@@ -33,9 +33,9 @@ class TenantAdapterFactory extends PrismaPg {
       const tx = await start(isolation)
       try {
         await tx.queryRaw({
-          sql: "SELECT set_config('app.workspace_id', $1, true), set_config('app.user_id', $2, true)",
-          args: [tenant.workspaceId, tenant.userId],
-          argTypes: [text, text],
+          sql: "SELECT set_config('app.workspace_id', $1, true), set_config('app.user_id', $2, true), set_config('app.action_id', $3, true)",
+          args: [tenant.workspaceId, tenant.userId, tenant.actionId ?? ''],
+          argTypes: [text, text, text],
         })
         return tx
       } catch (cause) {
@@ -113,12 +113,45 @@ const separateLookups = Prisma.defineExtension((client) => {
   })
 })
 
+/**
+ * The columns `ai_access.hide` keeps from the logins of the AI (ADR 0104).
+ * Prisma selects every column unless told otherwise, and would be refused.
+ */
+const HIDDEN = {
+  aiActionConnector: { encryptedHeaders: true },
+  crmApolloImport: { webhookTokenHash: true },
+  crmDealRoom: { token: true },
+  crmSocialConnection: { accessToken: true, refreshToken: true },
+  documentRecipient: { token: true },
+  satisfactionSurvey: { token: true },
+  sdIntegration: { encryptedToken: true, encryptedSigningSecret: true },
+  sdInventorySnmpTarget: {
+    communityEnc: true,
+    v3AuthKeyEnc: true,
+    v3PrivKeyEnc: true,
+  },
+  sdTicketApproval: { tokenHash: true },
+  whatsAppAiConfig: { encryptedOpenaiApiKey: true },
+  whatsAppConnection: {
+    webhookSecret: true,
+    encryptedZapiToken: true,
+    encryptedZapiClientToken: true,
+    encryptedMetaAccessToken: true,
+    encryptedMetaPin: true,
+  },
+  whatsAppFlowResponse: { flowToken: true },
+  whatsAppPhoneCall: { callbackTokenHash: true },
+  workspaceIntegration: { encryptedToken: true, encryptedSigningSecret: true },
+  workspaceInvitation: { token: true },
+} satisfies Prisma.GlobalOmitConfig
+
 export function createTenantClient(
   connectionString: string,
   max: number,
 ): PrismaClient {
   return new PrismaClient({
     adapter: new TenantAdapterFactory({ connectionString, max }),
+    omit: HIDDEN,
   })
     .$extends(crmTimelineCapture)
     .$extends(readOnlyGuard)

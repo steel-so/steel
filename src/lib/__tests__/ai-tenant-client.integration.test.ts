@@ -1,5 +1,5 @@
-import type { PrismaClient } from '@prisma/client'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Prisma, type PrismaClient } from '@prisma/client'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { seedCrmLead } from '@/src/__tests__/factories/crm-lead.factory'
 import { seedMembership } from '@/src/__tests__/factories/membership.factory'
 import { seedUser } from '@/src/__tests__/factories/user.factory'
@@ -49,6 +49,56 @@ async function seedTenant() {
 }
 
 describe('client of the AI login', () => {
+  it('should read every table it may, without asking for a hidden column', async () => {
+    const { read, write } = await seedTenant()
+    const denied = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT trim(both '"' from name) AS name FROM ai_access.tables WHERE rule = 'deny'`
+    const names = new Set(denied.map((row) => row.name))
+    const models = Prisma.dmmf.datamodel.models.filter(
+      (model) => !names.has(model.dbName ?? model.name),
+    )
+    expect(models.length).toBeGreaterThan(300)
+    const refused: string[] = []
+    for (const scope of [read, write]) {
+      await scope(() =>
+        Promise.all(
+          models.map(async ({ name }) => {
+            const key = `${name[0].toLowerCase()}${name.slice(1)}`
+            const delegate = Reflect.get(routed, key) as {
+              findFirst(): Promise<unknown>
+            }
+            await delegate.findFirst().catch((error: Error) => {
+              refused.push(`${name}: ${error.message.split('\n').at(-1)}`)
+            })
+          }),
+        ),
+      )
+    }
+    expect(refused).toEqual([])
+  }, 60_000)
+
+  it('should look up through the login that writes when it is the only one', async () => {
+    const [a, b] = await Promise.all([seedTenant(), seedTenant()])
+    vi.resetModules()
+    const url = new URL(process.env.DATABASE_URL as string)
+    url.username = 'steel_ai_rw'
+    url.password = 'test-only'
+    vi.stubEnv('DATABASE_URL_AI_RO', '')
+    vi.stubEnv('DATABASE_URL_AI_RW', url.toString())
+    const [alone, scopes] = await Promise.all([
+      import('@/src/lib/prisma'),
+      import('@/src/lib/db-scope'),
+    ])
+    vi.unstubAllEnvs()
+    const leads = await scopes.runReadOnly(
+      { label: 'test', workspaceId: a.workspace.id, userId: a.user.id },
+      () => alone.prisma.crmLead.findMany({ select: { id: true } }),
+    )
+    await alone.prisma.$disconnect()
+    expect(leads).toEqual([{ id: a.lead.id }])
+    expect(leads).not.toContainEqual({ id: b.lead.id })
+  })
+
   it('should not see another workspace, however the query is made', async () => {
     const [a, b] = await Promise.all([seedTenant(), seedTenant()])
     const theirs = { where: { id: b.lead.id } }

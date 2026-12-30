@@ -366,12 +366,14 @@ const restrictedModules = new Set(
 /**
  * `parse` → `execute`, never throws. The `content` is the JSON returned to
  * the model, capped at ~20 KB. Callers decide whether the tool may run
- * (filter + confirmation); this only executes.
+ * (filter + confirmation); this only executes. `actionId` is the confirmed
+ * action, without which the database refuses what needs one (ADR 0104).
  */
 export async function runTool(
   tool: AnySteelAiTool,
   ctx: AiToolContext,
   rawArgs: Record<string, unknown>,
+  actionId?: string,
 ): Promise<AiToolRunResult> {
   const parsed = tool.parse(rawArgs)
   if (!parsed.ok) return failure(parsed.error)
@@ -382,6 +384,7 @@ export async function runTool(
       label: tool.name,
       workspaceId: ctx.workspaceId,
       userId: ctx.actorId,
+      actionId,
     }
     const restricted = restrictedModules.has(tool.module ?? 'WORKSPACE')
     const result = await (tool.kind === 'READ'

@@ -51,7 +51,7 @@ const CATALOG_PROBLEMS = `
               AND a.attname = 'workspace_id' AND NOT a.attisdropped) AS tenant,
       (SELECT pg_get_expr(p.polqual, p.polrelid) FROM pg_policy p
        WHERE p.polrelid = c.oid AND p.polname = 'ai_tenant') AS condition,
-      (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
+      (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polpermissive) AS policies
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 'ai_vector')
   )
@@ -91,12 +91,20 @@ describe('database access of the AI', () => {
       SELECT t.name, r.role FROM ai_access.tables t
       CROSS JOIN unnest(ARRAY['steel_ai_ro', 'steel_ai_rw']) AS r(role)
       WHERE has_table_privilege(r.role, t.name, 'TRUNCATE')
-        OR has_table_privilege(r.role, t.name, 'SELECT') = (t.rule = 'deny')
+        OR has_table_privilege(r.role, t.name, 'SELECT')
+          <> (t.rule <> 'deny' AND t.hidden IS NULL)
+        OR EXISTS (
+          SELECT 1 FROM pg_attribute a
+          WHERE a.attrelid = t.name::regclass AND a.attnum > 0 AND NOT a.attisdropped
+            AND has_column_privilege(r.role, a.attrelid, a.attnum, 'SELECT')
+              <> (t.rule <> 'deny' AND a.attname <> ALL (coalesce(t.hidden, '{}'))))
         OR EXISTS (
           SELECT 1 FROM unnest(ARRAY['INSERT', 'UPDATE', 'DELETE']) AS op
           WHERE has_table_privilege(r.role, t.name, op) <> (
             r.role = 'steel_ai_rw'
-            AND op = ANY (string_to_array(coalesce(t.writes, ''), ', '))))`)
+            AND op = ANY (string_to_array(
+              regexp_replace(coalesce(t.writes, ''), ' \\(.*\\)', ''), ', '))
+            AND t.writes NOT LIKE '%' || op || ' (%'))`)
     expect(wrong).toEqual([])
     // Who may enter, what they may do and the keys are never the AI's to write.
     const [{ sensitive }] = await prisma.$queryRawUnsafe<
@@ -110,6 +118,64 @@ describe('database access of the AI', () => {
         as('steel_ai_rw', 'any', `SELECT 1 FROM ${table}`),
       ).rejects.toThrow(/permission denied/)
     }
+  })
+
+  it('should keep every credential from the logins', async () => {
+    const readable = await prisma.$queryRawUnsafe<{ name: string }[]>(`
+      SELECT a.attrelid::regclass || '.' || a.attname AS name
+      FROM ai_access.tables t
+      JOIN pg_attribute a ON a.attrelid = t.name::regclass
+        AND a.attnum > 0 AND NOT a.attisdropped
+      WHERE has_column_privilege('steel_ai_ro', a.attrelid, a.attnum, 'SELECT')
+        AND a.attname ~ '(secret|token|passw|credential|api_?key|encrypted|private|_enc$)'
+        AND a.attname !~ 'tokens'
+      ORDER BY 1`)
+    // Hide a new one with ai_access.hide, unless it is one of these: the
+    // address of a page meant to be shared, or not a credential.
+    expect(readable.map((row) => row.name)).toEqual([
+      'crm_forms.public_token',
+      'crm_proposals.share_token',
+      'crm_social_connections.token_expires_at',
+      'documents.public_token',
+      'site_views.form_token',
+      'sites.legacy_landing_share_token',
+      'steel_agent_runs.lease_token',
+      'whatsapp_ai_campaigns.run_token',
+      'wiki_pages.public_token',
+    ])
+  })
+
+  it('should let the routine of an agent change, not who answers for it', async () => {
+    const [owner, other] = await Promise.all([seedUser(), seedUser()])
+    const workspace = await seedWorkspace()
+    const agent = await seedSteelAgent({
+      workspaceId: workspace.id,
+      ownerId: owner.id,
+    })
+    await prisma.steelAgent.update({
+      where: { id: agent.id },
+      data: { ownerAcceptedAt: null },
+    })
+    const set = (change: string) =>
+      as('steel_ai_rw', workspace.id, `UPDATE steel_agents SET ${change}`)
+    await set(`cron = '0 9 * * 1', owner_accepted_at = NULL`)
+    for (const change of [
+      `owner_id = '${other.id}'`,
+      `instructions = 'x'`,
+      'owner_accepted_at = now()',
+    ]) {
+      await expect(set(change)).rejects.toThrow(
+        /permission denied|cannot accept/,
+      )
+    }
+    const after = await prisma.steelAgent.findUniqueOrThrow({
+      where: { id: agent.id },
+    })
+    expect(after).toMatchObject({
+      cron: '0 9 * * 1',
+      ownerId: owner.id,
+      ownerAcceptedAt: null,
+    })
   })
 
   it('should show one workspace only, and nothing without one', async () => {

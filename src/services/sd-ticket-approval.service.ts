@@ -313,10 +313,10 @@ export const SdTicketApprovalService = {
     if (!approvers.ok) return approvers
 
     const expiresAt = new Date(Date.now() + dto.expiresInDays * DAY_MS)
-    const tokens = new Map<string, string>()
+    const tokens: string[] = []
     const data: SdTicketApprovalCreateData[] = approvers.value.map((a) => {
       const { token, hash } = newSdApprovalToken()
-      tokens.set(hash, token)
+      tokens.push(token)
       return {
         workspaceId,
         ticketId: ticket.id,
@@ -334,12 +334,9 @@ export const SdTicketApprovalService = {
 
     const mail = await mailContext(scope)
     const sent: string[] = []
-    for (const approval of created.value) {
-      const delivered = await sendRequestEmail(
-        mail,
-        approval,
-        tokens.get(approval.tokenHash) as string,
-      )
+    // Created in the order of `data`; the hash is hidden from the AI's login.
+    for (const [index, approval] of created.value.entries()) {
+      const delivered = await sendRequestEmail(mail, approval, tokens[index])
       if (delivered) sent.push(approval.id)
     }
     const now = new Date()

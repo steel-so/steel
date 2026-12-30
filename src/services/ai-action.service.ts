@@ -23,6 +23,7 @@ import {
   decryptConnectionSecret,
   encryptConnectionSecret,
 } from '@/src/lib/crypto'
+import { runAsSystem } from '@/src/lib/db-scope'
 import { err, ok, type Result } from '@/src/lib/result'
 import {
   connectorParamsOf,
@@ -341,9 +342,8 @@ export const AiActionService = {
     if (!member.ok) return member
     const on = await enabledSettings(ctx.workspaceId)
     if (!on.ok) return on
-    const found = await AiActionConnectorRepository.findByKey(
-      ctx.workspaceId,
-      connectorKey,
+    const found = await runAsSystem(() =>
+      AiActionConnectorRepository.findByKey(ctx.workspaceId, connectorKey),
     )
     if (!found.ok) return found
     if (!found.value?.enabled || found.value.kind !== kind) {

@@ -93,9 +93,8 @@ async function requireLeadCreator(actorId: string, workspaceId: string) {
 async function loadKey(
   workspaceId: string,
 ): Promise<Result<{ integration: WorkspaceIntegration; key: string }>> {
-  const found = await WorkspaceIntegrationRepository.findByKind(
-    workspaceId,
-    'APOLLO',
+  const found = await runAsSystem(() =>
+    WorkspaceIntegrationRepository.findByKind(workspaceId, 'APOLLO'),
   )
   if (!found.ok) return found
   if (!found.value) return err(crmApolloNotConnected())

@@ -13,6 +13,8 @@ interface TenantScope {
   userId: string
   /** The tool, for the log. */
   label: string
+  /** The confirmed action being executed, which the database checks (ADR 0104). */
+  actionId?: string
 }
 type DbScope = ({ mode: 'read' | 'write' } & TenantScope) | { mode: 'system' }
 
@@ -29,8 +31,8 @@ export function runTenantWrite<T>(scope: TenantScope, fn: () => Promise<T>) {
 
 /**
  * What Steel does on its own because of a tool: bookkeeping (access log, AI
- * cost, a renewed token) and reactions to a change (webhooks, automations,
- * notices, search index). Never for something the user or the model asked for.
+ * cost, a renewed token), reactions to a change (webhooks, automations,
+ * notices, search index) and the credentials it calls a provider with. Never for something the user or the model asked for.
  */
 export function runAsSystem<T>(fn: () => Promise<T>) {
   return storage.run({ mode: 'system' }, async () => await fn())

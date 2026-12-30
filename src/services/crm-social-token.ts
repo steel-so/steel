@@ -30,12 +30,14 @@ export async function getFreshAccessToken(
     return err(crmSocialConnectionNotFound())
   }
 
-  const found = connectionId
-    ? await CrmSocialConnectionRepository.findById(connectionId, workspaceId)
-    : await CrmSocialConnectionRepository.findPrimaryByPlatform(
-        workspaceId,
-        platform,
-      )
+  const found = await runAsSystem<Result<CrmSocialConnection | null>>(() =>
+    connectionId
+      ? CrmSocialConnectionRepository.findById(connectionId, workspaceId)
+      : CrmSocialConnectionRepository.findPrimaryByPlatform(
+          workspaceId,
+          platform,
+        ),
+  )
   if (!found.ok) return found
   const connection = found.value
   if (!connection?.accessToken) {

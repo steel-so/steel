@@ -121,6 +121,7 @@ async function runClaimed(
     tool,
     input.ctx,
     action.args as Record<string, unknown>,
+    action.id,
   )
   const target = run.ok ? run.output.target : undefined
 

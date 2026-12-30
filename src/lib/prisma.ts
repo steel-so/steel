@@ -40,14 +40,15 @@ const main = createPrismaClient(
 
 // With their own logins configured, what the tools of the AI look up and write
 // goes through them, isolated by workspace in the database itself (ADRs 0099
-// and 0103).
+// and 0103). With only the login that writes, the lookups use it too.
 const login = (url: string | undefined) =>
   url ? createTenantClient(url, 5) : undefined
+const write = login(DATABASE_URL_AI_RW)
 
 export const prisma =
   DATABASE_URL_AI_RO || DATABASE_URL_AI_RW
     ? routeByScope(main, {
-        read: login(DATABASE_URL_AI_RO),
-        write: login(DATABASE_URL_AI_RW),
+        read: login(DATABASE_URL_AI_RO) ?? write,
+        write,
       })
     : main
