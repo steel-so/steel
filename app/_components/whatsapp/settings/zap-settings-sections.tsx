@@ -16,6 +16,7 @@ import { WhatsappSettingsAi } from './whatsapp-settings-ai'
 import { WhatsappSettingsAiKnowledge } from './whatsapp-settings-ai-knowledge'
 import { WhatsappSettingsAiMedia } from './whatsapp-settings-ai-media'
 import { WhatsappSettingsArchive } from './whatsapp-settings-archive'
+import { WhatsappSettingsAudioTranscription } from './whatsapp-settings-audio-transcription'
 import { WhatsappSettingsBoleto } from './whatsapp-settings-boleto'
 import { WhatsappSettingsBusinessHours } from './whatsapp-settings-business-hours'
 import { WhatsappSettingsCallRecording } from './whatsapp-settings-call-recording'
@@ -124,11 +125,13 @@ export const ZAP_SETTINGS_SECTIONS: ZapSettingsSection[] = [
     label: 'IA e conhecimento',
     group: 'Inteligência',
     icon: AiMagicIcon,
-    description: 'Resposta automática, copiloto e base de conhecimento.',
+    description:
+      'Resposta automática, copiloto, transcrição de áudios e base de conhecimento.',
     render: (id) => (
       <div className='space-y-6'>
         <WhatsappSettingsAi workspaceId={id} />
         <WhatsappSettingsCopilot workspaceId={id} />
+        <WhatsappSettingsAudioTranscription workspaceId={id} />
         <WhatsappSettingsAiKnowledge workspaceId={id} />
         <WhatsappSettingsAiMedia workspaceId={id} />
       </div>

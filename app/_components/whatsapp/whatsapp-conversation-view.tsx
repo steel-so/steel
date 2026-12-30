@@ -104,6 +104,7 @@ import {
   useDeleteWhatsAppMessage,
   useReactToWhatsAppMessage,
   useSendWhatsAppTextMessage,
+  useTranscribeWhatsAppMessage,
   useWhatsAppMessages,
 } from '@/src/hooks/use-whatsapp-messages'
 import {
@@ -487,6 +488,10 @@ export function WhatsappConversationView({
   }
   const sendText = useSendWhatsAppTextMessage(workspaceId, conversation.id)
   const reactToMessage = useReactToWhatsAppMessage(workspaceId, conversation.id)
+  const transcribeMessage = useTranscribeWhatsAppMessage(
+    workspaceId,
+    conversation.id,
+  )
   const deleteMessage = useDeleteWhatsAppMessage(workspaceId, conversation.id)
   const findOrCreateContact = useFindOrCreateWhatsAppContact(workspaceId)
   const startConversation = useStartWhatsAppConversation(workspaceId)
@@ -1510,6 +1515,12 @@ export function WhatsappConversationView({
         onDelete={setDeleteTargetId}
         onResend={handleResend}
         onUseTemplate={() => setTemplatePickerRequest((n) => n + 1)}
+        onTranscribe={(messageId) =>
+          transcribeMessage.mutate(messageId, {
+            onError: (error) =>
+              notify.error(error, 'Não foi possível transcrever o áudio'),
+          })
+        }
         onStartConversationWithContact={handleStartConversationWithContact}
       />
     )
