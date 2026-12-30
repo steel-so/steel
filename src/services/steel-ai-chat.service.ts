@@ -179,6 +179,8 @@ const PREVIEW_LIMIT_NOTE =
 
 /** Shown when the model only opened the guided campaign card. */
 const WIZARD_REPLY = 'Preencha o card abaixo para montar a campanha.'
+/** Shown when the model only asked with a choice card. */
+const CHOICE_REPLY = 'Responda no card abaixo para continuar.'
 /** Sent (not persisted) when the model goes silent right after using tools. */
 const CONTINUE_NUDGE =
   'Continue o fluxo agora: se faltar algo, abra o próximo cartão com ask_user_choice; se não faltar, resuma em uma frase. Não fique em silêncio.'
@@ -821,7 +823,7 @@ async function* runTurn(
     })
 
     if (texts.length === 0) {
-      // A card is the answer (the wizard speaks for itself): no error text.
+      // A card is the answer: no error text.
       const wizardShown = toolCalls.some(
         (done) => done.campaignCard?.kind === 'campaign_wizard',
       )
@@ -829,7 +831,9 @@ async function* runTurn(
         ? STOPPED_REPLY
         : wizardShown
           ? WIZARD_REPLY
-          : EMPTY_REPLY
+          : toolCalls.some((done) => done.choiceCard)
+            ? CHOICE_REPLY
+            : EMPTY_REPLY
       texts.push(reply)
       yield { type: 'text.delta', delta: reply }
       await persist([
