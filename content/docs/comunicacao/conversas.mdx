@@ -177,6 +177,24 @@ chamado, e as próximas mensagens do cliente continuam chegando na Comunicação
 Se o ServiceDesk estiver configurado para avisar o solicitante, ele recebe a
 confirmação com o número do chamado.
 
+## Transcrição de áudios
+
+Os áudios enviados e recebidos ganham o texto do que foi dito, logo abaixo do
+player, com o título **Transcrição automática**. Enquanto o texto não chega,
+aparece *Transcrevendo…*.
+
+- Um áudio antigo, ou recebido com a transcrição desligada, tem o botão
+  **Transcrever**.
+- Se não der certo, aparece *Não foi possível transcrever* e o botão
+  **Tentar de novo**.
+- *Sem fala no áudio* quer dizer que ninguém fala na gravação.
+
+A transcrição é feita por IA e pode errar nomes, números e palavras pouco
+claras: na dúvida, ouça o áudio. Ela precisa do Steel AI ligado e usa a cota
+mensal de IA. O dono e os administradores ligam ou desligam a transcrição
+automática em
+[Configurações › IA e conhecimento](/docs/comunicacao/ia-e-atendimento#transcrição-de-áudios).
+
 ## Baixar a conversa
 
 No cabeçalho da conversa, use **Baixar conversa** e escolha o formato:
@@ -187,6 +205,9 @@ No cabeçalho da conversa, use **Baixar conversa** e escolha o formato:
   áudios e documentos não vão no arquivo: aparecem apenas como um marcador
   (`[imagem]`, `[áudio]`...). O PDF aceita conversas de até 2.000 mensagens;
   acima disso, baixe em texto ou planilha.
+
+Nos três formatos, o áudio que já tem transcrição traz também o que foi dito.
+Para incluir um áudio antigo, use **Transcrever** nele antes de baixar.
 
 A conversa baixada começa na última limpeza do histórico, com horário de
 Brasília. Cada download fica registrado na auditoria.

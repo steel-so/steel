@@ -15,7 +15,7 @@ order: 8
 Em **Configurações › IA e conhecimento**, use **Configurar IA**:
 
 - **IA ativa**: a IA responde as conversas novas até um atendente assumir.
-- **Ler imagens e áudios**: a IA entende fotos e transcreve áudios. Requer um
+- **Ler imagens e áudios**: a IA entende fotos e áudios ao responder. Requer um
   provedor OpenAI configurado e consome mais da cota de IA.
 - **Instruções da IA**: como a IA deve se comportar (tom, o que pode e o que não
   pode dizer).
@@ -31,6 +31,19 @@ público. Veja [Busca na base de conhecimento](/docs/steel-ai/busca-de-conhecime
 O provedor e o modelo da IA são escolhidos em
 [Ajustes › Steel IA](/docs/steel-ai/ajustes), e o uso conta na cota mensal de IA
 do workspace.
+
+### Transcrição de áudios
+
+Em **Configurações › IA e conhecimento**, **Transcrever os áudios da conversa**
+vem ligado: cada áudio enviado ou recebido na Comunicação ganha o texto do que
+foi dito, na conversa e no arquivo baixado. O áudio é enviado à OpenAI e usa a
+cota mensal de IA. Com o Steel AI desligado, sem um provedor OpenAI ou com a
+cota esgotada, nada é transcrito.
+
+Desligar vale para os próximos áudios. Os que já têm transcrição continuam com
+ela, e ainda dá para
+[transcrever um áudio de cada vez](/docs/comunicacao/conversas#transcrição-de-áudios).
+Grupos e conversas do ServiceDesk não são transcritos.
 
 ### Verificações antes de ligar
 

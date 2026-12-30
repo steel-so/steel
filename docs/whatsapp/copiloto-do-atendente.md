@@ -55,5 +55,5 @@ OWNER/ADMIN em Configurações › IA › Copiloto do atendente).
 
 ## Fora do escopo
 
-Voz/transcrição, e resumo na passagem do chatbot para um atendente (o
+Resumo na passagem do chatbot para um atendente (o
 atendente usa **Resumir a conversa**).
